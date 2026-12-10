@@ -12,6 +12,7 @@ import {
   type DraftCompetency,
   type ScorecardDraft,
 } from './scorecard.ts';
+import type { LiveTaskAttempt } from './liveTask.ts';
 
 // AIV-P2-004: Daniel Novak's Round 1 scorecard (synthetic cast, opaque ids).
 const id = (n: number) => `0190d4a2-0000-7000-9000-${String(n).padStart(12, '0')}`;
@@ -70,6 +71,30 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
   });
 });
 
+const at = (m: number, s = 0) => new Date(Date.UTC(2026, 11, 8, 10, m, s));
+const attempt = (over: Partial<LiveTaskAttempt>): LiveTaskAttempt => ({
+  id: id(70),
+  workspaceId: id(2),
+  interviewId: INTERVIEW,
+  jobId: id(3),
+  competencyId: RETRIEVAL,
+  title: 'Fix the decline mix',
+  scenario: 'Synthetic scenario.',
+  aiPolicy: 'allowed_with_disclosure',
+  minutes: 10,
+  tokenHash: 'a'.repeat(64),
+  status: 'submitted',
+  revealedAt: at(0),
+  openedAt: at(1),
+  submittedAt: at(9, 40),
+  closesAt: at(120),
+  extraMinutes: 0,
+  timeRequestedAt: null,
+  answer: 'select decline_code, count(*) from auths group by 1',
+  answerFormat: 'code',
+  disclosure: 'Asked an assistant for the SQL syntax.',
+  ...over,
+});
 describe('Scenario: Notes become interview_note evidence payloads', () => {
   it('a rated competency gives one payload with the author, the rating, the note and the interview', () => {
     expect(toInterviewNoteEvidence(scorecard(rated, competency({})))).toEqual([
@@ -82,6 +107,39 @@ describe('Scenario: Notes become interview_note evidence payloads', () => {
         note: NOTE,
       },
     ]);
+  });
+
+  // AIV-P2-055: the newest answered live task on a rated competency travels with its rating; nothing scores it.
+  it('a rated competency with an answered live task carries the answer, the time taken, the policy and the disclosure', () => {
+    const older = attempt({ id: id(71), revealedAt: at(-30), openedAt: at(-29), submittedAt: at(-20), answer: 'old' });
+    const unanswered = attempt({
+      id: id(72),
+      revealedAt: at(30),
+      status: 'revealed',
+      openedAt: null,
+      submittedAt: null,
+    });
+    const [payload] = toInterviewNoteEvidence({
+      ...scorecard(competency({ competencyId: RETRIEVAL, rating: 'partly_shown', note: NOTE })),
+      attempts: [older, attempt({}), unanswered, attempt({ id: id(73), competencyId: COST })],
+    });
+    expect(payload).toEqual({
+      kind: 'interview_note',
+      interviewId: INTERVIEW,
+      competencyId: RETRIEVAL,
+      authorMemberId: AYESHA,
+      rating: 'partly_shown',
+      note: NOTE,
+      liveTask: {
+        title: 'Fix the decline mix',
+        answer: 'select decline_code, count(*) from auths group by 1',
+        format: 'code',
+        secondsTaken: 520,
+        extraMinutes: 0,
+        aiPolicy: 'allowed_with_disclosure',
+        disclosure: 'Asked an assistant for the SQL syntax.',
+      },
+    });
   });
 });
 

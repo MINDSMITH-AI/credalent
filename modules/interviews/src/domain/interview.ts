@@ -166,6 +166,12 @@ const MESSAGES = {
   transcript_not_found: 'Keep the transcript first.',
   transcript_purged: 'Transcript deleted after 30 days',
   preview_changed: 'The assessment changed since this preview. Preview the change again.',
+  // The live task (AIV-P2-055).
+  task_not_started: 'Start the interview before revealing a task.',
+  task_open: 'Close the open task before revealing another.',
+  task_not_found: 'This task is not in the guide or the library for this interview.',
+  task_closed: 'This task is no longer open.',
+  no_task_consent: 'The candidate asked not to get live tasks.',
 } as const;
 
 export type InterviewErrorCode = keyof typeof MESSAGES;

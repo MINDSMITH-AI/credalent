@@ -95,8 +95,9 @@ export function submitUseCases(ports: SubmitPorts) {
       if (!latest || !previewId) return { updated: false };
 
       const rubric = await ports.rubric(ctx.tx, ctx.workspaceId, jobId);
-      // shortcut: the live task's answer, time taken and prompt trail are not in the draft yet, so none is recorded;
-      // AIV-P2-055 and AIV-P2-056 add them to the draft and to this evidence.
+      // shortcut: the evidence item holds the note only, so a live task's answer and time taken (AIV-P2-055, which
+      // toInterviewNoteEvidence carries with `attempts`) and its prompt trail (AIV-P2-056) are not recorded here; pass
+      // the interview's attempts and record them when the evidence contract takes an interview_note payload.
       const notes = toInterviewNoteEvidence({ interviewId, authorMemberId: ctx.userId, draft });
       const after = await recordAndApply(
         ports,

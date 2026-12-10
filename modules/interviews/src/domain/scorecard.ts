@@ -2,6 +2,7 @@
 // only per rubric competency: no overall score, no summary of the person, no communication, English, confidence,
 // attitude or soft-skill score, from a model or as a field (AGENTS.md 1.6). A test snapshots the schema to keep it so.
 import { z } from 'zod';
+import { secondsTaken, type AiPolicy, type AnswerFormat, type LiveTaskAttempt } from './liveTask.ts';
 
 /** Must list exactly `RATINGS` of `@credalent/assessment` (AIV-P1-117), which applies them; apps/web tests they match. */
 export const RATINGS = ['not_shown', 'partly_shown', 'clearly_shown', 'strongly_shown'] as const;
@@ -113,6 +114,19 @@ export function rebuildDraft(
   };
 }
 
+/** A live task's answer (AIV-P2-055) as it travels with the rating of the competency it probes. */
+export type LiveTaskNote = {
+  title: string;
+  answer: string;
+  format: AnswerFormat;
+  /** From opening the link to the answer. */
+  secondsTaken: number;
+  extraMinutes: number;
+  aiPolicy: AiPolicy;
+  /** The candidate's own words on their AI use: never a mark against them. */
+  disclosure: string;
+};
+
 export type InterviewNoteEvidence = {
   kind: 'interview_note';
   interviewId: string;
@@ -121,20 +135,41 @@ export type InterviewNoteEvidence = {
   authorMemberId: string;
   rating: Rating;
   note: string;
+  /** The newest answered live task on the competency, which the rating is the interviewer's word on; absent with none. */
+  liveTask?: LiveTaskNote;
 };
 
 /**
  * Each rated competency's note as an `interview_note` evidence payload for the evidence contract's `recordEvidence`;
  * the scorecard submit (AIV-P2-006) writes them in its transaction. A competency not assessed in this round gives none.
+ * `attempts` are the interview's live tasks as they stand now (`attemptAt`): the newest answered one on a rated
+ * competency travels with its rating. Nothing scores the answer: the rating is the interviewer's.
  */
 export const toInterviewNoteEvidence = (scorecard: {
   interviewId: string;
   authorMemberId: string;
   draft: ScorecardDraft;
+  attempts?: readonly LiveTaskAttempt[];
 }): InterviewNoteEvidence[] =>
-  assessedRatings(scorecard.draft).map((rated) => ({
-    kind: 'interview_note',
-    interviewId: scorecard.interviewId,
-    authorMemberId: scorecard.authorMemberId,
-    ...rated,
-  }));
+  assessedRatings(scorecard.draft).map((rated) => {
+    const attempt = (scorecard.attempts ?? [])
+      .filter((a) => a.competencyId === rated.competencyId && secondsTaken(a) !== null)
+      .toSorted((a, b) => b.revealedAt.getTime() - a.revealedAt.getTime())[0];
+    return {
+      kind: 'interview_note',
+      interviewId: scorecard.interviewId,
+      authorMemberId: scorecard.authorMemberId,
+      ...rated,
+      ...(attempt && {
+        liveTask: {
+          title: attempt.title,
+          answer: attempt.answer,
+          format: attempt.answerFormat,
+          secondsTaken: secondsTaken(attempt) ?? 0,
+          extraMinutes: attempt.extraMinutes,
+          aiPolicy: attempt.aiPolicy,
+          disclosure: attempt.disclosure,
+        },
+      }),
+    };
+  });

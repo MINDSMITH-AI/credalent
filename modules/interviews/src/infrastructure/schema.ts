@@ -16,8 +16,9 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { GUIDE_STATUSES, type GuideGap } from '../domain/guide.ts';
+import { AI_POLICIES, GUIDE_STATUSES, type GuideGap } from '../domain/guide.ts';
 import { STATUSES } from '../domain/interview.ts';
+import { ANSWER_FORMATS, ATTEMPT_STATUSES } from '../domain/liveTask.ts';
 import { OFFER_CHANNELS, OFFER_TIMES_MAX } from '../domain/offer.ts';
 import { MAX_ROUNDS, ROUND_FORMATS, type RoundPlan } from '../domain/roundPlan.ts';
 import { RECOMMENDATIONS, type ScorecardDraft } from '../domain/scorecard.ts';
@@ -441,6 +442,103 @@ export const timeOffers = interviews
         as: 'permissive',
         for: 'select',
         using: sql`current_user = 'aivera_public' and ${t.tokenHash} = nullif(current_setting('app.time_offer_token_hash', true), '')`,
+      }),
+    ],
+  )
+  .enableRLS();
+
+// The workspace's library of live tasks (AIV-P2-055), filled by "Save to library" on a guide's task. A task, never a
+// candidate's data. `source_job_id` is the jobs module's opaque id: a job-scoped member is shown only the tasks saved from
+// jobs they are granted, so one agency client's task never reaches another client's interviewer.
+export const liveTaskLibrary = interviews
+  .table(
+    'live_task_library',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      title: text().notNull(),
+      scenario: text().notNull(),
+      aiPolicy: text('ai_policy', { enum: AI_POLICIES }).notNull(),
+      minutes: integer().notNull(),
+      competencyName: text('competency_name').notNull(),
+      sourceJobId: uuid('source_job_id').notNull(),
+      createdBy: uuid('created_by').notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      index('live_task_library_workspace_idx').on(t.workspaceId, t.createdAt),
+      // Must match AI_POLICIES (domain/guide.ts) and TITLE_MAX, MINUTES_MIN and MINUTES_MAX (domain/liveTask.ts).
+      check('live_task_library_ai_policy_check', sql`${t.aiPolicy} in ('allowed_with_disclosure', 'not_allowed')`),
+      check('live_task_library_minutes_check', sql`${t.minutes} between 5 and 20`),
+      check('live_task_library_title_check', sql`char_length(${t.title}) between 1 and 120`),
+      check('live_task_library_scenario_check', sql`char_length(${t.scenario}) between 1 and 2000`),
+      tenantPolicy('live_task_library_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A live task revealed in an interview (AIV-P2-055): the task as the candidate saw it, the link and the answer. Only the
+// SHA-256 of the link's token is stored. `answer` and `disclosure` are candidate personal data: database only, never
+// logged, sent in an event or copied to the audit log (AGENTS.md 1.2). Nothing that scores or ranks reads this table:
+// the interviewer rates the answer on the scorecard (AGENTS.md 1.5). A row goes with its interview.
+// shortcut: candidate erasure (AIV-P3-014, #162; per-module participants, AIV-P1-406, #1225) is not built yet; these rows
+// go when their interview is deleted (cascade), and the erasure participant of this module must delete them by candidate.
+export const liveTaskAttempt = interviews
+  .table(
+    'live_task_attempt',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      interviewId: uuid('interview_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      competencyId: uuid('competency_id').notNull(),
+      title: text().notNull(),
+      scenario: text().notNull(),
+      aiPolicy: text('ai_policy', { enum: AI_POLICIES }).notNull(),
+      minutes: integer().notNull(),
+      tokenHash: text('token_hash').notNull(),
+      status: text({ enum: ATTEMPT_STATUSES }).notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      revealedAt: timestamp('revealed_at', { withTimezone: true }).notNull(),
+      openedAt: timestamp('opened_at', { withTimezone: true }),
+      submittedAt: timestamp('submitted_at', { withTimezone: true }),
+      closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
+      extraMinutes: integer('extra_minutes').notNull().default(0),
+      timeRequestedAt: timestamp('time_requested_at', { withTimezone: true }),
+      answer: text().notNull().default(''),
+      answerFormat: text('answer_format', { enum: ANSWER_FORMATS }).notNull().default('text'),
+      disclosure: text().notNull().default(''),
+    },
+    (t) => [
+      unique('live_task_attempt_token_hash_key').on(t.tokenHash),
+      index('live_task_attempt_interview_idx').on(t.workspaceId, t.interviewId, t.revealedAt),
+      foreignKey({
+        name: 'live_task_attempt_interview_fk',
+        columns: [t.workspaceId, t.interviewId],
+        foreignColumns: [interview.workspaceId, interview.id],
+      }).onDelete('cascade'),
+      check('live_task_attempt_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+      // Must match ATTEMPT_STATUSES, ANSWER_FORMATS, ANSWER_MAX and DISCLOSURE_MAX (domain/liveTask.ts).
+      check('live_task_attempt_status_check', sql`${t.status} in ('revealed', 'opened', 'submitted', 'closed')`),
+      check('live_task_attempt_ai_policy_check', sql`${t.aiPolicy} in ('allowed_with_disclosure', 'not_allowed')`),
+      check('live_task_attempt_format_check', sql`${t.answerFormat} in ('text', 'code')`),
+      check('live_task_attempt_minutes_check', sql`${t.minutes} between 5 and 20 and ${t.extraMinutes} >= 0`),
+      check('live_task_attempt_answer_check', sql`char_length(${t.answer}) <= 20000`),
+      check('live_task_attempt_disclosure_check', sql`char_length(${t.disclosure}) <= 1000`),
+      // Opened before answered; an answered one was opened.
+      check(
+        'live_task_attempt_times_check',
+        sql`(${t.status} = 'revealed') = (${t.openedAt} is null) or ${t.status} = 'closed'`,
+      ),
+      check('live_task_attempt_submitted_check', sql`${t.submittedAt} is null or ${t.openedAt} is not null`),
+      tenantPolicy('live_task_attempt_tenant_isolation', t.workspaceId),
+      // The task page's one cross-workspace read, as the interview page's: aivera_public finds an attempt's workspace by
+      // its hash (grants.sql), only the row whose hash the transaction set.
+      pgPolicy('live_task_attempt_public_read', {
+        as: 'permissive',
+        for: 'select',
+        using: sql`current_user = 'aivera_public' and ${t.tokenHash} = nullif(current_setting('app.live_task_token_hash', true), '')`,
       }),
     ],
   )
