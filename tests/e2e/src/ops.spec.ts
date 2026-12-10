@@ -186,6 +186,8 @@ test('the keyboard path: skip link to the page, the theme, then Overview, Worksp
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Moderation', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Competency library', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Audit log', exact: true })).toBeFocused();

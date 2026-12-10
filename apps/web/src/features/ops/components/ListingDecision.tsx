@@ -3,14 +3,13 @@
 // One flagged job listing in the moderation queue (AIV-P5-026, #530), ported from AModeration.dc.html's first card.
 // Deviations: the decision is the shared SegmentedControl (native radios) with a visible "Decision" legend, not pressed
 // buttons; the message and reason fields both show for "Ask for a fix" and "Remove" (the ticket needs both), empty, not
-// prefilled; "Review decision" opens the shared preview-confirm card, which the artboard does not draw.
-import type { ModerationDecision } from '@credalent/jobs';
+// prefilled; "Review decision" opens the shared preview-confirm card, which the artboard does not draw; the card title is
+// the shared `text-card` token (16 px), the nearest to the artboard's 15 px h3, as an h2 under the page's h1.
+import { MODERATION_DECISIONS, type ModerationDecision } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Input, Label, PreviewConfirmCard, SegmentedControl } from '@credalent/ui';
 import { useId } from 'react';
 import { findingKey, type ListingDecisionView, type QueueItem } from '../domain/moderation.ts';
-
-const DECISIONS: ModerationDecision[] = ['no_problem', 'fix_asked', 'removed'];
 
 export function ListingDecision({
   item,
@@ -55,7 +54,7 @@ export function ListingDecision({
           legend={t('decision')}
           value={view.decision ?? ''}
           onValueChange={(value) => view.onDecisionChange(value as ModerationDecision)}
-          options={DECISIONS.map((d) => ({ value: d, label: t(`choices.${d}`) }))}
+          options={MODERATION_DECISIONS.map((d) => ({ value: d, label: t(`choices.${d}`) }))}
           {...(view.errors.decision && { 'aria-invalid': true, 'aria-describedby': decisionErrorId })}
         />
         {view.errors.decision && <FieldError id={decisionErrorId}>{t('chooseDecision')}</FieldError>}

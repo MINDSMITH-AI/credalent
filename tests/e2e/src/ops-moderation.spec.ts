@@ -1,8 +1,10 @@
 import { createAudit } from '@credalent/audit/composition';
+import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import { createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
@@ -19,7 +21,7 @@ type Made = {
   workspaceId: string;
   owner: string;
   ownerUserId: string;
-  jobs: Record<'warehouse' | 'fee', { id: string; title: string }>;
+  jobs: Record<'warehouse' | 'fee' | 'forklift', { id: string; title: string }>;
 };
 
 /** The workspace, its owner and two published flagged listings, through the contracts as seed.ts makes the cast. */
@@ -67,6 +69,7 @@ async function flaggedListings(stamp: string): Promise<Made> {
       jobs: {
         warehouse: await publish(`Warehouse Supervisor ${stamp}`, 'Send your CV with a recent photo. Age limit of 30.'),
         fee: await publish(`Logistics Coordinator ${stamp}`, 'Applicants pay a AED 200 processing fee.'),
+        forklift: await publish(`Forklift Driver ${stamp}`, 'Photo required with every application.'),
       },
     };
   } finally {
@@ -84,6 +87,20 @@ async function unpublishAll({ jobs: listings, ownerUserId, workspaceId }: Made) 
     await workspaces.withWorkspace({ userId: ownerUserId }, workspaceId, async (ctx) => {
       for (const { id } of Object.values(listings)) await jobs.unpublishJob(ctx, id);
     });
+  } finally {
+    await db.$client.end();
+  }
+}
+
+/** The emails queued for a listing's moderation decision, caused by its job id: read inside its workspace, as the app does. */
+async function moderationEmails({ workspaceId }: Made, jobId: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    return await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute<{ template: string }>(
+        sql`select template from notifications.message where caused_by = ${jobId} and template = 'listing-moderated'`,
+      ),
+    );
   } finally {
     await db.$client.end();
   }
@@ -170,9 +187,30 @@ for (const theme of themes) {
       await expect(visitor.locator('meta[name="robots"]')).toHaveCount(0);
       expect(await (await request.get('/sitemap.xml')).text()).toContain(feeHref);
 
+      // Scenario: Ask for a fix: the owner is emailed, and the listing stays published.
+      const forklift = `${made.jobs.forklift.title} · ${made.workspace}`;
+      const fix = card(page, forklift);
+      await fix.getByText('Ask for a fix', { exact: true }).click();
+      await fix
+        .getByRole('textbox', { name: 'Message to the owner (required)' })
+        .fill('Please take out the photo request.');
+      await fix
+        .getByRole('textbox', { name: 'Reason (required, shown to the owner)' })
+        .fill('A photo is not evidence.');
+      await fix.getByRole('button', { name: `Review decision for ${forklift}` }).click();
+      const asking = page.getByRole('dialog', { name: `Ask the owner to fix ${forklift}?` });
+      await expect(asking).toContainText('The owner is emailed your message and reason.');
+      await asking.getByRole('button', { name: 'Confirm' }).click();
+      await expect(asking).toBeHidden();
+      await expect(card(page, forklift)).toHaveCount(0);
+      expect((await moderationEmails(made, made.jobs.forklift.id)).length).toBe(1);
+      expect((await request.get(await jobHref(visitor, made.jobs.forklift.title))).status()).toBe(200);
+
       // Scenario: Reason required, then Remove unpublishes: the reason's label is the error and nothing changes.
       const remove = card(page, warehouse);
-      await remove.getByRole('radio', { name: 'Remove' }).check();
+      // The radio is visually hidden inside its segment: pick it by its label, as a person does.
+      await remove.getByText('Remove', { exact: true }).click();
+      await expect(remove.getByRole('radio', { name: 'Remove' })).toBeChecked();
       await remove
         .getByRole('textbox', { name: 'Message to the owner (required)' })
         .fill('Please take out the photo request.');

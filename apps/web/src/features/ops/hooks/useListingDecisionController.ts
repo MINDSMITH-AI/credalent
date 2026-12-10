@@ -1,7 +1,7 @@
 import type { ModerationDecision } from '@credalent/jobs';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { decisionErrors, decisionRequest, type ListingDecisionView } from '../domain/moderation.ts';
+import { decisionErrors, decisionRequest, type ListingDecisionView, type QueueItem } from '../domain/moderation.ts';
 import { decideListing } from '../services/decideListing.ts';
 
 /**
@@ -10,7 +10,7 @@ import { decideListing } from '../services/decideListing.ts';
  * changed and stays open. `onDecided` runs once the decision is recorded, before the queue reloads without the listing.
  */
 export function useListingDecisionController(
-  ids: { workspaceId: string; jobId: string },
+  item: Pick<QueueItem, 'workspaceId' | 'jobId' | 'flags'>,
   onDecided: () => void,
 ): ListingDecisionView {
   const router = useRouter();
@@ -36,7 +36,7 @@ export function useListingDecisionController(
     },
     onConfirm: async () => {
       if (decision === null) return;
-      await decideListing(decisionRequest(ids, decision, message, reason));
+      await decideListing(decisionRequest(item, decision, message, reason));
       setOpen(false);
       onDecided();
       router.refresh();

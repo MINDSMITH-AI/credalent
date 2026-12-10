@@ -2,7 +2,13 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import type { FlaggedListing, ListingModeration } from '../contracts/index.ts';
 import { JobError } from '../domain/job.ts';
-import { listingFlags, moderationDecisionSchema, type ModerationDecision } from '../domain/moderation.ts';
+import {
+  listingFlags,
+  moderationDecisionSchema,
+  sameFlags,
+  shownFlagsSchema,
+  type ModerationDecision,
+} from '../domain/moderation.ts';
 import type { PublicJob } from '../domain/public-job.ts';
 import { unlist, type Ports } from './jobs.ts';
 
@@ -27,22 +33,22 @@ export function listingModeration(p: ModerationPorts): ListingModeration {
   const flagged = (rows: Awaited<ReturnType<ModerationPorts['undecided']>>): FlaggedListing[] =>
     rows.flatMap(({ jobId, ownerUserId, job }) => {
       const flags = listingFlags(job);
-      return flags.length
-        ? [{ jobId, ownerUserId, slug: job.slug, title: job.title, postedAt: job.postedAt, flags }]
-        : [];
+      return flags.length ? [{ jobId, ownerUserId, title: job.title, postedAt: job.postedAt, flags }] : [];
     });
 
   return {
     listFlagged: (workspaceId) => p.inWorkspace(workspaceId, async (tx) => flagged(await p.undecided(tx, workspaceId))),
 
-    async decideListing({ operatorId, workspaceId, jobId, ...input }, alongside) {
+    async decideListing({ operatorId, workspaceId, jobId, shown, ...input }, alongside) {
       const decided = moderationDecisionSchema.parse(input);
+      const seen = shownFlagsSchema.parse(shown);
       await p.inWorkspace(workspaceId, async (tx) => {
         // Locks the job row, as every listing write does, so a publish or edit runs before or after, never between.
         const job = await p.storeFor(tx).getJob(workspaceId, jobId, { lock: true });
-        // A stale page or a second operator: the listing changed, was unpublished or was decided since it was shown.
-        if (!job?.published || flagged(await p.undecided(tx, workspaceId, jobId)).length === 0)
-          throw new JobError('not_in_queue');
+        // A stale page or a second operator: the listing was unpublished, decided, or no longer reads as it was shown
+        // (an edit that adds a fee must never be cleared by a "No problem" given to a photo request).
+        const [now] = flagged(await p.undecided(tx, workspaceId, jobId));
+        if (!job?.published || !now || !sameFlags(now.flags, seen)) throw new JobError('not_in_queue');
         if (decided.decision === 'removed') await unlist(p, { tx, workspaceId }, job, p.now());
         await p.setModeration(tx, workspaceId, jobId, decided.decision);
         await alongside?.(tx);

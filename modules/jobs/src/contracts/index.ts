@@ -167,7 +167,7 @@ export {
 } from '../domain/applications.ts';
 export type { ApplicationDays, ApplicationsState } from '../domain/applications.ts';
 export { indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from '../domain/seo.ts';
-export { MODERATION_DECISIONS, moderationDecisionSchema } from '../domain/moderation.ts';
+export { MODERATION_DECISIONS, moderationDecisionSchema, shownFlagsSchema } from '../domain/moderation.ts';
 export type { ListingFlag, ModerationDecision, ModerationDecisionInput } from '../domain/moderation.ts';
 export type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 
@@ -574,7 +574,6 @@ export type FlaggedListing = {
   jobId: string;
   /** The job's creator, the owner who is told the decision (an opaque identity user id). */
   ownerUserId: string;
-  slug: string;
   title: string;
   postedAt: Date;
   flags: ListingFlag[];
@@ -582,7 +581,7 @@ export type FlaggedListing = {
 
 /**
  * The operator console's moderation of job listings (AIV-P5-026, #530), for `/ops` only: each call in the workspace's own
- * withWorkspace as the app role (ADR-012 point 6). Callers check the platformOperator policy first; `decide` is called
+ * withWorkspace as the app role (ADR-012 point 6). Callers check the platformOperator policy first; `decideListing` is called
  * only from server/operator.ts (architecture rule `operator-only-writes`). The rules only fill the queue: nothing is
  * removed without a person's decision.
  */
@@ -593,11 +592,11 @@ export interface ListingModeration {
    * An operator's decision, validated by `moderationDecisionSchema`: "No problem" (a payment-flagged listing may then be
    * offered to search engines), "Ask for a fix" (stays published) or "Remove" (unpublished as AIV-P1-015 does, never
    * deleted). Stored until the listing next changes; `alongside` (the owner's email) runs in the same transaction, then
-   * `listing.moderated` is audited in the platform and workspace logs, last. `JobError('not_in_queue')` when the listing
-   * is no longer published, flagged and undecided.
+   * `listing.moderated` is audited in the platform and workspace logs, last. `shown` is the flags the operator was shown:
+   * `JobError('not_in_queue')` when the listing is no longer published, undecided and flagged exactly so.
    */
   decideListing(
-    input: { operatorId: string; workspaceId: string; jobId: string } & ModerationDecisionInput,
+    input: { operatorId: string; workspaceId: string; jobId: string; shown: ListingFlag[] } & ModerationDecisionInput,
     alongside?: (tx: Tx) => Promise<void>,
   ): Promise<void>;
 }

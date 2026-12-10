@@ -18,6 +18,19 @@ export function listingFlags(job: PublicJob): ListingFlag[] {
   return flags;
 }
 
+/** The flags a person was shown, sent back with their decision so a listing changed since is refused. */
+export const shownFlagsSchema = z.array(
+  z.discriminatedUnion('rule', [
+    z.strictObject({ rule: z.literal('photo') }),
+    z.strictObject({ rule: z.literal('age'), limit: z.int().min(18).max(70) }),
+    z.strictObject({ rule: z.literal('pay') }),
+  ]),
+);
+
+/** Whether the listing still reads as the person saw it: the same rules, in the same order, with the same age. */
+export const sameFlags = (a: readonly ListingFlag[], b: readonly ListingFlag[]): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 /** A person's decision, stored on the listing until it next changes. `public_job_moderation_check` lists these. */
 export const MODERATION_DECISIONS = ['no_problem', 'fix_asked', 'removed'] as const;
 export type ModerationDecision = (typeof MODERATION_DECISIONS)[number];

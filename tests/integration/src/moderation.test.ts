@@ -12,6 +12,7 @@ import {
   offeredToSearch,
   type Competency,
   type JobsContract,
+  type ListingFlag,
   type ListingModeration,
   type PublicJobsContract,
 } from '@credalent/jobs';
@@ -71,6 +72,10 @@ const publicJob = async (jobId: string) => {
   const [row] = await admin.execute<{ slug: string }>(sql`select slug from jobs.public_job where job_id = ${jobId}`);
   return publicJobs.findPublicJob(row?.slug ?? '');
 };
+const PAY = [{ rule: 'pay' }] as ListingFlag[];
+const PHOTO_AGE = [{ rule: 'photo' }, { rule: 'age', limit: 30 }] as ListingFlag[];
+/** A decision on `jobId` by Pia, with the flags her card showed. */
+const on = (jobId: string, shown: ListingFlag[]) => ({ operatorId: PIA, workspaceId: sample, jobId, shown });
 const queue = async () => (await moderation.listFlagged(sample)).map(({ title, flags }) => ({ title, flags }));
 const isPublished = async (jobId: string) => (await as((ctx) => jobs.getJob(ctx, jobId)))?.published;
 const platformEntries = (jobId: string) =>
@@ -143,7 +148,7 @@ describe('Feature: Moderation queue', () => {
       'Logistics Coordinator',
     );
 
-    await moderation.decideListing({ operatorId: PIA, workspaceId: sample, jobId: ids.fee, decision: 'no_problem' });
+    await moderation.decideListing({ ...on(ids.fee, PAY), decision: 'no_problem' });
     const cleared = await publicJob(ids.fee);
     if (!cleared?.open) throw new Error('expected an open listing');
     expect(offeredToSearch(cleared.job, new Date())).toBe(true);
@@ -165,9 +170,7 @@ describe('Feature: Moderation queue', () => {
     const email = vi.fn(async (_tx: unknown) => {});
     await moderation.decideListing(
       {
-        operatorId: PIA,
-        workspaceId: sample,
-        jobId: ids.warehouse,
+        ...on(ids.warehouse, PHOTO_AGE),
         decision: 'fix_asked',
         message: 'Please take out the photo request and the age limit.',
         reason: 'Neither is evidence of ability to do the job.',
@@ -198,6 +201,7 @@ describe('Feature: Moderation queue', () => {
     const remove = {
       operatorId: PIA,
       workspaceId: sample,
+      shown: PAY,
       decision: 'removed',
       message: 'Please change it.',
       reason: 'Asks applicants to pay.',
@@ -213,12 +217,29 @@ describe('Feature: Moderation queue', () => {
     expect((await platformEntries(ids.fee)).length).toBe(1);
   });
 
+  // SAFETY: mutation check: decideListing ignored the flags shown -> this test failed (the fee listing was cleared)
+  it('a stale page: "No problem" given to a photo request never clears a listing edited since to ask for a fee', async () => {
+    const edited = await published('Forklift Driver', 'Send your CV with a recent photo.');
+    expect((await moderation.listFlagged(sample)).find((l) => l.jobId === edited)?.flags).toEqual([{ rule: 'photo' }]);
+    await as((ctx) =>
+      jobs.updateJobDetails(ctx, edited, {
+        title: 'Forklift Driver',
+        description: 'Send your CV with a recent photo. Applicants pay a AED 200 processing fee.',
+        location: null,
+      }),
+    );
+    await expect(
+      moderation.decideListing({ ...on(edited, [{ rule: 'photo' }]), decision: 'no_problem' }),
+    ).rejects.toThrow(JobError);
+    const held = await publicJob(edited);
+    expect(held?.open && offeredToSearch(held.job, new Date())).toBe(false);
+    await as((ctx) => jobs.unpublishJob(ctx, edited));
+  });
+
   it('Scenario: Reason required: "Remove" with a blank reason is refused and nothing changes', async () => {
     await expect(
       moderation.decideListing({
-        operatorId: PIA,
-        workspaceId: sample,
-        jobId: ids.fee,
+        ...on(ids.fee, PAY),
         decision: 'removed',
         message: 'Please change it.',
         reason: ' ',
@@ -240,9 +261,7 @@ describe('Feature: Moderation queue', () => {
     const before = await rows();
 
     await moderation.decideListing({
-      operatorId: PIA,
-      workspaceId: sample,
-      jobId: ids.fee,
+      ...on(ids.fee, PAY),
       decision: 'removed',
       message: 'Please take out the fee before publishing again.',
       reason: 'Asks applicants to pay. A job must cost them nothing.',

@@ -16,6 +16,7 @@ import type {
   EvalRequestInput,
   FlaggedListing,
   JobCounts,
+  ListingFlag,
   ListingModeration,
   ModerationDecisionInput,
   RetireEntryInput,
@@ -351,7 +352,7 @@ export async function moderationQueue(): Promise<QueuedListing[]> {
  * in the same transaction. Checks the policy itself too. Throws `JobError` (`not_in_queue`) from the contract.
  */
 export async function decideListing(
-  input: { workspaceId: string; jobId: string } & ModerationDecisionInput,
+  input: { workspaceId: string; jobId: string; shown: ListingFlag[] } & ModerationDecisionInput,
 ): Promise<void> {
   const operator = await platformOperator();
   await listingModeration().decideListing(
@@ -384,6 +385,8 @@ async function moderationEmail(
   const owner = await getIdentity().getUser(listing.ownerUserId);
   if (!owner) {
     // The opaque ids only, so the operator can tell the owner by hand (AGENTS.md 1.2).
+    // shortcut: the decision still goes through and the card says the owner was emailed; a job's creator is an identity
+    // user that is never deleted today, so this does not happen. Refuse the decision here once identity users can be.
     log.warn({ area: 'ops', 'workspace.id': input.workspaceId, 'job.id': input.jobId }, 'moderation email not queued');
     return undefined;
   }

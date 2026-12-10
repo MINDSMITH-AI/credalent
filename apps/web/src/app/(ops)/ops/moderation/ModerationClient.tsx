@@ -1,22 +1,19 @@
 'use client';
 
-import { useState } from 'react';
 import { ListingDecision } from '@/features/ops/components/ListingDecision.tsx';
 import { ModerationQueue } from '@/features/ops/components/ModerationQueue.tsx';
-import type { ModerationFilter, QueueItem } from '@/features/ops/domain/moderation.ts';
+import type { QueueItem } from '@/features/ops/domain/moderation.ts';
 import { useListingDecisionController } from '@/features/ops/hooks/useListingDecisionController.ts';
+import { useModerationQueueController } from '@/features/ops/hooks/useModerationQueueController.ts';
 
 /** The queue with its filter, and one decision card per flagged listing (AIV-P5-026). */
 export function ModerationClient({ items, emailOn }: { items: QueueItem[]; emailOn: boolean }) {
-  const [filter, setFilter] = useState<ModerationFilter>('all');
-  const [done, setDone] = useState(false);
+  const { onDecided, ...queue } = useModerationQueueController();
   return (
     <ModerationQueue
       items={items}
-      filter={filter}
-      onFilterChange={setFilter}
-      done={done}
-      renderItem={(item) => <ListingDecisionClient item={item} emailOn={emailOn} onDecided={() => setDone(true)} />}
+      {...queue}
+      renderItem={(item) => <ListingDecisionClient item={item} emailOn={emailOn} onDecided={onDecided} />}
     />
   );
 }

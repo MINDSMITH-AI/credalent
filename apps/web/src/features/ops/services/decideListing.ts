@@ -12,7 +12,10 @@ import { listingIdsSchema, type DecideListingRequest } from '../domain/moderatio
  */
 export async function decideListing(input: DecideListingRequest): Promise<void> {
   await platformOperator();
-  const { workspaceId, jobId, ...decision } = input;
-  await decide({ ...listingIdsSchema.parse({ workspaceId, jobId }), ...moderationDecisionSchema.parse(decision) });
+  const { workspaceId, jobId, shown, ...decision } = input;
+  await decide({
+    ...listingIdsSchema.parse({ workspaceId, jobId, shown }),
+    ...moderationDecisionSchema.parse(decision),
+  });
   revalidatePath('/ops/moderation');
 }

@@ -1,5 +1,5 @@
 // The moderation queue (AIV-P5-026, #530). Pure: no React, no I/O (ADR-003).
-import { moderationDecisionSchema, type ListingFlag, type ModerationDecision } from '@credalent/jobs';
+import { moderationDecisionSchema, shownFlagsSchema, type ListingFlag, type ModerationDecision } from '@credalent/jobs';
 import { z } from 'zod';
 
 /** The queue's filter tabs. Portfolio addresses (part 2, AIV-P4-008) and reports have no source yet. */
@@ -23,8 +23,8 @@ export const findingKey = (flags: ListingFlag[]): 'photoAge' | 'photo' | 'age' |
   return photo && age ? 'photoAge' : photo ? 'photo' : age ? 'age' : null;
 };
 
-/** The ids a decision names; the decision itself is the jobs module's schema. */
-export const listingIdsSchema = z.strictObject({ workspaceId: z.uuid(), jobId: z.uuid() });
+/** The listing a decision names and the flags its card showed; the decision itself is the jobs module's schema. */
+export const listingIdsSchema = z.strictObject({ workspaceId: z.uuid(), jobId: z.uuid(), shown: shownFlagsSchema });
 
 export type DecideListingRequest = z.infer<typeof listingIdsSchema> & z.input<typeof moderationDecisionSchema>;
 
@@ -36,11 +36,13 @@ export function decisionErrors(decision: ModerationDecision | null, message: str
 
 /** The request for the chosen decision: message and reason only where the decision carries them. */
 export function decisionRequest(
-  ids: z.infer<typeof listingIdsSchema>,
+  { workspaceId, jobId, flags }: Pick<QueueItem, 'workspaceId' | 'jobId' | 'flags'>,
   decision: ModerationDecision,
   message: string,
   reason: string,
 ): DecideListingRequest {
+  // The ids and the flags shown alone: the server refuses any other key (a queue item's title).
+  const ids = { workspaceId, jobId, shown: flags };
   return decision === 'no_problem' ? { ...ids, decision } : { ...ids, decision, message, reason };
 }
 

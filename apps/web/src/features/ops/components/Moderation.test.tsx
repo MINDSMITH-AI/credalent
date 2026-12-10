@@ -152,4 +152,14 @@ describe('Scenario: Job listings work before portfolio addresses exist', () => {
     expect(screen.getByText(/Portfolio addresses are not yet available/)).toBeTruthy();
     expect(screen.queryByText('Warehouse Supervisor')).toBeNull();
   });
+
+  it('an empty queue says nothing is waiting, with job listings counted as 0', () => {
+    render(
+      <IntlProvider {...intl}>
+        <ModerationQueue items={[]} filter="all" onFilterChange={() => {}} done={false} renderItem={() => null} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Nothing is waiting for a decision.')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Job listings 0' })).toBeTruthy();
+  });
 });
