@@ -274,7 +274,7 @@ export interface AssessmentContract {
    * person: a second replaces the first. Audited `calibration.view_recorded` (actor, candidate id, calibration and job
    * ids, view, origin, time; never the reason) as the last statement. Changes no score, rank or stage, and nothing that scores or ranks reads it.
    * `calibration.record` on the calibration's job; `ForbiddenError`, recording nothing, for interviewers, anyone not on
-   * the job, a calibration of another workspace, or a candidate not among its six.
+   * the job, a calibration of another workspace or of a rubric version no longer approved, or a candidate not among its six.
    */
   recordView(ctx: WorkspaceContext, input: ViewInput): Promise<void>;
   /**

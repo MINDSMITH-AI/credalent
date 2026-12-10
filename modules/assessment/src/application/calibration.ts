@@ -126,15 +126,17 @@ export function calibrationUseCases(ports: CalibrationPorts) {
      * Records the person's view of one of the six, replacing their earlier one, and audits it (actor, candidate, view,
      * origin, time; never the reason) as the last statement. A zod error, before anything is read, when "higher" or "lower" has
      * no reason. `calibration.record` on the calibration's job; `ForbiddenError`, recording nothing, for anyone else, a
-     * calibration the context cannot see, or a candidate not among its six. Changes no score, rank or stage.
+     * calibration the context cannot see or of a rubric version no longer approved, or a candidate not among its six. Changes no score, rank or stage.
      */
     async recordView(ctx: WorkspaceContext, raw: ViewInput): Promise<void> {
       const input = viewInput.parse(raw);
       const store = calibrationFor(ctx.tx);
       const found = await store.byId(ctx.workspaceId, input.calibrationId);
       if (!found) throw new ForbiddenError();
-      await onJob(ctx, found.jobId, 'calibration.record');
-      if (!found.candidateIds.includes(input.candidateId)) throw new ForbiddenError();
+      const { approvedVersionId } = await onJob(ctx, found.jobId, 'calibration.record');
+      // A calibration of a superseded rubric version is closed: its views would tune a rubric no longer in force.
+      if (found.rubricVersionId !== approvedVersionId || !found.candidateIds.includes(input.candidateId))
+        throw new ForbiddenError();
       await store.upsertView({
         workspaceId: ctx.workspaceId,
         calibrationId: found.id,

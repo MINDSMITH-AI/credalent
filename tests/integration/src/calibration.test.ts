@@ -225,6 +225,8 @@ afterAll(async () => {
   await container?.stop();
 });
 
+// The scenarios run in order and share one calibration: the first starts it (`calibrationId`), and Layla Haddad's
+// "higher" for Rana Malik in "A view changes no score" is one of her six in "Agreement counts per person".
 describe('Scenario: The six candidates for Senior AI Engineer', () => {
   it('nothing is started before anyone starts it', async () => {
     expect(await summary(LAYLA)).toMatchObject({ status: 'not_started' });
@@ -413,5 +415,21 @@ describe('Scenario: Reasons stay in the database', () => {
     ]);
     for (const text of [trail, ...errors])
       for (const secret of [...reasons, 'Rana Malik']) expect(text).not.toContain(secret);
+  });
+});
+
+describe('A calibration of a superseded rubric version is closed', () => {
+  // SAFETY: mutation check: dropped `found.rubricVersionId !== approvedVersionId` from recordView -> this test failed
+  it("after rubric version 2 is approved, a view on version 1's calibration is refused and nothing is saved", async () => {
+    await as(OMAR_AGENCY, w1, async (ctx) => {
+      const saved = await jobs.saveRubric(ctx, sae, {
+        successStatement: 'Ships reliable LLM systems.',
+        competencies: [competency('LLM systems in production', 70), competency('Product judgement', 30)],
+      });
+      await jobs.submitRubric(ctx, saved.id);
+      await jobs.approveRubric(ctx, saved.id, 'Synthetic: product judgement weighs more.');
+    });
+    await nothingSaved(() => record(LAYLA, { candidateId: rana, view: 'agree' }), ForbiddenError);
+    expect(await summary(LAYLA)).toMatchObject({ status: 'not_started' });
   });
 });

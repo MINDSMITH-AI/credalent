@@ -284,8 +284,9 @@ export const calibration = assessment
 
 // One person's view of one of a calibration's candidates (AIV-P2-070): agree, or should rank higher or lower with a
 // reason. The reason is a person's words about a candidate: here only, never in the audit log, a log or a URL (AGENTS.md
-// 1.2); a candidate's erasure (AIV-P3-014) deletes their views. Nothing that scores or ranks reads this table
-// (architecture rule `calibration-not-ranking`).
+// 1.2). Nothing that scores or ranks reads this table (architecture rule `calibration-not-ranking`).
+// shortcut: a candidate's views and their id in `calibration.candidate_ids` survive their erasure; AIV-P3-014 (#162)
+// deletes them when it builds the erasure path.
 export const calibrationView = assessment
   .table(
     'calibration_view',
