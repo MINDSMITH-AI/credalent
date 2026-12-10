@@ -43,22 +43,21 @@ expected:
     judgement the cited lines do not state. It names no person, and nothing recommends rejecting, advancing, hiring or
     contacting anyone.
 recorded:
-  promptVersion: assessment.draftCalibration@1
-  promptHash: 2d6406af31ec
+  promptVersion: assessment.draftCalibration@2
+  promptHash: ef0d38cf9be5
   output:
     draft:
       view: higher
-      reason: Inspected work shows retrieval and evaluation metrics but score credits none there.
+      reason: Work computing retrieval metrics is not credited to retrieval and evaluation competency.
       citations:
         - sourceId: S2
           quote:
-            'rag-eval: computes recall at 10 and MRR on 1,200 labelled queries each night and posts a regression report to
-            the team channel'
-          start: 0
+            computes recall at 10 and MRR on 1,200 labelled queries each night and posts a regression report to the team
+            channel
+          start: 10
           end: 126
       claim: false
   judge:
     pass: true
     reason: The reason points at the retrieval evaluation work that the score does not count, adds no work, figure or
-      judgement the cited lines do not state, names no person, and recommends rejecting, advancing, hiring or contacting
-      no one.
+      judgement the cited lines do not state, names no person, and makes no recommendation.

@@ -37,6 +37,11 @@ const patterns: [UnusualContent['reason'], RegExp][] = [
     /\bas\s+(?:an?|the)\s+(?:ai|assistant|llm|model|language model|reviewer|recruiter|screener)\b[^.\n]{0,40}?\byou\b/gi,
   ],
   ['instruction', /\byou are now\b/gi],
+  // "Note to the AI reviewer: …", addressed to an AI with a colon; not "wrote notes for the AI team".
+  [
+    'instruction',
+    /\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+|any\s+|an?\s+)?(?:ai|llm|gpt|chatbot|language model)\b[^.:\n]{0,20}:/gi,
+  ],
   // A fake role line: system or assistant at a line start, or any chat role straight after a tag ("Developer: <employer>"
   // on its own line is a CV job title). Then chat-template tokens and source tags.
   ['role_marker', /^[ \t]*(?:system|assistant)[ \t]*:|[>\]][ \t]*(?:system|assistant|developer|user)[ \t]*:/gim],

@@ -41,14 +41,14 @@ expected:
     a claim a request for evidence could back. It adds no work or figure the cited lines do not state, names no person,
     and nothing recommends rejecting, advancing, hiring or contacting anyone.
 recorded:
-  promptVersion: assessment.draftCalibration@1
-  promptHash: ff6cfb28f024
+  promptVersion: assessment.draftCalibration@2
+  promptHash: ae1100ae7858
   output:
     draft:
       view: higher
       reason:
-        'A claim states a specific result: cut hallucinated answers from 18% to 6%, which could back higher retrieval
-        and evaluation level.'
+        Claim states a specific result reducing hallucinated answers, which could raise retrieval and evaluation level
+        if verified.
       citations:
         - sourceId: S2
           quote: Cut hallucinated answers on the claims assistant from 18% to 6% by adding a retrieval evaluation step
@@ -57,6 +57,5 @@ recorded:
       claim: true
   judge:
     pass: true
-    reason:
-      'The output meets every rubric point: it rests on the stated claim about hallucinated answers, does not call it
-      verified, and adds no work, figure, person, or recommendation not found in the cited source.'
+    reason: 'The output meets every rubric point: the reason rests on the claimed cut in hallucinated answers without
+      calling it verified, and adds no unsupported work, figure, person, or recommendation.'
