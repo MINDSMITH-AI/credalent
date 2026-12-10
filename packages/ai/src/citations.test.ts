@@ -380,6 +380,23 @@ describe('Scenario: The retry is shown the in-source run of the rejected quote',
     );
   });
 
+  // SAFETY: mutation check: added the last answer to the span attributes of the rejected attempt -> this test failed
+  it('the second request carries the first answer, the first does not, and no span or log holds it', async () => {
+    const { run, prompts } = answers(rejected(joined), statement([{ sourceId: 'S1', quote: 'Python' }]));
+    const lines: string[] = [];
+    const warn = vi
+      .spyOn(log, 'warn')
+      .mockImplementation(((...args: unknown[]) => void lines.push(JSON.stringify(args))) as never);
+    await run({ sources: inline });
+    warn.mockRestore();
+    expect(prompts[0]).not.toContain('last-answer');
+    expect(prompts[1]).toContain('<last-answer trust=\\"untrusted\\">');
+    expect(prompts[1]).toContain('Nice to have: Experience with right-to-left layouts for Arabic.');
+    expect(JSON.stringify(spans.getFinishedSpans().map((s) => [s.attributes, s.events])) + lines.join()).not.toMatch(
+      /right-to-left|Arabic/,
+    );
+  });
+
   it('a quote with no run in the source fails as before, after a prompt with no run block', async () => {
     const bad = rejected('Kubernetes operators at scale');
     const { run, prompts } = answers(bad, bad);
