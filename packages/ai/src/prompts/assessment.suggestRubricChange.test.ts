@@ -75,7 +75,7 @@ describe('Scenario: The model output is rejected when it does not hold', () => {
   });
 
   it('rejects a competency not in the guide, a "from" that is not its weight, and one named twice', () => {
-    const [, fromPython] = FIVE_TO_PRODUCT;
+    const fromPython = { competency: 'K1', from: 60, to: 55 };
     expect(rulesOf([{ competency: 'K9', from: 15, to: 20 }, fromPython])).toContain(
       'change.weights.0:unknown_competency',
     );

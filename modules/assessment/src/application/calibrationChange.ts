@@ -60,7 +60,7 @@ export type CalibrationChangePorts = Pick<Ports, 'authorize' | 'rankingJob' | 's
     competencies: readonly { id: string; name: string; weightPercent: number; levelNeeded: number }[];
   } | null>;
   identifiersOf(ctx: WorkspaceContext, candidateId: string): Promise<Identifiers | undefined>;
-  jobs: Pick<JobsContract, 'getApprovedRubric' | 'saveRubric' | 'submitRubric'>;
+  jobs: Pick<JobsContract, 'getApprovedRubric' | 'listRubricVersions' | 'saveRubric' | 'submitRubric'>;
   /** Writes a `calibration.change_*` entry about the calibration in `ctx.tx`: the last statement before commit. */
   auditChoice(
     ctx: WorkspaceContext,
@@ -102,16 +102,22 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
     return current ? all.filter((r) => current.has(r.candidateId)) : all;
   };
 
-  /** The choice a person already made on this calibration, if any: the latest proposal or keep. */
-  const chosen = async (ctx: WorkspaceContext, calibrationId: string): Promise<RubricSuggestion | null> => {
+  /**
+   * The choice a person already made on this calibration, if any: the latest keep, or the latest proposal while its
+   * draft still waits for approval. A draft returned or taken back to draft no longer says "sent", and the suggestion
+   * is offered again (proposing then is `stale` while that draft is open).
+   */
+  const chosen = async (ctx: WorkspaceContext, jobId: string, calibrationId: string) => {
     const entry = (await ports.choicesOf(ctx, calibrationId))
       .filter((e) => e.action === 'calibration.change_proposed' || e.action === 'calibration.change_kept')
       .at(-1);
     if (!entry) return null;
     const version = Number(entry.after?.['version']);
-    return entry.action === 'calibration.change_proposed'
-      ? { status: 'proposed', version, inForce: Number(entry.after?.['fromVersion']) }
-      : { status: 'kept', version };
+    if (entry.action === 'calibration.change_kept') return { status: 'kept', version } satisfies RubricSuggestion;
+    const draft = (await jobs.listRubricVersions(ctx, jobId))?.find((v) => v.id === entry.after?.['rubricVersionId']);
+    return draft?.status === 'awaiting_approval'
+      ? ({ status: 'proposed', version, inForce: Number(entry.after?.['fromVersion']) } satisfies RubricSuggestion)
+      : null;
   };
 
   /** The read step: authorises, and gives the choice already made or everything the model call needs. */
@@ -123,7 +129,7 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
     const approved = await jobs.getApprovedRubric(ctx, jobId);
     const rubric = await ports.approvedRubric(ctx.tx, ctx.workspaceId, jobId);
     if (!approved || rubric?.id !== found.rubricVersionId || approved.id !== rubric.id) return { done: null };
-    const decided = await chosen(ctx, found.id);
+    const decided = await chosen(ctx, jobId, found.id);
     if (decided) return { done: decided };
 
     const ranked = await results(ctx, jobId);
@@ -141,6 +147,13 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
       // SAFETY: fails closed: with one person's identifiers unknown, no reason is sent.
       if (!person) return { done: none(approved.version, 'MissingIdentifiers') };
       people.push(person);
+    }
+    // A reason may name another candidate ("should rank above …"): every ranked person's identifiers go too.
+    // shortcut: one identifiers read per ranked candidate; batch it in the candidates module if a job passes ~200.
+    const others: Identifiers[] = [];
+    for (const row of rows.filter((r) => !candidateIds.includes(r.candidateId))) {
+      const person = await ports.identifiersOf(ctx, row.candidateId);
+      if (person) others.push(person);
     }
     const input: RubricChangeInput = {
       competencies: rubric.competencies.map(({ name, weightPercent, levelNeeded }) => ({
@@ -161,7 +174,7 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
       ranked: rows.length,
       views: views.map((v) => ({ candidate: candidateIds.indexOf(v.candidateId), view: v.view })),
     };
-    return { workspaceId: ctx.workspaceId, approved, rubric, ranked, views, input, people };
+    return { workspaceId: ctx.workspaceId, approved, rubric, ranked, views, input, people, others };
   }
 
   return {
@@ -177,7 +190,7 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
     async suggestRubricChange(inWorkspace: InWorkspace, jobId: string): Promise<RubricSuggestion | null> {
       const read = await inWorkspace((ctx) => prepare(ctx, jobId));
       if ('done' in read) return read.done;
-      const { approved, rubric, ranked, views, input, people } = read;
+      const { approved, rubric, ranked, views, input, people, others } = read;
       let answer;
       try {
         answer = await ports.ai.generateStructured({
@@ -187,11 +200,12 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
           ),
           workspaceId: read.workspaceId,
           jobId,
-          // Every disagreed-on person's identifiers are replaced in every reason (ADR-006 point 7, AIV-P1-080).
+          // Every ranked person's identifiers are replaced in every reason (ADR-006 point 7, AIV-P1-080).
           identifiers: {
             names: people.flatMap((p) => p.names),
-            emails: people.flatMap((p) => p.emails),
-            phones: people.flatMap((p) => p.phones),
+            emails: [...people, ...others].flatMap((p) => p.emails),
+            phones: [...people, ...others].flatMap((p) => p.phones),
+            others: others.flatMap((p) => p.names),
           },
         });
       } catch (error) {

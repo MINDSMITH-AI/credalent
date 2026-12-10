@@ -86,11 +86,12 @@ export async function proposeRubricChange(input: unknown): Promise<ProposeResult
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      // The email is queued before the module's audit writes, which stay last (AGENTS.md 3.6).
+      // Read first: the email is queued, and the module's audit write is the last statement (AGENTS.md 3.6).
+      const owner = await ownerOf(ctx, parsed.data.jobId);
       const { version } = await getAssessment().proposeRubricChange(ctx, parsed.data, async (sent) => {
         await queueApprovalRequest(ctx, sent);
       });
-      return { version, owner: await ownerOf(ctx, parsed.data.jobId) };
+      return { version, owner };
     });
   } catch (error) {
     unstable_rethrow(error);

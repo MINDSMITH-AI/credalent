@@ -63,9 +63,8 @@ export type { FeedbackInput, ReasonCode, SubjectKind, Verdict } from '../domain/
 export type { Outcome } from '../domain/outcome.ts';
 export type { CalibrationDraft, CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
-export { FROM_CALIBRATION } from '../application/calibrationChange.ts';
-export type { CitedView, RubricSuggestion } from '../application/calibrationChange.ts';
-export type { ProposalInput, WeightChange } from '../domain/reweigh.ts';
+export type { RubricSuggestion } from '../application/calibrationChange.ts';
+export type { ProposalInput } from '../domain/reweigh.ts';
 export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
 /**

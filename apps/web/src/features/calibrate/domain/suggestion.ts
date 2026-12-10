@@ -58,7 +58,11 @@ export function suggestionView(
   };
 }
 
-/** "Propose as scoring guide version N" as the browser sends it: ids and whole percentages, checked again by assessment. */
+/**
+ * "Propose as scoring guide version N" as the browser sends it: ids and whole percentages, checked again by assessment
+ * (`proposalInput`, with the totals and limits). Its own schema: the module's is a value export, which would bring the
+ * module's contracts into the browser bundle (see calibrate.ts).
+ */
 export const proposeSchema = z.strictObject({
   jobId: z.uuid(),
   rubricVersionId: z.uuid(),

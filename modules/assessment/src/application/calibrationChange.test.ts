@@ -61,7 +61,7 @@ const RESULTS: StoredAssessment[] = Object.entries(PEOPLE).map(([name, levels], 
   assessedAt: day,
 }));
 const REASON_LAYLA = 'Product judgement the CV undersells.';
-const REASON_HASSAN = 'Rana Malik led the pricing launch; real product judgement.';
+const REASON_HASSAN = 'Rana Malik led the pricing launch; real product judgement, more than Arjun Menon.';
 const VIEWS: RecordedView[] = [
   { userId: LAYLA, candidateId: RANA, view: 'higher', reason: REASON_LAYLA, origin: 'person' },
   { userId: HASSAN, candidateId: RANA, view: 'higher', reason: REASON_HASSAN, origin: 'ai_draft' },
@@ -102,7 +102,7 @@ const GOOD = {
   },
 };
 
-function setup(answer: unknown = GOOD) {
+function setup(answer: unknown = GOOD, views: RecordedView[] = VIEWS) {
   const calls = {
     model: 0,
     actions: [] as string[],
@@ -111,6 +111,7 @@ function setup(answer: unknown = GOOD) {
     audit: [] as unknown[],
   };
   const choices: { action: string; after: Record<string, unknown> }[] = [];
+  const draft = { id: id(20), version: 3, status: 'awaiting_approval' };
   const model = fakeProvider({ completion: JSON.stringify(answer) }).languageModel('gpt-main');
   const real = createAiClient({
     provider: { ...fakeProvider(), languageModel: () => model },
@@ -128,7 +129,7 @@ function setup(answer: unknown = GOOD) {
     calibrationFor: () =>
       ({
         forVersion: async () => ({ id: CAL, jobId: JOB, rubricVersionId: V2, candidateIds: [RANA] }),
-        views: async () => VIEWS,
+        views: async () => views,
       }) as never,
     ai: {
       generateStructured: (input) => {
@@ -144,6 +145,7 @@ function setup(answer: unknown = GOOD) {
     }),
     jobs: {
       getApprovedRubric: async () => APPROVED,
+      listRubricVersions: async () => [draft, APPROVED] as Rubric[],
       saveRubric: async (_ctx, _jobId, input) => {
         calls.saved.push(input);
         return { ...APPROVED, id: id(20), version: 3, revision: 0, status: 'draft' };
@@ -160,7 +162,7 @@ function setup(answer: unknown = GOOD) {
     choicesOf: async () => choices,
   };
   const prompt = () => JSON.stringify((model as unknown as { doGenerateCalls: { prompt: unknown }[] }).doGenerateCalls);
-  return { calls, prompt, ...calibrationChangeUseCases(ports) };
+  return { calls, prompt, draft, ...calibrationChangeUseCases(ports) };
 }
 const inWorkspace =
   (ctx: WorkspaceContext) =>
@@ -219,17 +221,9 @@ describe('Scenario: The suggestion and its effect', () => {
   });
 
   it('asks no model when nobody gave a reason', async () => {
-    const { suggestRubricChange, calls } = setup();
-    VIEWS.splice(0, 2);
-    try {
-      expect(await suggestRubricChange(inWorkspace(recruiter), JOB)).toEqual({ status: 'none', version: 2 });
-      expect(calls.model).toBe(0);
-    } finally {
-      VIEWS.unshift(
-        { userId: LAYLA, candidateId: RANA, view: 'higher', reason: REASON_LAYLA, origin: 'person' },
-        { userId: HASSAN, candidateId: RANA, view: 'higher', reason: REASON_HASSAN, origin: 'ai_draft' },
-      );
-    }
+    const { suggestRubricChange, calls } = setup(GOOD, VIEWS.slice(2));
+    expect(await suggestRubricChange(inWorkspace(recruiter), JOB)).toEqual({ status: 'none', version: 2 });
+    expect(calls.model).toBe(0);
   });
 });
 
@@ -238,7 +232,7 @@ describe('Scenario: The model output is rejected when it does not hold', () => {
     const over = { change: { ...GOOD.change, weights: [{ competency: 'K2', from: 15, to: 25 }, FIVE_TO_PRODUCT[1]] } };
     const { suggestRubricChange, calls } = setup(over);
     expect(await suggestRubricChange(inWorkspace(recruiter), JOB)).toEqual({ status: 'none', version: 2 });
-    // Asked once more, then rejected.
+    // One call: the client asks once more inside it, then rejects the answer.
     expect(calls.model).toBe(1);
   });
 
@@ -253,7 +247,9 @@ describe('Scenario: The model output is rejected when it does not hold', () => {
 });
 
 describe('Scenario: Reasons reach the model without names', () => {
-  it('sends each reason as data with the names and contacts replaced', async () => {
+  // SAFETY: mutation check: dropped `others` (every other ranked person's names) from the identifiers -> this test
+  // failed ("Arjun Menon" reached the model)
+  it('sends each reason as data with the names and contacts replaced, another candidate’s name included', async () => {
     const { suggestRubricChange, prompt } = setup();
     await suggestRubricChange(inWorkspace(recruiter), JOB);
     const sent = prompt();
@@ -263,6 +259,7 @@ describe('Scenario: Reasons reach the model without names', () => {
     expect(sent).toMatch(
       /<source id=\\"S2\\" kind=\\"document\\" trust=\\"untrusted\\">\\n\[CANDIDATE\] led the pricing/,
     );
+    expect(sent).toContain('more than [PERSON]');
   });
 });
 
@@ -296,8 +293,8 @@ describe('Scenario: Propose a new version', () => {
     ]);
   });
 
-  it('then shows the proposal, asking no model', async () => {
-    const { proposeRubricChange, suggestRubricChange, calls } = setup();
+  it('then shows the proposal, asking no model, while the draft waits for approval', async () => {
+    const { proposeRubricChange, suggestRubricChange, calls, draft } = setup();
     await proposeRubricChange(recruiter, PROPOSAL);
     expect(await suggestRubricChange(inWorkspace(recruiter), JOB)).toEqual({
       status: 'proposed',
@@ -305,6 +302,9 @@ describe('Scenario: Propose a new version', () => {
       inForce: 2,
     });
     expect(calls.model).toBe(0);
+    // Returned by the hiring owner: it no longer reads "sent", and the suggestion is offered again.
+    draft.status = 'returned';
+    expect((await suggestRubricChange(inWorkspace(recruiter), JOB))?.status).toBe('suggested');
   });
 
   it('refuses, writing nothing, a weight that is not the one in force or a view that is not recorded', async () => {
@@ -323,6 +323,19 @@ describe('Scenario: Propose a new version', () => {
     const { proposeRubricChange, calls } = setup();
     const over = { ...PROPOSAL, weights: [PROPOSAL.weights[0], { competencyId: PYTHON, from: 60, to: 60 - 4 }] };
     await expect(proposeRubricChange(recruiter, over as typeof PROPOSAL)).rejects.toThrow('weights_total');
+    expect(calls.saved).toEqual([]);
+  });
+
+  it('refuses a move larger than the suggestion may make', async () => {
+    const { proposeRubricChange, calls } = setup();
+    const large = {
+      ...PROPOSAL,
+      weights: [
+        { competencyId: PRODUCT, from: 15, to: 30 },
+        { competencyId: PYTHON, from: 60, to: 45 },
+      ],
+    };
+    await expect(proposeRubricChange(recruiter, large)).rejects.toThrow('move_too_large');
     expect(calls.saved).toEqual([]);
   });
 });

@@ -80,10 +80,8 @@ export {
   SUGGEST_RUBRIC_CHANGE_SYSTEM,
   SUGGEST_RUBRIC_CHANGE_VERSION,
   suggestRubricChangeRequest,
-  type RubricChangeCandidate,
-  type RubricChangeCompetency,
+  MAX_MOVE,
   type RubricChangeInput,
-  type RubricChangeView,
 } from './prompts/assessment.suggestRubricChange.ts';
 export {
   AI_POLICIES,

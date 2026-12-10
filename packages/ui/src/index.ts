@@ -90,7 +90,6 @@ export {
   SendIcon,
   SparkleIcon,
 } from './ViewIcons.tsx';
-// AIV-P2-072: "Keep version N" on Calibrate, the assistant drawer's close.
 export { CloseIcon } from './CloseIcon.tsx';
 
 // AIV-P2-077: a workspace's logo tile and accent strip (ADR-016)

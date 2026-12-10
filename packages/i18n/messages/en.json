@@ -2470,7 +2470,7 @@
       "sentNoOwner": "Version {version} sent for approval. Version {inForce} stays in force until then.",
       "kept": "Version {version} kept. Nothing changed.",
       "stale": "The scoring guide changed since this suggestion. Reload the page to see it.",
-      "failed": "Nothing was sent. Try again.",
+      "failed": "Nothing was recorded. Try again.",
       "unnamed": "Unnamed applicant"
     }
   },

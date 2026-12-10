@@ -1,6 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { CloseIcon, IconButton, SendIcon, SuccessBanner } from '@credalent/ui';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import type { SuggestionController } from '../domain/suggestion.ts';
 
 /**
@@ -8,18 +8,26 @@ import type { SuggestionController } from '../domain/suggestion.ts';
  * line (the copy lint); "Propose" and "Keep" are icon-only with a tooltip and the same words as their name, and not the
  * artboard's primary button ("Calibrate with AI" is the page's one primary, owner's word of 10 Dec 2026); the cited
  * reasons' AI-drafted count follows "From your two disagreements" (same amendment); hiring owners see the suggestion
- * without the two buttons, since the scoring guide is the recruiter's to change (ADR-014).
+ * without the two buttons, since the scoring guide is the recruiter's to change (ADR-014); "Keep" shows a close icon (the
+ * suggestion is set aside; the amendment names no icon). While a choice is sent the buttons are `aria-disabled`, not
+ * `disabled`, so the focused one keeps focus (the controller ignores a second press).
  */
 export function SuggestedChange({ controller, canPropose }: { controller: SuggestionController; canPropose: boolean }) {
   const t = useTranslations('calibrate.suggestion');
   const { view, pending, error, onPropose, onKeep } = controller;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const chosen = view.status === 'proposed' || view.status === 'kept';
+  // The pressed button leaves with the choice: focus goes to the section, not to the page's start.
+  useEffect(() => {
+    if (chosen) heading.current?.focus();
+  }, [chosen]);
   return (
     <section
       aria-labelledby="calibrate-suggestion"
       aria-busy={view.status === 'loading'}
       className="flex flex-col gap-3 rounded-card border border-text bg-surface p-5 shadow-1"
     >
-      <h2 id="calibrate-suggestion" className="font-display text-section text-text">
+      <h2 id="calibrate-suggestion" ref={heading} tabIndex={-1} className="font-display text-section text-text">
         {t('title')}
       </h2>
       {view.status === 'loading' && <p className="text-meta text-text-2">{t('loading')}</p>}
@@ -30,6 +38,7 @@ export function SuggestedChange({ controller, canPropose }: { controller: Sugges
             {t('from', { count: view.views.length })}
             {view.drafted > 0 && ` · ${t('drafted', { count: view.drafted })}`}
           </p>
+          {/* shortcut: the sentence is joined from parts in English order; make it whole ICU messages when Arabic ships. */}
           <p>
             {view.raised.map((r, i) => (
               <Fragment key={r.name}>
@@ -57,13 +66,13 @@ export function SuggestedChange({ controller, canPropose }: { controller: Sugges
               <IconButton
                 label={t('propose', { version: view.version + 1 })}
                 icon={<SendIcon />}
-                disabled={pending}
+                aria-disabled={pending}
                 onClick={onPropose}
               />
               <IconButton
                 label={t('keep', { version: view.version })}
                 icon={<CloseIcon />}
-                disabled={pending}
+                aria-disabled={pending}
                 onClick={onKeep}
               />
             </div>

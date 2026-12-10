@@ -58,7 +58,7 @@ const questionsNotWired = async (): Promise<never> => {
 export function createAssessment(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace'>,
   audit: Pick<AuditContract, 'record' | 'listFor'>,
-  jobs: Pick<JobsContract, 'getJob' | 'getApprovedRubric' | 'saveRubric' | 'submitRubric'>,
+  jobs: Pick<JobsContract, 'getJob' | 'getApprovedRubric' | 'listRubricVersions' | 'saveRubric' | 'submitRubric'>,
   now: () => Date = () => new Date(),
   // Fails closed: with no resolver a hiring owner or interviewer reads no assessment (intake's resolver, AIV-P1-091).
   candidateJob: Ports['candidateJob'] = async () => null,
