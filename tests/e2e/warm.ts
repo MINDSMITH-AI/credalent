@@ -78,7 +78,11 @@ async function openRealJobStages(context: BrowserContext) {
  * Best effort: a warm-up only saves compile time, so a click lost before hydration must not fail the shard.
  */
 const openRealPages = (context: BrowserContext) =>
-  Promise.all([openRealProfile(context), openRealJobStages(context)].map((p) => p.catch(() => undefined)));
+  Promise.all(
+    [openRealProfile, openRealJobStages].map((warmOne) =>
+      warmOne(context).catch(() => console.warn(`warm.ts: ${warmOne.name} failed; its pages compile in the tests`)),
+    ),
+  );
 
 /** Signs in through the mocked tenant (the proxy sends a request without a session to sign-in, uncompiled). */
 async function signedIn(context: BrowserContext, baseURL: string, from: string, email: string) {
