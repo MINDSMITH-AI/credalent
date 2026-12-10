@@ -1,0 +1,1 @@
+ALTER TABLE "interviews"."interview" ADD COLUMN "scorecard_reminded_day" integer DEFAULT 0 NOT NULL;

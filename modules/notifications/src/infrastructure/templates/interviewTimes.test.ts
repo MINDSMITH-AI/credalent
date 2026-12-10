@@ -77,3 +77,18 @@ it('scorecard-reminder: the round, the job and the scorecard link', async () => 
   expect(subject).toBe('Scorecard due: Round 1, Senior AI Engineer');
   await expect(text).toMatchFileSnapshot('__snapshots__/scorecard-reminder.txt');
 });
+
+// AIV-P2-008: the automatic reminder names the round and the job, never the candidate (AGENTS.md 1.2), and holds no
+// evidence or score: only the link to the scorecard.
+it('scorecard-overdue: the round, the job and the scorecard link; no candidate, evidence or score', async () => {
+  const link = 'https://credalent.example/app/interviews/0190d4a2-0000-7000-9000-000000000060';
+  const { subject, text } = await renderEmail(
+    'scorecard-overdue',
+    { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: new Date('2026-11-16T06:00:00Z'), link },
+    ctx(ayesha),
+  );
+  expect(subject).toBe('Scorecard due: Round 1, Senior AI Engineer');
+  expect(text).toContain(link);
+  expect(text).not.toMatch(/of 100|backed by evidence/);
+  await expect(text).toMatchFileSnapshot('__snapshots__/scorecard-overdue.txt');
+});

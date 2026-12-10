@@ -220,13 +220,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
           set: { accent, logoFileId, updatedBy, updatedAt: sql`now()` },
         });
     },
-    async readSettings(workspaceId) {
-      const [row] = await tx
-        .select({ value: settings.value })
-        .from(settings)
-        .where(eq(settings.workspaceId, workspaceId));
-      return row?.value ?? null;
-    },
+    readSettings: (workspaceId) => readSettings(tx, workspaceId),
     async writeSettings(workspaceId, value, updatedBy) {
       await tx
         .insert(settings)
@@ -472,6 +466,12 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Workspac
     .from(member)
     .where(and(inWorkspace(workspaceId), eq(member.status, 'active')));
   return { ...found, activeMembers: members?.n ?? 0 };
+}
+
+/** The workspace's stored settings (AIV-P1-051), before defaults; null when none were ever saved. */
+export async function readSettings(tx: Tx, workspaceId: string): Promise<Record<string, unknown> | null> {
+  const [row] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.workspaceId, workspaceId));
+  return row?.value ?? null;
 }
 
 /** The workspace's status and created date only (AIV-P2-051), over its own scoped transaction; the filter and RLS apply. */

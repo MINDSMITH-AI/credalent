@@ -44,6 +44,7 @@ import {
   type DecisionPorts,
   type SummaryPorts,
 } from './application/summary.ts';
+import { remindOverdue, type ReminderPorts } from './application/reminders.ts';
 import { submitUseCases, type SubmitPorts } from './application/submit.ts';
 import { purgeTranscripts, transcriptUseCases } from './application/transcripts.ts';
 import {
@@ -59,7 +60,7 @@ import { consentStore } from './infrastructure/consentRepository.ts';
 import { guideStore } from './infrastructure/guideRepository.ts';
 import { linkStore } from './infrastructure/linkRepository.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
-import { interviewStore } from './infrastructure/repository.ts';
+import { interviewStore, reminderStore } from './infrastructure/repository.ts';
 import { candidateLinks, inbox, outbox, timeOffers } from './infrastructure/schema.ts';
 import { summaryStore } from './infrastructure/summaryRepository.ts';
 import { transcriptStore } from './infrastructure/transcriptRepository.ts';
@@ -486,6 +487,72 @@ export function createTranscriptPurgeJob(config: {
     for (const workspaceId of ids)
       transcripts += await withWorkspace(config.db, workspaceId, (tx) => purgeTranscripts(ports, tx, workspaceId));
     return { workspaces: ids.length, transcripts };
+  };
+}
+
+/**
+ * The cause of an email about an interview's slot (AIV-P2-090, AIV-P2-091): a uuid (version 8) from the interview and
+ * its time, so the same slot always has the same cause, and `notifications.message_interview_invitation_key` queues
+ * the candidate's invitation once per slot. A moved interview's slot counts its moves (AIV-P1-310): moved away and back,
+ * the candidate can be invited again. The interviewer's booking email has it too, so its reminders find it (AIV-P2-008).
+ */
+export function slotId({ id, timesMoved }: { id: string; timesMoved: number }, scheduledAt: Date): string {
+  const slot = [id, scheduledAt.toISOString(), ...(timesMoved ? [timesMoved] : [])].join('|');
+  const h = createHash('sha256').update(slot).digest('hex');
+  const variant = ((Number.parseInt(h.charAt(16), 16) & 3) | 8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
+ * The worker's overdue-scorecard reminders (AIV-P2-008): every active workspace in its own transaction under its RLS,
+ * each open scorecard a day or more past its interview's time reminded once a day, up to the workspace's
+ * `scorecardReminderMax`, with the reminder sealed on the interviewer's booking email (`interview-scheduled`, queued by
+ * the web app with the slot's cause), through `reminders` (the notifications composition's `createReminderQueue`).
+ * `readJob` is the jobs composition's `readJobAsSystem`, `canInterview` the workspaces composition's
+ * `canSeeJobAsSystem`, `maxReminders` reads its `settingsAsSystem`. Idempotent. Counts only.
+ */
+export function createScorecardReminderSweep(config: {
+  db: Db;
+  reminders: {
+    queueReminder(
+      ctx: { tx: Tx; workspaceId: string },
+      input: { causedBy: string; last: boolean; template: 'interview-scheduled' },
+    ): Promise<{ messageId: string } | null>;
+  };
+  maxReminders: ReminderPorts['maxReminders'];
+  readJob: ReminderPorts['readJob'];
+  canInterview: ReminderPorts['canInterview'];
+  /** The active workspaces' opaque ids: a suspended workspace's members are not chased. */
+  workspaceIds(): Promise<string[]>;
+  now?: () => Date;
+}): () => Promise<{ workspaces: number; reminded: number }> {
+  const ports: ReminderPorts = {
+    storeFor: reminderStore,
+    maxReminders: config.maxReminders,
+    readJob: config.readJob,
+    canInterview: config.canInterview,
+    queueReminder: async (tx, workspaceId, interview) =>
+      interview.scheduledAt !== null &&
+      (await config.reminders.queueReminder(
+        { tx, workspaceId },
+        { causedBy: slotId(interview, interview.scheduledAt), last: false, template: 'interview-scheduled' },
+      )) !== null,
+    now: config.now ?? (() => new Date()),
+  };
+  return async () => {
+    const ids = await config.workspaceIds();
+    let reminded = 0;
+    for (const workspaceId of ids)
+      try {
+        reminded += await withWorkspace(config.db, workspaceId, (tx) => remindOverdue(ports, tx, workspaceId));
+      } catch (error) {
+        // One workspace's failure (rolled back) never stops the others' reminders; the next pass tries it again.
+        log.error(
+          { area: 'interviews', workspaceId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'scorecard reminder sweep failed for a workspace',
+        );
+      }
+    return { workspaces: ids.length, reminded };
   };
 }
 

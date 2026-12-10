@@ -22,8 +22,9 @@ const attachments = z.array(attachmentSchema).max(4);
 
 /**
  * What is sealed on the row: everything personal the worker needs to send (AIV-P0-017). An evidence request also seals
- * its two reminders (AIV-P1-040), more to come and last, and a shortlist with an answer-by date its one (AIV-P1-268),
- * rendered while the link is at hand: only the link's hash is kept anywhere else.
+ * its two reminders (AIV-P1-040), more to come and last, a shortlist with an answer-by date its one (AIV-P1-268), and
+ * an interviewer's booking email its overdue-scorecard reminder (AIV-P2-008), rendered while the link is at hand: only
+ * the link's hash is kept anywhere else, and the worker renders no email.
  */
 export type SealedEmail = { to: string; replyTo: Sender; reminders?: Rendered[] } & Rendered;
 
@@ -134,6 +135,7 @@ export async function queueEmail<T extends TemplateName>(
     throw new EmailError('invalid_data', ['attachments']);
   const request = input.template === 'evidence-request' ? (data.data as TemplateData['evidence-request']) : null;
   const shortlist = input.template === 'pack-shared' ? (data.data as TemplateData['pack-shared']) : null;
+  const booked = input.template === 'interview-scheduled' ? (data.data as TemplateData['interview-scheduled']) : null;
   const sentAt = ports.now();
   const reminders: Rendered[] | undefined = request
     ? [
@@ -142,7 +144,16 @@ export async function queueEmail<T extends TemplateName>(
       ]
     : shortlist?.answerBy
       ? [await ports.render('pack-reminder', { ...shortlist, answerBy: shortlist.answerBy }, sender.data, branding)]
-      : undefined;
+      : booked
+        ? [
+            await ports.render(
+              'scorecard-overdue',
+              { jobTitle: booked.jobTitle, round: booked.round, scheduledAt: booked.scheduledAt, link: booked.link },
+              sender.data,
+              branding,
+            ),
+          ]
+        : undefined;
   const row: MessageRow = {
     id: ports.newId(),
     workspaceId: ctx.workspaceId,
@@ -162,7 +173,12 @@ export async function queueEmail<T extends TemplateName>(
 }
 
 /** The email each reminder follows, and the template its reminder is logged as. */
-const REMINDED = { 'evidence-request': 'evidence-request-reminder', 'pack-shared': 'pack-reminder' } as const;
+const REMINDED = {
+  'evidence-request': 'evidence-request-reminder',
+  'pack-shared': 'pack-reminder',
+  // The interviewer's booking email seals one overdue-scorecard reminder, sent up to the workspace's maximum (AIV-P2-008).
+  'interview-scheduled': 'scorecard-overdue',
+} as const;
 export type RemindedTemplate = keyof typeof REMINDED;
 
 export type ReminderPorts = Pick<QueuePorts, 'seal' | 'insert' | 'publishQueued' | 'newId' | 'now'> & {
@@ -178,7 +194,8 @@ export type ReminderPorts = Pick<QueuePorts, 'seal' | 'insert' | 'publishQueued'
 
 /**
  * Queues an evidence request's automatic reminder (AIV-P1-040), `last` or one more to come, or a shared shortlist's one
- * (`template: 'pack-shared'`, AIV-P1-268), to the address its email went to, caused by the same action. Null, queuing
+ * (`template: 'pack-shared'`, AIV-P1-268), or an overdue scorecard's (`template: 'interview-scheduled'`, AIV-P2-008,
+ * `last` false), to the address its email went to, caused by the same action. Null, queuing
  * nothing, when that email was never queued (sending is off), was cancelled, failed or bounced (AIV-P1-170: a reminder
  * of an email that never arrived reaches no one), or was queued before reminders were sealed with it.
  */

@@ -164,6 +164,7 @@ export const LISTED = {
     'interview-times',
     'interview-time-picked',
     'scorecard-reminder',
+    'scorecard-overdue',
     'member-invitation',
     'pack-shared',
     'pack-reminder',
