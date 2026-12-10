@@ -127,7 +127,7 @@ const drafted = (result: DraftedViews | null) => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Scenario: Draft and confirm all', () => {
-  // SAFETY: mutation check: draftCalibration called recordView for each draft before returning -> this test failed
+  // SAFETY: mutation check: draftCalibration upserted each draft as ai_draft before returning -> this test failed
   it("drafts the six, each citing that candidate's evidence, and stores and audits nothing", async () => {
     const { calibration, upserts, audits } = setup();
     const drafts = drafted(await calibration.draftCalibration(as(LAYLA), JOB));
@@ -193,8 +193,8 @@ describe("Scenario: Editing one draft makes it a person's view (the server sets 
 });
 
 describe('Scenario: A rejected citation blanks only that card', () => {
-  // SAFETY: mutation check: checkOutput accepted a citation of an unknown source label (no InvalidCitation) -> this
-  // test failed (Daniel Novak's card had a draft)
+  // SAFETY: mutation check: checkOutput returned the parsed answer without its citation check -> this test failed
+  // (Daniel Novak's card had a draft citing S7)
   it('a draft citing an evidence id that does not exist for Daniel Novak is dropped; the other five keep theirs', async () => {
     const { calibration } = setup({
       fixtures: [
@@ -233,7 +233,7 @@ describe('Scenario: Each person drafts their own, and the prompt carries no name
 });
 
 describe('Scenario: Only people on the job', () => {
-  // SAFETY: mutation check: removed `onJob(ctx, jobId, 'calibration.record')` from prepareDraft -> this test failed
+  // SAFETY: mutation check: prepareDraft read the job with rankingJob alone, no `onJob` authorisation -> this test failed
   it('an interviewer is refused before any model call, and nothing is stored', async () => {
     const { calibration, prompts, upserts } = setup();
     await expect(calibration.draftCalibration(as(DANIEL_REYES), JOB)).rejects.toBeInstanceOf(ForbiddenError);
