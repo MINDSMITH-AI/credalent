@@ -1,6 +1,6 @@
 'use server';
 
-import { DbQueryError } from '@credalent/db';
+import { DbQueryError } from '@credalent/db/client';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { forbidden, unstable_rethrow } from 'next/navigation';

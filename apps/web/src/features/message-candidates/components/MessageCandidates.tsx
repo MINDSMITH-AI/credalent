@@ -175,16 +175,19 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                 ))}
               </ul>
               {/* AIV-P2-075 (scheduled send) adds "When" here, above the actions. */}
-              <SuccessBanner>
-                {view.sent && (
-                  <>
-                    {t('sent')}{' '}
-                    <Link href={page.rankingHref as Route} className="underline underline-offset-2">
-                      {t('backToRanking')}
-                    </Link>
-                  </>
-                )}
-              </SuccessBanner>
+              {/* Mounted empty with the page where sending is on, so "Sent." is announced when it arrives. */}
+              {page.outbound && (
+                <SuccessBanner>
+                  {view.sent && (
+                    <>
+                      {t('sent')}{' '}
+                      <Link href={page.rankingHref as Route} className="underline underline-offset-2">
+                        {t('backToRanking')}
+                      </Link>
+                    </>
+                  )}
+                </SuccessBanner>
+              )}
               {view.open ? (
                 <PreviewBanner
                   title={t('confirm.title')}
