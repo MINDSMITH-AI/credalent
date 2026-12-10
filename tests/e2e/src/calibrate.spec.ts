@@ -166,6 +166,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(ranking(page)).toBeVisible({ timeout: 30_000 });
+  // The table first draws as its loading shape (aria-busy), not the rows: snapshot the rows.
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
   const rankingBefore = await ranking(page).innerText();
 
   // Scenario: Calibration is optional.
@@ -342,6 +344,8 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(ranking(page)).toBeVisible({ timeout: 30_000 });
+  // The table first draws as its loading shape (aria-busy), not the rows: snapshot the rows.
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
   const rankingBefore = await ranking(page).innerText();
   await page.goto(`/app/jobs/${jobId}/calibrate`);
   await expect(page.getByText(/or let Credalent draft the views for you to confirm/)).toBeVisible({ timeout: 30_000 });
