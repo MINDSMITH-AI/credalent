@@ -77,7 +77,8 @@ test.beforeAll(async () => {
             synthetic: true,
           },
           source: 'linkedin',
-          fileIds: [crypto.randomUUID()],
+          // AIV-P1-317: Omar sent no CV file, so his row reads "no CV was added" and not "CV received".
+          fileIds: name === 'Omar Al Suwaidi' ? [] : [crypto.randomUUID()],
         });
         if (name === 'Omar Al Suwaidi') omarApplication = applicationId;
         if (i > 1) continue;

@@ -89,7 +89,8 @@ test.beforeAll(async () => {
             synthetic: true,
           },
           source: 'linkedin',
-          fileIds: [crypto.randomUUID()],
+          // AIV-P1-317: the unassessed sent no CV file, so their rows read "no CV was added" and the page does not refresh.
+          fileIds: i >= ASSESSED.length ? [] : [crypto.randomUUID()],
         });
         if (i >= ASSESSED.length) continue;
         for (const [competencyName, level, kind] of [

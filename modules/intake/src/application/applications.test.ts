@@ -13,8 +13,8 @@ const at = new Date('2026-11-14T08:00:00.000Z');
 
 function setup(authorize: Ports['authorize']) {
   const listForJob = vi.fn<IntakeStore['listForJob']>(async () => [
-    { applicationId: 'a2', personId: 'p2', stage: 'new', receivedAt: at, source: 'email' },
-    { applicationId: 'a1', personId: 'p1', stage: 'new', receivedAt: at, source: 'linkedin' },
+    { applicationId: 'a2', personId: 'p2', stage: 'new', receivedAt: at, source: 'email', cvReceived: false },
+    { applicationId: 'a1', personId: 'p1', stage: 'new', receivedAt: at, source: 'linkedin', cvReceived: false },
   ]);
   const displayNames = vi.fn<Ports['displayNames']>(async () => [
     { id: 'p1', displayName: 'Sara Al Qahtani', emails: [] },
@@ -53,7 +53,15 @@ describe('listApplicationsForJob', () => {
     const authorize = vi.fn<Ports['authorize']>(async () => undefined);
     const { useCases, displayNames } = setup(authorize);
     expect(await useCases.listApplicationsForJob(ctx, JOB.jobId)).toEqual([
-      { applicationId: 'a2', personId: 'p2', displayName: null, stage: 'new', receivedAt: at, source: 'email' },
+      {
+        applicationId: 'a2',
+        personId: 'p2',
+        displayName: null,
+        stage: 'new',
+        receivedAt: at,
+        source: 'email',
+        cvReceived: false,
+      },
       {
         applicationId: 'a1',
         personId: 'p1',
@@ -61,6 +69,7 @@ describe('listApplicationsForJob', () => {
         stage: 'new',
         receivedAt: at,
         source: 'linkedin',
+        cvReceived: false,
       },
     ]);
     expect(authorize).toHaveBeenCalledWith(ctx, 'candidate.view', JOB);

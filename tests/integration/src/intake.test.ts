@@ -325,12 +325,43 @@ describe('AIV-P1-086: listApplicationsForJob', () => {
       const { applicationId, personId } = await as(ALEX, w1, (ctx) =>
         intake.receiveApplication(ctx, arrival(jobId, name, 200 + i, source)),
       );
-      expected.unshift({ applicationId, personId, displayName: name, stage: 'new', receivedAt: NOW, source });
+      expected.unshift({
+        applicationId,
+        personId,
+        displayName: name,
+        stage: 'new',
+        receivedAt: NOW,
+        source,
+        cvReceived: true,
+      });
     }
     // A second arrival of Sara's CV adds a source, not a row, and her row keeps the first source.
     await as(ALEX, w1, (ctx) => intake.receiveApplication(ctx, arrival(jobId, 'Sara Al Qahtani', 200, 'whatsapp')));
     // Newest first.
     expect(await as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, jobId))).toEqual(expected);
+  });
+
+  // AIV-P1-317. SAFETY: mutation check: cardinality(file_ids) > 0 changed to true -> the "no file" row below read true; the EXISTS narrowed to the first arrival -> the "later arrival" row read false
+  it('cvReceived is true when any arrival carried a file, false when none did, and carries no file id', async () => {
+    const jobId = await newJob(w1, 'Senior Backend Engineer');
+    const none = await as(ALEX, w1, (ctx) =>
+      intake.receiveApplication(ctx, { ...arrival(jobId, 'Youssef Aziz', 230, 'whatsapp'), fileIds: [] }),
+    );
+    const later = await as(ALEX, w1, (ctx) =>
+      intake.receiveApplication(ctx, { ...arrival(jobId, 'Rana Malik', 231, 'email'), fileIds: [] }),
+    );
+    await as(ALEX, w1, (ctx) => intake.receiveApplication(ctx, arrival(jobId, 'Rana Malik', 231, 'whatsapp')));
+    const one = await as(ALEX, w1, (ctx) =>
+      intake.receiveApplication(ctx, arrival(jobId, 'Sara Al Qahtani', 232, 'email')),
+    );
+    const rows = await as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, jobId));
+    const received = (applicationId: string) => rows.find((r) => r.applicationId === applicationId)?.cvReceived;
+    expect([received(none.applicationId), received(later.applicationId), received(one.applicationId)]).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/file/i);
   });
 
   it('a job with no applicants lists none', async () => {
@@ -355,7 +386,9 @@ describe('AIV-P1-086: listApplicationsForJob', () => {
   // SAFETY: mutation check: ALTER POLICY application_tenant_isolation ON intake.application USING (true) WITH CHECK (true) -> this test failed (W1 read W2's application); the job-scope mutation above also failed it (no "Job not found")
   it("Scenario: Another workspace cannot read the list, with the repository's workspace filter removed as well", async () => {
     const w2Job = await newJob(w2, 'Gulf job');
-    await as(ALEX, w2, (ctx) => intake.receiveApplication(ctx, arrival(w2Job, 'Sara Al Qahtani', 220, 'linkedin')));
+    const w2App = await as(ALEX, w2, (ctx) =>
+      intake.receiveApplication(ctx, arrival(w2Job, 'Sara Al Qahtani', 220, 'linkedin')),
+    );
     await expect(as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, w2Job))).rejects.toThrow('Job not found');
     const seen = await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`select id from intake.application where job_id = ${w2Job}`),
@@ -365,6 +398,17 @@ describe('AIV-P1-086: listApplicationsForJob', () => {
       sql`select count(*)::int as n from intake.application where job_id = ${w2Job}`,
     );
     expect(all?.n).toBe(1); // the row exists, so the empty read above is row-level security
+    // AIV-P1-317: the arrival's file ids are hidden too, so `cvReceived` is never read for W2's application.
+    const files = await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`select 1 from intake.application_source where application_id = ${w2App.applicationId} and cardinality(file_ids) > 0`,
+      ),
+    );
+    expect([...files]).toEqual([]);
+    const [own] = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from intake.application_source where application_id = ${w2App.applicationId} and cardinality(file_ids) > 0`,
+    );
+    expect(own?.n).toBe(1); // the row exists, so the empty read above is row-level security
   });
 });
 

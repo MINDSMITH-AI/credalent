@@ -87,11 +87,12 @@ const mayAct = (ctx: WorkspaceContext) => ctx.role === 'admin' || ctx.role === '
 export async function cvsOf(
   ctx: WorkspaceContext,
   job: { jobId: string; rubricApproved: boolean },
-  applicants: { personId: string; displayName: string | null }[],
+  applicants: { personId: string; displayName: string | null; cvReceived: boolean }[],
 ): Promise<Map<string, { cv: CvView; fileName?: string }>> {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, job.jobId, personIds);
   const mayRetry = mayAct(ctx);
+  const received = new Set(applicants.filter((a) => a.cvReceived).map((a) => a.personId));
   const unnamed = new Set(applicants.filter((a) => a.displayName === UNNAMED_APPLICANT).map((a) => a.personId));
   const fileIds = statuses.flatMap((s) => (unnamed.has(s.candidateId) && s.cv?.fileId ? [s.cv.fileId] : []));
   // `file.upload`: admins and recruiters only; with no storage account there is no file to name.
@@ -100,7 +101,13 @@ export async function cvsOf(
   return new Map(
     statuses.map((status) => {
       const fileName = status.cv?.fileId ? fileNames.get(status.cv.fileId) : undefined;
-      return [status.candidateId, { cv: cvView(status, job, mayRetry), ...(fileName && { fileName }) }] as const;
+      return [
+        status.candidateId,
+        {
+          cv: cvView({ ...status, cvReceived: received.has(status.candidateId) }, job, mayRetry),
+          ...(fileName && { fileName }),
+        },
+      ] as const;
     }),
   );
 }
