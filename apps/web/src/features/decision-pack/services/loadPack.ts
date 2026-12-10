@@ -14,10 +14,12 @@ import { getEvidence, readInspectedItemIds } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
+import { DECISION_TEMPLATES } from '@/features/message-candidates/domain/message.ts';
+import { emailsByCause } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   byBackedScore,
-  nextRound,
+  packNextRound,
   scoreNow,
   byNeed,
   citedItemIds,
@@ -336,6 +338,9 @@ async function openPack<T>(
       mayPrepare: pack.mayPrepare,
       others: new Set(applicants.map((a) => a.personId)).size - pack.members.length,
       mayDecide: pack.mayDecide,
+      // AIV-P2-073: who already has their decision email, read once; not authorised itself, `getPack` authorised the pack.
+      ...(pack.mayDecide &&
+        pack.decisions.length > 0 && { emailed: [...(await emailsByCause(ctx, pack.id, DECISION_TEMPLATES)).keys()] }),
       // One record decides the whole pack: every decision has the same author and time.
       decided: pack.decisions[0]
         ? { by: (decidedBy && adders.get(decidedBy)) ?? null, at: pack.decisions[0].decidedAt }
@@ -345,16 +350,7 @@ async function openPack<T>(
         by: adders.get(h.recordedBy) ?? null,
         at: h.recordedAt,
       })),
-      // From the pack members' held interviews: another candidate's round, or one planned and not held, is not theirs.
-      // Once decided, only the interviews held by then (by their time, or when planned with none), so a recorded
-      // "Advance to Round 2" keeps its name after Round 2 is held. shortcut: an unscheduled interview planned before the
-      // decision and held after it still counts; store the round name with the decision if that happens.
-      nextRound: nextRound(
-        await getInterviews().getRoundPlan(ctx, jobId),
-        submitted
-          .filter((i) => !pack.decisions[0] || (i.scheduledAt ?? i.createdAt) <= pack.decisions[0].decidedAt)
-          .map((i) => i.round),
-      ),
+      nextRound: packNextRound(await getInterviews().getRoundPlan(ctx, jobId), submitted, pack.decisions[0]?.decidedAt),
     },
     { pack, header, rubric: onPack, applicants },
   );

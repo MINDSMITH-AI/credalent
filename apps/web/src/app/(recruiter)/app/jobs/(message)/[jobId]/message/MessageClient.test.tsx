@@ -171,7 +171,7 @@ describe('Scenario: Write and send to three (your own message)', () => {
       screen.getByRole('textbox', { name: 'Subject' }),
       'Interview dates have moved: Senior AI Engineer',
     );
-    const body = screen.getByRole('textbox', { name: 'Message' });
+    const body = screen.getByRole('textbox', { name: 'Opening paragraph' });
     await userEvent.type(body, 'Hello , the dates moved.');
     (body as HTMLTextAreaElement).setSelectionRange(6, 6);
     await userEvent.click(screen.getByRole('button', { name: 'Insert First name' }));

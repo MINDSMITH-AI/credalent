@@ -1,5 +1,5 @@
 {
-  "id": "ab7b5817-6d5a-46aa-9913-3a3f95c1f1d1",
+  "id": "892d0756-cad1-481a-8ee2-2ca167bc5bee",
   "prevId": "b02fecb2-96c9-4ad1-bf4e-3c1c719fff50",
   "version": "7",
   "dialect": "postgresql",
@@ -241,6 +241,12 @@
               "nulls": "last"
             },
             {
+              "expression": "template",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
               "expression": "candidate_id",
               "isExpression": false,
               "asc": true,
@@ -249,6 +255,28 @@
           ],
           "isUnique": true,
           "where": "\"notifications\".\"message\".\"template\" in ('decision-advance', 'decision-not-advanced', 'recruiter-message')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "message_candidate_idx": {
+          "name": "message_candidate_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "candidate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notifications\".\"message\".\"candidate_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

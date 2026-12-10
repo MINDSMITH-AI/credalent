@@ -3,7 +3,7 @@ import { personLabel } from '@credalent/identity';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { TemplateData } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';
-import { nextRound } from '@/features/decision-pack/domain/pack.ts';
+import { packNextRound } from '@/features/decision-pack/domain/pack.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -44,8 +44,9 @@ const tokensOf = (t: Translator): Record<Field, string> => ({
 });
 
 /**
- * The job's next round as the decision names it (AIV-P1-287): the plan's round after the latest one the pack's people
- * held before the decision, by name or "Round 2"; null for "the next stage".
+ * The job's next round as the pack names it (`packNextRound`, AIV-P1-287), by name or "Round 2"; null for "the next
+ * stage". shortcut: as the pack page, lists the workspace's completed interviews to find the rounds held, on every
+ * preview and send; add a per-job read to the interviews contract when a workspace holds thousands.
  */
 export async function roundOf(
   ctx: WorkspaceContext,
@@ -53,19 +54,10 @@ export async function roundOf(
   pack: { jobId: string; members: readonly { candidateId: string }[]; decisions: readonly { decidedAt: Date }[] },
 ): Promise<string | null> {
   const people = new Set(pack.members.map((m) => m.candidateId));
-  const decidedAt = pack.decisions[0]?.decidedAt;
-  // shortcut: as the pack page (loadPack.ts), lists the workspace's completed interviews to find the rounds held, on every
-  // preview and send; add a per-job read to the interviews contract when a workspace holds thousands.
-  const held = (await getInterviews().listInterviews(ctx, 'completed'))
-    .filter(
-      (i) =>
-        i.jobId === pack.jobId &&
-        people.has(i.candidateId) &&
-        !!decidedAt &&
-        (i.scheduledAt ?? i.createdAt) <= decidedAt,
-    )
-    .map((i) => i.round);
-  const next = nextRound(await getInterviews().getRoundPlan(ctx, pack.jobId), held);
+  const held = (await getInterviews().listInterviews(ctx, 'completed')).filter(
+    (i) => i.jobId === pack.jobId && people.has(i.candidateId),
+  );
+  const next = packNextRound(await getInterviews().getRoundPlan(ctx, pack.jobId), held, pack.decisions[0]?.decidedAt);
   return next && (next.name ?? t('interviews.roundNumber', { n: next.n }));
 }
 

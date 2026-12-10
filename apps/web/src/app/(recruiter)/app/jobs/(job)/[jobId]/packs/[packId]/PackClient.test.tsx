@@ -271,6 +271,32 @@ describe('Scenario: Already decided', () => {
   });
 });
 
+// AIV-P2-073: the line counts the decision emails still unsent; once every one is queued, it says they were sent.
+const reopened = (emailed: string[]) =>
+  show(
+    pack({
+      decided: { by: 'Hassan Haddad', at: decidedAt },
+      members: pack().members.map((m, i) => ({ ...m, decision: i === 1 ? 'do_not_advance' : 'advance' })),
+      emailed,
+    }),
+  );
+
+describe('Scenario: The pack points to the drafts', () => {
+  it('counts only the people with no decision email yet', () => {
+    reopened([SARA, ARJUN]);
+    expect(screen.getByText(/1 decision email is ready\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Review and send it' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/message?pack=${PACK}`,
+    );
+  });
+
+  it('says they were sent once nobody is left, with no link to send again', () => {
+    reopened([SARA, ARJUN, HUDA]);
+    expect(screen.getByText(/Decision emails sent to 3 people\./)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Review and send/ })).toBeNull();
+  });
+});
+
 // AIV-P2-032: "Record the hire" once the pack is decided.
 const decided = (over: Partial<PackPage> = {}) =>
   pack({

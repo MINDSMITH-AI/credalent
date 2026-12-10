@@ -125,20 +125,27 @@ export function RecordSection({
     </Link>
   );
   const recordedAt = record?.recordedAt ?? null;
-  // One decision email for each Advance and Do not advance; a Hold has none (AIV-P2-073). Nothing is sent from here.
-  const emails = pack.members.filter((m) => {
+  // One decision email for each Advance and Do not advance; a Hold has none (AIV-P2-073). Nothing is sent from here: the
+  // ones still unsent are "ready", and once none is left the line says they were sent.
+  const decided = pack.members.filter((m) => {
     const decision = m.decision ?? (recordedAt ? record?.choices[m.candidateId] : undefined);
     return decision === 'advance' || decision === 'do_not_advance';
-  }).length;
-  const review = pack.mayDecide && emails > 0 && (
-    <>
-      {t('emailsReady', { count: emails })}{' '}
-      {/* messageHref builds the path from opaque ids, which typed routes cannot check. */}
-      <Link href={messageHref(pack.jobId, { pack: pack.packId }) as Route} className="underline underline-offset-2">
-        {t('reviewSend', { count: emails })}
-      </Link>{' '}
-    </>
-  );
+  });
+  const sent = decided.filter((m) => pack.emailed?.includes(m.candidateId)).length;
+  const ready = decided.length - sent;
+  const review =
+    pack.mayDecide &&
+    (ready > 0 ? (
+      <>
+        {t('emailsReady', { count: ready })}{' '}
+        {/* messageHref builds the path from opaque ids, which typed routes cannot check. */}
+        <Link href={messageHref(pack.jobId, { pack: pack.packId }) as Route} className="underline underline-offset-2">
+          {t('reviewSend', { count: ready })}
+        </Link>{' '}
+      </>
+    ) : (
+      sent > 0 && <>{t('emailsSent', { count: sent })} </>
+    ));
   return (
     <section aria-labelledby="record-title">
       <Card>

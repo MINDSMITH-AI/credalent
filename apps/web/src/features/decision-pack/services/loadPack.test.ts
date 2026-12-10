@@ -64,6 +64,8 @@ vi.mock('@/server/evidence', () => ({
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.getUser }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));
+// AIV-P2-073: which members already have their decision email; here, nobody.
+vi.mock('@/server/notifications', () => ({ emailsByCause: async () => new Map() }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -338,11 +340,9 @@ describe('loadPack', () => {
       userId === HASSAN ? { id: HASSAN, email: 'hassan@example.com', displayName: 'Hassan Haddad' } : null,
     );
     const page = await loadPack(JOB, PACK);
-    expect(page !== 'notFound' && page && [page.mayDecide, page.decided, page.members[0]?.decision]).toEqual([
-      true,
-      { by: 'Hassan Haddad', at: decidedAt },
-      'advance',
-    ]);
+    expect(
+      page !== 'notFound' && page && [page.mayDecide, page.decided, page.members[0]?.decision, page.emailed],
+    ).toEqual([true, { by: 'Hassan Haddad', at: decidedAt }, 'advance', []]);
   });
 
   // SAFETY: mutation check: used the page's `decided` (email fallback) in the preview -> this test failed (an address in the view)

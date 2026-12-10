@@ -23,8 +23,8 @@ import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 // (nothing sent), and sends her own message. An interviewer on the job gets no Message and a 403. Email is on here
 // (OUTBOUND); "Copy email" with it off is message-candidates.unconfigured.spec.ts. Nothing is delivered: the emails are
 // queued. A workspace of its own; synthetic cast only (personas.md). The job has no round plan and no interview held, so
-// "Advance" names "the next stage" where the ticket's example names Round 2 (the component and integration tests cover a
-// named round).
+// "Advance" names "the next stage" where the ticket's example names Round 2; a held Round 1 naming Round 2 is proven on
+// PostgreSQL (tests/integration/src/message-candidates.test.ts).
 test.describe.configure({ mode: 'serial' });
 
 const DECIDED = [
@@ -325,7 +325,9 @@ test('Scenario: Message from the ranking lands on Message candidates, nothing se
 
   // Scenario: Write and send to three.
   await page.getByRole('textbox', { name: 'Subject' }).fill('Interview dates have moved: Senior AI Engineer');
-  await page.getByRole('textbox', { name: 'Message' }).fill('Round 2 interviews have moved to the week of 1 December.');
+  await page
+    .getByRole('textbox', { name: 'Opening paragraph' })
+    .fill('Round 2 interviews have moved to the week of 1 December.');
   const preview = page.getByRole('region', { name: 'Preview' });
   await expect(preview).toContainText('INTERVIEW DATES HAVE MOVED');
   await expect(preview).toContainText('Dear Sara,');

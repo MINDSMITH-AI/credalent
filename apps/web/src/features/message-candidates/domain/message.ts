@@ -15,6 +15,9 @@ export const TEMPLATE: Record<Kind, TemplateName> = {
   own: 'recruiter-message',
 };
 
+/** The decision emails' templates: a pack's rows read only these. */
+export const DECISION_TEMPLATES: readonly TemplateName[] = [TEMPLATE.advance, TEMPLATE.not_advanced];
+
 /** The recorded decision a decision email may go to; Hold has none (AGENTS.md 1.5: nobody is left without an answer). */
 export const DECISION_OF: Record<Exclude<Kind, 'own'>, DecisionValue> = {
   advance: 'advance',
@@ -115,7 +118,7 @@ export const MAX_MESSAGE = 50;
 const ids = z.array(z.uuid()).min(1).max(MAX_MESSAGE);
 
 /** What the person wrote, for whom: the trust boundary of every action on the page (AGENTS.md 3.7). */
-export const messageSchema = z.strictObject({
+const messageSchema = z.strictObject({
   jobId: z.uuid(),
   kind: z.enum(KINDS),
   /** The decided pack, for a decision email. */

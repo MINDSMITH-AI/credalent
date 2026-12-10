@@ -9,7 +9,7 @@ import { getJobs } from '@/server/jobs';
 import { emailsByCause, outboundOn, senderFor } from '@/server/notifications';
 import { getCandidates } from '@/server/people';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
-import { DECISION_OF, type Kind, type MessagePage, type Recipient } from '../domain/message.ts';
+import { DECISION_OF, DECISION_TEMPLATES, type Kind, type MessagePage, type Recipient } from '../domain/message.ts';
 import { recorderOf, roundOf, translator } from './recipients.ts';
 
 // Bounded before it is split: the address bar is a trust boundary (AGENTS.md 3.7).
@@ -52,8 +52,10 @@ export async function loadMessage(
     const pack = packId ? await getDecisions().getPack(ctx, packId) : null;
     if (packParam && pack?.jobId !== job.id) return 'notFound';
     const decided = pack?.status === 'decided' ? pack : null;
-    const sent = decided ? await emailsByCause(ctx, decided.id) : new Map();
+    const sent = decided ? await emailsByCause(ctx, decided.id, DECISION_TEMPLATES) : new Map();
     const t = await translator();
+    // shortcut: one contact read per person (up to 50) to say whether an address is on record; add a batch read to the
+    // candidates contract if selections grow.
     const recipient = async (a: (typeof applicants)[number], delivery: Recipient['delivery']): Promise<Recipient> => ({
       applicationId: a.applicationId,
       name: a.displayName,

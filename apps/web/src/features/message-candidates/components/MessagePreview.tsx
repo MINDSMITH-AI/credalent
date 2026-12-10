@@ -17,6 +17,8 @@ export function MessagePreview({ view, sender, workspace }: { view: MessageView;
         <h2 id="preview" className="text-section text-text">
           {t('preview.title')}
         </h2>
+        {/* shortcut: one segment per person wraps into rows for a large selection (up to 50); use a select above a
+            handful if recruiters message many at once. */}
         {people.length > 1 && shown && (
           <SegmentedControl
             legend={t('preview.as')}

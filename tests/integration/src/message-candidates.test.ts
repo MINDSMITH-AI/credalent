@@ -11,7 +11,8 @@ import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidence } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
-import { createIntake } from '@credalent/intake/composition';
+import { createIntake, findApplication } from '@credalent/intake/composition';
+import { createInterviews } from '@credalent/interviews/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { emailsForCandidate } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -219,6 +220,21 @@ beforeAll(async () => {
       ...(await intake.listApplicationsForJob(ctx, otherJobId)),
     ])
       apps[a.displayName?.split(' ')[0] ?? ''] = a.applicationId;
+    // Sara's Round 1, held before the decisions: "Advance" names Round 2 (AIV-P1-287).
+    const interviews = createInterviews(
+      workspaces,
+      jobs,
+      createApprovedRubricReads().approvedRubric,
+      findApplication,
+      now,
+    );
+    const { interviewId } = await interviews.createInterview(ctx, {
+      applicationId: String(apps['Sara']),
+      round: 1,
+      interviewerUserId: AYESHA,
+      competencyIds: [rubric.competencies[0]?.id ?? ''],
+    });
+    await ctx.tx.execute(sql`update interviews.interview set status = 'completed' where id = ${interviewId}`);
     ({ packId } = await decisions.createPack(ctx, {
       reason: 'Shortlist for the hiring decision',
       jobId,
@@ -311,16 +327,21 @@ describe('Scenario: The decision and the next step only', () => {
     expect(preview.subject).toBe(SUBJECT);
     expect(preview.text).toContain('Dear Sara,');
     expect(preview.text).toContain('Good news about your application for Senior AI Engineer.');
+    // The round "Advance" names, as the pack does: Round 1 was held before the decisions.
+    expect(preview.text).toContain('YOU ARE THROUGH TO ROUND 2');
+    expect(preview.text).toContain('would like to meet you in Round 2.');
     expect(preview.text).not.toMatch(/Arjun|Huda|Maria|score|Strong evaluation work/);
     expect(await written()).toEqual(before);
   });
 });
 
 describe('Scenario Outline: Only a recruiter or admin on the job sends', () => {
+  // SAFETY: mutation check: removed authorize in recipientsOf -> "Hassan Barakat, the job’s hiring owner" failed (the
+  // interviewer is also refused by the decisions module's pack.view, so that row alone could not catch it)
   it.each([
-    [RAMI, 'an interviewer on the job'],
-    [HASSAN, 'the job’s hiring owner'],
-  ])('%s, %s, gets 403 and nothing is queued', async (userId) => {
+    ['Rami Panel, an interviewer on the job', RAMI],
+    ['Hassan Barakat, the job’s hiring owner', HASSAN],
+  ])('%s gets 403 and nothing is queued', async (_, userId) => {
     const before = await written();
     await expect(send(message(), uuidv7(), userId)).rejects.toBeInstanceOf(ForbiddenError);
     expect(await written()).toEqual(before);
@@ -383,6 +404,47 @@ describe('Scenario: Sending twice sends once', () => {
     const preview = await as(AYESHA, w1, (ctx) => previewIn(ctx, { ...own, applicationId: String(apps['Huda']) }));
     expect(preview.text).toContain('Dear Huda,');
     expect(preview.text).toContain('INTERVIEW DATES HAVE MOVED');
+  });
+});
+
+const own = (names: string[]) =>
+  message({
+    kind: 'own',
+    packId: null,
+    applicationIds: names.map((n) => String(apps[n])),
+    subject: 'A short update on Senior AI Engineer',
+    text: 'A short update.',
+  });
+
+describe('Overlapping and crafted sends', () => {
+  it('two overlapping own messages at once: one refused by the key and run again queues only the people left', async () => {
+    const sendId = uuidv7();
+    const groups = [
+      ['Sara', 'Arjun'],
+      ['Arjun', 'Huda'],
+    ];
+    const results = await Promise.allSettled(groups.map((g) => send(own(g), sendId)));
+    // As the "Send" action does: a send the one-per-person key refused runs once more.
+    for (const [i, r] of results.entries())
+      if (r.status === 'rejected') {
+        expect(r.reason).toMatchObject({ constraint: 'message_candidate_message_key' });
+        await send(own(groups[i] ?? []), sendId);
+      }
+    const rows = (await queued()).filter((r) => r.caused_by === sendId);
+    expect(rows.map((r) => r.candidate_id).toSorted()).toEqual(
+      ['Sara', 'Arjun', 'Huda'].map((n) => people[n]).toSorted(),
+    );
+  });
+
+  it('an own message whose send id is the pack’s id uses up no decision email, and takes none', async () => {
+    // Sara, Arjun and Huda already have the pack's decision email; this is a different template under the same cause.
+    expect(await send(own(['Sara', 'Arjun', 'Huda']), packId)).toBe(3);
+    expect(
+      await send(message({ kind: 'not_advanced', applicationIds: [String(apps['Maria'])], text: 'Thank you.' })),
+    ).toBe(0);
+    const byPack = (await queued()).filter((r) => r.caused_by === packId);
+    expect(byPack.filter((r) => r.template === 'decision-advance')).toHaveLength(3);
+    expect(byPack.filter((r) => r.template === 'recruiter-message')).toHaveLength(3);
   });
 });
 

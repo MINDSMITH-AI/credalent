@@ -133,7 +133,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                 )}
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="message-text">{own ? t('body') : t('opening')}</Label>
+                <Label htmlFor="message-text">{t('opening')}</Label>
                 <Textarea
                   ref={view.opening}
                   id="message-text"

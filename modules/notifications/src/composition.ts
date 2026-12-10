@@ -137,7 +137,7 @@ const asEmail = (row: Omit<CandidateEmail, 'template'> & { template: string }): 
 });
 
 /**
- * The emails queued to a candidate (AIV-P2-073: their timeline's "Emails"), newest first, in the caller's workspace
+ * The emails queued to a candidate (AIV-P2-073: their timeline's "Emails"), newest first, by `message_candidate_idx`, in the caller's workspace
  * transaction. Opens nothing sealed. A copied email was never queued, so it is never here. Not authorised itself, as
  * `messageStatuses`: pass only a candidate the member may see.
  */
@@ -151,17 +151,25 @@ export async function emailsForCandidate(ctx: { tx: Tx; workspaceId: string }, c
 }
 
 /**
- * The emails one cause queued, by candidate (AIV-P2-073: each decision email's row on the Message candidates page, so
- * "Not delivered" shows on the person it failed for). Opens nothing sealed. Not authorised itself, as `messageStatuses`.
+ * The emails of `templates` one cause queued, by candidate (AIV-P2-073: each decision email's row on the Message
+ * candidates page, so "Not delivered" shows on the person it failed for). Opens nothing sealed. Not authorised itself, as
+ * `messageStatuses`.
  */
 export async function emailsByCause(
   ctx: { tx: Tx; workspaceId: string },
   causedBy: string,
+  templates: readonly TemplateName[],
 ): Promise<Map<string, CandidateEmail>> {
   const rows = await ctx.tx
     .select(candidateEmail)
     .from(message)
-    .where(and(eq(message.workspaceId, ctx.workspaceId), eq(message.causedBy, causedBy)));
+    .where(
+      and(
+        eq(message.workspaceId, ctx.workspaceId),
+        eq(message.causedBy, causedBy),
+        inArray(message.template, [...templates]),
+      ),
+    );
   return new Map(rows.flatMap((r) => (r.candidateId ? [[r.candidateId, asEmail(r)] as const] : [])));
 }
 

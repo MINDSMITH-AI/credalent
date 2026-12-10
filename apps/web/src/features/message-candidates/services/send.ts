@@ -26,7 +26,8 @@ export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { send
   const queued: { personId: string; messageId: string }[] = [];
   // shortcut: a person this cause already emailed is skipped, a "Not delivered" one too, so a failed decision email is
   // not sent again from here; add "Send again" (as an evidence request's, AIV-P1-170) when a pilot recruiter needs it.
-  const already = await emailsByCause(scope, causedBy);
+  // Only this template's: an email of another template under the same cause takes no place here.
+  const already = await emailsByCause(scope, causedBy, [template]);
   for (const r of recipients) {
     if (already.has(r.personId)) continue;
     // shortcut: the first email on record, as an evidence request does; let the recruiter choose when a person has several.
@@ -66,13 +67,14 @@ async function one(ctx: WorkspaceContext, input: MessageInput & { applicationId:
 
 /**
  * One person's email as it would be sent, for "Preview as": the same checks as the send, the real template with their
- * own data. Writes, queues and audits nothing, so it works where sending is off too.
+ * own data and a placeholder delete-data link. Writes, queues and audits nothing, so it works where sending is off too.
  */
 export async function previewIn(ctx: WorkspaceContext, input: MessageInput & { applicationId: string }) {
   const { r, email } = await one(ctx, input);
   const texts = getEmailPreview();
   if (!texts) throw new MessageRefused('failed');
-  const { template, data } = email(r, texts.deleteUrl(ctx.workspaceId, r.personId));
+  // A placeholder, not a signed link: the preview reaches the browser after every pause in typing.
+  const { template, data } = email(r, `${texts.origin}/l/delete/preview`);
   return { subject: r.subject, text: await texts.renderText(template, data, await senderFor(ctx)) };
 }
 

@@ -3585,7 +3585,8 @@
         "decided": "The decisions on this pack are already recorded. Nothing was changed."
       },
       "emailsReady": "{count, plural, one {# decision email is ready.} other {# decision emails are ready.}}",
-      "reviewSend": "{count, plural, one {Review and send it} other {Review and send them}}"
+      "reviewSend": "{count, plural, one {Review and send it} other {Review and send them}}",
+      "emailsSent": "{count, plural, one {Decision email sent to # person.} other {Decision emails sent to # people.}}"
     },
     "note": {
       "label": "Note for the hiring owner",
@@ -5994,7 +5995,6 @@
     "messageLegend": "Message",
     "subject": "Subject",
     "opening": "Opening paragraph",
-    "body": "Message",
     "decisionHint": "Credalent fills in each person’s own round details. You can edit before sending.",
     "ownHint": "Write it as you would to one person. The greeting uses each first name.",
     "fieldsLabel": "Personal fields:",

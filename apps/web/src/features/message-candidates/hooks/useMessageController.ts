@@ -14,7 +14,7 @@ import {
 import * as actions from '../services/message.ts';
 
 /** The people each kind goes to on this page; a kind with nobody is not offered. */
-export const peopleFor = (page: MessagePage, kind: Kind): Recipient[] =>
+const peopleFor = (page: MessagePage, kind: Kind): Recipient[] =>
   (kind === 'own' ? page.selection : page.decisions?.[kind]) ?? [];
 
 /**
@@ -117,7 +117,8 @@ export function useMessageController(
     shown,
     onPreviewAs: setPreviewAs,
     preview,
-    canReview: written && !subjectError && reachable.length > 0 && !sent,
+    // Someone still without this email: a page reopened after its send offers no second "Sent." with nothing sent.
+    canReview: written && !subjectError && reachable.some((p) => !p.delivery) && !sent,
     open,
     onOpenChange(next: boolean) {
       setOpen(next);
