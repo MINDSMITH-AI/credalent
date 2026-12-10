@@ -30,8 +30,8 @@ export type RadioGroupProps = {
   className?: string;
   /** On each option's input, for a caller that must tell an arrow key from a click or Space (a save on every arrow press). */
   onOptionKeyDown?: (key: string) => void;
-  /** An option lost focus; `toOption` is whether focus went to another option of this group (an arrow press). */
-  onOptionBlur?: (toOption: boolean) => void;
+  /** An option lost focus; `to` is where it went (null: out of the page), e.g. to tell an arrow press from leaving. */
+  onOptionBlur?: (to: EventTarget | null) => void;
 };
 
 export type Look = { legend: string; list: string; option: string; input: string };
@@ -112,14 +112,7 @@ export function Choices({
                   ? { defaultChecked: option.value === defaultValue }
                   : { checked: option.value === value })}
                 onKeyDown={onOptionKeyDown && ((event) => onOptionKeyDown(event.key))}
-                onBlur={
-                  onOptionBlur &&
-                  ((event) =>
-                    onOptionBlur(
-                      event.relatedTarget instanceof HTMLInputElement &&
-                        event.relatedTarget.name === event.currentTarget.name,
-                    ))
-                }
+                onBlur={onOptionBlur && ((event) => onOptionBlur(event.relatedTarget))}
                 onChange={() => onValueChange?.(option.value)}
               />
               {option.label}

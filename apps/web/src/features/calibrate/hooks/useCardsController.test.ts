@@ -101,6 +101,20 @@ describe('useCardsController', () => {
     expect(result.current.state(RANA).status).toBe('saved');
   });
 
+  it('two leaves of the same view send it once, and switching direction starts the reason again', async () => {
+    const pending = Promise.withResolvers<{ ok: true }>();
+    recordView.mockReturnValue(pending.promise);
+    const { result } = setup();
+    act(() => result.current.onChoose(SARA, 'agree', true));
+    act(() => result.current.onLeave(SARA));
+    expect(recordView).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve({ ok: true }));
+    act(() => result.current.onChoose(RANA, 'higher', true));
+    act(() => result.current.onReason(RANA, 'Led the pricing launch.'));
+    act(() => result.current.onChoose(RANA, 'lower', true));
+    expect(result.current.state(RANA)).toMatchObject({ view: 'lower', text: '' });
+  });
+
   it('changing higher to Agree drops the reason', async () => {
     recordView.mockResolvedValue({ ok: true });
     const { result } = setup();

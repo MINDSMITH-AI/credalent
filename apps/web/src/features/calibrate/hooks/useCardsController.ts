@@ -25,7 +25,19 @@ export function useCardsController(
   const patch = (id: string, change: Partial<CardState>) =>
     setStates((now) => ({ ...now, [id]: { ...(now[id] ?? idle), ...change } }));
 
+  // One save per card at a time: a blur and a click on the same view send it once.
+  const flight = useRef(new Set<string>());
   async function save(id: string, view: View, text: string) {
+    if (flight.current.has(id)) return;
+    flight.current.add(id);
+    try {
+      await send(id, view, text);
+    } finally {
+      flight.current.delete(id);
+    }
+  }
+
+  async function send(id: string, view: View, text: string) {
     const reason = needsReason(view) ? text.trim() : undefined;
     patch(id, { status: 'saving' });
     try {
@@ -46,7 +58,8 @@ export function useCardsController(
     state,
     focus,
     onChoose(id, view, wantFocus) {
-      patch(id, { view, status: 'idle', ...(view === 'agree' && { text: '' }) });
+      // A reason belongs to its direction: switching higher and lower, or to Agree, starts it again.
+      patch(id, { view, status: 'idle', ...(view !== state(id).view && { text: '' }) });
       // An arrow key only passes over Agree on the way to another view: it is saved on leaving, not on each press.
       if (view === 'agree') {
         if (wantFocus) void save(id, view, '');

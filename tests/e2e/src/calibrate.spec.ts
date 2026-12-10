@@ -218,6 +218,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   );
   const reasonField = first.getByLabel(`Why should ${name} rank higher? (required)`);
   await expect(reasonField).toBeFocused();
+  // The field arrives clean: the error is for leaving it empty, not for arriving.
+  await expect(reasonField).not.toHaveAttribute('aria-invalid', 'true');
 
   // Leaving with no reason: the error names what is needed, linked to its field; nothing is saved.
   await page.keyboard.press('Tab');

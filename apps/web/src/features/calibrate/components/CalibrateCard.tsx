@@ -44,6 +44,7 @@ export function CalibrateCard({
   const errorId = useId();
   const input = useRef<HTMLInputElement>(null);
   const arrow = useRef(false);
+  const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (focusReason) input.current?.focus();
   }, [focusReason]);
@@ -51,7 +52,7 @@ export function CalibrateCard({
   // select: higher or lower, in the field's label and error
   const direction = view === 'higher' ? 'higher' : 'lower';
   return (
-    <li className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-border px-5 py-4">
+    <li ref={row} className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-border px-5 py-4">
       <span className="w-7 font-semibold text-text-2 tabular-nums">{t('rank', { rank: card.rank })}</span>
       <div className="min-w-0 flex-[1_1_16rem]">
         <p className="font-semibold text-text">
@@ -84,7 +85,8 @@ export function CalibrateCard({
         onOptionKeyDown={(key) => {
           arrow.current = key.startsWith('Arrow');
         }}
-        onOptionBlur={(toOption) => !toOption && onLeave()}
+        // Focus moving on inside the card (to its reason field, or to another radio) is not leaving it.
+        onOptionBlur={(to) => !(to instanceof Node && row.current?.contains(to)) && onLeave()}
       />
       {needsReason(view) && (
         <div className="flex flex-[1_1_100%] flex-col gap-1.5">
