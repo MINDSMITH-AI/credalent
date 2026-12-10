@@ -335,7 +335,9 @@ export function createNotifications(config: {
       withWorkspace(db, CREDALENT_TENANT, async (tx) => {
         const fromHash = sealer.hash(data.email);
         // One address's sends wait for each other, so two at once cannot both count four (AGENTS.md 3.5).
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${fromHash}, 0))`);
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`notifications.team-sender:${fromHash}`}, 0))`,
+        );
         const [recent] = await tx
           .select({ n: count() })
           .from(message)

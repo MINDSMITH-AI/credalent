@@ -25,11 +25,11 @@ const NOTE = 'We hire four actuaries a year in Dubai.';
 const W1 = '0190d4a2-0000-7000-8000-000000000011';
 
 // What apps/web's server action reads of the environment; the database and modules behind it are real.
-const web = vi.hoisted(() => ({ db: (): unknown => null }));
+const web = vi.hoisted(() => ({ db: (): unknown => null, outbound: 'on' }));
 vi.mock('../../../apps/web/src/server/env.ts', () => ({
   env: () => ({
     APP_ENV: 'local',
-    OUTBOUND: 'on',
+    OUTBOUND: web.outbound,
     AUTH_URL: 'https://credalent.example',
     NOTIFICATIONS_ENCRYPTION_KEY: KEY,
     TEAM_INBOX: TEAM,
@@ -200,6 +200,14 @@ describe('Feature: Request a new role family from the website', () => {
     expect(await teamMail()).toBe(0);
     await relayAndSend();
     expect(acsCalls).toHaveLength(0);
+  });
+
+  it('with sending off (the pilot) a request fails and nothing is queued', async () => {
+    web.outbound = 'off';
+    const result = await requestRoleFamily(request());
+    web.outbound = 'on';
+    expect(result).toEqual({ status: 'failed' });
+    expect(await teamMail()).toBe(0);
   });
 
   // SAFETY: mutation check: queued team mail under W1 instead of the reserved tenant -> this test failed (a row read in W1)

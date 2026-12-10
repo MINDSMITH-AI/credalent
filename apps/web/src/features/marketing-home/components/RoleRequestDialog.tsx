@@ -1,7 +1,8 @@
 // Landing artboard, the "This list is a start." row: its secondary button "Tell us the role you need" with the arrow.
 // Deviations: the artboard's button links to SignUp; here it opens a short form in a dialog (AIV-P5-014), which no
 // artboard draws, so the dialog is the shared Dialog with the shared fields. The arrow's hover nudge runs 120 ms
-// (DESIGN.md motion), not the artboard's 250 ms.
+// (DESIGN.md motion), not the artboard's 250 ms. The row's line says "job families", not the artboard's "role
+// families": the product's term since #1269.
 import type { FormEvent } from 'react';
 import { ArrowRightIcon, Button, Dialog, DialogClose, DialogFooter, Input, Label, Textarea } from '@credalent/ui';
 import { ROLE_REQUEST_NOTE_MAX, type RoleRequestField, type RoleRequestResult } from '../domain/roleRequest.ts';
@@ -61,13 +62,16 @@ export function RoleRequestDialog({ labels, open, onOpenChange, result, pending,
       trigger={
         <Button className="group">
           {labels.button}
-          <ArrowRightIcon className="size-4 transition-transform duration-120 ease-case group-hover:translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100" />
+          <ArrowRightIcon className="size-4 transition-transform duration-120 ease-case group-hover:translate-x-0.75 motion-reduce:transition-none rtl:-scale-x-100" />
         </Button>
       }
     >
       {result?.status === 'sent' ? (
         <>
-          <output className="block pb-4 text-body text-text">{labels.sent}</output>
+          {/* Focused when it appears: the Send button it replaces had focus, and a filled live region is not always read. */}
+          <output ref={(el) => el?.focus()} tabIndex={-1} className="block pb-4 text-body text-text">
+            {labels.sent}
+          </output>
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="primary">{labels.close}</Button>

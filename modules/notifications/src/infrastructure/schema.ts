@@ -47,6 +47,8 @@ export const message = notifications
       /**
        * The HMAC of the address a website visitor wrote from, on a team-inbox email (AIV-P5-014: its per-address limit,
        * ADR-022); null on every other email. Never the address.
+       * shortcut: a team-inbox row keeps the visitor's sealed name, address and note with no retention or deletion path
+       * (no workspace or candidate reaches the reserved tenant); AIV-P5-016 (#297), which stores these requests, must add both.
        */
       senderHash: text('sender_hash'),
     },

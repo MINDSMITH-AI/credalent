@@ -25,6 +25,7 @@ Options considered:
 ## Consequences
 
 - No RLS policy, role or grant changed; the tenancy suite needs no new exception. `tests/integration/src/role-family-request.test.ts` proves a workspace reads none of this mail with only RLS in the way, the sixth request in an hour is refused (also under concurrency), a filled honeypot queues nothing, and no log line carries the visitor's name, address or note.
-- `TEAM_INBOX` is a new web setting. Until the owner sets it on dev, the button stays hidden there.
+- `TEAM_INBOX` is a new web setting, not yet in `infra/modules/web.bicep` (a `shortcut:` in `env.ts`). Until the owner names the team inbox and it is added there, the button stays hidden on Azure environments.
+- A team-inbox row keeps the visitor's sealed name, address and note with no retention or deletion path: no workspace or candidate request reaches the reserved tenant (a `shortcut:` in `schema.ts`). AIV-P5-016 (#297), which stores these requests for operators, must add both.
 - The per-address limit does not stop a bot that changes its address each time. shortcut: add a per-network limit at the edge with Front Door's WAF rate limit (AIV-P5-E03, #34).
 - Another kind of Credalent-own team mail reuses the reserved tenant and `sender_hash`, with its own template.

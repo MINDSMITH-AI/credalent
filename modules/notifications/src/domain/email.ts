@@ -391,7 +391,7 @@ export type RecruiterMessageData = z.infer<typeof recruiterMessageData>;
  */
 export const roleFamilyRequestData = z.strictObject({
   name: z.string().trim().min(1).max(200),
-  email: z.email(),
+  email: z.email().max(254),
   role: z.string().trim().min(1).max(200),
   note: z.string().trim().max(2000).nullable(),
 });

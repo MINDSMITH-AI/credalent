@@ -8,9 +8,9 @@ export const ROLE_REQUEST_NOTE_MAX = 2000;
  * What a visitor sends. `website` is the hidden honeypot a person never sees: filled, the request is accepted silently
  * and nothing is sent. The address is lower-cased, so one address is one limit however it is typed.
  */
-export const roleRequestSchema = z.object({
+const roleRequestSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  email: z.string().trim().toLowerCase().pipe(z.email()),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   role: z.string().trim().min(1).max(200),
   note: z
     .string()

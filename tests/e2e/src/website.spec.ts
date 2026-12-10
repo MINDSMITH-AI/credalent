@@ -310,7 +310,8 @@ test('Scenario: Requesting a role family, by keyboard; the form and the thanks p
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Send' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Thanks. We will reply within two working days.')).toBeVisible();
+  // Focus moves to the thanks, which replaced the Send button that had it.
+  await expect(dialog.getByText('Thanks. We will reply within two working days.')).toBeFocused();
   await expectAccessibleInBothThemes(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

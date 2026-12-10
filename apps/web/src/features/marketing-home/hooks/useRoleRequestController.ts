@@ -4,7 +4,8 @@ import * as actions from '../services/requestRoleFamily.ts';
 
 /**
  * "Tell us the role you need" (AIV-P5-014): the dialog's open state and one send per press. The fields stay as typed
- * after a refused send (no form reset); reopening the dialog starts a new request.
+ * after a refused send (no form reset); reopening the dialog starts a new request. Not `useActionState`: its result
+ * cannot be cleared when the dialog reopens, and a form action resets the fields.
  */
 export function useRoleRequestController(services: Pick<typeof actions, 'requestRoleFamily'> = actions) {
   const [open, setOpen] = useState(false);
