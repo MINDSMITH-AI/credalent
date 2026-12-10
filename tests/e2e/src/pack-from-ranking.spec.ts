@@ -431,11 +431,11 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   // sidebar has a "Decision packs" link too (AIV-P1-188).
   const decision = page
     .getByRole('navigation', { name: 'Stages of this job' })
-    .getByRole('link', { name: /^6\. Decision/ });
+    .getByRole('link', { name: /^7\. Decision/ });
   await expect(decision).toHaveAttribute('aria-current', 'page');
   // AIV-P1-279: a pack waiting for decisions makes Decision the job's current step (no longer "Done" before any
   // decision is recorded).
-  await expect(decision).toHaveAccessibleName('6. Decision Current');
+  await expect(decision).toHaveAccessibleName('7. Decision Current');
   await decision.click();
   await page.getByRole('link', { name: 'Round 2 shortlist' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();

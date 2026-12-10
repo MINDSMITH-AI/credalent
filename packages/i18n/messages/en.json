@@ -2357,8 +2357,13 @@
       "import": "Add CVs",
       "evidence": "Evidence",
       "candidates": "Ranking",
+      "calibrate": "Calibrate",
       "interviews": "Interviews",
       "pack": "Decision"
+    },
+    "calibrate": {
+      "optional": "Optional",
+      "agreed": "{agreed} of {of} agreed"
     },
     "withDetail": "{name} · {detail}",
     "numbered": "{n}. {label}",
@@ -2381,6 +2386,50 @@
     "notFound": "This job does not exist or you do not have access.",
     "error": "We could not load this job. Try again.",
     "retry": "Try again"
+  },
+  "calibrate": {
+    "title": "Calibrate the ranking",
+    "intro": "Optional. Check six candidates against your own judgement. Where you disagree, say why. Your reasons tune the scoring guide. They never change a score silently.",
+    "skip": "Skip to Interviews",
+    "go": "Go to Interviews",
+    "six": "Six candidates to check",
+    "sixIntro": "Four from the top, one just below and one further down, so blind spots show up.",
+    "fewer": "Calibration works best with at least six assessed candidates.",
+    "awaitingRubric": "Calibration starts once the scoring guide is approved. Approve it first, then come back to check the ranking.",
+    "nobody": "Nobody is assessed yet, so there is nothing to calibrate. Calibration comes once the ranking has candidates to compare.",
+    "unnamed": "Unnamed applicant",
+    "rank": "#{rank}",
+    "score": "· {score} of 100 backed by evidence",
+    "reason": {
+      "backed": "Largest part of the score: {competency}, backed at {level} of 5.",
+      "claim": "Largest claim: {competency}, claimed at {level} of 5. A claim counts 0."
+    },
+    "group": "Your view of {name}",
+    "views": {
+      "agree": "Agree",
+      "higher": "Should be higher",
+      "lower": "Should be lower"
+    },
+    "yourView": "Your view: {view}",
+    "reasonLabel": "Why should {name} rank {direction, select, higher {higher} other {lower}}? (required)",
+    "saved": "Saved",
+    "failed": "Your view was not saved. Try again.",
+    "retry": "Try again",
+    "agreement": {
+      "title": "Agreement so far",
+      "count": "{agreed} of {of}",
+      "by": "agreed by {name}",
+      "drafted": "{count} drafted by AI",
+      "other": "{name}: {agreed} of {of}",
+      "moved": "Both of you rated {name} {view, select, higher {higher} other {lower}} than #{rank}.",
+      "unnamed": "Unnamed applicant"
+    },
+    "done": {
+      "title": "When calibration is done",
+      "body": "Invite the top candidates to Round 1. Each gets questions built from the gaps in their evidence."
+    },
+    "loading": "Loading the calibration…",
+    "error": "We could not load the calibration. Try again."
   },
   "auditTrail": {
     "columns": {

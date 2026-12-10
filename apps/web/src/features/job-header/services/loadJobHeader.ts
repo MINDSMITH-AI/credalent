@@ -1,10 +1,13 @@
 import 'server-only';
+import { ForbiddenError } from '@credalent/workspaces';
 import { z } from 'zod';
+import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { calibrationProgress } from '../domain/jobHeader.ts';
 import { loadJobFacts } from './jobFacts.ts';
 
 const jobId = z.uuid();
@@ -42,8 +45,20 @@ export async function loadJobHeader(id: string) {
     const hired = (await Promise.all(decided.map((p) => getDecisions().getPack(ctx, p.id)))).some(
       (pack) => (pack?.hires.length ?? 0) > 0,
     );
+    // Calibrate's step line (AIV-P2-071): interviewers may not read it (`calibration.view`), so theirs says "Optional".
+    const calibration =
+      header && ctx.role !== 'interviewer'
+        ? await getAssessment()
+            .calibrationSummary(ctx, id)
+            .then((summary) => calibrationProgress(summary, ctx.userId))
+            .catch((error: unknown) => {
+              if (error instanceof ForbiddenError) return null;
+              throw error;
+            })
+        : null;
     return {
       header,
+      calibration,
       // "Client: Falcon Pay" on an agency's job (AIV-P1-165), for the members who may list clients.
       client: await clientName(ctx, header?.job.clientId ?? null),
       // The same facts as the Jobs list's (AIV-P1-283), in the same transaction.
@@ -55,7 +70,7 @@ export async function loadJobHeader(id: string) {
     };
   });
   if (!result) return null;
-  const { header, client, facts, hired, members, invited, jobScoped } = result.value;
+  const { header, calibration, client, facts, hired, members, invited, jobScoped } = result.value;
   if (!header || !facts) return { missing: jobScoped ? ('forbidden' as const) : ('notFound' as const) };
   const owner = header.job.hiringOwnerUserId && (await getIdentity().getUser(header.job.hiringOwnerUserId));
   // shortcut: one identity read per hiring-owner member, as the members screen does; batch it with identity.
@@ -70,6 +85,7 @@ export async function loadJobHeader(id: string) {
   const ownerChange = options && { currentUserId: header.job.hiringOwnerUserId, options };
   return {
     header,
+    calibration,
     client,
     facts,
     hired,

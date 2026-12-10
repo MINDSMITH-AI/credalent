@@ -46,6 +46,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'dev',
   'evaluations',
   'evidence',
+  'calibrate',
   'export',
   'files',
   'fonts',

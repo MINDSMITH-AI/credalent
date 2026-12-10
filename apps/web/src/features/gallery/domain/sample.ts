@@ -78,6 +78,7 @@ export const sample = {
     pageHeader: 'Page header',
     phone: 'Scrolling tabs and Actions menu (phone)',
     accordion: 'Accordion',
+    icons: 'Calibrate icons',
     publicShell: 'Logo, public header and public footer',
   },
   uploadStates: {
@@ -127,6 +128,13 @@ export const sample = {
     actions: 'Actions',
     primary: 'Start interview',
     others: ['Compare with #2 and #3', 'Previous candidate', 'Next candidate'],
+  },
+  icons: {
+    group: 'Your view of a candidate',
+    agree: 'Agree',
+    higher: 'Should be higher',
+    lower: 'Should be lower',
+    next: 'Go to Interviews',
   },
   accordion: {
     closed: 'Links and reminders',

@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, themes } from './gallery.ts';
+import { css, expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode (board S.6) on its own agency workspace: the job "QA Automation
@@ -161,7 +161,10 @@ async function stored() {
 async function openSend(page: Page) {
   await signIn(page, { email: recruiter });
   await page.goto(`/app/jobs/${jobId}/pack`);
-  await expect(page.getByRole('heading', { level: 2, name: 'Send the shortlist to Falcon Pay' })).toBeVisible();
+  const heading = page.getByRole('heading', { level: 2, name: 'Send the shortlist to Falcon Pay' });
+  await expect(heading).toBeVisible();
+  // A note typed before React hydrates is wiped by hydration, so the preview would show none.
+  await hydrated(heading);
 }
 // The button shows before the page hydrates under next dev; a click that early does nothing, so click until the form opens.
 async function sendAnother(page: Page) {

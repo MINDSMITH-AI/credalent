@@ -79,7 +79,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const jobId = new URL(page.url()).pathname.split('/')[3] ?? '';
   expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
-  await expect(stages(page)).toHaveCount(6);
+  await expect(stages(page)).toHaveCount(7);
 
   await page.goto(`/app/jobs/${jobId}/import`);
   await expect(page).toHaveTitle('Add CVs · Senior AI Engineer · Credalent');

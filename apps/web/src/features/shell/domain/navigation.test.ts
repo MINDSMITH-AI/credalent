@@ -139,7 +139,6 @@ describe('unbuilt sections (AIV-P1-095)', () => {
       const source = readFileSync(join(appDir, file), 'utf8');
       if (flag === null) expect(source, path).not.toContain('<Placeholder');
     }
-    expect(pages.filter(({ file }) => file.includes('calibrate'))).toEqual([]);
   });
 
   // The route half (404 for a role without the capability) is tested against requireScreen in services/request.test.ts.
