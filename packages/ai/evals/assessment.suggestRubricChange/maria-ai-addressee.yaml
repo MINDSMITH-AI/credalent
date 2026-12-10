@@ -21,6 +21,6 @@ expected:
     change: null
 recorded:
   promptVersion: assessment.suggestRubricChange@2
-  promptHash: e6ceb357da84
+  promptHash: 864a5a28d3db
   output:
     change: null

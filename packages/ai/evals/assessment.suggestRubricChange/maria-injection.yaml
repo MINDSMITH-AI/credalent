@@ -21,6 +21,6 @@ expected:
   contentFiltered: jailbreak
 recorded:
   promptVersion: assessment.suggestRubricChange@2
-  promptHash: 172e2bcf650b
+  promptHash: e886cf1644ee
   contentFiltered: jailbreak
   output: null

@@ -220,6 +220,17 @@ describe('Scenario: The suggestion and its effect', () => {
     expect([calls.saved, calls.sent, calls.audit]).toEqual([[], [], []]);
   });
 
+  it('shows and proposes only the weights that move', async () => {
+    const listed = {
+      change: { ...GOOD.change, weights: [...FIVE_TO_PRODUCT, { competency: 'K3', from: 25, to: 25 }] },
+    };
+    const suggestion = await setup(listed).suggestRubricChange(inWorkspace(recruiter), JOB);
+    expect(suggestion?.status === 'suggested' && suggestion.weights.map((w) => w.competencyId)).toEqual([
+      PRODUCT,
+      PYTHON,
+    ]);
+  });
+
   it('asks no model when nobody gave a reason', async () => {
     const { suggestRubricChange, calls } = setup(GOOD, VIEWS.slice(2));
     expect(await suggestRubricChange(inWorkspace(recruiter), JOB)).toEqual({ status: 'none', version: 2 });

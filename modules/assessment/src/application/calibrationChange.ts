@@ -265,7 +265,9 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
       if (!answer.change) return none(approved.version);
 
       const byKey = new Map(rubric.competencies.map((c, i) => [competencyKey(i), c]));
+      // A weight listed unchanged is no change: only the moved ones are shown and proposed.
       const weights = answer.change.weights.flatMap(({ competency, from, to }) => {
+        if (from === to) return [];
         const c = byKey.get(competency);
         return c ? [{ competencyId: c.id, name: c.name, from, to }] : [];
       });

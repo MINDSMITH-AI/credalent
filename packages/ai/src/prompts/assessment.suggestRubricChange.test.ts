@@ -94,6 +94,14 @@ describe('Scenario: The model output is rejected when it does not hold', () => {
         { competency: 'K1', from: 60, to: 35 },
       ]),
     ).toEqual(['change.weights.0:move_too_large', 'change.weights.1:move_too_large']);
+    // Nothing moving is no change; one weight listed as it stands beside a real move is kept.
+    expect(
+      rulesOf([
+        { competency: 'K3', from: 25, to: 25 },
+        { competency: 'K2', from: 15, to: 15 },
+      ]),
+    ).toEqual(['change.weights:no_change']);
+    expect(rulesOf([...FIVE_TO_PRODUCT, { competency: 'K3', from: 25, to: 25 }])).toEqual([]);
   });
 
   // SAFETY: mutation check: removed the unknown-source throw from checkOutput -> this test failed

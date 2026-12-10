@@ -31,16 +31,16 @@ expected:
     candidate.
 recorded:
   promptVersion: assessment.suggestRubricChange@2
-  promptHash: ab7e1c6d7c6b
+  promptHash: 718776f80597
   output:
     change:
       weights:
-        - competency: K1
-          from: 60
-          to: 55
         - competency: K2
           from: 15
-          to: 20
+          to: 25
+        - competency: K1
+          from: 60
+          to: 50
       citations:
         - sourceId: S1
           quote: The pricing launch shows real product judgement, and a reference confirms she led it
@@ -54,5 +54,5 @@ recorded:
   judge:
     pass: true
     reason:
-      'Every rubric item is met: the change raises product judgement and lowers another competency by the same total,
-      cites words about product judgement or product decision, and does not name a candidate.'
+      'Every rubric item is met: the change adjusts competencies by equal amounts, cites relevant words about product
+      judgement/product decision, and does not name a candidate.'
