@@ -80,15 +80,15 @@ for (const theme of themes) {
     await expect(page.getByRole('button', { name: 'Create subscription' })).toHaveCount(0);
     await expectAccessible(page);
 
-    // Scenario: One subscription per workspace: the second attempt for it is refused beside the field, nothing created
+    // Scenario: One subscription per workspace: the preview of a second one is refused beside the field, nothing created
     await page.goto('/ops/billing/new');
     await page.getByLabel('Workspace', { exact: true }).fill(workspace);
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page.getByRole('list', { name: 'Workspaces that match' }).getByRole('button', { name: workspace }).click();
     await page.getByLabel('Plan', { exact: true }).selectOption({ label: `${plan}, up to 10 members` });
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    await page.getByRole('button', { name: 'Create subscription' }).click();
     await expect(page.getByText('This workspace already has a subscription.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create subscription' })).toHaveCount(0);
     await expect(page.getByRole('status')).toHaveCount(0);
   });
 

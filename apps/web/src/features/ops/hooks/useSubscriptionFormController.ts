@@ -30,7 +30,6 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
   // What the operator was shown: the choice as checked, which is what "Create subscription" sends, never a fresh read of the fields.
   const [request, setRequest] = useState<WorkspaceRequest | null>(null);
   const [previewing, setPreviewing] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<SubscriptionFormView['failure']>(null);
   // One key per confirm: a second "Create subscription" with the same key creates once. A changed choice is a new request.
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
@@ -111,7 +110,6 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
     step,
     invoice,
     previewing,
-    creating,
     failure,
     onBack: reopen,
     onPreview: async () => {
@@ -149,25 +147,23 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
         setPreviewing(false);
       }
     },
+    // The shared preview banner owns the pending state and the double-click guard. A throw is its "did not go through"
+    // message (nothing was created); `false` is a refusal this form already shows, beside its field or as a failure.
     onCreate: async () => {
-      if (creating) return;
-      setCreating(true);
       setFailure(null);
-      try {
-        const result =
-          values.kind === 'candidate'
-            ? await grantComplimentary({ accountId: values.accountId, endsOn: values.endsOn, reason: values.reason })
-            : request
-              ? await createSubscription({ ...request, requestKey })
-              : null;
-        if (!result) return;
-        if (result.ok) setStep('created');
-        else refused(result.error);
-      } catch {
-        setFailure('failed');
-      } finally {
-        setCreating(false);
+      const result =
+        values.kind === 'candidate'
+          ? await grantComplimentary({ accountId: values.accountId, endsOn: values.endsOn, reason: values.reason })
+          : request
+            ? await createSubscription({ ...request, requestKey })
+            : null;
+      if (!result) return false;
+      if (result.ok) {
+        setStep('created');
+        return;
       }
+      refused(result.error);
+      return false;
     },
   };
 }

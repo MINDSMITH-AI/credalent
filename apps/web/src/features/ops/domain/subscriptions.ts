@@ -180,8 +180,8 @@ export type SubscriptionFormView = {
   onPreview: () => Promise<void>;
   previewing: boolean;
   onBack: () => void;
-  onCreate: () => Promise<void>;
-  creating: boolean;
-  /** A refusal about the whole change, or `failed` for anything unexpected (nothing was created). */
+  /** Rejects when the call fails (the banner says nothing was created); resolves `false` for a refusal the form shows itself. */
+  onCreate: () => Promise<false | undefined>;
+  /** A refusal about the whole change (no VAT rule), or `failed` when the preview call did not go through. */
   failure: SubscriptionErrorCode | 'failed' | null;
 };

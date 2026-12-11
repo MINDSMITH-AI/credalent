@@ -8,6 +8,7 @@ import {
   Card,
   Input,
   PageHeader,
+  PreviewBanner,
   SegmentedControl,
   Select,
   SuccessBanner,
@@ -32,32 +33,40 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 /**
  * "Create a subscription" at /ops/billing/new (AIV-P5-028), from artboard 2.5 (ASubNew). Deviations from it, each with
  * its reason (the same list is in the PR body):
- * - The preview's four lines are cut to what is true today. Not drawn: "Members can join at once" (workspace entitlements,
- *   AIV-P5-042, #1356, read no subscription yet); "The workspace admin, or the candidate, receives a confirmation email"
- *   and "The candidate is emailed that Plus is active" (no email template or artboard exists for it: no ticket); "The first
- *   invoice or receipt is created on the start date and listed below" (invoices are AIV-P5-047, #1374). The page says
- *   "No email is sent and no invoice is created yet." instead, and the sent state does not say "the customer has been
- *   emailed".
- * - "See it in Billing" is not a link: the Billing page is AIV-P5-053 (#1380) and subscriptions list AIV-P5-017 (#298).
- * - Amounts read "AED 1,450" and "AED 1,522.50", not the board's "AED 1,450.00": the shared money format prints a whole amount
- *   without decimals ("AED 49"), as everywhere else on screen.
- * - The "First invoice" panel appears after "Preview", not live above it: the server computes it (it never trusts a
- *   client number) and the preview is the one call that asks it.
- * - The workspace hint reads "Search by name." without the board's "Its trial ends on 28 Nov.", and "Starts on" has no
- *   "The day after the trial ends." default: the directory holds no trial dates. It starts today unless changed.
+ * - Preview lines. "The subscription starts on the date shown. Members can join at once." keeps its first sentence only
+ *   ("Members can join at once": workspace entitlements, AIV-P5-042, #1356, read no subscription yet). Not drawn:
+ *   "The workspace admin, or the candidate, receives a confirmation email with the plan and price." and "The candidate is
+ *   emailed that Plus is active and when it ends." (no email template or artboard exists for it: no ticket); "The first
+ *   invoice or receipt is created on the start date and listed below." (invoices are AIV-P5-047, #1374). The page says
+ *   "No email is sent and no invoice is created yet." instead, and the sent state says "Subscription created." without
+ *   "and the customer has been emailed". A candidate's first line reads "Plus is on for the account ending {ending}
+ *   through {date}." (the account is named by its id ending, never by name or email).
+ * - "See it in Billing" is not a link and "Cancel" goes to Plans: the Billing page is AIV-P5-053 (#1380), the
+ *   subscriptions list AIV-P5-017 (#298). The console sidebar group "Billing and plans" is #1380 too.
+ * - The "First invoice" panel appears after "Preview", not live above it: the server computes it (it never trusts a client
+ *   number) and the preview is the one call that asks it. Amounts read "AED 1,450" and "AED 1,522.50", not "AED 1,450.00":
+ *   the shared money format prints a whole amount without decimals ("AED 49").
+ * - No "Its trial ends on 28 Nov." after "Search by name." and no "The day after the trial ends." under "Starts on": the
+ *   directory holds no trial dates (no ticket). "Starts on" defaults to today.
  * - The workspace field is a search box with a list of matches to pick from, not the board's single text field.
  * - Billing period reads "Monthly" and "Yearly" without the board's "Yearly, 2 months free": a free-months claim is not
  *   stored and would be invented. Only the periods the chosen plan is sold for are offered.
- * - Payment offers "Invoice, due in 30 days" only: a card on file needs Stripe (AIV-P4-004, AIV-P4-005), which is not built.
+ * - Payment offers "Invoice, due in 30 days" only: "Card on file" needs Stripe (AIV-P4-004, AIV-P4-005), which is not built.
  *   The VAT field reads "UAE", not "UAE, 5%": the rate is read from the master data on the server, and the preview shows it.
- * - Not drawn: the discount code (no discount master exists: no ticket); "Enterprise, priced by agreement" in the plan
- *   list and "Plus, monthly, charged to their card" (#1405, AIV-P5-076; Stripe); the "Ask Credalent" panel (AIV-P5-064).
- * - The candidate is chosen by account id, not the board's `candidate.4471@example.com`: the console never takes or shows
- *   a candidate's name or email (ADR-012 point 7). After creating, the account is shown by its last four characters only.
- * - Dates are native date fields, not the board's text "1 Dec 2026".
- * - The breadcrumb's "Billing" is text, and "Cancel" goes to Plans, not Billing: the Billing page is AIV-P5-053 (#1380).
- * - The preview opens under the form and closes when a field changes, so a stale preview is never the one created; after
- *   creating, the message replaces the form, so a second click cannot create twice. The form shows the first problem only.
+ * - Not drawn: the discount code (no discount master exists: no ticket); "Enterprise, priced by agreement" in the plan list
+ *   and "Plus, monthly, charged to their card" (#1405, AIV-P5-076; Stripe); the "Ask Credalent" panel (AIV-P5-064).
+ * - The candidate is chosen by account id: the label reads "Candidate account id", not "Candidate account", and the field
+ *   takes an id, not the board's `candidate.4471@example.com`, because the console never takes or shows a candidate's name
+ *   or email (ADR-012 point 7). The reason has a hint the board lacks, "Do not write the candidate’s name or email: the
+ *   reason is kept in the audit log.", because an audit note outlives a deletion request.
+ * - "Plus stops on the end date" reads "Plus stops after the end date": Plus is on through its last day (the end date is
+ *   the last day), and stops at the start of the next. Complimentary Plus is the only Plus plan offered.
+ * - The reason's error reads "Reason (required, kept in the audit log). At least 10 characters." (the ticket's text and the
+ *   shared minimum length of a reason).
+ * - Dates are native date fields, not the board's text "1 Dec 2026". The breadcrumb's "Billing" is text, not a link (#1380).
+ * - The preview is the shared PreviewBanner under the form and closes when a field changes, so a stale preview is never the
+ *   one created; after creating, the message replaces the form, so a second click cannot create twice. The form shows the
+ *   first problem only.
  */
 export function SubscriptionForm(view: SubscriptionFormView) {
   const t = useTranslations('ops.subscriptions');
@@ -309,7 +318,12 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     />
                   )}
                 </FieldRow>
-                <FieldRow id={id('reason')} label={t('form.reason')} error={error('reason')}>
+                <FieldRow
+                  id={id('reason')}
+                  label={t('form.reason')}
+                  hint={t('form.reasonHint')}
+                  error={error('reason')}
+                >
                   {(d) => (
                     <Input
                       id={id('reason')}
@@ -327,64 +341,63 @@ export function SubscriptionForm(view: SubscriptionFormView) {
           </div>
         </Card>
         {previewing ? (
-          <section
-            aria-label={t('previewTitle')}
-            className="flex flex-col gap-3 rounded-control border border-text p-4"
+          <PreviewBanner
+            level={2}
+            title={t('previewTitle')}
+            confirmLabel={t('create')}
+            pendingLabel={t('creating')}
+            cancelLabel={t('back')}
+            errorMessage={t('errors.failed')}
+            onConfirm={view.onCreate}
+            onCancel={view.onBack}
           >
-            <h2 className="text-body font-semibold text-text">{t('previewTitle')}</h2>
-            {invoice && (
-              <dl aria-label={t('invoice.title')} className="flex max-w-96 flex-col gap-1.5">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-meta text-text-2">
-                    {t('invoice.line', {
-                      plan: invoice.planName,
-                      period: t(`periodShort.${invoice.period}`),
-                      count: invoice.members,
-                    })}
-                  </dt>
-                  <dd className="font-mono text-body text-text">{money(invoice.base)}</dd>
-                </div>
-                {invoice.extra && (
+            <div className="flex flex-col gap-3">
+              {invoice && (
+                <dl aria-label={t('invoice.title')} className="flex max-w-96 flex-col gap-1.5">
                   <div className="flex justify-between gap-4">
-                    <dt className="text-meta text-text-2">{t('invoice.extra', { count: invoice.extra.count })}</dt>
-                    <dd className="font-mono text-body text-text">{money(invoice.extra.amount)}</dd>
+                    <dt className="text-meta text-text-2">
+                      {t('invoice.line', {
+                        plan: invoice.planName,
+                        period: t(`periodShort.${invoice.period}`),
+                        count: invoice.members,
+                      })}
+                    </dt>
+                    <dd className="font-mono text-body text-text">{money(invoice.base)}</dd>
                   </div>
-                )}
-                <div className="flex justify-between gap-4">
-                  <dt className="text-meta text-text-2">{t('invoice.vat', { rate: invoice.vatRateBp / 10_000 })}</dt>
-                  <dd className="font-mono text-body text-text">{money(invoice.vat)}</dd>
-                </div>
-                <div className="flex justify-between gap-4 border-t border-border pt-1.5">
-                  <dt className="text-body font-semibold text-text">
-                    {t('invoice.total', { date: dayOf(invoice.dueOn) })}
-                  </dt>
-                  <dd className="font-mono text-body font-semibold text-text">{money(invoice.total)}</dd>
-                </div>
-              </dl>
-            )}
-            <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-text">
-              <li>
-                {workspace
-                  ? t('previewItems.starts', { date: dayOf(values.startsOn) })
-                  : t('previewItems.plus', { ending: idEnding(values.accountId.trim()), date: dayOf(values.endsOn) })}
-              </li>
-              <li>{t('previewItems.audit')}</li>
-              <li>{t('previewItems.notYet')}</li>
-            </ul>
-            {view.failure && (
-              <p role="alert" className="text-meta font-semibold text-err-text">
-                {t(`errors.${view.failure}`)}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="primary" disabled={view.creating} onClick={() => void view.onCreate()}>
-                {view.creating ? t('creating') : t('create')}
-              </Button>
-              <Button type="button" variant="ghost" onClick={view.onBack}>
-                {t('back')}
-              </Button>
+                  {invoice.extra && (
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-meta text-text-2">{t('invoice.extra', { count: invoice.extra.count })}</dt>
+                      <dd className="font-mono text-body text-text">{money(invoice.extra.amount)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-meta text-text-2">{t('invoice.vat', { rate: invoice.vatRateBp / 10_000 })}</dt>
+                    <dd className="font-mono text-body text-text">{money(invoice.vat)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-t border-border pt-1.5">
+                    <dt className="text-body font-semibold text-text">
+                      {t('invoice.total', { date: dayOf(invoice.dueOn) })}
+                    </dt>
+                    <dd className="font-mono text-body font-semibold text-text">{money(invoice.total)}</dd>
+                  </div>
+                </dl>
+              )}
+              <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-text">
+                <li>
+                  {workspace
+                    ? t('previewItems.starts')
+                    : t('previewItems.plus', { ending: idEnding(values.accountId.trim()), date: dayOf(values.endsOn) })}
+                </li>
+                <li>{t('previewItems.audit')}</li>
+                <li>{t('previewItems.notYet')}</li>
+              </ul>
+              {view.failure && (
+                <p role="alert" className="text-meta font-semibold text-err-text">
+                  {t(`errors.${view.failure}`)}
+                </p>
+              )}
             </div>
-          </section>
+          </PreviewBanner>
         ) : (
           <>
             {view.failure && (

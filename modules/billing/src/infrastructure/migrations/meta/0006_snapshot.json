@@ -334,7 +334,9 @@
           "name": "subscription_owner_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
           "withCheck": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
         }
@@ -409,10 +411,14 @@
         "vat_rule_version_vat_version_version_fk": {
           "name": "vat_rule_version_vat_version_version_fk",
           "tableFrom": "vat_rule",
-          "columnsFrom": ["version"],
+          "columnsFrom": [
+            "version"
+          ],
           "tableTo": "vat_version",
           "schemaTo": "billing",
-          "columnsTo": ["version"],
+          "columnsTo": [
+            "version"
+          ],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -420,7 +426,10 @@
       "compositePrimaryKeys": {
         "vat_rule_version_country_key_pk": {
           "name": "vat_rule_version_country_key_pk",
-          "columns": ["version", "country_key"]
+          "columns": [
+            "version",
+            "country_key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -490,7 +499,9 @@
       "uniqueConstraints": {
         "vat_version_version_unique": {
           "name": "vat_version_version_unique",
-          "columns": ["version"],
+          "columns": [
+            "version"
+          ],
           "nullsNotDistinct": false
         }
       },

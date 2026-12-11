@@ -58,7 +58,7 @@ import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
-import { getSubscriptions } from './subscriptions';
+import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
 import { getWorkspaces } from './workspace';
@@ -610,11 +610,12 @@ export async function putPlanOnSale(planId: string, reason: string): Promise<voi
 
 // A subscription is for a workspace or an account that exists. Both answers are metadata only: the directory's summary
 // (ADR-012 point 6) and whether an identity user has this id, never a name or an email.
+let subscriptions: SubscriptionConsole | undefined;
 const subscriptionConsole = (): SubscriptionConsole =>
-  getSubscriptions({
+  (subscriptions ??= createConsoleSubscriptions({
     workspaceExists: async (id) => (await opsReads().workspaces.getSummary(id)) !== null,
     accountExists: async (id) => (await getIdentity().getUser(id)) !== null,
-  });
+  }));
 
 /** The first invoice a workspace subscription would make, computed on the server from the plan. Writes nothing. */
 export async function previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> {

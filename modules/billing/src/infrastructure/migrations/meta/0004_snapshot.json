@@ -334,7 +334,9 @@
           "name": "subscription_owner_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
           "withCheck": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
         }

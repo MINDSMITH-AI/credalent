@@ -131,7 +131,7 @@ describe('Scenario: A workspace moves from trial to Team', () => {
     const hook = await chooseWorkspace();
     await act(async () => hook.result.current.onPreview());
     createSubscription.mockRejectedValueOnce(new Error('network'));
-    await act(async () => hook.result.current.onCreate());
+    await act(async () => hook.result.current.onCreate().catch(() => false));
     await act(async () => hook.result.current.onCreate());
     act(() => hook.result.current.onChange('members', '12'));
     await act(async () => hook.result.current.onPreview());
@@ -153,14 +153,27 @@ describe('Scenario: A workspace moves from trial to Team', () => {
     expect(hook.result.current.failure).toBe('vat_missing');
   });
 
-  it('says nothing was created when the call throws, and never shows its message', async () => {
+  it('rejects when the call throws, so the shared banner says nothing was created, and the preview stays', async () => {
     const hook = await chooseWorkspace();
     await act(async () => hook.result.current.onPreview());
     createSubscription.mockRejectedValueOnce(new Error('db down'));
-    await act(async () => hook.result.current.onCreate());
-    expect(hook.result.current.failure).toBe('failed');
+    await act(async () => {
+      await expect(hook.result.current.onCreate()).rejects.toThrow('db down');
+    });
     expect(hook.result.current.step).toBe('preview');
-    expect(hook.result.current.creating).toBe(false);
+  });
+
+  it('resolves false for a refusal the form shows itself, so the banner shows no error of its own', async () => {
+    const hook = await chooseWorkspace();
+    await act(async () => hook.result.current.onPreview());
+    createSubscription.mockResolvedValueOnce({ ok: false, error: 'workspace_has_subscription' });
+    let result: unknown;
+    await act(async () => {
+      result = await hook.result.current.onCreate();
+    });
+    expect(result).toBe(false);
+    expect(hook.result.current.errors).toEqual({ workspace: 'workspace_has_subscription' });
+    expect(hook.result.current.step).toBe('edit');
   });
 
   it('asks the operator to choose a workspace first, without calling the server', async () => {

@@ -19,16 +19,13 @@ export { MAX_RATE_BP, VAT_TREATMENTS, VatError } from '../domain/vat.ts';
 export {
   checkComplimentary,
   INVOICE_DUE_DAYS,
-  MAX_MEMBERS,
   PAYMENT_METHODS,
   SUBSCRIPTION_PERIODS,
   SubscriptionError,
-  VAT_COUNTRY,
 } from '../domain/workspaceSubscription.ts';
 export type {
   ComplimentaryFields,
   FirstInvoice,
-  PaymentMethod,
   SubscriptionErrorCode,
   SubscriptionPeriod,
   WorkspaceSubscriptionFields,

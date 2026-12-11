@@ -18,6 +18,8 @@ export type WorkspaceSubscriptionStore = {
   plan(id: string): Promise<Plan | null>;
   vatRules(): Promise<VatTreatment[]>;
   byRequestKey(requestKey: string): Promise<WorkspaceSubscription | null>;
+  /** The workspace's subscription, if it has one: a preview never promises a creation that would be refused. */
+  byWorkspace(workspaceId: string): Promise<WorkspaceSubscription | null>;
   /** False, inserting nothing, when the request key or the workspace already has a subscription. */
   insert(subscription: WorkspaceSubscription & { requestKey: string; createdAt: Date }): Promise<boolean>;
   /** The platform audit log, in this transaction (last statement before commit, AGENTS.md 3.6). */
@@ -26,6 +28,8 @@ export type WorkspaceSubscriptionStore = {
 
 /** A candidate's subscription over one account-scoped transaction (row-level security is the second layer). */
 export type ComplimentaryStore = {
+  /** Holds a lock on the account until the transaction ends, so two grants for it run one after the other. */
+  lock(candidateAccountId: string): Promise<void>;
   get(candidateAccountId: string): Promise<Subscription | null>;
   /** Plus until `endsAt`, with no payment behind it: the same row a paid subscription would replace. */
   grantPlusUntil(candidateAccountId: string, endsAt: Date, now: Date): Promise<void>;
@@ -68,7 +72,11 @@ export function subscriptionUseCases({ inTransaction, inAccount, workspaceExists
   return {
     /** The first invoice the choice would make, for the preview. Writes nothing. */
     previewWorkspaceSubscription: (fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> =>
-      inTransaction(async (store) => (await priced(store, fields)).invoice),
+      inTransaction(async (store) => {
+        const { invoice } = await priced(store, fields);
+        if (await store.byWorkspace(fields.workspaceId)) throw new SubscriptionError('workspace_has_subscription');
+        return invoice;
+      }),
 
     /**
      * Starts a subscription (`subscription.created`, audited last in the same transaction). Confirming again with the same
@@ -115,6 +123,8 @@ export function subscriptionUseCases({ inTransaction, inAccount, workspaceExists
       const checked = checkComplimentary(fields, day(now()));
       if (!(await accountExists(checked.accountId))) throw new SubscriptionError('account_not_found');
       await inAccount(checked.accountId, async (store) => {
+        // Two grants for one account must not both read "not Plus" and both write: the second waits, then sees Plus.
+        await store.lock(checked.accountId);
         // shortcut: a complimentary Plus never extends or replaces a Plus that is still on; ending or extending one
         // belongs with the subscriptions list (AIV-P5-017, #298).
         if (entitlementsAt(await store.get(checked.accountId), now()).plan === 'plus')

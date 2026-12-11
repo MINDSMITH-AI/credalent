@@ -36,6 +36,9 @@ let now = new Date('2026-11-29T09:00:00.000Z');
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
+// A second connection: a race needs two transactions open at once, and one connection runs them one after the other.
+let app2: Db;
+let audit: ReturnType<typeof createAudit>;
 let subscriptions: SubscriptionConsole;
 let billing: BillingContract;
 let teamId = '';
@@ -117,6 +120,43 @@ const insert = (over: { members?: number; period?: string; payment?: string; rat
 const grant = (accountId: string, endsOn: string, reason: string) =>
   subscriptions.grantComplimentaryPlus({ operatorId: PIA, fields: { accountId, endsOn, reason } });
 
+const exists = {
+  workspaceExists: async (id: string) => id !== GHOST,
+  accountExists: async (id: string) => id !== GHOST,
+};
+
+/**
+ * An audit whose write waits until `release()`: the transaction that made it stays open, its rows uncommitted, so a
+ * second transaction can be started against it (the audit write is the last statement before commit).
+ */
+function heldAudit() {
+  const reached = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  return {
+    atAudit: reached.promise,
+    release: () => gate.resolve(),
+    audit: {
+      recordPlatform: async (...args: Parameters<typeof audit.recordPlatform>) => {
+        reached.resolve();
+        await gate.promise;
+        return audit.recordPlatform(...args);
+      },
+    },
+  };
+}
+
+/** Resolves once another transaction is waiting on a lock, so the test releases the first only after the second is stuck. */
+async function waitForLockWait() {
+  for (let tries = 0; tries < 100; tries += 1) {
+    const [row] = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock'`,
+    );
+    if ((row?.n ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('no transaction waited on a lock');
+}
+
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -125,22 +165,19 @@ beforeAll(async () => {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
   app = createDb(urlFor('aivera_app'), { max: 1 });
-  const audit = createAudit(app);
+  app2 = createDb(urlFor('aivera_app'), { max: 1 });
+  audit = createAudit(app);
   const plans = createPlans(app, audit);
   teamId = await plans.createPlan({ operatorId: PIA, fields: team });
   await plans.putOnSale({ operatorId: PIA, planId: teamId, reason: 'Team goes on sale for the pilot' });
   draftId = await plans.createPlan({ operatorId: PIA, fields: { ...team, name: 'Business' } });
-  subscriptions = createSubscriptions(
-    app,
-    audit,
-    { workspaceExists: async (id) => id !== GHOST, accountExists: async (id) => id !== GHOST },
-    () => now,
-  );
+  subscriptions = createSubscriptions(app, audit, exists, () => now);
   billing = createBilling(app, () => now);
 });
 
 afterAll(async () => {
   await app?.$client.end();
+  await app2?.$client.end();
   await admin?.$client.end();
   await container?.stop();
 });
@@ -198,15 +235,31 @@ describe('A workspace subscription (AIV-P5-028)', () => {
     expect(await count('audit.platform_entry')).toBe(before);
   });
 
-  it('two confirms that race create one', async () => {
-    const [a, b] = await Promise.all([
-      start(KEY_2, { workspaceId: SECOND_WORKSPACE }),
-      start(KEY_2, { workspaceId: SECOND_WORKSPACE }),
-    ]);
-    expect(a).toEqual(b);
+  // SAFETY: mutation check: removed the lookup of the request key after a refused insert (application/subscriptions.ts) -> this test failed (the second confirm threw workspace_has_subscription)
+  it('two confirms that really race create one: the second waits on the first, then finds its key', async () => {
+    const held = heldAudit();
+    const one = createSubscriptions(app, held.audit, exists, () => now).createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: KEY_2,
+      fields: fields({ workspaceId: SECOND_WORKSPACE }),
+    });
+    await held.atAudit; // the first has inserted its row and not committed
+    const two = createSubscriptions(app2, audit, exists, () => now).createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: KEY_2,
+      fields: fields({ workspaceId: SECOND_WORKSPACE }),
+    });
+    await waitForLockWait(); // the second missed the key (uncommitted) and waits on the first's unique key
+    held.release();
+    const [a, b] = await Promise.all([one, two]);
+    expect(b).toEqual(a);
     expect((await log('subscription.created')).filter((e) => e.after['workspaceId'] === SECOND_WORKSPACE)).toHaveLength(
       1,
     );
+  });
+
+  it('a preview never promises a creation that would be refused: a workspace that has a subscription is refused', async () => {
+    expect(await code(subscriptions.previewWorkspaceSubscription(fields()))).toBe('workspace_has_subscription');
   });
 
   // SAFETY: mutation check: made createWorkspaceSubscription record `fields.total` from the request when present -> this test failed (the audited total was AED 1, 100 fils)
@@ -304,5 +357,37 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
     const own = await withCandidateAccount(app, SARA, (tx) => tx.execute(sql`select * from billing.subscription`));
     const other = await withCandidateAccount(app, ARJUN, (tx) => tx.execute(sql`select * from billing.subscription`));
     expect([own.length, other.length]).toEqual([1, 0]);
+  });
+
+  // SAFETY: mutation check: removed the per-account lock (`store.lock`) in grantComplimentaryPlus -> this test failed (the second grant resolved instead of answering already_plus)
+  it('two grants for one account run one after the other: the second finds Plus and writes nothing', async () => {
+    const ACCOUNT = '0190d4a2-0000-7000-8000-0000000000b3';
+    const held = heldAudit();
+    const grants = (db: Db, withAudit: Parameters<typeof createSubscriptions>[1]) =>
+      createSubscriptions(db, withAudit, exists, () => now).grantComplimentaryPlus({
+        operatorId: PIA,
+        fields: { accountId: ACCOUNT, endsOn: '2027-02-28', reason },
+      });
+    const one = grants(app, held.audit);
+    await held.atAudit;
+    const two = grants(app2, audit);
+    await waitForLockWait();
+    held.release();
+    await one;
+    expect(await code(two)).toBe('already_plus');
+    expect((await log('subscription.complimentary_granted')).filter((e) => e.subject_id === ACCOUNT)).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: put `stripeCustomerId: null` back in the upsert's `set` -> this test failed (the customer id was null)
+  it('keeps the Stripe ids of a subscription that has ended: only the plan, status and end change', async () => {
+    const ACCOUNT = '0190d4a2-0000-7000-8000-0000000000b4';
+    await admin.execute(sql`insert into billing.subscription
+      (candidate_account_id, plan, status, current_period_end, stripe_customer_id, stripe_subscription_id, created_at, updated_at)
+      values (${ACCOUNT}, 'plus', 'ended', '2026-10-01T00:00:00Z', 'cus_synthetic', 'sub_synthetic', now(), now())`);
+    await grant(ACCOUNT, '2027-02-28', reason);
+    const [row] = await admin.execute<{ plan: string; status: string; stripe_customer_id: string | null }>(
+      sql`select plan, status, stripe_customer_id from billing.subscription where candidate_account_id = ${ACCOUNT}`,
+    );
+    expect(row).toEqual({ plan: 'plus', status: 'cancel_at_period_end', stripe_customer_id: 'cus_synthetic' });
   });
 });

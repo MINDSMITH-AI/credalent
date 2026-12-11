@@ -105,6 +105,35 @@ describe('Scenario: The log lists entries newest first', () => {
 });
 
 describe('Scenario Outline: Filters narrow the list', () => {
+  // SAFETY: mutation check: removed the money and rate branches from ChangeCell's `show` -> this test failed (152250 read as a count)
+  it('shows a subscription\u2019s total as money in its own currency and its VAT as a percent, with named fields', () => {
+    const started: AuditRow = {
+      id: '0190d4a2-0000-7000-8000-0000000000e9',
+      occurredAt: new Date('2026-11-29T09:00:00Z'),
+      actorId: PIA,
+      operatorName: 'Pia Platform',
+      action: 'subscription.created',
+      subject: { type: 'subscription', id: GULF },
+      note: null,
+      before: null,
+      after: {
+        subscriptionPlanId: 'p-1',
+        subscriptionMembers: 10,
+        subscriptionVatBp: 500,
+        subscriptionTotalMinor: 152_250,
+        subscriptionCurrency: 'AED',
+      },
+    };
+    show({ table: ready([started]) });
+    const change = cellsOf(1).join(' ').replaceAll('\u00a0', ' ');
+    expect(change).toContain('First invoice total');
+    expect(change).toContain('AED 1,522.50');
+    expect(change).toContain('VAT rate');
+    expect(change).toContain('5%');
+    expect(change).not.toContain('152,250');
+    expect(change).not.toContain('subscriptionTotalMinor');
+  });
+
   it('is a form whose fields carry only an action key, an opaque operator id, a target id and days', () => {
     show({
       filters: {

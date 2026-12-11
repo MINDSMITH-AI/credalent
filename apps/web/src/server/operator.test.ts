@@ -157,7 +157,7 @@ const existence = vi.hoisted(() => ({
     { workspaceExists(id: string): Promise<boolean>; accountExists(id: string): Promise<boolean> } | undefined,
 }));
 vi.mock('./subscriptions', () => ({
-  getSubscriptions: (ports: NonNullable<typeof existence.ports>) => {
+  createConsoleSubscriptions: (ports: NonNullable<typeof existence.ports>) => {
     existence.ports = ports;
     return subscriptionContract;
   },
