@@ -12,7 +12,7 @@ import {
 import { z } from 'zod';
 
 export { FEATURE_GROUPS, FEATURE_TYPES };
-export type { Feature, FeatureErrorCode, FeatureGroup, FeatureType };
+export type { Feature, FeatureErrorCode };
 
 const reason = z.string().trim().min(MIN_REASON_LENGTH).max(500);
 const fields = z.object({

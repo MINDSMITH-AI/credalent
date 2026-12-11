@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Input, Label, Select, Textarea } from '@credalent/ui';
-import { Pencil, Plus } from 'lucide-react';
+import { FileText, Plus } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import {
   FEATURE_GROUPS,
@@ -90,7 +90,7 @@ export function FeatureForm(view: FeatureFormView) {
       }}
       primary={!edit}
       {...(edit
-        ? { icon: <Pencil aria-hidden="true" className="size-4" /> }
+        ? { icon: <FileText aria-hidden="true" className="size-4" /> }
         : { leadingIcon: <Plus aria-hidden="true" className="size-4" /> })}
       open={view.open}
       onOpenChange={view.onOpenChange}

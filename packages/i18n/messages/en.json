@@ -2127,9 +2127,7 @@
         "title": "Edit {label}?",
         "body": "The key stays the same: renaming a feature changes the label only.",
         "pending": "Saving…",
-        "done": "Saved “{label}”.",
-        "impact": "See the impact",
-        "impactLabel": "See the impact of {label}"
+        "done": "Saved “{label}”."
       },
       "form": {
         "label": "Label",
@@ -2160,7 +2158,8 @@
       "breadcrumb": {
         "label": "Breadcrumb",
         "billing": "Billing and plans"
-      }
+      },
+      "moreRoutes": "+{count}"
     }
   },
   "branding": {

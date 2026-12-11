@@ -29,7 +29,7 @@ function open(feature?: Feature) {
 }
 
 describe('refusals of the whole change', () => {
-  // SAFETY: mutation check: returned false instead of throwing for a whole-change refusal -> these tests failed
+  // Mutation run: returning false instead of throwing for a whole-change refusal made these tests fail.
   it.each(['unchanged', 'not_found', 'reason_required'] as const)(
     'rejects for %s, so the card shows its failure line, and names it',
     async (error) => {
