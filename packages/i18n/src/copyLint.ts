@@ -10,7 +10,11 @@ const flatten = (o: object, prefix = ''): [string, string][] =>
   );
 
 // What is not copy: rich-text tags with their attributes, ICU doubled apostrophes and quoting ('{' and '}').
-const copyOf = (value: string) => value.replace(/<[^>]*>/g, '').replace(/''|'[{}]'?/g, '');
+const stripTags = (value: string): string => {
+  const next = value.replace(/<[^>]*>/g, '');
+  return next === value ? value : stripTags(next); // repeat so "<<b>b>" cannot rebuild a tag
+};
+const copyOf = (value: string) => stripTags(value).replace(/''|'[{}]'?/g, '');
 
 export function lintCopy(messages: object, banned: Banned[], allowed: Allowed[] = []) {
   const errors: string[] = [];

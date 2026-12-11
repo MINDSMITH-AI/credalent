@@ -137,6 +137,9 @@ createServer(async (request, response) => {
   if (url.pathname === '/logout' && request.method === 'GET') {
     const back = url.searchParams.get('post_logout_redirect_uri');
     if (!back || !url.searchParams.get('client_id')) return json(response, 400, { error: 'invalid_request' });
+    // Only back to the local app under test, never an arbitrary host.
+    if (!['localhost', '127.0.0.1'].includes(new URL(back).hostname))
+      return json(response, 400, { error: 'invalid_request' });
     response.writeHead(302, { location: back });
     return response.end();
   }
