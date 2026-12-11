@@ -1,0 +1,3 @@
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_name_check" CHECK (btrim("billing"."plan"."name") <> '' and btrim("billing"."plan"."description") <> '');--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_trial_check" CHECK ("billing"."plan"."trial_days" is null or "billing"."plan"."trial_days" in (0, 7, 14));--> statement-breakpoint
+ALTER TABLE "billing"."plan" ADD CONSTRAINT "plan_limits_check" CHECK (coalesce("billing"."plan"."members_included", 1) >= 1 and coalesce("billing"."plan"."live_jobs", 1) >= 1 and coalesce("billing"."plan"."ends_after_months", 1) between 1 and 60);

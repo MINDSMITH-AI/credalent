@@ -12,6 +12,7 @@ import {
   type PlanFormView,
 } from '../domain/plans.ts';
 import { createPlan } from '../services/plans.ts';
+import { usePlanText } from './usePlanText.ts';
 
 /**
  * "Create a plan" (AIV-P5-027): edit, preview the card buyers see, then save as a draft. Nothing is sent until "Save as
@@ -23,12 +24,16 @@ export function usePlanFormController(): PlanFormView {
   const [step, setStep] = useState<PlanFormView['step']>('edit');
   const [preview, setPreview] = useState<PlanFields | null>(null);
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<PlanErrorCode | null>(null);
+  const [failure, setFailure] = useState<PlanErrorCode | 'failed' | null>(null);
+  const text = usePlanText();
   return {
+    text,
     values,
     onChange: (field, value) => {
       setValues((current) => ({ ...current, [field]: value }));
       setErrors(({ [field]: _cleared, ...rest }) => rest);
+      // The preview is of what was typed: changing a field closes it, so a stale card is never the one saved.
+      setStep((current) => (current === 'preview' ? 'edit' : current));
     },
     // The other audience has other fields and other period choices: start it fresh, keeping what both share.
     onAudienceChange: (audience: PlanAudience) => {
@@ -70,6 +75,9 @@ export function usePlanFormController(): PlanFormView {
           setErrors({ [field]: result.error });
           setStep('edit');
         } else setFailure(result.error);
+      } catch {
+        // A 403, a network failure or anything unexpected: nothing was saved, and the card says so (never the message).
+        setFailure('failed');
       } finally {
         setSaving(false);
       }

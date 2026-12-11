@@ -81,6 +81,17 @@ const insertPlan = (currency: string, price: number) =>
     vat, eligibility, visibility, status, created_at, updated_at)
     values (gen_random_uuid(), 'candidate', 'x', 'x', ${price}, ${currency}, 'monthly', 'included',
     'anyone', 'public', 'draft', now(), now())`);
+// Hand-written inserts of a workspace and a candidate plan with one field to vary.
+const insertWorkspace = (name: string, trial: number, members: number) =>
+  app.execute(sql`insert into billing.plan (id, audience, name, description, price_amount_minor, currency, period,
+      vat, trial_days, members_included, live_jobs, visibility, status, created_at, updated_at)
+      values (gen_random_uuid(), 'workspace', ${name}, 'x', 100, 'AED', 'monthly', 'excluded', ${trial}, ${members},
+      5, 'public', 'draft', now(), now())`);
+const insertCandidate = (endsAfter: number) =>
+  app.execute(sql`insert into billing.plan (id, audience, name, description, price_amount_minor, currency, period,
+      vat, eligibility, ends_after_months, visibility, status, created_at, updated_at)
+      values (gen_random_uuid(), 'candidate', 'x', 'x', 100, 'AED', 'monthly', 'included', 'anyone', ${endsAfter},
+      'public', 'draft', now(), now())`);
 const code = async (work: Promise<unknown>) =>
   work.then(
     () => null,
@@ -168,6 +179,13 @@ describe('Plans (AIV-P5-027)', () => {
   it('the database refuses any currency but AED and a negative price', async () => {
     await expect(insertPlan('SAR', 100)).rejects.toThrow(/plan_currency_check/);
     await expect(insertPlan('AED', -1)).rejects.toThrow(/plan_amounts_check/);
+  });
+
+  it('the database refuses a blank name, a trial of 10 days, no members and an end after 0 months', async () => {
+    await expect(insertWorkspace('   ', 14, 3)).rejects.toThrow(/plan_name_check/);
+    await expect(insertWorkspace('x', 10, 3)).rejects.toThrow(/plan_trial_check/);
+    await expect(insertWorkspace('x', 14, 0)).rejects.toThrow(/plan_limits_check/);
+    await expect(insertCandidate(0)).rejects.toThrow(/plan_limits_check/);
   });
 
   it.each([

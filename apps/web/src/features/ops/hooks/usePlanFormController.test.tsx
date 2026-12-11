@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreatePlanResult } from '../domain/plans.ts';
 import { usePlanFormController } from './usePlanFormController.ts';
 
@@ -8,11 +11,16 @@ import { usePlanFormController } from './usePlanFormController.ts';
 const createPlan = vi.fn<(input: unknown) => Promise<CreatePlanResult>>();
 vi.mock('../services/plans.ts', () => ({ createPlan: (input: unknown) => createPlan(input) }));
 
+let wrapper: (props: { children: ReactNode }) => ReactNode;
+beforeAll(async () => {
+  const intl = await intlConfig('en', 'Asia/Dubai');
+  wrapper = ({ children }) => <IntlProvider {...intl}>{children}</IntlProvider>;
+});
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 function fill() {
-  const hook = renderHook(() => usePlanFormController());
+  const hook = renderHook(() => usePlanFormController(), { wrapper });
   act(() => hook.result.current.onAudienceChange('candidate'));
   for (const [field, value] of [
     ['name', 'Plus for graduates'],
@@ -60,6 +68,23 @@ describe('Scenario: Create a candidate plan as a draft', () => {
     await act(async () => hook.result.current.onSave());
     expect(hook.result.current.step).toBe('edit');
     expect(hook.result.current.errors).toEqual({ name: 'name_required' });
+  });
+
+  it('says nothing was saved for anything unexpected (a 403, a network failure), and stays on the preview', async () => {
+    createPlan.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
+    const hook = fill();
+    act(() => hook.result.current.onPreview());
+    await act(async () => hook.result.current.onSave());
+    expect(hook.result.current.failure).toBe('failed');
+    expect(hook.result.current.step).toBe('preview');
+    expect(hook.result.current.saving).toBe(false);
+  });
+
+  it('closes the preview when a field changes, so a stale card is never the one saved', () => {
+    const hook = fill();
+    act(() => hook.result.current.onPreview());
+    act(() => hook.result.current.onChange('price', '39'));
+    expect(hook.result.current.step).toBe('edit');
   });
 
   it('keeps the name, description and price when the audience changes, and starts the rest fresh', () => {

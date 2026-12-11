@@ -2209,14 +2209,15 @@
         "private": "Private"
       },
       "price": {
-        "monthly": "{amount} a month",
-        "yearly": "{amount} a year",
-        "both": "{monthly} a month, or {yearly} a year",
-        "three_months_once": "{amount} for 3 months"
+        "monthly": "a month",
+        "yearly": "a year",
+        "both": "a month, or {yearly} a year",
+        "three_months_once": "for 3 months",
+        "withVat": "{period}, {vat}"
       },
       "vat": {
         "included": "VAT included",
-        "excluded": "Before VAT"
+        "excluded": "before VAT"
       },
       "periods": {
         "monthly": "Monthly",
@@ -2227,12 +2228,11 @@
       "includes": {
         "members": "{count, plural, one {# member} other {# members}}",
         "liveJobs": "{count, plural, one {# live job} other {# live jobs}}",
-        "trial": "{days}-day free trial",
-        "endsAfter": "Ends after {months} months, then the normal Plus price"
+        "trial": "{days}-day free trial"
       },
       "eligibility": {
-        "verified_university_email": "Needs a verified university email",
-        "anyone": "Anyone can buy it",
+        "verified_university_email": "Verified university email",
+        "anyone": "Anyone",
         "invitation_only": "By invitation only"
       },
       "visibility": {
@@ -2245,8 +2245,7 @@
         "title": "Put {name} on sale?",
         "body": "Once it is on sale, buyers can choose this plan and its price. Do this when finance has approved the price.",
         "pending": "Putting on sale…",
-        "done": "{name} is on sale.",
-        "hint": "At least 10 characters. Recorded in the audit log."
+        "hint": "Add a reason: at least 10 characters. Recorded in the audit log."
       },
       "new": {
         "title": "Create a plan",
@@ -2314,9 +2313,17 @@
           "visibility_invalid": "Choose who sees it.",
           "reason_required": "Add a reason (at least 10 characters).",
           "not_found": "This plan no longer exists.",
-          "not_a_draft": "This plan is already on sale."
+          "not_a_draft": "This plan is already on sale.",
+          "failed": "We could not save the plan. Nothing was saved. Try again."
         }
-      }
+      },
+      "terms": {
+        "verified_university_email": "Needs a verified university email.",
+        "anyone": "Anyone can buy it.",
+        "invitation_only": "By invitation only.",
+        "endsAfter": "Normal Plus price after {months} months."
+      },
+      "notice": "{name} is on sale."
     }
   },
   "branding": {

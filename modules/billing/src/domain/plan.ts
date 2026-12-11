@@ -19,11 +19,10 @@ export const PLAN_ELIGIBILITY = ['verified_university_email', 'anyone', 'invitat
 export const PLAN_STATUSES = ['draft', 'on_sale'] as const;
 export const TRIAL_DAYS = [0, 7, 14] as const;
 
-export const MIN_REASON_LENGTH = 10;
 // An upper bound a typo cannot pass: AED 1,000,000 in fils. Not a price rule.
 const MAX_MINOR = 100_000_000;
 
-export type PlanField =
+type PlanField =
   | 'audience'
   | 'price'
   | 'yearlyPrice'

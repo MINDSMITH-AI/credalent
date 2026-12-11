@@ -4,7 +4,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { listPlans, platformOperator } from '@/server/operator';
 import { PlansClient } from './PlansClient.tsx';
-import { PutOnSaleClient } from './PutOnSaleClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
   await platformOperator();
@@ -24,10 +23,7 @@ export default async function PlansPage() {
           {t('ops.plans.create')}
         </Link>
       }
-      rows={plans.map((plan) => ({
-        ...plan,
-        action: plan.status === 'draft' ? <PutOnSaleClient planId={plan.id} name={plan.name} /> : null,
-      }))}
+      plans={plans}
     />
   );
 }

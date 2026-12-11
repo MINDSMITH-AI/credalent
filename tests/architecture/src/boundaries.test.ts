@@ -304,6 +304,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ['module-no-ui', 'module-no-ui', 'modules/jobs/src/application/x.ts'],
     // AIV-P4-001: billing is importable only through its contracts entry.
     ['billing-deep-import', 'module-contracts-only', 'modules/candidate-accounts/src/application/x.ts'],
+    // SAFETY: mutation check: AIV-P5-027: added `import type { PlanContract } from '@credalent/billing'` to modules/assessment/src -> 'the repository has no violations' failed (assessment may not import billing); this case proves the same rule on a fixture
     ['paid-ranking', 'paying-never-changes-ranking', 'modules/assessment/src/application/rank.ts'],
     ['components-tsx', 'components-tsx-only', 'apps/web/src/features/jobs/components/sortJobs.ts'],
     ['raw-pool', 'scoped-tx-only', 'modules/jobs/src/infrastructure/repository.ts'],

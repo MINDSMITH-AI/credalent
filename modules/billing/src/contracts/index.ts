@@ -18,14 +18,14 @@ export {
   displayStatus,
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
+  PLAN_PERIODS,
   PLAN_VAT,
   PLAN_VISIBILITY,
   PlanError,
   TRIAL_DAYS,
   WORKSPACE_PERIODS,
 } from '../domain/plan.ts';
-export { MIN_REASON_LENGTH as MIN_PLAN_REASON_LENGTH } from '../domain/plan.ts';
-export type { Money, Plan, PlanAudience, PlanErrorCode, PlanField, PlanFields, PlanPeriod } from '../domain/plan.ts';
+export type { Money, Plan, PlanAudience, PlanErrorCode, PlanFields, PlanPeriod } from '../domain/plan.ts';
 
 export interface BillingContract {
   /**

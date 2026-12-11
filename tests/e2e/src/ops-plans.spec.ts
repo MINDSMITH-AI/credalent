@@ -41,7 +41,8 @@ for (const theme of themes) {
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Preview pricing card' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText('AED 29 a month')).toBeVisible();
+    await expect(page.getByText('AED 29', { exact: true })).toBeVisible();
+    await expect(page.getByText('a month, VAT included', { exact: true })).toBeVisible();
     await expect(page.getByText('Nobody can buy a draft until you put it on sale.')).toBeVisible();
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Save as draft' }).focus();
@@ -51,19 +52,21 @@ for (const theme of themes) {
 
     await choose(page, 'Candidate plans');
     await expect(row(page, name)).toContainText('Draft');
-    await expect(row(page, name)).toContainText('AED 29 a month');
-    await expect(row(page, name)).toContainText('VAT included');
+    await expect(row(page, name)).toContainText('AED 29');
+    await expect(row(page, name)).toContainText('a month, VAT included');
 
     // Scenario: Put on sale needs a reason
-    await row(page, name)
-      .getByRole('button', { name: `Put on sale: ${name}` })
-      .click();
+    const putOnSale = row(page, name).getByRole('button', { name: `Put on sale: ${name}` });
+    await putOnSale.focus();
+    await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: `Put ${name} on sale?` });
     await expect(dialog.getByRole('button', { name: 'Confirm' })).toBeDisabled();
     await dialog.getByLabel('Reason').fill('Finance approved AED 29');
     await expectAccessible(page);
-    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await dialog.getByRole('button', { name: 'Confirm' }).focus();
+    await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
+    await expect(page.getByRole('status').filter({ hasText: `${name} is on sale.` })).toBeVisible();
     await expect(row(page, name)).toContainText('On sale');
     await expect(row(page, name).getByRole('button')).toHaveCount(0);
     await expectAccessible(page);

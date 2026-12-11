@@ -28,7 +28,7 @@ export function PutOnSale(view: PutOnSaleView) {
       reason={{ value: view.reason, onChange: view.onReasonChange, hint: t('hint') }}
       canConfirm={view.canConfirm}
       onConfirm={view.onConfirm}
-      done={view.done === null ? null : t('done', { name: view.done })}
+      done={null}
     />
   );
 }

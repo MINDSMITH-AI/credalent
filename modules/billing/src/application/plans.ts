@@ -1,5 +1,6 @@
 import type { NewPlatformEntry } from '@credalent/audit';
-import { checkPlan, MIN_REASON_LENGTH, PlanError, type Plan, type PlanFields } from '../domain/plan.ts';
+import { MIN_REASON_LENGTH } from '../domain/feature.ts';
+import { checkPlan, PlanError, type Plan, type PlanFields } from '../domain/plan.ts';
 
 /** The plans over one transaction, with the platform audit write in it. */
 export type PlanStore = {

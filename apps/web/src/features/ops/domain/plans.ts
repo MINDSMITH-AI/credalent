@@ -2,14 +2,16 @@
 import {
   checkPlan,
   CURRENCY,
-  MIN_PLAN_REASON_LENGTH,
+  MIN_REASON_LENGTH,
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
+  PLAN_PERIODS,
   PLAN_VAT,
   PLAN_VISIBILITY,
   PlanError,
   TRIAL_DAYS,
   CANDIDATE_PERIODS,
+  displayStatus,
   WORKSPACE_PERIODS,
   type Money,
   type Plan,
@@ -20,7 +22,7 @@ import {
 } from '@credalent/billing';
 import { z } from 'zod';
 
-export { CANDIDATE_PERIODS, PLAN_ELIGIBILITY, PLAN_VAT, PLAN_VISIBILITY, TRIAL_DAYS, WORKSPACE_PERIODS };
+export { CANDIDATE_PERIODS, displayStatus, PLAN_ELIGIBILITY, PLAN_VAT, PLAN_VISIBILITY, TRIAL_DAYS, WORKSPACE_PERIODS };
 export type { Plan, PlanAudience, PlanErrorCode, PlanFields, PlanPeriod };
 
 const money = z
@@ -36,7 +38,7 @@ export const createPlanSchema = z
     description: z.string().trim().min(1).max(160),
     price: money,
     yearlyPrice: money.nullable(),
-    period: z.enum([...WORKSPACE_PERIODS, ...CANDIDATE_PERIODS]),
+    period: z.enum(PLAN_PERIODS),
     vat: z.enum(PLAN_VAT),
     trialDays: z.number().int().nullable(),
     membersIncluded: z.number().int().nullable(),
@@ -50,30 +52,21 @@ export const createPlanSchema = z
   .strict();
 export type CreatePlanRequest = z.input<typeof createPlanSchema>;
 
-/** The request of "Put on sale": the plan and the reason. */
-export const putOnSaleSchema = z
-  .object({ planId: z.uuid(), reason: z.string().trim().min(MIN_PLAN_REASON_LENGTH).max(500) })
-  .strict();
+/** The request of "Put on sale": the plan and the reason. The reason's length is checked by the use case (`reason_required`). */
+export const putOnSaleSchema = z.object({ planId: z.uuid(), reason: z.string().trim().max(500) }).strict();
 export type PutOnSaleRequest = z.input<typeof putOnSaleSchema>;
 
 /** What the server actions answer: an expected refusal is a code, never a thrown message. */
 export type CreatePlanResult = { ok: true; id: string } | { ok: false; error: PlanErrorCode };
 export type PutOnSaleResult = { ok: true } | { ok: false; error: PlanErrorCode };
 
-export const reasonReady = (reason: string) => reason.trim().length >= MIN_PLAN_REASON_LENGTH;
+export const reasonReady = (reason: string) => reason.trim().length >= MIN_REASON_LENGTH;
 
 /** "1,450" or "29.50" in AED to integer fils; null when it is not an amount with at most two decimals. */
 export function parseAed(text: string): number | null {
   const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text.trim().replaceAll(',', ''));
   return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
 }
-
-/** 145000 -> "AED 1,450"; 2950 -> "AED 29.50". */
-export const formatAed = ({ amountMinor }: Money) =>
-  `${CURRENCY} ${(amountMinor / 100).toLocaleString('en-US', {
-    minimumFractionDigits: amountMinor % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
 
 /** The form's text fields; every number is typed text until it is checked. */
 export type PlanFormValues = {
@@ -177,8 +170,15 @@ export function checkForm(v: PlanFormValues): { fields: PlanFields } | { errors:
   }
 }
 
+/** How a plan reads to a person: the price as its amount and the rest, and what it includes. Built by `usePlanText`. */
+export type PlanText = {
+  price(plan: PlanFields): { amount: string; rest: string };
+  includes(plan: PlanFields): string;
+};
+
 /** The create form's view model. */
 export type PlanFormView = {
+  text: PlanText;
   values: PlanFormValues;
   onChange: (field: FormField, value: string) => void;
   onAudienceChange: (audience: PlanAudience) => void;
@@ -191,8 +191,8 @@ export type PlanFormView = {
   onBack: () => void;
   onSave: () => Promise<void>;
   saving: boolean;
-  /** A refusal about the whole change, not a field. */
-  failure: PlanErrorCode | null;
+  /** A refusal about the whole change, not a field; `failed` is anything unexpected (nothing was saved). */
+  failure: PlanErrorCode | 'failed' | null;
 };
 
 /** The put-on-sale card's view model. */
@@ -205,5 +205,4 @@ export type PutOnSaleView = {
   canConfirm: boolean;
   onConfirm: () => Promise<boolean>;
   failure: PlanErrorCode | null;
-  done: string | null;
 };

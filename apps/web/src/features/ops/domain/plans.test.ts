@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkForm, emptyForm, fieldsOf, fieldOf, formatAed, parseAed, type PlanFormValues } from './plans.ts';
+import { checkForm, emptyForm, fieldsOf, fieldOf, parseAed, type PlanFormValues } from './plans.ts';
 
 // AIV-P5-027: the create form's pure rules. Synthetic plans only.
 const graduates: PlanFormValues = {
@@ -32,11 +32,6 @@ describe('amounts in AED', () => {
 
   it.each(['', 'abc', '-5', '29.999', '1.2.3', 'AED 29', '12345678'])('refuses %j', (text) => {
     expect(parseAed(text)).toBeNull();
-  });
-
-  it('prints whole amounts without decimals and others with two', () => {
-    expect(formatAed({ amountMinor: 145_000, currency: 'AED' })).toBe('AED 1,450');
-    expect(formatAed({ amountMinor: 2950, currency: 'AED' })).toBe('AED 29.50');
   });
 });
 

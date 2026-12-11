@@ -4,12 +4,11 @@ import { reasonReady, type PlanErrorCode, type PutOnSaleView } from '../domain/p
 import { putOnSale } from '../services/plans.ts';
 
 /** "Put on sale" for one draft (AIV-P5-027): nothing is sent until Confirm, with a reason. */
-export function usePutOnSaleController(planId: string, name: string): PutOnSaleView {
+export function usePutOnSaleController(planId: string, name: string, onDone: (name: string) => void): PutOnSaleView {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [failure, setFailure] = useState<PlanErrorCode | null>(null);
-  const [done, setDone] = useState<string | null>(null);
   return {
     name,
     open,
@@ -32,11 +31,10 @@ export function usePutOnSaleController(planId: string, name: string): PutOnSaleV
         throw new Error(result.error);
       }
       setOpen(false);
-      setDone(name);
+      onDone(name);
       router.refresh();
       return true;
     },
     failure,
-    done,
   };
 }

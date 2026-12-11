@@ -3,9 +3,9 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { emptyForm, type Plan, type PlanFormView } from '../domain/plans.ts';
+import { emptyForm, type Plan, type PlanFormView, type PlanText } from '../domain/plans.ts';
 import { PlanForm } from './PlanForm.tsx';
 import { PlansList, type PlanRow } from './PlansList.tsx';
 
@@ -17,6 +17,20 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
+// The text comes from the controllers in the app (usePlanText.test.tsx proves its wording); here canned strings show
+// that each component places the amount, the rest and the inclusions where the artboard draws them.
+const text: PlanText = {
+  price: (plan) => ({
+    amount: `AED ${plan.price.amountMinor / 100}`,
+    rest: plan.vat === 'included' ? 'a month, VAT included' : 'a month, or AED 14,500 a year, before VAT',
+  }),
+  includes: (plan) =>
+    plan.audience === 'candidate'
+      ? 'Needs a verified university email. Normal Plus price after 12 months.'
+      : '10 members · 20 live jobs · 14-day free trial',
+};
+const List = (props: Omit<ComponentProps<typeof PlansList>, 'text'>) => <PlansList {...props} text={text} />;
+const Form = (props: Omit<PlanFormView, 'text'>) => <PlanForm {...props} text={text} />;
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 
 const team: Plan = {
@@ -64,10 +78,11 @@ const rows: PlanRow[] = [team, enterprise, graduates].map((p) => ({
 describe('Plans and pricing', () => {
   it('counts each audience on its tab and shows the workspace plans first, with their price and basis', () => {
     show(
-      <PlansList
+      <List
         rows={rows}
         audience="workspace"
         onAudienceChange={() => {}}
+        notice={null}
         create={<button type="button">Create plan</button>}
       />,
     );
@@ -76,41 +91,46 @@ describe('Plans and pricing', () => {
     expect(screen.getByRole('radio', { name: /Candidate plans/ }).closest('label')?.textContent).toContain('1');
     const table = screen.getByRole('table', { name: 'Workspace plans' });
     const row = within(table).getByText('Team').closest('tr')?.textContent ?? '';
-    expect(row).toContain('AED 1,450 a month, or AED 14,500 a year');
-    expect(row).toContain('Before VAT');
+    expect(row).toContain('AED 1450');
+    expect(row).toContain('a month, or AED 14,500 a year, before VAT');
     expect(row).toContain('10 members · 20 live jobs · 14-day free trial');
     // No subscription is stored yet: "Not yet available", never a 0.
     expect(row).toContain('Not yet available');
   });
 
   it('reads status in words with the plan: On sale, Draft and Private (a private plan is Private even as a draft)', () => {
-    show(<PlansList rows={rows} audience="workspace" onAudienceChange={() => {}} create={null} />);
+    show(<List rows={rows} audience="workspace" onAudienceChange={() => {}} notice={null} create={null} />);
     const table = screen.getByRole('table', { name: 'Workspace plans' });
     expect(within(table).getByText('Team').closest('tr')?.textContent).toContain('On sale');
     expect(within(table).getByText('Enterprise').closest('tr')?.textContent).toContain('Private');
   });
 
   it('lists a candidate plan with VAT included and its terms, and offers Put on sale for a draft only', () => {
-    show(<PlansList rows={rows} audience="candidate" onAudienceChange={() => {}} create={null} />);
+    show(<List rows={rows} audience="candidate" onAudienceChange={() => {}} notice={null} create={null} />);
     const table = screen.getByRole('table', { name: 'Candidate plans' });
     const row = within(table).getByText('Plus for graduates').closest('tr')?.textContent ?? '';
-    expect(row).toContain('AED 29 a month');
-    expect(row).toContain('VAT included');
-    expect(row).toContain('Needs a verified university email · Ends after 12 months');
+    expect(row).toContain('AED 29');
+    expect(row).toContain('a month, VAT included');
+    expect(row).toContain('Needs a verified university email. Normal Plus price after 12 months.');
     expect(row).toContain('Draft');
     expect(within(table).getByRole('button', { name: 'Put on sale: Plus for graduates' })).toBeTruthy();
   });
 
+  it('keeps the confirmation of a plan put on sale in view, outside the row that changes', () => {
+    show(<List rows={rows} audience="workspace" onAudienceChange={() => {}} create={null} notice="Team is on sale." />);
+    expect(screen.getByRole('status').textContent).toContain('Team is on sale.');
+  });
+
   it('says when there is no plan, and reports a tab change', async () => {
     const onChange = vi.fn();
-    show(<PlansList rows={[]} audience="workspace" onAudienceChange={onChange} create={null} />);
+    show(<List rows={[]} audience="workspace" onAudienceChange={onChange} notice={null} create={null} />);
     expect(screen.getByText('No plans saved yet.')).toBeTruthy();
     await userEvent.click(screen.getByRole('radio', { name: /Candidate plans/ }));
     expect(onChange).toHaveBeenCalledWith('candidate');
   });
 });
 
-const view = (change: Partial<PlanFormView> = {}): PlanFormView => ({
+const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> => ({
   values: { ...emptyForm('candidate'), name: 'Plus for graduates', price: '29' },
   onChange: vi.fn(),
   onAudienceChange: vi.fn(),
@@ -127,7 +147,7 @@ const view = (change: Partial<PlanFormView> = {}): PlanFormView => ({
 
 describe('Create a plan', () => {
   it('shows the ranking row as fixed, with no control, and the candidate fields only for candidates', () => {
-    show(<PlanForm {...view()} />);
+    show(<Form {...view()} />);
     expect(screen.getByText('Fixed for every plan')).toBeTruthy();
     expect(screen.getByLabelText('Who can buy it')).toBeTruthy();
     expect(screen.queryByLabelText('Members included')).toBeNull();
@@ -136,14 +156,14 @@ describe('Create a plan', () => {
 
   it('shows the workspace limits for workspaces, and a yearly price only for both periods', () => {
     const values = { ...emptyForm('workspace'), period: 'monthly_and_yearly' as const };
-    show(<PlanForm {...view({ values })} />);
+    show(<Form {...view({ values })} />);
     expect(screen.getByLabelText('Members included')).toBeTruthy();
     expect(screen.getByLabelText('Yearly price in AED')).toBeTruthy();
     expect(screen.queryByLabelText('Who can buy it')).toBeNull();
   });
 
   it('shows a refusal beside its field, named for assistive technology', () => {
-    show(<PlanForm {...view({ errors: { price: 'price_invalid' } })} />);
+    show(<Form {...view({ errors: { price: 'price_invalid' } })} />);
     const price = screen.getByLabelText('Price in AED');
     expect(price.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByRole('alert').textContent).toContain('Enter an amount in AED');
@@ -156,8 +176,9 @@ describe('Create a plan', () => {
       id: undefined,
       status: undefined,
     } as never;
-    show(<PlanForm {...view({ step: 'preview', preview, onSave })} />);
-    expect(screen.getByText('AED 29 a month')).toBeTruthy();
+    show(<Form {...view({ step: 'preview', preview, onSave })} />);
+    expect(screen.getByText('AED 29')).toBeTruthy();
+    expect(screen.getByText('a month, VAT included')).toBeTruthy();
     expect(screen.getByText(/Nobody can buy a draft until you put it on sale/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Save as draft' }));
@@ -165,7 +186,7 @@ describe('Create a plan', () => {
   });
 
   it('says it is saved as a draft, and links to the plans', () => {
-    show(<PlanForm {...view({ step: 'saved' })} />);
+    show(<Form {...view({ step: 'saved' })} />);
     expect(screen.getByRole('status').textContent).toContain('Saved as a draft.');
     expect(screen.getByRole('link', { name: 'See it in Plans and pricing' }).getAttribute('href')).toBe(
       '/ops/billing/plans',

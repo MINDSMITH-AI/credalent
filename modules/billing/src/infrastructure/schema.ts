@@ -10,6 +10,7 @@ import {
   PLAN_STATUSES,
   PLAN_VAT,
   PLAN_VISIBILITY,
+  TRIAL_DAYS,
   type Plan,
 } from '../domain/plan.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
@@ -131,6 +132,12 @@ export const plan = billing.table(
       'plan_audience_fields_check',
       sql`(${t.audience} = 'workspace' and ${t.trialDays} is not null and ${t.membersIncluded} is not null and ${t.liveJobs} is not null and ${t.eligibility} is null and ${t.endsAfterMonths} is null and ${t.onSaleFrom} is null)
         or (${t.audience} = 'candidate' and ${t.vat} = 'included' and ${t.trialDays} is null and ${t.membersIncluded} is null and ${t.liveJobs} is null and ${t.extraMemberAmountMinor} is null and ${t.eligibility} is not null)`,
+    ),
+    check('plan_name_check', sql`btrim(${t.name}) <> '' and btrim(${t.description}) <> ''`),
+    check('plan_trial_check', sql`${t.trialDays} is null or ${t.trialDays} in (${sql.raw(TRIAL_DAYS.join(', '))})`),
+    check(
+      'plan_limits_check',
+      sql`coalesce(${t.membersIncluded}, 1) >= 1 and coalesce(${t.liveJobs}, 1) >= 1 and coalesce(${t.endsAfterMonths}, 1) between 1 and 60`,
     ),
     check('plan_yearly_check', sql`(${t.period} = 'monthly_and_yearly') = (${t.yearlyPriceAmountMinor} is not null)`),
   ],
