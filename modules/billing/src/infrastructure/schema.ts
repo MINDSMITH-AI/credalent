@@ -8,10 +8,12 @@ import {
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,
+  PLAN_ROW_FEATURES,
   PLAN_STATUSES,
   PLAN_VAT,
   PLAN_VISIBILITY,
   TRIAL_DAYS,
+  type FeatureValue,
   type Plan,
 } from '../domain/plan.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
@@ -142,6 +144,46 @@ export const plan = billing.table(
       sql`coalesce(${t.membersIncluded}, 1) >= 1 and coalesce(${t.liveJobs}, 1) >= 1 and coalesce(${t.endsAfterMonths}, 1) between 1 and 60`,
     ),
     check('plan_yearly_check', sql`(${t.period} = 'monthly_and_yearly') = (${t.yearlyPriceAmountMinor} is not null)`),
+  ],
+);
+
+// What a plan says about each feature of the master (AIV-P5-040): platform data like `plan`, saved with the plan and
+// never changed (column grants in grants.sql). A plan's own Members and Live jobs are columns of `plan`, so
+// `core.members` and `core.jobs` have no row here: one stored value, not two. The feature must exist in the master
+// (foreign key, same module); that its value fits the master's type is checked by `checkPlan`.
+// shortcut: that a candidate plan has no feature rows is enforced by `checkPlan` only, not the database (a hand-written insert
+// can add one, as the draft-only trigger's test does); add a trigger on the plan's audience when anything reads a
+// candidate plan's features.
+export const planFeature = billing.table(
+  'plan_feature',
+  {
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plan.id),
+    featureKey: text('feature_key')
+      .notNull()
+      .references(() => feature.key),
+    kind: text('kind').$type<FeatureValue['kind']>().notNull(),
+    // A limit or a monthly quota; null for a switch.
+    numberValue: integer('number_value'),
+    // An add-on's price a month in integer minor units and the one currency (AGENTS.md 3.8); null unless kind is addon.
+    addonPriceAmountMinor: integer('addon_price_amount_minor'),
+    addonCurrency: text('addon_currency'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.planId, t.featureKey] }),
+    check('plan_feature_kind_check', sql`${t.kind} in ('number', 'off', 'on', 'addon')`),
+    check(
+      'plan_feature_value_check',
+      sql`(${t.kind} = 'number') = (${t.numberValue} is not null) and coalesce(${t.numberValue}, 0) >= 0`,
+    ),
+    // A price of 0 is not an add-on (the operator means On).
+    check(
+      'plan_feature_addon_check',
+      sql`(${t.kind} = 'addon') = (${t.addonPriceAmountMinor} is not null) and (${t.kind} = 'addon') = (${t.addonCurrency} is not null) and coalesce(${t.addonPriceAmountMinor}, 1) > 0 and coalesce(${t.addonCurrency}, ${sql.raw(`'${CURRENCY}'`)}) = ${sql.raw(`'${CURRENCY}'`)}`,
+    ),
+    // Members and Live jobs are the plan row's own fields: one stored value, so no row here (AIV-P5-040).
+    check('plan_feature_key_check', sql`${t.featureKey} not ${oneOf(PLAN_ROW_FEATURES)}`),
   ],
 );
 

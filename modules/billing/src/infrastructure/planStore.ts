@@ -2,13 +2,30 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { PlanStore } from '../application/plans.ts';
-import { CURRENCY, type Money, type Plan } from '../domain/plan.ts';
-import { plan } from './schema.ts';
+import { CURRENCY, type FeatureValue, type Money, type Plan, type PlanFeatures } from '../domain/plan.ts';
+import { featureStore } from './featureStore.ts';
+import { plan, planFeature } from './schema.ts';
 
 const money = (amountMinor: number | null): Money | null =>
   amountMinor === null ? null : { amountMinor, currency: CURRENCY };
 
-const toPlan = (row: typeof plan.$inferSelect): Plan => ({
+// The table's check constraints tie each column to its kind, so a missing one is corrupt data: fail, never read it as 0.
+const present = (value: number | null) => {
+  if (value === null) throw new Error('plan_feature row without the value its kind needs');
+  return value;
+};
+
+const toValue = (row: typeof planFeature.$inferSelect): FeatureValue =>
+  row.kind === 'number'
+    ? { kind: 'number', value: present(row.numberValue) }
+    : row.kind === 'addon'
+      ? { kind: 'addon', price: { amountMinor: present(row.addonPriceAmountMinor), currency: CURRENCY } }
+      : { kind: row.kind };
+
+const featuresOf = (rows: (typeof planFeature.$inferSelect)[]): PlanFeatures =>
+  Object.fromEntries(rows.map((row) => [row.featureKey, toValue(row)]));
+
+const toPlan = (row: typeof plan.$inferSelect, features: PlanFeatures): Plan => ({
   id: row.id,
   audience: row.audience,
   name: row.name,
@@ -25,6 +42,7 @@ const toPlan = (row: typeof plan.$inferSelect): Plan => ({
   endsAfterMonths: row.endsAfterMonths,
   onSaleFrom: row.onSaleFrom,
   visibility: row.visibility,
+  features,
   status: row.status,
 });
 
@@ -32,11 +50,20 @@ const toPlan = (row: typeof plan.$inferSelect): Plan => ({
 export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): PlanStore {
   return {
     // Workspace plans first ("workspace" sorts after "candidate"), then the order they were saved: a UUIDv7 id sorts by time.
-    list: async () => (await tx.select().from(plan).orderBy(desc(plan.audience), asc(plan.id))).map(toPlan),
+    list: async () => {
+      const [rows, values] = await Promise.all([
+        tx.select().from(plan).orderBy(desc(plan.audience), asc(plan.id)),
+        tx.select().from(planFeature),
+      ]);
+      return rows.map((row) => toPlan(row, featuresOf(values.filter((value) => value.planId === row.id))));
+    },
+    // FOR SHARE: an operator cannot edit a feature (editFeature locks it) while this plan is checked against it.
+    master: () => featureStore(tx, audit).list({ share: true }),
     async find(id, options) {
       const query = tx.select().from(plan).where(eq(plan.id, id));
       const [row] = await (options?.lock ? query.for('update') : query);
-      return row ? toPlan(row) : null;
+      if (!row) return null;
+      return toPlan(row, featuresOf(await tx.select().from(planFeature).where(eq(planFeature.planId, id))));
     },
     async insert(p) {
       // shortcut: the database clock, as billing.feature does; move to the Clock port when this module has one.
@@ -62,6 +89,15 @@ export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>):
         createdAt: sql`now()`,
         updatedAt: sql`now()`,
       });
+      const values = Object.entries(p.features).map(([featureKey, value]) => ({
+        planId: p.id,
+        featureKey,
+        kind: value.kind,
+        numberValue: value.kind === 'number' ? value.value : null,
+        addonPriceAmountMinor: value.kind === 'addon' ? value.price.amountMinor : null,
+        addonCurrency: value.kind === 'addon' ? value.price.currency : null,
+      }));
+      if (values.length > 0) await tx.insert(planFeature).values(values);
     },
     async markOnSale(id) {
       await tx

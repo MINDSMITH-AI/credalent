@@ -30,7 +30,7 @@ function open(feature?: Feature) {
 
 describe('refusals of the whole change', () => {
   // Mutation run: returning false instead of throwing for a whole-change refusal made these tests fail.
-  it.each(['unchanged', 'not_found', 'reason_required'] as const)(
+  it.each(['unchanged', 'not_found', 'reason_required', 'type_in_use'] as const)(
     'rejects for %s, so the card shows its failure line, and names it',
     async (error) => {
       editFeature.mockResolvedValue({ ok: false, error });

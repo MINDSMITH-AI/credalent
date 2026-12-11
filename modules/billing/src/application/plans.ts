@@ -1,10 +1,12 @@
 import type { NewPlatformEntry } from '@credalent/audit';
-import { MIN_REASON_LENGTH } from '../domain/feature.ts';
-import { checkPlan, PlanError, type Plan, type PlanFields } from '../domain/plan.ts';
+import { MIN_REASON_LENGTH, type Feature } from '../domain/feature.ts';
+import { checkPlan, PlanError, type FeatureValue, type Plan, type PlanFields } from '../domain/plan.ts';
 
 /** The plans over one transaction, with the platform audit write in it. */
 export type PlanStore = {
   list(): Promise<Plan[]>;
+  /** The feature master, read in this transaction: a plan's features are checked against it. */
+  master(): Promise<Feature[]>;
   insert(plan: Plan): Promise<void>;
   /** The plan, locked for the change; null when there is none. */
   find(id: string, options?: { lock: boolean }): Promise<Plan | null>;
@@ -19,6 +21,22 @@ export type Ports = { inTransaction<T>(work: (store: PlanStore) => Promise<T>): 
 export type CreatePlanInput = { operatorId: string; fields: PlanFields };
 export type PutOnSaleInput = { operatorId: string; planId: string; reason: string };
 
+const valueText = (v: FeatureValue) =>
+  v.kind === 'number'
+    ? String(v.value)
+    : v.kind === 'addon'
+      ? `addon ${v.price.amountMinor} ${v.price.currency}`
+      : v.kind;
+
+/** Every feature's value, by key, as one audit string: the plan's own Members and Live jobs first, then the rest by key. */
+const featuresText = (p: Plan) =>
+  [
+    ...(p.audience === 'workspace' ? [`core.members=${p.membersIncluded}`, `core.jobs=${p.liveJobs}`] : []),
+    ...Object.entries(p.features)
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => `${key}=${valueText(value)}`),
+  ].join(', ');
+
 // Platform audit values are strings, numbers and booleans only. The price is the exact amount in minor units.
 const valuesOf = (p: Plan) => ({
   planName: p.name,
@@ -28,6 +46,7 @@ const valuesOf = (p: Plan) => ({
   planPeriod: p.period,
   planVisibility: p.visibility,
   planStatus: p.status,
+  planFeatures: featuresText(p),
 });
 
 export function planUseCases({ inTransaction, newId }: Ports) {
@@ -36,8 +55,9 @@ export function planUseCases({ inTransaction, newId }: Ports) {
 
     /** Saves a draft: nobody can buy it until it is put on sale. Returns the plan's id. */
     async createPlan({ operatorId, fields }: CreatePlanInput): Promise<string> {
-      const plan: Plan = { ...checkPlan(fields), id: newId(), status: 'draft' };
+      const id = newId();
       await inTransaction(async (store) => {
+        const plan: Plan = { ...checkPlan(fields, await store.master()), id, status: 'draft' };
         await store.insert(plan);
         await store.recordPlatform({
           actorId: operatorId,
@@ -46,7 +66,7 @@ export function planUseCases({ inTransaction, newId }: Ports) {
           after: valuesOf(plan),
         });
       });
-      return plan.id;
+      return id;
     },
 
     async putOnSale({ operatorId, planId, reason: raw }: PutOnSaleInput): Promise<void> {

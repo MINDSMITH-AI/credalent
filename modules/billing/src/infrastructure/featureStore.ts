@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db/client';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { FeatureStore } from '../application/features.ts';
 import { FEATURE_GROUPS } from '../domain/feature.ts';
-import { feature } from './schema.ts';
+import { feature, planFeature } from './schema.ts';
 
 const columns = {
   key: feature.key,
@@ -17,8 +17,8 @@ const columns = {
 export function featureStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): FeatureStore {
   return {
     // Grouped in the order the groups are listed, then by position within a group.
-    list: () =>
-      tx
+    list: (options) => {
+      const query = tx
         .select(columns)
         .from(feature)
         .orderBy(
@@ -27,7 +27,17 @@ export function featureStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'
             sql`, `,
           )}]::text[], ${feature.group})`,
           asc(feature.position),
-        ),
+        );
+      return options?.share ? query.for('share') : query;
+    },
+    async typeInUse(key) {
+      const [row] = await tx
+        .select({ key: planFeature.featureKey })
+        .from(planFeature)
+        .where(eq(planFeature.featureKey, key))
+        .limit(1);
+      return row !== undefined;
+    },
     async find(key, options) {
       const query = tx.select(columns).from(feature).where(eq(feature.key, key));
       const [row] = await (options?.lock ? query.for('update') : query);

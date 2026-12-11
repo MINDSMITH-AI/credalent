@@ -274,6 +274,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'planPeriod',
   'planVisibility',
   'planStatus',
+  // AIV-P5-040: every feature's value on a plan, as one string (`core.members=3, evidence.checks=200, interviews.live=addon 30000 AED`).
+  'planFeatures',
   // AIV-P5-074: a country's VAT rule (treatment, basis points, currency, start date) and the version that published it.
   'countryKey',
   'countryLabel',

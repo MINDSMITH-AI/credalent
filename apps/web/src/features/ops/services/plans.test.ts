@@ -33,6 +33,7 @@ const request: CreatePlanRequest = {
   endsAfterMonths: 12,
   onSaleFrom: null,
   visibility: 'public',
+  features: {},
 };
 
 beforeEach(() => {
@@ -51,6 +52,36 @@ describe('createPlan (server action)', () => {
   it('answers a refusal from the plans as its code, not a thrown message', async () => {
     createDraftPlan.mockRejectedValueOnce(new PlanError('price_invalid'));
     expect(await createPlan(request)).toEqual({ ok: false, error: 'price_invalid' });
+  });
+
+  it("answers a refused feature as its code with the feature's key, so the form shows it beside that feature", async () => {
+    createDraftPlan.mockRejectedValueOnce(new PlanError('feature_unknown', 'unknown.key'));
+    expect(await createPlan({ ...request, features: { 'unknown.key': { kind: 'on' } } })).toEqual({
+      ok: false,
+      error: 'feature_unknown',
+      featureKey: 'unknown.key',
+    });
+  });
+
+  it("passes a plan's features on as the request carries them: a number, Off, On, or an add-on with its price", async () => {
+    const features = {
+      'evidence.checks': { kind: 'number' as const, value: 500 },
+      'packs.client': { kind: 'off' as const },
+      'auth.sso': { kind: 'on' as const },
+      'interviews.live': { kind: 'addon' as const, price: { amountMinor: 30_000, currency: 'AED' as const } },
+    };
+    await createPlan({ ...request, features });
+    expect(createDraftPlan).toHaveBeenCalledWith(expect.objectContaining({ features }));
+  });
+
+  it('refuses a feature value of an unknown shape before anything is saved', async () => {
+    await expect(
+      createPlan({ ...request, features: { 'evidence.checks': { kind: 'lots' } } } as never),
+    ).rejects.toThrow();
+    await expect(
+      createPlan({ ...request, features: { 'packs.client': { kind: 'on', extra: 1 } } } as never),
+    ).rejects.toThrow();
+    expect(createDraftPlan).not.toHaveBeenCalled();
   });
 
   it('rethrows anything else', async () => {

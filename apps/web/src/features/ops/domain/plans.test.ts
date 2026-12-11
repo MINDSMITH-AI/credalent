@@ -1,15 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { checkForm, emptyForm, fieldsOf, fieldOf, parseAed, type PlanFormValues } from './plans.ts';
+import {
+  checkForm,
+  emptyForm,
+  featureCell,
+  fieldsOf,
+  fieldOf,
+  includedFeatureCount,
+  parseAed,
+  type Feature,
+  type Plan,
+  type PlanFormValues,
+} from './plans.ts';
 
 // AIV-P5-027: the create form's pure rules. Synthetic plans only.
+const master: Feature[] = [
+  { key: 'core.members', label: 'Members', group: 'core', type: 'limit', routes: ['/settings/people'] },
+  { key: 'core.jobs', label: 'Live jobs', group: 'core', type: 'limit', routes: ['/jobs'] },
+  { key: 'evidence.checks', label: 'Evidence checks', group: 'evidence', type: 'monthly_quota', routes: ['/jobs'] },
+  {
+    key: 'interviews.live',
+    label: 'Live interview assistant',
+    group: 'interviews',
+    type: 'on_off_addon',
+    routes: ['/live'],
+  },
+  { key: 'packs.client', label: 'Client shortlist page', group: 'branding', type: 'on_off', routes: ['/packs'] },
+];
 const graduates: PlanFormValues = {
-  ...emptyForm('candidate'),
+  ...emptyForm('candidate', master),
   name: 'Plus for graduates',
   description: 'Plus at a lower price for your first year after graduating.',
   price: '29',
 };
 const starter: PlanFormValues = {
-  ...emptyForm('workspace'),
+  ...emptyForm('workspace', master),
   name: 'Starter',
   description: 'For agencies with one or two recruiters.',
   price: '750',
@@ -17,6 +41,12 @@ const starter: PlanFormValues = {
   members: '3',
   liveJobs: '5',
   extraMember: '120',
+  features: { 'evidence.checks': '200', 'interviews.live': 'off', 'packs.client': 'off' },
+};
+
+const bad = (features: Record<string, string>, addonPrices: Record<string, string> = {}) => {
+  const checked = checkForm({ ...starter, features: { ...starter.features, ...features }, addonPrices }, master);
+  return 'errors' in checked ? checked.errors : null;
 };
 
 describe('amounts in AED', () => {
@@ -37,7 +67,7 @@ describe('amounts in AED', () => {
 
 describe('the form as the server takes it', () => {
   it('stores AED 29 as 2900 minor units, VAT included, with the candidate fields only', () => {
-    expect(fieldsOf(graduates)).toMatchObject({
+    expect(fieldsOf(graduates, master)).toMatchObject({
       audience: 'candidate',
       price: { amountMinor: 2900, currency: 'AED' },
       vat: 'included',
@@ -49,7 +79,7 @@ describe('the form as the server takes it', () => {
   });
 
   it('keeps the workspace limits and an optional extra member, and no candidate field', () => {
-    expect(fieldsOf(starter)).toMatchObject({
+    expect(fieldsOf(starter, master)).toMatchObject({
       price: { amountMinor: 75_000, currency: 'AED' },
       trialDays: 14,
       membersIncluded: 3,
@@ -58,12 +88,12 @@ describe('the form as the server takes it', () => {
       eligibility: null,
       endsAfterMonths: null,
     });
-    expect(fieldsOf({ ...starter, extraMember: '' }).extraMember).toBeNull();
+    expect(fieldsOf({ ...starter, extraMember: '' }, master).extraMember).toBeNull();
   });
 
   it('accepts a valid plan with the same rules as the server', () => {
-    expect('fields' in checkForm(graduates)).toBe(true);
-    expect('fields' in checkForm(starter)).toBe(true);
+    expect('fields' in checkForm(graduates, master)).toBe(true);
+    expect('fields' in checkForm(starter, master)).toBe(true);
   });
 
   it.each([
@@ -79,13 +109,71 @@ describe('the form as the server takes it', () => {
       'yearlyPrice_invalid',
     ],
   ])('shows %s beside its field', (_name, change, field, code) => {
-    const checked = checkForm({ ...starter, ...change });
+    const checked = checkForm({ ...starter, ...change }, master);
     expect('errors' in checked && checked.errors).toEqual({ [field]: code });
   });
 
   it('refuses a candidate plan with an impossible date', () => {
-    const checked = checkForm({ ...graduates, onSaleFrom: '2026-13-40' });
+    const checked = checkForm({ ...graduates, onSaleFrom: '2026-13-40' }, master);
     expect('errors' in checked && checked.errors).toEqual({ onSaleFrom: 'onSaleFrom_invalid' });
+  });
+
+  it('sends each feature by its master type, and none for a candidate plan', () => {
+    expect(fieldsOf(starter, master).features).toEqual({
+      'evidence.checks': { kind: 'number', value: 200 },
+      'interviews.live': { kind: 'off' },
+      'packs.client': { kind: 'off' },
+    });
+    expect(
+      fieldsOf(
+        {
+          ...starter,
+          features: { ...starter.features, 'interviews.live': 'addon' },
+          addonPrices: { 'interviews.live': '300' },
+        },
+        master,
+      ).features['interviews.live'],
+    ).toEqual({ kind: 'addon', price: { amountMinor: 30_000, currency: 'AED' } });
+    expect(fieldsOf(graduates, master).features).toEqual({});
+  });
+
+  it('puts a refusal of a feature beside that feature, by key', () => {
+    expect(bad({ 'evidence.checks': '' })).toEqual({ features: { 'evidence.checks': 'feature_not_a_number' } });
+    expect(bad({ 'evidence.checks': '-1' })).toEqual({ features: { 'evidence.checks': 'feature_negative' } });
+    expect(bad({ 'interviews.live': 'addon' })).toEqual({ features: { 'interviews.live': 'feature_addon_price' } });
+  });
+
+  it('reads a plan\'s Members and Live jobs from the plan row and the rest as stored, "Not set" when never set', () => {
+    const plan = {
+      membersIncluded: 10,
+      liveJobs: null,
+      features: {
+        'evidence.checks': { kind: 'number', value: 500 },
+        'packs.client': { kind: 'off' },
+        'interviews.live': { kind: 'addon', price: { amountMinor: 1, currency: 'AED' } },
+      },
+    } as unknown as Plan;
+    const cell = (key: string) => featureCell(plan, master.find((f) => f.key === key) as Feature);
+    expect(cell('core.members')).toEqual({ kind: 'number', value: 10 });
+    expect(cell('core.jobs')).toEqual({ kind: 'not_set' });
+    expect(cell('evidence.checks')).toEqual({ kind: 'number', value: 500 });
+    expect(cell('packs.client')).toEqual({ kind: 'not_included' });
+    expect(cell('interviews.live')).toEqual({ kind: 'addon' });
+    expect(featureCell({ ...plan, features: {} }, master[4] as Feature)).toEqual({ kind: 'not_set' });
+  });
+
+  it('counts the features a plan includes outright: On, or a limit above 0; an add-on or Off is not', () => {
+    expect(
+      includedFeatureCount({
+        features: {
+          a: { kind: 'on' },
+          b: { kind: 'number', value: 5 },
+          c: { kind: 'number', value: 0 },
+          d: { kind: 'off' },
+          e: { kind: 'addon', price: { amountMinor: 1, currency: 'AED' } },
+        },
+      }),
+    ).toBe(2);
   });
 
   it('names the field of a refusal, and none for one about the whole change', () => {

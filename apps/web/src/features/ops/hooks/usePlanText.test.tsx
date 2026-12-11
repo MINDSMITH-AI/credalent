@@ -33,6 +33,11 @@ const team: PlanFields = {
   endsAfterMonths: null,
   onSaleFrom: null,
   visibility: 'public',
+  features: {
+    'evidence.checks': { kind: 'number', value: 500 },
+    'brand.workspace': { kind: 'on' },
+    'packs.client': { kind: 'off' },
+  },
 };
 const graduates: PlanFields = {
   ...team,
@@ -46,6 +51,7 @@ const graduates: PlanFields = {
   liveJobs: null,
   eligibility: 'verified_university_email',
   endsAfterMonths: 12,
+  features: {},
 };
 
 describe('plan text', () => {
@@ -63,8 +69,13 @@ describe('plan text', () => {
   });
 
   it('lists the limits of a workspace plan, with the trial only when there is one', () => {
-    expect(text().includes(team)).toBe('10 members · 20 live jobs · 14-day free trial');
-    expect(text().includes({ ...team, trialDays: 0, membersIncluded: 1 })).toBe('1 member · 20 live jobs');
+    expect(text().includes(team)).toBe('10 members · 20 live jobs · 2 features · 14-day free trial');
+    expect(text().includes({ ...team, trialDays: 0, membersIncluded: 1, features: {} })).toBe(
+      '1 member · 20 live jobs',
+    );
+    expect(text().includes({ ...team, trialDays: 0, features: { 'brand.workspace': { kind: 'on' } } })).toBe(
+      '10 members · 20 live jobs · 1 feature',
+    );
   });
 
   it("gives a candidate plan the artboard's terms", () => {

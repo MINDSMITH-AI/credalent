@@ -13,7 +13,8 @@ import {
 } from '@credalent/ui';
 import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { displayStatus, type Plan, type PlanAudience, type PlanText } from '../domain/plans.ts';
+import { displayStatus, type Feature, type Plan, type PlanAudience, type PlanText } from '../domain/plans.ts';
+import { PlanMatrix } from './PlanMatrix.tsx';
 
 export type PlanRow = Plan & { action: ReactNode };
 type Translate = ReturnType<typeof useTranslations<'ops.plans'>>;
@@ -75,8 +76,11 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
 /**
  * Plans and pricing at /ops/billing/plans (AIV-P5-027), from artboard 2.4 (APlans). Deviations from it, each with its reason
  * (the same list is in PlanForm.tsx and the PR body):
- * - The "What each workspace plan includes" and "What each candidate plan includes" comparison tables are not drawn,
- *   and "Includes" lists a plan's limits only: they read the feature master and come with AIV-P5-040 (#1354).
+ * - "What each workspace plan includes" (AIV-P5-040, #1354) is drawn from what each plan stored, below the plans table, as its
+ *   own section with its heading above the table's card (as the plans table's). "What each candidate plan includes" is
+ *   not drawn: the feature master is the workspace app's, and a candidate plan stores no features. A cell shows "Not set"
+ *   for a feature a plan never set, which the artboard has no case for. "Includes" lists members, live jobs and how many
+ *   features the plan includes outright, not the artboard's named highlights ("your branding", "client view").
  * - Subscribers show "Not yet available" under the shared basis marker: no subscription is stored until AIV-P5-028 (#532).
  * - The Edit column holds "Put on sale" for a draft and nothing for a plan on sale: a plan's content is not editable
  *   here (editing a draft is #1407 (AIV-P5-077); a price change on a plan on sale
@@ -100,8 +104,11 @@ export function PlansList({
   create,
   notice,
   text,
+  features,
 }: {
   rows: PlanRow[];
+  /** The feature master, for the comparison table. */
+  features: Feature[];
   text: PlanText;
   audience: PlanAudience;
   onAudienceChange: (value: string) => void;
@@ -137,10 +144,8 @@ export function PlansList({
             { value: 'candidate', label: t('tabs.candidate'), count: count('candidate') },
           ]}
         />
-        <section aria-labelledby="plans-table" className="flex flex-col gap-3">
-          <h2 id="plans-table" className="text-card text-text">
-            {t(`sections.${audience}.title`)}
-          </h2>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-card text-text">{t(`sections.${audience}.title`)}</h2>
           <p className="text-body text-text-2">{t(`sections.${audience}.note`)}</p>
           <DataTable
             caption={t(`sections.${audience}.title`)}
@@ -150,6 +155,7 @@ export function PlansList({
             emptyMessage={t('empty')}
           />
         </section>
+        {audience === 'workspace' && <PlanMatrix plans={shown} features={features} />}
       </div>
     </>
   );

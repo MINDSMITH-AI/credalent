@@ -117,7 +117,7 @@ describe('Billing module and Plus entitlement contract (AIV-P4-001)', () => {
     });
     const after = await admin.execute<{ n: number }>(sql`select count(*)::int as n from migrations.billing`);
     expect(after[0]?.n).toBe(before[0]?.n);
-    expect(before[0]?.n).toBe(7);
+    expect(before[0]?.n).toBe(9);
     const [forced] = await admin.execute<{ relforcerowsecurity: boolean }>(
       sql`select relforcerowsecurity from pg_class where oid = 'billing.subscription'::regclass`,
     );

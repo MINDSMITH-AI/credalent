@@ -1,5 +1,6 @@
 // Plans (AIV-P5-027): what workspaces and candidates can buy. Platform data an operator drafts and puts on sale; assessment
 // and ranking never read it (AGENTS.md 1.8). Money is integer minor units plus the ISO currency (AGENTS.md 3.8).
+import type { Feature } from './feature.ts';
 
 export const PLAN_AUDIENCES = ['workspace', 'candidate'] as const;
 export type PlanAudience = (typeof PLAN_AUDIENCES)[number];
@@ -36,17 +37,56 @@ type PlanField =
   | 'endsAfter'
   | 'onSaleFrom'
   | 'visibility';
+/** A refusal of one feature's value (AIV-P5-040): the error carries the feature's key. */
+type PlanFeatureErrorCode =
+  | 'feature_unknown'
+  | 'feature_missing'
+  | 'feature_not_a_number'
+  | 'feature_negative'
+  | 'feature_too_large'
+  | 'feature_choice'
+  | 'feature_choice_addon'
+  | 'feature_addon_price';
 export type PlanErrorCode =
-  'name_required' | 'description_required' | `${PlanField}_invalid` | 'reason_required' | 'not_found' | 'not_a_draft';
+  | 'name_required'
+  | 'description_required'
+  | `${PlanField}_invalid`
+  | PlanFeatureErrorCode
+  | 'reason_required'
+  | 'not_found'
+  | 'not_a_draft';
 
 export class PlanError extends Error {
   readonly code: PlanErrorCode;
-  constructor(code: PlanErrorCode) {
+  /** The feature a `feature_*` refusal is about; undefined for every other code. */
+  readonly featureKey: string | undefined;
+  constructor(code: PlanErrorCode, featureKey?: string) {
     super(code);
     this.name = 'PlanError';
     this.code = code;
+    this.featureKey = featureKey;
   }
 }
+
+/**
+ * A feature's limit or quota on a plan: a whole number, 0 to 1,000,000. shortcut: no "unlimited" until #1405
+ * (AIV-P5-076), which changes this type and the plan row's own Members and Live jobs columns (1 to 10,000).
+ */
+type Limit = number;
+const MAX_LIMIT = 1_000_000;
+
+/**
+ * What a plan says about one feature of the master, by the master's type: a number for a limit or a monthly quota, off or
+ * on for a switch, and an add-on with its price where it can be sold separately.
+ */
+export type FeatureValue =
+  { kind: 'number'; value: Limit } | { kind: 'off' } | { kind: 'on' } | { kind: 'addon'; price: Money };
+
+/** By feature key. Never `core.members` and `core.jobs`: those are the plan's own Members and Live jobs, stored once. */
+export type PlanFeatures = Record<string, FeatureValue>;
+
+/** The two features whose value is the plan row's own `membersIncluded` and `liveJobs` (one stored value, not two). */
+export const PLAN_ROW_FEATURES = ['core.members', 'core.jobs'] as const;
 
 /** What an operator writes. The fields of the other audience are null. */
 export type PlanFields = {
@@ -69,6 +109,8 @@ export type PlanFields = {
   /** A date, `YYYY-MM-DD`. */
   onSaleFrom: string | null;
   visibility: (typeof PLAN_VISIBILITY)[number];
+  /** Workspace plans: a value for every feature of the master except `PLAN_ROW_FEATURES`. Candidate plans: empty. */
+  features: PlanFeatures;
 };
 
 export type Plan = PlanFields & { id: string; status: (typeof PLAN_STATUSES)[number] };
@@ -86,8 +128,41 @@ const isMoney = (m: Money | null, max = MAX_MINOR): m is Money =>
 const isCount = (n: number | null): n is number => n !== null && Number.isInteger(n) && n >= 1 && n <= 10_000;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
-/** Trims and checks the fields; throws `PlanError`. Nothing is patched up: a field the audience does not have must be null. */
-export function checkPlan(f: PlanFields): PlanFields {
+const isLimit = (value: unknown): value is Limit => typeof value === 'number' && Number.isInteger(value);
+
+/** Checks each feature's value against the master's type; throws `PlanError` with the feature's key. */
+function checkFeatures(features: PlanFeatures, master: readonly Feature[]): PlanFeatures {
+  const byKey = new Map(master.map((feature) => [feature.key, feature]));
+  for (const key of Object.keys(features)) {
+    if (!byKey.has(key) || (PLAN_ROW_FEATURES as readonly string[]).includes(key))
+      throw new PlanError('feature_unknown', key);
+  }
+  for (const feature of master) {
+    if ((PLAN_ROW_FEATURES as readonly string[]).includes(feature.key)) continue;
+    const value = features[feature.key];
+    if (!value) throw new PlanError('feature_missing', feature.key);
+    const key = feature.key;
+    if (feature.type === 'limit' || feature.type === 'monthly_quota') {
+      if (value.kind !== 'number' || !isLimit(value.value)) throw new PlanError('feature_not_a_number', key);
+      if (value.value < 0) throw new PlanError('feature_negative', key);
+      if (value.value > MAX_LIMIT) throw new PlanError('feature_too_large', key);
+    } else if (value.kind === 'number')
+      throw new PlanError(feature.type === 'on_off' ? 'feature_choice' : 'feature_choice_addon', key);
+    else if (value.kind === 'addon') {
+      // An add-on is only for a feature that can be sold separately; a plain switch is Off or On.
+      if (feature.type === 'on_off') throw new PlanError('feature_choice', key);
+      // A price of 0 is not an add-on: the operator means On.
+      if (!isMoney(value.price) || value.price.amountMinor <= 0) throw new PlanError('feature_addon_price', key);
+    }
+  }
+  return features;
+}
+
+/**
+ * Trims and checks the fields against the feature master; throws `PlanError`. Nothing is patched up: a field the audience
+ * does not have must be null, and a candidate plan has no features.
+ */
+export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields {
   const name = f.name.trim();
   if (!name) throw new PlanError('name_required');
   const description = f.description.trim();
@@ -123,5 +198,7 @@ export function checkPlan(f: PlanFields): PlanFields {
       fail('endsAfter');
     if (f.onSaleFrom !== null && !isDay(f.onSaleFrom)) fail('onSaleFrom');
   }
+  if (workspace) checkFeatures(f.features, master);
+  else if (Object.keys(f.features).length > 0) throw new PlanError('feature_unknown', Object.keys(f.features)[0]);
   return { ...f, name, description };
 }

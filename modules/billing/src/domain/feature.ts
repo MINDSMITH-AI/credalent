@@ -21,7 +21,8 @@ export type FeatureErrorCode =
   | 'routes_required'
   | 'reason_required'
   | 'not_found'
-  | 'unchanged';
+  | 'unchanged'
+  | 'type_in_use';
 
 export class FeatureError extends Error {
   readonly code: FeatureErrorCode;

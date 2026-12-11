@@ -2159,7 +2159,8 @@
           "routes_required": "Enter at least one route.",
           "reason_required": "Write a reason of at least 10 characters.",
           "not_found": "This feature is no longer in the master.",
-          "unchanged": "Nothing was changed."
+          "unchanged": "Nothing was changed.",
+          "type_in_use": "A plan already stores a value for this feature, so its type cannot change."
         },
         "empty": "Not entered yet"
       },
@@ -2233,7 +2234,8 @@
       "includes": {
         "members": "{count, plural, one {# member} other {# members}}",
         "liveJobs": "{count, plural, one {# live job} other {# live jobs}}",
-        "trial": "{days}-day free trial"
+        "trial": "{days}-day free trial",
+        "features": "{count, plural, one {# feature} other {# features}}"
       },
       "eligibility": {
         "verified_university_email": "Verified university email",
@@ -2317,10 +2319,30 @@
           "endsAfter_invalid": "Choose when it ends.",
           "onSaleFrom_invalid": "Enter a valid date.",
           "visibility_invalid": "Choose who sees it.",
+          "feature_unknown": "This feature is not in the master.",
+          "feature_missing": "Choose a value for this feature.",
+          "feature_not_a_number": "Enter a number.",
+          "feature_negative": "Enter 0 or more.",
+          "feature_too_large": "Enter at most 1,000,000.",
+          "feature_choice": "Choose Off or On.",
+          "feature_choice_addon": "Choose Off, On or Add-on.",
+          "feature_addon_price": "Enter the add-on price in AED, such as 300.",
           "reason_required": "Add a reason (at least 10 characters).",
           "not_found": "This plan no longer exists.",
           "not_a_draft": "This plan is already on sale.",
-          "failed": "We could not save the plan. Nothing was saved. Try again."
+          "failed": "We could not save the plan. Nothing was saved. Try again.",
+          "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved."
+        },
+        "features": {
+          "legend": "Features, from the feature master",
+          "note": "Members and live jobs are set above. All {count} features come from <link>Feature master</link>.",
+          "monthly": "a month",
+          "addonPrice": "Add-on price in AED a month",
+          "choices": {
+            "off": "Off",
+            "on": "On",
+            "addon": "Add-on"
+          }
         }
       },
       "terms": {
@@ -2329,7 +2351,17 @@
         "invitation_only": "By invitation only.",
         "endsAfter": "Normal Plus price after {months} months."
       },
-      "notice": "{name} is on sale."
+      "notice": "{name} is on sale.",
+      "matrix": {
+        "title": "What each workspace plan includes",
+        "note": "Read from the feature master and what each plan stored. “Not set” means the plan never set that feature.",
+        "feature": "Feature",
+        "number": "{value, number}",
+        "included": "Included",
+        "not_included": "Not included",
+        "addon": "Add-on",
+        "not_set": "Not set"
+      }
     }
   },
   "branding": {

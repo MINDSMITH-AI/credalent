@@ -4,12 +4,25 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CreatePlanResult } from '../domain/plans.ts';
+import type { CreatePlanResult, Feature } from '../domain/plans.ts';
 import { usePlanFormController } from './usePlanFormController.ts';
 
 // AIV-P5-027: the create form's controller. Synthetic plans only.
 const createPlan = vi.fn<(input: unknown) => Promise<CreatePlanResult>>();
 vi.mock('../services/plans.ts', () => ({ createPlan: (input: unknown) => createPlan(input) }));
+
+const master: Feature[] = [
+  { key: 'core.members', label: 'Members', group: 'core', type: 'limit', routes: ['/settings/people'] },
+  { key: 'evidence.checks', label: 'Evidence checks', group: 'evidence', type: 'monthly_quota', routes: ['/jobs'] },
+  {
+    key: 'interviews.live',
+    label: 'Live interview assistant',
+    group: 'interviews',
+    type: 'on_off_addon',
+    routes: ['/live'],
+  },
+  { key: 'packs.client', label: 'Client shortlist page', group: 'branding', type: 'on_off', routes: ['/packs'] },
+];
 
 let wrapper: (props: { children: ReactNode }) => ReactNode;
 beforeAll(async () => {
@@ -20,7 +33,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 function fill() {
-  const hook = renderHook(() => usePlanFormController(), { wrapper });
+  const hook = renderHook(() => usePlanFormController(master), { wrapper });
   act(() => hook.result.current.onAudienceChange('candidate'));
   for (const [field, value] of [
     ['name', 'Plus for graduates'],
@@ -31,7 +44,21 @@ function fill() {
   return hook;
 }
 
+function fillWorkspace() {
+  const hook = renderHook(() => usePlanFormController(master), { wrapper });
+  for (const [field, value] of [
+    ['name', 'Team'],
+    ['description', 'For agencies and small hiring teams.'],
+    ['price', '1450'],
+    ['members', '10'],
+    ['liveJobs', '5'],
+  ] as const)
+    act(() => hook.result.current.onChange(field, value));
+  return hook;
+}
+
 describe('Scenario: Create a candidate plan as a draft', () => {
+  // SAFETY: mutation check: made onPreview save the plan straight away -> this test failed (createPlan was called)
   it('previews first and sends nothing until "Save as draft"', () => {
     const hook = fill();
     act(() => hook.result.current.onPreview());
@@ -89,7 +116,7 @@ describe('Scenario: Create a candidate plan as a draft', () => {
 
   // SAFETY: mutation check: removed setStep from onAudienceChange -> this test failed (the workspace card stayed with Save as draft)
   it('closes the preview when the audience changes, so a card of another plan is never saved', () => {
-    const hook = renderHook(() => usePlanFormController(), { wrapper });
+    const hook = renderHook(() => usePlanFormController(master), { wrapper });
     for (const [field, value] of [
       ['name', 'Starter'],
       ['description', 'For agencies with one or two recruiters.'],
@@ -98,6 +125,7 @@ describe('Scenario: Create a candidate plan as a draft', () => {
       ['liveJobs', '5'],
     ] as const)
       act(() => hook.result.current.onChange(field, value));
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '200'));
     act(() => hook.result.current.onPreview());
     expect(hook.result.current.preview?.audience).toBe('workspace');
     act(() => hook.result.current.onAudienceChange('candidate'));
@@ -125,5 +153,112 @@ describe('Scenario: Create a candidate plan as a draft', () => {
       vat: 'excluded',
       members: '',
     });
+  });
+});
+
+describe('Features of a workspace plan (AIV-P5-040)', () => {
+  it('lists the features the plan sets one by one, not the Members its own field holds', () => {
+    const hook = fillWorkspace();
+    expect(hook.result.current.features.map((f) => f.key)).toEqual([
+      'evidence.checks',
+      'interviews.live',
+      'packs.client',
+    ]);
+    expect(hook.result.current.masterCount).toBe(4);
+  });
+
+  it('sends every feature by key with the previewed plan: a number, Off, On, or an add-on with its price in minor units', async () => {
+    createPlan.mockResolvedValue({ ok: true, id: '0190d4a2-0000-7000-8000-00000000b002' });
+    const hook = fillWorkspace();
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
+    act(() => hook.result.current.onFeatureChange('interviews.live', 'addon'));
+    act(() => hook.result.current.onAddonPriceChange('interviews.live', '300'));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.step).toBe('preview');
+    await act(async () => hook.result.current.onSave());
+    expect(createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        features: {
+          'evidence.checks': { kind: 'number', value: 500 },
+          'interviews.live': { kind: 'addon', price: { amountMinor: 30_000, currency: 'AED' } },
+          'packs.client': { kind: 'off' },
+        },
+      }),
+    );
+  });
+
+  it('shows a wrong value beside its feature, sends nothing, and clears it when that feature changes', () => {
+    const hook = fillWorkspace();
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '-1'));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.step).toBe('edit');
+    expect(hook.result.current.errors).toEqual({ features: { 'evidence.checks': 'feature_negative' } });
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '5'));
+    expect(hook.result.current.errors.features).toEqual({});
+    expect(createPlan).not.toHaveBeenCalled();
+  });
+
+  it('refuses a number that is not a number, and an add-on with no price', () => {
+    const hook = fillWorkspace();
+    act(() => hook.result.current.onFeatureChange('evidence.checks', 'lots'));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.errors.features).toEqual({ 'evidence.checks': 'feature_not_a_number' });
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '5'));
+    act(() => hook.result.current.onFeatureChange('interviews.live', 'addon'));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.errors.features).toEqual({ 'interviews.live': 'feature_addon_price' });
+  });
+
+  it('shows a server refusal of one feature beside that feature, back on the form', async () => {
+    createPlan.mockResolvedValue({ ok: false, error: 'feature_negative', featureKey: 'evidence.checks' });
+    const hook = fillWorkspace();
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
+    act(() => hook.result.current.onPreview());
+    await act(async () => hook.result.current.onSave());
+    expect(hook.result.current.step).toBe('edit');
+    expect(hook.result.current.errors).toEqual({ features: { 'evidence.checks': 'feature_negative' } });
+  });
+
+  // SAFETY: mutation check: set the error beside the feature whatever its key -> this test failed (the refusal showed nothing on the preview)
+  it.each([
+    ['feature_unknown', 'new.feature'],
+    ['feature_missing', 'new.feature'],
+    ['feature_unknown', 'core.members'],
+  ] as const)(
+    'stays on the preview and says the master changed when the server refuses %s for %s, a feature this form does not list',
+    async (error, featureKey) => {
+      createPlan.mockResolvedValue({ ok: false, error, featureKey });
+      const hook = fillWorkspace();
+      act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
+      act(() => hook.result.current.onPreview());
+      await act(async () => hook.result.current.onSave());
+      expect(hook.result.current.step).toBe('preview');
+      expect(hook.result.current.failure).toBe('master_changed');
+      expect(hook.result.current.errors).toEqual({});
+      expect(hook.result.current.saving).toBe(false);
+    },
+  );
+
+  // SAFETY: mutation check: removed the TYPE_CHANGED test from onSave -> this test failed (the refusal showed beside the feature)
+  it.each(['feature_choice', 'feature_choice_addon', 'feature_not_a_number'] as const)(
+    'says the master changed when the server refuses %s for a feature this form lists: its type changed under the form',
+    async (error) => {
+      createPlan.mockResolvedValue({ ok: false, error, featureKey: 'packs.client' });
+      const hook = fillWorkspace();
+      act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
+      act(() => hook.result.current.onPreview());
+      await act(async () => hook.result.current.onSave());
+      expect(hook.result.current.step).toBe('preview');
+      expect(hook.result.current.failure).toBe('master_changed');
+      expect(hook.result.current.errors).toEqual({});
+    },
+  );
+
+  it('closes the preview when a feature changes, so a stale card is never the one saved', () => {
+    const hook = fillWorkspace();
+    act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
+    act(() => hook.result.current.onPreview());
+    act(() => hook.result.current.onFeatureChange('packs.client', 'on'));
+    expect(hook.result.current.step).toBe('edit');
   });
 });
