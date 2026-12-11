@@ -159,6 +159,9 @@
     }
   },
   "candidate": {
+    "plus": {
+      "required": "This is part of Plus"
+    },
     "shell": {
       "wordmark": "Credalent",
       "audience": "for candidates",

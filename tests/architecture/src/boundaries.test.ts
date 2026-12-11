@@ -298,6 +298,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     // SAFETY: mutation check: listed apps one level deep only (dropped apps/backend/*) -> this case failed
     ['package-imports-app', 'package-imports-app', 'packages/ui/src/y.ts'],
     ['module-no-ui', 'module-no-ui', 'modules/jobs/src/application/x.ts'],
+    // AIV-P4-001: billing is importable only through its contracts entry.
+    ['billing-deep-import', 'module-contracts-only', 'modules/candidate-accounts/src/application/x.ts'],
     ['paid-ranking', 'paying-never-changes-ranking', 'modules/assessment/src/application/rank.ts'],
     ['components-tsx', 'components-tsx-only', 'apps/web/src/features/jobs/components/sortJobs.ts'],
     ['raw-pool', 'scoped-tx-only', 'modules/jobs/src/infrastructure/repository.ts'],

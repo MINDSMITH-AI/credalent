@@ -29,6 +29,7 @@ export const MODULES: MigratableModule[] = [
   'evidence',
   'assessment',
   'candidate_accounts',
+  'billing',
   'ops',
   'notifications',
   'files',
