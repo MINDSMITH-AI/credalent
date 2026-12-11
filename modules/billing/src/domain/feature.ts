@@ -50,7 +50,7 @@ export function checkFields(fields: FeatureFields): FeatureFields {
   if (!label) throw new FeatureError('label_required');
   if (!FEATURE_GROUPS.includes(fields.group)) throw new FeatureError('group_invalid');
   if (!FEATURE_TYPES.includes(fields.type)) throw new FeatureError('type_invalid');
-  const routes = fields.routes.map((route) => route.trim()).filter(Boolean);
+  const routes = [...new Set(fields.routes.map((route) => route.trim()).filter(Boolean))];
   if (routes.length === 0) throw new FeatureError('routes_required');
   return { label, group: fields.group, type: fields.type, routes };
 }

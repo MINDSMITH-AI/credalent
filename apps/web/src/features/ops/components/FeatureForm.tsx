@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Input, Label, Select, Textarea } from '@credalent/ui';
+import { Pencil, Plus } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import {
   FEATURE_GROUPS,
@@ -11,6 +12,8 @@ import {
   type FormField,
 } from '../domain/featureMaster.ts';
 import { ReasonedChange } from './ReasonedChange.tsx';
+
+const DASH = '–';
 
 /** One labelled field with its hint and its refusal, wired for assistive technology. */
 function FieldRow({
@@ -65,6 +68,12 @@ export function FeatureForm(view: FeatureFormView) {
     onChange: (e: { target: { value: string } }) => view.onChange(field, e.target.value),
   });
   const label = values.label.trim();
+  const empty = (
+    <>
+      <span aria-hidden="true">{DASH}</span>
+      <span className="sr-only">{t('form.empty')}</span>
+    </>
+  );
   return (
     <ReasonedChange
       labels={{
@@ -80,6 +89,9 @@ export function FeatureForm(view: FeatureFormView) {
         reason: c('reason'),
       }}
       primary={!edit}
+      {...(edit
+        ? { icon: <Pencil aria-hidden="true" className="size-4" /> }
+        : { leadingIcon: <Plus aria-hidden="true" className="size-4" /> })}
       open={view.open}
       onOpenChange={view.onOpenChange}
       reason={{ value: view.reason, onChange: view.onReasonChange, hint: t('form.reasonHint') }}
@@ -153,8 +165,8 @@ export function FeatureForm(view: FeatureFormView) {
         </FieldRow>
         <section aria-label={t('form.preview')} className="rounded-control border border-border bg-surface-subtle p-3">
           <h3 className="text-meta font-semibold text-text-2">{t('form.preview')}</h3>
-          <p className="text-body font-semibold text-text">{label || '–'}</p>
-          <p className="font-mono text-meta text-text-2">{values.key || '–'}</p>
+          <p className="text-body font-semibold text-text">{label || empty}</p>
+          <p className="font-mono text-meta text-text-2">{values.key || empty}</p>
           <p className="text-meta text-text-2">
             {[values.group && t(`groups.${values.group}`), values.type && t(`types.${values.type}`)]
               .filter(Boolean)

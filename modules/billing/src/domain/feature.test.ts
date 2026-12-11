@@ -37,6 +37,10 @@ describe('feature master rules', () => {
     });
   });
 
+  it('keeps a route written twice once, in the order first written', () => {
+    expect(checkFields({ ...fields, routes: ['/b', '/a', ' /b ', '/a'] }).routes).toEqual(['/b', '/a']);
+  });
+
   it.each([
     ['label_required', { ...fields, label: '  ' }],
     ['type_invalid', { ...fields, type: '' as never }],

@@ -68,9 +68,14 @@ export function useFeatureFormController(feature?: Feature): FeatureFormView {
         : await addFeature({ key: values.key.trim(), ...fields });
       if (!result.ok) {
         const field = fieldOf(result.error);
-        if (field) setErrors({ [field]: result.error });
-        else setFailure(result.error);
-        return false;
+        if (field) {
+          setErrors({ [field]: result.error });
+          return false;
+        }
+        // A refusal about the whole change (no reason, nothing changed, the feature is gone): the card's failure line
+        // names it, which it only shows when this rejects.
+        setFailure(result.error);
+        throw new Error(result.error);
       }
       setOpen(false);
       setDone(values.label.trim());

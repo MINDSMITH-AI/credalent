@@ -84,9 +84,6 @@ export const fieldOf = (code: FeatureErrorCode): FormField | null =>
     }) as const
   )[code as 'key_invalid'] ?? null;
 
-/** One list row. */
-export type FeatureRow = Feature;
-
 /** The page's four tiles. A count of what is stored is observed; the plan tile has no figure until plans are stored. */
 export function featureTiles(features: readonly Feature[]) {
   const addOns = features.filter((f) => f.type === 'addon' || f.type === 'on_off_addon');
@@ -98,9 +95,6 @@ export function featureTiles(features: readonly Feature[]) {
     routes: features.reduce((total, f) => total + f.routes.length, 0),
   };
 }
-
-/** The feature master's rows, as the page passes them on: each feature with its edit control. */
-export type FeatureMasterView = { features: readonly Feature[] };
 
 /** The add or edit card's view model. */
 export type FeatureFormView = {

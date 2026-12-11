@@ -105,7 +105,10 @@ test('Scenario Outline: Invalid features are refused, with nothing saved', async
   await expect(row(page, 'core.synthetic')).toHaveCount(0);
 });
 
-// SAFETY: mutation check: removed `await platformOperator()` from the page -> this test failed (a workspace admin read the master)
+// End to end only, not a mutation check: the refusal comes from several layers (the /ops layout, the /ops/billing layout,
+// the page and billingConsole), so removing one still refuses. Each layer has its own mutation-checked unit test (billing/layout.test.tsx,
+// features/page.test.tsx, server/operator.test.ts); even all three together still leave the /ops layout's 403, which this spec shows.
+// (mutation run: all three removed -> this test still passed, so no SAFETY claim is made here)
 test('Scenario: Only operators reach the feature master: a workspace admin is refused', async ({ page }) => {
   await signIn(page, { email: 'ap@example.com' });
   const response = await page.goto('/ops/billing/features');

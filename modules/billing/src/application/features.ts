@@ -34,6 +34,8 @@ const reasonOf = (raw: string) => {
 };
 
 // Platform audit values are strings, numbers and booleans only: the routes go in as one line.
+// shortcut: no audit subject (type and id): a platform entry's subject id is a uuid and a feature's key is text, so the key
+// is in the values; give a feature a uuid id when the audit log must filter by it.
 const valuesOf = (f: Feature) => ({
   featureKey: f.key,
   featureLabel: f.label,

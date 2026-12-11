@@ -2086,9 +2086,6 @@
         "routes": "routes guarded",
         "routesDetail": "Pages, buttons, emails and API"
       },
-      "legend": {
-        "plansPending": "Plans are not stored yet, so no plan column shows what a plan includes."
-      },
       "columns": {
         "feature": "Feature and key",
         "type": "Type",
@@ -2130,7 +2127,9 @@
         "title": "Edit {label}?",
         "body": "The key stays the same: renaming a feature changes the label only.",
         "pending": "Saving…",
-        "done": "Saved “{label}”."
+        "done": "Saved “{label}”.",
+        "impact": "See the impact",
+        "impactLabel": "See the impact of {label}"
       },
       "form": {
         "label": "Label",
@@ -2143,7 +2142,6 @@
         "routes": "Routes it guards",
         "routesHint": "One page, button, email or API call per line, for example /interviews/:id.",
         "preview": "Preview",
-        "previewRoutes": "Routes",
         "reasonHint": "At least 10 characters. Recorded in the platform audit log.",
         "errors": {
           "key_invalid": "Use lower case words joined by a dot.",
@@ -2155,9 +2153,14 @@
           "reason_required": "Write a reason of at least 10 characters.",
           "not_found": "This feature is no longer in the master.",
           "unchanged": "Nothing was changed."
-        }
+        },
+        "empty": "Not entered yet"
       },
-      "basis": "Observed"
+      "basis": "Observed",
+      "breadcrumb": {
+        "label": "Breadcrumb",
+        "billing": "Billing and plans"
+      }
     }
   },
   "branding": {
