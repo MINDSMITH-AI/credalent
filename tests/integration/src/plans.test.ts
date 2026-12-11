@@ -194,7 +194,7 @@ describe('Plans (AIV-P5-027)', () => {
     expect(entry?.after).toMatchObject({ planFeatures: expect.stringContaining('interviews.live=addon 30000 AED') });
   });
 
-  // SAFETY: mutation check: removed the checkFeatures call from checkPlan -> this test failed (the plan with 'unknown.key' was saved)
+  // SAFETY: mutation check: removed the checkFeatures call from checkPlan -> this test failed (the foreign key refused the row and rolled the plan back, so the error was a database error, code 23503, not PlanError feature_unknown)
   it('refuses a feature that is not in the master, and a wrong type, and saves nothing', async () => {
     const before = (await plans.list()).length;
     const refused = async (features: PlanFeatures) =>

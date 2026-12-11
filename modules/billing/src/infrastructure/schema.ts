@@ -150,6 +150,9 @@ export const plan = billing.table(
 // never changed (column grants in grants.sql). A plan's own Members and Live jobs are columns of `plan`, so
 // `core.members` and `core.jobs` have no row here: one stored value, not two. The feature must exist in the master
 // (foreign key, same module); that its value fits the master's type is checked by `checkPlan`.
+// shortcut: that a candidate plan has no feature rows is enforced by `checkPlan` only, not the database (a hand-written insert
+// can add one, as the draft-only trigger's test does); add a trigger on the plan's audience when anything reads a
+// candidate plan's features.
 export const planFeature = billing.table(
   'plan_feature',
   {

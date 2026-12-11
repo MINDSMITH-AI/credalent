@@ -94,7 +94,10 @@ export function PlanFeatureFields({
                       value={values.addonPrices[feature.key] ?? ''}
                       onChange={(e) => onAddonPriceChange(feature.key, e.target.value)}
                       aria-invalid={code === 'feature_addon_price' ? true : undefined}
-                      aria-describedby={describedBy || undefined}
+                      aria-describedby={
+                        [describedBy, code === 'feature_addon_price' ? `${id}-error` : ''].filter(Boolean).join(' ') ||
+                        undefined
+                      }
                     />
                   )}
                 </FieldRow>

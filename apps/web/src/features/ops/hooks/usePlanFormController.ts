@@ -15,6 +15,9 @@ import {
 import { createPlan } from '../services/plans.ts';
 import { usePlanText } from './usePlanText.ts';
 
+// The form sends each value in the kind of the type it knows, so these refusals mean the master's type has changed.
+const TYPE_CHANGED = new Set<PlanErrorCode>(['feature_choice', 'feature_choice_addon', 'feature_not_a_number']);
+
 const omit = (record: Record<string, PlanErrorCode>, key: string) =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
@@ -92,7 +95,8 @@ export function usePlanFormController(master: Feature[]): PlanFormView {
         const field = fieldOf(result.error);
         if (result.featureKey) {
           const key = result.featureKey;
-          if (planFeaturesOf(master).some((feature) => feature.key === key)) {
+          // A value of the wrong kind for a listed feature means its type changed under the form, as a missing one does.
+          if (!TYPE_CHANGED.has(result.error) && planFeaturesOf(master).some((feature) => feature.key === key)) {
             setErrors({ features: { [key]: result.error } });
             setStep('edit');
           } else setFailure('master_changed'); // not a feature of this form: the master changed while it was open

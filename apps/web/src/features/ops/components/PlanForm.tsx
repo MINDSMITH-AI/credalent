@@ -52,8 +52,9 @@ const seeIt = (chunks: ReactNode) => (
  *   overage price belongs to metering (AIV-P5-045, #1359) and no price is invented here. "Unlimited" is not offered
  *   until #1405 (AIV-P5-076).
  * - APlanFeatures' heading ("Team plan · features") and footer ("12 of 13 features shown. API access is Enterprise only.") are
- *   not drawn; the section keeps APlanNew's note ("Members, live jobs and evidence checks are set above. All N features
- *   come from Feature master"). The form lists every feature for every plan: no rule says which features a plan cannot
+ *   not drawn. The section's note is APlanNew's reworded: "Members and live jobs are set above. All N features come from
+ *   Feature master." (APlanNew says "Members, live jobs and evidence checks are set above"; Evidence checks is in the
+ *   list here, as APlanFeatures draws it.) The form lists every feature for every plan: no rule says which features a plan cannot
  *   have, so "Enterprise only" would be an invented rule, and the section does not know the plan's name.
  * - Candidate plans have no feature list: APlanNew draws a "Features" fieldset for a candidate plan (portfolio, tailored
  *   CV, gap report, and so on), but those are the fixed Plus features in code (`PlusFeature`), not the workspace master,

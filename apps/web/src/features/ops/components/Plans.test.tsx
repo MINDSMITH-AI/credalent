@@ -299,6 +299,19 @@ describe('Create a plan', () => {
     expect(screen.getByRole('alert').textContent).toBe('Enter 0 or more.');
   });
 
+  it('names the add-on price refusal on the price field, for assistive technology', () => {
+    const values = {
+      ...emptyForm('workspace', master),
+      features: { 'evidence.checks': '5', 'interviews.live': 'addon' },
+    };
+    show(<Form {...view({ values, errors: { features: { 'interviews.live': 'feature_addon_price' } } })} />);
+    const price = screen.getByLabelText('Add-on price in AED a month');
+    expect(price.getAttribute('aria-invalid')).toBe('true');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Enter the add-on price in AED, such as 300.');
+    expect(price.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+  });
+
   it('shows a refusal beside its field, named for assistive technology', () => {
     show(<Form {...view({ errors: { price: 'price_invalid' } })} />);
     const price = screen.getByLabelText('Price in AED');

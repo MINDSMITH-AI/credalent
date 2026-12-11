@@ -210,13 +210,13 @@ describe('Features of a workspace plan (AIV-P5-040)', () => {
   });
 
   it('shows a server refusal of one feature beside that feature, back on the form', async () => {
-    createPlan.mockResolvedValue({ ok: false, error: 'feature_unknown', featureKey: 'packs.client' });
+    createPlan.mockResolvedValue({ ok: false, error: 'feature_negative', featureKey: 'evidence.checks' });
     const hook = fillWorkspace();
     act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
     act(() => hook.result.current.onPreview());
     await act(async () => hook.result.current.onSave());
     expect(hook.result.current.step).toBe('edit');
-    expect(hook.result.current.errors).toEqual({ features: { 'packs.client': 'feature_unknown' } });
+    expect(hook.result.current.errors).toEqual({ features: { 'evidence.checks': 'feature_negative' } });
   });
 
   // SAFETY: mutation check: set the error beside the feature whatever its key -> this test failed (the refusal showed nothing on the preview)
@@ -236,6 +236,21 @@ describe('Features of a workspace plan (AIV-P5-040)', () => {
       expect(hook.result.current.failure).toBe('master_changed');
       expect(hook.result.current.errors).toEqual({});
       expect(hook.result.current.saving).toBe(false);
+    },
+  );
+
+  // SAFETY: mutation check: removed the TYPE_CHANGED test from onSave -> this test failed (the refusal showed beside the feature)
+  it.each(['feature_choice', 'feature_choice_addon', 'feature_not_a_number'] as const)(
+    'says the master changed when the server refuses %s for a feature this form lists: its type changed under the form',
+    async (error) => {
+      createPlan.mockResolvedValue({ ok: false, error, featureKey: 'packs.client' });
+      const hook = fillWorkspace();
+      act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
+      act(() => hook.result.current.onPreview());
+      await act(async () => hook.result.current.onSave());
+      expect(hook.result.current.step).toBe('preview');
+      expect(hook.result.current.failure).toBe('master_changed');
+      expect(hook.result.current.errors).toEqual({});
     },
   );
 
