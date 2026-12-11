@@ -1,5 +1,5 @@
 {
-  "id": "45ac686e-cb33-4bad-8f9d-ded4b760fd2b",
+  "id": "30051e46-0854-4ec4-8047-14579834e121",
   "prevId": "c9eee2c6-db42-4dc4-a37a-e3ea6c9ca0a6",
   "version": "7",
   "dialect": "postgresql",
@@ -272,105 +272,6 @@
       },
       "isRLSEnabled": false
     },
-    "billing.plan_feature": {
-      "name": "plan_feature",
-      "schema": "billing",
-      "columns": {
-        "plan_id": {
-          "name": "plan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "feature_key": {
-          "name": "feature_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number_value": {
-          "name": "number_value",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "addon_price_amount_minor": {
-          "name": "addon_price_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "addon_currency": {
-          "name": "addon_currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "plan_feature_plan_id_plan_id_fk": {
-          "name": "plan_feature_plan_id_plan_id_fk",
-          "tableFrom": "plan_feature",
-          "tableTo": "plan",
-          "schemaTo": "billing",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "plan_feature_feature_key_feature_key_fk": {
-          "name": "plan_feature_feature_key_feature_key_fk",
-          "tableFrom": "plan_feature",
-          "tableTo": "feature",
-          "schemaTo": "billing",
-          "columnsFrom": [
-            "feature_key"
-          ],
-          "columnsTo": [
-            "key"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "plan_feature_plan_id_feature_key_pk": {
-          "name": "plan_feature_plan_id_feature_key_pk",
-          "columns": [
-            "plan_id",
-            "feature_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "plan_feature_kind_check": {
-          "name": "plan_feature_kind_check",
-          "value": "\"billing\".\"plan_feature\".\"kind\" in ('number', 'off', 'on', 'addon')"
-        },
-        "plan_feature_value_check": {
-          "name": "plan_feature_value_check",
-          "value": "(\"billing\".\"plan_feature\".\"kind\" = 'number') = (\"billing\".\"plan_feature\".\"number_value\" is not null) and coalesce(\"billing\".\"plan_feature\".\"number_value\", 0) >= 0"
-        },
-        "plan_feature_addon_check": {
-          "name": "plan_feature_addon_check",
-          "value": "(\"billing\".\"plan_feature\".\"kind\" = 'addon') = (\"billing\".\"plan_feature\".\"addon_price_amount_minor\" is not null) and (\"billing\".\"plan_feature\".\"kind\" = 'addon') = (\"billing\".\"plan_feature\".\"addon_currency\" is not null) and coalesce(\"billing\".\"plan_feature\".\"addon_price_amount_minor\", 0) >= 0 and coalesce(\"billing\".\"plan_feature\".\"addon_currency\", 'AED') = 'AED'"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "billing.subscription": {
       "name": "subscription",
       "schema": "billing",
@@ -451,6 +352,167 @@
         }
       },
       "isRLSEnabled": true
+    },
+    "billing.vat_rule": {
+      "name": "vat_rule",
+      "schema": "billing",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_key": {
+          "name": "country_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "treatment": {
+          "name": "treatment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_bp": {
+          "name": "rate_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_from": {
+          "name": "effective_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "vat_rule_version_vat_version_version_fk": {
+          "name": "vat_rule_version_vat_version_version_fk",
+          "tableFrom": "vat_rule",
+          "tableTo": "vat_version",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "version"
+          ],
+          "columnsTo": [
+            "version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "vat_rule_version_country_key_pk": {
+          "name": "vat_rule_version_country_key_pk",
+          "columns": [
+            "version",
+            "country_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vat_rule_key_check": {
+          "name": "vat_rule_key_check",
+          "value": "\"billing\".\"vat_rule\".\"country_key\" ~ '^[a-z]{2}$'"
+        },
+        "vat_rule_label_check": {
+          "name": "vat_rule_label_check",
+          "value": "btrim(\"billing\".\"vat_rule\".\"label\") <> ''"
+        },
+        "vat_rule_currency_check": {
+          "name": "vat_rule_currency_check",
+          "value": "\"billing\".\"vat_rule\".\"currency\" ~ '^[A-Z]{3}$'"
+        },
+        "vat_rule_treatment_check": {
+          "name": "vat_rule_treatment_check",
+          "value": "\"billing\".\"vat_rule\".\"treatment\" in ('standard', 'reverse_charge')"
+        },
+        "vat_rule_rate_check": {
+          "name": "vat_rule_rate_check",
+          "value": "(\"billing\".\"vat_rule\".\"treatment\" = 'standard' and \"billing\".\"vat_rule\".\"rate_bp\" between 0 and 10000) or (\"billing\".\"vat_rule\".\"treatment\" = 'reverse_charge' and \"billing\".\"vat_rule\".\"rate_bp\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.vat_version": {
+      "name": "vat_version",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "vat_version_version_unique": {
+          "name": "vat_version_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "vat_version_reason_check": {
+          "name": "vat_version_reason_check",
+          "value": "btrim(\"billing\".\"vat_version\".\"reason\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
     }
   },
   "enums": {},

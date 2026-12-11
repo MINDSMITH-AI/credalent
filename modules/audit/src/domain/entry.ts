@@ -226,6 +226,10 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-027: an operator saved a plan as a draft, or put a draft on sale, by the plan's id.
   'plan.created',
   'plan.put_on_sale',
+  // AIV-P5-074: countries and VAT master data, by the published version's id.
+  'vat.country_added',
+  'vat.rate_added',
+  'vat.country_retired',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -272,6 +276,15 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'planStatus',
   // AIV-P5-040: every feature's value on a plan, as one string (`core.members=3, evidence.checks=200, interviews.live=addon 30000 AED`).
   'planFeatures',
+  // AIV-P5-074: a country's VAT rule (treatment, basis points, currency, start date) and the version that published it.
+  'countryKey',
+  'countryLabel',
+  'vatTreatment',
+  'vatRateBp',
+  'vatCurrency',
+  'effectiveFrom',
+  'vatRetired',
+  'vatVersion',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */
@@ -402,6 +415,8 @@ const DAY_VALUES: Partial<Record<Action, readonly string[]>> = {
   'job.application_dates_changed': ['applicationsOpenOn', 'applicationsCloseOn'],
 };
 const day = z.iso.date().nullable();
+/** A platform entry's calendar-day values (AIV-P5-074: the day a VAT rule starts), checked by `day`, not the phone-like test. */
+const PLATFORM_DAY_KEYS: readonly string[] = ['effectiveFrom'];
 
 /** Throws unless `entry` may be written: a known action, a note where required, no contact details in values. */
 export function assertValidEntry(entry: NewEntry): void {
@@ -432,7 +447,9 @@ export function assertValidPlatformEntry(entry: NewPlatformEntry): void {
     if (
       values &&
       (Object.keys(values).some((key) => !PLATFORM_VALUE_KEYS.includes(key)) ||
-        Object.values(values).some(looksPersonal))
+        Object.entries(values).some(([key, value]) =>
+          PLATFORM_DAY_KEYS.includes(key) ? !day.safeParse(value).success : looksPersonal(value),
+        ))
     )
       throw new AuditError('personal_data');
 }

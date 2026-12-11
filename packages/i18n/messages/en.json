@@ -1981,6 +1981,11 @@
         "plan": {
           "created": "Plan saved as a draft",
           "put_on_sale": "Plan put on sale"
+        },
+        "vat": {
+          "country_added": "Country added to VAT master data",
+          "rate_added": "VAT rate added",
+          "country_retired": "Country retired from VAT master data"
         }
       }
     },

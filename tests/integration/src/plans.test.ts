@@ -224,7 +224,7 @@ describe('Plans (AIV-P5-027)', () => {
     expect(stray[0]?.n).toBe(0);
   });
 
-  // SAFETY: mutation check: removed the plan_feature_feature_key_feature_key_fk constraint in 0005_plan_feature.sql -> this test failed (the row was stored)
+  // SAFETY: mutation check: removed the plan_feature_feature_key_feature_key_fk constraint in 0007_plan_feature.sql -> this test failed (the row was stored)
   it('the database refuses a feature that is not in the master, and a value of the wrong shape', async () => {
     const id = await idOf('Team');
     await expect(put(id, 'unknown.key', 'on', null, null, null)).rejects.toThrow(
@@ -243,14 +243,14 @@ describe('Plans (AIV-P5-027)', () => {
     );
   });
 
-  // SAFETY: mutation check: removed plan_feature_key_check from 0006_plan_feature_guards.sql -> this test failed (the rows for Members and Live jobs were stored)
+  // SAFETY: mutation check: removed plan_feature_key_check from 0008_plan_feature_guards.sql -> this test failed (the rows for Members and Live jobs were stored)
   it("the database refuses a row for Members or Live jobs: the plan row's own fields are their one stored value", async () => {
     const id = await idOf('Team');
     await expect(put(id, 'core.members', 'number', 3, null, null)).rejects.toThrow(/plan_feature_key_check/);
     await expect(put(id, 'core.jobs', 'on', null, null, null)).rejects.toThrow(/plan_feature_key_check/);
   });
 
-  // SAFETY: mutation check: dropped the plan_feature_draft_only trigger in 0006_plan_feature_guards.sql -> this test failed (the row was stored for a plan on sale)
+  // SAFETY: mutation check: dropped the plan_feature_draft_only trigger in 0008_plan_feature_guards.sql -> this test failed (the row was stored for a plan on sale)
   it('the database refuses a feature value for a plan that is on sale, even by hand', async () => {
     const id = await create({ ...graduates, name: 'Trigger probe' });
     await put(id, 'evidence.checks', 'number', 5, null, null); // a draft accepts one: the trigger only guards a plan on sale

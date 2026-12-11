@@ -50,6 +50,10 @@ const GLOBAL_TABLES: Record<string, string> = {
     'What Credalent operators did, outside any workspace (ADR-012); aivera_app may only insert, never read it.',
   'billing.feature':
     'The feature master (AIV-P5-039): what Credalent can do, keys, labels and the routes each guards; platform data an operator edits, no tenant data, no personal data.',
+  'billing.vat_version':
+    'Countries and VAT master data (AIV-P5-074), versions: platform data an operator edits, append-only; no tenant data, no personal data, actors are opaque operator ids or system:seed.',
+  'billing.vat_rule':
+    'Countries and VAT master data (AIV-P5-074), one rule per version: country keys, rates and currencies; no tenant data, no personal data.',
   'billing.plan':
     'Plans (AIV-P5-027): what workspaces and candidates can buy, prices and limits; platform data an operator drafts and puts on sale, no tenant data, no personal data.',
   'billing.plan_feature':

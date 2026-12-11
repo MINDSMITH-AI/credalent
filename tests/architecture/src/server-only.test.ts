@@ -23,7 +23,8 @@ describe('server-only (AIV-P1-401)', () => {
     });
     const needs = (file: string, text: string) =>
       file.startsWith(join(src, 'server')) ||
-      (!/^\s*(\/\/.*\n|\/\*[\s\S]*?\*\/\s*)*['"]use (server|client)['"]/.test(text) && /server\//.test(text));
+      (!/^(?:\s*(?:\/\/[^\n]*\n|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/))*\s*['"]use (server|client)['"]/.test(text) &&
+        /server\//.test(text));
     const missing = [...serverFiles, ...services]
       .filter(
         (file) =>

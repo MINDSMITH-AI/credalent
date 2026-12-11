@@ -40,7 +40,7 @@ describe('every server entry point declares its policy or is explicitly public (
     // SAFETY: mutation check: checked destructured names like identifiers again -> this case failed
     [`${web}/app/api/auth/route.ts`, '{ GET, POST }'],
     // SAFETY: mutation check: dropped `name === '*'` from the re-export branch -> this case failed
-    [`${web}/app/api/star/route.ts`, '\\*'],
+    [`${web}/app/api/star/route.ts`, '*'],
     [`${web}/app/api/legacy/route.js`, 'GET'],
     [`${web}/app/api/mixed/route.ts`, 'GET'],
     // SAFETY: mutation check: removed the raw-receive check -> these cases failed
@@ -57,7 +57,9 @@ describe('every server entry point declares its policy or is explicitly public (
     [`${web}/app/api/mcp/route.ts`, 'GET'],
   ])('an undeclared entry point fails and names %s and %s', (file, name) => {
     expect(reported).toContainEqual(
-      expect.stringMatching(new RegExp(`^${file.replace(/[.[\]()]/g, '\\$&')} ${name.replace(/[{}]/g, '\\$&')}: `)),
+      expect.stringMatching(
+        new RegExp(`^${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: `),
+      ),
     );
   });
 

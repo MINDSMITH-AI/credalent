@@ -100,7 +100,7 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
 
   await page.reload();
   await expect(row(page, email).getByRole('cell')).toHaveText([
-    new RegExp(`Head of Engineering.*${email.replace(/\./g, '\\.')}`),
+    new RegExp(`Head of Engineering.*${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
     'Hiring owner',
     'Applied AI Engineer',
     '',

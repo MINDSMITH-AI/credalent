@@ -187,6 +187,12 @@ describe('the copy lint (AIV-P1-352)', () => {
     expect(run('Approve the rubric.').errors).toEqual(['a.b: "rubric" is banned, say "scoring guide"']);
   });
 
+  // SAFETY: mutation check: an unterminated tag made to swallow the rest of the text -> this test failed
+  it('still checks the text after an unterminated tag or a lone "<"', () => {
+    expect(run('Open <b the rubric').errors).toEqual(['a.b: "rubric" is banned, say "scoring guide"']);
+    expect(run('1 < 2 and 3 > 2 "x"').errors).toEqual([expect.stringContaining('a.b: straight quote')]);
+  });
+
   it.each(["don't", 'a "word"'])('fails on straight quotes: %s', (value) => {
     expect(run(value).errors).toEqual([expect.stringContaining('a.b: straight quote')]);
   });

@@ -845,7 +845,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       ] as const)
         expect(stdout).toMatch(
           new RegExp(
-            `FAIL jobs\\.draftCompetencies ${id}: .*\\n(?: {4}.*\\n)*? {4}${failure.replace(/[[\]]/g, '\\$&')}\\n`,
+            `FAIL jobs\\.draftCompetencies ${id}: .*\\n(?: {4}.*\\n)*? {4}${failure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n`,
           ),
         );
       expect(status).toBe(1);
