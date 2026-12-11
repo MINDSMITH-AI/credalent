@@ -148,6 +148,7 @@ export function CandidateProfile({
   target,
   onTargetClosed,
   banner,
+  removal,
   children,
   history,
   notes,
@@ -177,6 +178,8 @@ export function CandidateProfile({
   /** The competency holding `target` was closed by hand (AIV-P1-257): the page drops the fragment. */
   onTargetClosed?: (() => void) | undefined;
   /** The primary action's preview and its success message, from the feature that owns the action. */
+  /** "Remove from job" or "Restore to job" (AIV-P1-465): a secondary action in the summary's own row, after its buttons. */
+  removal?: ReactNode;
   banner?: ReactNode;
   /** "Interview questions"; absent when the candidate has no result on the approved rubric. */
   children?: ReactNode;
@@ -304,6 +307,7 @@ export function CandidateProfile({
                 shortlist={actions.shortlist}
                 requestEvidence={actions.requestEvidence}
                 focusRequestEvidence={actions.focusRequestEvidence}
+                removal={removal}
                 // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325).
                 nothingBacked={glance.row?.noEvidence === true || score?.backedScore === 0}
               />

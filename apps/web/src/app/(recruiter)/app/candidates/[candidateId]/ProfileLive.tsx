@@ -176,6 +176,24 @@ export function ProfileLive({
           : null,
         focusRequestEvidence: openRequest,
       }}
+      removal={
+        next.canRemove &&
+        row &&
+        removalTarget && (
+          <ProfileRemoval
+            row={row}
+            name={profile.name ?? t('unnamed')}
+            view={removal}
+            onRemove={() => {
+              // One preview at a time: one Confirm in the view.
+              choose.onCancel();
+              pack.onCancel();
+              removal.onOpen([removalTarget]);
+            }}
+            onRestore={() => void removal.onRestore(removalTarget)}
+          />
+        )
+      }
       banner={
         <>
           <SuccessBanner>{choose.done !== null && t('choose.done', { count: choose.done })}</SuccessBanner>
@@ -196,23 +214,7 @@ export function ProfileLive({
           {requestStatus?.confirmedLogin && <ConfirmedLogin login={requestStatus.confirmedLogin} />}
           <EvidenceRequestPreview view={request} />
           <ArchiveDialog view={archive} />
-          {next.canRemove && row && removalTarget && (
-            <>
-              <RemoveFromJob view={removal} />
-              <ProfileRemoval
-                row={row}
-                name={profile.name ?? t('unnamed')}
-                view={removal}
-                onRemove={() => {
-                  // One preview at a time: one Confirm in the view.
-                  choose.onCancel();
-                  pack.onCancel();
-                  removal.onOpen([removalTarget]);
-                }}
-                onRestore={() => void removal.onRestore(removalTarget)}
-              />
-            </>
-          )}
+          {next.canRemove && row && <RemoveFromJob view={removal} />}
         </>
       }
     >

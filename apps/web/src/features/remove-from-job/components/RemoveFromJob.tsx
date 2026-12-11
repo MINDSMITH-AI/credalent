@@ -145,7 +145,7 @@ export function ProfileRemoval({
   const t = useTranslations('removeFromJob');
   if (row.removal)
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-card border border-border p-3">
+      <span className="flex flex-wrap items-center gap-3">
         <RemovedLine removal={row.removal} />
         <Button
           size="compact"
@@ -156,18 +156,16 @@ export function ProfileRemoval({
         >
           {view.pending ? t('restoring') : t('restore')}
         </Button>
-      </div>
+      </span>
     );
   if (removable(row))
     return (
-      <div>
-        {/* SAFETY: only opens the preview; nothing changes until a person confirms with a reason (AGENTS.md 1.5). */}
-        <Button size="compact" variant="secondary" aria-label={t('actionFor', { name })} onClick={onRemove}>
-          {t('action')}
-        </Button>
-      </div>
+      // SAFETY: only opens the preview; nothing changes until a person confirms with a reason (AGENTS.md 1.5).
+      <Button variant="secondary" aria-label={t('actionFor', { name })} onClick={onRemove}>
+        {t('action')}
+      </Button>
     );
   return row.stage === 'interview' || row.stage === 'round2_shortlist' ? (
-    <p className="text-meta text-text-2">{t('refused')}</p>
+    <span className="text-meta text-text-2">{t('refused')}</span>
   ) : null;
 }
