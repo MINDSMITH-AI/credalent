@@ -1,4 +1,5 @@
 import 'server-only';
+import { onJobRanking } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { log } from '@credalent/observability';
@@ -134,7 +135,11 @@ export async function loadProfile(
         : null;
     if (ranking.status === 'awaiting_rubric')
       return { ...base, fit: { status: 'awaiting_rubric' }, ...none, cv: cv(false) };
-    const row = ranking.rows.find((r) => r.candidateId === candidateId);
+    // Ranks, totals and the status line are the job's without anyone removed (AIV-P1-465); a removed candidate's own
+    // profile shows their scores and no position.
+    const onJob = onJobRanking(ranking.rows, applicants);
+    const removed = applicant.stage === 'removed';
+    const row = (removed ? ranking.rows : onJob).find((r) => r.candidateId === candidateId);
     if (!row) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
     const latest = await getAssessment().getLatestAssessment(ctx, candidateId, job);
     // The ranking row is the latest result on the approved version; a result on another version names no claims and
@@ -163,11 +168,11 @@ export async function loadProfile(
           meetsNeed: row.meetsNeed,
           competencyCount: row.competencyCount,
           // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
-          ranked: ranking.rows.filter((r) => !r.notYetScored).length,
+          ranked: onJob.filter((r) => !r.notYetScored).length,
           // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
           openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
           // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
-          glance: glanceStatus(row, ranking.rows),
+          ...(removed ? { removed: true as const } : { glance: glanceStatus(row, onJob) }),
         };
     return {
       ...base,

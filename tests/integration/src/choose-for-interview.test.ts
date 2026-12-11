@@ -7,7 +7,8 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { IntakeContract, InterviewPorts } from '@credalent/intake';
-import { createIntake, findApplication } from '@credalent/intake/composition';
+import { createEvidence } from '@credalent/evidence/composition';
+import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
 import type { InterviewsContract } from '@credalent/interviews';
 import { createInterviews } from '@credalent/interviews/composition';
 import type { Competency, JobsContract } from '@credalent/jobs';
@@ -578,5 +579,218 @@ describe('From the assistant (AIV-P1-247, AIV-P1-236)', () => {
     expect(await interviewsOf('Anjali Iyer')).toEqual([]);
     expect(await auditsOf('Anjali Iyer')).toEqual([]);
     expect(await outboxRows()).toBe(outboxBefore);
+  });
+});
+
+// AIV-P1-465: Remove from job and Restore, with the real intake, workspaces and audit modules. The pack and evidence
+// request reads are ports here (apps/web/src/server/intake.ts wires the decisions and evidence contracts; their own
+// suites cover listPacks and closeRequest), so this shows the stored removal, the check, the rollback and the refusals.
+const removalOf = (name: string) =>
+  admin.execute<{ stage: string; from: string | null; by: string | null; reason: string | null; note: string | null }>(
+    sql`select stage, removed_from_stage as from, removed_by as by, removal_reason as reason, removal_note as note
+      from intake.application where id = ${idOf(name)}`,
+  );
+describe('Remove from job and Restore (AIV-P1-465)', () => {
+  const closed: string[] = [];
+  let failClose = false;
+  let remover: IntakeContract;
+  const remove = (userId: string, names: string[], reason: 'wrong_cv' | 'not_suitable' | 'other', note?: string) =>
+    as(userId, w1, (ctx) =>
+      remover.removeFromJob(ctx, { applicationIds: names.map(idOf), reason, ...(note !== undefined && { note }) }),
+    );
+  const restore = (userId: string, names: string[]) =>
+    as(userId, w1, (ctx) => remover.restoreToJob(ctx, { applicationIds: names.map(idOf) }));
+
+  beforeAll(async () => {
+    for (const name of ['Hala Saleh', 'Noura Al Ketbi', 'Imran Qureshi', 'Lukas Schmidt']) await applicant(name);
+    const imran = (
+      await admin.execute<{ person: string }>(
+        sql`select person_id as person from intake.application where id = ${idOf('Imran Qureshi')}`,
+      )
+    )[0]?.person;
+    remover = createIntake(
+      workspaces,
+      createCandidates(workspaces, () => NOW),
+      jobs,
+      displayNamesInWorkspace,
+      createAudit(app, () => NOW),
+      () => NOW,
+      undefined,
+      {
+        packedCandidates: async () => new Set(imran ? [imran] : []),
+        closeOpenRequest: async (_ctx, candidateId) => {
+          if (failClose) throw new Error('close failed');
+          closed.push(candidateId);
+          return true;
+        },
+      },
+    );
+  });
+
+  // SAFETY: mutation check: queued ApplicationReceived.v1 from removeFromJob -> this test failed (outbox rows 1 more)
+  it('removes with its reason and the stage left, closes the request, audits last, and contacts nobody; Restore returns it', async () => {
+    const outboxBefore = await outboxRows();
+    expect(await remove(ZAID, ['Hala Saleh'], 'not_suitable')).toEqual({
+      removed: [idOf('Hala Saleh')],
+      requestsClosed: 1,
+      skipped: [],
+    });
+    expect(await removalOf('Hala Saleh')).toEqual([
+      { stage: 'removed', from: 'new', by: ZAID, reason: 'not_suitable', note: null },
+    ]);
+    expect(closed).toHaveLength(1);
+    expect(await auditsOf('Hala Saleh')).toMatchObject([
+      {
+        actor: ZAID,
+        note: 'not_suitable',
+        before: { stage: 'new' },
+        after: { stage: 'removed', jobId: seniorAi, removalReason: 'not_suitable' },
+      },
+    ]);
+    expect(await outboxRows()).toBe(outboxBefore);
+
+    expect(await restore(ZAID, ['Hala Saleh'])).toEqual({ restored: [idOf('Hala Saleh')], skipped: [] });
+    expect(await removalOf('Hala Saleh')).toEqual([{ stage: 'new', from: null, by: null, reason: null, note: null }]);
+    expect((await auditsOf('Hala Saleh'))[1]).toMatchObject({
+      note: 'restored',
+      before: { stage: 'removed' },
+      after: { stage: 'new' },
+    });
+    expect(closed).toHaveLength(1);
+  });
+
+  it('"Other" stores its text; anyone in a decision pack or chosen for interview stays on the job', async () => {
+    await choose(ZAID, w1, seniorAi, ['Lukas Schmidt']);
+    expect(
+      await remove(
+        ZAID,
+        ['Noura Al Ketbi', 'Imran Qureshi', 'Lukas Schmidt'],
+        'other',
+        'Uploaded to the wrong job by me',
+      ),
+    ).toEqual({
+      removed: [idOf('Noura Al Ketbi')],
+      requestsClosed: 1,
+      skipped: [
+        { applicationId: idOf('Imran Qureshi'), reason: 'pack' },
+        { applicationId: idOf('Lukas Schmidt'), reason: 'chosen' },
+      ],
+    });
+    expect(await removalOf('Noura Al Ketbi')).toMatchObject([
+      { stage: 'removed', reason: 'other', note: 'Uploaded to the wrong job by me' },
+    ]);
+    expect(await stageOf('Imran Qureshi')).toBe('new');
+    expect(await stageOf('Lukas Schmidt')).toBe('interview');
+  });
+
+  // SAFETY: mutation check: left application_removal_check out of migration 0015 -> this test failed (the update succeeded)
+  it('the database refuses a removed application that does not say where it came from and why', async () => {
+    await expect(
+      withWorkspace(app, w1, (tx) =>
+        tx.execute(sql`update intake.application set stage = 'removed' where id = ${idOf('Imran Qureshi')}`),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'application_removal_check' });
+  });
+
+  it('a failure closing the request rolls the whole removal back: no stage, no entry', async () => {
+    failClose = true;
+    await expect(remove(ZAID, ['Hala Saleh'], 'wrong_cv')).rejects.toThrow('close failed');
+    failClose = false;
+    expect(await stageOf('Hala Saleh')).toBe('new');
+    expect(await auditsOf('Hala Saleh')).toHaveLength(2);
+  });
+
+  it('Scenario Outline: only admins and recruiters on the job remove or restore; another workspace is not found', async () => {
+    for (const userId of [FAISAL, LINA]) {
+      await expect(remove(userId, ['Hala Saleh'], 'wrong_cv')).rejects.toThrow(ForbiddenError);
+      await expect(restore(userId, ['Noura Al Ketbi'])).rejects.toThrow(ForbiddenError);
+    }
+    await expect(remove(ZAID, ['Huda in W2'], 'wrong_cv')).rejects.toMatchObject({ code: 'application_not_found' });
+    expect(await stageOf('Hala Saleh')).toBe('new');
+    expect(await stageOf('Noura Al Ketbi')).toBe('removed');
+    expect(await stageOf('Huda in W2')).not.toBe('removed');
+  });
+
+  // As apps/web/src/server/intake.ts wires it: the real evidence module's open request, closed in the removal's
+  // transaction and audited there, before the stage entry.
+  it("with the real evidence module, Layla Haddad's open request closes with her removal, audited, in one transaction", async () => {
+    const evidence = createEvidence(
+      workspaces,
+      createAudit(app, () => NOW),
+      () => NOW,
+      createCandidateJobResolver(jobs),
+    );
+    const real = createIntake(
+      workspaces,
+      createCandidates(workspaces, () => NOW),
+      jobs,
+      displayNamesInWorkspace,
+      createAudit(app, () => NOW),
+      () => NOW,
+      undefined,
+      {
+        packedCandidates: async () => new Set(),
+        closeOpenRequest: async (ctx, candidateId, jobId) => {
+          const request = await evidence.getOpenRequest(ctx, candidateId, jobId);
+          if (request) await evidence.closeRequest(ctx, request.id);
+          return request !== null;
+        },
+      },
+    );
+    await applicant('Layla Haddad');
+    const person =
+      (
+        await admin.execute<{ person: string }>(
+          sql`select person_id as person from intake.application where id = ${idOf('Layla Haddad')}`,
+        )
+      )[0]?.person ?? '';
+    const requestId = await as(ZAID, w1, async (ctx) => {
+      await evidence.recordEvidence(ctx, {
+        candidateId: person,
+        source: {
+          kind: 'cv',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          {
+            excerpt: 'raised answer accuracy from 71% to 88%',
+            excerptSpan: null,
+            provenance: 'claim',
+            strength: 'supporting',
+            limit: 'A claim until a second source supports it.',
+            competencies: [{ jobId: seniorAi, competencyId: retrieval, level: 4 }],
+          },
+        ],
+        synthetic: true,
+      });
+      return (await evidence.createDraftRequest(ctx, { candidateId: person, jobId: seniorAi })).id;
+    });
+    expect(
+      await as(ZAID, w1, (ctx) =>
+        real.removeFromJob(ctx, { applicationIds: [idOf('Layla Haddad')], reason: 'wrong_cv' }),
+      ),
+    ).toMatchObject({ removed: [idOf('Layla Haddad')], requestsClosed: 1 });
+    const [request] = await admin.execute<{ status: string }>(
+      sql`select status from evidence.request where id = ${requestId}`,
+    );
+    expect(request?.status).toBe('closed');
+    const actions = await admin.execute<{ action: string }>(sql`select action from audit.entry
+      where workspace_id = ${w1} and (subject_id = ${requestId} or subject_id = ${idOf('Layla Haddad')}) order by seq`);
+    // The stage entry is the last.
+    expect(actions.map((a) => a.action).slice(-2)).toEqual(['evidence_request.closed', 'application.stage_changed']);
+  });
+
+  // The raw update carries no workspace filter: only row-level security stops it.
+  // SAFETY: mutation check: disabled row level security on intake.application -> this test failed (1 row updated)
+  it("RLS alone blocks writing another workspace's application, with no repository filter", async () => {
+    const updated = await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update intake.application set stage = 'assessing' where id = ${idOf('Huda in W2')} returning id`),
+    );
+    expect(updated).toHaveLength(0);
   });
 });

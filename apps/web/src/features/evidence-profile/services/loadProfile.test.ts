@@ -163,6 +163,31 @@ afterEach(() => {
   fake.storage = true;
 });
 
+describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
+  // SAFETY: mutation check: read `ranking.rows` instead of `onJob` for the rank and total -> this test failed (rank 2 of 2)
+  it('another candidate removed above her: Sara reads rank 1 of 1, with her status line', async () => {
+    assessed();
+    fake.list.mockResolvedValue([sara, { ...sara, applicationId: 'a2', personId: 'p0', stage: 'removed' }]);
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [
+        { ...row, candidateId: 'p0', rank: 1 },
+        { ...row, rank: 2 },
+      ],
+    });
+    const profile = await loadProfile(SARA, JOB);
+    expect(profile).toMatchObject({ fit: { status: 'scored', rank: 1, ranked: 1 } });
+    expect(profile && typeof profile === 'object' && 'fit' in profile && 'glance' in profile.fit).toBe(true);
+  });
+
+  it('her own profile once removed keeps her scores and holds no position', async () => {
+    assessed();
+    fake.list.mockResolvedValue([{ ...sara, stage: 'removed' }]);
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { status: 'scored', backedScore: 68, removed: true } });
+  });
+});
+
 describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
   const UNNAMED = { ...sara, displayName: 'Unnamed applicant' };
   const reading = {

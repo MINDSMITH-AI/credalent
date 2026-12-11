@@ -7,7 +7,7 @@ import type { Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { JobsContract } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { applicationUseCases, type InterviewPorts, type Ports } from './application/applications.ts';
+import { applicationUseCases, type InterviewPorts, type Ports, type RemovalPorts } from './application/applications.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
 import { uploadLinkUseCases } from './application/uploadLinks.ts';
@@ -45,6 +45,8 @@ export function createIntake(
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
   interviews?: InterviewPorts,
+  /** What removing from a job calls (AIV-P1-465); without them `removeFromJob` throws. */
+  removal?: RemovalPorts,
 ): IntakeContract {
   const jobResource = async (ctx: WorkspaceContext, jobId: string) => {
     const job = await jobs.getJob(ctx, jobId);
@@ -73,7 +75,7 @@ export function createIntake(
           after: { jobId: batch.jobId, wordingVersion: batch.wordingVersion, cvs: batch.cvs, people },
         },
       ),
-    auditStageChanged: (ctx, { applicationId, jobId, from, to, interviewId, reason, connector }) =>
+    auditStageChanged: (ctx, { applicationId, jobId, from, to, interviewId, reason, connector, removalReason }) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
         {
@@ -86,10 +88,12 @@ export function createIntake(
             jobId,
             interviewId: interviewId ?? null,
             ...(connector && { via: 'connector', client: connector.client, tool: connector.tool }),
+            ...(removalReason && { removalReason }),
           },
         },
       ),
     ...(interviews && { interviews }),
+    ...(removal && { removal }),
     findOrCreatePerson: (ctx, input) => candidates.findOrCreatePerson(ctx, input),
     findPerson: (ctx, identifier) => candidates.findPerson(ctx, identifier),
     jobSummary: async (ctx, jobId) => {

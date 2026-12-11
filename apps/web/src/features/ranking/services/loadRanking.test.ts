@@ -20,7 +20,9 @@ const fake = vi.hoisted(() => ({
   packs: vi.fn(async (): Promise<unknown[]> => []),
   statuses: vi.fn(async (_ctx: unknown, _jobId: string, _ids: string[]): Promise<unknown[]> => []),
   fileNames: vi.fn(async (_ctx: unknown, _ids: string[]) => new Map<string, string>()),
+  user: vi.fn(async (id: string) => (id === 'u-ayesha' ? { displayName: 'Ayesha Perera' } : null)),
 }));
+vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
   workspaceTimeZone: async () => 'Asia/Dubai',
@@ -131,6 +133,7 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
 
   // SAFETY: mutation check: set `mayReassess` to true for every role -> this test failed (a hiring owner got "Re-assess")
   // SAFETY: mutation check: set `canExport` for every role -> this test failed (a hiring owner was offered "Export CSV")
+  // SAFETY: mutation check: set `canRemove` for every role -> this test failed (a hiring owner was offered "Remove from job")
   it.each(['hiring_owner', 'interviewer'])(
     'a %s sees each status, with no "Try again", no "Re-assess" and no file name',
     async (role) => {
@@ -140,6 +143,7 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
       if (!data || data === 'notFound') throw new Error('no ranking');
       expect(data.rows.every((row) => !row.cv?.retry && !row.reassess && !row.fileName)).toBe(true);
       expect(data.canExport).toBeUndefined();
+      expect(data.canRemove).toBeUndefined();
       expect(data.rows.find((r) => r.personId === 'p4')?.cv?.state).toBe('failed');
       expect(fake.fileNames).not.toHaveBeenCalled();
     },
@@ -203,10 +207,32 @@ describe('loadRanking', () => {
       rows: [{ id: 'a1', personId: 'p1', name: 'Sara Al Qahtani', stage: 'new', score: null }],
       bulkActions: ['compare', 'chooseForInterview', 'addToPack', 'requestEvidence', 'message'],
       canExport: true,
+      canRemove: true,
       packs: [],
       jobTitle: 'Senior AI Engineer',
     });
     expect(fake.rubric).not.toHaveBeenCalled();
+  });
+
+  it('a removed application carries who removed it, by display name, when and why (AIV-P1-465)', async () => {
+    const removedAt = new Date('2026-12-11T09:00:00.000Z');
+    fake.list.mockResolvedValue([
+      {
+        applicationId: 'a1',
+        personId: 'p1',
+        displayName: 'Arjun Menon',
+        stage: 'removed',
+        receivedAt: removedAt,
+        source: 'email',
+        cvReceived: false,
+        removal: { by: 'u-ayesha', at: removedAt, reason: 'wrong_cv', note: null },
+      },
+    ]);
+    fake.ranking.mockResolvedValue({ status: 'awaiting_rubric' });
+    const data = await loadRanking(JOB);
+    if (!data || data === 'notFound') throw new Error('no ranking');
+    expect(data.rows[0]?.removal).toEqual({ at: removedAt, by: 'Ayesha Perera', reason: 'wrong_cv', note: null });
+    expect(fake.user).toHaveBeenCalledWith('u-ayesha', ctx);
   });
 
   // SAFETY: mutation check: dropped ForbiddenError from the catch -> this test failed (rejected instead of 'notFound')

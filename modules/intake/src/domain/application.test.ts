@@ -14,6 +14,8 @@ describe('Scenario: There is no automatic rejection stage', () => {
       'withdrawn',
       'round2_shortlist',
       'not_advanced',
+      // A person's reasoned choice, guarded by assertMayMove like "Not advanced" (AIV-P1-465).
+      'removed',
     ]);
     expect(STAGES.filter((s) => /reject|declin|fail|disqualif/.test(s))).toEqual([]);
   });
@@ -42,11 +44,19 @@ describe('Scenario: The worker cannot reject (AIV-P1-032)', () => {
     );
   });
 
+  // SAFETY: mutation check: removed `&& to !== 'removed'` from the guard -> this test failed (no throw)
+  it('a system actor removing anyone from a job is refused too, and a person needs a reason (AIV-P1-465)', () => {
+    expect(() => assertMayMove('removed', { kind: 'system' })).toThrow('Only a person can make this decision');
+    expect(() => assertMayMove('removed', { kind: 'user', userId: HASSAN, reason: ' ' })).toThrow(
+      'Add a reason so the decision can be explained',
+    );
+  });
+
   it('a person with a reason may; every other stage stays open to a system job', () => {
     expect(() =>
       assertMayMove('not_advanced', { kind: 'user', userId: HASSAN, reason: 'Withdrew interest on call' }),
     ).not.toThrow();
-    for (const stage of STAGES.filter((s) => s !== 'not_advanced'))
+    for (const stage of STAGES.filter((s) => s !== 'not_advanced' && s !== 'removed'))
       expect(() => assertMayMove(stage, { kind: 'system' })).not.toThrow();
   });
 });

@@ -297,8 +297,20 @@ const app = (n: number, stage: Application['stage'] = 'assessing', jobId = JOB.j
   submittedToClientAt: null,
 });
 
-function setupChoose(stored: Application[], authorize: Ports['authorize'] = async () => undefined) {
+function setupChoose(
+  stored: Application[],
+  authorize: Ports['authorize'] = async () => undefined,
+  packed: string[] = [],
+  openRequests: string[] = [],
+) {
   const calls: string[] = [];
+  const removal = {
+    packedCandidates: vi.fn(async () => new Set(packed)),
+    closeOpenRequest: vi.fn(async (_ctx: WorkspaceContext, candidateId: string) => {
+      calls.push(`close:${candidateId}`);
+      return openRequests.includes(candidateId);
+    }),
+  };
   const moveStage = vi.fn<IntakeStore['moveStage']>(async (_w, applicationId) => {
     calls.push(`stage:${applicationId}`);
     return true;
@@ -323,6 +335,7 @@ function setupChoose(stored: Application[], authorize: Ports['authorize'] = asyn
     auditBatchConfirmed: vi.fn(),
     auditStageChanged,
     interviews: { createInterview },
+    removal,
     findOrCreatePerson: vi.fn(),
     findPerson: vi.fn(),
     jobSummary: vi.fn(),
@@ -333,7 +346,7 @@ function setupChoose(stored: Application[], authorize: Ports['authorize'] = asyn
     newId: () => 'id',
     now: () => at,
   });
-  return { useCases, calls, moveStage, createInterview, auditStageChanged, publishApplicationReceived };
+  return { useCases, calls, moveStage, createInterview, auditStageChanged, publishApplicationReceived, removal };
 }
 
 describe('chooseForInterview', () => {
@@ -534,6 +547,156 @@ describe('moveFromInbox', () => {
       useCases.moveFromInbox(recruiter, { applicationIds: [id(1), id(2)], to: 'assessing' }),
     ).rejects.toMatchObject({ code: 'job_not_found' });
     expect(calls).toEqual([]);
+  });
+});
+
+// AIV-P1-465: Remove from job, Undo and Restore, over faked ports; the stored columns, the check constraint, the
+// closed request and RLS are in tests/integration/src/choose-for-interview.test.ts.
+describe('removeFromJob', () => {
+  it('removes with the reason and the stage left, closes the open request, audits each last, and contacts nobody', async () => {
+    const { useCases, calls, moveStage, auditStageChanged, publishApplicationReceived, createInterview } = setupChoose(
+      [app(1, 'assessing'), app(2, 'new')],
+      undefined,
+      [],
+      ['p1'],
+    );
+    const result = await useCases.removeFromJob(recruiter, { applicationIds: [id(1), id(2)], reason: 'not_suitable' });
+    expect(result).toEqual({ removed: [id(1), id(2)], requestsClosed: 1, skipped: [] });
+    expect(calls).toEqual([
+      `stage:${id(1)}`,
+      'close:p1',
+      `stage:${id(2)}`,
+      'close:p2',
+      `audit:${id(1)}`,
+      `audit:${id(2)}`,
+    ]);
+    expect(moveStage).toHaveBeenCalledWith(
+      'w1',
+      id(1),
+      'assessing',
+      'removed',
+      { kind: 'user', userId: 'u1', reason: 'not_suitable' },
+      { reason: 'not_suitable', note: null, at },
+    );
+    expect(auditStageChanged).toHaveBeenCalledWith(recruiter, {
+      applicationId: id(1),
+      jobId: JOB.jobId,
+      from: 'assessing',
+      to: 'removed',
+      reason: 'not_suitable',
+      removalReason: 'not_suitable',
+    });
+    expect(publishApplicationReceived).not.toHaveBeenCalled();
+    expect(createInterview).not.toHaveBeenCalled();
+  });
+
+  it('"Other" needs its text, trimmed, and records it as the note', async () => {
+    const { useCases, calls, auditStageChanged } = setupChoose([app(1, 'new')]);
+    await expect(
+      useCases.removeFromJob(recruiter, { applicationIds: [id(1)], reason: 'other', note: '   ' }),
+    ).rejects.toMatchObject({ code: 'reason_required' });
+    expect(calls).toEqual([]);
+    await useCases.removeFromJob(recruiter, {
+      applicationIds: [id(1)],
+      reason: 'other',
+      note: ' Uploaded to the wrong job by me ',
+    });
+    expect(auditStageChanged).toHaveBeenCalledWith(
+      recruiter,
+      expect.objectContaining({ reason: 'Uploaded to the wrong job by me', removalReason: 'other' }),
+    );
+  });
+
+  // SAFETY: mutation check: removed `REMOVABLE.includes(application.stage) &&` -> this test failed (id(1)..id(3) removed)
+  // SAFETY: mutation check: removed the `packed.get(...)?.has(...)` skip -> this test failed (id(4) removed)
+  it('skips anyone chosen for interview, decided, in a decision pack, or moved meanwhile', async () => {
+    const { useCases, calls, moveStage } = setupChoose(
+      [
+        app(1, 'interview'),
+        app(2, 'round2_shortlist'),
+        app(3, 'not_advanced'),
+        app(4, 'assessing'),
+        app(5, 'in_pool'),
+        app(6, 'new'),
+      ],
+      undefined,
+      ['p4'],
+    );
+    moveStage.mockImplementation(async (_w, applicationId) => {
+      calls.push(`stage:${applicationId}`);
+      return applicationId !== id(6);
+    });
+    const result = await useCases.removeFromJob(recruiter, {
+      applicationIds: [id(1), id(2), id(3), id(4), id(5), id(6)],
+      reason: 'wrong_cv',
+    });
+    expect(result).toEqual({
+      removed: [],
+      requestsClosed: 0,
+      skipped: [
+        { applicationId: id(1), reason: 'chosen' },
+        { applicationId: id(2), reason: 'chosen' },
+        { applicationId: id(3), reason: 'chosen' },
+        { applicationId: id(4), reason: 'pack' },
+        { applicationId: id(5), reason: 'moved' },
+        { applicationId: id(6), reason: 'moved' },
+      ],
+    });
+    expect(calls).toEqual([`stage:${id(6)}`]);
+  });
+
+  // SAFETY: mutation check: removed the `authorize(ctx, 'application.triage', job)` loop in applicationsToTriage -> this test failed (resolved, id(1) removed)
+  it('refuses the whole removal and restore when the member may not triage the job (interviewers, hiring owners)', async () => {
+    const authorize = vi.fn<Ports['authorize']>(async () => {
+      throw new ForbiddenError();
+    });
+    const { useCases, calls } = setupChoose(
+      [app(1, 'new'), { ...app(2, 'removed'), removedFromStage: 'new' }],
+      authorize,
+    );
+    await expect(useCases.removeFromJob(recruiter, { applicationIds: [id(1)], reason: 'wrong_cv' })).rejects.toThrow(
+      ForbiddenError,
+    );
+    await expect(useCases.restoreToJob(recruiter, { applicationIds: [id(2)] })).rejects.toThrow(ForbiddenError);
+    expect(authorize).toHaveBeenCalledWith(recruiter, 'application.triage', JOB);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('restoreToJob', () => {
+  it('returns a removed application to the stage it left, audited "restored"; anything else is skipped', async () => {
+    const { useCases, calls, moveStage, auditStageChanged, removal } = setupChoose([
+      { ...app(1, 'removed'), removedFromStage: 'assessing' },
+      app(2, 'assessing'),
+    ]);
+    const result = await useCases.restoreToJob(recruiter, { applicationIds: [id(1), id(2)] });
+    expect(result).toEqual({ restored: [id(1)], skipped: [id(2)] });
+    expect(moveStage).toHaveBeenCalledWith('w1', id(1), 'removed', 'assessing', {
+      kind: 'user',
+      userId: 'u1',
+      reason: 'restored',
+    });
+    expect(auditStageChanged).toHaveBeenCalledWith(recruiter, {
+      applicationId: id(1),
+      jobId: JOB.jobId,
+      from: 'removed',
+      to: 'assessing',
+      reason: 'restored',
+    });
+    // A closed evidence request stays closed.
+    expect(removal.closeOpenRequest).not.toHaveBeenCalled();
+    expect(calls).toEqual([`stage:${id(1)}`, `audit:${id(1)}`]);
+  });
+
+  it('chooseForInterview skips a removed application until it is restored', async () => {
+    const { useCases, createInterview } = setupChoose([{ ...app(1, 'removed'), removedFromStage: 'assessing' }]);
+    const result = await useCases.chooseForInterview(recruiter, {
+      jobId: JOB.jobId,
+      applicationIds: [id(1)],
+      reason: 'Strong repo',
+    });
+    expect(result).toEqual({ chosen: [], skipped: [id(1)] });
+    expect(createInterview).not.toHaveBeenCalled();
   });
 });
 

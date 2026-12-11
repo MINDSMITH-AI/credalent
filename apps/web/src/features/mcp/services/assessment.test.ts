@@ -252,6 +252,19 @@ describe('get_ranking', () => {
     expect(text(result)).toContain('Thin evidence is a gap to close, not a reason to reject.');
   });
 
+  // SAFETY: mutation check: dropped `liveRows` in getRanking -> this test failed (Sara listed, 20 rows from #1)
+  it('leaves out anyone removed from the job (AIV-P1-465): the next one is #1, and Sara is never suggested', async () => {
+    const applicants = (await h.intake.listApplicationsForJob()) as { stage: string }[];
+    h.intake.listApplicationsForJob.mockResolvedValue(
+      applicants.map((a, i) => (i === 0 ? { ...a, stage: 'removed' } : a)),
+    );
+    const out = (await getRanking.call(caller, { jobId: SENIOR_AI })).structuredContent as z.output<
+      typeof getRankingOutput
+    >;
+    expect(out.candidates.map((c) => c.name)).not.toContain('Sara Al Qahtani');
+    expect(out.candidates[0]).toMatchObject({ candidateId: person(2), rank: 1 });
+  });
+
   // SAFETY: mutation check: sliced every page from 0 (ignored `cursor`) -> this test failed (candidates 21 to 25 never listed)
   // SAFETY: mutation check: never set `nextCursor` -> this test failed (only the first 20 listed)
   it('Scenario: Lower-ranked candidates stay reachable: paging returns everyone exactly once', async () => {

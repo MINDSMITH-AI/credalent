@@ -11,7 +11,8 @@ export type RecruiterStage =
   | 'in_pool'
   | 'withdrawn'
   | 'round2_shortlist'
-  | 'not_advanced';
+  | 'not_advanced'
+  | 'removed';
 export type InterviewState = {
   round: number;
   status: 'to_schedule' | 'scheduled' | 'in_progress' | 'scorecard_due' | 'completed' | 'cancelled';
@@ -43,6 +44,8 @@ const BEFORE_INTERVIEWS = {
   in_pool: 'evidence_reviewed',
   round2_shortlist: 'evidence_reviewed',
   not_advanced: 'not_taken_forward',
+  // A recruiter took the application off the job (AIV-P1-465): true for every reason, and never "Withdrawn".
+  removed: 'not_taken_forward',
   withdrawn: 'withdrawn',
 } as const satisfies Record<RecruiterStage, CandidateStage>;
 

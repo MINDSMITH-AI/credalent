@@ -214,6 +214,7 @@ export function GlanceActions({
   requestEvidence,
   focusRequestEvidence = false,
   nothingBacked = false,
+  removal,
 }: {
   invite: (() => void) | null;
   shortlist: (() => void) | null;
@@ -221,6 +222,8 @@ export function GlanceActions({
   focusRequestEvidence?: boolean | undefined;
   /** A backed score of 0 (AIV-P1-278): "Request evidence" is the one primary button and comes first. */
   nothingBacked?: boolean | undefined;
+  /** "Remove from job" or "Restore to job" (AIV-P1-465), last: never the view's primary action. */
+  removal?: ReactNode;
 }) {
   const t = useTranslations();
   const request = requestEvidence && (
@@ -243,6 +246,7 @@ export function GlanceActions({
       )}
       {shortlist && <Button onClick={shortlist}>{t('evidenceProfile.simple.shortlist')}</Button>}
       {!nothingBacked && request}
+      {removal}
     </>
   );
 }

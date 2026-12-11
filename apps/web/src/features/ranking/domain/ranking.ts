@@ -1,6 +1,6 @@
 import type { RankingRow, RankingSkill } from '@credalent/assessment';
 import type { Interview, InterviewStatus } from '@credalent/interviews';
-import type { ApplicationListItem, Stage } from '@credalent/intake';
+import type { ApplicationListItem, RemovalReason, Stage } from '@credalent/intake';
 import { IN_PROGRESS, type CvView, type RetryTarget } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { RowDuplicates } from './duplicates.ts';
 import { glanceStatus, type Glance } from './glance.ts';
@@ -57,6 +57,11 @@ export type CandidateRow = {
   duplicates?: RowDuplicates;
   /** Archived (AIV-P2-140): the row keeps its rank and score with the "Archived" badge; never left out of a ranking. */
   archived?: true;
+  /**
+   * Removed from the job (AIV-P1-465): who (their display name, null when gone), when and why. The row leaves the
+   * default list and counts until "Stage: Removed" shows it, with "Restore to job".
+   */
+  removal?: { at: Date; by: string | null; reason: RemovalReason; note: string | null };
   /** In an undecided decision pack of this job (AIV-P2-010): the next action reads "In shortlist pack". */
   inPack?: true;
   /** The application's current interview round (AIV-P2-007): the stage reads "Round 1 on 20 Nov", "Round 1 complete". */
@@ -172,6 +177,8 @@ export type RankingData = {
   bulkActions: BulkActionId[];
   /** Admins and recruiters, who may download the whole ranking as CSV (`ranking.export`, AIV-P1-209). */
   canExport?: true;
+  /** Admins and recruiters, who may remove an application from the job and restore it (AIV-P1-465). */
+  canRemove?: true;
   /** The job's undecided packs, for members who may add to one (AIV-P2-010). */
   packs?: PackChoice[];
   /** The job's title, which an evidence request's message (AIV-P1-038) and a new pack's default name (AIV-P1-290) use. */
@@ -193,7 +200,9 @@ export function toCandidateRows(
   competencyName: (competencyId: string) => string | undefined,
   duplicates: ReadonlyMap<string, RowDuplicates> = new Map(),
 ): CandidateRow[] {
-  const scores = new Map(ranking.map((r) => [r.candidateId, r]));
+  const live = onJobRanking(ranking, applicants);
+  // A removed row keeps its scores for "Stage: Removed", not a position: no screen, export or tool shows it ranked.
+  const scores = new Map([...ranking, ...live].map((r) => [r.candidateId, r]));
   // An id the rubric does not name is left out, never shown raw.
   const names = (ids: string[]) => ids.flatMap((id) => competencyName(id) ?? []);
   const row = (a: ApplicationListItem): CandidateRow => {
@@ -205,6 +214,8 @@ export function toCandidateRows(
       stage: a.stage,
       ...(dup && { duplicates: dup }),
       ...(a.archivedAt && { archived: true as const }),
+      // `by` is the member's id until the page names them (loadRanking).
+      ...(a.removal && { removal: a.removal }),
     };
     const r = scores.get(a.personId);
     if (!r) return { ...base, score: null };
@@ -225,7 +236,7 @@ export function toCandidateRows(
           return name ? [{ ...levels, name }] : [];
         }),
         ...(reason && { reason }),
-        glance: glanceStatus(r, ranking),
+        glance: glanceStatus(r, live),
       },
     };
   };
@@ -234,8 +245,23 @@ export function toCandidateRows(
   // toSorted is stable, so the unscored keep intake's newest-first order.
   const sorted = rows.toSorted((a, b) => rank(a) - rank(b));
   // Every row of a claims-only band shows the band's first and last positions in "#"; the order stays assessment's.
-  const bands = bandPositions(ranking);
-  return sorted.map((r) => (r.score ? { ...r, score: { ...r.score, ...tiedRank(r.score, bands) } } : r));
+  const bands = bandPositions(live);
+  return sorted.map((r) =>
+    r.score && r.stage !== 'removed' ? { ...r, score: { ...r.score, ...tiedRank(r.score, bands) } } : r,
+  );
+}
+
+/**
+ * The job's ranking without anyone removed from the job (AIV-P1-465), the others numbered again in the assessment's
+ * own order, which stays as it is: removal changes the view, never the ranking (AGENTS.md 1.5). Every rank, band, total
+ * and status line a screen, export or tool shows is read from these rows.
+ */
+export function onJobRanking<R extends { candidateId: string; rank: number }>(
+  ranking: readonly R[],
+  applicants: readonly { personId: string; stage: Stage }[],
+): R[] {
+  const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
+  return ranking.filter((r) => !removed.has(r.candidateId)).map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
 /**
@@ -258,6 +284,12 @@ export function tiedRank(
   if (!tie) return { rank };
   return tie.to > tie.from ? { rank: tie.from, tiedTo: tie.to } : { rank };
 }
+
+/** The rows on the job (AIV-P1-465): every view, count and chart reads these; "Stage: Removed" shows the rest. */
+export const liveRows = <T extends { stage: Stage }>(rows: readonly T[]) =>
+  rows.filter((row) => row.stage !== 'removed');
+export const removedRows = <T extends { stage: Stage }>(rows: readonly T[]) =>
+  rows.filter((row) => row.stage === 'removed');
 
 /** The first rows shown before "Show all N" (Candidates artboard), on the Evidence matrix. */
 export const FIRST_ROWS = 7;

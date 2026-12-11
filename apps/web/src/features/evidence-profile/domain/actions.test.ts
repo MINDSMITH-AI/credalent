@@ -16,6 +16,8 @@ describe('offers', () => {
     // The hiring owner's decision stands: neither chosen again nor added again.
     ['round2_shortlist', { score: {} }, { invite: false, shortlist: false }],
     ['not_advanced', { score: {} }, { invite: false, shortlist: false }],
+    // AIV-P1-465: restored to the job first; the server refuses both meanwhile.
+    ['removed', { score: {} }, { invite: false, shortlist: false }],
   ] as const)('stage %s %j -> %j', (stage, rest, expected) => {
     expect(offers({ stage, ...rest }, may)).toEqual(expected);
   });

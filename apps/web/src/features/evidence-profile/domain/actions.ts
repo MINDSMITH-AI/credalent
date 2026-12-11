@@ -24,7 +24,8 @@ export function offers(
   row: Pick<RankedRow, 'stage' | 'score' | 'inPack'> | undefined,
   may: { choose: boolean; pack: boolean },
 ) {
-  if (!row) return { invite: false, shortlist: false };
+  // A removed application (AIV-P1-465) is restored to the job first: the server refuses both meanwhile.
+  if (!row || row.stage === 'removed') return { invite: false, shortlist: false };
   // The hiring owner's decision stands: neither chosen again nor added again.
   const decided = chosenOrDecided(row.stage) && row.stage !== 'interview';
   return {

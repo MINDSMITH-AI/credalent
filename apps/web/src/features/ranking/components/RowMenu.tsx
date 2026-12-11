@@ -6,6 +6,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 
+// AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 /**
  * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): the shared IconButton, its tooltip naming what it holds,
  * opens "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess", in the row itself, so the
@@ -15,12 +16,16 @@ export function RowMenu({
   row,
   retry,
   onShow,
+  onRemove,
 }: {
   row: CandidateRow;
   retry?: CvRetryView | undefined;
   onShow: () => void;
+  /** "Remove from job" (AIV-P1-465): opens its preview; given only for a removable row to an admin or recruiter. */
+  onRemove?: (() => void) | undefined;
 }) {
   const t = useTranslations('ranking');
+  const tRemove = useTranslations('removeFromJob');
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -28,7 +33,7 @@ export function RowMenu({
   const target = row.reassess;
   const problem = target && retry?.problemFor(target);
   // Nothing to hold: no score to show competencies for, and no re-assess for this member.
-  const empty = !row.score && !(target && retry);
+  const empty = !row.score && !(target && retry) && !onRemove;
   const close = () => {
     setOpen(false);
     button.current?.focus();
@@ -52,7 +57,7 @@ export function RowMenu({
       <IconButton
         ref={button}
         variant="ghost"
-        label={t('rowMenu.tooltip', { reassess: String(Boolean(target && retry)) })}
+        label={t('rowMenu.tooltip', { reassess: String(Boolean(target && retry)), remove: String(Boolean(onRemove)) })}
         aria-label={t('rowMenu.label', { name })}
         aria-expanded={open}
         aria-controls={id}
@@ -94,6 +99,20 @@ export function RowMenu({
               }}
             >
               {t('reassess')}
+            </Button>
+          )}
+          {/* SAFETY: only opens the preview; nothing changes until a person confirms with a reason (AGENTS.md 1.5). */}
+          {onRemove && (
+            <Button
+              size="compact"
+              variant="ghost"
+              aria-label={tRemove('actionFor', { name })}
+              onClick={() => {
+                onRemove();
+                close();
+              }}
+            >
+              {tRemove('action')}
             </Button>
           )}
         </span>

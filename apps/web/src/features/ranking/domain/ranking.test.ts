@@ -10,6 +10,8 @@ import {
   filterRows,
   inProgress,
   labelName,
+  liveRows,
+  removedRows,
   rowName,
   missingOptions,
   roundLabelKey,
@@ -183,6 +185,29 @@ describe('toCandidateRows with claims-only bands (AIV-P1-244)', () => {
       ['Arjun Menon', 'onPaper'],
       ['Omar Al Suwaidi', 'onPaper'],
     ]);
+  });
+});
+
+// AIV-P1-465: a removed application leaves the positions and the bands; the assessment's order is kept.
+describe('toCandidateRows with an application removed from the job', () => {
+  const withRemoved = toCandidateRows(
+    [applicant(3, 'Huda Al Mansoori', 'removed'), applicant(1, 'Sara Al Qahtani'), applicant(2, 'Arjun Menon')],
+    [
+      ranked(3, 1, 20, 40, []),
+      { ...ranked(1, 2, 0, 47, []), band: band(40) },
+      { ...ranked(2, 3, 0, 41, []), band: band(40) },
+    ],
+    () => undefined,
+  );
+
+  // SAFETY: mutation check: built `live` from the whole ranking (no removed filter) -> this test failed (Sara read #2–3)
+  it('numbers the others again without her: Sara and Arjun read "Tied #1–2", never "#2 of 2"', () => {
+    const live = liveRows(withRemoved);
+    expect(live.map((r) => [r.name, r.score?.rank, r.score?.tiedTo ?? null])).toEqual([
+      ['Sara Al Qahtani', 1, 2],
+      ['Arjun Menon', 1, 2],
+    ]);
+    expect(removedRows(withRemoved).map((r) => r.name)).toEqual(['Huda Al Mansoori']);
   });
 });
 

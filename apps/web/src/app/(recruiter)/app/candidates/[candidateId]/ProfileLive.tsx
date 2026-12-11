@@ -29,7 +29,9 @@ import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { CandidateRow, PackChoice } from '@/features/ranking/domain/ranking.ts';
 import { useChooseController } from '@/features/ranking/hooks/useChooseController.ts';
 import { usePackController } from '@/features/ranking/hooks/usePackController.ts';
+import { ProfileRemoval, RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
 
+// AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 /** What the profile's header acts on, decided on the server from the job's ranking and the member's role. */
 export type ProfileNext = {
   /** The candidate's row of the ranking, which the ranking's own previews read; null when the ranking does not list them. */
@@ -38,6 +40,8 @@ export type ProfileNext = {
   rows: CandidateRow[];
   packs: PackChoice[];
   offers: ReturnType<typeof offers>;
+  /** Admins and recruiters, who may remove the application from the job and restore it (AIV-P1-465). */
+  canRemove: boolean;
   interview: ReturnType<typeof interviewAction>;
 } & ReturnType<typeof neighbours>;
 
@@ -112,7 +116,16 @@ export function ProfileLive({
   });
   // The action's revalidatePath brings the new page, badge and all (AIV-P2-140).
   const archive = useArchiveController(nothing);
+  const removal = useRemoveFromJobController();
   const { row, interview } = next;
+  // AIV-P1-465: this candidate's application on the job, as Remove and Restore act on it.
+  const removalTarget = row && {
+    applicationId: row.id,
+    candidateId,
+    jobId,
+    jobTitle: profile.jobTitle,
+    name: profile.name,
+  };
   return (
     <CandidateProfile
       view={{ status: 'ready', ...profile }}
@@ -137,8 +150,20 @@ export function ProfileLive({
       target={target}
       onTargetClosed={clearHashTarget}
       actions={{
-        invite: next.offers.invite && row ? () => choose.onPreview([row.id]) : null,
-        shortlist: next.offers.shortlist && row ? () => pack.onPreview([row.id]) : null,
+        invite:
+          next.offers.invite && row
+            ? () => {
+                removal.onCancel();
+                choose.onPreview([row.id]);
+              }
+            : null,
+        shortlist:
+          next.offers.shortlist && row
+            ? () => {
+                removal.onCancel();
+                pack.onPreview([row.id]);
+              }
+            : null,
         interview:
           interview &&
           (interview.kind === 'start'
@@ -151,6 +176,24 @@ export function ProfileLive({
           : null,
         focusRequestEvidence: openRequest,
       }}
+      removal={
+        next.canRemove &&
+        row &&
+        removalTarget && (
+          <ProfileRemoval
+            row={row}
+            name={profile.name ?? t('unnamed')}
+            view={removal}
+            onRemove={() => {
+              // One preview at a time: one Confirm in the view.
+              choose.onCancel();
+              pack.onCancel();
+              removal.onOpen([removalTarget]);
+            }}
+            onRestore={() => void removal.onRestore(removalTarget)}
+          />
+        )
+      }
       banner={
         <>
           <SuccessBanner>{choose.done !== null && t('choose.done', { count: choose.done })}</SuccessBanner>
@@ -171,6 +214,7 @@ export function ProfileLive({
           {requestStatus?.confirmedLogin && <ConfirmedLogin login={requestStatus.confirmedLogin} />}
           <EvidenceRequestPreview view={request} />
           <ArchiveDialog view={archive} />
+          {next.canRemove && row && <RemoveFromJob view={removal} />}
         </>
       }
     >

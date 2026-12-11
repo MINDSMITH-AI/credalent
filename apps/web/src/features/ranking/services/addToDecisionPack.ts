@@ -24,9 +24,12 @@ export async function addToDecisionPack(input: unknown): Promise<AddToPackResult
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      // SAFETY: members are this job's applicants only; any other application refuses the whole addition.
+      // SAFETY: members are this job's applicants only; any other application, or one removed from the job
+      // (AIV-P1-465), refuses the whole addition.
       const personOf = new Map(
-        (await getIntake().listApplicationsForJob(ctx, jobId)).map((a) => [a.applicationId, a.personId]),
+        (await getIntake().listApplicationsForJob(ctx, jobId))
+          .filter((a) => a.stage !== 'removed')
+          .map((a) => [a.applicationId, a.personId]),
       );
       const members = applicationIds.map((id) => personOf.get(id));
       if (members.some((m) => m === undefined)) return 'notOnJob' as const;

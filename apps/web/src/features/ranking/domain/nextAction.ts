@@ -22,13 +22,13 @@ export type NextAction =
 
 /**
  * The row's next step, or null when there is none for a person to take here: not assessed yet (the Inbox's first pass),
- * withdrawn, in the talent pool, or not advanced after their round.
+ * withdrawn, in the talent pool, removed from the job, or not advanced after their round.
  */
 export function nextAction(
   row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview' | 'noEvidence'>,
 ): NextAction | null {
   const { stage, interview } = row;
-  if (stage === 'not_advanced' || stage === 'withdrawn' || stage === 'in_pool') return null;
+  if (stage === 'not_advanced' || stage === 'withdrawn' || stage === 'in_pool' || stage === 'removed') return null;
   if (row.inPack) return { kind: 'openPack' };
   if (interview?.status === 'in_progress' || interview?.status === 'scorecard_due')
     return { kind: 'openScorecard', interviewId: interview.id };

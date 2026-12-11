@@ -4,7 +4,7 @@ import type { ApplicationListItem } from '@credalent/intake';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { CANDIDATE_URI } from '@/features/mcp-widgets/domain/candidate';
 import { RANKING_URI } from '@/features/mcp-widgets/domain/ranking';
-import { toCandidateRows } from '@/features/ranking/domain/ranking';
+import { liveRows, toCandidateRows } from '@/features/ranking/domain/ranking';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
@@ -73,7 +73,8 @@ export const getRanking = mcpTool(
       return getRankingResult(t, origin(), jobId, { rows: [], total: 0, start: 0, awaitingRubric: true });
     const names = await competencyNames(ctx, jobId, ranking.rubricVersionId);
     const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
-    const scored = toCandidateRows(applicants, ranking.rows, (id) => names.get(id)).flatMap((row) =>
+    // Someone removed from the job (AIV-P1-465) is not on its ranking, so the assistant never suggests them.
+    const scored = liveRows(toCandidateRows(applicants, ranking.rows, (id) => names.get(id))).flatMap((row) =>
       row.score ? [{ ...row, score: row.score }] : [],
     );
     const start = Number(cursor ?? 0);

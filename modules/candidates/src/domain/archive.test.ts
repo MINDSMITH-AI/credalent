@@ -15,7 +15,7 @@ const app = (facts: Partial<ProcessFacts> = {}): ProcessFacts => ({
 const live = { kind: 'process', jobTitle: 'Senior AI Engineer' };
 
 describe('archiveBlock', () => {
-  it.each(['new', 'first_pass_done', 'assessing', 'in_process', 'in_pool', 'withdrawn', 'not_advanced'])(
+  it.each(['new', 'first_pass_done', 'assessing', 'in_process', 'in_pool', 'withdrawn', 'not_advanced', 'removed'])(
     'lets a person at %s with nothing running be archived',
     (stage) => expect(archiveBlock([app({ stage })])).toBeNull(),
   );
@@ -30,8 +30,9 @@ describe('archiveBlock', () => {
     expect(archiveBlock([app({ undecidedPack: true })])).toEqual(live);
   });
 
-  it('lets a recorded "Do not advance" end the process even with an interview still planned', () => {
+  it('lets a recorded "Do not advance", or a removal from the job, end the process even with an interview still planned', () => {
     expect(archiveBlock([app({ stage: 'not_advanced', ongoingInterview: true })])).toBeNull();
+    expect(archiveBlock([app({ stage: 'removed', ongoingInterview: true })])).toBeNull();
   });
 
   // SAFETY: mutation check: let the ended stage override the undecided pack in archiveBlock -> this test failed
