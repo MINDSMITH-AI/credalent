@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signIn, signInOperator } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { PIA } from './workspaces.ts';
@@ -7,9 +7,29 @@ import { PIA } from './workspaces.ts';
 // /ops/billing/plans/new (artboards 2.4 and 2.6). Each run saves its own stamped synthetic plans, so a reused local
 // database works and light and dark run side by side; money, audit and the database's refusals are proven in
 // tests/integration/src/plans.test.ts. The pilot's 404 is in pilot-mode.pilot.spec.ts. Synthetic names only.
+// AIV-P5-040: the features of a workspace plan (the Features section of the form and the comparison table below the
+// plans), read from the seeded feature master of 13 features.
 
-const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
+// A plan's row of the plans table: the comparison table's header row names the plan too, but it has no cells.
+const row = (page: Page, name: string) =>
+  page
+    .getByRole('row')
+    .filter({ hasText: name })
+    .filter({ has: page.getByRole('cell') });
 const choose = (page: Page, name: string) => page.locator('label', { hasText: name }).click();
+// A segment of a segmented control: its radio is visually hidden, so the click goes to its label.
+const pick = (group: Locator, word: string) => group.locator('label', { hasText: word }).click();
+// What a plan's column says on the comparison table for one feature.
+const cellOf = async (page: Page, plan: string, feature: string) => {
+  const table = page.getByRole('table', { name: 'What each workspace plan includes' });
+  const column = (await table.getByRole('columnheader').allTextContents()).indexOf(plan);
+  expect(column).toBeGreaterThan(-1);
+  return table
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: feature, exact: true }) })
+    .getByRole('cell')
+    .nth(column);
+};
 
 for (const theme of themes) {
   test(`J0: the operator drafts a candidate plan after a preview, puts it on sale with a reason, by keyboard (${theme})`, async ({
@@ -85,13 +105,36 @@ for (const theme of themes) {
     await page.getByLabel('Members included').fill('100');
     await page.getByLabel('Live jobs', { exact: true }).fill('100');
     await page.getByLabel('Visibility').selectOption('private');
+    // Scenario: The Features section reads the master: a number for a quota, Off, On and Add-on for a switch, Off and On only for one that cannot be sold apart
+    await expect(page.getByText('Features, from the feature master')).toBeVisible();
+    await expect(page.getByLabel('Members', { exact: true })).toHaveCount(0);
+    const sso = page.getByRole('radiogroup', { name: 'Microsoft single sign-on' });
+    await expect(sso.getByRole('radio')).toHaveCount(2);
+    const live = page.getByRole('radiogroup', { name: 'Live interview assistant' });
+    await expect(live.getByRole('radio')).toHaveCount(3);
+    await page.getByLabel('Evidence checks').fill('5000');
+    // Scenario: Save the plan's features: by keyboard, an arrow key moves a segmented control from Off to On
+    await sso.getByRole('radio', { name: 'Off' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(sso.getByRole('radio', { name: 'On' })).toBeChecked();
+    await pick(live, 'Add-on');
+    await page.getByLabel('Add-on price in AED a month').fill('300');
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Preview pricing card' }).click();
+    await expect(page.getByText('100 members · 100 live jobs · 2 features')).toBeVisible();
     await page.getByRole('button', { name: 'Save as draft' }).click();
     await expect(page.getByRole('status')).toContainText('Saved as a draft.');
     await page.goto('/ops/billing/plans');
     await expect(row(page, name)).toContainText('Private');
     await expect(row(page, name)).toContainText('100 members · 100 live jobs');
+    // Scenario: The pricing matrix reads stored values
+    await expect(page.getByRole('heading', { level: 2, name: 'What each workspace plan includes' })).toBeVisible();
+    await expect(await cellOf(page, name, 'Members')).toHaveText('100');
+    await expect(await cellOf(page, name, 'Evidence checks')).toHaveText('5,000');
+    await expect(await cellOf(page, name, 'Microsoft single sign-on')).toHaveText('Included');
+    await expect(await cellOf(page, name, 'Custom domain')).toHaveText('Not included');
+    await expect(await cellOf(page, name, 'Live interview assistant')).toHaveText('Add-on');
+    await expectAccessible(page);
   });
 }
 
@@ -107,6 +150,33 @@ test('Scenario Outline: A plan with a wrong field is refused beside it, with not
   await expect(page.getByText('Enter an amount in AED, such as 750 or 29.50.')).toBeVisible();
   await expect(page.getByLabel('Price in AED')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0);
+  await expectAccessible(page);
+});
+
+test('Scenario Outline: A feature value of the wrong kind is refused beside that feature, with nothing saved', async ({
+  page,
+}) => {
+  await signInOperator(page, PIA);
+  await page.goto('/ops/billing/plans/new');
+  await page.getByLabel('Plan name').fill('Synthetic feature refusal');
+  await page.getByLabel('One-line description').fill('Never saved.');
+  await page.getByLabel('Price in AED').fill('100');
+  await page.getByLabel('Members included').fill('3');
+  await page.getByLabel('Live jobs', { exact: true }).fill('5');
+  for (const [value, message] of [
+    ['-1', 'Enter 0 or more.'],
+    ['lots', 'Enter a number.'],
+  ] as const) {
+    await page.getByLabel('Evidence checks').fill(value);
+    await page.getByRole('button', { name: 'Preview pricing card' }).click();
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.getByLabel('Evidence checks')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0);
+  }
+  await page.getByLabel('Evidence checks').fill('10');
+  await pick(page.getByRole('radiogroup', { name: 'Live interview assistant' }), 'Add-on');
+  await page.getByRole('button', { name: 'Preview pricing card' }).click();
+  await expect(page.getByText('Enter the add-on price in AED, such as 300.')).toBeVisible();
   await expectAccessible(page);
 });
 

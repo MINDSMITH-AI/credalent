@@ -1,7 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { checkPlan, displayStatus, type PlanFields } from './plan.ts';
+import type { Feature } from './feature.ts';
+import { checkPlan, displayStatus, type PlanFeatures, type PlanFields } from './plan.ts';
 
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
+const master: Feature[] = [
+  { key: 'core.members', label: 'Members', group: 'core', type: 'limit', routes: ['/settings/people'] },
+  { key: 'core.jobs', label: 'Live jobs', group: 'core', type: 'limit', routes: ['/jobs'] },
+  {
+    key: 'evidence.checks',
+    label: 'Evidence checks',
+    group: 'evidence',
+    type: 'monthly_quota',
+    routes: ['/jobs/:id/evidence'],
+  },
+  {
+    key: 'interviews.live',
+    label: 'Live interview assistant',
+    group: 'interviews',
+    type: 'on_off_addon',
+    routes: ['/interviews/:id/live'],
+  },
+  {
+    key: 'packs.client',
+    label: 'Client shortlist page',
+    group: 'branding',
+    type: 'on_off',
+    routes: ['/packs/:id/send'],
+  },
+];
+const features: PlanFeatures = {
+  'evidence.checks': { kind: 'number', value: 500 },
+  'interviews.live': { kind: 'addon', price: aed(30_000) },
+  'packs.client': { kind: 'off' },
+};
 const workspace: PlanFields = {
   audience: 'workspace',
   name: ' Starter ',
@@ -18,6 +49,7 @@ const workspace: PlanFields = {
   endsAfterMonths: null,
   onSaleFrom: null,
   visibility: 'public',
+  features,
 };
 const candidate: PlanFields = {
   ...workspace,
@@ -32,20 +64,33 @@ const candidate: PlanFields = {
   eligibility: 'verified_university_email',
   endsAfterMonths: 12,
   onSaleFrom: '2026-12-01',
+  features: {},
 };
 const codeOf = (fields: PlanFields) => {
   try {
-    checkPlan(fields);
+    checkPlan(fields, master);
   } catch (error) {
     return (error as { code: string }).code;
+  }
+  return null;
+};
+const featureCodeOf = (key: string, value: unknown) => {
+  try {
+    checkPlan({ ...workspace, features: { ...features, [key]: value as never } }, master);
+  } catch (error) {
+    const { code, featureKey } = error as { code: string; featureKey?: string };
+    return { code, featureKey };
   }
   return null;
 };
 
 describe('plan rules', () => {
   it('trims the text and keeps the price in minor units', () => {
-    expect(checkPlan(workspace)).toMatchObject({ name: 'Starter', price: { amountMinor: 75_000, currency: 'AED' } });
-    expect(checkPlan(candidate).price).toEqual({ amountMinor: 2900, currency: 'AED' });
+    expect(checkPlan(workspace, master)).toMatchObject({
+      name: 'Starter',
+      price: { amountMinor: 75_000, currency: 'AED' },
+    });
+    expect(checkPlan(candidate, master).price).toEqual({ amountMinor: 2900, currency: 'AED' });
   });
 
   it.each([
@@ -81,6 +126,43 @@ describe('plan rules', () => {
   it('accepts both periods with a yearly price, and a plan that never ends', () => {
     expect(codeOf({ ...workspace, period: 'monthly_and_yearly', yearlyPrice: aed(750_000) })).toBeNull();
     expect(codeOf({ ...candidate, endsAfterMonths: null, onSaleFrom: null })).toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the unknown-key loop in checkFeatures -> the "not in the master" and "own Members" rows failed
+  it.each([
+    ['a number for evidence.checks as On', 'evidence.checks', { kind: 'on' }, 'feature_not_a_number'],
+    ['a fraction for evidence.checks', 'evidence.checks', { kind: 'number', value: 1.5 }, 'feature_not_a_number'],
+    ['a negative number for evidence.checks', 'evidence.checks', { kind: 'number', value: -1 }, 'feature_negative'],
+    [
+      'too large a number for evidence.checks',
+      'evidence.checks',
+      { kind: 'number', value: 1_000_001 },
+      'feature_too_large',
+    ],
+    ['a number for a switch', 'packs.client', { kind: 'number', value: 25 }, 'feature_choice'],
+    [
+      'an add-on for a switch that cannot be sold apart',
+      'packs.client',
+      { kind: 'addon', price: aed(1) },
+      'feature_choice',
+    ],
+    ['an add-on without a valid price', 'interviews.live', { kind: 'addon', price: aed(-5) }, 'feature_addon_price'],
+    ['a feature that is not in the master', 'unknown.key', { kind: 'on' }, 'feature_unknown'],
+    ["the plan row's own Members as a feature", 'core.members', { kind: 'number', value: 3 }, 'feature_unknown'],
+  ])('refuses %s', (_name, key, value, code) => {
+    expect(featureCodeOf(key, value)).toEqual({ code, featureKey: key });
+  });
+
+  it('refuses a plan that leaves a feature of the master out, and a candidate plan with features', () => {
+    const { 'packs.client': _left, ...rest } = features;
+    expect(codeOf({ ...workspace, features: rest })).toBe('feature_missing');
+    expect(codeOf({ ...candidate, features })).toBe('feature_unknown');
+  });
+
+  it('accepts Off, On and an add-on with its price for a switch that can be sold apart, and 0 for a quota', () => {
+    expect(featureCodeOf('interviews.live', { kind: 'on' })).toBeNull();
+    expect(featureCodeOf('interviews.live', { kind: 'off' })).toBeNull();
+    expect(featureCodeOf('evidence.checks', { kind: 'number', value: 0 })).toBeNull();
   });
 
   it('reads a private plan as Private, whether or not it is on sale', () => {

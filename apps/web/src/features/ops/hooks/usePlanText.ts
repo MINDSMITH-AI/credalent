@@ -1,6 +1,6 @@
 import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
-import type { PlanFields, PlanText } from '../domain/plans.ts';
+import { includedFeatureCount, type PlanFields, type PlanText } from '../domain/plans.ts';
 
 // shortcut: English only, as the other money on screen (decision pack, job cards); use the viewer's locale when Arabic ships.
 const money = (m: PlanFields['price']) => formatMoney(m, defaultLocale);
@@ -24,6 +24,7 @@ export function usePlanText(): PlanText {
         ? [
             t('includes.members', { count: plan.membersIncluded ?? 0 }),
             t('includes.liveJobs', { count: plan.liveJobs ?? 0 }),
+            ...(includedFeatureCount(plan) > 0 ? [t('includes.features', { count: includedFeatureCount(plan) })] : []),
             ...(plan.trialDays ? [t('includes.trial', { days: plan.trialDays })] : []),
           ].join(' · ')
         : [

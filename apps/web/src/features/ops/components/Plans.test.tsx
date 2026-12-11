@@ -5,7 +5,14 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { emptyForm, type Plan, type PlanFormView, type PlanText } from '../domain/plans.ts';
+import {
+  emptyForm,
+  planFeaturesOf,
+  type Feature,
+  type Plan,
+  type PlanFormView,
+  type PlanText,
+} from '../domain/plans.ts';
 import { PlanForm } from './PlanForm.tsx';
 import { PlansList, type PlanRow } from './PlansList.tsx';
 
@@ -33,6 +40,19 @@ const List = (props: Omit<ComponentProps<typeof PlansList>, 'text'>) => <PlansLi
 const Form = (props: Omit<PlanFormView, 'text'>) => <PlanForm {...props} text={text} />;
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 
+const master: Feature[] = [
+  { key: 'core.members', label: 'Members', group: 'core', type: 'limit', routes: ['/settings/people'] },
+  { key: 'core.jobs', label: 'Live jobs', group: 'core', type: 'limit', routes: ['/jobs'] },
+  { key: 'evidence.checks', label: 'Evidence checks', group: 'evidence', type: 'monthly_quota', routes: ['/jobs'] },
+  {
+    key: 'interviews.live',
+    label: 'Live interview assistant',
+    group: 'interviews',
+    type: 'on_off_addon',
+    routes: ['/live'],
+  },
+  { key: 'packs.client', label: 'Client shortlist page', group: 'branding', type: 'on_off', routes: ['/packs'] },
+];
 const team: Plan = {
   id: 'p1',
   audience: 'workspace',
@@ -50,9 +70,21 @@ const team: Plan = {
   endsAfterMonths: null,
   onSaleFrom: null,
   visibility: 'public',
+  features: {
+    'evidence.checks': { kind: 'number', value: 500 },
+    'interviews.live': { kind: 'addon', price: aed(30_000) },
+    'packs.client': { kind: 'off' },
+  },
   status: 'on_sale',
 };
-const enterprise: Plan = { ...team, id: 'p2', name: 'Enterprise', visibility: 'private', status: 'draft' };
+const enterprise: Plan = {
+  ...team,
+  id: 'p2',
+  name: 'Enterprise',
+  visibility: 'private',
+  status: 'draft',
+  features: { 'evidence.checks': { kind: 'number', value: 5000 }, 'packs.client': { kind: 'on' } },
+};
 const graduates: Plan = {
   ...team,
   id: 'p3',
@@ -68,6 +100,7 @@ const graduates: Plan = {
   extraMember: null,
   eligibility: 'verified_university_email',
   endsAfterMonths: 12,
+  features: {},
   status: 'draft',
 };
 const rows: PlanRow[] = [team, enterprise, graduates].map((p) => ({
@@ -79,6 +112,7 @@ describe('Plans and pricing', () => {
   it('counts each audience on its tab and shows the workspace plans first, with their price and basis', () => {
     show(
       <List
+        features={master}
         rows={rows}
         audience="workspace"
         onAudienceChange={() => {}}
@@ -99,14 +133,32 @@ describe('Plans and pricing', () => {
   });
 
   it('reads status in words with the plan: On sale, Draft and Private (a private plan is Private even as a draft)', () => {
-    show(<List rows={rows} audience="workspace" onAudienceChange={() => {}} notice={null} create={null} />);
+    show(
+      <List
+        features={master}
+        rows={rows}
+        audience="workspace"
+        onAudienceChange={() => {}}
+        notice={null}
+        create={null}
+      />,
+    );
     const table = screen.getByRole('table', { name: 'Workspace plans' });
     expect(within(table).getByText('Team').closest('tr')?.textContent).toContain('On sale');
     expect(within(table).getByText('Enterprise').closest('tr')?.textContent).toContain('Private');
   });
 
   it('lists a candidate plan with VAT included and its terms, and offers Put on sale for a draft only', () => {
-    show(<List rows={rows} audience="candidate" onAudienceChange={() => {}} notice={null} create={null} />);
+    show(
+      <List
+        features={master}
+        rows={rows}
+        audience="candidate"
+        onAudienceChange={() => {}}
+        notice={null}
+        create={null}
+      />,
+    );
     const table = screen.getByRole('table', { name: 'Candidate plans' });
     const row = within(table).getByText('Plus for graduates').closest('tr')?.textContent ?? '';
     expect(row).toContain('AED 29');
@@ -117,13 +169,63 @@ describe('Plans and pricing', () => {
   });
 
   it('keeps the confirmation of a plan put on sale in view, outside the row that changes', () => {
-    show(<List rows={rows} audience="workspace" onAudienceChange={() => {}} create={null} notice="Team is on sale." />);
+    show(
+      <List
+        features={master}
+        rows={rows}
+        audience="workspace"
+        onAudienceChange={() => {}}
+        create={null}
+        notice="Team is on sale."
+      />,
+    );
     expect(screen.getByRole('status').textContent).toContain('Team is on sale.');
+  });
+
+  it('draws what each workspace plan includes from what it stored, with the plan row for Members and Live jobs', () => {
+    show(
+      <List
+        features={master}
+        rows={rows}
+        audience="workspace"
+        onAudienceChange={() => {}}
+        notice={null}
+        create={null}
+      />,
+    );
+    const table = screen.getByRole('table', { name: 'What each workspace plan includes' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Feature', 'Team', 'Enterprise']);
+    const cells = (label: string) =>
+      [...(within(table).getByText(label).closest('tr')?.querySelectorAll('td') ?? [])].map((c) => c.textContent);
+    expect(cells('Members')).toEqual(['Members', '10', '10']);
+    expect(cells('Evidence checks')).toEqual(['Evidence checks', '500', '5,000']);
+    expect(cells('Live interview assistant')).toEqual(['Live interview assistant', 'Add-on', 'Not set']);
+    expect(cells('Client shortlist page')).toEqual(['Client shortlist page', 'Not included', 'Included']);
+  });
+
+  it('draws no feature table for candidate plans', () => {
+    show(
+      <List
+        features={master}
+        rows={rows}
+        audience="candidate"
+        onAudienceChange={() => {}}
+        notice={null}
+        create={null}
+      />,
+    );
+    expect(screen.queryByRole('table', { name: 'What each workspace plan includes' })).toBeNull();
   });
 
   it('says when there is no plan, and reports a tab change', async () => {
     const onChange = vi.fn();
-    show(<List rows={[]} audience="workspace" onAudienceChange={onChange} notice={null} create={null} />);
+    show(
+      <List features={master} rows={[]} audience="workspace" onAudienceChange={onChange} notice={null} create={null} />,
+    );
     expect(screen.getByText('No plans saved yet.')).toBeTruthy();
     await userEvent.click(screen.getByRole('radio', { name: /Candidate plans/ }));
     expect(onChange).toHaveBeenCalledWith('candidate');
@@ -131,7 +233,11 @@ describe('Plans and pricing', () => {
 });
 
 const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> => ({
-  values: { ...emptyForm('candidate'), name: 'Plus for graduates', price: '29' },
+  values: { ...emptyForm('candidate', master), name: 'Plus for graduates', price: '29' },
+  features: planFeaturesOf(master),
+  masterCount: master.length,
+  onFeatureChange: vi.fn(),
+  onAddonPriceChange: vi.fn(),
   onChange: vi.fn(),
   onAudienceChange: vi.fn(),
   errors: {},
@@ -155,11 +261,42 @@ describe('Create a plan', () => {
   });
 
   it('shows the workspace limits for workspaces, and a yearly price only for both periods', () => {
-    const values = { ...emptyForm('workspace'), period: 'monthly_and_yearly' as const };
+    const values = { ...emptyForm('workspace', master), period: 'monthly_and_yearly' as const };
     show(<Form {...view({ values })} />);
     expect(screen.getByLabelText('Members included')).toBeTruthy();
     expect(screen.getByLabelText('Yearly price in AED')).toBeTruthy();
     expect(screen.queryByLabelText('Who can buy it')).toBeNull();
+  });
+
+  it('lists a number field per limit or quota and Off, On and Add-on per switch, from the master', async () => {
+    const onFeatureChange = vi.fn();
+    const values = {
+      ...emptyForm('workspace', master),
+      features: { 'evidence.checks': '500', 'interviews.live': 'addon', 'packs.client': 'off' },
+    };
+    show(<Form {...view({ values, onFeatureChange })} />);
+    expect(screen.getByText('Features, from the feature master')).toBeTruthy();
+    expect(screen.getByLabelText('Evidence checks')).toBeTruthy();
+    expect(screen.queryByLabelText('Members')).toBeNull();
+    const live = screen.getByRole('radiogroup', { name: 'Live interview assistant' });
+    expect(
+      within(live)
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label') ?? r.closest('label')?.textContent),
+    ).toEqual(['Off', 'On', 'Add-on']);
+    const client = screen.getByRole('radiogroup', { name: 'Client shortlist page' });
+    expect(within(client).getAllByRole('radio')).toHaveLength(2);
+    // An add-on asks its price; picking On sends the choice by key.
+    expect(screen.getByLabelText('Add-on price in AED a month')).toBeTruthy();
+    await userEvent.click(within(client).getByRole('radio', { name: /On/ }));
+    expect(onFeatureChange).toHaveBeenCalledWith('packs.client', 'on');
+  });
+
+  it('shows a refused feature value beside that feature only', () => {
+    const values = emptyForm('workspace', master);
+    show(<Form {...view({ values, errors: { features: { 'evidence.checks': 'feature_negative' } } })} />);
+    expect(screen.getByLabelText('Evidence checks').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Enter 0 or more.');
   });
 
   it('shows a refusal beside its field, named for assistive technology', () => {

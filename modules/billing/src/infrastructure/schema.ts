@@ -1,6 +1,6 @@
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, date, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, date, integer, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } from '../domain/feature.ts';
 import {
   CURRENCY,
@@ -11,6 +11,7 @@ import {
   PLAN_VAT,
   PLAN_VISIBILITY,
   TRIAL_DAYS,
+  type FeatureValue,
   type Plan,
 } from '../domain/plan.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
@@ -141,5 +142,39 @@ export const plan = billing.table(
       sql`coalesce(${t.membersIncluded}, 1) >= 1 and coalesce(${t.liveJobs}, 1) >= 1 and coalesce(${t.endsAfterMonths}, 1) between 1 and 60`,
     ),
     check('plan_yearly_check', sql`(${t.period} = 'monthly_and_yearly') = (${t.yearlyPriceAmountMinor} is not null)`),
+  ],
+);
+
+// What a plan says about each feature of the master (AIV-P5-040): platform data like `plan`, saved with the plan and
+// never changed (column grants in grants.sql). A plan's own Members and Live jobs are columns of `plan`, so
+// `core.members` and `core.jobs` have no row here: one stored value, not two. The feature must exist in the master
+// (foreign key, same module); that its value fits the master's type is checked by `checkPlan`.
+export const planFeature = billing.table(
+  'plan_feature',
+  {
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plan.id),
+    featureKey: text('feature_key')
+      .notNull()
+      .references(() => feature.key),
+    kind: text('kind').$type<FeatureValue['kind']>().notNull(),
+    // A limit or a monthly quota; null for a switch.
+    numberValue: integer('number_value'),
+    // An add-on's price a month in integer minor units and the one currency (AGENTS.md 3.8); null unless kind is addon.
+    addonPriceAmountMinor: integer('addon_price_amount_minor'),
+    addonCurrency: text('addon_currency'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.planId, t.featureKey] }),
+    check('plan_feature_kind_check', sql`${t.kind} in ('number', 'off', 'on', 'addon')`),
+    check(
+      'plan_feature_value_check',
+      sql`(${t.kind} = 'number') = (${t.numberValue} is not null) and coalesce(${t.numberValue}, 0) >= 0`,
+    ),
+    check(
+      'plan_feature_addon_check',
+      sql`(${t.kind} = 'addon') = (${t.addonPriceAmountMinor} is not null) and (${t.kind} = 'addon') = (${t.addonCurrency} is not null) and coalesce(${t.addonPriceAmountMinor}, 0) >= 0 and coalesce(${t.addonCurrency}, ${sql.raw(`'${CURRENCY}'`)}) = ${sql.raw(`'${CURRENCY}'`)}`,
+    ),
   ],
 );

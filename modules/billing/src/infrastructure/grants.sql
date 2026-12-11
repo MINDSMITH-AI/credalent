@@ -10,3 +10,6 @@ GRANT UPDATE (label, "group", type, routes, updated_at) ON billing.feature TO ai
 REVOKE DELETE, TRUNCATE ON billing.plan FROM aivera_app;
 REVOKE UPDATE ON billing.plan FROM aivera_app;
 GRANT UPDATE (status, updated_at) ON billing.plan TO aivera_app;
+
+-- What a plan says about each feature (AIV-P5-040) is saved with the plan and never changes or goes: insert and read only.
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.plan_feature FROM aivera_app;

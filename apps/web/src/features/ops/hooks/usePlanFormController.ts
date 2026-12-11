@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   checkForm,
+  planFeaturesOf,
+  type Feature,
   emptyForm,
   fieldOf,
   type FormErrors,
@@ -13,31 +15,45 @@ import {
 import { createPlan } from '../services/plans.ts';
 import { usePlanText } from './usePlanText.ts';
 
+const omit = (record: Record<string, PlanErrorCode>, key: string) =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+
 /**
  * "Create a plan" (AIV-P5-027): edit, preview the card buyers see, then save as a draft. Nothing is sent until "Save as
  * draft"; a refusal shows beside its field and nothing is saved.
  */
-export function usePlanFormController(): PlanFormView {
-  const [values, setValues] = useState<PlanFormValues>(emptyForm('workspace'));
+export function usePlanFormController(master: Feature[]): PlanFormView {
+  const [values, setValues] = useState<PlanFormValues>(emptyForm('workspace', master));
   const [errors, setErrors] = useState<FormErrors>({});
   const [step, setStep] = useState<PlanFormView['step']>('edit');
   const [preview, setPreview] = useState<PlanFields | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<PlanErrorCode | 'failed' | null>(null);
   const text = usePlanText();
+  // The preview is of what was typed: changing anything closes it, so a stale card is never the one saved.
+  const closePreview = () => setStep((current) => (current === 'preview' ? 'edit' : current));
+  const setFeature = (key: string, change: (current: PlanFormValues) => PlanFormValues) => {
+    setValues(change);
+    setErrors(({ features, ...rest }) => (features ? { ...rest, features: omit(features, key) } : rest));
+    closePreview();
+  };
   return {
     text,
+    features: planFeaturesOf(master),
+    masterCount: master.length,
+    onFeatureChange: (key, value) => setFeature(key, (c) => ({ ...c, features: { ...c.features, [key]: value } })),
+    onAddonPriceChange: (key, value) =>
+      setFeature(key, (c) => ({ ...c, addonPrices: { ...c.addonPrices, [key]: value } })),
     values,
     onChange: (field, value) => {
       setValues((current) => ({ ...current, [field]: value }));
       setErrors(({ [field]: _cleared, ...rest }) => rest);
-      // The preview is of what was typed: changing a field closes it, so a stale card is never the one saved.
-      setStep((current) => (current === 'preview' ? 'edit' : current));
+      closePreview();
     },
     // The other audience has other fields and other period choices: start it fresh, keeping what both share.
     onAudienceChange: (audience: PlanAudience) => {
       setValues((current) => ({
-        ...emptyForm(audience),
+        ...emptyForm(audience, master),
         name: current.name,
         description: current.description,
         price: current.price,
@@ -45,13 +61,13 @@ export function usePlanFormController(): PlanFormView {
       }));
       setErrors({});
       // The card on screen is of the other audience's plan: close it, as changing any field does.
-      setStep((current) => (current === 'preview' ? 'edit' : current));
+      closePreview();
     },
     errors,
     step,
     preview,
     onPreview: () => {
-      const checked = checkForm(values);
+      const checked = checkForm(values, master);
       if ('errors' in checked) {
         setErrors(checked.errors);
         return;
@@ -74,7 +90,10 @@ export function usePlanFormController(): PlanFormView {
           return;
         }
         const field = fieldOf(result.error);
-        if (field) {
+        if (result.featureKey) {
+          setErrors({ features: { [result.featureKey]: result.error } });
+          setStep('edit');
+        } else if (field) {
           setErrors({ [field]: result.error });
           setStep('edit');
         } else setFailure(result.error);

@@ -26,8 +26,14 @@ import {
   type PlanFormView,
 } from '../domain/plans.ts';
 import { FieldRow } from './FieldRow.tsx';
+import { PlanFeatureFields } from './PlanFeatureFields.tsx';
 
 const SEPARATOR = '/';
+const masterLink = (chunks: ReactNode) => (
+  <Link href="/ops/billing/features" className="font-semibold underline">
+    {chunks}
+  </Link>
+);
 const seeIt = (chunks: ReactNode) => (
   <Link href="/ops/billing/plans" className="font-semibold underline">
     {chunks}
@@ -37,8 +43,16 @@ const seeIt = (chunks: ReactNode) => (
 /**
  * "Create a plan" at /ops/billing/plans/new (AIV-P5-027), from artboard 2.6 (APlanNew). Deviations from it, each with its
  * reason (the same list is in PlansList.tsx and the PR body):
- * - No "Features" checkboxes and no "Evidence checks a month" field: both read the feature master and come with
- *   AIV-P5-040 (#1354), so the buyer card lists a plan's limits only, no features.
+ * - Features (AIV-P5-040, #1354): the artboard draws a checkbox per feature (APlanNew) and a "Features" step with Off, On and
+ *   Add-on controls (APlanFeatures). The form follows the second's controls inside the first's single form, as a section
+ *   of the workspace fields, not a separate step: one preview and one save for the whole plan. Add-on asks its price in
+ *   AED a month (the artboard draws no field for it). Members and Live jobs stay the plan's own fields above, stored
+ *   once, so they are not repeated in the list (APlanFeatures repeats them). "Evidence checks" is a number field in the
+ *   list, not a separate "Evidence checks a month" field, and the artboard's "Above it, AED 5 each" is left out: the
+ *   overage price belongs to metering (AIV-P5-045, #1359) and no price is invented here. "Unlimited" is not offered
+ *   until #1405 (AIV-P5-076). Candidate plans have no feature list: the master is the workspace app's.
+ * - The buyer card lists "N features" beside the limits, not the artboard's named highlights (such as "Your logo and
+ *   colours on candidate emails"): which features to name is not stored.
  * - "Monthly and yearly" asks a second price, "Yearly price in AED": the list draws both prices of such a plan and the
  *   artboard's single price field cannot give them.
  * - "Extra member" is an amount in AED a month, not the artboard's free text "AED 120 a month", so it is stored as money.
@@ -233,6 +247,15 @@ export function PlanForm(view: PlanFormView) {
                       />
                     )}
                   </FieldRow>
+                  <PlanFeatureFields
+                    features={view.features}
+                    values={values}
+                    errors={errors.features}
+                    masterCount={view.masterCount}
+                    onFeatureChange={view.onFeatureChange}
+                    onAddonPriceChange={view.onAddonPriceChange}
+                    masterLink={masterLink}
+                  />
                 </>
               )}
               {!workspace && (

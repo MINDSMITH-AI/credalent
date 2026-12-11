@@ -270,6 +270,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'planPeriod',
   'planVisibility',
   'planStatus',
+  // AIV-P5-040: every feature's value on a plan, as one string (`core.members=3, evidence.checks=200, interviews.live=addon 30000 AED`).
+  'planFeatures',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

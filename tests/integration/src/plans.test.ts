@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
-import { PlanError, type PlanContract, type PlanFields } from '@credalent/billing';
+import { PlanError, type PlanContract, type PlanFeatures, type PlanFields } from '@credalent/billing';
 import { createPlans } from '@credalent/billing/composition';
 import { createDb, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
@@ -25,6 +25,20 @@ const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
+// Every feature of the seeded master except the plan's own Members and Live jobs, as a Team plan would set them.
+const teamFeatures: PlanFeatures = {
+  'evidence.checks': { kind: 'number', value: 500 },
+  'evidence.authorship': { kind: 'on' },
+  'interviews.calendar': { kind: 'on' },
+  'interviews.live': { kind: 'addon', price: aed(30_000) },
+  'lang.arabic': { kind: 'addon', price: aed(40_000) },
+  'brand.workspace': { kind: 'on' },
+  'packs.client': { kind: 'off' },
+  'brand.domain': { kind: 'off' },
+  'auth.sso': { kind: 'off' },
+  'export.audit': { kind: 'off' },
+  'api.access': { kind: 'off' },
+};
 const graduates: PlanFields = {
   audience: 'candidate',
   name: 'Plus for graduates',
@@ -41,6 +55,7 @@ const graduates: PlanFields = {
   endsAfterMonths: 12,
   onSaleFrom: null,
   visibility: 'public',
+  features: {},
 };
 const enterprise: PlanFields = {
   audience: 'workspace',
@@ -58,6 +73,7 @@ const enterprise: PlanFields = {
   endsAfterMonths: null,
   onSaleFrom: null,
   visibility: 'private',
+  features: teamFeatures,
 };
 const create = (fields: PlanFields) => plans.createPlan({ operatorId: PIA, fields });
 const idOf = async (name: string) => (await plans.list()).find((p) => p.name === name)?.id ?? '';
@@ -149,8 +165,76 @@ describe('Plans (AIV-P5-027)', () => {
     });
   });
 
+  it("saves a workspace plan's features by key, reads them back, and audits them with the plan", async () => {
+    const id = await create({ ...enterprise, name: 'Team', visibility: 'public', features: teamFeatures });
+    expect((await plans.list()).find((p) => p.id === id)?.features).toEqual(teamFeatures);
+    const entry = [...(await platformLog())].find((row) => row.subject_id === id);
+    expect(entry?.after).toMatchObject({
+      planFeatures: expect.stringContaining('core.members=100, core.jobs=100, api.access=off, auth.sso=off'),
+    });
+    expect(entry?.after).toMatchObject({ planFeatures: expect.stringContaining('interviews.live=addon 30000 AED') });
+  });
+
+  // SAFETY: mutation check: passed an empty master to checkPlan in createPlan -> this test failed (the plan was saved)
+  it('refuses a feature that is not in the master, and a wrong type, and saves nothing', async () => {
+    const before = (await plans.list()).length;
+    const refused = async (features: PlanFeatures) =>
+      plans.createPlan({ operatorId: PIA, fields: { ...enterprise, name: 'Refused', features } }).then(
+        () => null,
+        (error: unknown) => ({ code: (error as PlanError).code, key: (error as PlanError).featureKey }),
+      );
+    expect(await refused({ ...teamFeatures, 'unknown.key': { kind: 'on' } })).toEqual({
+      code: 'feature_unknown',
+      key: 'unknown.key',
+    });
+    expect(await refused({ ...teamFeatures, 'evidence.checks': { kind: 'on' } })).toEqual({
+      code: 'feature_not_a_number',
+      key: 'evidence.checks',
+    });
+    expect(await refused({ ...teamFeatures, 'packs.client': { kind: 'number', value: 25 } })).toEqual({
+      code: 'feature_choice',
+      key: 'packs.client',
+    });
+    expect(await refused({ ...teamFeatures, 'evidence.checks': { kind: 'number', value: -1 } })).toEqual({
+      code: 'feature_negative',
+      key: 'evidence.checks',
+    });
+    expect((await plans.list()).length).toBe(before);
+    const stray = await admin.execute<{ n: number }>(sql`select count(*)::int as n from billing.plan_feature pf
+      where not exists (select 1 from billing.plan p where p.id = pf.plan_id)`);
+    expect(stray[0]?.n).toBe(0);
+  });
+
+  // SAFETY: mutation check: removed the plan_feature_feature_key_feature_key_fk constraint in 0005_plan_feature.sql -> this test failed (the row was stored)
+  it('the database refuses a feature that is not in the master, a value of the wrong shape, and a changed or deleted plan feature', async () => {
+    const id = await idOf('Team');
+    const put = (key: string, kind: string, value: number | null, price: number | null, currency: string | null) =>
+      app.execute(sql`insert into billing.plan_feature (plan_id, feature_key, kind, number_value,
+        addon_price_amount_minor, addon_currency) values (${id}, ${key}, ${kind}, ${value}, ${price}, ${currency})`);
+    await expect(put('unknown.key', 'on', null, null, null)).rejects.toThrow(/plan_feature_feature_key_feature_key_fk/);
+    await expect(put('core.members', 'number', null, null, null)).rejects.toThrow(/plan_feature_value_check/);
+    await expect(put('core.jobs', 'number', -1, null, null)).rejects.toThrow(/plan_feature_value_check/);
+    await expect(put('core.members', 'addon', null, 100, 'SAR')).rejects.toThrow(/plan_feature_addon_check/);
+    await expect(put('core.members', 'on', null, 100, 'AED')).rejects.toThrow(/plan_feature_addon_check/);
+  });
+
+  // SAFETY: mutation check: granted UPDATE on billing.plan_feature in grants.sql -> this test failed (the value changed)
+  it('the database refuses to change or delete what a plan says about a feature, even by hand', async () => {
+    const id = await idOf('Team');
+    await expect(
+      app.execute(
+        sql`update billing.plan_feature set number_value = 1 where plan_id = ${id} and feature_key = 'evidence.checks'`,
+      ),
+    ).rejects.toThrow(/42501/);
+    await expect(app.execute(sql`delete from billing.plan_feature where plan_id = ${id}`)).rejects.toThrow(/42501/);
+    expect((await plans.list()).find((p) => p.id === id)?.features['evidence.checks']).toEqual({
+      kind: 'number',
+      value: 500,
+    });
+  });
+
   it('lists workspace plans before candidate plans', async () => {
-    expect((await plans.list()).map((p) => p.audience)).toEqual(['workspace', 'candidate']);
+    expect((await plans.list()).map((p) => p.audience)).toEqual(['workspace', 'workspace', 'candidate']);
   });
 
   it('writes the audit entry last: the new row is already in the transaction when it is recorded', async () => {

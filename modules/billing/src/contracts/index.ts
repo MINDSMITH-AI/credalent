@@ -25,7 +25,19 @@ export {
   TRIAL_DAYS,
   WORKSPACE_PERIODS,
 } from '../domain/plan.ts';
-export type { Money, Plan, PlanAudience, PlanErrorCode, PlanFields, PlanPeriod } from '../domain/plan.ts';
+export { PLAN_ROW_FEATURES } from '../domain/plan.ts';
+export type {
+  FeatureValue,
+  Limit,
+  Money,
+  Plan,
+  PlanAudience,
+  PlanErrorCode,
+  PlanFeatureErrorCode,
+  PlanFeatures,
+  PlanFields,
+  PlanPeriod,
+} from '../domain/plan.ts';
 
 export interface BillingContract {
   /**
@@ -64,7 +76,8 @@ export interface PlanContract {
   list(): Promise<Plan[]>;
   /**
    * Saves a draft that nobody can buy until it is put on sale, audited last (`plan.created`) in the same transaction.
-   * Returns the plan's id. Throws `PlanError` (a `*_invalid` or `*_required` field code).
+   * Its features are checked against the feature master in that transaction. Returns the plan's id. Throws `PlanError`
+   * (a `*_invalid` or `*_required` field code, or a `feature_*` code with the feature's `featureKey`).
    */
   createPlan(input: CreatePlanInput): Promise<string>;
   /**

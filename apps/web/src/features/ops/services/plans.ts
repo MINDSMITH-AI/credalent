@@ -15,13 +15,14 @@ import {
 /** An expected refusal comes back as its code; anything else is a failure and throws. */
 async function refusing<T>(
   work: () => Promise<T>,
-): Promise<{ ok: true; value: T } | { ok: false; error: PlanError['code'] }> {
+): Promise<{ ok: true; value: T } | { ok: false; error: PlanError['code']; featureKey?: string }> {
   try {
     const value = await work();
     revalidatePath('/ops/billing/plans');
     return { ok: true, value };
   } catch (error) {
-    if (error instanceof PlanError) return { ok: false, error: error.code };
+    if (error instanceof PlanError)
+      return { ok: false, error: error.code, ...(error.featureKey ? { featureKey: error.featureKey } : {}) };
     throw error;
   }
 }
