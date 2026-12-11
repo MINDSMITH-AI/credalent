@@ -168,8 +168,10 @@ jobs:
   # concurrent jobs, so fewer, evenly loaded shards beat many uneven ones when several runs overlap: shard-timings.json
   # puts about 5.4 minutes of tests in each. Refresh the file from the e2e-timings artifacts when the slowest shard passes
   # 8 minutes. The 30-minute timeout stays (AIV-P5-030, owner 30 Nov 2026): the repository is private and runners are slower.
+  # Waits for the cheap checks: a run that fails lint, typecheck or unit, or is cancelled by a newer push first, spends
+  # no shard minutes (Actions minutes, owner 11 Dec 2026). A skipped shard still fails the required "e2e" check below.
   e2e-shard:
-    needs: changes
+    needs: [changes, lint, typecheck, unit]
     if: needs.changes.outputs.app == 'true'
     name: e2e-shard (${{ matrix.name }})
     runs-on: ubuntu-latest
