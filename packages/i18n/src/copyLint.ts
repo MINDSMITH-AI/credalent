@@ -16,7 +16,7 @@ const stripTags = (value: string): string => {
   for (let i = 0; i < value.length; i++) {
     if (value[i] === '<' && /[a-z/!]/i.test(value[i + 1] ?? '')) {
       const end = value.indexOf('>', i);
-      if (end === -1) break;
+      if (end === -1) continue; // drop only the "<", the text after it is still copy
       i = end;
     } else out += value[i];
   }
