@@ -112,7 +112,6 @@ describe('the budget form', () => {
     show(<AiBudgetForm overridden={false} view={v} />);
     const dialog = screen.getByRole('dialog', { name: 'Preview: change the daily AI budget' });
     expect(dialog.textContent).toContain('From 2,000,000 to 500,000 tokens per UTC day.');
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
     expect(v.onConfirm).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm change' }));
     expect(v.onConfirm).toHaveBeenCalledOnce();

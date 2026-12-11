@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InboxData, InboxRow } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
 import type { FirstPassView } from '../domain/firstPass.ts';
-import { Inbox, InboxLead, type InboxView } from './Inbox.tsx';
+import { Inbox, type InboxView } from './Inbox.tsx';
 
 // AIV-P1-021: the states and lines the e2e spec does not reach on its seed (loading, error, a line on CV text alone,
 // a summary that could not be written, a job still awaiting its rubric). Synthetic cast only (personas.md).
@@ -67,13 +67,6 @@ const rows = [
 const data: InboxData = {
   rows,
   worth: ['p-fatima', 'p-sneha'],
-  lead: {
-    arrivals: 7,
-    since: new Date('2026-11-13T08:00:00.000Z'),
-    sinceThisWeek: true,
-    sources: 5,
-    several: 1,
-  },
 };
 const ready = (overrides: Partial<Extract<InboxView, { status: 'ready' }>> = {}): InboxView => ({
   status: 'ready',
@@ -103,7 +96,7 @@ describe('Inbox', () => {
 
   it('Scenario: Empty inbox', () => {
     show(<Inbox view={ready({ data: { ...data, rows: [], worth: [] }, rows: [], total: 0 })} />);
-    expect(screen.getByText('Nothing new. Applications appear here as they arrive.')).toBeTruthy();
+    expect(screen.getByText('Nothing new.')).toBeTruthy();
     expect(screen.queryByRole('radiogroup')).toBeNull();
   });
 
@@ -163,12 +156,10 @@ describe('Inbox', () => {
     expect(within(rowOf('Lukas Schmidt')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
   });
 
-  it('Scenario: Nobody rejected: the footer, and Show more while rows are left', async () => {
+  it('Scenario: the count, and Show more while rows are left', async () => {
     const onShowMore = vi.fn();
     show(<Inbox view={ready({ rows: rows.slice(0, 2), onShowMore })} />);
-    expect(
-      screen.getByText('Showing 2 of 5. The first pass orders your attention. Nobody is rejected automatically.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Showing 2 of 5')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(onShowMore).toHaveBeenCalled();
   });
@@ -236,26 +227,6 @@ describe('AIV-P1-022: the same CV sent to several jobs', () => {
   });
 });
 
-describe('InboxLead', () => {
-  it('names a day this week by its weekday', () => {
-    show(<InboxLead lead={data.lead} people={data.rows.length} />);
-    expect(document.body.textContent).toBe(
-      'New work to triage: applications that have had a first pass. 7 since Friday from 5 sources, merged into 5 people. 1 of them applied to more than one of your jobs.',
-    );
-  });
-
-  it('names an older day by its date, and says nothing more with no arrivals', () => {
-    show(<InboxLead lead={{ ...data.lead, sinceThisWeek: false }} people={5} />);
-    expect(document.body.textContent).toContain('7 since Fri 13 Nov from 5 sources');
-    cleanup();
-    show(<InboxLead lead={{ ...data.lead, several: 0 }} people={5} />);
-    expect(document.body.textContent).toMatch(/merged into 5 people\.$/);
-    cleanup();
-    show(<InboxLead lead={{ ...data.lead, arrivals: 0, since: null }} people={0} />);
-    expect(document.body.textContent).toBe('New work to triage: applications that have had a first pass.');
-  });
-});
-
 // AIV-P1-023: the bulk bar, its preview and what a confirmed move reports.
 const bulk = (overrides: Partial<InboxBulkView> = {}): InboxBulkView => ({
   selectedIds: [],
@@ -283,7 +254,6 @@ describe('Inbox bulk actions', () => {
     show(<Inbox view={ready()} bulk={bulk({ selectedIds: ['p-fatima', 'p-mark'], onPreview })} />);
     const bar = screen.getByRole('region', { name: 'Bulk actions' });
     expect(within(bar).getByText('2 selected')).toBeTruthy();
-    expect(within(bar).getByText('Bulk actions always show a preview first.')).toBeTruthy();
     expect(
       within(bar)
         .getAllByRole('button')
@@ -311,7 +281,6 @@ describe('Inbox bulk actions', () => {
         name: 'Assess 2 people fully for their best-fit job. Nothing is sent to them.',
       }),
     ).toBeTruthy();
-    expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
     expect(screen.getByText('Tarek Mansour', { selector: 'li' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalled();
@@ -376,9 +345,8 @@ describe('Inbox first pass', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['Omar Haddad', 'Name not read yet']);
-    expect(preview.textContent).toContain('Nothing changes until you confirm.');
     await userEvent.click(within(preview).getByRole('button', { name: 'Run first pass on 2' }));
-    expect(await screen.findByText('The first pass could not start. Nothing was changed.')).toBeTruthy();
+    expect(await screen.findByText('The first pass could not start.')).toBeTruthy();
   });
 
   it('Scenario: Failure: a refused run says so in an alert and focuses the button that opens the preview again', () => {

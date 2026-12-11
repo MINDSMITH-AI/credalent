@@ -100,7 +100,6 @@ describe('Scenario: Preview, confirm, send', () => {
     expect(email.textContent).toContain('Subject: Interview results: Senior AI Engineer');
     expect(email.textContent).toContain('Replies go to Ayesha Perera.');
     expect(dialog.textContent).toContain('You cannot unsend this email.');
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
     expect(fake.sendResults).not.toHaveBeenCalled();
   });
 
@@ -129,7 +128,7 @@ describe('Scenario: Preview, confirm, send', () => {
 describe('Scenario Outline: Nothing is sent', () => {
   it.each([
     ['notDecided', 'Record the decisions first.'],
-    ['rawData', 'This pack quotes a contact detail or a file link, so it cannot be shared. Nothing was sent.'],
+    ['rawData', 'This pack quotes a contact detail or a file link, so it cannot be shared.'],
   ])('a preview refused as %s says why, with no report and Send disabled', async (error, message) => {
     fake.previewResults.mockResolvedValue({ status: 'error', error });
     const dialog = await open();
@@ -167,7 +166,7 @@ describe('Scenario Outline: Nothing is sent', () => {
     await userEvent.type(email, 'panel.lead@example.com');
     fake.sendResults.mockResolvedValue({ status: 'error', error: 'failed' });
     await press(dialog, 'Send email');
-    expect(within(dialog).getByRole('alert').textContent).toBe('That did not go through. Nothing was sent.');
+    expect(within(dialog).getByRole('alert').textContent).toBe('That did not go through.');
     expect(email).toHaveProperty('value', 'panel.lead@example.com');
   });
 });
@@ -244,7 +243,7 @@ describe('A send with no answer', () => {
     const dialog = await open();
     fake.sendResults.mockRejectedValue(Object.assign(new Error(), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }));
     await press(dialog, 'Send email');
-    expect(within(dialog).getByRole('alert').textContent).toBe('That did not go through. Nothing was sent.');
+    expect(within(dialog).getByRole('alert').textContent).toBe('That did not go through.');
     expect(fake.refresh).not.toHaveBeenCalled();
   });
 });

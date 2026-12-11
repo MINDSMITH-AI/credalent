@@ -207,7 +207,6 @@ describe('PackPreview', () => {
 
   it('Scenario: Neutral copy for an in-house team: the hiring owner is named, with no client wording', () => {
     const { container } = renderPreview('Hassan Barakat');
-    expect(screen.getByText(/^This is how the hiring owner will see this pack\./)).toBeTruthy();
     expect(container.querySelector('article header')?.textContent).toContain('Prepared for Hassan Barakat');
     expect(container.textContent).not.toMatch(/client/i);
   });
@@ -316,8 +315,6 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     expect(header.getByText('Not shared yet. The link and how long it works are set when you share.')).toBeTruthy();
     expect(screen.getByText('Shortlist · Senior AI Engineer')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Who should you interview?');
-    const lead = screen.getByText(/^2 candidates, scored out of 100 against the 5 competencies you approved\./);
-    expect(lead.textContent).toMatch(/Raw CVs stay with the recruiter\.$/);
   });
 
   it('Scenario: The shared link’s header', () => {
@@ -530,9 +527,6 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
   // SAFETY: mutation check: Sources showed a claim’s quote through EvidenceHighlight (`shown.claim` read as false) -> this test failed
   it('Scenario: A card in proven-score order with cited, highlighted evidence', () => {
     const list = cards();
-    expect(
-      list.getByText('In order of the score backed by evidence. A claim counts zero until someone can inspect it.'),
-    ).toBeTruthy();
     const [sara, arjun] = list.getAllByRole('region');
     if (!sara || !arjun) throw new Error('two cards');
     expect(sara.textContent).toMatch(/^1Sara Al QahtaniHighest score in this pack/);
@@ -642,9 +636,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
       const note = within(group).getByRole('textbox', { name: 'Note for the recruiter (optional)' });
       expect((note as HTMLTextAreaElement).disabled).toBe(true);
       expect(group.getAttribute('aria-describedby')).toBeTruthy();
-      expect(card.getByText('The hiring owner chooses here. Nothing is recorded in this preview.').id).toBe(
-        group.getAttribute('aria-describedby'),
-      );
+      expect(card.getByText('The hiring owner chooses here.').id).toBe(group.getAttribute('aria-describedby'));
     }
     // The keyboard never reaches them: Tab goes from "Back to the pack" to the table’s first bar.
     await userEvent.tab();

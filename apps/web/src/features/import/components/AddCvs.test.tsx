@@ -102,7 +102,6 @@ const show = (view: AddCvsView, props: Partial<AddCvsProps> = {}) =>
 describe('Add CVs in Simple mode (AIV-P1-267)', () => {
   it('Scenario Outline: no CV yet: only the drop zone and "What happens to each CV"', () => {
     show(base);
-    expect(screen.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeTruthy();
     expect(screen.getByText('Drop all the CVs here')).toBeTruthy();
     expect(screen.getByText('PDF or Word, as many as you have.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();

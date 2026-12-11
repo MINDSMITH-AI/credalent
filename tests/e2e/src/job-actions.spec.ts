@@ -60,7 +60,7 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
 
   await page.getByRole('button', { name: 'Close job' }).click();
   const dialog = page.getByRole('dialog', { name: 'Close this job' });
-  await expect(dialog.getByText('No candidate is moved or contacted', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('Any listing on Credalent jobs is taken down.', { exact: false })).toBeVisible();
   // AIV-P1-290: the reason starts from an editable default naming the action.
   const reason = dialog.getByLabel('Why is the job closing?', { exact: false });
   await expect(reason).toHaveValue('Closed Senior AI Engineer');

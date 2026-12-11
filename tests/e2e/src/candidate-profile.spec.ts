@@ -306,11 +306,7 @@ for (const theme of themes) {
     await expect(
       section.getByRole('listitem').filter({ hasText: 'job needs' }).locator('svg[aria-hidden="true"]'),
     ).toHaveCount(6);
-    await expect(
-      section.getByText(
-        'Solid is backed, striped is claimed, and the tall line is the level the job needs. 1 of the 2 gaps would close if their claims hold.',
-      ),
-    ).toBeVisible();
+    await expect(section.getByText('1 of the 2 gaps would close if their claims hold.')).toBeVisible();
     // AIV-P1-257: "Not inspected yet" is the neutral chip; a shortfall in inspected work keeps the warning tone.
     const chip = (text: string) => section.getByText(text, { exact: true });
     expect(await css(chip('Not inspected yet · claimed'), 'background-color')).not.toBe(
@@ -333,7 +329,6 @@ for (const theme of themes) {
     await openSara(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('heading', { level: 2, name: 'The evidence behind it' })).toBeVisible();
-    await expect(page.getByText('Highlighted text is the exact evidence the assessment rests on.')).toBeVisible();
     // Ordered by weight; the three at 15% keep the scoring guide's order.
     await expect(page.getByRole('article').getByRole('heading', { level: 3 })).toHaveText([
       'LLM systems in production · weight 25%',

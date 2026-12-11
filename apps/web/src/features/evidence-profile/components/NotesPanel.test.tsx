@@ -37,11 +37,8 @@ const draw = (v: NotesView) =>
   );
 
 describe('NotesPanel', () => {
-  it('says notes are not evidence, and that the job has none yet', () => {
+  it('says the job has no notes yet', () => {
     draw(view());
-    expect(
-      screen.getByText('Notes are for your team. They are not evidence and do not change the score.'),
-    ).toBeTruthy();
     expect(screen.getByText('No notes yet for this job.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add note' }).className).not.toContain('bg-action');
   });

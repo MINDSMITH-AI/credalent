@@ -131,7 +131,6 @@ test('Scenario: Watch progress: the share done and the count, announced politely
   await signIn(page, { email: creator });
   await openFromJobs(page, 'Data Engineer');
   await expect(page.getByRole('heading', { level: 2, name: 'Add CVs' })).toHaveCount(1);
-  await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.locator('output').filter({ hasText: /^Reading 1 CV…0 done$/ })).toBeVisible();
   await expect(page.getByRole('img', { name: '0% done' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'What happens to each CV' })).toBeVisible();
@@ -147,7 +146,6 @@ test('Scenario: The done summary of Senior AI Engineer counts the suggestions, a
 }) => {
   await signIn(page, { email: AP });
   await openFromJobs(page, 'Senior AI Engineer', false);
-  await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.getByText(/^Done\. \d+ CVs in \d+ (minutes?|hours?|days?)\.$/)).toBeVisible();
   // As on Results (simple-results.spec.ts): Sara alone matches strongly with most of it checked; the other seven are
   // below the Maybe line on what assess() stored from their evidence (seed.ts).

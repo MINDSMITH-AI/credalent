@@ -351,7 +351,6 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(
     preview(page).getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toHaveCount(3);
-  await expect(preview(page)).toContainText('Nothing changes until you confirm.');
   await expect(row(page, 'Sara Al Qahtani')).not.toContainText('Open decision pack');
   // Focus moved into the preview: Tab reaches the pack choice, its name, the reason (AIV-P1-165), then Confirm.
   await page.keyboard.press('Tab');
@@ -415,9 +414,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(page.getByText(addedBy)).toHaveCount(4);
   await expect(page.getByText(/^Added by .+ on \d{1,2} [A-Z][a-z]+ \d{4}$/)).toHaveCount(4);
   await expect(
-    page.getByText(
-      'Shared packs show evidence summaries and sources, not raw files. 1 other candidate stays in the ranking and can be added to a later pack.',
-    ),
+    page.getByText('1 other candidate stays in the ranking and can be added to a later pack.'),
   ).toBeVisible();
   // AIV-P2-011 Scenario: Loading: until the worker has written them, each card says so, its score already shown.
   for (const name of ASSESSED) {
@@ -719,7 +716,6 @@ for (const theme of themes) {
     await expect(app.getByRole('heading', { level: 1 })).toHaveCount(0);
     await expect(app.getByRole('button')).toHaveCount(0);
     await expect(app.getByRole('link')).toHaveCount(0);
-    await expect(page.getByText('This is how the hiring owner will see this pack.', { exact: false })).toBeHidden();
     // The job, the date prepared and "Confidential", in ink.
     await expect(shortlist(page).getByText('Shortlist · Senior AI Engineer', { exact: true })).toBeVisible();
     const title = shortlist(page).getByRole('heading', { level: 2 });
@@ -727,7 +723,6 @@ for (const theme of themes) {
     expect(await css(title, 'color')).toBe('rgb(27, 23, 32)');
     await expect(shortlist(page).getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
     // The top summary and each card, with every citation and value-basis marker shown on screen.
-    await expect(shortlist(page).getByText(/^4 candidates, /)).toBeVisible();
     await expect(shortlist(page).getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();
     await expect(shortlist(page).getByRole('region', { name: 'Summary' }).getByRole('listitem')).toHaveCount(4);
     for (const name of ASSESSED) await expect(shortlist(page).getByRole('region', { name })).toBeVisible();
@@ -761,9 +756,6 @@ test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a b
     header.getByText('Not shared yet. The link and how long it works are set when you share.', { exact: true }),
   ).toBeVisible();
   await expect(view.getByRole('heading', { level: 2 })).toHaveText('Who should you interview?');
-  await expect(
-    view.getByText(/^4 candidates, scored out of 100 against the 3 competencies you approved\./),
-  ).toBeVisible();
   const glance = view.getByRole('region', { name: 'At a glance' });
   await expect(glance.getByText('Observed', { exact: true })).toHaveCount(4);
   await expect(glance.getByText(/^55$/)).toBeVisible();
@@ -831,9 +823,6 @@ test('AIV-P1-176 Scenarios: cards in order with cited evidence, the recruiter bo
   await knowSara(page);
   await openPreview(page);
   const list = candidates(page);
-  await expect(
-    list.getByText('In order of the score backed by evidence. A claim counts zero until someone can inspect it.'),
-  ).toBeVisible();
   const cards = list.getByRole('region');
   await expect(cards).toHaveCount(4);
   await expect(cards.first()).toContainText(/^1.+Highest score in this pack/);
@@ -858,7 +847,7 @@ test('AIV-P1-176 Scenarios: cards in order with cited evidence, the recruiter bo
   await expect(shortlist(page).getByRole('region', { name: 'At a glance' })).not.toContainText(/AED|Dubai|Weekdays/);
   await expect(shortlist(page).getByRole('table')).not.toContainText(/AED|Dubai|Weekdays/);
   // The choice: shown, disabled on every card, out of the keyboard's reach, and pressing it sends nothing.
-  await expect(list.getByText('The hiring owner chooses here. Nothing is recorded in this preview.')).toHaveCount(4);
+  await expect(list.getByText('The hiring owner chooses here.')).toHaveCount(4);
   for (const label of ['Interview', 'Hold', 'Pass'])
     await expect(list.getByRole('button', { name: label })).toHaveCount(4);
   await expect(list.getByRole('button', { disabled: false })).toHaveCount(0);
@@ -943,13 +932,9 @@ for (const theme of themes) {
     for (const card of await candidates(page).getByRole('region').all())
       expect(await css(card, 'break-inside')).toBe('avoid');
     // Left out: the line above the frame, "Back to the pack" and the disabled choices.
-    await expect(page.getByText('This is how the hiring owner will see this pack.', { exact: false })).toBeHidden();
     await expect(page.getByRole('link', { name: 'Back to the pack' })).toBeHidden();
-    await expect(page.getByText('The hiring owner chooses here. Nothing is recorded in this preview.')).toHaveCount(4);
-    for (const hint of await page
-      .getByText('The hiring owner chooses here. Nothing is recorded in this preview.')
-      .all())
-      await expect(hint).toBeHidden();
+    await expect(page.getByText('The hiring owner chooses here.')).toHaveCount(4);
+    for (const hint of await page.getByText('The hiring owner chooses here.').all()) await expect(hint).toBeHidden();
     await expect(candidates(page).getByRole('button')).toHaveCount(0);
   });
 }
@@ -1023,7 +1008,6 @@ for (const theme of themes) {
     // AIV-P1-322: the table lists the assessed only, so the preview opens on Daniel, already in the pack above.
     await tick(page, 'Daniel Novak');
     await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
-    await expect(preview(page)).toContainText('Nothing changes until you confirm.');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await preview(page).getByRole('button', { name: 'Cancel' }).click();

@@ -179,7 +179,6 @@ export function EvidenceCards({
           <h2 id="evidence" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
             {t('evidenceProfile.simple.proof')}
           </h2>
-          <p className="text-meta text-text-2">{t('candidateProfile.evidenceIntro')}</p>
         </div>
         {cards.map((card) => {
           const shown = open.has(card.competencyId);

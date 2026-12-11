@@ -179,7 +179,6 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
           <h2 id="evidence-by-competency" className="font-display text-section text-text">
             {t('title')}
           </h2>
-          <p className="max-w-[80ch] text-body text-text-2">{t('intro')}</p>
         </div>
         {request && request.count > 0 && (
           <Button variant="primary" onClick={request.onPreview}>
@@ -211,7 +210,6 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
               {t(`legend.${state}`)}
             </li>
           ))}
-          <li>{t('legend.order')}</li>
         </ul>
       </div>
       <DataTable
@@ -231,7 +229,6 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
               rowLabel: (row: ScoredRow) => t('select', { name: row.name ?? t('unnamed') }),
             },
           })}
-        {...(ready && ready.rows.length > 0 && { footer: <span>{t('footer')}</span> })}
         {...(view.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
@@ -244,7 +241,6 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
           <h2 id="evidence-next-step" className="font-display text-card text-text">
             {t('next.unbacked', { count: ready.unbacked })}
           </h2>
-          <p className="text-body text-text-2">{t('next.unbackedBody')}</p>
           {onRequestUnbacked && (
             <div>
               {/* Its name tells it apart from the title row's "Request evidence" (drafted requests); it starts with the
@@ -290,8 +286,8 @@ function Stats({ ready }: { ready: EvidenceMatrixView }) {
   const percent = (value: number | null) => (value === null ? null : t('percentAverage', { value }));
   return (
     <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      <StatTile {...basis} label={t('stat.covers')} value={percent(stats.covers)} detail={t('stat.coversDetail')} />
-      <StatTile {...basis} label={t('stat.backed')} value={percent(stats.backed)} detail={t('stat.backedDetail')} />
+      <StatTile {...basis} label={t('stat.covers')} value={percent(stats.covers)} />
+      <StatTile {...basis} label={t('stat.backed')} value={percent(stats.backed)} />
       {ready.requests && (
         <>
           <StatTile

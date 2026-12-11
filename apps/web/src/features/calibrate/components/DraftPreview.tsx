@@ -60,7 +60,6 @@ export function DraftPreview({
         confirmLabel={t('confirm')}
         pendingLabel={t('pending')}
         cancelLabel={t('discard')}
-        footer={t('footer')}
         errorMessage={t('error')}
         confirmDisabled={!confirmable}
         onConfirm={onConfirm}

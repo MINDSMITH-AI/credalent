@@ -45,7 +45,6 @@ export function InviteOwnerDialog({
           confirmLabel={t('confirm')}
           pendingLabel={t('pending')}
           cancelLabel={t('cancel')}
-          footer={t('footer')}
           errorMessage={t('failed')}
           confirmDisabled={!view.canConfirm}
           onConfirm={view.onConfirm}

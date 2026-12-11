@@ -18,7 +18,7 @@ export function SignInTimings({ view, canEdit }: { view: SettingsView; canEdit: 
           if (canEdit) void view.onSave();
         }}
       >
-        <FoldedTimings title={t('title')} help={t('help')} keys={SIGN_IN_KEYS} view={view} canEdit={canEdit}>
+        <FoldedTimings title={t('title')} keys={SIGN_IN_KEYS} view={view} canEdit={canEdit}>
           {canEdit && <SaveArea view={view} label={t('save')} variant="secondary" />}
         </FoldedTimings>
       </form>

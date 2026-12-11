@@ -120,7 +120,7 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
     displayName = 'ayesha.perera@example.com';
     const body = await (await get()).text();
     expect(body).toContain('"Member with no name (ayesha)","user","","Arjun Menon"');
-    expect(body).toContain(' UTC by Member with no name (ayesha). ');
+    expect(body).toContain(' UTC by Member with no name (ayesha).');
     expect(body).not.toContain('@');
   });
 

@@ -236,7 +236,6 @@ test('Scenario: Offer and pick, from the recruiter to the candidate and back: no
   await dialog.getByRole('button', { name: 'Preview' }).click();
   const preview = dialog.getByRole('region', { name: 'Preview: times for Priya Nair' });
   await expect(preview).toContainText('Not sent yet');
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   await expectAccessibleInBothThemes(page);
   expect([await offers('Priya Nair'), (await emails('interview-times')).length]).toEqual([0, 0]);
   await preview.getByRole('button', { name: 'Send times' }).focus();

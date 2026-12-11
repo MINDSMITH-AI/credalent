@@ -85,7 +85,6 @@ describe('Scenario: Changing the switch is audited and approves nothing (the car
     await userEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     const dialog = screen.getByRole('dialog', { name: 'Turn off approval for new workspaces?' });
     expect(dialog.textContent).toContain('Workspaces already waiting stay waiting until you decide each one.');
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
     const confirm = within(dialog).getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'Pilot ope');
     expect(confirm.disabled).toBe(true);

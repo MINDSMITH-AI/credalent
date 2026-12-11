@@ -18,7 +18,7 @@ export default async function PacksPage() {
   if (!rows) return null;
   return (
     <>
-      <PageHeader title={t('shell.nav.packs')} description={t('packsList.lead')} />
+      <PageHeader title={t('shell.nav.packs')} />
       <PacksList view={{ status: 'ready', rows }} />
     </>
   );

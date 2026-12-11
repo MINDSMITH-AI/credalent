@@ -94,7 +94,6 @@ export function ScoreEffect({ state, first }: { state: EffectState; first: strin
         )}
         {state.status === 'pending' && <p className="text-body text-text-2">{t('scorecard.effect.pending')}</p>}
         <EffectLines state={state} />
-        <p className="text-meta text-text-2">{t('scorecard.effect.logged')}</p>
       </div>
     </Card>
   );

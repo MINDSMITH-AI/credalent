@@ -6,7 +6,7 @@ export default async function CandidatesLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <PageHeader title={t('shell.nav.candidates')} description={t('people.lead')} />
+      <PageHeader title={t('shell.nav.candidates')} />
       <People view={{ status: 'loading' }} />
     </>
   );

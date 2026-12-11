@@ -210,11 +210,7 @@ for (const theme of themes) {
 test('Scenario: The longer draft stays a draft the recruiter decides on', async ({ page, context }) => {
   const title = `Long QA Engineer ${Date.now()}`;
   await draftLong(page, title);
-  await expect(
-    page.getByText(
-      'Competencies are the competencies and knowledge the job needs. Keep, edit or remove each, and add the suggestions that apply. Nothing is saved until you choose Save job and scoring guide.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText('Nothing is saved until you choose Save job and scoring guide.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove Bug Reporting' }).click();
   // Nothing was saved by drafting or removing: another tab's Jobs list has no such job.
   const jobs = await context.newPage();
@@ -244,10 +240,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
 test('Scenario: Before drafting', async ({ page }) => {
   await fill(page, 'Senior AI Engineer', DESCRIPTION);
   await expect(
-    page.getByText(
-      'Choose Draft competencies. Competencies are the competencies and knowledge the job needs. Credalent reads the description for Senior AI Engineer, drafts the competencies it ' +
-        'states, and suggests the ones it leaves out, such as knowledge of your industry or market.',
-    ),
+    page.getByText('Choose Draft competencies to draft them from the description for Senior AI Engineer.'),
   ).toBeVisible();
   await expect(table(page)).toHaveCount(0);
 });

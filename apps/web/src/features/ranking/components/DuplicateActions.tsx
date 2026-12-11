@@ -48,7 +48,6 @@ export function DuplicateActions({
   const card = {
     cancelLabel: t('cancel'),
     closeLabel: t('close'),
-    footer: t('footer'),
     errorMessage: t('failed'),
     onCancel: () => {},
   };

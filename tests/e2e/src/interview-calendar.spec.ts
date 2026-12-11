@@ -840,8 +840,6 @@ test('A crowded time: "+1" opens Day, "+1" there opens List, and a suggested tim
   const table = page.getByRole('table', { name: 'Interviews' });
   for (const name of ['Tarek Mansour', 'Imran Qureshi', 'Sneha Iyer', 'Kristine Dela Cruz', 'Youssef Aziz'])
     await expect(table).toContainText(name);
-  // No calendar to drag onto, so List offers no dragging.
-  await expect(queue(page)).not.toContainText('drag a name');
   await expect(queue(page).locator('[data-person]')).toHaveCount(0);
 });
 
@@ -889,9 +887,7 @@ test('"Plan Round 2" says what it did beside the record, and the round waits und
   await open(page);
   const done = queue(page).getByRole('region', { name: 'Done without a booked time' });
   await done.getByRole('button', { name: 'Plan Round 2 for Omar Al Suwaidi' }).click();
-  await expect(done.getByRole('status')).toHaveText(
-    'Next round planned, not scheduled yet. Nobody has been contacted.',
-  );
+  await expect(done.getByRole('status')).toHaveText('Next round planned, not scheduled yet.');
   await expect(queue(page).getByRole('region', { name: AI })).toContainText('Round 2');
   await expect(done).toContainText('Omar Al Suwaidi');
 });

@@ -17,7 +17,6 @@ export function CorrectName({ view }: { view: NameView }) {
       open={view.open}
       onOpenChange={view.onOpenChange}
       title={t('title')}
-      description={t('description')}
       closeLabel={t('close')}
       closeDisabled={view.pending}
       trigger={<Button size="compact">{t('open')}</Button>}

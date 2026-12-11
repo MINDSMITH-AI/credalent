@@ -201,13 +201,12 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
     expect(resend.onConfirm).not.toHaveBeenCalled();
   });
 
-  it('the preview shows the message as sent and "Nothing is sent until you confirm."; only its Send again sends', () => {
+  it('the preview shows the message as sent; only its Send again sends', () => {
     const resend = view({ opened: sara });
     showWith([sara], resend);
     const preview = screen.getByRole('region', { name: 'Send the evidence request to Sara Al Qahtani again' });
     expect(preview.textContent).toContain('For Senior AI Engineer');
     expect(preview.textContent).toContain('Could you share the evaluation set?');
-    expect(preview.textContent).toContain('Nothing is sent until you confirm.');
     fireEvent.click(within(preview).getByRole('button', { name: 'Send again' }));
     expect(resend.onConfirm).toHaveBeenCalledOnce();
   });

@@ -97,7 +97,6 @@ async function reveal(page: Page, name: Name, policy: string) {
   await page.keyboard.press('Enter');
   const card = panel.getByRole('region', { name: 'What the candidate will see' });
   await expect(card).toContainText(SCENARIO);
-  await expect(card.getByText('Nothing is sent until you choose Reveal and copy link.')).toBeVisible();
   // The preview stores nothing.
   expect(await attempts(name)).toEqual([]);
   await card.getByLabel('Task title').fill('Fix the decline mix');
@@ -350,11 +349,7 @@ for (const [i, theme] of themes.entries())
       variant.getByText('Based on the original: “Declines rose 4 points last week on one issuer”'),
     ).toBeVisible();
     await expect(variant.getByText('Probes the same evidence: “Fixed the retry storm”')).toBeVisible();
-    await expect(
-      card.getByText(
-        'Same competency, AI-use policy and suggested time. Nothing is sent until you choose Use this variant.',
-      ),
-    ).toBeVisible();
+    await expect(card.getByText('Same competency, AI-use policy and suggested time.')).toBeVisible();
     // Nothing exists until "Use this variant".
     expect(await attempts(name)).toEqual([]);
     await expectAccessible(page);

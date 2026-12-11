@@ -425,11 +425,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     );
     expect(document.activeElement).toBe(note);
     // Saved, and it says so beside the error, not instead of it.
-    await waitFor(() =>
-      expect(fixes.parentElement?.textContent).toContain(
-        'Draft saved. Nothing changes the assessment until a scorecard is submitted.',
-      ),
-    );
+    await waitFor(() => expect(fixes.parentElement?.textContent).toContain('Draft saved.'));
     expect(screen.getByText(INCOMPLETE)).toBeTruthy();
 
     await user.type(note, 'Asked how she measured retrieval quality; she gave no recall figures');
@@ -497,7 +493,6 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
     await ready(user);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     const preview = screen.getByRole('region', { name: 'Preview: submit this scorecard' });
-    expect(within(preview).getByText('Nothing changes until you confirm.')).toBeTruthy();
     expect(within(preview).getByText('From 55 to 67 of 100 backed by evidence.')).toBeTruthy();
     expect(within(preview).getByRole('link', { name: 'Source: this scorecard' })).toBeTruthy();
     // SAFETY: mutation check: sent from onSubmit, before the confirm -> this expectation failed
@@ -529,7 +524,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
 });
 
 describe('Scenario: Recommendation is not a decision', () => {
-  it('a recommendation is one field of the draft, beside the line that says who decides', async () => {
+  it('a recommendation is one field of the draft', async () => {
     const user = userEvent.setup();
     show();
     const group = screen.getByRole('radiogroup', { name: 'Next-stage recommendation' });
@@ -539,9 +534,6 @@ describe('Scenario: Recommendation is not a decision', () => {
         .map((r) => r.parentElement?.textContent),
     ).toEqual(['Recommend for the Round 2 shortlist', 'Ask for more evidence first', 'Do not recommend for Round 2']);
     await user.click(within(group).getByRole('radio', { name: 'Recommend for the Round 2 shortlist' }));
-    expect(
-      screen.getByText('A recommendation, not a decision. The recruiter records the decision in the decision pack.'),
-    ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save and close' }));
     // The draft is all that is sent: no stage, no decision.
     expect(Object.keys(fake.save.mock.calls.at(-1)?.[0])).toEqual(['interviewId', 'draft']);
@@ -689,11 +681,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
       (within(rating('Cost and reliability')).getByRole('radio', { name: 'Strongly shown' }) as HTMLInputElement)
         .checked,
     ).toBe(true);
-    expect(
-      screen.getByText(
-        'The scorecard is filled from the summary. Check each rating and note before the scorecard is submitted.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('The scorecard is filled from the summary. Check each rating and note.')).toBeTruthy();
     // Nothing was submitted: the interviewer still submits the scorecard (AGENTS.md 1.5).
     expect(fake.submit).not.toHaveBeenCalled();
     await waitFor(() => expect(fake.save).toHaveBeenCalled(), { timeout: 3000 });
@@ -701,8 +689,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
 });
 
 // AIV-P2-005: "Effect on the assessment", with the assessment’s preview faked as it answers for Daniel (55, Supporting).
-const EMPTY =
-  'Rate Retrieval and evaluation to preview how the score would change. Nothing is applied until you submit.';
+const EMPTY = 'Rate Retrieval and evaluation to preview how the score would change.';
 const UNAVAILABLE = 'Preview unavailable. Your rating is kept and will be applied when you submit.';
 const effectCard = () =>
   screen.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).parentElement as HTMLElement;
@@ -723,12 +710,9 @@ const RATED = {
 };
 
 describe('Scenario: Before any rating', () => {
-  it('names the first competency, says nothing is applied until submit, and previews nothing', async () => {
+  it('names the first competency and previews nothing', async () => {
     show();
     expect(within(effectCard()).getByText(EMPTY)).toBeTruthy();
-    expect(
-      within(effectCard()).getByText('Every change is logged with your name, the time and your note.'),
-    ).toBeTruthy();
     await wait(500);
     expect(fake.preview).not.toHaveBeenCalled();
   });

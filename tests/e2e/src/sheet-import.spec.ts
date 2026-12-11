@@ -179,7 +179,6 @@ for (const theme of themes) {
     // Nobody is added until "Add 12 people to this job", which waits for the confirmation tick.
     const add = page.getByRole('button', { name: 'Add 12 people to this job' });
     await expect(add).toBeDisabled();
-    await expect(page.getByText('Nothing changes until you confirm.')).toBeVisible();
     expect(await applicationsOn(jobId)).toBe(0);
     await expectAccessible(page);
 

@@ -23,7 +23,6 @@ export function StatusChange(view: StatusChangeView) {
         pending: t(`${view.change}.pending`),
         cancel: t('cancel'),
         close: t('close'),
-        footer: t('footer'),
         failed: t('failed'),
         reason: t('reason'),
       }}

@@ -38,7 +38,6 @@ test('Scenario: Compare three, by keyboard', async ({ page }) => {
     await expect(box).toBeChecked();
   }
   await expect(bar(page).getByRole('status')).toHaveText('3 selected');
-  await expect(bar(page)).toContainText('Bulk actions always show a preview first.');
   // The URL carries opaque ids only, and the selection survives a reload.
   expect(new URL(page.url()).searchParams.get('selected')).toMatch(/^[0-9a-f-]{36}(,[0-9a-f-]{36}){2}$/);
   await page.reload();
@@ -94,8 +93,6 @@ for (const theme of themes)
     const card = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
     await expect(card.getByText('Not sent yet')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Send 2 requests' })).toBeVisible();
-    // AIV-P1-213: the footer names the button shown.
-    await expect(card.getByText('Nothing is sent until you choose Send 2 requests. Replies go to you.')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await card.getByRole('button', { name: 'Cancel' }).click();

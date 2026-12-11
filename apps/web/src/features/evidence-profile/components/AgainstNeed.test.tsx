@@ -64,17 +64,12 @@ describe('Feature: Against what the job needs', () => {
     expect(rowOf(name).textContent).toBe(name + line + verdict);
   });
 
-  it('Scenario: Summary count, with the legend, the intro and the footnote', () => {
+  it('Scenario: Summary count, with the legend and the footnote', () => {
     show(SARA);
     const section = screen.getByRole('region', { name: 'Against what the job needs' });
     expect(within(section).getByRole('heading', { level: 3 }).textContent).toBe(
       'At the needed level on 4 of 6 competencies',
     );
-    expect(
-      within(section).getByText(
-        'Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide. Where the backed shape falls inside the needed one, there is a gap.',
-      ),
-    ).toBeTruthy();
     for (const legend of ['Backed by evidence', 'Claimed', 'What the job needs'])
       expect(within(section).getByText(legend, { exact: true })).toBeTruthy();
     expect(

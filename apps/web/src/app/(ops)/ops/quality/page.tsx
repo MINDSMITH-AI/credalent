@@ -18,7 +18,7 @@ export default async function QualityPage() {
   const [t, all] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), qualityReads()]);
   return (
     <>
-      <PageHeader title={t('ops.quality.title')} description={t('ops.quality.description')} />
+      <PageHeader title={t('ops.quality.title')} />
       <QualityReport view={qualityView(all)} />
     </>
   );

@@ -64,7 +64,7 @@ type NewJobLabels = {
   keepEditing: string;
   close: string;
   errors: { title: string; jobType: string; failed: string; saveFailed: string; saveForbidden: string };
-  redraft: { title: string; body: string; confirm: string; cancel: string; footer: string; unnamed: string };
+  redraft: { title: string; body: string; confirm: string; cancel: string; unnamed: string };
 };
 
 type Option = { value: string; label: string };
@@ -334,7 +334,6 @@ export function NewJobForm(props: NewJobFormProps) {
         confirmLabel={labels.redraft.confirm}
         pendingLabel={labels.drafting}
         cancelLabel={labels.redraft.cancel}
-        footer={labels.redraft.footer}
         errorMessage={labels.errors.saveFailed}
         closeLabel={labels.close}
         onConfirm={props.onConfirmRedraft}

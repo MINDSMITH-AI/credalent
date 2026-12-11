@@ -45,7 +45,7 @@ test('Scenario: the counts, the top 3 and everyone highest first, with no verdic
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Select all 8 shown' })).toBeVisible();
-  await expect(page.getByText(/^Showing 8 of 8\./)).toBeVisible();
+  await expect(page.getByText(/^Showing 8 of 8$/)).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/\d%\s?match|% best/);
   await expect(page.getByText(/Unlikely fit/)).toHaveCount(0);
   // AIV-P1-332 "One primary button": "Compare top 3"; every "Invite to interview" is secondary.
@@ -140,7 +140,7 @@ test('Scenario: "Invite to interview" changes nothing until a person confirms', 
     .getByRole('region', { name: 'Your top 3' })
     .getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' })
     .click();
-  const note = page.getByText('Nothing changes until you confirm.');
+  const note = page.getByRole('region', { name: /^Preview: / });
   await expect(note).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(note).toBeHidden();

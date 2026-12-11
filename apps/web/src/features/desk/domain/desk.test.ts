@@ -180,12 +180,8 @@ describe('The greeting by the hour in the workspace time zone (AIV-P1-266)', () 
     const t = await getTranslations('en', TZ);
     const today = new Date('2026-12-05T04:30:00Z'); // Saturday 5 December, 08:30 in Dubai
     expect(t('desk.simple.greeting', { part: dayPart(today, TZ) })).toBe('Good morning');
-    expect(t('desk.simple.lead', { today, count: 3 })).toBe(
-      'Saturday 5 December. 3 things need you today. Everything else is moving on its own.',
-    );
-    expect(t('desk.simple.lead', { today, count: 1 })).toBe(
-      'Saturday 5 December. 1 thing needs you today. Everything else is moving on its own.',
-    );
+    expect(t('desk.simple.lead', { today, count: 3 })).toBe('Saturday 5 December. 3 things need you today.');
+    expect(t('desk.simple.lead', { today, count: 1 })).toBe('Saturday 5 December. 1 thing needs you today.');
     expect(t('desk.simple.lead', { today, count: 0 })).toBe('Saturday 5 December. Nothing needs you today.');
   });
 });

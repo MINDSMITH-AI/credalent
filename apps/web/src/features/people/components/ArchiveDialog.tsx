@@ -7,7 +7,7 @@ import { ARCHIVE_REASON_MAX, type ArchiveView, type Blocked } from '../domain/ar
 
 // AIV-P2-140: Archive and Restore, from All people and the candidate profile. No artboard draws them (a listed
 // deviation): the shared PreviewConfirmCard, as the other bulk actions use it, lists who is affected and who is not
-// and why, takes a required reason, and says "Nothing changes until you confirm."
+// and why, takes a required reason.
 
 /** The outcome of the last confirm, a failed check, and the open preview. */
 export function ArchiveDialog({ view }: { view: ArchiveView }) {
@@ -57,7 +57,6 @@ export function ArchiveDialog({ view }: { view: ArchiveView }) {
           pendingLabel={t(`pending.${preview.mode}`)}
           confirmDisabled={preview.people.length === 0}
           cancelLabel={t('cancel')}
-          footer={t('footer')}
           errorMessage={t('failed')}
           onConfirm={view.onConfirm}
           onCancel={view.onCancel}

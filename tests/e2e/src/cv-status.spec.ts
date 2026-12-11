@@ -213,7 +213,7 @@ test('Scenario: Each row says its own status, the footer counts every row, a ban
     item(page, 'We could not read this CV. Try again.').getByRole('button', { name: /^Try again/ }),
   ).toHaveCount(1);
   // AIV-P1-322: the table holds the one assessed; the other seven are named under it.
-  await expect(page.getByText(/^Showing 1 of 1\./)).toBeVisible();
+  await expect(page.getByText(/^Showing 1 of 1$/)).toBeVisible();
   await expect(page.getByRole('heading', { name: /^7 not assessed yet/ })).toBeVisible();
   await expect(page.getByText('Assessing 1 CV')).toBeVisible();
 });
@@ -252,7 +252,7 @@ test('Scenario: The ranking and an open profile refresh on their own when CV A f
   }
 
   // No reload: each page refreshes itself while a CV is read.
-  await expect(page.getByText(/^Showing 2 of 2\./)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^Showing 2 of 2$/)).toBeVisible({ timeout: 20_000 });
   await expect(row(page, 'Daniel Novak').getByRole('img', { name: /backed by evidence/ })).toBeVisible();
   await expect(page.getByText(/^Assessing \d+ CVs?$/)).toHaveCount(0);
   await expect(profile.getByRole('heading', { level: 1 })).toHaveText('Daniel Novak', { timeout: 20_000 });

@@ -67,8 +67,7 @@ describe('ArchiveDialog', () => {
     expect(dialog.textContent).toContain(
       'Sara Al Qahtani is in a live process on Senior AI Engineer. Record the decision first.',
     );
-    expect(dialog.textContent).toContain('Nothing is sent or deleted, and no score or stage changes.');
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
+    expect(dialog.textContent).toContain('They leave your lists. You can restore them at any time.');
   });
 
   // SAFETY: mutation check: removed the empty-reason guard in useArchiveController.onConfirm -> this test failed

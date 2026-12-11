@@ -40,7 +40,7 @@ export function HireSection({
             <p className="text-body text-text-2">{t('none')}</p>
           ) : (
             <>
-              <p className="max-w-[72ch] text-body text-text-2">{owner ? t('lead') : t('onlyOwner')}</p>
+              {!owner && <p className="max-w-[72ch] text-body text-text-2">{t('onlyOwner')}</p>}
               <ul className="flex flex-col divide-y divide-border">
                 {advanced.map((m) => {
                   const name = names.get(m.candidateId) ?? '';
@@ -60,7 +60,6 @@ export function HireSection({
                           confirmLabel={t('preview.confirm')}
                           pendingLabel={t('preview.pending')}
                           cancelLabel={t('preview.cancel')}
-                          footer={t('preview.footer')}
                           errorMessage={t(hire.error === 'recorded' ? 'preview.recorded' : 'preview.failed')}
                           onConfirm={hire.onConfirm}
                           onCancel={hire.onCancel}

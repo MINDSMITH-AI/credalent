@@ -89,7 +89,6 @@ export function AcrossJobs({ roles }: { roles: RolesView }) {
             </li>
           ))}
         </ul>
-        <p className="text-meta text-text-2">{t('candidateProfile.roles.footer')}</p>
       </section>
     </Card>
   );

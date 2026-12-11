@@ -69,9 +69,6 @@ const LINES: [name: string, repository: string, outcome: string, reason: string]
 test('Scenario: Each stored status and measure has one outcome, as an icon and a word', async ({ page }) => {
   await openEvidence(page);
   await expect(panel(page).getByRole('heading', { level: 2, name: 'Authorship checks' })).toBeVisible();
-  await expect(panel(page)).toContainText(
-    'Did the candidate do the work they link to? Checked before any of it counts.',
-  );
   for (const [name, repository, outcome, reason] of LINES) {
     const row = line(page, name, repository);
     await expect(row).toHaveCount(1);

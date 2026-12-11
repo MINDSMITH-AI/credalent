@@ -6,12 +6,7 @@ export default async function JobsLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <JobsHeader
-        title={t('shell.nav.jobs')}
-        intro={t('jobsList.intro')}
-        hints={jobsHints(t)}
-        add={t('jobsList.add')}
-      />
+      <JobsHeader title={t('shell.nav.jobs')} hints={jobsHints(t)} add={t('jobsList.add')} />
       <JobsList view={{ status: 'loading' }} />
     </>
   );

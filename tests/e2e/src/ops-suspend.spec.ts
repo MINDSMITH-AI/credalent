@@ -11,7 +11,7 @@ import { approvedWorkspace, PIA } from './workspaces.ts';
 // people only.
 
 const BANNER = 'This workspace is paused by Credalent. You can read everything. New work is paused.';
-const PREVIEW = 'Members can still read everything. New work, AI calls and emails stop. Nothing is deleted.';
+const PREVIEW = 'Members can still read everything. New work, AI calls and emails stop.';
 
 /** A new workspace and its admin, signed in, in a browser context of their own. */
 async function newWorkspace(browser: Browser, theme: (typeof themes)[number], baseURL: string) {
@@ -62,7 +62,6 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: `Suspend ${member.name}?` });
     await expect(dialog).toContainText(PREVIEW);
-    await expect(dialog).toContainText('Nothing changes until you confirm.');
     const confirm = dialog.getByRole('button', { name: 'Confirm' });
     await expect(confirm).toBeDisabled();
     await expectAccessible(page);

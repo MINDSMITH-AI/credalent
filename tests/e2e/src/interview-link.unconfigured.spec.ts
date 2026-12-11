@@ -94,12 +94,11 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signIn(page, { email: creator });
   const card = await schedule(page, 'Daniel Novak', at(1, 14));
-  await expect(card).toContainText('Nothing changes until you confirm.');
   await expect(card.getByRole('button', { name: 'Create link' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Send invitation' })).toHaveCount(0);
   // "Not now" creates no link.
   await card.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByText('Scheduled. Nobody has been contacted.')).toBeVisible();
+  await expect(page.getByText('Scheduled.')).toBeVisible();
   expect(await links('Daniel Novak')).toEqual([]);
 
   // From the row: "Create interview link" opens the same preview.
@@ -116,9 +115,7 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   expect(text).toContain('Dear Daniel,');
   expect(text).toContain(`Open your interview page:\n${url}`);
   expect(text).toMatch(/Ask us to delete your data: \S+\/l\/delete\/\S+/);
-  await expect(
-    dialog.getByText('Shown once. Send it to Daniel Novak yourself. Credalent has not emailed it.'),
-  ).toBeVisible();
+  await expect(dialog.getByText('Shown once. Send it to Daniel Novak yourself.')).toBeVisible();
   // Copy puts each on the clipboard, and nothing is kept in browser storage.
   await dialog.getByRole('button', { name: 'Copy the link' }).click();
   await expect(dialog.getByText('Link copied.')).toBeVisible();
@@ -141,9 +138,7 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   expect(last?.action).toBe('interview.invitation_link_created');
 
   await dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(
-    page.getByText('Link created. Send it to the candidate yourself. Credalent has not emailed it.'),
-  ).toBeVisible();
+  await expect(page.getByText('Link created. Send it to the candidate yourself.')).toBeVisible();
   // The row says so, and never "Sent".
   await expect(page.getByText('Link created, not emailed')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make a new link for Daniel Novak' })).toBeVisible();

@@ -60,11 +60,7 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
         {t('simple.chart.title')}
       </h2>
       {/* Every match 0: one line says why the chart is empty, not an intro to marks that are not there (AIV-P1-277). */}
-      {nothing ? (
-        <p className="text-body text-text">{t('simple.chart.nothing')}</p>
-      ) : (
-        <p className="text-meta text-text-2">{t('simple.chart.intro')}</p>
-      )}
+      {nothing && <p className="text-body text-text">{t('simple.chart.nothing')}</p>}
       {/* Nothing to plot draws no axes: an empty scale would read as a finding. The line below says why. */}
       {points.length > 0 && (
         // Below 640 px the chart keeps its drawn width and scrolls sideways in a named, focusable region; the fade at
@@ -210,6 +206,7 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
           <li>{t('simple.chart.interviewZoneNote')}</li>
           <li>{t('simple.chart.proofZoneNote')}</li>
           <li>{t('simple.chart.hatchNote')}</li>
+          <li>{t('simple.chart.topNote')}</li>
         </ul>
       )}
       {missing > 0 && !nothing && (

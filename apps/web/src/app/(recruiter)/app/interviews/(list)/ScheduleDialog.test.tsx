@@ -126,7 +126,6 @@ describe('Schedule dialog', () => {
     show(schedule);
     await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
     const dialog = screen.getByRole('dialog', { name: 'Schedule Round 1' });
-    expect(within(dialog).getByText('Nobody is contacted.', { exact: false })).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(within(dialog).getByRole('alert').textContent).toBe('Choose an interviewer');
     await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
@@ -137,7 +136,7 @@ describe('Schedule dialog', () => {
     expect(schedule).not.toHaveBeenCalled();
   });
 
-  it('warns of a clash and keeps the time when asked, then says nobody was contacted', async () => {
+  it('warns of a clash and keeps the time when asked, then says it is scheduled', async () => {
     const schedule = vi
       .fn<(input: unknown) => Promise<ScheduleResult>>()
       .mockResolvedValueOnce({
@@ -168,7 +167,7 @@ describe('Schedule dialog', () => {
     // Where email is off the saved time opens the link preview (AIV-P1-307); "Not now" creates nothing.
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Scheduled. Nobody has been contacted.')).toBeTruthy();
+    expect(screen.getByText('Scheduled.')).toBeTruthy();
   });
 });
 
@@ -230,7 +229,6 @@ describe('Schedule dialog: the invitation preview (AIV-P2-090)', () => {
     expect(text).toContain('WhenThursday 3 December 2099, 11:00 Gulf time');
     expect(text).toContain('LengthAbout 45 minutes');
     expect(text).toContain('Reply to this email if this time does not suit you.');
-    expect(text).toContain('Nothing changes until you confirm.');
     expect(text).not.toMatch(/choose a time/i);
     expect(within(card).getByRole('button', { name: 'Send invitation' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Not now' })).toBeTruthy();
@@ -243,11 +241,7 @@ describe('Schedule dialog: the invitation preview (AIV-P2-090)', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Not now' }));
     expect(send).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(
-      screen.getByText(
-        'Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeTruthy();
   });
 
   it('Scenario: Send invitation sends the slot shown, then says it is sent; a refusal stays in the card', async () => {
@@ -261,7 +255,7 @@ describe('Schedule dialog: the invitation preview (AIV-P2-090)', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Send invitation' }));
     expect(send).toHaveBeenLastCalledWith({ interviewId: daniel.id, scheduledAt: '2099-12-03T07:00:00.000Z' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeTruthy();
+    expect(screen.getByText('Sent.')).toBeTruthy();
   });
 });
 
@@ -303,14 +297,14 @@ describe('Reschedule', () => {
       keepClash: false,
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
-    expect(screen.getByText('Rescheduled. Nobody has been contacted.')).toBeTruthy();
+    expect(screen.getByText('Rescheduled.')).toBeTruthy();
   });
 
   it('says someone else moved it, and stays open', async () => {
     const dialog = await open(async () => ({ ok: false, error: 'movedMeanwhile' }));
     await save(dialog);
     expect(within(dialog).getByRole('alert').textContent).toContain(
-      'Someone changed this interview after you opened it. Nothing was changed.',
+      'Someone changed this interview after you opened it. Reload the page to see it.',
     );
   });
 
@@ -347,11 +341,7 @@ describe('Reschedule', () => {
     expect(card.textContent).toContain('An invitation you already sent shows the old time.');
     await userEvent.click(within(card).getByRole('button', { name: 'Not now' }));
     expect(send).not.toHaveBeenCalled();
-    expect(
-      screen.getByText(
-        'Rescheduled. Each interviewer has an updated calendar file. The candidate has not been contacted.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Rescheduled. Each interviewer has an updated calendar file.')).toBeTruthy();
   });
 
   it('where email is off, the link preview says the old link no longer opens, not that an invitation shows the old time', async () => {
@@ -393,7 +383,6 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
   it('Scenario: the same preview, with "Create link" and no "Send invitation"; "Not now" creates nothing', async () => {
     const makeLink = vi.fn<MakeLink>();
     const card = await draft({ makeLink });
-    expect(card.textContent).toContain('Nothing changes until you confirm.');
     expect(within(card).getByRole('button', { name: 'Create link' })).toBeTruthy();
     expect(within(card).queryByRole('button', { name: 'Send invitation' })).toBeNull();
     expect(card.textContent).not.toContain('Subject:');
@@ -424,9 +413,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     expect(copy).toHaveBeenLastCalledWith(TEXT);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(
-      screen.getByText('Link created. Send it to the candidate yourself. Credalent has not emailed it.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Link created. Send it to the candidate yourself.')).toBeTruthy();
     // Shown once: nothing of it stays on the page, or in storage.
     expect(document.body.textContent).not.toContain(URL);
     expect(localStorage.length + sessionStorage.length).toBe(0);
@@ -484,7 +471,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Scheduled. Nobody has been contacted.')).toBeTruthy();
+    expect(screen.getByText('Scheduled.')).toBeTruthy();
   });
 
   it('where email is on, the row offers no link: the invitation is sent instead', () => {

@@ -61,7 +61,6 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
       pendingLabel={outbound ? tShare('sending') : t('copying')}
       confirmDisabled={preview.status !== 'ready'}
       cancelLabel={tShare('cancel')}
-      footer={tShare('footer')}
       errorMessage={wording(view.error ?? 'failed')}
       onConfirm={view.onConfirm}
       onCancel={() => undefined}

@@ -145,7 +145,7 @@ export function Compare({
         title={title}
         description={
           <>
-            {rows.length === 0 ? t('compare.awaitingRubric', { job: view.jobTitle }) : t('compare.simple.subtitle')}
+            {rows.length === 0 && t('compare.awaitingRubric', { job: view.jobTitle })}
             <span className="hidden text-meta text-text-2 print:block">
               {t('decisionPack.preview.prepared', { date: view.preparedAt })}
             </span>

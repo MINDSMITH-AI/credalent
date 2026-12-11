@@ -226,12 +226,11 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   const invitation = dialog.getByRole('region', { name: 'Preview: invitation to Hala Saleh' });
   await expect(invitation).toContainText('Not sent yet');
-  await expect(invitation).toContainText('Nothing changes until you confirm.');
   await expectAccessible(page);
   // SAFETY: mutation check: clicked "Send invitation" before this count -> the "queued is 0" check failed (1)
   expect(await queued('interview-invitation')).toBe(0);
   await invitation.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeVisible();
+  await expect(page.getByText('Sent.', { exact: true })).toBeVisible();
   expect(await queued('interview-invitation')).toBe(1);
 
   // The value dashboard: no hire has completed, so interviews per completed hire is not yet available.
@@ -253,7 +252,6 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   await drawer.getByLabel('Ask about what is on this page').fill('Move Sara to Round 2');
   await drawer.getByRole('button', { name: 'Ask', exact: true }).click();
   const move = drawer.getByRole('region', { name: 'Preview: move Sara Al Qahtani to Round 2' });
-  await expect(move.getByText('Nothing changes until you confirm.')).toBeVisible();
   await expect(move.getByText('Round 1 complete')).toBeVisible();
   expect(await interviewRounds(sara)).toEqual([1]);
   await expectAccessibleInBothThemes(page);
@@ -355,7 +353,7 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
     expect(header).toBe('﻿"Time (UTC)","Action","Made by","Actor type","Kind","About","Reason","Change","Entry id"');
     const zaidName = zaid.slice(0, zaid.indexOf('@'));
     expect(intro).toContain(`Audit trail for job ${jobId}, exported `);
-    expect(intro).toContain(` UTC by ${zaidName}. `);
+    expect(intro).toContain(` UTC by ${zaidName}.`);
     expect(rows.filter((r) => r.includes('"Decision recorded"'))).toEqual([
       expect.stringContaining(
         `,"Decision recorded","${zaidName}","user","","Sara Al Qahtani","${reason.replaceAll('"', '""')}","Advance",`,

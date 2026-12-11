@@ -15,9 +15,6 @@ export type AssistantDrawerProps = {
   inputLabel: string;
   /** "Ask". */
   askLabel: string;
-  /** "Answers cite the evidence they use. Any change is shown as a preview and waits for your confirmation."
-   * Text only: "Ask" is treated as the drawer's last control, so a link here would be skipped by Tab. */
-  footer: ReactNode;
   closeLabel: string;
   /** Called with the trimmed question; empty questions are ignored. */
   onAsk: (question: string) => void;
@@ -48,7 +45,6 @@ export function AssistantDrawer({
   context,
   inputLabel,
   askLabel,
-  footer,
   closeLabel,
   onAsk,
   trigger,
@@ -127,7 +123,6 @@ export function AssistantDrawer({
                 {askLabel}
               </Button>
             </div>
-            <p className="mt-3 text-meta text-text-2">{footer}</p>
           </form>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

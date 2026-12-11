@@ -5,7 +5,6 @@ import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Chip, DataTable, FilterTabs, PeopleIcon, type DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { MeetsNeedCell, NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
 import { nextAction } from '@/features/ranking/domain/nextAction.ts';
@@ -43,12 +42,6 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
   { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} links /> },
 ];
 
-const jobsLink = (chunks: ReactNode) => (
-  <Link href="/app/jobs" className="text-text underline underline-offset-2">
-    {chunks}
-  </Link>
-);
-
 /** Everyone in a live process, one row per person, furthest along first. Ranking orders attention (AGENTS.md 1.5). */
 export function People({ view }: { view: PeopleView }) {
   const t = useTranslations('people');
@@ -61,20 +54,15 @@ export function People({ view }: { view: PeopleView }) {
   return (
     <div className="flex flex-col gap-4">
       {ready && ready.data.people.length > 0 && (
-        <>
-          <p className="max-w-prose text-body text-text-2">
-            {t('intro', { people: ready.data.people.length, jobs: ready.data.jobs.length })}
-          </p>
-          <FilterTabs
-            label={t('filterLabel')}
-            tabs={[
-              { value: ALL_JOBS, label: t('allJobs'), count: ready.data.people.length },
-              ...ready.data.jobs.map((job) => ({ value: job.id, label: job.title, count: job.count })),
-            ]}
-            value={ready.tab}
-            onValueChange={ready.onTabChange}
-          />
-        </>
+        <FilterTabs
+          label={t('filterLabel')}
+          tabs={[
+            { value: ALL_JOBS, label: t('allJobs'), count: ready.data.people.length },
+            ...ready.data.jobs.map((job) => ({ value: job.id, label: job.title, count: job.count })),
+          ]}
+          value={ready.tab}
+          onValueChange={ready.onTabChange}
+        />
       )}
       <DataTable
         caption={t('caption')}
@@ -94,10 +82,6 @@ export function People({ view }: { view: PeopleView }) {
         {...(view.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
-        {...(ready &&
-          ready.rows.length > 0 && {
-            footer: t.rich('footer', { count: ready.rows.length, jobs: jobsLink }),
-          })}
       />
     </div>
   );

@@ -40,7 +40,6 @@ test('Scenario: Sara on the chart, with an accessible point', async ({ page }) =
   });
   await expect(dot).toBeVisible();
   await expect(dot.locator('line[stroke-dasharray]')).toHaveCount(1);
-  await expect(chart.getByText('Left to right is the interview process.')).toBeVisible();
   // Keyboard path: from the table's search box, Shift+Tab walks back through the chart's stops to Sara's point.
   await page.getByRole('searchbox', { name: 'Search candidates' }).focus();
   let reached = false;

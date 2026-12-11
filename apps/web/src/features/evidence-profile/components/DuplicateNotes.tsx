@@ -97,7 +97,6 @@ export function ResolveDialog({
       onOpenChange={(next) => flagId && view.onOpenChange(flagId, next)}
       onCloseAutoFocus={onCloseAutoFocus}
       title={t('dialog.title')}
-      description={t('dialog.description')}
       closeLabel={t('dialog.close')}
       closeDisabled={view.pending}
     >

@@ -225,11 +225,7 @@ for (const theme of themes)
 
 test('Scenario: Empty workspace: how to make a pack, and a way to the jobs', async ({ page }) => {
   await openPacks(page, emptyAdmin);
-  await expect(
-    page.getByText(
-      'No decision packs yet. In a job’s ranking, tick the candidates to decide on, then choose “Add to decision pack”.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText('No decision packs yet.')).toBeVisible();
   await page.getByRole('link', { name: 'Go to jobs' }).click();
   await expect(page).toHaveURL(/\/app\/jobs$/);
 });

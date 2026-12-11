@@ -41,7 +41,6 @@ export function ApprovalMode(view: ApprovalModeView) {
           pending: t('pending'),
           cancel: c('cancel'),
           close: c('close'),
-          footer: c('footer'),
           failed: c('failed'),
           reason: c('reason'),
         }}

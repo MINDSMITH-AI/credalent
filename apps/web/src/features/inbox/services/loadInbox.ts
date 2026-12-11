@@ -48,7 +48,7 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
     }
     return loaded;
   });
-  return result && toInbox(result.value, worthYourTime, new Date());
+  return result && toInbox(result.value, worthYourTime);
 }
 
 /** The sidebar's "Inbox 20": how many are worth your time today; null when it cannot be read (the page says why). */

@@ -84,7 +84,6 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
     const card = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 2' });
     expect(card.textContent).toContain('LLM systems in production');
     expect(card.textContent).toContain('100% · Level 4 of 5 · Mandatory');
-    expect(card.textContent).toContain('Nothing changes until you confirm.');
     expect(screen.getByRole('button', { name: 'Confirm approval' }).hasAttribute('disabled')).toBe(true);
     await userEvent.type(screen.getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'M');
     expect(d.onReason).toHaveBeenCalledWith('M');

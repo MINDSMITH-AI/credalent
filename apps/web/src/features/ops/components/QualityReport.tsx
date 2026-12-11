@@ -50,7 +50,6 @@ export function QualityReport({ view }: { view: QualityView }) {
         <h2 id="quality-versions" className="font-display text-section text-text">
           {t('versions.title')}
         </h2>
-        <p className="max-w-[72ch] text-body text-text-2">{t('versions.intro')}</p>
         <Versions rows={view.versions} />
       </section>
       <section aria-labelledby="quality-workspaces" className="flex flex-col gap-3">

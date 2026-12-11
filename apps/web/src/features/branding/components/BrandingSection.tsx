@@ -57,9 +57,6 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
       <div className={row}>
         <div className={titleCol}>
           <Label htmlFor="branding-name">{t('name.label')}</Label>
-          <p id="branding-name-help" className={note}>
-            {t('name.help')}
-          </p>
         </div>
         <div className="flex flex-col gap-1">
           <Input
@@ -69,7 +66,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
             value={view.name}
             readOnly={!canEdit}
             aria-invalid={view.nameMissing || undefined}
-            aria-describedby={view.nameMissing ? 'branding-name-help branding-name-error' : 'branding-name-help'}
+            aria-describedby={view.nameMissing ? 'branding-name-error' : undefined}
             onChange={(event) => view.onName(event.target.value)}
           />
           {view.nameMissing && (
@@ -149,13 +146,9 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
       <div className={row}>
         <div className={titleCol}>
           <span className="font-semibold text-text">{t('accent.label')}</span>
-          <p id="branding-accent-help" className={note}>
-            {t('accent.help')}
-          </p>
         </div>
         <SegmentedControl
           legend={<span className="sr-only">{t('accent.label')}</span>}
-          aria-describedby="branding-accent-help"
           value={view.accent}
           disabled={!canEdit}
           onValueChange={(value) => view.onAccent(value as Accent)}

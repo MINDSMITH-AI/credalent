@@ -101,7 +101,7 @@ describe('Scenario: Reason required', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('with both filled, the preview says nothing changes until confirmed, and Confirm applies it', async () => {
+  it('with both filled, Confirm applies it', async () => {
     const onConfirm = vi.fn(async () => {});
     showCard(warehouse, onConfirm);
     await userEvent.click(screen.getByRole('radio', { name: 'Remove' }));
@@ -109,7 +109,6 @@ describe('Scenario: Reason required', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Reason (required, shown to the owner)' }), 'A photo.');
     await userEvent.click(screen.getByRole('button', { name: /^Review decision/ }));
     const dialog = screen.getByRole('dialog', { name: 'Remove Warehouse Supervisor · Sample Logistics LLC?' });
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
     expect(dialog.textContent).toContain('Nothing is deleted');
     expect(onConfirm).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));

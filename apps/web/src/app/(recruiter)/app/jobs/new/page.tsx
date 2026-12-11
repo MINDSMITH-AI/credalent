@@ -90,7 +90,6 @@ export default async function NewJobPage() {
             body: t('jobNew.redraft.body'),
             confirm: t('jobNew.redraft.confirm'),
             cancel: t('jobNew.redraft.cancel'),
-            footer: t('jobNew.redraft.footer'),
             unnamed: t('jobDraft.newCompetency'),
           },
         }}

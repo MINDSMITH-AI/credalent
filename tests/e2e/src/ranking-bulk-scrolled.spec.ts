@@ -185,8 +185,6 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
   for (const name of ASSESSED)
     await expect(preview(page).getByRole('listitem').filter({ hasText: name })).toHaveCount(1);
-  await expect(preview(page)).toContainText('Nobody is contacted');
-  await expect(preview(page)).toContainText('Nothing changes until you confirm.');
   await expect(preview(page).getByRole('textbox', { name: 'Reason' })).toBeFocused();
   // Nothing has changed yet (AGENTS.md 1.5).
   await expect(table(page).getByRole('row').filter({ hasText: 'Maria Santos' })).not.toContainText('Round 1');
@@ -203,7 +201,6 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
   await bar(page).getByRole('button', { name: 'Add to decision pack' }).focus();
   await page.keyboard.press('Enter');
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: add 2 candidates to a decision pack');
-  await expect(preview(page)).toContainText('Nothing changes until you confirm.');
   await expect(preview(page).getByRole('radio', { name: 'New pack' })).toBeChecked();
   await preview(page).getByRole('textbox', { name: 'Pack name' }).fill('Round 2 shortlist');
   await preview(page).getByRole('button', { name: 'Add 2 to the pack' }).click();

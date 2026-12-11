@@ -55,7 +55,6 @@ export function AuthorshipChecks({ view, onAskLive }: AuthorshipChecksProps) {
         loading={view.status === 'loading'}
         loadingLabel={t('loading')}
       >
-        <p className="pb-2 text-body text-text-2">{t('intro')}</p>
         {view.status === 'error' && (
           <div role="alert" className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
             <span className="text-body text-text-2">{t('error')}</span>

@@ -220,7 +220,6 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   const preview = page.getByRole('region', { name: `Send the evidence request to ${SARA} again` });
   await expect(preview).toContainText('For Senior AI Engineer');
   await expect(preview).toContainText('Could you share the evaluation set behind the Gulf Arabic results?');
-  await expect(preview).toContainText('Nothing is sent until you confirm.');
   await expectAccessible(page);
   const before = await stored(SARA);
   expect(before).toMatchObject({ status: 'sent', failure: 'bounced', emails: 0 });

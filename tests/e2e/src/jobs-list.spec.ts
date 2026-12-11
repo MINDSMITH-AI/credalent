@@ -23,7 +23,6 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
   for (const name of ['All 5', /^Needs your action [1-9]\d*$/, 'Scoring guide not approved 1'])
     await expect(page.getByRole('radio', { name })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Every job runs on an approved scoring guide.', { exact: false })).toBeVisible();
 
   const sae = row(page, 'Senior AI Engineer');
   await expect(sae).toContainText('Engineering · DIFC, Dubai');
@@ -101,7 +100,7 @@ test('Scenario: Filter to rubrics not approved, by keyboard, kept in the URL', a
 test('Scenario: Empty workspace', async ({ page }) => {
   await signIn(page, { email: 'nadia@example.com' });
   await page.goto('/app/jobs');
-  await expect(page.getByText('No jobs yet. Add a job to define what it needs.')).toBeVisible();
+  await expect(page.getByText('No jobs yet.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Add a job' })).toHaveAttribute('href', '/app/jobs/new');
   await expect(page.getByRole('radio')).toHaveCount(0);
 });
@@ -128,7 +127,7 @@ for (const theme of themes) {
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: 'nadia@example.com' });
     await page.goto('/app/jobs');
-    await expect(page.getByText('No jobs yet. Add a job to define what it needs.')).toBeVisible();
+    await expect(page.getByText('No jobs yet.')).toBeVisible();
     await expectAccessible(page);
   });
 }

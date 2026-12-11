@@ -300,11 +300,9 @@ export function RankingTable({
             {t('howOrdered')}
           </summary>
           <div className="flex max-w-[72ch] flex-col gap-2 pb-1 text-meta leading-6">
-            <p>
-              {ready?.orderBasis === 'claims' && ready.claimsBand
-                ? t('allZero.order', { width: ready.claimsBand.width })
-                : t('intro')}
-            </p>
+            {ready?.orderBasis === 'claims' && ready.claimsBand && (
+              <p>{t('allZero.order', { width: ready.claimsBand.width })}</p>
+            )}
             {ready?.claimsBand && (
               // Inline, not flex: a flex row puts the marker alone on a line above this long rule.
               <p>
@@ -370,7 +368,6 @@ export function RankingTable({
           selectedIds={selection.selectedIds}
           selectedLabel={t('bulk.selected', { count: selection.selectedIds.length })}
           hiddenLabel={selection.notShown > 0 ? t('bulk.notShown', { count: selection.notShown }) : undefined}
-          previewNote={t('bulk.previewNote')}
           actions={[
             ...(choose
               ? [

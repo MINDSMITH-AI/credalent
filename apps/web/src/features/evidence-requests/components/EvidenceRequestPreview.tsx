@@ -92,7 +92,6 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
           confirmLabel={t('link.newLink')}
           pendingLabel={t('link.reissuing')}
           cancelLabel={t('cancel')}
-          footer={t('footerLink')}
           errorMessage={t('link.reissueFailed')}
           onConfirm={view.onReissue}
           onCancel={view.onCancel}
@@ -125,12 +124,13 @@ function Card({ view }: { view: RequestPreviewView }) {
       consequence={
         one
           ? t(view.canSend ? 'consequenceOne' : 'consequenceLink', { count: one.competencies })
-          : t('consequenceMany', {
-              names: format.list(people.map(nameOf), { type: 'conjunction' }),
-              ...reminders,
-              // Off (the pilot), nothing is emailed, so nothing is chased.
-              followUp: view.canSend && view.followUp && view.policy.maxCount > 0 ? 'on' : 'off',
-            })
+          : !view.canSend
+            ? t('consequenceOff')
+            : t('consequenceMany', {
+                names: format.list(people.map(nameOf), { type: 'conjunction' }),
+                ...reminders,
+                followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off',
+              })
       }
       // Off, only one request is created by link; the bulk preview keeps "Send N requests", disabled (AIV-P1-107).
       confirmLabel={view.canSend || !one ? t('send', { count: people.length }) : t('sendLink')}
@@ -144,8 +144,6 @@ function Card({ view }: { view: RequestPreviewView }) {
         )
       }
       cancelLabel={t('cancel')}
-      // The footer names the button shown: "Send 3 requests" with three (AIV-P1-213).
-      footer={t(view.canSend ? 'footer' : one ? 'footerLink' : 'footerOff', { count: people.length })}
       errorMessage={t(
         view.sendError === null || view.sendError === 'failed' ? 'failed' : `sendRefused.${view.sendError}`,
         { named: view.refusedName ? 'yes' : 'no', name: view.refusedName ?? '' },

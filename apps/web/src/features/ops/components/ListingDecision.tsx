@@ -89,7 +89,6 @@ export function ListingDecision({
           confirmLabel={t('confirmButton')}
           pendingLabel={t('pending')}
           cancelLabel={t('cancel')}
-          footer={t('footer')}
           errorMessage={t('failed')}
           onConfirm={view.onConfirm}
           onCancel={() => {}}

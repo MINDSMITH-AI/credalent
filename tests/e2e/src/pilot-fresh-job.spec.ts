@@ -390,7 +390,6 @@ test('Scenario: The "Record decisions yourself" offer is gone: a recruiter sees 
   page,
 }) => {
   await openPack(page, recruiter);
-  await expect(page.getByText(/^You record the decision for this job\./)).toBeVisible();
   await expect(record(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record decisions yourself' })).toHaveCount(0);
 });
@@ -434,7 +433,6 @@ test('Scenario: A decision can be recorded on the pilot path, by keyboard, and n
   await record(page).focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: 'Preview: record 1 decision' });
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   // AIV-P1-272: past the optional starting reason and its copy button to the candidate's own reason.
   await expect(preview.getByRole('textbox', { name: /^Starting reason/ })).toBeFocused();
   await page.keyboard.press('Tab');

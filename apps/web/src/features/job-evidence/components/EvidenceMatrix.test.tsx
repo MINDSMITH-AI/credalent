@@ -166,9 +166,7 @@ describe('EvidenceMatrix', () => {
 
   it('says nobody is assessed yet, loads, and offers a retry on error', async () => {
     show(view({ rows: [], stats: evidenceStats([]) }));
-    expect(
-      screen.getByText('No one is assessed yet. Each candidate’s evidence shows here once it is assessed.'),
-    ).toBeTruthy();
+    expect(screen.getByText('No one is assessed yet.')).toBeTruthy();
     cleanup();
     show({ status: 'loading' });
     expect(screen.getByText('Loading the evidence…')).toBeTruthy();

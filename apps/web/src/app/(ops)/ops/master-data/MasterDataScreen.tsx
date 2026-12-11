@@ -40,8 +40,6 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
           ),
         })}
         title={pack?.label ?? t('ops.catalogue.title')}
-        // How a save works is stated once, on the landing page (AIV-P1-390, D-21).
-        {...(section.name === 'overview' && { description: t('ops.catalogue.description') })}
         actions={
           <Link href="/ops/master-data/versions" className={buttonClassName('secondary')}>
             <History aria-hidden="true" className="size-4" />

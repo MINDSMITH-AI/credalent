@@ -61,7 +61,6 @@ for (const theme of themes) {
     await expect(status).toHaveClass('');
     expect((await status.boundingBox())?.height ?? 0).toBe(0);
     // AIV-P1-165 "Levels and Mandatory are explained where they appear".
-    await expect(page.getByText('Mandatory never rejects anyone automatically.', { exact: false })).toBeVisible();
     const levels = page
       .getByRole('table', { name: 'Competencies, levels and weights' })
       .getByRole('cell', { name: /^Level \d of 5/ });
@@ -87,7 +86,6 @@ for (const theme of themes) {
     // AIV-P1-289: one item per saved competency, the four drafted ones.
     await expect(card.getByRole('listitem')).toHaveCount(4);
     await expect(card.getByRole('listitem').first()).toHaveText(/\d+% · Level \d of 5 · (Mandatory|Desirable)$/);
-    await expect(card).toContainText('Nothing changes until you confirm.');
     await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
     // AIV-P1-290: the reason starts from an editable default naming the action.
     const reason = card.getByRole('textbox', { name: 'Reason, recorded in the audit log' });

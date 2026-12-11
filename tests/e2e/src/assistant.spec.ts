@@ -56,11 +56,6 @@ test('Scenario Outline: each page has its own context and suggestions', async ({
     const drawer = await openDrawer(page);
     await expect(drawer.getByText(context)).toBeVisible();
     await expect(drawer.getByRole('button', { name: first })).toBeVisible();
-    await expect(
-      drawer.getByText(
-        'Answers cite the evidence they use. Any change is shown as a preview and waits for your confirmation.',
-      ),
-    ).toBeVisible();
     await page.keyboard.press('Escape');
   }
 });
@@ -153,11 +148,8 @@ test('Scenario: confirm a move from the assistant: a preview first, then the rou
   await expect(card.getByText('Round 1 complete')).toBeVisible();
   await expect(card.getByText('Round 2 interview')).toBeVisible();
   await expect(
-    card.getByText(
-      /^The interviewer receives a scorecard with \d+ evidence-linked questions?\. The candidate is not contacted until you send the invite\.$/,
-    ),
+    card.getByText(/^The interviewer receives a scorecard with \d+ evidence-linked questions?\.$/),
   ).toBeVisible();
-  await expect(card.getByText('Nothing changes until you confirm.')).toBeVisible();
   const rounds = () =>
     inDemo((tx) =>
       tx.execute<{ round: number }>(

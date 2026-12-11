@@ -36,7 +36,6 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
           confirmLabel={t(`actions.${preview.to}`)}
           pendingLabel={t('preview.pending')}
           cancelLabel={t('preview.cancel')}
-          footer={t('preview.footer')}
           errorMessage={t('preview.failed')}
           onConfirm={bulk.onConfirm}
           onCancel={bulk.onCancel}
@@ -54,7 +53,6 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
         label={t('label')}
         selectedIds={bulk.selectedIds}
         selectedLabel={t('selected', { count: bulk.selectedIds.length })}
-        previewNote={t('previewNote')}
         actions={MOVES.map((to) => ({
           id: to,
           label: bulk.tooMany(to) ? t('tooMany', { max: MAX_MOVE }) : t(`actions.${to}`),

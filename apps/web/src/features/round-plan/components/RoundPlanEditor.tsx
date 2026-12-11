@@ -31,9 +31,6 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
               {t('title')}
             </h2>
           )}
-          <p className="max-w-[72ch] text-body text-text-2">
-            {t(view.jobId === null ? 'introDefault' : `intro.${view.source}`)}
-          </p>
         </div>
         <ol className="flex flex-col gap-3">
           {view.rounds.map((round, i) => {
@@ -152,7 +149,6 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
             </output>
           </div>
         )}
-        <p className="text-meta text-text-2">{t('changesNothing')}</p>
       </section>
     </Card>
   );

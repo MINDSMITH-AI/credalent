@@ -144,7 +144,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     show(page({ rows: ROWS.slice(3) }));
     expect(screen.getByRole('heading', { name: 'Decision' })).toBeTruthy();
     expect(screen.getByText('No decision recorded yet')).toBeTruthy();
-    expect(screen.getByText('No one is at Interview yet, so there is nothing to send.')).toBeTruthy();
+    expect(screen.getByText('No one is at Interview yet.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Who gets it' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Send to Huda Client' }).getAttribute('aria-describedby')).toBe(
       'send-off',
@@ -205,7 +205,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
         },
       }),
     );
-    expect(screen.queryByText('No one is at Interview yet, so there is nothing to send.')).toBeNull();
+    expect(screen.queryByText('No one is at Interview yet.')).toBeNull();
   });
 
   it('Scenario Outline: the job has no client contact: step 2 asks for a name and email', async () => {
@@ -220,7 +220,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     fake.send.mockResolvedValue({ status: 'error', error: 'failed' });
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
-    expect(screen.getByRole('alert').textContent).toContain('That did not go through. Nothing was sent.');
+    expect(screen.getByRole('alert').textContent).toContain('That did not go through.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(fake.send).toHaveBeenCalledTimes(2);
   });

@@ -380,7 +380,6 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   // Scenario: Draft and confirm all: each card prefilled, its view in words and its cited sources; nothing stored yet.
   await ai.click();
   await expect(preview).toBeVisible({ timeout: 30_000 });
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   const drafts = preview.locator('ol > li');
   await expect(drafts).toHaveCount(6);
   await expect(preview.getByText(/^Drafted by AI: /)).toHaveCount(5);

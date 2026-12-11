@@ -253,7 +253,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await press(glance.getByRole('button', { name: t('evidenceProfile.simple.invite') }), () =>
     expect(preview(page)).toBeVisible({ timeout: 1000 }),
   );
-  await expect(preview(page)).toContainText(t('rubric.decide.previewFooter'));
+  await expect(preview(page)).toContainText(t('ranking.choose.consequence'));
   await expectAccessibleInBothThemes(page);
   await preview(page)
     .getByRole('button', { name: t('ranking.choose.confirm', { count: 1 }) })

@@ -185,7 +185,7 @@ for (const theme of themes) {
       const card = page.getByRole('dialog', { name: 'Preview: move Sara Al Qahtani to Round 2' });
       await expect(card).toHaveScreenshot(`preview-open-${theme}.png`);
       await card.getByRole('button', { name: 'Confirm move' }).click();
-      await expect(card.getByRole('alert')).toHaveText('That did not go through. Nothing was changed.');
+      await expect(card.getByRole('alert')).toHaveText('That did not go through.');
       await expectAccessible(page);
       await expect(card).toHaveScreenshot(`preview-failed-${theme}.png`);
       await card.getByRole('button', { name: 'Cancel' }).click();
@@ -212,7 +212,6 @@ for (const theme of themes) {
         card.getByRole('heading', { name: 'Preview: move Sara Al Qahtani to Round 2' }),
         card.getByRole('button', { name: 'Close' }),
         card.getByRole('button', { name: 'Confirm move' }),
-        card.getByText('Nothing changes until you confirm.'),
       ];
       const expectPinned = async () => {
         for (const part of pinned) await expect(part).toBeInViewport({ ratio: 1 });

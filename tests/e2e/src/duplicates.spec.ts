@@ -171,7 +171,6 @@ for (const theme of themes) {
         'at the stage of the one that stays, New.Email',
     );
     await expect(card).toContainText('Nothing is deleted.');
-    await expect(card).toContainText('Nothing changes until you confirm.');
     await expect(card.getByRole('button', { name: 'Merge', exact: true })).toBeDisabled();
     await expectAccessible(page);
     await page.keyboard.press('Escape');
@@ -198,7 +197,6 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
     const card = page.getByRole('dialog', { name: 'Preview: undo the merge of Sneha Iyer' });
     await expect(card).toContainText('Sneha Iyer becomes a separate candidate again');
-    await expect(card).toContainText('Nothing changes until you confirm.');
     await expect(card.getByRole('button', { name: 'Undo merge' })).toBeDisabled();
     // The reason is the next stop after the card's text; typing one enables the undo.
     await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).focus();
@@ -238,7 +236,6 @@ for (const theme of themes) {
     // Scenario: Nothing merges without a person.
     await lukas.getByRole('button', { name: 'Merge?' }).click();
     const card = page.getByRole('dialog', { name: 'Preview: merge Lukas Schmidt into Lukas Schmidt' });
-    await expect(card).toContainText('Nothing changes until you confirm.');
     await expect(card.getByRole('button', { name: 'Merge', exact: true })).toBeDisabled();
     await expectAccessible(page);
     await page.keyboard.press('Escape');

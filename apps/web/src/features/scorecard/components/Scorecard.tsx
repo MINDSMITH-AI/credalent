@@ -95,7 +95,7 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 //   column (AIV-P1-387), after the one scale card that defines what each answer does; "Your recommendation" and "Submit
 //   scorecard" follow the competencies. While that panel's preview card is open (`quietSubmit`) or the submit's own
 //   preview card is (`confirming`), "Submit scorecard" is a default button, so the card's button is the view's one
-//   primary button (DESIGN.md). "Submit scorecard" opens that preview ("Nothing changes until you confirm"); only its
+//   primary button (DESIGN.md). "Submit scorecard" opens that preview; only its
 //   Confirm submits (AGENTS.md 1.5);
 // - the positive mark "Asked and answered" sits beside "Not asked" and "Not answered"; "Strongly shown" reads as Medium
 //   evidence, not the ticket's Strong, as one interviewer's word is never a second source (AGENTS.md 1.6);
@@ -312,7 +312,6 @@ export function Scorecard({
                   onValueChange={(value) => view.onRecommend(value as Recommendation)}
                   disabled={!view.canEdit}
                 />
-                <p className="text-meta text-text-2">{t('scorecard.notADecision')}</p>
                 {view.canEdit && (
                   <>
                     <div>
@@ -361,7 +360,6 @@ export function Scorecard({
                         confirmLabel={t('scorecard.confirm.confirm')}
                         pendingLabel={t('scorecard.confirm.pending')}
                         cancelLabel={t('scorecard.confirm.cancel')}
-                        footer={t('scorecard.confirm.footer')}
                         errorMessage={t('scorecard.confirm.failed')}
                         consequence={t('scorecard.confirm.consequence')}
                         onConfirm={view.onConfirm}
@@ -382,7 +380,6 @@ export function Scorecard({
                         {t(`scorecard.waits.${view.previewBlock}`)}
                       </p>
                     )}
-                    <p className="text-meta text-text-2">{t('scorecard.submitHelp')}</p>
                   </>
                 )}
                 {/* Both stay mounted, outside the editable state the submit ends, so a result is announced. */}
@@ -432,7 +429,6 @@ export function RatingScale() {
         <h2 id="rating-scale-title" className="font-display text-section text-text">
           {t('scorecard.scale.title')}
         </h2>
-        <p className="max-w-[72ch] text-meta text-text-2">{t('scorecard.scale.intro')}</p>
         <div id="rating-scale" className="flex max-w-[72ch] flex-col gap-1 text-meta text-text-2">
           <p className="font-semibold text-text">{t('scorecard.scale.ratings')}</p>
           <dl className="flex flex-col gap-1">

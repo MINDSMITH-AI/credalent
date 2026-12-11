@@ -165,7 +165,6 @@ function Times({ view }: { view: TimeOfferView }) {
         void view.onPreview();
       }}
     >
-      <p>{o('intro')}</p>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-interviewer`}>{t('interviewer')}</Label>
         <Select
@@ -245,7 +244,6 @@ function Preview({
       confirmLabel={o(byLink ? 'makeLink' : 'send')}
       pendingLabel={o('sending')}
       cancelLabel={o('back')}
-      footer={o('footer')}
       errorMessage={o('errors.failed')}
       consequence={byLink ? o(`why.${preview.linkReason ?? 'off'}`, { name }) : o('consequence', { name })}
       onConfirm={view.onSend}

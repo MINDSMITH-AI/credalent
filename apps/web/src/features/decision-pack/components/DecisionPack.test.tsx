@@ -275,7 +275,6 @@ describe('DecisionPack', () => {
       ]),
     );
     const top = screen.getByRole('region', { name: 'Summary' });
-    expect(top.textContent).toContain('In order of the score backed by evidence, highest first.');
     const rows = within(top)
       .getAllByRole('listitem')
       .map((li) => li.textContent);
@@ -358,11 +357,7 @@ describe('DecisionPack', () => {
     ).toBeTruthy();
     cleanup();
     show(page([]));
-    expect(
-      screen.getByText(
-        'A decision pack holds the candidates you put forward, with their scores and sources, to decide on and share with the hiring owner. This pack has no candidates yet. In the ranking, tick the candidates to decide on, then choose “Add to decision pack”.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('No candidates in this pack yet.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to ranking' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/candidates`,
     );
@@ -371,13 +366,9 @@ describe('DecisionPack', () => {
     expect(screen.queryByRole('region', { name: 'Summary' })).toBeNull();
   });
 
-  it('the footer: shared packs show summaries and sources, and how many others stay in the ranking', () => {
+  it('the footer: how many others stay in the ranking', () => {
     show(page([]));
-    expect(
-      screen.getByText(
-        'Shared packs show evidence summaries and sources, not raw files. 4 other candidates stay in the ranking and can be added to a later pack.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('4 other candidates stay in the ranking and can be added to a later pack.')).toBeTruthy();
   });
 });
 

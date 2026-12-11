@@ -161,11 +161,7 @@ test('Scenario: Not now contacts nobody', async ({ page }) => {
   const card = await schedule(page, 'Arjun Menon', '09:00');
   await expect(card).toContainText('Not sent yet');
   await card.getByRole('button', { name: 'Not now' }).click();
-  await expect(
-    page.getByText(
-      'Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
   expect(await queued()).toBe(0);
   // AIV-P2-091: the interviewer is emailed on "Not now" too.
   expect(await queued('interview-scheduled')).toBe(1);
@@ -182,13 +178,12 @@ test('Scenario: The invitation is drafted as a preview, and Send invitation queu
   await expect(card).toContainText('11:00 Gulf time');
   await expect(card).toContainText('About 45 minutes');
   await expect(card).toContainText('Reply to this email if this time does not suit you.');
-  await expect(card).toContainText('Nothing changes until you confirm.');
   await expect(card).not.toContainText('Choose a time');
   await expectAccessible(page);
   // Keyboard: Send invitation is the card's first action.
   await card.getByRole('button', { name: 'Send invitation' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeVisible();
+  await expect(page.getByText('Sent.')).toBeVisible();
   expect(await queued()).toBe(1);
   expect(await queued('interview-scheduled')).toBe(2);
 });

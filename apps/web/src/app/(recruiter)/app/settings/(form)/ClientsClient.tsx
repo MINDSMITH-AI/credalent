@@ -9,7 +9,7 @@ import { SettingsSection } from '@/features/settings/components/SettingsSection.
 export function ClientsClient({ rows }: { rows: ClientRow[] }) {
   const t = useTranslations('clients');
   return (
-    <SettingsSection id="clients" title={t('title')} lead={t('intro')}>
+    <SettingsSection id="clients" title={t('title')}>
       <ClientsList view={useClientsController(rows)} />
     </SettingsSection>
   );

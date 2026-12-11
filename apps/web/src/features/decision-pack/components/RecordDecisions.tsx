@@ -22,7 +22,7 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 // - the recorded state says "4 decision emails are ready. Review and send them" (AIV-P2-073: one for each Advance and
 //   Do not advance, none for a Hold) to the job's Message candidates page, for the members who record (who send them),
 //   and keeps "Schedule Round 2 interviews" beside it;
-// - "Record decisions" opens the shared preview-confirm banner ("Nothing changes until you confirm.") with each
+// - "Record decisions" opens the shared preview-confirm banner with each
 //   decision and the stage it leads to; the artboard records at once and asks for no reason;
 // - each member has their own required reason field in that preview, "Reason for <name>", written to that candidate's
 //   own audit entry, with an optional "Starting reason for everyone" above the list that "Copy to each reason" copies
@@ -191,7 +191,6 @@ export function RecordSection({
             <p className="text-body text-text">{t('onlyOwner')}</p>
           ) : (
             <>
-              <p className="max-w-[72ch] text-body text-text-2">{t('lead')}</p>
               {record.previewing ? (
                 <PreviewBanner
                   title={t('preview.title', { count: pack.members.length })}
@@ -199,7 +198,6 @@ export function RecordSection({
                   confirmLabel={t('preview.confirm', { count: pack.members.length })}
                   pendingLabel={t('preview.pending')}
                   cancelLabel={t('preview.cancel')}
-                  footer={t('preview.footer')}
                   errorMessage={t(record.error === 'decided' ? 'preview.decided' : 'preview.failed')}
                   onConfirm={record.onConfirm}
                   onCancel={record.onCancel}

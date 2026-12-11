@@ -150,17 +150,6 @@ describe('Scenario: Asking a suggested question', () => {
   });
 });
 
-describe('Scenario: The promise is always visible', () => {
-  it('the drawer footer reads the promise', async () => {
-    const drawer = await open();
-    expect(
-      within(drawer).getByText(
-        'Answers cite the evidence they use. Any change is shown as a preview and waits for your confirmation.',
-      ),
-    ).toBeTruthy();
-  });
-});
-
 describe('a question over 500 characters', () => {
   it('is refused in the drawer and never sent', async () => {
     const drawer = await open();
@@ -247,16 +236,11 @@ describe('Scenario: A proposed stage move is only a preview', () => {
     return within(await within(drawer).findByRole('region', { name: 'Preview: move Sara Al Qahtani to Round 2' }));
   };
 
-  it('shows the current and proposed stage, what happens, and that nothing changes until confirmed', async () => {
+  it('shows the current and proposed stage, and what happens', async () => {
     const card = await ask();
     expect(card.getByText('Round 1 complete')).toBeTruthy();
     expect(card.getByText('Round 2 interview')).toBeTruthy();
-    expect(
-      card.getByText(
-        'The interviewer receives a scorecard with 2 evidence-linked questions. The candidate is not contacted until you send the invite.',
-      ),
-    ).toBeTruthy();
-    expect(card.getByText('Nothing changes until you confirm.')).toBeTruthy();
+    expect(card.getByText('The interviewer receives a scorecard with 2 evidence-linked questions.')).toBeTruthy();
     expect(services.confirmAssistantAction).not.toHaveBeenCalled();
   });
 

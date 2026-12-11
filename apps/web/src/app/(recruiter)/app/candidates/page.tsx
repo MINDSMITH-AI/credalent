@@ -30,7 +30,6 @@ export default async function CandidatesPage({
     <>
       <PageHeader
         title={t('shell.nav.candidates')}
-        description={t('people.lead')}
         actions={
           <Link href="/app/packs" className={buttonClassName('secondary')}>
             {t('shell.nav.packs')}

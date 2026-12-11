@@ -196,7 +196,6 @@ describe('Calibrate', () => {
     });
     show(ready(), cards(), draft, true);
     const preview = screen.getByRole('region', { name: 'Views drafted by AI' });
-    expect(preview.textContent).toContain('Nothing changes until you confirm.');
     expect(within(preview).getByText('Drafted by AI: Agree')).toBeTruthy();
     expect(within(preview).getByText('No draft for this candidate')).toBeTruthy();
     expect(within(preview).getByText('Cited sources')).toBeTruthy();

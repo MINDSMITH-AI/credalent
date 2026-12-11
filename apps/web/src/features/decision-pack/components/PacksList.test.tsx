@@ -85,11 +85,7 @@ describe('PacksList', () => {
 
   it('Scenario: Empty workspace: says how packs are made and links to the jobs', () => {
     show({ status: 'ready', rows: [] });
-    expect(
-      screen.getByText(
-        'No decision packs yet. In a job’s ranking, tick the candidates to decide on, then choose “Add to decision pack”.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('No decision packs yet.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to jobs' }).getAttribute('href')).toBe('/app/jobs');
   });
 

@@ -161,10 +161,6 @@ export function AgainstNeed({ rows }: { rows: readonly NeedRow[] }) {
           <h2 id="needs" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
             {t('againstNeed.title')}
           </h2>
-          <p className="text-meta text-text-2">
-            {t('againstNeed.intro')}
-            {charted && ` ${t('againstNeed.introShape')}`}
-          </p>
           {charted && (
             <>
               <Radar rows={rows} />

@@ -97,12 +97,6 @@ describe('Scenario: Record decisions', () => {
           .getAllByRole('radio')
           .map((r) => (r as HTMLInputElement).checked),
       ).toEqual([false, false, false]);
-    // AIV-P2-073: recording prepares the decision emails; nothing is sent until the recruiter reviews and sends them.
-    expect(
-      screen.getByText(
-        /Credalent then prepares a decision email for each person, and it waits for you to review and send it\./,
-      ),
-    ).toBeTruthy();
   });
 
   // AIV-P1-287: with no next round the preview never names the Round 2 stage, so it cannot contradict the label.
@@ -135,7 +129,6 @@ describe('Scenario: Record decisions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Record decisions' }));
     const preview = screen.getByRole('region', { name: 'Preview: record 3 decisions' });
     expect(within(preview).getAllByText('Advance to Round 2. The stage becomes Round 2 shortlist.')).toHaveLength(3);
-    expect(preview.textContent).toContain('Nothing changes until you confirm.');
     // One primary button in view: "Record decisions" gives way to the preview’s Confirm.
     expect(screen.queryByRole('button', { name: 'Record decisions' })).toBeNull();
     const confirm = within(preview).getByRole('button', { name: 'Record 3 decisions' });
@@ -223,9 +216,7 @@ describe('Scenario: Record decisions', () => {
     await userEvent.type(within(preview).getByRole('textbox', { name: /^Starting reason/ }), WHY);
     await userEvent.click(within(preview).getByRole('button', { name: 'Copy to each reason' }));
     await userEvent.click(within(preview).getByRole('button', { name: 'Record 3 decisions' }));
-    expect(within(preview).getByRole('alert').textContent).toBe(
-      'That did not go through. Nothing was recorded. Try again.',
-    );
+    expect(within(preview).getByRole('alert').textContent).toBe('That did not go through.');
     expect(fake.refresh).not.toHaveBeenCalled();
   });
 });
@@ -245,7 +236,6 @@ describe('Scenario: Who may record (AIV-P1-217)', () => {
 
   it('a recruiter or an admin, on a job with or without a hiring owner, gets the choices directly, with no "Record decisions yourself"', () => {
     show(pack());
-    expect(screen.getByText(/^You record the decision for this job\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Record decisions' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Record decisions yourself' })).toBeNull();
   });

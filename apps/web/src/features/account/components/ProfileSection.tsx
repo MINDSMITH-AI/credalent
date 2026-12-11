@@ -11,14 +11,12 @@ import { DISPLAY_NAME_MAX, type Profile, type ProfileView } from '../domain/prof
 export function ProfileSection({ view, profile }: { view: ProfileView; profile: Pick<Profile, 'email' | 'timeZone'> }) {
   const t = useTranslations('account.profile');
   const id = useId();
-  const hint = `${id}-hint`;
   const error = `${id}-error`;
   return (
     <section aria-labelledby={`${id}-title`} className="flex max-w-3xl flex-col gap-3">
       <h2 id={`${id}-title`} className="font-display text-section text-text">
         {t('title')}
       </h2>
-      <p className="text-meta text-text-2">{t('intro')}</p>
       <form
         noValidate
         className="flex max-w-md flex-col gap-3"
@@ -37,11 +35,8 @@ export function ProfileSection({ view, profile }: { view: ProfileView; profile: 
           onChange={(event) => view.onChange(event.target.value)}
           aria-required="true"
           aria-invalid={view.invalid || undefined}
-          aria-describedby={`${hint}${view.invalid ? ` ${error}` : ''}`}
+          aria-describedby={view.invalid ? error : undefined}
         />
-        <p id={hint} className="text-meta text-text-2">
-          {t('displayNameHint')}
-        </p>
         {view.invalid && (
           <p id={error} role="alert" className="text-meta font-semibold text-err-text">
             {t('invalid')}

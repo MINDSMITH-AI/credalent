@@ -77,7 +77,6 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3.5">
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
             <h2 className="text-section">{t('competencies')}</h2>
-            <p className="text-meta text-text-2">{t('mandatoryNote')}</p>
           </div>
           {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
         </div>

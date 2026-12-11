@@ -75,7 +75,6 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
       <h2 id="connected-apps-title" ref={heading} tabIndex={-1} className="font-display text-section text-text">
         {t('title')}
       </h2>
-      <p className="text-meta text-text-2">{t('intro')}</p>
       <output className="text-body text-text">
         {view.disconnected && t('disconnected', { app: view.disconnected })}
       </output>

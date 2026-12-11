@@ -36,7 +36,6 @@ export default async function CatalogueVersionsPage({ searchParams }: PageProps<
           </nav>
         }
         title={t('ops.catalogue.history.title')}
-        description={t('ops.catalogue.history.description')}
       />
       <CatalogueVersions rows={rows} page={page} pageCount={pageCount} />
     </>

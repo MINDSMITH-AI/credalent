@@ -100,9 +100,9 @@ export function SuggestedQuestions({
           <p className="text-body text-text-2">{t('noGaps')}</p>
         ) : (
           <>
-            <p className="max-w-[72ch] text-meta text-text-2">
-              {areas ? `${tSimple('askIntro')} ${tSimple('askNote')}` : t('intro')}
-            </p>
+            {areas && (
+              <p className="max-w-[72ch] text-meta text-text-2">{`${tSimple('askIntro')} ${tSimple('askNote')}`}</p>
+            )}
             {gaps.map((gap) => (
               // A labelled section, not an article: the page's articles are the evidence cards above.
               <section

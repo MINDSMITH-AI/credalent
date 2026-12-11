@@ -96,7 +96,6 @@ for (const theme of themes) {
 
     await page.goto(`/app/candidates/${sara}?job=${saeId}`);
     const panel = notes(page);
-    await expect(panel).toContainText('Notes are for your team. They are not evidence and do not change the score.');
     const fit = await page
       .getByRole('heading', { level: 2, name: /Fit for/ })
       .locator('..')

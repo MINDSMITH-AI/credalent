@@ -217,7 +217,7 @@ for (const theme of themes) {
     await expect(steps.first().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
 
     const jobs = region(page, 'Across your jobs');
-    await expect(jobs).toContainText('One profile, however many jobs they apply to. They applied to 3 of your 3.');
+    await expect(jobs).toContainText('Applied to 3 of 3 jobs.');
     const job = (title: string) => jobs.getByRole('listitem').filter({ hasText: title });
     await expect(job('Senior AI Engineer')).toContainText('Senior AI Engineer · best fit, rank 1 of 1');
     await expect(job('Senior AI Engineer')).toContainText('75');
@@ -247,7 +247,7 @@ test('Across your jobs never names a job the hiring owner is not granted', async
   await signIn(page, { email: owner });
   await page.goto(`/app/candidates/${sara}?job=${saeId}`);
   const jobs = region(page, 'Across your jobs');
-  await expect(jobs).toContainText('They applied to 1 of your 1.');
+  await expect(jobs).toContainText('Applied to 1 of 1 jobs.');
   await expect(jobs.getByRole('listitem')).toHaveCount(1);
   await expect(page.locator('#content')).not.toContainText(/Staff Backend Engineer|Senior Product Designer/);
 });

@@ -93,7 +93,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             confirmLabel={model.variant ? t('useVariant') : t('revealAndCopy')}
             pendingLabel={model.variant ? t('useVariant') : t('revealAndCopy')}
             cancelLabel={t('cancel')}
-            footer={model.variant ? t('variantNote') : t('previewNote')}
+            consequence={model.variant ? t('variantNote') : undefined}
             errorMessage={t(`errors.${model.error ?? 'failed'}`)}
             // A title, and 5 to 20 minutes: the server refuses anything else.
             confirmDisabled={

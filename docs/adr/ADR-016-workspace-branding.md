@@ -36,7 +36,7 @@ What exists today (29 Nov 2026):
 The light values are the Settings artboard's swatches. The dark values are lighter shades of the same hue, so that ink text (`--on-accent`) sits on the tile and the accent reads as link text on the dark surfaces.
 
 - **The workspace stores the name** (`teal`, `ink`, `mulberry`, `amber`), never a hex value. A workspace with none saved gets `ink`, the default ELayout draws.
-- **Contrast is checked at build time, so no saved accent can fail.** A unit test in `packages/tokens` checks, in both themes, that `--on-accent` on each accent and each accent on `--surface`, `--surface-raised`, `--surface-subtle` and `--bg` reach 4.5:1 (WCAG 2.2 AA for text). The server accepts only a name from that tested list. That is what Settings means by "Checked for contrast before saving".
+- **Contrast is checked at build time, so no saved accent can fail.** A unit test in `packages/tokens` checks, in both themes, that `--on-accent` on each accent and each accent on `--surface`, `--surface-raised`, `--surface-subtle` and `--bg` reach 4.5:1 (WCAG 2.2 AA for text). The server accepts only a name from that tested list. That is what Settings relies on when it shows only the tested accents.
 - **Where an accent may appear:** the workspace's logo tile (the initials ground, when there is no logo), and its links and primary button on candidate-facing pages (AIV-P2-079); the logo tile and button in its emails (AIV-P2-078); the logo tile and the branded header's 4 px accent strip on the decision pack and its hiring-owner preview (AIV-P2-077); the Branding section's own swatches and preview.
 - **Where it never appears:** scores, score ranges, evidence, provenance and strength, the highlighter, status colour, value-basis markers, and the rest of the recruiter app (shell, navigation, buttons, focus ring). Cited evidence is marked with `--hl` only, on every branded page and email: the accent never stands in for it.
 
@@ -57,7 +57,7 @@ The light values are the Settings artboard's swatches. The dark values are light
 
 ### 3. Name and "Powered by Credalent"
 
-- The workspace name ("Shown in emails, the candidate pages and decision packs.") is the existing workspace name, edited in Settings by an admin and audited.
+- The workspace name (shown in emails, the candidate pages and decision packs) is the existing workspace name, edited in Settings by an admin and audited.
 - **"Powered by Credalent" is mandatory**, in small type, on every branded email, candidate page and decision pack. No plan, setting or role can turn it off.
 - Emails from Credalent itself (receipts, sign-in links, invitations to Credalent) keep the Credalent logo and are not branded (ELayout).
 

@@ -14,7 +14,6 @@ import { REASON_MAX, type ChoiceView } from '../domain/choice.ts';
 /** The words a row reads: the parent's `useTranslations('settings.workWeek')` or `('settings.timeZone')`. */
 type RowKey =
   | 'name'
-  | 'description'
   | 'readOnly'
   | 'change'
   | 'preview'
@@ -26,7 +25,6 @@ type RowKey =
   | 'pending'
   | 'cancel'
   | 'close'
-  | 'footer'
   | 'failed';
 
 const note = 'text-meta text-text-2';
@@ -55,7 +53,6 @@ export function ChoiceRow<T extends string>({
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4">
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-0.5">
         <h3 className="text-body font-semibold text-text">{t('name')}</h3>
-        <p className={note}>{t('description')}</p>
         {!canEdit && <p className={note}>{t('readOnly')}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -73,7 +70,6 @@ export function ChoiceRow<T extends string>({
             confirmLabel={t('confirm')}
             pendingLabel={t('pending')}
             cancelLabel={t('cancel')}
-            footer={t('footer')}
             errorMessage={t('failed')}
             onConfirm={view.onConfirm}
             onCancel={() => {}}

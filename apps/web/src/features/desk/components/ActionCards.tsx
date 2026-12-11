@@ -112,7 +112,6 @@ export function ActionCards({
           confirmLabel={t('sendAgain')}
           pendingLabel={t('resend.pending')}
           cancelLabel={t('resend.cancel')}
-          footer={t('resend.footer')}
           errorMessage={t('resend.failed')}
           onConfirm={resend.onConfirm}
           onCancel={resend.onCancel}

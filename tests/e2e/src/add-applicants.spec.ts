@@ -146,7 +146,6 @@ async function openCandidates(page: Page) {
   return page.getByRole('table', { name: 'Ranked candidates' });
 }
 const bodyRows = (table: Locator) => table.getByRole('row').filter({ has: table.page().getByRole('cell') });
-const FAIRNESS = 'Ranking orders your attention. Nobody is rejected automatically.';
 
 test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await signIn(page, { email: AP });
@@ -203,7 +202,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await expect(tarek).toContainText('Not yet scored');
   await expect(tarek).toContainText('No evidence to score yet');
   await expect(tarek).not.toContainText('%');
-  await expect(page.getByText(`Showing 8 of 8. ${FAIRNESS}`)).toBeVisible();
+  await expect(page.getByText('Showing 8 of 8')).toBeVisible();
   // AIV-P1-322: Youssef, not assessed, is named under the table with "Run first pass", never dropped (AGENTS.md 1.5).
   await expect(page.getByRole('heading', { name: /^1 not assessed yet/ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Not assessed yet' })).toHaveText(
@@ -224,7 +223,6 @@ test('Scenario: Exact duplicates merge automatically: the row shows "1 duplicate
   await expect(page.getByRole('heading', { name: /^1 not assessed yet/ })).toBeVisible();
   await sara.getByRole('button', { name: 'Undo merge' }).click();
   const card = page.getByRole('dialog', { name: 'Preview: undo the merge of Sara Al Qahtani' });
-  await expect(card).toContainText('Nothing changes until you confirm.');
   await expect(card.getByRole('button', { name: 'Undo merge' })).toBeDisabled();
   await expectAccessible(page);
   await page.keyboard.press('Escape');
@@ -249,7 +247,7 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   await hydrated(needsEvidence);
   await page.getByRole('radiogroup', { name: 'Show by suggestion' }).locator('label', { has: needsEvidence }).click();
   await expect(rows).toHaveCount(7);
-  await expect(page.getByText(`Showing 7 of 8. ${FAIRNESS}`)).toBeVisible();
+  await expect(page.getByText('Showing 7 of 8')).toBeVisible();
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
   await expect(table.getByRole('checkbox', { name: 'Select all 7 shown' })).toBeVisible();
