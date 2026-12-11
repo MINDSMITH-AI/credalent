@@ -10,8 +10,18 @@ const flatten = (o: object, prefix = ''): [string, string][] =>
   );
 
 // What is not copy: rich-text tags with their attributes, ICU doubled apostrophes and quoting ('{' and '}').
-// The closing '>' is optional so an unterminated "<script" is removed too.
-const stripTags = (value: string): string => value.replace(/<[a-z/!][^>]*>?/gi, '');
+// Drops each tag, "<" + letter, "/" or "!" up to its ">" (or the end), scanning instead of a regex CodeQL cannot prove complete.
+const stripTags = (value: string): string => {
+  let out = '';
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === '<' && /[a-z/!]/i.test(value[i + 1] ?? '')) {
+      const end = value.indexOf('>', i);
+      if (end === -1) break;
+      i = end;
+    } else out += value[i];
+  }
+  return out;
+};
 const copyOf = (value: string) => stripTags(value).replace(/''|'[{}]'?/g, '');
 
 export function lintCopy(messages: object, banned: Banned[], allowed: Allowed[] = []) {
