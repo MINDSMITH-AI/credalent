@@ -6646,7 +6646,7 @@
   },
   "removeFromJob": {
     "action": "Remove from job",
-    "actionFor": "Remove {name} from job",
+    "actionFor": "Remove from job: {name}",
     "title": "Remove {count, plural, one {# person} other {# people}} from {job}?",
     "body": "Their applications leave this job's ranking and the Inbox. Their evidence and their other jobs are kept. Nobody is contacted.",
     "requests": "{count, plural, one {# open evidence request is} other {# open evidence requests are}} closed, so no more reminders go out.",
@@ -6673,7 +6673,7 @@
     "removedLine": "Removed {at, date, dayMonth} by {member} · {reason}",
     "removedBySomeone": "a former member",
     "restore": "Restore to job",
-    "restoreFor": "Restore {name} to job",
+    "restoreFor": "Restore to job: {name}",
     "restoring": "Restoring…",
     "restored": "{name} is back on {job}.",
     "restoredCount": "{count, plural, one {# person is} other {# people are}} back on {job}.",
