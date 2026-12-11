@@ -2316,12 +2316,12 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@inquirer/ansi@2.1.1':
-    resolution: {integrity: sha512-WwCc5T9554vU/M3W6mztOJvZK/5RgMwQsGlSZSZpKA/H2IfsTWIPdn1WiS8+HHjhe3H0IsmQCXUlDbvGM6vvuA==}
+  '@inquirer/ansi@2.1.2':
+    resolution: {integrity: sha512-gs91nc/KlpNAEWKdSrxZ+Sqwv/IxWMXvGkORdr0gmAz1eDre1o9Y7RCusRMS78TvUyNGiy+nPjQpIsMk2FDZfg==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
-  '@inquirer/confirm@6.4.1':
-    resolution: {integrity: sha512-ZLvGnS/+OtditM3RxULWDI3FVl3lR8mvh1ljZ8GCK8XKyfjI6Fq+ni6/2gbbH6n3gj6tinfNbE3QPplZ/xNVtQ==}
+  '@inquirer/confirm@6.4.2':
+    resolution: {integrity: sha512-4vqBFW+CLfZRwfA5DHAPMvpR3KA7JEoWEpiqkQFAEKKodc60R5I4P2Cus0dKP5hQokkhzvp3plGuhqHY0gvq7A==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -2329,8 +2329,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@inquirer/core@12.1.1':
-    resolution: {integrity: sha512-JrVSjoB/+B4le+A/0GyZGv/oIK30KgGNUA0eVtEMNQLUmdpizfyXM0zglUZnwTtHLjpKGRlU/q6Iv5z2GYQw9w==}
+  '@inquirer/core@12.1.2':
+    resolution: {integrity: sha512-nKOyNA7cimSDAxFP0P4kl4cOpt1FsGghAlh/PQBoHoz4tKmg9PWhlGD2OEJMuZevR3g8X4SVNrIo7Z6iRzCC4Q==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -2351,8 +2351,8 @@ packages:
     resolution: {integrity: sha512-63AOoKi9Wlsd1G+X5dKRg15GzN/WIEf0VghxHkcVn9JswideMlwq40qJMAO3II6JyhpDZPmi3CmVKjwOSYBAmA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
-  '@inquirer/type@4.3.1':
-    resolution: {integrity: sha512-WzfM7UPG5F8fhKPey5pTkAZQrGcGjOHbm6YLotuDdiuAkXEHiHSZh59yNeZs4RyrMHcZEZrl+GOcuLzzfLKJqg==}
+  '@inquirer/type@4.3.2':
+    resolution: {integrity: sha512-8qv52TJcz1pUvUcZ4VFJ2xSQQEI3DVbCUJFfVORQ6qAqgb8XaUuNZaZ6ET3D8p9ZBv2dWvNAKPamXNYk+o2vig==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -3578,8 +3578,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@rolldown/pluginutils@1.1.1':
-    resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
+  '@rolldown/pluginutils@1.1.2':
+    resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
   '@schummar/icu-type-parser@1.21.5':
     resolution: {integrity: sha512-bXHSaW5jRTmke9Vd0h5P7BtWZG9Znqb8gSDxZnxaGSJnGwPLDPfS+3g0BKzeWqzgZPsIVZkM7m2tbo18cm5HBw==}
@@ -4820,8 +4820,8 @@ packages:
   fast-uri@3.1.9:
     resolution: {integrity: sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==}
 
-  fast-wrap-ansi@0.2.2:
-    resolution: {integrity: sha512-7F2Fl+TjRSenLqlU3UjSH0iyqopqoZIu7eZVpEirP2g1GtWa2G/ecEmBdgz31+Mxr+ELclgg6sokpSFIQiZ02Q==}
+  fast-wrap-ansi@0.2.4:
+    resolution: {integrity: sha512-JOeD2reFcbgF7Qz7OXH6wZ+BQUGGJYvMBjYl6wGJHhAe2sLahOawXXMYdoV37pGZnjp/RY5d5XFijOgO20CWMw==}
 
   fast-xml-builder@1.3.2:
     resolution: {integrity: sha512-OX91VSlShLPDgRZV7tk/YQ4l8tT75QziF5Ixg8g4PFbCVPjuTWwN+yQfAxLJ0dufJpprdOd6HlM74Jhd39TcBQ==}
@@ -5439,6 +5439,10 @@ packages:
 
   lru-cache@11.5.4:
     resolution: {integrity: sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==}
+    engines: {node: 20 || >=22}
+
+  lru-cache@11.6.0:
+    resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
     engines: {node: 20 || >=22}
 
   lru-cache@7.18.3:
@@ -6399,8 +6403,8 @@ packages:
   tldts-icann@7.6.6:
     resolution: {integrity: sha512-zzIQ9a30yY+W0//QK9gjYFRLM0GtCSUpaGvD8SqthEB/ZBSC2pDtU0Yv16VfCl+mi+k3c0WrdCdnrZEztjLdbw==}
 
-  tldts@7.6.4:
-    resolution: {integrity: sha512-wp+ZdvQyov404xynNcjbXoJyeGM28W/aCwMmry/rJ+Y0SsObukJYkWwuxWGbNpIjeqMaEbNUtXPNtPPfI5cTFA==}
+  tldts@7.6.6:
+    resolution: {integrity: sha512-adv1gIMp9hXM1LDU2qSVPNvU40sORbc3GFqxN8cyc/dIqEIyOyCrdUu/rTRtnajqbIJtOHcq7To5roZvMymKxw==}
     hasBin: true
 
   tmp@0.2.7:
@@ -6653,8 +6657,8 @@ packages:
     resolution: {integrity: sha512-sXcNcHOC51uPGF0P/D4NVtrkjSU2fNsm9iog4ZvZJsL3rjoDAzXZhkm2MWt1y+PUdggKAYVoMAIYcs78wJ51Cw==}
     engines: {node: '>=20'}
 
-  whatwg-url@17.3.0:
-    resolution: {integrity: sha512-KwOAJrpf+GTgBvcBQJcP38sMF0DsQKdwtG+TxM2pW44P6E5k0hDbWrDmyuJDIF0Uef0aQq0ZoJs+5oI+k8ddhg==}
+  whatwg-url@17.3.1:
+    resolution: {integrity: sha512-PjZzw+QY5MEyuQkR+i/QYIEUk7/27xBTibgmox/azhKrvn/UzcZrIIE3JvLl7KHCD3LmIvUmkbvdLlSbyLRbLw==}
     engines: {node: ^22.14.0 || >=24.0.0}
 
   whatwg-url@5.0.0:
@@ -6779,6 +6783,10 @@ packages:
 
   yargs@18.2.0:
     resolution: {integrity: sha512-9OpKOLeaoNFecEp7P6iYbzze/5CqWoH7N3SMs/6y1XF4nMvFMspEGZzJ6uFi9MmQwXhyzqYoSEKO3tvA3Z/o2w==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=23}
+
+  yargs@18.2.1:
+    resolution: {integrity: sha512-0jkW1G4tKoGBS83KX29iv8yjnnfWi2mpl/llURSvX+ldzzowcb7yfhGNWtoInymcYjRSqh1n/ZfcuJZoc/fZfQ==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=23}
 
   zip-stream@6.0.1:
@@ -7564,23 +7572,23 @@ snapshots:
   '@img/sharp-win32-x64@0.35.6':
     optional: true
 
-  '@inquirer/ansi@2.1.1': {}
+  '@inquirer/ansi@2.1.2': {}
 
-  '@inquirer/confirm@6.4.1(@types/node@26.6.11)':
+  '@inquirer/confirm@6.4.2(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.2(@types/node@26.6.11)
+      '@inquirer/type': 4.3.2(@types/node@26.6.11)
     optionalDependencies:
       '@types/node': 26.6.11
 
-  '@inquirer/core@12.1.1(@types/node@26.6.11)':
+  '@inquirer/core@12.1.2(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/ansi': 2.1.1
+      '@inquirer/ansi': 2.1.2
       '@inquirer/figures': 2.1.1
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/type': 4.3.2(@types/node@26.6.11)
       cli-width: 4.1.0
       fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.2
+      fast-wrap-ansi: 0.2.4
       mute-stream: 3.0.0
       signal-exit: 4.1.0
     optionalDependencies:
@@ -7595,7 +7603,7 @@ snapshots:
 
   '@inquirer/figures@2.1.1': {}
 
-  '@inquirer/type@4.3.1(@types/node@26.6.11)':
+  '@inquirer/type@4.3.2(@types/node@26.6.11)':
     optionalDependencies:
       '@types/node': 26.6.11
 
@@ -8688,7 +8696,7 @@ snapshots:
   '@rolldown/binding-win32-x64-msvc@1.3.4':
     optional: true
 
-  '@rolldown/pluginutils@1.1.1': {}
+  '@rolldown/pluginutils@1.1.2': {}
 
   '@schummar/icu-type-parser@1.21.5': {}
 
@@ -9497,7 +9505,7 @@ snapshots:
   data-urls@8.0.0:
     dependencies:
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.3.0
+      whatwg-url: 17.3.1
     transitivePeerDependencies:
       - '@noble/hashes'
 
@@ -9889,7 +9897,7 @@ snapshots:
 
   fast-uri@3.1.9: {}
 
-  fast-wrap-ansi@0.2.2:
+  fast-wrap-ansi@0.2.4:
     dependencies:
       fast-string-width: 3.0.2
 
@@ -10309,7 +10317,7 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 7.0.0
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.5.4
+      lru-cache: 11.6.0
       parse5: 8.1.1
       parse5-parser-stream: 8.1.1
       saxes: 6.0.0
@@ -10318,7 +10326,7 @@ snapshots:
       w3c-xmlserializer: 6.0.0
       webidl-conversions: 8.0.1
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.3.0
+      whatwg-url: 17.3.1
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
@@ -10551,6 +10559,8 @@ snapshots:
 
   lru-cache@11.5.4: {}
 
+  lru-cache@11.6.0: {}
+
   lru-cache@7.18.3: {}
 
   lucide-react@1.78.0(@types/react@19.3.3)(react@19.3.1):
@@ -10649,7 +10659,7 @@ snapshots:
 
   msw@3.0.9(@types/node@26.6.11)(graphql@16.15.0)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
-      '@inquirer/confirm': 6.4.1(@types/node@26.6.11)
+      '@inquirer/confirm': 6.4.2(@types/node@26.6.11)
       '@msw/url': 0.1.3
       '@mswjs/interceptors': 0.45.15
       cookie: 2.0.2
@@ -10660,7 +10670,7 @@ snapshots:
       tough-cookie: 6.1.0
       type-fest: 5.10.0
       until-async: 3.0.3
-      yargs: 18.2.0
+      yargs: 18.2.1
     optionalDependencies:
       graphql: 16.15.0
       typescript: 6.0.3
@@ -10672,7 +10682,7 @@ snapshots:
 
   msw@3.0.9(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
-      '@inquirer/confirm': 6.4.1(@types/node@26.6.11)
+      '@inquirer/confirm': 6.4.2(@types/node@26.6.11)
       '@msw/url': 0.1.3
       '@mswjs/interceptors': 0.45.15
       cookie: 2.0.2
@@ -10683,7 +10693,7 @@ snapshots:
       tough-cookie: 6.1.0
       type-fest: 5.10.0
       until-async: 3.0.3
-      yargs: 18.2.0
+      yargs: 18.2.1
     optionalDependencies:
       graphql: 16.15.0
       typescript: 7.0.2
@@ -11233,7 +11243,7 @@ snapshots:
   rolldown@1.3.4:
     dependencies:
       '@oxc-project/types': 0.160.0
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.1.2
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.3.4
       '@rolldown/binding-android-arm64': 1.3.4
@@ -11668,7 +11678,7 @@ snapshots:
     dependencies:
       tldts-core: 7.6.6
 
-  tldts@7.6.4:
+  tldts@7.6.6:
     dependencies:
       tldts-core: 7.6.6
 
@@ -11678,7 +11688,7 @@ snapshots:
 
   tough-cookie@6.1.0:
     dependencies:
-      tldts: 7.6.4
+      tldts: 7.6.6
 
   tr46@0.0.3: {}
 
@@ -11891,7 +11901,7 @@ snapshots:
 
   whatwg-mimetype@5.0.0: {}
 
-  whatwg-url@17.3.0:
+  whatwg-url@17.3.1:
     dependencies:
       '@exodus/bytes': 1.16.0
       tr46: 7.0.0
@@ -12020,6 +12030,15 @@ snapshots:
       yargs-parser: 21.1.1
 
   yargs@18.2.0:
+    dependencies:
+      cliui: 9.0.1
+      escalade: 3.2.0
+      get-caller-file: 2.0.5
+      string-width: 8.3.0
+      y18n: 5.0.8
+      yargs-parser: 22.0.0
+
+  yargs@18.2.1:
     dependencies:
       cliui: 9.0.1
       escalade: 3.2.0
