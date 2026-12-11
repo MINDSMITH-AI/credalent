@@ -27,7 +27,7 @@ const master: Feature[] = [
   { key: 'packs.client', label: 'Client shortlist page', group: 'branding', type: 'on_off', routes: ['/packs'] },
 ];
 const graduates: PlanFormValues = {
-  ...emptyForm('candidate'),
+  ...emptyForm('candidate', master),
   name: 'Plus for graduates',
   description: 'Plus at a lower price for your first year after graduating.',
   price: '29',

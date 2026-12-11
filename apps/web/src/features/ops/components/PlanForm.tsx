@@ -50,7 +50,14 @@ const seeIt = (chunks: ReactNode) => (
  *   once, so they are not repeated in the list (APlanFeatures repeats them). "Evidence checks" is a number field in the
  *   list, not a separate "Evidence checks a month" field, and the artboard's "Above it, AED 5 each" is left out: the
  *   overage price belongs to metering (AIV-P5-045, #1359) and no price is invented here. "Unlimited" is not offered
- *   until #1405 (AIV-P5-076). Candidate plans have no feature list: the master is the workspace app's.
+ *   until #1405 (AIV-P5-076).
+ * - APlanFeatures' heading ("Team plan · features") and footer ("12 of 13 features shown. API access is Enterprise only.") are
+ *   not drawn; the section keeps APlanNew's note ("Members, live jobs and evidence checks are set above. All N features
+ *   come from Feature master"). The form lists every feature for every plan: no rule says which features a plan cannot
+ *   have, so "Enterprise only" would be an invented rule, and the section does not know the plan's name.
+ * - Candidate plans have no feature list: APlanNew draws a "Features" fieldset for a candidate plan (portfolio, tailored
+ *   CV, gap report, and so on), but those are the fixed Plus features in code (`PlusFeature`), not the workspace master,
+ *   and a candidate plan stores none. No ticket.
  * - The buyer card lists "N features" beside the limits, not the artboard's named highlights (such as "Your logo and
  *   colours on candidate emails"): which features to name is not stored.
  * - "Monthly and yearly" asks a second price, "Yearly price in AED": the list draws both prices of such a plan and the

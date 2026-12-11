@@ -9,11 +9,17 @@ import { plan, planFeature } from './schema.ts';
 const money = (amountMinor: number | null): Money | null =>
   amountMinor === null ? null : { amountMinor, currency: CURRENCY };
 
+// The table's check constraints tie each column to its kind, so a missing one is corrupt data: fail, never read it as 0.
+const present = (value: number | null) => {
+  if (value === null) throw new Error('plan_feature row without the value its kind needs');
+  return value;
+};
+
 const toValue = (row: typeof planFeature.$inferSelect): FeatureValue =>
   row.kind === 'number'
-    ? { kind: 'number', value: row.numberValue ?? 0 }
+    ? { kind: 'number', value: present(row.numberValue) }
     : row.kind === 'addon'
-      ? { kind: 'addon', price: { amountMinor: row.addonPriceAmountMinor ?? 0, currency: CURRENCY } }
+      ? { kind: 'addon', price: { amountMinor: present(row.addonPriceAmountMinor), currency: CURRENCY } }
       : { kind: row.kind };
 
 const featuresOf = (rows: (typeof planFeature.$inferSelect)[]): PlanFeatures =>
@@ -51,7 +57,8 @@ export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>):
       ]);
       return rows.map((row) => toPlan(row, featuresOf(values.filter((value) => value.planId === row.id))));
     },
-    master: () => featureStore(tx, audit).list(),
+    // FOR SHARE: an operator cannot edit a feature (editFeature locks it) while this plan is checked against it.
+    master: () => featureStore(tx, audit).list({ share: true }),
     async find(id, options) {
       const query = tx.select().from(plan).where(eq(plan.id, id));
       const [row] = await (options?.lock ? query.for('update') : query);

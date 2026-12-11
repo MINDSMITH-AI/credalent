@@ -2154,7 +2154,8 @@
           "routes_required": "Enter at least one route.",
           "reason_required": "Write a reason of at least 10 characters.",
           "not_found": "This feature is no longer in the master.",
-          "unchanged": "Nothing was changed."
+          "unchanged": "Nothing was changed.",
+          "type_in_use": "A plan already stores a value for this feature, so its type cannot change."
         },
         "empty": "Not entered yet"
       },
@@ -2319,11 +2320,13 @@
           "feature_negative": "Enter 0 or more.",
           "feature_too_large": "Enter at most 1,000,000.",
           "feature_choice": "Choose Off or On.",
+          "feature_choice_addon": "Choose Off, On or Add-on.",
           "feature_addon_price": "Enter the add-on price in AED, such as 300.",
           "reason_required": "Add a reason (at least 10 characters).",
           "not_found": "This plan no longer exists.",
           "not_a_draft": "This plan is already on sale.",
-          "failed": "We could not save the plan. Nothing was saved. Try again."
+          "failed": "We could not save the plan. Nothing was saved. Try again.",
+          "master_changed": "The feature master changed while you were editing. Reload the page and try again. Nothing was saved."
         },
         "features": {
           "legend": "Features, from the feature master",

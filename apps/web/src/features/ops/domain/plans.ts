@@ -107,7 +107,7 @@ export const planFeaturesOf = (master: readonly Feature[]) =>
   master.filter((feature) => !(PLAN_ROW_FEATURES as readonly string[]).includes(feature.key));
 const isNumeric = (feature: Feature) => feature.type === 'limit' || feature.type === 'monthly_quota';
 
-export const emptyForm = (audience: PlanAudience, master: readonly Feature[] = []): PlanFormValues => ({
+export const emptyForm = (audience: PlanAudience, master: readonly Feature[]): PlanFormValues => ({
   audience,
   name: '',
   description: '',
@@ -167,7 +167,7 @@ const FIELD_OF: Record<string, FormField> = {
 export const fieldOf = (code: PlanErrorCode): FormField | null => FIELD_OF[code] ?? null;
 
 /** The form as the fields the server takes. The workspace-only and candidate-only fields of the other audience are null. */
-export function fieldsOf(v: PlanFormValues, master: readonly Feature[] = []): PlanFields {
+export function fieldsOf(v: PlanFormValues, master: readonly Feature[]): PlanFields {
   const workspace = v.audience === 'workspace';
   return {
     audience: v.audience,
@@ -200,7 +200,7 @@ export function checkForm(
   master: readonly Feature[],
 ): { fields: PlanFields } | { errors: FormErrors } {
   try {
-    return { fields: checkPlan(fieldsOf(v, master), [...master]) };
+    return { fields: checkPlan(fieldsOf(v, master), master) };
   } catch (error) {
     if (!(error instanceof PlanError)) throw error;
     if (error.featureKey) return { errors: { features: { [error.featureKey]: error.code } } };
@@ -256,8 +256,11 @@ export type PlanFormView = {
   onBack: () => void;
   onSave: () => Promise<void>;
   saving: boolean;
-  /** A refusal about the whole change, not a field; `failed` is anything unexpected (nothing was saved). */
-  failure: PlanErrorCode | 'failed' | null;
+  /**
+   * A refusal about the whole change, not a field; `failed` is anything unexpected (nothing was saved), and
+   * `master_changed` is a refusal of a feature this form does not list: the master changed while it was open.
+   */
+  failure: PlanErrorCode | 'failed' | 'master_changed' | null;
 };
 
 /** The put-on-sale card's view model. */

@@ -38,13 +38,14 @@ type PlanField =
   | 'onSaleFrom'
   | 'visibility';
 /** A refusal of one feature's value (AIV-P5-040): the error carries the feature's key. */
-export type PlanFeatureErrorCode =
+type PlanFeatureErrorCode =
   | 'feature_unknown'
   | 'feature_missing'
   | 'feature_not_a_number'
   | 'feature_negative'
   | 'feature_too_large'
   | 'feature_choice'
+  | 'feature_choice_addon'
   | 'feature_addon_price';
 export type PlanErrorCode =
   | 'name_required'
@@ -68,10 +69,10 @@ export class PlanError extends Error {
 }
 
 /**
- * The most a plan's limit or quota may be. shortcut: a whole number only; "unlimited" arrives with #1405 (AIV-P5-076),
- * which widens this one type, and the entitlement check (#1356) reads the same shape.
+ * A feature's limit or quota on a plan: a whole number, 0 to 1,000,000. shortcut: no "unlimited" until #1405
+ * (AIV-P5-076), which changes this type and the plan row's own Members and Live jobs columns (1 to 10,000).
  */
-export type Limit = number;
+type Limit = number;
 const MAX_LIMIT = 1_000_000;
 
 /**
@@ -145,11 +146,13 @@ function checkFeatures(features: PlanFeatures, master: readonly Feature[]): Plan
       if (value.kind !== 'number' || !isLimit(value.value)) throw new PlanError('feature_not_a_number', key);
       if (value.value < 0) throw new PlanError('feature_negative', key);
       if (value.value > MAX_LIMIT) throw new PlanError('feature_too_large', key);
-    } else if (value.kind === 'number') throw new PlanError('feature_choice', key);
+    } else if (value.kind === 'number')
+      throw new PlanError(feature.type === 'on_off' ? 'feature_choice' : 'feature_choice_addon', key);
     else if (value.kind === 'addon') {
       // An add-on is only for a feature that can be sold separately; a plain switch is Off or On.
       if (feature.type === 'on_off') throw new PlanError('feature_choice', key);
-      if (!isMoney(value.price)) throw new PlanError('feature_addon_price', key);
+      // A price of 0 is not an add-on: the operator means On.
+      if (!isMoney(value.price) || value.price.amountMinor <= 0) throw new PlanError('feature_addon_price', key);
     }
   }
   return features;

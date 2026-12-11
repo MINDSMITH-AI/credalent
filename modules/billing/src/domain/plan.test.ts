@@ -147,6 +147,13 @@ describe('plan rules', () => {
       'feature_choice',
     ],
     ['an add-on without a valid price', 'interviews.live', { kind: 'addon', price: aed(-5) }, 'feature_addon_price'],
+    ['an add-on priced 0, which is On', 'interviews.live', { kind: 'addon', price: aed(0) }, 'feature_addon_price'],
+    [
+      'a number for a switch that can be an add-on',
+      'interviews.live',
+      { kind: 'number', value: 3 },
+      'feature_choice_addon',
+    ],
     ['a feature that is not in the master', 'unknown.key', { kind: 'on' }, 'feature_unknown'],
     ["the plan row's own Members as a feature", 'core.members', { kind: 'number', value: 3 }, 'feature_unknown'],
   ])('refuses %s', (_name, key, value, code) => {

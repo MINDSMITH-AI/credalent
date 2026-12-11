@@ -28,7 +28,7 @@ export function usePlanFormController(master: Feature[]): PlanFormView {
   const [step, setStep] = useState<PlanFormView['step']>('edit');
   const [preview, setPreview] = useState<PlanFields | null>(null);
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<PlanErrorCode | 'failed' | null>(null);
+  const [failure, setFailure] = useState<PlanFormView['failure']>(null);
   const text = usePlanText();
   // The preview is of what was typed: changing anything closes it, so a stale card is never the one saved.
   const closePreview = () => setStep((current) => (current === 'preview' ? 'edit' : current));
@@ -91,8 +91,11 @@ export function usePlanFormController(master: Feature[]): PlanFormView {
         }
         const field = fieldOf(result.error);
         if (result.featureKey) {
-          setErrors({ features: { [result.featureKey]: result.error } });
-          setStep('edit');
+          const key = result.featureKey;
+          if (planFeaturesOf(master).some((feature) => feature.key === key)) {
+            setErrors({ features: { [key]: result.error } });
+            setStep('edit');
+          } else setFailure('master_changed'); // not a feature of this form: the master changed while it was open
         } else if (field) {
           setErrors({ [field]: result.error });
           setStep('edit');

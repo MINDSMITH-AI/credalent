@@ -7,6 +7,7 @@ import {
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,
+  PLAN_ROW_FEATURES,
   PLAN_STATUSES,
   PLAN_VAT,
   PLAN_VISIBILITY,
@@ -172,9 +173,12 @@ export const planFeature = billing.table(
       'plan_feature_value_check',
       sql`(${t.kind} = 'number') = (${t.numberValue} is not null) and coalesce(${t.numberValue}, 0) >= 0`,
     ),
+    // A price of 0 is not an add-on (the operator means On).
     check(
       'plan_feature_addon_check',
-      sql`(${t.kind} = 'addon') = (${t.addonPriceAmountMinor} is not null) and (${t.kind} = 'addon') = (${t.addonCurrency} is not null) and coalesce(${t.addonPriceAmountMinor}, 0) >= 0 and coalesce(${t.addonCurrency}, ${sql.raw(`'${CURRENCY}'`)}) = ${sql.raw(`'${CURRENCY}'`)}`,
+      sql`(${t.kind} = 'addon') = (${t.addonPriceAmountMinor} is not null) and (${t.kind} = 'addon') = (${t.addonCurrency} is not null) and coalesce(${t.addonPriceAmountMinor}, 1) > 0 and coalesce(${t.addonCurrency}, ${sql.raw(`'${CURRENCY}'`)}) = ${sql.raw(`'${CURRENCY}'`)}`,
     ),
+    // Members and Live jobs are the plan row's own fields: one stored value, so no row here (AIV-P5-040).
+    check('plan_feature_key_check', sql`${t.featureKey} not ${oneOf(PLAN_ROW_FEATURES)}`),
   ],
 );

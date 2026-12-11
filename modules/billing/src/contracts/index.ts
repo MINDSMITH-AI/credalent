@@ -28,12 +28,10 @@ export {
 export { PLAN_ROW_FEATURES } from '../domain/plan.ts';
 export type {
   FeatureValue,
-  Limit,
   Money,
   Plan,
   PlanAudience,
   PlanErrorCode,
-  PlanFeatureErrorCode,
   PlanFeatures,
   PlanFields,
   PlanPeriod,

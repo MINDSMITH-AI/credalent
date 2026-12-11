@@ -219,6 +219,26 @@ describe('Features of a workspace plan (AIV-P5-040)', () => {
     expect(hook.result.current.errors).toEqual({ features: { 'packs.client': 'feature_unknown' } });
   });
 
+  // SAFETY: mutation check: set the error beside the feature whatever its key -> this test failed (the refusal showed nothing on the preview)
+  it.each([
+    ['feature_unknown', 'new.feature'],
+    ['feature_missing', 'new.feature'],
+    ['feature_unknown', 'core.members'],
+  ] as const)(
+    'stays on the preview and says the master changed when the server refuses %s for %s, a feature this form does not list',
+    async (error, featureKey) => {
+      createPlan.mockResolvedValue({ ok: false, error, featureKey });
+      const hook = fillWorkspace();
+      act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));
+      act(() => hook.result.current.onPreview());
+      await act(async () => hook.result.current.onSave());
+      expect(hook.result.current.step).toBe('preview');
+      expect(hook.result.current.failure).toBe('master_changed');
+      expect(hook.result.current.errors).toEqual({});
+      expect(hook.result.current.saving).toBe(false);
+    },
+  );
+
   it('closes the preview when a feature changes, so a stale card is never the one saved', () => {
     const hook = fillWorkspace();
     act(() => hook.result.current.onFeatureChange('evidence.checks', '500'));

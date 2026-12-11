@@ -27,10 +27,10 @@ export function PlanMatrix({ plans, features }: { plans: Plan[]; features: Featu
   const t = useTranslations('ops.plans');
   if (plans.length === 0 || features.length === 0) return null;
   return (
-    <section aria-labelledby="plans-matrix" className="flex flex-col gap-3">
-      <h2 id="plans-matrix" className="text-card text-text">
-        {t('matrix.title')}
-      </h2>
+    // Not a named landmark: when the table scrolls, DataTable names its scroll box after the caption, the same text as this
+    // heading, and two landmarks with one name fail axe (landmark-unique).
+    <section className="flex flex-col gap-3">
+      <h2 className="text-card text-text">{t('matrix.title')}</h2>
       <p className="text-body text-text-2">{t('matrix.note')}</p>
       <DataTable
         caption={t('matrix.title')}

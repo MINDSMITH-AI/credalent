@@ -144,10 +144,8 @@ export function PlansList({
             { value: 'candidate', label: t('tabs.candidate'), count: count('candidate') },
           ]}
         />
-        <section aria-labelledby="plans-table" className="flex flex-col gap-3">
-          <h2 id="plans-table" className="text-card text-text">
-            {t(`sections.${audience}.title`)}
-          </h2>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-card text-text">{t(`sections.${audience}.title`)}</h2>
           <p className="text-body text-text-2">{t(`sections.${audience}.note`)}</p>
           <DataTable
             caption={t(`sections.${audience}.title`)}
