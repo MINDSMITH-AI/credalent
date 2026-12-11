@@ -46,7 +46,9 @@ export function useRemoveFromJobController(
       // The count arrives after the card opens; Confirm closes any open request whether or not it showed.
       void services
         .countOpenRequests(targets.map(({ candidateId, jobId }) => ({ candidateId, jobId })))
-        .then((openRequests) => setPreview((p) => (p?.targets === targets ? { targets, openRequests } : p)));
+        .then((openRequests) => setPreview((p) => (p?.targets === targets ? { targets, openRequests } : p)))
+        // A refused count leaves the line out; the confirm itself still closes any open request.
+        .catch(() => undefined);
     },
     reason,
     note,

@@ -38,7 +38,7 @@ export {
   SOURCES,
   STAGES,
 } from '../domain/application.ts';
-export type { CvCheck, Removal, RemovalReason, Source, Stage } from '../domain/application.ts';
+export type { CvCheck, RemovalReason, Source, Stage } from '../domain/application.ts';
 export { MAX_SHEET_ROWS, SHEET_FIELDS } from '../domain/sheet.ts';
 export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../domain/sheet.ts';
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
@@ -57,7 +57,6 @@ export type {
   ReceiveApplicationResult,
   ReceiveBatchInput,
   ReceiveCareersApplicationInput,
-  RemovalPorts,
   RemoveFromJobInput,
   RemoveFromJobResult,
   RestoreToJobInput,

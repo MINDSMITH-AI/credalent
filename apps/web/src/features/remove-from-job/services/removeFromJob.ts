@@ -67,7 +67,10 @@ export async function restoreToJob(input: unknown): Promise<RestoreResult> {
   return { ok: true, restored: result.restored };
 }
 
-/** The preview's line "1 open evidence request is closed": how many of these people have one on their job. */
+/**
+ * The preview's line "1 open evidence request is closed": how many of these people have one on their job.
+ * shortcut: one evidence read per person (at most 50); add a batch read to evidence if previews grow slow.
+ */
 export async function countOpenRequests(input: unknown): Promise<number> {
   const parsed = openRequestsSchema.safeParse(input);
   if (!parsed.success) return 0;

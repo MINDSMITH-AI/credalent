@@ -12,7 +12,7 @@ import { RankingTable } from '@/features/ranking/components/RankingTable.tsx';
 import { SimpleSummary } from '@/features/ranking/components/SimpleSummary.tsx';
 import { SkillPanel } from '@/features/ranking/components/SkillPanel.tsx';
 import { StageChart } from '@/features/ranking/components/StageChart.tsx';
-import { scoredAtOf, type RankingData } from '@/features/ranking/domain/ranking.ts';
+import { liveRows, scoredAtOf, type RankingData } from '@/features/ranking/domain/ranking.ts';
 import { parseSelected } from '@/features/ranking/domain/selection.ts';
 import { firstUnbacked } from '@/features/ranking/domain/simple.ts';
 import { useChooseController } from '@/features/ranking/hooks/useChooseController.ts';
@@ -44,7 +44,7 @@ export function Ranking({
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
   // Removed applications (AIV-P1-465) leave the summary, the chart and the panel; the table's Stage filter shows them.
-  const live = data.rows.filter((row) => row.stage !== 'removed');
+  const live = liveRows(data.rows);
   const target = (row: (typeof data.rows)[number]) => ({
     applicationId: row.id,
     candidateId: row.personId,

@@ -147,6 +147,8 @@ async function removeDaniel(page: Page, reason: string) {
 
 test('Scenario: Remove one application from the ranking after a preview, by keyboard; Undo', async ({ page }) => {
   const table = await openRanking(page);
+  // Daniel, Priya and Arjun are assessed; the count drops by one with the removal.
+  await expect(page.getByText('3 assessed for this job, highest first')).toBeVisible();
   await table.getByRole('button', { name: 'More actions for Daniel Novak' }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Remove from job: Daniel Novak' }).focus();
@@ -168,6 +170,7 @@ test('Scenario: Remove one application from the ranking after a preview, by keyb
   await expect(page.getByText(`1 person removed from ${JOB}.`)).toBeVisible({ timeout: 20_000 });
   await expect(row(page, 'Daniel Novak')).toHaveCount(0);
   await expect(row(page, 'Priya Nair')).toHaveCount(1);
+  await expect(page.getByText('2 assessed for this job, highest first')).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText(`Daniel Novak is back on ${JOB}.`)).toBeVisible();
@@ -223,6 +226,32 @@ test('Scenario: Refused once chosen for interview: the profile says where it end
   await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible();
   await expect(page.getByText('Chosen for interview: end this with a decision in the decision pack.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove from job: Arjun Menon' })).toHaveCount(0);
+});
+
+test('Scenario: Remove and Restore from the profile, with axe on its banner in light and dark', async ({
+  page,
+  context,
+}) => {
+  await openRanking(page);
+  await row(page, 'Priya Nair').getByRole('link', { name: 'Priya Nair', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Priya Nair' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove from job: Priya Nair' }).click();
+  await preview(page).getByRole('radio', { name: 'Not suitable for this job' }).check();
+  await preview(page).getByRole('button', { name: 'Remove from job' }).click();
+  await expect(page.getByText(`1 person removed from ${JOB}.`)).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText(/Removed \d{1,2} [A-Z][a-z]{2,} by Ayesha Perera · Not suitable for this job/),
+  ).toBeVisible();
+  for (const theme of themes) {
+    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('button', { name: 'Restore to job: Priya Nair' })).toBeVisible();
+    await expectAccessible(page);
+  }
+  await page.getByRole('button', { name: 'Restore to job: Priya Nair' }).click();
+  await expect(page.getByText(`Priya Nair is back on ${JOB}.`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove from job: Priya Nair' })).toBeVisible();
 });
 
 for (const theme of themes) {

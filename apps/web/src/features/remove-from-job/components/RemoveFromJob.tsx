@@ -127,7 +127,7 @@ export function RemovedLine({ removal }: { removal: NonNullable<RemovalRow['remo
 
 /**
  * The profile's removal state (AIV-P1-465), a secondary action beside the summary's one primary button: removed, with
- * "Restore to job"; removable, with "Remove from job"; chosen for interview or decided, why it ends in the pack.
+ * "Restore to job"; removable, with "Remove from job"; chosen for interview or shortlisted, why it ends in the pack.
  */
 export function ProfileRemoval({
   row,
@@ -167,7 +167,7 @@ export function ProfileRemoval({
         </Button>
       </div>
     );
-  return ['interview', 'round2_shortlist', 'not_advanced'].includes(row.stage) ? (
+  return row.stage === 'interview' || row.stage === 'round2_shortlist' ? (
     <p className="text-meta text-text-2">{t('refused')}</p>
   ) : null;
 }

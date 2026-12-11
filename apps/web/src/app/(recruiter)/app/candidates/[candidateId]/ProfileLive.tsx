@@ -31,6 +31,7 @@ import { useChooseController } from '@/features/ranking/hooks/useChooseControlle
 import { usePackController } from '@/features/ranking/hooks/usePackController.ts';
 import { ProfileRemoval, RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
 
+// AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 /** What the profile's header acts on, decided on the server from the job's ranking and the member's role. */
 export type ProfileNext = {
   /** The candidate's row of the ranking, which the ranking's own previews read; null when the ranking does not list them. */

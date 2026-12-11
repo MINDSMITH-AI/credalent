@@ -6,6 +6,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 
+// AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 /**
  * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): the shared IconButton, its tooltip naming what it holds,
  * opens "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess", in the row itself, so the

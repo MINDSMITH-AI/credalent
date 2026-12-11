@@ -1,4 +1,5 @@
 'use client';
+// AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 // Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: each candidate is a card (name first, then rank, score with its basis, and the other columns), none hidden; the next action is the card's last button. The match chart keeps its width and scrolls sideways in a named region with an edge fade (MatchChart).
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", provenance in plain words, and since
 // AIV-P1-328 one score notation, "68 of 100"), not the artboard's terms.
@@ -211,7 +212,8 @@ const scored = (render: (score: CandidateScore) => ReactNode) => (row: Candidate
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[] = [
-  { id: 'rank', cell: scored((s) => <RankCell score={s} />) },
+  // A removed row holds no position (AIV-P1-465).
+  { id: 'rank', cell: (row) => (row.score && !row.removal ? <RankCell score={row.score} /> : null) },
   { id: 'candidate', cell: (row) => <NameCell row={row} /> },
   { id: 'score', cell: (row) => <ScoreCell row={row} /> },
   { id: 'verified', cell: scored((s) => <VerifiedCell score={s} />) },

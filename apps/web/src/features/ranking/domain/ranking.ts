@@ -200,7 +200,11 @@ export function toCandidateRows(
   competencyName: (competencyId: string) => string | undefined,
   duplicates: ReadonlyMap<string, RowDuplicates> = new Map(),
 ): CandidateRow[] {
-  const scores = new Map(ranking.map((r) => [r.candidateId, r]));
+  // A removed application (AIV-P1-465) leaves the positions: the others are numbered again in the assessment's own order,
+  // which stays as it is (removal changes the view, never the ranking). A removed row carries no position.
+  const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
+  const live = ranking.filter((r) => !removed.has(r.candidateId)).map((r, i) => ({ ...r, rank: i + 1 }));
+  const scores = new Map([...ranking, ...live].map((r) => [r.candidateId, r]));
   // An id the rubric does not name is left out, never shown raw.
   const names = (ids: string[]) => ids.flatMap((id) => competencyName(id) ?? []);
   const row = (a: ApplicationListItem): CandidateRow => {
@@ -234,7 +238,7 @@ export function toCandidateRows(
           return name ? [{ ...levels, name }] : [];
         }),
         ...(reason && { reason }),
-        glance: glanceStatus(r, ranking),
+        glance: glanceStatus(r, live),
       },
     };
   };
@@ -243,7 +247,7 @@ export function toCandidateRows(
   // toSorted is stable, so the unscored keep intake's newest-first order.
   const sorted = rows.toSorted((a, b) => rank(a) - rank(b));
   // Every row of a claims-only band shows the band's first and last positions in "#"; the order stays assessment's.
-  const bands = bandPositions(ranking);
+  const bands = bandPositions(live);
   return sorted.map((r) => (r.score ? { ...r, score: { ...r.score, ...tiedRank(r.score, bands) } } : r));
 }
 
@@ -267,6 +271,12 @@ export function tiedRank(
   if (!tie) return { rank };
   return tie.to > tie.from ? { rank: tie.from, tiedTo: tie.to } : { rank };
 }
+
+/** The rows on the job (AIV-P1-465): every view, count and chart reads these; "Stage: Removed" shows the rest. */
+export const liveRows = <T extends { stage: Stage }>(rows: readonly T[]) =>
+  rows.filter((row) => row.stage !== 'removed');
+export const removedRows = <T extends { stage: Stage }>(rows: readonly T[]) =>
+  rows.filter((row) => row.stage === 'removed');
 
 /** The first rows shown before "Show all N" (Candidates artboard), on the Evidence matrix. */
 export const FIRST_ROWS = 7;

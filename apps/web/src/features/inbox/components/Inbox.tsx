@@ -1,4 +1,5 @@
 'use client';
+// AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 // Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: the person heads the card; the suggested next step is its last, 44 px link, and the card is not itself a link.
 
 import type { Messages } from '@credalent/i18n';

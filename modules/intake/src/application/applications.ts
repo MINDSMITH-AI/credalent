@@ -797,6 +797,8 @@ export function applicationUseCases({
       if (note === '') throw new IntakeError('reason_required');
       const store = storeFor(ctx.tx);
       const applications = await applicationsToTriage(ctx, input.applicationIds);
+      // shortcut: the pack read takes no row lock, so an Add to decision pack committing in the same instant can race a
+      // removal; lock the application row (`for update`) before it if the pilot ever shows both landing.
       const packed = new Map<string, Set<string>>();
       for (const jobId of new Set(applications.map((a) => a.jobId)))
         packed.set(jobId, await removal.packedCandidates(ctx, jobId));

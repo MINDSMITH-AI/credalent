@@ -8,7 +8,9 @@ import {
   NO_FILTERS,
   filterRows,
   inProgress,
+  liveRows,
   missingOptions,
+  removedRows,
   stageOptions,
   topRanked,
   type HideableColumn,
@@ -40,14 +42,14 @@ export function useRankingController({
   // Read once: useSearchParams does not follow the URL while a server refresh is in flight, so a tick read back from
   // it would not show, and the next tick would start from the stale selection (AIV-P1-149).
   const [picked, setPicked] = useState(useSearchParams().get('selected'));
-  const selectedIds = parseSelected(picked, allRows);
+  const selectedIds = parseSelected(picked, liveRows(allRows));
   const [filters, setFilters] = useState<RankingFilters>(NO_FILTERS);
   const [hidden, setHidden] = useState<HideableColumn[]>([...HIDDEN_BY_DEFAULT]);
   const [panelId, setPanelId] = useState<string | null>(null);
   // A removed application leaves the list, its counts and the chart until "Stage: Removed" shows it (AIV-P1-465). Its
   // rank stays the assessment's: removal changes the view, never the ranking (AGENTS.md 1.5).
-  const removed = allRows.filter((row) => row.stage === 'removed');
-  const rows = allRows.filter((row) => row.stage !== 'removed');
+  const removed = removedRows(allRows);
+  const rows = liveRows(allRows);
   const top = bulkActions.includes('compare') ? topRanked(rows) : null;
   // A row with no evidence to score was assessed too (AIV-P1-325): it is in the table, "Not yet scored".
   const assessed = assessedRows(rows);
@@ -85,8 +87,9 @@ export function useRankingController({
     /** "Compare top 3" (AIV-P1-165 §9): opens the comparison of the three highest ranked; null while it is not offered. */
     // compareHref builds the path from opaque ids, which typed routes cannot check.
     compareTopHref: top && (compareHref(jobId, top) as Route),
+    // No bulk action reaches a removed application: it is off the job (AIV-P1-465).
     selection:
-      bulkActions.length > 0
+      bulkActions.length > 0 && filters.stage !== 'removed'
         ? {
             selectedIds,
             onSelectedIdsChange(ids: string[]) {

@@ -7,7 +7,8 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { IntakeContract, InterviewPorts } from '@credalent/intake';
-import { createIntake, findApplication } from '@credalent/intake/composition';
+import { createEvidence } from '@credalent/evidence/composition';
+import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
 import type { InterviewsContract } from '@credalent/interviews';
 import { createInterviews } from '@credalent/interviews/composition';
 import type { Competency, JobsContract } from '@credalent/jobs';
@@ -710,7 +711,82 @@ describe('Remove from job and Restore (AIV-P1-465)', () => {
     expect(await stageOf('Huda in W2')).not.toBe('removed');
   });
 
+  // As apps/web/src/server/intake.ts wires it: the real evidence module's open request, closed in the removal's
+  // transaction and audited there, before the stage entry.
+  it("with the real evidence module, Layla Haddad's open request closes with her removal, audited, in one transaction", async () => {
+    const evidence = createEvidence(
+      workspaces,
+      createAudit(app, () => NOW),
+      () => NOW,
+      createCandidateJobResolver(jobs),
+    );
+    const real = createIntake(
+      workspaces,
+      createCandidates(workspaces, () => NOW),
+      jobs,
+      displayNamesInWorkspace,
+      createAudit(app, () => NOW),
+      () => NOW,
+      undefined,
+      {
+        packedCandidates: async () => new Set(),
+        closeOpenRequest: async (ctx, candidateId, jobId) => {
+          const request = await evidence.getOpenRequest(ctx, candidateId, jobId);
+          if (request) await evidence.closeRequest(ctx, request.id);
+          return request !== null;
+        },
+      },
+    );
+    await applicant('Layla Haddad');
+    const person =
+      (
+        await admin.execute<{ person: string }>(
+          sql`select person_id as person from intake.application where id = ${idOf('Layla Haddad')}`,
+        )
+      )[0]?.person ?? '';
+    const requestId = await as(ZAID, w1, async (ctx) => {
+      await evidence.recordEvidence(ctx, {
+        candidateId: person,
+        source: {
+          kind: 'cv',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          {
+            excerpt: 'raised answer accuracy from 71% to 88%',
+            excerptSpan: null,
+            provenance: 'claim',
+            strength: 'supporting',
+            limit: 'A claim until a second source supports it.',
+            competencies: [{ jobId: seniorAi, competencyId: retrieval, level: 4 }],
+          },
+        ],
+        synthetic: true,
+      });
+      return (await evidence.createDraftRequest(ctx, { candidateId: person, jobId: seniorAi })).id;
+    });
+    expect(
+      await as(ZAID, w1, (ctx) =>
+        real.removeFromJob(ctx, { applicationIds: [idOf('Layla Haddad')], reason: 'wrong_cv' }),
+      ),
+    ).toMatchObject({ removed: [idOf('Layla Haddad')], requestsClosed: 1 });
+    const [request] = await admin.execute<{ status: string }>(
+      sql`select status from evidence.request where id = ${requestId}`,
+    );
+    expect(request?.status).toBe('closed');
+    const actions = await admin.execute<{ action: string }>(sql`select action from audit.entry
+      where workspace_id = ${w1} and (subject_id = ${requestId} or subject_id = ${idOf('Layla Haddad')}) order by seq`);
+    // The stage entry is the last.
+    expect(actions.map((a) => a.action).slice(-2)).toEqual(['evidence_request.closed', 'application.stage_changed']);
+  });
+
   // The raw update carries no workspace filter: only row-level security stops it.
+  // SAFETY: mutation check: disabled row level security on intake.application -> this test failed (1 row updated)
   it("RLS alone blocks writing another workspace's application, with no repository filter", async () => {
     const updated = await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`update intake.application set stage = 'assessing' where id = ${idOf('Huda in W2')} returning id`),

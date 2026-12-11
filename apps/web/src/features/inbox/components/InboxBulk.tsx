@@ -4,6 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { BulkActionBar, PreviewBanner, SuccessBanner } from '@credalent/ui';
 import { MAX_MOVE, MOVES, type InboxBulkView, type Move } from '../domain/bulk.ts';
 
+// AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 // AIV-P1-023: the Inbox artboard's bulk bar and its preview. Deviations, each for a ticket or a rule:
 // - no "Request evidence" in the bar: its preview and send are AIV-P1-038/039 (the ticket's "Not in this ticket");
 // - the bar and the preview sit above the views, not in the table card's header strip: the shared BulkActionBar is a
