@@ -1,7 +1,7 @@
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import { check, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { SUBSCRIPTION_STATUSES } from '../domain/subscription.ts';
+import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
 
 export const billing = pgSchema('billing');
 
@@ -12,8 +12,8 @@ export const subscription = billing
     {
       // The candidate account id (the identity user's id): one subscription per account.
       candidateAccountId: uuid('candidate_account_id').primaryKey(),
-      plan: text('plan').notNull(),
-      status: text('status').notNull(),
+      plan: text('plan').$type<'free' | 'plus'>().notNull(),
+      status: text('status').$type<SubscriptionStatus>().notNull(),
       currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }).notNull(),
       stripeCustomerId: text('stripe_customer_id'),
       stripeSubscriptionId: text('stripe_subscription_id'),

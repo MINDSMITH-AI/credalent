@@ -4,6 +4,7 @@ import { createBilling } from '@credalent/billing/composition';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getCandidateSessionUserId } from './candidateAuth';
 import { getDb } from './db';
+import { unauthorizedJson } from './unauthorizedJson';
 
 // Whether the signed-in candidate has Plus (AIV-P4-001), for candidate route handlers and server actions only. The
 // account id is always the candidate session's, never client input. Recruiter code never reads it (AGENTS.md 1.8).
@@ -20,7 +21,7 @@ export async function requirePlus(
   entitlements: BillingContract = getBilling(),
 ): Promise<Response | null> {
   const accountId = await getCandidateSessionUserId();
-  if (!accountId) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!accountId) return unauthorizedJson();
   if ((await entitlements.getEntitlements(accountId, accountId))?.features.includes(feature)) return null;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return Response.json({ error: t('candidate.plus.required') }, { status: 403 });

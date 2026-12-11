@@ -85,13 +85,13 @@ describe('Billing module and Plus entitlement contract (AIV-P4-001)', () => {
     now = new Date('2026-12-10T09:00:00.000Z');
   });
 
-  // SAFETY: mutation check: removed the `sessionAccountId !== candidateAccountId` guard in getEntitlements -> this test failed (Sara's row was read as Arjun's session and Free came back, not null)
+  // SAFETY: mutation check: removed the `sessionAccountId !== candidateAccountId` guard in getEntitlements -> this test failed (Free came back instead of null)
   it("a candidate cannot read another candidate's subscription", async () => {
     await subscribe(SARA, 'active');
     expect(await billing.getEntitlements(ARJUN, SARA)).toBeNull();
   });
 
-  // SAFETY: mutation check: dropped the policy's USING clause (true) in 0000_init -> this test failed (Arjun's scope returned Sara's row)
+  // SAFETY: mutation check: replaced the policy's USING with USING (true) in 0000_init -> this test failed (Arjun's scope returned Sara's row)
   it("row-level security hides Sara's row from Arjun's scope even with no repository filter", async () => {
     const rows = await withCandidateAccount(app, ARJUN, (tx) => tx.execute(sql`select * from billing.subscription`));
     expect(rows).toHaveLength(0);
