@@ -54,12 +54,17 @@ export interface VatMasterContract {
   list(): Promise<{ version: number; rules: VatTreatment[] }>;
   /**
    * The treatment in force for a supply on `supplyDate` (UTC `YYYY-MM-DD`), with the version id: an invoice stores both
-   * when it is issued, so a later change never alters it. Null when the country has no rule started by then.
+   * when it is issued, so a later change never alters it. Null when the country has no rule started by then. It also
+   * returns a retired country's rule (`retired: true`) so an issued invoice can still be read: a caller creating a NEW
+   * subscription or invoice must refuse `retired`. Throws `VatError('date_invalid')` for a date that is not a real day.
    */
   vatTreatmentFor(countryKey: string, supplyDate: string): Promise<VatTreatment | null>;
   addCountry(input: AddCountryInput): Promise<void>;
-  /** A new standard rate for a country, from `effectiveFrom`; earlier supplies keep the earlier rate. */
+  /**
+   * A new standard rate for a country, from `effectiveFrom`; earlier supplies keep the earlier rate. A reverse-charge
+   * country becomes standard with it; a retired country is refused (`retired`).
+   */
   addRate(input: AddRateInput): Promise<void>;
-  /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. */
+  /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. Permanent: its key stays taken. */
   retireCountry(input: RetireCountryInput): Promise<void>;
 }

@@ -40,6 +40,8 @@ describe('checkRule (AIV-P5-074)', () => {
     ['date before today', { effectiveFrom: '2026-12-10' }, 'date_in_past'],
     ['date "11/12/2026"', { effectiveFrom: '11/12/2026' }, 'date_invalid'],
     ['date "2026-13-40"', { effectiveFrom: '2026-13-40' }, 'date_invalid'],
+    ['date "2026-02-30"', { effectiveFrom: '2026-02-30' }, 'date_invalid'],
+    ['date "2027-2-30"', { effectiveFrom: '2027-02-30' }, 'date_invalid'],
   ])('refuses %s', (_name, change, code) => {
     expect(codeOf({ ...ae, ...change })).toBe(code);
   });
@@ -64,5 +66,12 @@ describe('treatmentOn', () => {
     expect(treatmentOn(retired, 'ae', '2027-01-01')?.retired).toBe(true);
     expect(latestOf(retired, 'ae')?.version).toBe(4);
     expect(latestOf(retired, 'qa')?.retired).toBe(false);
+  });
+
+  it('keeps a retirement over a rate that was scheduled for later', () => {
+    const scheduled = [...rules, { ...ae, rateBp: 600, effectiveFrom: '2026-12-11', retired: true, version: 5 }];
+    expect(treatmentOn(scheduled, 'ae', '2026-12-11')?.retired).toBe(true);
+    expect(treatmentOn(scheduled, 'ae', '2027-06-01')?.retired).toBe(true);
+    expect(treatmentOn(scheduled, 'ae', '2026-12-10')?.retired).toBe(false);
   });
 });

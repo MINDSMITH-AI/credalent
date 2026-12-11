@@ -1,6 +1,7 @@
 import type { NewPlatformEntry, PlatformAction } from '@credalent/audit';
 import {
   checkRule,
+  isIsoDay,
   latestOf,
   reasonOf,
   treatmentOn,
@@ -92,8 +93,10 @@ export function vatUseCases({ inTransaction, now }: Ports) {
     },
 
     /** What an invoice for a supply on `supplyDate` (UTC `YYYY-MM-DD`) stores: null when no rule had started. */
-    vatTreatmentFor: async (countryKey: string, supplyDate: string): Promise<VatTreatment | null> =>
-      treatmentOn(await inTransaction((store) => store.rules()), countryKey, supplyDate),
+    vatTreatmentFor: async (countryKey: string, supplyDate: string): Promise<VatTreatment | null> => {
+      if (!isIsoDay(supplyDate)) throw new VatError('date_invalid');
+      return treatmentOn(await inTransaction((store) => store.rules()), countryKey, supplyDate);
+    },
 
     addCountry: (input: AddCountryInput) =>
       change('vat.country_added', input, (rules, day) => {
@@ -115,10 +118,7 @@ export function vatUseCases({ inTransaction, now }: Ports) {
     retireCountry: (input: RetireCountryInput) =>
       change('vat.country_retired', input, (rules, day) => {
         const before = live(rules, input.countryKey);
-        // shortcut: a retirement never starts before the country's latest rule, or that rule would outrank it; so with a
-        // rate already scheduled the country stays offered until that date. Add "cancel a scheduled rule" if that bites.
-        const effectiveFrom = before.effectiveFrom > day ? before.effectiveFrom : day;
-        return { rule: { ...before, retired: true, effectiveFrom }, before };
+        return { rule: { ...before, retired: true, effectiveFrom: day }, before };
       }),
   };
 }

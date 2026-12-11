@@ -55,7 +55,12 @@ export const reasonOf = (raw: string): string => {
 // operator typo that fits the shape ("xx") becomes a real risk.
 const COUNTRY_KEY = /^[a-z]{2}$/;
 const CURRENCY = /^[A-Z]{3}$/;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A real calendar day as `YYYY-MM-DD`: "2026-02-30" and "2026-1-5" are not. */
+export function isIsoDay(day: string): boolean {
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
+}
 
 /** Checks a rule an operator adds. `today` is the injected clock's UTC date; a rule never starts in the past. */
 export function checkRule(rule: VatRule, today: string): VatRule {
@@ -70,8 +75,7 @@ export function checkRule(rule: VatRule, today: string): VatRule {
       : rateBp !== null && Number.isInteger(rateBp) && rateBp >= 0 && rateBp <= MAX_RATE_BP;
   if (!rateOk) throw new VatError('rate_invalid');
   if (!CURRENCY.test(rule.currency)) throw new VatError('currency_invalid');
-  if (!ISO_DATE.test(rule.effectiveFrom) || Number.isNaN(Date.parse(rule.effectiveFrom)))
-    throw new VatError('date_invalid');
+  if (!isIsoDay(rule.effectiveFrom)) throw new VatError('date_invalid');
   if (rule.effectiveFrom < today) throw new VatError('date_in_past');
   return { ...rule, label };
 }
@@ -90,8 +94,11 @@ export function treatmentOn<T extends VatRule & { version: number }>(
   return newest(rules.filter((r) => r.countryKey === countryKey && r.effectiveFrom <= supplyDate));
 }
 
-const newest = <T extends VatRule & { version: number }>(rules: T[]): T | null =>
-  rules.reduce<T | null>(
+// A retirement is permanent and always dated today, so once one has started it outranks every other rule, including a
+// rate scheduled for later; otherwise the newest start date wins, then the later version.
+const newest = <T extends VatRule & { version: number }>(rules: T[]): T | null => {
+  const retired = rules.filter((r) => r.retired);
+  return (retired.length > 0 ? retired : rules).reduce<T | null>(
     (best, r) =>
       !best ||
       r.effectiveFrom > best.effectiveFrom ||
@@ -100,3 +107,4 @@ const newest = <T extends VatRule & { version: number }>(rules: T[]): T | null =
         : best,
     null,
   );
+};

@@ -233,6 +233,23 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
     expect((await platformLog()).map((e) => e.action)).toContain('vat.country_retired');
   });
 
+  it('retires a country at once even when a rate is scheduled, and refuses a supply date that is not a day', async () => {
+    await addCountry({ countryKey: 'qc' });
+    await master.addRate({
+      operatorId: PIA,
+      reason: REASON,
+      expectedVersion: await version(),
+      countryKey: 'qc',
+      rateBp: 600,
+      effectiveFrom: '2027-01-01',
+    });
+    await master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'qc' });
+    for (const day of ['2026-12-11', '2027-06-01'])
+      expect(await master.vatTreatmentFor('qc', day)).toMatchObject({ retired: true });
+    expect(await code(master.vatTreatmentFor('ae', '2026-02-30'))).toBe('date_invalid');
+    expect(await code(master.vatTreatmentFor('ae', '2026-1-5'))).toBe('date_invalid');
+  });
+
   // SAFETY: mutation check: dropped the vat_rule_frozen_check trigger -> "refuses UPDATE and DELETE" failed on the rule row
   it('refuses UPDATE, DELETE and TRUNCATE on a published version, for the app role and the owner alike', async () => {
     const attempts = [
@@ -250,7 +267,7 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
           /vat_frozen_check|vat_version_no_truncate|vat_rule_no_truncate/,
         );
         await expect(migrator.execute(attempt)).rejects.toThrow(
-          /vat_frozen_check|vat_version_no_truncate|vat_rule_no_truncate|42501/,
+          /vat_frozen_check|vat_version_no_truncate|vat_rule_no_truncate/,
         );
         await expect(app.execute(attempt)).rejects.toThrow(
           /42501|vat_frozen_check|vat_version_no_truncate|vat_rule_no_truncate/,

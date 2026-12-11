@@ -4,10 +4,10 @@ import type { Db } from '@credalent/db/client';
 import { withCandidateAccount } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
 import { featureUseCases } from './application/features.ts';
+import { vatUseCases } from './application/vat.ts';
 import type { BillingContract, FeatureMasterContract, VatMasterContract } from './contracts/index.ts';
 import { featureStore } from './infrastructure/featureStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
-import { vatUseCases } from './application/vat.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
