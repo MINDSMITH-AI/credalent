@@ -62,6 +62,7 @@ export default async function CandidateProfilePage({
     rows: listed?.rows ?? [],
     packs: listed?.packs ?? [],
     offers: offers(row ?? undefined, { choose: may('chooseForInterview'), pack: may('addToPack') }),
+    canRemove: listed?.canRemove === true,
     // Starting an interview from here is for the members who plan them; an interviewer starts theirs from Interviews.
     interview: may('chooseForInterview') ? interviewAction(row ?? undefined) : null,
     ...neighbours(listed?.rows ?? [], candidateId, profile.jobId),

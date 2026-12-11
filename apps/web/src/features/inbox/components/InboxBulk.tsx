@@ -15,6 +15,8 @@ import { MAX_MOVE, MOVES, type InboxBulkView, type Move } from '../domain/bulk.t
 /** The outcome of the last confirmed move, the open preview, and the bar while people are selected. */
 export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
   const t = useTranslations('inbox.bulk');
+  const tRemove = useTranslations('removeFromJob');
+  const { onRemove } = bulk;
   const { preview, done } = bulk;
   return (
     <>
@@ -49,17 +51,30 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
           </ul>
         </PreviewBanner>
       )}
-      <BulkActionBar<{ to: Move; ids: readonly string[] }>
+      <BulkActionBar<{ to: Move | 'remove'; ids: readonly string[] }>
         label={t('label')}
         selectedIds={bulk.selectedIds}
         selectedLabel={t('selected', { count: bulk.selectedIds.length })}
-        actions={MOVES.map((to) => ({
-          id: to,
-          label: bulk.tooMany(to) ? t('tooMany', { max: MAX_MOVE }) : t(`actions.${to}`),
-          disabled: bulk.tooMany(to),
-          preview: (ids: readonly string[]) => ({ to, ids }),
-        }))}
-        onPreview={({ to, ids }) => bulk.onPreview(to, ids)}
+        actions={[
+          ...MOVES.map((to) => ({
+            id: to,
+            label: bulk.tooMany(to) ? t('tooMany', { max: MAX_MOVE }) : t(`actions.${to}`),
+            disabled: bulk.tooMany(to),
+            preview: (ids: readonly string[]) => ({ to, ids }),
+          })),
+          // AIV-P1-465: the application on the job each row shows; the app renders its preview with the reason.
+          ...(onRemove
+            ? [
+                {
+                  id: 'remove',
+                  label: bulk.selectedIds.length > MAX_MOVE ? t('tooMany', { max: MAX_MOVE }) : tRemove('action'),
+                  disabled: bulk.selectedIds.length > MAX_MOVE,
+                  preview: (ids: readonly string[]) => ({ to: 'remove' as const, ids }),
+                },
+              ]
+            : []),
+        ]}
+        onPreview={({ to, ids }) => (to === 'remove' ? onRemove?.(ids) : bulk.onPreview(to, ids))}
       />
     </>
   );

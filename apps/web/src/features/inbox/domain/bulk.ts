@@ -50,6 +50,8 @@ export type InboxBulkView = {
   onCancel: () => void;
   done: Outcome | null;
   clearSelection: () => void;
+  /** "Remove from job" (AIV-P1-465): opens its preview for the selected people's applications on the job shown. */
+  onRemove?: (personIds: readonly string[]) => void;
 };
 
 export function outcomeOf(

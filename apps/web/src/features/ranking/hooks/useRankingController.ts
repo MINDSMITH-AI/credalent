@@ -31,7 +31,7 @@ import { replaceSelectedInUrl } from '../services/selectionUrl.ts';
 export function useRankingController({
   jobId,
   awaitingRubric,
-  rows,
+  rows: allRows,
   bulkActions,
   competencies,
   canExport,
@@ -40,14 +40,18 @@ export function useRankingController({
   // Read once: useSearchParams does not follow the URL while a server refresh is in flight, so a tick read back from
   // it would not show, and the next tick would start from the stale selection (AIV-P1-149).
   const [picked, setPicked] = useState(useSearchParams().get('selected'));
-  const selectedIds = parseSelected(picked, rows);
+  const selectedIds = parseSelected(picked, allRows);
   const [filters, setFilters] = useState<RankingFilters>(NO_FILTERS);
   const [hidden, setHidden] = useState<HideableColumn[]>([...HIDDEN_BY_DEFAULT]);
   const [panelId, setPanelId] = useState<string | null>(null);
+  // A removed application leaves the list, its counts and the chart until "Stage: Removed" shows it (AIV-P1-465). Its
+  // rank stays the assessment's: removal changes the view, never the ranking (AGENTS.md 1.5).
+  const removed = allRows.filter((row) => row.stage === 'removed');
+  const rows = allRows.filter((row) => row.stage !== 'removed');
   const top = bulkActions.includes('compare') ? topRanked(rows) : null;
   // A row with no evidence to score was assessed too (AIV-P1-325): it is in the table, "Not yet scored".
   const assessed = assessedRows(rows);
-  const shown = filterRows(assessed, filters);
+  const shown = filters.stage === 'removed' ? filterRows(removed, filters) : filterRows(assessed, filters);
   const assessing = inProgress(rows);
   // While a CV is read or assessed, the page refreshes itself until it is scored (AIV-P1-165 §7).
   useLiveRefresh(assessing > 0);
@@ -72,7 +76,7 @@ export function useRankingController({
     rows: shown,
     filters,
     onFiltersChange: (change: Partial<RankingFilters>) => setFilters({ ...filters, ...change }),
-    stages: stageOptions(assessed),
+    stages: [...stageOptions(assessed), ...(removed.length > 0 ? (['removed'] as const) : [])],
     // Every competency of the approved rubric, not only those someone misses (AIV-P1-278).
     missingChoices: competencies ?? missingOptions(rows),
     hidden,

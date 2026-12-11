@@ -1,6 +1,6 @@
 import type { RankingRow, RankingSkill } from '@credalent/assessment';
 import type { Interview, InterviewStatus } from '@credalent/interviews';
-import type { ApplicationListItem, Stage } from '@credalent/intake';
+import type { ApplicationListItem, RemovalReason, Stage } from '@credalent/intake';
 import { IN_PROGRESS, type CvView, type RetryTarget } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { RowDuplicates } from './duplicates.ts';
 import { glanceStatus, type Glance } from './glance.ts';
@@ -57,6 +57,11 @@ export type CandidateRow = {
   duplicates?: RowDuplicates;
   /** Archived (AIV-P2-140): the row keeps its rank and score with the "Archived" badge; never left out of a ranking. */
   archived?: true;
+  /**
+   * Removed from the job (AIV-P1-465): who (their display name, null when gone), when and why. The row leaves the
+   * default list and counts until "Stage: Removed" shows it, with "Restore to job".
+   */
+  removal?: { at: Date; by: string | null; reason: RemovalReason; note: string | null };
   /** In an undecided decision pack of this job (AIV-P2-010): the next action reads "In shortlist pack". */
   inPack?: true;
   /** The application's current interview round (AIV-P2-007): the stage reads "Round 1 on 20 Nov", "Round 1 complete". */
@@ -172,6 +177,8 @@ export type RankingData = {
   bulkActions: BulkActionId[];
   /** Admins and recruiters, who may download the whole ranking as CSV (`ranking.export`, AIV-P1-209). */
   canExport?: true;
+  /** Admins and recruiters, who may remove an application from the job and restore it (AIV-P1-465). */
+  canRemove?: true;
   /** The job's undecided packs, for members who may add to one (AIV-P2-010). */
   packs?: PackChoice[];
   /** The job's title, which an evidence request's message (AIV-P1-038) and a new pack's default name (AIV-P1-290) use. */
@@ -205,6 +212,8 @@ export function toCandidateRows(
       stage: a.stage,
       ...(dup && { duplicates: dup }),
       ...(a.archivedAt && { archived: true as const }),
+      // `by` is the member's id until the page names them (loadRanking).
+      ...(a.removal && { removal: a.removal }),
     };
     const r = scores.get(a.personId);
     if (!r) return { ...base, score: null };

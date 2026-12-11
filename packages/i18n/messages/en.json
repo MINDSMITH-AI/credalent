@@ -1161,7 +1161,8 @@
         "in_pool": "In talent pool",
         "withdrawn": "Withdrawn",
         "round2_shortlist": "Round 2 shortlist",
-        "not_advanced": "Not advanced"
+        "not_advanced": "Not advanced",
+        "removed": "Removed from job"
       },
       "place": "{job} · {stage}",
       "pool": "Talent pool, from {job}",
@@ -4573,7 +4574,8 @@
       "in_pool": "In talent pool",
       "withdrawn": "Withdrawn",
       "round2_shortlist": "Round 2 shortlist",
-      "not_advanced": "Not advanced"
+      "not_advanced": "Not advanced",
+      "removed": "Removed"
     },
     "roundNumber": "Round {n}",
     "roundLine": {
@@ -4691,7 +4693,7 @@
     },
     "rowMenu": {
       "label": "More actions for {name}",
-      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}",
+      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}{remove, select, true {, Remove from job} other {}}",
       "show": "Show competencies",
       "showFor": "Show {name}’s competencies"
     }
@@ -6641,5 +6643,40 @@
     "loading": "Loading the message…",
     "loadFailed": "We could not load Message candidates. Try again.",
     "editBranding": "Edit branding"
+  },
+  "removeFromJob": {
+    "action": "Remove from job",
+    "actionFor": "Remove {name} from job",
+    "title": "Remove {count, plural, one {# person} other {# people}} from {job}?",
+    "body": "Their applications leave this job's ranking and the Inbox. Their evidence and their other jobs are kept. Nobody is contacted.",
+    "requests": "{count, plural, one {# open evidence request is} other {# open evidence requests are}} closed, so no more reminders go out.",
+    "reasonLabel": "Why are you removing them?",
+    "reasons": {
+      "wrong_cv": "Wrong CV or duplicate",
+      "not_suitable": "Not suitable for this job",
+      "other": "Other"
+    },
+    "note": "Reason",
+    "noteHint": "At most {max} characters.",
+    "cancel": "Cancel",
+    "pending": "Removing…",
+    "failed": "That did not go through. Nothing was changed.",
+    "done": "{count, plural, one {# person} other {# people}} removed from {job}.",
+    "some": "{done} of {total} done.",
+    "skipped": {
+      "chosen": "{name} was chosen for interview meanwhile and stays on the job.",
+      "pack": "{name} is in a decision pack. End it there with a decision.",
+      "moved": "{name} had already moved on this job and stays as they are."
+    },
+    "undo": "Undo",
+    "refused": "Chosen for interview: end this with a decision in the decision pack.",
+    "removedLine": "Removed {at, date, dayMonth} by {member} · {reason}",
+    "removedBySomeone": "a former member",
+    "restore": "Restore to job",
+    "restoreFor": "Restore {name} to job",
+    "restoring": "Restoring…",
+    "restored": "{name} is back on {job}.",
+    "restoredCount": "{count, plural, one {# person is} other {# people are}} back on {job}.",
+    "unnamed": "Name not read yet"
   }
 }

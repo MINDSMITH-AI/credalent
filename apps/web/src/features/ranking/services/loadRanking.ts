@@ -6,6 +6,7 @@ import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
+import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
@@ -135,7 +136,13 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       const jobTitle = bulkActions.includes('requestEvidence')
         ? (await getJobs().getJob(ctx, jobId))?.title
         : undefined;
+      // Who removed an application (AIV-P1-465), by display name, never their email. shortcut: one identity read per
+      // distinct member named, as the archive does; batch it through identity if a page names dozens.
+      const removers = new Map<string, string | null>();
+      for (const id of new Set(applicants.flatMap((a) => (a.removal ? [a.removal.by] : []))))
+        removers.set(id, (await getIdentity().getUser(id, ctx))?.displayName ?? null);
       const base = {
+        removers,
         applicants,
         ranking,
         duplicates,
@@ -164,7 +171,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       return { ...base, ranking, names, packs, competencies };
     });
     if (!result) return null;
-    const { applicants, ranking, names, duplicates, bulkActions, interviews, cvs, mayReassess, jobTitle } =
+    const { applicants, ranking, names, duplicates, bulkActions, interviews, cvs, mayReassess, jobTitle, removers } =
       result.value;
     const packs = 'packs' in result.value ? result.value.packs : [];
     const competencies = 'competencies' in result.value ? result.value.competencies : undefined;
@@ -187,13 +194,14 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const cv = row.score || row.noEvidence ? undefined : cvs.get(row.personId);
         const reassess =
           row.score && mayReassess ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } } : {};
+        const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
         return withInterview(
-          { ...row, ...(inPack.has(row.personId) && { inPack: true as const }), ...cv, ...reassess },
+          { ...row, ...(inPack.has(row.personId) && { inPack: true as const }), ...cv, ...reassess, ...removal },
           interviews,
         );
       }),
       bulkActions,
-      ...(mayReassess && { canExport: true as const }),
+      ...(mayReassess && { canExport: true as const, canRemove: true as const }),
       ...(bulkActions.includes('addToPack') && { packs }),
       ...(jobTitle !== undefined && { jobTitle }),
       ...(competencies && { competencies }),

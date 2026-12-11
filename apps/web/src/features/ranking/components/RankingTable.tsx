@@ -64,6 +64,7 @@ import { AddToPack } from './AddToPack.tsx';
 import { ChooseForInterview } from './ChooseForInterview.tsx';
 import { DuplicateActions } from './DuplicateActions.tsx';
 import { RowMenu } from './RowMenu.tsx';
+import { removable, RemovedLine } from '@/features/remove-from-job';
 import { NotYet, ScoreCell } from './ScoreCell.tsx';
 import { StageLine } from './StageLine.tsx';
 
@@ -190,6 +191,13 @@ type ColumnId = keyof Messages['ranking']['columns'];
 /** What a bulk action hands the bar's onPreview: which action, and the ids it acts on. */
 type BulkPreview = { action: 'choose' | 'pack' | 'request' | 'compare' | 'message'; ids: readonly string[] };
 
+/** Remove from job (AIV-P1-465): opens its preview for one row, or restores a removed one. */
+export type RemoveRowView = {
+  onRemove: (row: CandidateRow) => void;
+  onRestore: (row: CandidateRow) => void;
+  pending: boolean;
+};
+
 /** "Request evidence" (AIV-P1-038/039): opens its preview for the selected applications; the app renders the preview. */
 export type RequestEvidenceView = {
   onPreview: (applicationIds: readonly string[]) => void;
@@ -235,6 +243,7 @@ export function RankingTable({
   pack,
   request,
   retry,
+  remove,
 }: {
   view: RankingTableView;
   duplicates?: DuplicatesView;
@@ -243,6 +252,8 @@ export function RankingTable({
   request?: RequestEvidenceView | undefined;
   /** "Try again" on a CV that could not be read or assessed (AIV-P1-134); a row offers it only when the server allows. */
   retry?: CvRetryView | undefined;
+  /** "Remove from job" and "Restore to job" (AIV-P1-465), for admins and recruiters; the app renders the preview. */
+  remove?: RemoveRowView | undefined;
 }) {
   const t = useTranslations('ranking');
   const tc = useTranslations('tableCards');
@@ -257,9 +268,11 @@ export function RankingTable({
   };
   const rows = ready?.rows ?? [];
   // No row with a step: the column is not drawn (AIV-P1-332).
-  const anyNext = rows.some((row) => nextAction(row) !== null);
+  const anyNext = rows.some((row) => nextAction(row) !== null || (remove && row.removal));
   // Nor the menu column when no row has a menu: nothing scored to show and no re-assess for this member.
-  const anyMenu = rows.some((row) => row.score !== null || (row.reassess !== undefined && retry !== undefined));
+  const anyMenu = rows.some(
+    (row) => row.score !== null || (row.reassess !== undefined && retry !== undefined) || (remove && removable(row)),
+  );
   const columns = cells
     .filter((column) => !(ready && isHideable(column.id) && ready.hidden.includes(column.id)))
     .filter((column) => column.id !== 'nextAction' || anyNext)
@@ -273,9 +286,10 @@ export function RankingTable({
             ready.jobId,
             choose && ((row) => openPreview('choose', [row.id])),
             request && ((row) => openPreview('request', [row.id])),
+            remove,
           ),
         }),
-      ...(column.id === 'actions' && ready && { cell: actionsCell(retry, ready.onPanelChange) }),
+      ...(column.id === 'actions' && ready && { cell: actionsCell(retry, ready.onPanelChange, remove) }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
       header:
         column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
@@ -695,17 +709,44 @@ const nameCell = (jobId: string, duplicates?: DuplicatesView) => (row: Candidate
   <NameCell row={row} jobId={jobId} duplicates={duplicates} />
 );
 type RowAct = ((row: CandidateRow) => void) | undefined;
-const nextCell = (jobId: string, onInvite: RowAct, onRequest: RowAct) => (row: CandidateRow) => (
-  <NextActionCell
-    row={row}
-    jobId={jobId}
-    onInvite={onInvite && (() => onInvite(row))}
-    onRequest={onRequest && (() => onRequest(row))}
-  />
-);
-const actionsCell = (retry: CvRetryView | undefined, onShow: (personId: string) => void) => (row: CandidateRow) => (
-  <RowMenu row={row} retry={retry} onShow={() => onShow(row.personId)} />
-);
+const nextCell = (jobId: string, onInvite: RowAct, onRequest: RowAct, remove?: RemoveRowView) => (row: CandidateRow) =>
+  row.removal && remove ? (
+    <RestoreButton row={row} remove={remove} />
+  ) : (
+    <NextActionCell
+      row={row}
+      jobId={jobId}
+      onInvite={onInvite && (() => onInvite(row))}
+      onRequest={onRequest && (() => onRequest(row))}
+    />
+  );
+const actionsCell =
+  (retry: CvRetryView | undefined, onShow: (personId: string) => void, remove?: RemoveRowView) =>
+  (row: CandidateRow) => (
+    <RowMenu
+      row={row}
+      retry={retry}
+      onShow={() => onShow(row.personId)}
+      onRemove={remove && removable(row) ? () => remove.onRemove(row) : undefined}
+    />
+  );
+
+/** "Restore to job" on a removed row (AIV-P1-465): it returns to the stage it was removed from. */
+function RestoreButton({ row, remove }: { row: CandidateRow; remove: RemoveRowView }) {
+  const t = useTranslations('removeFromJob');
+  const tr = useTranslations('ranking');
+  return (
+    <Button
+      size="compact"
+      variant="secondary"
+      disabled={remove.pending}
+      aria-label={t('restoreFor', { name: labelName(row, tr('unnamed'), tr('nameNotRead')) })}
+      onClick={() => remove.onRestore(row)}
+    >
+      {remove.pending ? t('restoring') : t('restore')}
+    </Button>
+  );
+}
 
 function NameCell({
   row,
@@ -739,6 +780,7 @@ function NameCell({
       <span className="block text-meta text-text-2">
         <StageLine row={row} />
       </span>
+      {row.removal && <RemovedLine removal={row.removal} />}
       {/* Simple mode (AIV-P1-263): the suggestion column carries the status; the name says what they are best at. */}
       {best && <span className="block text-meta text-text-2">{t('simple.bestAt', { skill: best })}</span>}
       {jobId && row.score?.reason && (
