@@ -147,7 +147,7 @@ const TENANT_KEY: Record<string, string> = { 'workspaces.workspace': 'id' };
  * are checked for the `app.candidate_account_id` policy instead of the workspace one. A table in the schema that is
  * missing here is a violation, never skipped. Row isolation between two accounts: candidate-accounts.test.ts.
  */
-const ACCOUNT_SCHEMA = 'candidate_accounts';
+const ACCOUNT_SCHEMAS = ['candidate_accounts', 'billing'];
 const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.account': 'identity_user_id',
   'candidate_accounts.profile': 'account_id',
@@ -157,8 +157,10 @@ const ACCOUNT_TABLES: Record<string, string> = {
   // Keyed on an id derived from a guest's email, set as the account only to claim that guest's rows (AIV-P3-009).
   'candidate_accounts.guest_application': 'guest_key',
   'candidate_accounts.outbox': 'candidate_account_id',
+  // A candidate's Plus subscription (AIV-P4-001): the account's own, never a workspace's.
+  'billing.subscription': 'candidate_account_id',
 };
-const isAccountTable = (table: string) => table.startsWith(`${ACCOUNT_SCHEMA}.`);
+const isAccountTable = (table: string) => ACCOUNT_SCHEMAS.some((schema) => table.startsWith(`${schema}.`));
 
 type Setting = 'app.workspace_id' | 'app.candidate_account_id' | 'app.user_id';
 /** The expression every policy must use, exactly as PostgreSQL prints the one `tenantPolicy` (or `candidateAccountPolicy`) generates. */

@@ -299,7 +299,7 @@ describe('Scenario: Nothing else reaches the workspace', () => {
       name: string;
     }>(sql`select table_schema || '.' || table_name || '.' || column_name as name
       from information_schema.columns
-      where table_schema not in ('candidate_accounts', 'migrations', 'information_schema', 'pg_catalog')
+      where table_schema not in ('candidate_accounts', 'billing', 'migrations', 'information_schema', 'pg_catalog')
         and (column_name like '%account%' or column_name in ('headline', 'identity_user_id'))`);
     expect([...columns]).toEqual([{ name: 'files.file.candidate_account_id' }]);
     // SAFETY: mutation check: removed file_one_owner_check from files 0000_init.sql -> this test failed (no constraint)

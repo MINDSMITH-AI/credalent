@@ -1,0 +1,25 @@
+{
+  "name": "@credalent/billing",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/contracts/index.ts",
+    "./composition": "./src/composition.ts"
+  },
+  "scripts": {
+    "lint": "oxlint --deny-warnings .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@credalent/db": "workspace:*",
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@credalent/config": "workspace:*",
+    "@types/node": "26.6.11",
+    "oxlint": "1.96.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
