@@ -9,6 +9,7 @@ import { loadProfile } from '@/features/evidence-profile/services/loadProfile.ts
 import { loadProbes, loadQuestions } from '@/features/evidence-profile/services/loadQuestions.ts';
 import { loadRequestStatus } from '@/features/evidence-requests/services/loadRequestStatus.ts';
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
+import { liveRows } from '@/features/ranking/domain/ranking.ts';
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
@@ -59,13 +60,14 @@ export default async function CandidateProfilePage({
   const may = (action: 'chooseForInterview' | 'addToPack') => listed?.bulkActions.includes(action) ?? false;
   const next: ProfileNext = {
     row,
-    rows: listed?.rows ?? [],
+    // The job's rows still on it (AIV-P1-465): "#1 of 21", the top pick and Previous / Next never count the removed.
+    rows: liveRows(listed?.rows ?? []),
     packs: listed?.packs ?? [],
     offers: offers(row ?? undefined, { choose: may('chooseForInterview'), pack: may('addToPack') }),
     canRemove: listed?.canRemove === true,
     // Starting an interview from here is for the members who plan them; an interviewer starts theirs from Interviews.
     interview: may('chooseForInterview') ? interviewAction(row ?? undefined) : null,
-    ...neighbours(listed?.rows ?? [], candidateId, profile.jobId),
+    ...neighbours(liveRows(listed?.rows ?? []), candidateId, profile.jobId),
   };
   return (
     <ProfileLive

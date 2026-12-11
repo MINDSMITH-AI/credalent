@@ -200,10 +200,8 @@ export function toCandidateRows(
   competencyName: (competencyId: string) => string | undefined,
   duplicates: ReadonlyMap<string, RowDuplicates> = new Map(),
 ): CandidateRow[] {
-  // A removed application (AIV-P1-465) leaves the positions: the others are numbered again in the assessment's own order,
-  // which stays as it is (removal changes the view, never the ranking). A removed row carries no position.
-  const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
-  const live = ranking.filter((r) => !removed.has(r.candidateId)).map((r, i) => ({ ...r, rank: i + 1 }));
+  const live = onJobRanking(ranking, applicants);
+  // A removed row keeps its scores for "Stage: Removed", not a position: no screen, export or tool shows it ranked.
   const scores = new Map([...ranking, ...live].map((r) => [r.candidateId, r]));
   // An id the rubric does not name is left out, never shown raw.
   const names = (ids: string[]) => ids.flatMap((id) => competencyName(id) ?? []);
@@ -248,7 +246,22 @@ export function toCandidateRows(
   const sorted = rows.toSorted((a, b) => rank(a) - rank(b));
   // Every row of a claims-only band shows the band's first and last positions in "#"; the order stays assessment's.
   const bands = bandPositions(live);
-  return sorted.map((r) => (r.score ? { ...r, score: { ...r.score, ...tiedRank(r.score, bands) } } : r));
+  return sorted.map((r) =>
+    r.score && r.stage !== 'removed' ? { ...r, score: { ...r.score, ...tiedRank(r.score, bands) } } : r,
+  );
+}
+
+/**
+ * The job's ranking without anyone removed from the job (AIV-P1-465), the others numbered again in the assessment's
+ * own order, which stays as it is: removal changes the view, never the ranking (AGENTS.md 1.5). Every rank, band, total
+ * and status line a screen, export or tool shows is read from these rows.
+ */
+export function onJobRanking<R extends { candidateId: string; rank: number }>(
+  ranking: readonly R[],
+  applicants: readonly { personId: string; stage: Stage }[],
+): R[] {
+  const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
+  return ranking.filter((r) => !removed.has(r.candidateId)).map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
 /**

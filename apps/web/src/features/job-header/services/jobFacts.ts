@@ -30,6 +30,8 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
     // The ranking lists the candidates assessed on the approved version who still apply (`countAssessed`'s count), so
     // "N of M" never exceeds M; `listRankings` does not filter by applicants. "Evidence found" is `evidenceFound`'s,
     // as Value counts it (AIV-P1-326).
+    // shortcut: these counts still include anyone removed from the job (AIV-P1-465), which the ranking page leaves out;
+    // read the job's applicants here too if the stepper's figure and the ranking's heading must agree.
     const ranking = await getAssessment().listRanking(ctx, id);
     const rows = ranking.status === 'ranked' ? ranking.rows : [];
     const ofJob = interviews.filter((i) => i.jobId === id);

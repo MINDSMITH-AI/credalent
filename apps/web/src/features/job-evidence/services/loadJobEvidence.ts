@@ -33,9 +33,10 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
             .toSorted(columnOrder)
             .map((c) => ({ competencyId: c.id, name: c.name, needed: c.levelNeeded, weightPercent: c.weightPercent }))
         : [];
-    const names = new Map(
-      (await getIntake().listApplicationsForJob(ctx, jobId)).map((a) => [a.personId, a.displayName] as const),
-    );
+    const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
+    const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
+    // Someone removed from the job (AIV-P1-465) is off its matrix, as off its ranking.
+    const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
     // Requests are for those evidence lets read them (`evidence_request.view`); anyone else's page leaves the column out.
     const open = await getEvidence()
       .listOpenRequests(ctx, jobId)
@@ -55,17 +56,19 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
       jobTitle: job?.title ?? null,
       columns,
       requests,
-      rows: matrix.rows.map((row) => ({
-        personId: row.candidateId,
-        name: names.get(row.candidateId) ?? null,
-        cells: Object.fromEntries(row.cells.map((c) => [c.competencyId, c.strength])),
-        nothingBacked: figures.get(row.candidateId)?.backedScore === 0,
-        // Something backed too: a rubric with no mandatory competency leaves `missingCritical` empty for anyone.
-        needsMet:
-          (figures.get(row.candidateId)?.backedScore ?? 0) > 0 &&
-          figures.get(row.candidateId)?.missingCritical.length === 0,
-        ...(open && { request: requestLine(open, row.candidateId) }),
-      })),
+      rows: matrix.rows
+        .filter((row) => !removed.has(row.candidateId))
+        .map((row) => ({
+          personId: row.candidateId,
+          name: names.get(row.candidateId) ?? null,
+          cells: Object.fromEntries(row.cells.map((c) => [c.competencyId, c.strength])),
+          nothingBacked: figures.get(row.candidateId)?.backedScore === 0,
+          // Something backed too: a rubric with no mandatory competency leaves `missingCritical` empty for anyone.
+          needsMet:
+            (figures.get(row.candidateId)?.backedScore ?? 0) > 0 &&
+            figures.get(row.candidateId)?.missingCritical.length === 0,
+          ...(open && { request: requestLine(open, row.candidateId) }),
+        })),
     };
   });
   if (!result) return null;

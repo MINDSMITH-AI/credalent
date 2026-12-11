@@ -243,7 +243,8 @@ export function jobCard(
   packs: readonly PackFacts[],
   acts: boolean,
 ): { card: JobCard; toInvite: string[] } {
-  const byPerson = new Map(applications.map((a) => [a.personId, a]));
+  // Someone removed from the job (AIV-P1-465) is off it: neither counted nor offered.
+  const byPerson = new Map(applications.filter((a) => a.stage !== 'removed').map((a) => [a.personId, a]));
   const rows = ranking?.status === 'ranked' ? ranking.rows.filter((r) => byPerson.has(r.candidateId)) : [];
   const counts = Object.fromEntries(
     SUGGESTIONS.map((s) => [s, rows.filter((r) => suggestion(r) === s).length]),

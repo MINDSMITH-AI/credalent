@@ -72,6 +72,25 @@ describe('loadRoles', () => {
     expect(fake.ranking).not.toHaveBeenCalledWith(ctx, 'j-other');
   });
 
+  // SAFETY: mutation check: read `ranking.rows` instead of `onJobRanking(...)` in loadRoles -> this test failed (rank 2 of 2)
+  it('counts nobody removed from a job (AIV-P1-465): Sara reads 1 of 1; a job she was removed from has no position', async () => {
+    fake.applicants.mockImplementation(async (_ctx, jobId: string) =>
+      jobId === 'j-other'
+        ? [{ personId: 'someone-else', stage: 'new' }]
+        : jobId === 'j-design'
+          ? [{ personId: SARA, stage: 'removed' }]
+          : [
+              { personId: 'x', stage: 'removed' },
+              { personId: SARA, stage: 'assessing' },
+            ],
+    );
+    const roles = await loadRoles(SARA);
+    expect(roles?.jobs.map((j) => j.fit)).toEqual([
+      expect.objectContaining({ status: 'scored', rank: 1, ranked: 1 }),
+      { status: 'removed' },
+    ]);
+  });
+
   it('reads nothing for a malformed id', async () => {
     expect(await loadRoles('not-an-id')).toBeNull();
     expect(fake.jobs).not.toHaveBeenCalled();

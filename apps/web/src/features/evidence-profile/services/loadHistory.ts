@@ -9,7 +9,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { bandPositions, tiedRank } from '@/features/ranking/domain/ranking.ts';
+import { bandPositions, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
 import {
   historyInput,
   historyView,
@@ -96,22 +96,27 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
     const applied: { jobId: string; title: string; fit: RoleFit }[] = [];
     for (const job of jobs) {
       const applicants = await getIntake().listApplicationsForJob(ctx, job.id);
-      if (!applicants.some((a) => a.personId === candidateId)) continue;
+      const applicant = applicants.find((a) => a.personId === candidateId);
+      if (!applicant) continue;
       const ranking = await getAssessment().listRanking(ctx, job.id);
-      const row = ranking.status === 'ranked' && ranking.rows.find((r) => r.candidateId === candidateId);
+      // The job's ranking without anyone removed (AIV-P1-465), numbered again; a removed application holds no position.
+      const onJob = ranking.status === 'ranked' ? onJobRanking(ranking.rows, applicants) : [];
+      const row = onJob.find((r) => r.candidateId === candidateId);
       const fit: RoleFit =
-        ranking.status === 'awaiting_rubric'
-          ? { status: 'awaiting_rubric' }
-          : row && !row.notYetScored
-            ? // A claims-only row reads its band's positions, as on the ranking (AIV-P1-277).
-              {
-                status: 'scored',
-                ...pick(row),
-                ...tiedRank(row, bandPositions(ranking.rows)),
-                // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
-                ranked: ranking.rows.filter((r) => !r.notYetScored).length,
-              }
-            : { status: 'not_scored' };
+        applicant.stage === 'removed'
+          ? { status: 'removed' }
+          : ranking.status === 'awaiting_rubric'
+            ? { status: 'awaiting_rubric' }
+            : row && !row.notYetScored
+              ? // A claims-only row reads its band's positions, as on the ranking (AIV-P1-277).
+                {
+                  status: 'scored',
+                  ...pick(row),
+                  ...tiedRank(row, bandPositions(onJob)),
+                  // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
+                  ranked: onJob.filter((r) => !r.notYetScored).length,
+                }
+              : { status: 'not_scored' };
       applied.push({ jobId: job.id, title: job.title, fit });
     }
     return rolesView(candidateId, jobs.length, applied);

@@ -7,7 +7,7 @@ import { getDb } from '@/server/db';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { getWorkspaces } from '@/server/workspace';
-import { toCandidateRows } from '../domain/ranking.ts';
+import { liveRows, toCandidateRows } from '../domain/ranking.ts';
 import { rankingCsv, rankingFileName } from '../domain/rankingCsv.ts';
 
 /**
@@ -30,19 +30,22 @@ export async function exportRanking(ctx: WorkspaceContext, id: string, at: Date)
       ? (await getJobs().listRubricVersions(ctx, jobId))?.find((v) => v.id === ranking.rubricVersionId)
       : undefined;
   // An id stands in for each competency's name: the file counts the missing ones and names none.
-  const rows = toCandidateRows(applicants, ranked, (competencyId) => competencyId).map(({ name, stage, score }) => ({
-    name,
-    stage,
-    score: score && {
-      rank: score.rank,
-      ...(score.tiedTo !== undefined && { tiedTo: score.tiedTo }),
-      backedScore: score.backedScore,
-      upperBound: score.upperBound,
-      meetsNeed: score.meetsNeed,
-      competencyCount: score.competencyCount,
-      missingCount: score.missing.length,
-    },
-  }));
+  // The job's ranking: someone removed from the job (AIV-P1-465) is not on it.
+  const rows = liveRows(toCandidateRows(applicants, ranked, (competencyId) => competencyId)).map(
+    ({ name, stage, score }) => ({
+      name,
+      stage,
+      score: score && {
+        rank: score.rank,
+        ...(score.tiedTo !== undefined && { tiedTo: score.tiedTo }),
+        backedScore: score.backedScore,
+        upperBound: score.upperBound,
+        meetsNeed: score.meetsNeed,
+        competencyCount: score.competencyCount,
+        missingCount: score.missing.length,
+      },
+    }),
+  );
   const csv = rankingCsv(await getTranslations(defaultLocale, defaultTimeZone), {
     exportedAt: at,
     guideVersion: guide?.version ?? null,

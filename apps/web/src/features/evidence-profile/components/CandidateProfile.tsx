@@ -480,7 +480,7 @@ function FitBlock({
       t('score.backed', { backed }),
       upTo !== undefined && t('candidateProfile.upTo', { upTo, claims: fit.openClaims }),
       t('candidateProfile.meetsNeed', { meets: fit.meetsNeed, count: fit.competencyCount }),
-      t('candidateProfile.rank', { rank: fit.rank, ranked: fit.ranked }),
+      !fit.removed && t('candidateProfile.rank', { rank: fit.rank, ranked: fit.ranked }),
     ]
       .filter(Boolean)
       .join(' · ');

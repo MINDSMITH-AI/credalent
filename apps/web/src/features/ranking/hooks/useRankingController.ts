@@ -46,8 +46,8 @@ export function useRankingController({
   const [filters, setFilters] = useState<RankingFilters>(NO_FILTERS);
   const [hidden, setHidden] = useState<HideableColumn[]>([...HIDDEN_BY_DEFAULT]);
   const [panelId, setPanelId] = useState<string | null>(null);
-  // A removed application leaves the list, its counts and the chart until "Stage: Removed" shows it (AIV-P1-465). Its
-  // rank stays the assessment's: removal changes the view, never the ranking (AGENTS.md 1.5).
+  // A removed application leaves the list, its counts and the chart until "Stage: Removed" shows it (AIV-P1-465); the
+  // assessment's order stays, and the rows still on the job are numbered again (`onJobRanking`).
   const removed = removedRows(allRows);
   const rows = liveRows(allRows);
   const top = bulkActions.includes('compare') ? topRanked(rows) : null;

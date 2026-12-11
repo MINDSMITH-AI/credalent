@@ -37,6 +37,8 @@ export type Fit =
         openClaims: number;
         /** The one status line, the same as on the candidate's ranking row (AIV-P1-256). */
         glance?: Glance;
+        /** Removed from the job (AIV-P1-465): the scores stay, with no position. */
+        removed?: true;
       });
 
 /** The top of the candidate evidence profile (AIV-P1-043) as the page hands it to the browser: plain data. */
