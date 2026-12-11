@@ -1,8 +1,9 @@
-import type { Feature, FeatureFields } from '@credalent/billing';
+import type { Feature, FeatureFields, PlanFields } from '@credalent/billing';
 import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
+  createDraftPlan,
   applyStatusChange,
   dashboardReads,
   editFeatureInMaster,
@@ -12,6 +13,8 @@ import {
   listCatalogueVersions,
   isPlatformOperator,
   listFeatureMaster,
+  listPlans,
+  putPlanOnSale,
   listOperatorActions,
   listPlatformAudit,
   listWorkspaceFacts,
@@ -125,6 +128,13 @@ const master = vi.hoisted(() => ({
 }));
 const pilot = vi.hoisted(() => ({ on: false }));
 vi.mock('./featureMaster', () => ({ getFeatureMaster: () => master }));
+// AIV-P5-027: plans, behind their contract.
+const planContract = vi.hoisted(() => ({
+  list: vi.fn(async () => []),
+  createPlan: vi.fn(async (_input: unknown) => 'plan-1'),
+  putOnSale: vi.fn(async (_input: unknown) => {}),
+}));
+vi.mock('./plans', () => ({ getPlans: () => planContract }));
 vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
 const listPlatformEntries = vi.fn();
@@ -667,5 +677,43 @@ describe('the feature master (AIV-P5-039)', () => {
     expect(master.list).not.toHaveBeenCalled();
     expect(master.addFeature).not.toHaveBeenCalled();
     expect(master.editFeature).not.toHaveBeenCalled();
+  });
+});
+
+describe('plans (AIV-P5-027)', () => {
+  const fields = { audience: 'candidate', name: 'Plus for graduates' } as PlanFields;
+
+  it('lets an operator read, draft and put on sale, with their own id as the actor', async () => {
+    session.mockResolvedValue(PIA);
+    await listPlans();
+    expect(await createDraftPlan(fields)).toBe('plan-1');
+    await putPlanOnSale('plan-1', 'Finance approved AED 29');
+    expect(planContract.createPlan).toHaveBeenCalledWith({ operatorId: PIA, fields });
+    expect(planContract.putOnSale).toHaveBeenCalledWith({
+      operatorId: PIA,
+      planId: 'plan-1',
+      reason: 'Finance approved AED 29',
+    });
+  });
+
+  it('Scenario: Only operators: a workspace admin gets 403 before anything is read or written', async () => {
+    session.mockResolvedValue(ALEX);
+    await expect(listPlans()).rejects.toThrow('403');
+    await expect(createDraftPlan(fields)).rejects.toThrow('403');
+    await expect(putPlanOnSale('plan-1', 'Finance approved AED 29')).rejects.toThrow('403');
+    expect(planContract.list).not.toHaveBeenCalled();
+    expect(planContract.createPlan).not.toHaveBeenCalled();
+    expect(planContract.putOnSale).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: The pilot shows no plans: not found, and nothing is read or written', async () => {
+    session.mockResolvedValue(PIA);
+    pilot.on = true;
+    await expect(listPlans()).rejects.toThrow('404');
+    await expect(createDraftPlan(fields)).rejects.toThrow('404');
+    await expect(putPlanOnSale('plan-1', 'Finance approved AED 29')).rejects.toThrow('404');
+    expect(planContract.list).not.toHaveBeenCalled();
+    expect(planContract.createPlan).not.toHaveBeenCalled();
+    expect(planContract.putOnSale).not.toHaveBeenCalled();
   });
 });

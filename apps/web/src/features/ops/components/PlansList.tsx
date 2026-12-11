@@ -1,0 +1,156 @@
+'use client';
+
+import { useTranslations } from '@credalent/i18n/react';
+import {
+  Chip,
+  DataTable,
+  FilterTabs,
+  NotAvailable,
+  PageHeader,
+  StatusBadge,
+  SuccessBanner,
+  type DataTableColumn,
+} from '@credalent/ui';
+import { Lock } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { displayStatus, type Plan, type PlanAudience, type PlanText } from '../domain/plans.ts';
+
+export type PlanRow = Plan & { action: ReactNode };
+type Translate = ReturnType<typeof useTranslations<'ops.plans'>>;
+
+const SEPARATOR = '/';
+
+// Draft is the artboard's warning chip, On sale its ok chip, Private its neutral chip: each with an icon and the word.
+const status = (t: Translate, plan: Plan) => {
+  const shown = displayStatus(plan);
+  return shown === 'private' ? (
+    <Chip tone="neutral" icon={<Lock aria-hidden="true" className="size-3.5" />}>
+      {t('status.private')}
+    </Chip>
+  ) : (
+    <StatusBadge status={shown === 'on_sale' ? 'supported' : 'needsValidation'} label={t(`status.${shown}`)} />
+  );
+};
+
+const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
+  {
+    id: 'plan',
+    header: t('columns.plan'),
+    cell: (row) => (
+      <span className="flex flex-col">
+        <span className="font-semibold text-text">{row.name}</span>
+        <span className="text-meta text-text-2">{row.description}</span>
+      </span>
+    ),
+  },
+  {
+    id: 'price',
+    header: t('columns.price'),
+    cell: (row) => {
+      const { amount, rest } = text.price(row);
+      return (
+        <span className="flex flex-col">
+          <span className="font-semibold text-text">{amount}</span>
+          <span className="text-meta text-text-2">{rest}</span>
+        </span>
+      );
+    },
+  },
+  { id: 'includes', header: t('columns.includes'), cell: (row) => text.includes(row) },
+  {
+    id: 'subscribers',
+    header: t('columns.subscribers'),
+    numeric: true,
+    basis: { kind: 'not-available', label: t('notAvailable') },
+    cell: () => <NotAvailable label={t('notAvailable')} />,
+  },
+  { id: 'status', header: t('columns.status'), cell: (row) => status(t, row) },
+  {
+    id: 'actions',
+    header: t('columns.actions'),
+    cell: (row) => <span className="flex justify-end">{row.action}</span>,
+  },
+];
+
+/**
+ * Plans and pricing at /ops/billing/plans (AIV-P5-027), from artboard 2.4 (APlans). Deviations from it, each with its reason
+ * (the same list is in PlanForm.tsx and the PR body):
+ * - The "What each workspace plan includes" and "What each candidate plan includes" comparison tables are not drawn,
+ *   and "Includes" lists a plan's limits only: they read the feature master and come with AIV-P5-040 (#1354).
+ * - Subscribers show "Not yet available" under the shared basis marker: no subscription is stored until AIV-P5-028 (#532).
+ * - The Edit column holds "Put on sale" for a draft and nothing for a plan on sale: a plan's content is not editable
+ *   here (editing a draft is #1407 (AIV-P5-077); a price change on a plan on sale
+ *   is AIV-P5-072, #1388), and no Gherkin scenario edits a plan.
+ * - The note "Prices on this screen are examples for the prototype" is left out (nothing is seeded: every price is one
+ *   an operator saved), and so is "Prices exclude VAT" (VAT is chosen per plan, so each price says its own basis).
+ * - The views are the shared FilterTabs (one list, a radio group with counts), not the artboard's pressed pill buttons.
+ * - The section heading and its note sit above the table's card, and the Actions header is visible: the shared DataTable
+ *   is itself the card, has no header slot, and takes plain-text column headers.
+ * - Prices the model cannot store or draw: "Free" with "14 days", "By agreement" with "invoiced yearly", "unlimited
+ *   jobs" and "Any number of members" (a plan stores a price in AED and a whole number of members and live jobs):
+ *   #1405 (AIV-P5-076).
+ * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
+ *   (#1380). No Credalent assistant panel (AIV-P5-064).
+ * A private plan reads "Private" whether or not it is on sale, as the artboard lists Enterprise.
+ */
+export function PlansList({
+  rows,
+  audience,
+  onAudienceChange,
+  create,
+  notice,
+  text,
+}: {
+  rows: PlanRow[];
+  text: PlanText;
+  audience: PlanAudience;
+  onAudienceChange: (value: string) => void;
+  create: ReactNode;
+  /** The confirmation of the last "Put on sale": here, not on the row, which becomes a plan on sale and loses its card. */
+  notice: string | null;
+}) {
+  const t = useTranslations('ops.plans');
+  const shown = rows.filter((row) => row.audience === audience);
+  const count = (a: PlanAudience) => rows.filter((row) => row.audience === a).length;
+  return (
+    <>
+      <PageHeader
+        breadcrumb={
+          <nav aria-label={t('breadcrumb.label')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
+            <span>{t('breadcrumb.billing')}</span>
+            <span aria-hidden="true">{SEPARATOR}</span>
+            <span aria-current="page">{t('title')}</span>
+          </nav>
+        }
+        title={t('title')}
+        description={t('description')}
+        actions={create}
+      />
+      <div className="flex flex-col gap-4">
+        <SuccessBanner>{notice}</SuccessBanner>
+        <FilterTabs
+          label={t('tabs.label')}
+          value={audience}
+          onValueChange={onAudienceChange}
+          tabs={[
+            { value: 'workspace', label: t('tabs.workspace'), count: count('workspace') },
+            { value: 'candidate', label: t('tabs.candidate'), count: count('candidate') },
+          ]}
+        />
+        <section aria-labelledby="plans-table" className="flex flex-col gap-3">
+          <h2 id="plans-table" className="text-card text-text">
+            {t(`sections.${audience}.title`)}
+          </h2>
+          <p className="text-body text-text-2">{t(`sections.${audience}.note`)}</p>
+          <DataTable
+            caption={t(`sections.${audience}.title`)}
+            columns={columns(t, text)}
+            rows={shown}
+            getRowId={(row) => row.id}
+            emptyMessage={t('empty')}
+          />
+        </section>
+      </div>
+    </>
+  );
+}

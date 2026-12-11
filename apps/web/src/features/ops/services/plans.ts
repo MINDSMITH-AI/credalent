@@ -1,0 +1,46 @@
+'use server';
+
+import { PlanError } from '@credalent/billing';
+import { revalidatePath } from 'next/cache';
+import { createDraftPlan, platformOperator, putPlanOnSale } from '@/server/operator';
+import {
+  createPlanSchema,
+  putOnSaleSchema,
+  type CreatePlanRequest,
+  type CreatePlanResult,
+  type PutOnSaleRequest,
+  type PutOnSaleResult,
+} from '../domain/plans.ts';
+
+/** An expected refusal comes back as its code; anything else is a failure and throws. */
+async function refusing<T>(
+  work: () => Promise<T>,
+): Promise<{ ok: true; value: T } | { ok: false; error: PlanError['code'] }> {
+  try {
+    const value = await work();
+    revalidatePath('/ops/billing/plans');
+    return { ok: true, value };
+  } catch (error) {
+    if (error instanceof PlanError) return { ok: false, error: error.code };
+    throw error;
+  }
+}
+
+/**
+ * Saves a plan as a draft after the operator previewed it (AIV-P5-027). Operators only: anyone else gets a 403 and
+ * nothing is saved.
+ */
+export async function createPlan(input: CreatePlanRequest): Promise<CreatePlanResult> {
+  await platformOperator();
+  const fields = createPlanSchema.parse(input);
+  const result = await refusing(() => createDraftPlan(fields));
+  return result.ok ? { ok: true, id: result.value } : result;
+}
+
+/** Puts a draft on sale with a reason; the operator's id is the session's, never the request's. */
+export async function putOnSale(input: PutOnSaleRequest): Promise<PutOnSaleResult> {
+  await platformOperator();
+  const { planId, reason } = putOnSaleSchema.parse(input);
+  const result = await refusing(() => putPlanOnSale(planId, reason));
+  return result.ok ? { ok: true } : result;
+}

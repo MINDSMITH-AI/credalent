@@ -83,6 +83,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'pack',
   'packs',
   'pick',
+  'plans',
   'pool',
   'preview',
   'public',
