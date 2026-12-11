@@ -6648,7 +6648,7 @@
     "action": "Remove from job",
     "actionFor": "Remove from job: {name}",
     "title": "Remove {count, plural, one {# person} other {# people}} from {job}?",
-    "body": "Their applications leave this job's ranking and the Inbox. Their evidence and their other jobs are kept. Nobody is contacted.",
+    "body": "Their applications leave this job’s ranking and the Inbox. Their evidence and their other jobs are kept. Nobody is contacted.",
     "requests": "{count, plural, one {# open evidence request is} other {# open evidence requests are}} closed, so no more reminders go out.",
     "reasonLabel": "Why are you removing them?",
     "reasons": {

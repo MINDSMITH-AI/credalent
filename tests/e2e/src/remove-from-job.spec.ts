@@ -155,7 +155,7 @@ test('Scenario: Remove one application from the ranking after a preview, by keyb
   await page.keyboard.press('Enter');
   await expect(preview(page).getByRole('heading')).toHaveText(`Remove 1 person from ${JOB}?`);
   await expect(preview(page)).toContainText(
-    "Their applications leave this job's ranking and the Inbox. Their evidence and their other jobs are kept. Nobody is contacted.",
+    'Their applications leave this job’s ranking and the Inbox. Their evidence and their other jobs are kept. Nobody is contacted.',
   );
   const confirm = preview(page).getByRole('button', { name: 'Remove from job' });
   await expect(confirm).toBeDisabled();

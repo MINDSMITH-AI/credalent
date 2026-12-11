@@ -650,10 +650,16 @@ describe('Feature: My applications', () => {
 
   it('the mapping is total over the recruiter stages', async () => {
     for (const stage of STAGES) {
-      await setStage(arjunSae.applicationId, stage);
+      // A removed application says where it came from and why (AIV-P1-465, application_removal_check).
+      if (stage === 'removed')
+        await admin.execute(sql`update intake.application set stage = 'removed', removed_from_stage = 'new',
+          removed_by = ${ALEX}, removed_at = ${NOW.toISOString()}, removal_reason = 'wrong_cv'
+          where id = ${arjunSae.applicationId}`);
+      else await setStage(arjunSae.applicationId, stage);
       expect((await mine(ARJUN)).map((a) => a.stage)).toEqual([expect.any(String)]);
     }
-    await setStage(arjunSae.applicationId, 'new');
+    await admin.execute(sql`update intake.application set stage = 'new', removed_from_stage = null, removed_by = null,
+      removed_at = null, removal_reason = null where id = ${arjunSae.applicationId}`);
   });
 
   // SAFETY: mutation check: removed the person filter from findForPersonAndJob (intake) -> this test failed
