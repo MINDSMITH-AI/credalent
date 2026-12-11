@@ -39,7 +39,7 @@ export async function smoke({
         oauth.resource === `${base}/api/mcp` &&
         oauth.authorization_servers?.length === 1 &&
         oauth.authorization_servers[0] === base;
-      log(`health=${health.status} ready=${ready.status} logo=${logo.status} ${logoType} oauth=${oauth.resource}`);
+      log(`health=${health.status} ready=${ready.status} logo=${logo.status} ${logoType} oauth=${oauthOk}`);
       if (
         health.status === 200 &&
         ready.status === 200 &&

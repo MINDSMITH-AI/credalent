@@ -175,15 +175,20 @@ const schemaFor = (sources: readonly Source[]) => {
   // before the weight when the job requires it), each matched as a whole phrase, so a short name ("AI", "Go") inside a
   // word ("maintains", "algorithm") is not a mention of it.
   const lines = (sources[0]?.text ?? '').split('\n').flatMap((line) => {
-    const [, name = '', mandatory, weight = '0', shows = ''] =
-      /^(.+?)(, mandatory)?, (\d+)% of the weight, needs level \d+: (.*)$/.exec(line) ?? [];
+    // Split on the fixed middle instead of a leading lazy group, which backtracks quadratically on a long line.
+    const middle = /, (\d+)% of the weight, needs level \d+: /.exec(line);
+    const head = middle ? line.slice(0, middle.index) : '';
+    const mandatory = head.endsWith(', mandatory');
+    const name = mandatory ? head.slice(0, -', mandatory'.length) : head;
+    const weight = middle?.[1] ?? '0';
+    const shows = middle ? line.slice(middle.index + middle[0].length) : '';
     if (!name) return [];
     const pattern = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return {
       name: new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'iu'),
       weight: Number(weight),
       open: !shows.includes('which meets the need'),
-      mandatory: mandatory !== undefined,
+      mandatory,
     };
   });
   const competencies = lines.map((l) => l.name);
