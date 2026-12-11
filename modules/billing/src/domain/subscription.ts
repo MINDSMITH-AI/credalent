@@ -30,13 +30,14 @@ export type Subscription = {
 
 export type Entitlements = { plan: 'free' | 'plus'; plusUntil?: Date; features: PlusFeature[] };
 
-const FREE: Entitlements = { plan: 'free', features: [] };
+// A fresh object each time: a caller that pushes to `features` must not change every later Free answer.
+const free = (): Entitlements => ({ plan: 'free', features: [] });
 
 /** Active is Plus until Stripe says otherwise; a cancelled month stays Plus until its paid period ends. */
 export function entitlementsAt(subscription: Subscription | null, now: Date): Entitlements {
-  if (!subscription || subscription.plan !== 'plus') return FREE;
+  if (!subscription || subscription.plan !== 'plus') return free();
   const plus =
     subscription.status === 'active' ||
     (subscription.status === 'cancel_at_period_end' && now < subscription.currentPeriodEnd);
-  return plus ? { plan: 'plus', plusUntil: subscription.currentPeriodEnd, features: [...PLUS_FEATURES] } : { ...FREE };
+  return plus ? { plan: 'plus', plusUntil: subscription.currentPeriodEnd, features: [...PLUS_FEATURES] } : free();
 }
