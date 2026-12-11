@@ -15,6 +15,8 @@ describe('candidateStage (AIV-P3-012)', () => {
     ['round2_shortlist', 'evidence_reviewed'],
     ['not_advanced', 'not_taken_forward'],
     ['withdrawn', 'withdrawn'],
+    // Removed from the job by a recruiter (AIV-P1-465): never "Withdrawn", and no reason.
+    ['removed', 'not_taken_forward'],
   ])('Scenario Outline: Stage wording: %s reads %s', (stage, expected) => {
     expect(candidateStage(stage, [], 3, false)).toEqual({ stage: expected, round: null });
   });

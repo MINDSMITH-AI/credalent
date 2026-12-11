@@ -14,7 +14,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { SOURCES, STAGES } from '../domain/application.ts';
+import { REMOVAL_REASONS, SOURCES, STAGES } from '../domain/application.ts';
 import { SHEET_STATUSES, type SheetMapping, type SheetRow, type SheetUnreadable } from '../domain/sheet.ts';
 
 export const intake = pgSchema('intake');
@@ -32,6 +32,12 @@ export const application = intake
       // From the injected clock (AGENTS.md 3.9).
       receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
       submittedToClientAt: timestamp('submitted_to_client_at', { withTimezone: true }),
+      // A removal from the job (AIV-P1-465): set together while the stage is `removed`, cleared on restore.
+      removedFromStage: text('removed_from_stage', { enum: STAGES }),
+      removedBy: uuid('removed_by'),
+      removedAt: timestamp('removed_at', { withTimezone: true }),
+      removalReason: text('removal_reason', { enum: REMOVAL_REASONS }),
+      removalNote: text('removal_note'),
     },
     (t) => [
       unique('application_workspace_id_key').on(t.workspaceId, t.id),
@@ -41,7 +47,15 @@ export const application = intake
       // Must list exactly STAGES (domain/application.ts), which has no rejected stage; changing it needs a migration.
       check(
         'application_stage_check',
-        sql`${t.stage} in ('new', 'first_pass_done', 'assessing', 'interview', 'in_process', 'in_pool', 'withdrawn', 'round2_shortlist', 'not_advanced')`,
+        sql`${t.stage} in ('new', 'first_pass_done', 'assessing', 'interview', 'in_process', 'in_pool', 'withdrawn', 'round2_shortlist', 'not_advanced', 'removed')`,
+      ),
+      // Must list exactly REMOVABLE and REMOVAL_REASONS: a removed application always says where it came from and why.
+      check(
+        'application_removal_check',
+        sql`(${t.stage} = 'removed') = (${t.removedFromStage} is not null and ${t.removedBy} is not null and ${t.removedAt} is not null and ${t.removalReason} is not null)
+          and (${t.removedFromStage} is null or ${t.removedFromStage} in ('new', 'first_pass_done', 'assessing'))
+          and (${t.removalReason} is null or ${t.removalReason} in ('wrong_cv', 'not_suitable', 'other'))
+          and (${t.removalNote} is null or ${t.stage} = 'removed')`,
       ),
       tenantPolicy('application_tenant_isolation', t.workspaceId),
     ],

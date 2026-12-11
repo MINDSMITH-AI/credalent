@@ -106,6 +106,13 @@
       "when": 1796415198792,
       "tag": "0014_force_rls_upload_links",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797002588643,
+      "tag": "0015_application_removal",
+      "breakpoints": true
     }
   ]
 }

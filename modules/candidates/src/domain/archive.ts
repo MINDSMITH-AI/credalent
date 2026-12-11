@@ -24,9 +24,9 @@ export type ProcessFacts = {
 
 // Chosen for interview, or shortlisted for the next round by a recorded decision (intake's stages).
 const IN_PROCESS = new Set(['interview', 'round2_shortlist']);
-// A recorded "Do not advance", or a withdrawal, ends the process on that job whatever interview is still planned; a
+// A recorded "Do not advance", a withdrawal, or a removal from the job (AIV-P1-465) ends the process on that job whatever interview is still planned; a
 // later pack with no decision starts it again ("Not advanced" can join a later pack, intake's domain).
-const ENDED = new Set(['not_advanced', 'withdrawn']);
+const ENDED = new Set(['not_advanced', 'withdrawn', 'removed']);
 
 /** Why the person cannot be archived now, or null. A live process on an open job comes before an open request. */
 export function archiveBlock(applications: ProcessFacts[]): ArchiveBlock | null {

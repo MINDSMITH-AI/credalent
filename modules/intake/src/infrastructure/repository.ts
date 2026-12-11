@@ -152,11 +152,25 @@ export function intakeStore(tx: Tx): IntakeStore {
         );
       return row ?? null;
     },
-    async moveStage(workspaceId, applicationId, from, to, by) {
+    async moveStage(workspaceId, applicationId, from, to, by, removal) {
       assertMayMove(to, by);
+      // A removal records where the application came from (AIV-P1-465); leaving `removed` clears it. The check
+      // constraint refuses a removal without them.
+      const removalColumns =
+        to === 'removed' && removal && by.kind === 'user'
+          ? {
+              removedFromStage: from,
+              removedBy: by.userId,
+              removedAt: removal.at,
+              removalReason: removal.reason,
+              removalNote: removal.note,
+            }
+          : from === 'removed'
+            ? { removedFromStage: null, removedBy: null, removedAt: null, removalReason: null, removalNote: null }
+            : {};
       const moved = await tx
         .update(application)
-        .set({ stage: to })
+        .set({ stage: to, ...removalColumns })
         .where(
           and(eq(application.workspaceId, workspaceId), eq(application.id, applicationId), eq(application.stage, from)),
         )
@@ -183,6 +197,10 @@ export function intakeStore(tx: Tx): IntakeStore {
           personId: application.personId,
           stage: application.stage,
           receivedAt: application.receivedAt,
+          removedBy: application.removedBy,
+          removedAt: application.removedAt,
+          removalReason: application.removalReason,
+          removalNote: application.removalNote,
           source: applicationSource.source,
           // Any arrival that carried a file: a boolean only, so no file id leaves intake (AIV-P1-317).
           cvReceived: sql<boolean>`exists (select 1 from ${applicationSource} as arrival where arrival.workspace_id = ${application.workspaceId} and arrival.application_id = ${application.id} and cardinality(arrival.file_ids) > 0)`,

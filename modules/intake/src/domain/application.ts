@@ -31,8 +31,22 @@ export const STAGES = [
   'withdrawn',
   'round2_shortlist',
   'not_advanced',
+  'removed',
 ] as const;
 export type Stage = (typeof STAGES)[number];
+
+/**
+ * Where a person may take an application off its job (AIV-P1-465): before anyone chose them for interview. Later, the
+ * process ends through the decision pack's "Do not advance", so a recorded decision is never quietly bypassed.
+ */
+export const REMOVABLE: readonly Stage[] = ['new', 'first_pass_done', 'assessing'];
+
+/** Why a person removed an application from its job. No score or evidence reason: thin evidence is a gap (AGENTS.md 1.6). */
+export const REMOVAL_REASONS = ['wrong_cv', 'not_suitable', 'other'] as const;
+export type RemovalReason = (typeof REMOVAL_REASONS)[number];
+
+/** A removal as stored on its application, so a restore returns it to the stage it left (AIV-P1-465). */
+export type Removal = { reason: RemovalReason; note: string | null; at: Date };
 
 /** Not yet assessed: the Inbox's applications (AIV-P1-021), until a person assesses them fully or decides otherwise. */
 export const NOT_YET_ASSESSED: readonly Stage[] = ['new', 'first_pass_done'];
@@ -64,12 +78,13 @@ export const stageAfter = (decision: RecordedDecision['decision']): Stage | null
 export type StageActor = { kind: 'user'; userId: string; reason: string } | { kind: 'system' };
 
 /**
- * Refuses a move to "Not advanced" by anything but a person with a reason (AIV-P1-032, AGENTS.md 1.5): no worker job,
- * assistant or schedule rejects anyone. Every stage move goes through the store's `moveStage`, which calls this first.
+ * Refuses a move to "Not advanced" or "Removed" by anything but a person with a reason (AIV-P1-032, AIV-P1-465,
+ * AGENTS.md 1.5): no worker job, assistant or schedule rejects or removes anyone. Every stage move goes through the
+ * store's `moveStage`, which calls this first.
  */
 export function assertMayMove(to: Stage, by: StageActor): void {
-  // shortcut: `withdrawn` stays open to a system job because nothing writes it yet; a recruiter-initiated withdrawal joins this guard when it is built.
-  if (to !== 'not_advanced') return;
+  // shortcut: `withdrawn` stays open to a system job because nothing writes it yet; a candidate's own withdrawal (AIV-P3-014) joins this guard when it is built.
+  if (to !== 'not_advanced' && to !== 'removed') return;
   if (by.kind !== 'user') throw new IntakeError('person_required');
   if (!by.reason.trim()) throw new IntakeError('decision_reason_required');
 }
@@ -92,6 +107,12 @@ export type Application = {
   /** When the first source arrived. */
   receivedAt: Date;
   submittedToClientAt: Date | null;
+  /** Set only while `stage` is `removed` (AIV-P1-465, a database check): the stage it left, who removed it, and why. */
+  removedFromStage?: Stage | null;
+  removedBy?: string | null;
+  removedAt?: Date | null;
+  removalReason?: RemovalReason | null;
+  removalNote?: string | null;
 };
 
 /** One arrival of an application. A second arrival for the same person and job adds a source, not an application. */

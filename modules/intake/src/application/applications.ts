@@ -9,10 +9,14 @@ import {
   MAX_BATCH_ARRIVALS,
   MAX_INBOX_MOVE,
   NOT_YET_ASSESSED,
+  REMOVABLE,
+  REMOVAL_REASONS,
   type Application,
   type ApplicationSource,
   type CvCheck,
   type ImportBatch,
+  type Removal,
+  type RemovalReason,
   type Source,
   type Stage,
   type StageActor,
@@ -47,7 +51,15 @@ export type IntakeStore = {
    * Moves the stage only while it is still `from`, so two concurrent moves cannot both apply. Throws before writing
    * when `by` may not make the move (`assertMayMove`: only a person with a reason reaches "Not advanced").
    */
-  moveStage(workspaceId: string, applicationId: string, from: Stage, to: Stage, by: StageActor): Promise<boolean>;
+  moveStage(
+    workspaceId: string,
+    applicationId: string,
+    from: Stage,
+    to: Stage,
+    by: StageActor,
+    /** Required to reach `removed` (AIV-P1-465): the removal stored with the stage left. */
+    removal?: Removal,
+  ): Promise<boolean>;
   /** An arrival with its application's person, or null when the workspace has no such source. */
   findSource(
     workspaceId: string,
@@ -65,7 +77,18 @@ export type IntakeStore = {
     workspaceId: string,
     jobId: string,
   ): Promise<
-    { applicationId: string; personId: string; stage: Stage; receivedAt: Date; source: Source; cvReceived: boolean }[]
+    {
+      applicationId: string;
+      personId: string;
+      stage: Stage;
+      receivedAt: Date;
+      source: Source;
+      cvReceived: boolean;
+      removedBy?: string | null;
+      removedAt?: Date | null;
+      removalReason?: RemovalReason | null;
+      removalNote?: string | null;
+    }[]
   >;
   /** The job's applications not yet assessed (`NOT_YET_ASSESSED`), each with every arrival, oldest first. */
   listNewForJob(workspaceId: string, jobId: string): Promise<Omit<NewApplication, 'displayName'>[]>;
@@ -90,6 +113,8 @@ export type StageChange = {
   reason: string;
   /** The assistant and MCP tool the change came through (AIV-P1-247), recorded as `via: connector`. */
   connector?: Connector;
+  /** Why a person removed the application from its job (AIV-P1-465). */
+  removalReason?: RemovalReason;
 };
 
 /** The assistant ("Claude") and MCP tool a change came through (AIV-P1-247), as the jobs module records it. */
@@ -120,6 +145,17 @@ export type InterviewPorts = {
   ): Promise<{ interviewId: string }>;
 };
 
+/**
+ * What removing an application from a job calls (AIV-P1-465). Apps wire them from the decisions and evidence contracts,
+ * so intake needs neither package; without them `removeFromJob` throws.
+ */
+export type RemovalPorts = {
+  /** The candidate ids in any of the job's decision packs, decided or not (the decisions contract's `listPacks`). */
+  packedCandidates(ctx: WorkspaceContext, jobId: string): Promise<Set<string>>;
+  /** Closes the candidate's open evidence request for the job, in `ctx.tx`; true when there was one. */
+  closeOpenRequest(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<boolean>;
+};
+
 export type Ports = {
   storeFor(tx: Tx): IntakeStore;
   /** Writes `ApplicationReceived.v1` to the outbox in `tx`, so it commits only with the source (AIV-P0-014). */
@@ -131,6 +167,7 @@ export type Ports = {
   /** Appends `application.stage_changed` to the audit log in `ctx.tx`, with the reason as its note. */
   auditStageChanged(ctx: WorkspaceContext, change: StageChange): Promise<void>;
   interviews?: InterviewPorts;
+  removal?: RemovalPorts;
   /** The candidates contract's `findOrCreatePerson`. */
   findOrCreatePerson(ctx: WorkspaceContext, input: FindOrCreatePersonInput): Promise<{ personId: string }>;
   /**
@@ -218,6 +255,28 @@ const INBOX_MOVE_REASON = {
   in_pool: 'Added to the talent pool, from the Inbox',
 };
 
+/** Off the job (AIV-P1-465): a reason from the list; "Other" needs its text, checked after trimming. */
+const removeFromJobInputSchema = z.strictObject({
+  applicationIds: z.array(z.uuid()).min(1).max(MAX_INBOX_MOVE),
+  reason: z.enum(REMOVAL_REASONS),
+  note: z.string().max(CHOICE_REASON_MAX).optional(),
+});
+export type RemoveFromJobInput = z.input<typeof removeFromJobInputSchema>;
+/**
+ * What was removed, how many open evidence requests closed with it, and what stayed: chosen for interview or decided
+ * (`chosen`), in a decision pack (`pack`), or already elsewhere (`moved`).
+ */
+export type RemoveFromJobResult = {
+  removed: string[];
+  requestsClosed: number;
+  skipped: { applicationId: string; reason: 'chosen' | 'pack' | 'moved' }[];
+};
+const restoreToJobInputSchema = z.strictObject({ applicationIds: z.array(z.uuid()).min(1).max(MAX_INBOX_MOVE) });
+export type RestoreToJobInput = z.input<typeof restoreToJobInputSchema>;
+/** What returned to the stage it was removed from, and what was no longer removed. */
+export type RestoreToJobResult = { restored: string[]; skipped: string[] };
+const RESTORED_REASON = 'restored';
+
 /** Who was chosen, each with their new interview, and who was skipped because they were already chosen. */
 export type ChooseForInterviewResult = { chosen: { applicationId: string; interviewId: string }[]; skipped: string[] };
 
@@ -260,6 +319,8 @@ export type ApplicationListItem = {
   cvReceived: boolean;
   /** Present only while the person is archived (AIV-P2-140): the ranking keeps them with an "Archived" badge. */
   archivedAt?: Date;
+  /** Present only while the application is removed from the job (AIV-P1-465): who, when and why. */
+  removal?: Removal & { by: string };
 };
 
 /** One application of a person, in any job (AIV-P2-139). No source, no name: where they stand and when it arrived. */
@@ -287,6 +348,7 @@ export function applicationUseCases({
   auditBatchConfirmed,
   auditStageChanged,
   interviews,
+  removal,
   findOrCreatePerson,
   findPerson,
   jobSummary,
@@ -297,6 +359,28 @@ export function applicationUseCases({
   newId,
   now,
 }: Ports) {
+  /**
+   * The applications, each authorised on its job (`application.triage`: admins and recruiters on the job). Another
+   * workspace's application is not found (RLS) and an ungranted job refuses the whole command (403), before anything
+   * moves.
+   */
+  async function applicationsToTriage(ctx: WorkspaceContext, ids: string[]): Promise<Application[]> {
+    const store = storeFor(ctx.tx);
+    const applications: Application[] = [];
+    for (const id of new Set(ids)) {
+      const application = await store.findApplication(ctx.workspaceId, id);
+      if (!application) throw new IntakeError('application_not_found');
+      applications.push(application);
+    }
+    // SAFETY: every job is authorised before anything moves; one ungranted job refuses the whole command (403).
+    for (const jobId of new Set(applications.map((a) => a.jobId))) {
+      const job = await jobResource(ctx, jobId);
+      if (!job) throw new IntakeError('job_not_found');
+      await authorize(ctx, 'application.triage', job);
+    }
+    return applications;
+  }
+
   /**
    * What each found person is already in (AIV-P1-102): this job, the workspace's other jobs, and their latest submission to
    * this job's client. Keyed as `people` is (a CV hash, a sheet row's email); a key with no person is someone new.
@@ -506,13 +590,18 @@ export function applicationUseCases({
       const people = new Map(
         (await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))])).map((p) => [p.id, p]),
       );
-      return rows.map((r) => {
+      return rows.map(({ removedBy, removedAt, removalReason, removalNote, ...r }) => {
         const person = people.get(r.personId);
-        // Only an archived person's row carries the field, so the rows of everyone else keep their shape.
+        // Only an archived person's or a removed application's row carries the field, so the others keep their shape.
         return {
           ...r,
           displayName: person?.displayName ?? null,
           ...(person?.archivedAt && { archivedAt: person.archivedAt }),
+          ...(removedBy &&
+            removedAt &&
+            removalReason && {
+              removal: { by: removedBy, at: removedAt, reason: removalReason, note: removalNote ?? null },
+            }),
         };
       });
     },
@@ -618,6 +707,11 @@ export function applicationUseCases({
       const skipped: string[] = [];
       // shortcut: a `withdrawn` application can be chosen too; no command withdraws one yet. Refuse it here when one does.
       for (const application of applications) {
+        // A removed application is restored to the job first (AIV-P1-465).
+        if (application.stage === 'removed') {
+          skipped.push(application.id);
+          continue;
+        }
         // SAFETY: someone already chosen gets no second Round 1 interview, and a recorded decision (Round 2 shortlist,
         // not advanced) is never reversed by a new choice (AIV-P2-012). moveStage is conditional, so a concurrent choice
         // of the same person, or the decision consumer moving them meanwhile, also lands here.
@@ -657,19 +751,7 @@ export function applicationUseCases({
     async moveFromInbox(ctx: WorkspaceContext, raw: MoveFromInboxInput): Promise<MoveFromInboxResult> {
       const input = moveFromInboxInputSchema.parse(raw);
       const store = storeFor(ctx.tx);
-      const applications: Application[] = [];
-      for (const id of new Set(input.applicationIds)) {
-        const application = await store.findApplication(ctx.workspaceId, id);
-        // Another workspace's application is not found (RLS): the whole move is refused, writing nothing.
-        if (!application) throw new IntakeError('application_not_found');
-        applications.push(application);
-      }
-      // SAFETY: every job is authorised before anything moves; one ungranted job refuses the whole move (403).
-      for (const jobId of new Set(applications.map((a) => a.jobId))) {
-        const job = await jobResource(ctx, jobId);
-        if (!job) throw new IntakeError('job_not_found');
-        await authorize(ctx, 'application.triage', job);
-      }
+      const applications = await applicationsToTriage(ctx, input.applicationIds);
       const changes: StageChange[] = [];
       const skipped: MoveFromInboxResult['skipped'] = [];
       for (const application of applications) {
@@ -701,6 +783,92 @@ export function applicationUseCases({
       // The last statements before commit (AGENTS.md 3.6). Nothing here contacts the candidate (AGENTS.md 1.5).
       for (const change of changes) await auditStageChanged(ctx, change);
       return { moved: changes.map((c) => c.applicationId), skipped };
+    },
+
+    /**
+     * A person takes applications off their jobs after a preview (AIV-P1-465). Only one not yet chosen for interview
+     * and in no decision pack moves; the rest are returned in `skipped`, unchanged. Each removed application's open
+     * evidence request closes with it, so no reminder goes out. Nobody is contacted (AGENTS.md 1.5).
+     */
+    async removeFromJob(ctx: WorkspaceContext, raw: RemoveFromJobInput): Promise<RemoveFromJobResult> {
+      if (!removal) throw new Error('Removing from a job is not wired in this app');
+      const input = removeFromJobInputSchema.parse(raw);
+      const note = input.reason === 'other' ? (input.note?.trim() ?? '') : null;
+      if (note === '') throw new IntakeError('reason_required');
+      const store = storeFor(ctx.tx);
+      const applications = await applicationsToTriage(ctx, input.applicationIds);
+      const packed = new Map<string, Set<string>>();
+      for (const jobId of new Set(applications.map((a) => a.jobId)))
+        packed.set(jobId, await removal.packedCandidates(ctx, jobId));
+      const at = now();
+      const reason = note ?? input.reason;
+      const changes: StageChange[] = [];
+      const skipped: RemoveFromJobResult['skipped'] = [];
+      let requestsClosed = 0;
+      for (const application of applications) {
+        // SAFETY: someone in a decision pack, decided or not, leaves only through the pack's decision (AGENTS.md 1.5).
+        if (packed.get(application.jobId)?.has(application.personId)) {
+          skipped.push({ applicationId: application.id, reason: 'pack' });
+          continue;
+        }
+        // Conditional on the stage read in this transaction, so one chosen for interview meanwhile is skipped.
+        const moved =
+          REMOVABLE.includes(application.stage) &&
+          (await store.moveStage(
+            ctx.workspaceId,
+            application.id,
+            application.stage,
+            'removed',
+            { kind: 'user', userId: ctx.userId, reason },
+            { reason: input.reason, note, at },
+          ));
+        if (!moved) {
+          const chosen = chosenOrDecided(application.stage) || application.stage === 'in_process';
+          skipped.push({ applicationId: application.id, reason: chosen ? 'chosen' : 'moved' });
+          continue;
+        }
+        if (await removal.closeOpenRequest(ctx, application.personId, application.jobId)) requestsClosed += 1;
+        changes.push({
+          applicationId: application.id,
+          jobId: application.jobId,
+          from: application.stage,
+          to: 'removed',
+          reason,
+          removalReason: input.reason,
+        });
+      }
+      // The last statements before commit (AGENTS.md 3.6).
+      for (const change of changes) await auditStageChanged(ctx, change);
+      return { removed: changes.map((c) => c.applicationId), requestsClosed, skipped };
+    },
+
+    /**
+     * Undo, or "Restore to job" (AIV-P1-465): each removed application returns to the stage it was removed from. A
+     * closed evidence request stays closed. Same access as `removeFromJob`.
+     */
+    async restoreToJob(ctx: WorkspaceContext, raw: RestoreToJobInput): Promise<RestoreToJobResult> {
+      const input = restoreToJobInputSchema.parse(raw);
+      const store = storeFor(ctx.tx);
+      const applications = await applicationsToTriage(ctx, input.applicationIds);
+      const changes: StageChange[] = [];
+      const skipped: string[] = [];
+      for (const application of applications) {
+        const to = application.stage === 'removed' ? application.removedFromStage : null;
+        const by = { kind: 'user', userId: ctx.userId, reason: RESTORED_REASON } as const;
+        if (!to || !(await store.moveStage(ctx.workspaceId, application.id, 'removed', to, by))) {
+          skipped.push(application.id);
+          continue;
+        }
+        changes.push({
+          applicationId: application.id,
+          jobId: application.jobId,
+          from: 'removed',
+          to,
+          reason: RESTORED_REASON,
+        });
+      }
+      for (const change of changes) await auditStageChanged(ctx, change);
+      return { restored: changes.map((c) => c.applicationId), skipped };
     },
 
     /** The demo seed's reset (AIV-P2-001): admins; refuses unless the workspace is flagged synthetic. */

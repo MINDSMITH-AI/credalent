@@ -18,6 +18,10 @@ import type {
   ReceiveApplicationResult,
   ReceiveBatchInput,
   ReceiveCareersApplicationInput,
+  RemoveFromJobInput,
+  RemoveFromJobResult,
+  RestoreToJobInput,
+  RestoreToJobResult,
 } from '../application/applications.ts';
 import type { SheetImportView } from '../application/sheetImports.ts';
 import type { SheetMapping } from '../domain/sheet.ts';
@@ -29,10 +33,12 @@ export {
   MAX_BATCH_ARRIVALS,
   MAX_INBOX_MOVE,
   PERSONAL_DATA_FIELDS,
+  REMOVABLE,
+  REMOVAL_REASONS,
   SOURCES,
   STAGES,
 } from '../domain/application.ts';
-export type { CvCheck, Source, Stage } from '../domain/application.ts';
+export type { CvCheck, Removal, RemovalReason, Source, Stage } from '../domain/application.ts';
 export { MAX_SHEET_ROWS, SHEET_FIELDS } from '../domain/sheet.ts';
 export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../domain/sheet.ts';
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
@@ -51,6 +57,11 @@ export type {
   ReceiveApplicationResult,
   ReceiveBatchInput,
   ReceiveCareersApplicationInput,
+  RemovalPorts,
+  RemoveFromJobInput,
+  RemoveFromJobResult,
+  RestoreToJobInput,
+  RestoreToJobResult,
 } from '../application/applications.ts';
 
 /**
@@ -178,6 +189,24 @@ export interface IntakeContract {
    * error for a malformed input.
    */
   moveFromInbox(ctx: WorkspaceContext, input: MoveFromInboxInput): Promise<MoveFromInboxResult>;
+  /**
+   * A person takes applications off their jobs after a preview (AIV-P1-465): to `removed`, with a reason from
+   * `REMOVAL_REASONS` ("Other" needs its text), stored with the stage left so a restore returns there. Only an
+   * application at a `REMOVABLE` stage and in none of its job's decision packs moves; the rest are returned in
+   * `skipped` (`chosen`, `pack`, `moved`), unchanged. Each removed application's open evidence request closes with it.
+   * One `application.stage_changed` audit entry per removal (from and to stage, job, the reason) is written last, in the
+   * caller's transaction. Nobody is contacted (AGENTS.md 1.5). Admins and recruiters on every job involved
+   * (`application.triage`; `ForbiddenError` otherwise). Throws, writing nothing: `IntakeError` `reason_required`
+   * ("Other" with no text), `application_not_found` (another workspace's), `job_not_found`; a zod error for a malformed
+   * input.
+   */
+  removeFromJob(ctx: WorkspaceContext, input: RemoveFromJobInput): Promise<RemoveFromJobResult>;
+  /**
+   * Undo, or "Restore to job" (AIV-P1-465): each application still `removed` returns to the stage it was removed from;
+   * any other is returned in `skipped`. A closed evidence request stays closed. Audited as `application.stage_changed`
+   * with the reason `restored`, last. Same access and refusals as `removeFromJob`.
+   */
+  restoreToJob(ctx: WorkspaceContext, input: RestoreToJobInput): Promise<RestoreToJobResult>;
   /**
    * The demo seed's reset (`pnpm db:seed --reset`): deletes the workspace's applications, sources and batches. Admins.
    * Throws `IntakeError('not_synthetic')`, deleting nothing, unless the workspace is flagged synthetic. The flag is the
