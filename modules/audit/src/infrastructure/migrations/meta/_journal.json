@@ -547,6 +547,13 @@
       "when": 1796993790126,
       "tag": "0077_vat_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796999749756,
+      "tag": "0078_subscription_actions",
+      "breakpoints": true
     }
   ]
 }

@@ -69,6 +69,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped saveDraftRegion from OPERATOR_ONLY_CALL -> this test failed (regions/services/r.ts missing)
   // SAFETY: mutation check: dropped addFeature|editFeature from OPERATOR_ONLY_CALL -> this test failed (features/services/f.ts missing)
   // SAFETY: mutation check: dropped createPlan|putOnSale from OPERATOR_ONLY_CALL -> this test failed (features/plans/services/p.ts missing)
+  // SAFETY: mutation check: dropped createWorkspaceSubscription|grantComplimentaryPlus from OPERATOR_ONLY_CALL -> this test failed (features/subscriptions/services/s.ts missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
@@ -87,6 +88,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/plans/services/p.ts',
       'apps/web/src/features/regions/services/r.ts',
       'apps/web/src/features/signup/services/y.ts',
+      'apps/web/src/features/subscriptions/services/s.ts',
     ]);
   });
 

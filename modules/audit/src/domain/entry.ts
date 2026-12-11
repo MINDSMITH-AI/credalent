@@ -230,6 +230,9 @@ export const PLATFORM_ACTIONS = [
   'vat.country_added',
   'vat.rate_added',
   'vat.country_retired',
+  // AIV-P5-028: an operator started a workspace subscription (by its id), or gave a candidate account Plus (by the account id).
+  'subscription.created',
+  'subscription.complimentary_granted',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -285,6 +288,17 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'effectiveFrom',
   'vatRetired',
   'vatVersion',
+  // AIV-P5-028: a workspace subscription (opaque plan id, members, period, start day, payment, VAT rate in basis points,
+  // the exact total in minor units with its currency) and the last day of a complimentary Plus. `workspaceId` is above.
+  'subscriptionPlanId',
+  'subscriptionMembers',
+  'subscriptionPeriod',
+  'subscriptionStartsOn',
+  'subscriptionPayment',
+  'subscriptionVatBp',
+  'subscriptionTotalMinor',
+  'subscriptionCurrency',
+  'subscriptionEndsOn',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */
@@ -415,8 +429,11 @@ const DAY_VALUES: Partial<Record<Action, readonly string[]>> = {
   'job.application_dates_changed': ['applicationsOpenOn', 'applicationsCloseOn'],
 };
 const day = z.iso.date().nullable();
-/** A platform entry's calendar-day values (AIV-P5-074: the day a VAT rule starts), checked by `day`, not the phone-like test. */
-const PLATFORM_DAY_KEYS: readonly string[] = ['effectiveFrom'];
+/**
+ * A platform entry's calendar-day values (AIV-P5-074: the day a VAT rule starts; AIV-P5-028: the day a subscription
+ * starts and the last day of a complimentary Plus), checked by `day`, not the phone-like test.
+ */
+const PLATFORM_DAY_KEYS: readonly string[] = ['effectiveFrom', 'subscriptionStartsOn', 'subscriptionEndsOn'];
 
 /** Throws unless `entry` may be written: a known action, a note where required, no contact details in values. */
 export function assertValidEntry(entry: NewEntry): void {

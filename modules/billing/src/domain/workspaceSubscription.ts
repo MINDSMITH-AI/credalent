@@ -1,0 +1,171 @@
+// Workspace subscriptions (AIV-P5-028): a platform record of what a workspace buys, started by an operator after a
+// preview. Pure: no database, clock or Stripe. Money is integer minor units plus the ISO currency (AGENTS.md 3.8).
+// Paying never changes ranking: nothing in assessment or ranking reads a subscription (AGENTS.md 1.8).
+import { MIN_REASON_LENGTH } from './feature.ts';
+import type { Money, Plan } from './plan.ts';
+import { isIsoDay, treatmentOn, type VatTreatment } from './vat.ts';
+
+export const SUBSCRIPTION_PERIODS = ['monthly', 'yearly'] as const;
+export type SubscriptionPeriod = (typeof SUBSCRIPTION_PERIODS)[number];
+/** Invoice only: a card on file needs Stripe (AIV-P4-004, AIV-P4-005), which is not built. */
+export const PAYMENT_METHODS = ['invoice'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** "Invoice, due in 30 days" (artboard 2.5). */
+export const INVOICE_DUE_DAYS = 30;
+/** The country every customer is in until master data offers another (owner, 11 Dec 2026, #1387): the UAE. */
+export const VAT_COUNTRY = 'ae';
+/** A workspace of more members than this is a typo, not a customer. */
+export const MAX_MEMBERS = 10_000;
+
+export type SubscriptionErrorCode =
+  | 'workspace_invalid'
+  | 'workspace_not_found'
+  | 'workspace_has_subscription'
+  | 'plan_invalid'
+  | 'plan_not_found'
+  | 'plan_not_on_sale'
+  | 'members_invalid'
+  | 'period_invalid'
+  | 'starts_on_invalid'
+  | 'payment_invalid'
+  | 'vat_missing'
+  | 'account_invalid'
+  | 'account_not_found'
+  | 'already_plus'
+  | 'ends_on_required'
+  | 'ends_on_invalid'
+  | 'reason_required';
+
+export class SubscriptionError extends Error {
+  readonly code: SubscriptionErrorCode;
+  constructor(code: SubscriptionErrorCode) {
+    super(code);
+    this.name = 'SubscriptionError';
+    this.code = code;
+  }
+}
+
+/** What an operator chooses for a workspace. The amount is never in it: the server computes it from the plan. */
+export type WorkspaceSubscriptionFields = {
+  workspaceId: string;
+  planId: string;
+  members: number;
+  period: SubscriptionPeriod;
+  /** A UTC day, `YYYY-MM-DD`. */
+  startsOn: string;
+  payment: PaymentMethod;
+};
+
+/** The first invoice as the preview shows it: computed here, never read from a request. */
+export type FirstInvoice = {
+  planName: string;
+  members: number;
+  period: SubscriptionPeriod;
+  /** The plan's price for the period, before VAT. */
+  base: Money;
+  /** Members above the plan's limit, at its extra member price; null when there are none. */
+  extra: { count: number; amount: Money } | null;
+  /** Before VAT. */
+  net: Money;
+  vatRateBp: number;
+  vat: Money;
+  total: Money;
+  /** The day the invoice falls due, a UTC day. */
+  dueOn: string;
+};
+
+export type WorkspaceSubscription = WorkspaceSubscriptionFields & {
+  id: string;
+  /** The version of the VAT master the rate came from, so a later change never alters this subscription. */
+  vatVersionId: string;
+  vatRateBp: number;
+};
+
+const isCount = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
+
+/** The plan's price for a period, or null when the plan is not sold for it. */
+export function priceFor(plan: Plan, period: SubscriptionPeriod): Money | null {
+  if (period === 'monthly')
+    return plan.period === 'monthly' || plan.period === 'monthly_and_yearly' ? plan.price : null;
+  if (plan.period === 'yearly') return plan.price;
+  return plan.period === 'monthly_and_yearly' ? plan.yearlyPrice : null;
+}
+
+const addDays = (day: string, days: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+// Half up on whole minor units, in integers: no float ever holds an amount.
+const divRound = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
+
+/**
+ * Checks the choice against the plan and computes the first invoice. Throws `SubscriptionError`: `plan_not_on_sale`
+ * (a draft, or a candidate plan), `period_invalid` (the plan is not sold for it), `members_invalid`, `starts_on_invalid`
+ * (not a real day, or before `today`), `payment_invalid`, `vat_missing` (no standard UAE rule started by the start day).
+ */
+export function checkWorkspaceSubscription(
+  fields: WorkspaceSubscriptionFields,
+  plan: Plan,
+  vatRules: readonly VatTreatment[],
+  today: string,
+): { invoice: FirstInvoice; vat: VatTreatment } {
+  if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
+  if (!(SUBSCRIPTION_PERIODS as readonly string[]).includes(fields.period))
+    throw new SubscriptionError('period_invalid');
+  const base = priceFor(plan, fields.period);
+  if (!base) throw new SubscriptionError('period_invalid');
+  if (!isCount(fields.members, MAX_MEMBERS)) throw new SubscriptionError('members_invalid');
+  // Seats above the plan's limit are priced from its extra member price: a plan without one cannot take more.
+  const extraCount = Math.max(0, fields.members - (plan.membersIncluded ?? 0));
+  if (extraCount > 0 && !plan.extraMember) throw new SubscriptionError('members_invalid');
+  if (!isIsoDay(fields.startsOn) || fields.startsOn < today) throw new SubscriptionError('starts_on_invalid');
+  if (!(PAYMENT_METHODS as readonly string[]).includes(fields.payment)) throw new SubscriptionError('payment_invalid');
+  const vat = treatmentOn(vatRules as VatTreatment[], VAT_COUNTRY, fields.startsOn);
+  if (!vat || vat.retired || vat.treatment !== 'standard' || vat.rateBp === null)
+    throw new SubscriptionError('vat_missing');
+  const { currency } = base;
+  // shortcut: an extra member costs its monthly price times 12 on a yearly subscription (no yearly extra price is stored);
+  // revisit with the plan price versions (AIV-P5-072, #1388).
+  const extraMinor = extraCount * (plan.extraMember?.amountMinor ?? 0) * (fields.period === 'yearly' ? 12 : 1);
+  const priced = base.amountMinor + extraMinor;
+  // A price that includes VAT already holds it: take the VAT out of it, never add it again.
+  const included = plan.vat === 'included';
+  const netMinor = included ? divRound(priced * 10_000, 10_000 + vat.rateBp) : priced;
+  const vatMinor = included ? priced - netMinor : divRound(priced * vat.rateBp, 10_000);
+  const total = netMinor + vatMinor;
+  return {
+    vat,
+    invoice: {
+      planName: plan.name,
+      members: fields.members,
+      period: fields.period,
+      base,
+      extra: extraCount > 0 ? { count: extraCount, amount: { amountMinor: extraMinor, currency } } : null,
+      net: { amountMinor: netMinor, currency },
+      vatRateBp: vat.rateBp,
+      vat: { amountMinor: vatMinor, currency },
+      total: { amountMinor: total, currency },
+      dueOn: addDays(fields.startsOn, INVOICE_DUE_DAYS),
+    },
+  };
+}
+
+/** A complimentary Plus for a candidate account (AIV-P5-028): always ends, always has a reason. */
+export type ComplimentaryFields = { accountId: string; endsOn: string; reason: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Checks a complimentary Plus. `endsOn` is the last day Plus is on, a UTC day after `today`; the reason is trimmed.
+ * Throws `SubscriptionError`: `account_invalid`, `ends_on_required`, `ends_on_invalid`, `reason_required`.
+ */
+export function checkComplimentary(fields: ComplimentaryFields, today: string): ComplimentaryFields {
+  if (!UUID.test(fields.accountId)) throw new SubscriptionError('account_invalid');
+  if (!fields.endsOn) throw new SubscriptionError('ends_on_required');
+  if (!isIsoDay(fields.endsOn) || fields.endsOn <= today) throw new SubscriptionError('ends_on_invalid');
+  const reason = fields.reason.trim();
+  if (reason.length < MIN_REASON_LENGTH) throw new SubscriptionError('reason_required');
+  return { ...fields, reason };
+}
+
+/** When Plus stops: the start of the day after the last day, so Plus is on through `endsOn` (UTC). */
+export const plusEndsAt = (endsOn: string): Date => new Date(`${addDays(endsOn, 1)}T00:00:00Z`);

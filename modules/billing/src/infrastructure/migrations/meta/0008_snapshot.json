@@ -320,12 +320,8 @@
           "tableFrom": "plan_feature",
           "tableTo": "plan",
           "schemaTo": "billing",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -334,12 +330,8 @@
           "tableFrom": "plan_feature",
           "tableTo": "feature",
           "schemaTo": "billing",
-          "columnsFrom": [
-            "feature_key"
-          ],
-          "columnsTo": [
-            "key"
-          ],
+          "columnsFrom": ["feature_key"],
+          "columnsTo": ["key"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -347,10 +339,7 @@
       "compositePrimaryKeys": {
         "plan_feature_plan_id_feature_key_pk": {
           "name": "plan_feature_plan_id_feature_key_pk",
-          "columns": [
-            "plan_id",
-            "feature_key"
-          ]
+          "columns": ["plan_id", "feature_key"]
         }
       },
       "uniqueConstraints": {},
@@ -437,9 +426,7 @@
           "name": "subscription_owner_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
           "withCheck": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
         }
@@ -516,12 +503,8 @@
           "tableFrom": "vat_rule",
           "tableTo": "vat_version",
           "schemaTo": "billing",
-          "columnsFrom": [
-            "version"
-          ],
-          "columnsTo": [
-            "version"
-          ],
+          "columnsFrom": ["version"],
+          "columnsTo": ["version"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -529,10 +512,7 @@
       "compositePrimaryKeys": {
         "vat_rule_version_country_key_pk": {
           "name": "vat_rule_version_country_key_pk",
-          "columns": [
-            "version",
-            "country_key"
-          ]
+          "columns": ["version", "country_key"]
         }
       },
       "uniqueConstraints": {},
@@ -603,9 +583,7 @@
         "vat_version_version_unique": {
           "name": "vat_version_version_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "version"
-          ]
+          "columns": ["version"]
         }
       },
       "policies": {},

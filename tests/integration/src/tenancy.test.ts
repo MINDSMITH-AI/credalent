@@ -58,6 +58,8 @@ const GLOBAL_TABLES: Record<string, string> = {
     'Plans (AIV-P5-027): what workspaces and candidates can buy, prices and limits; platform data an operator drafts and puts on sale, no tenant data, no personal data.',
   'billing.plan_feature':
     'What a plan says about each feature of the master (AIV-P5-040): platform data saved with the plan, no tenant data, no personal data.',
+  'billing.workspace_subscription':
+    "A workspace's subscription (AIV-P5-028): platform data an operator starts, opaque workspace and plan ids, a start day and VAT rate; no tenant data, no personal data (ADR-012 point 6), never changed or removed.",
   'ops.platform_setting':
     'One row of platform settings the operators change (ADR-012 point 9, AIV-P2-039): no tenant data, no personal data.',
   // SAFETY: mutation check: removed 'regional_hint' from this list -> the forced-RLS test failed (named jobs.catalogue_regional_hint)

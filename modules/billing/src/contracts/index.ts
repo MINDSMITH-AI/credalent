@@ -2,11 +2,13 @@
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 import type { CreatePlanInput, PutOnSaleInput } from '../application/plans.ts';
+import type { CreateWorkspaceSubscriptionInput, GrantComplimentaryPlusInput } from '../application/subscriptions.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { Feature } from '../domain/feature.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Entitlements } from '../domain/subscription.ts';
 import type { VatTreatment } from '../domain/vat.ts';
+import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/workspaceSubscription.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
@@ -14,6 +16,24 @@ export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureTyp
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 export type { CreatePlanInput, PutOnSaleInput } from '../application/plans.ts';
 export { MAX_RATE_BP, VAT_TREATMENTS, VatError } from '../domain/vat.ts';
+export {
+  checkComplimentary,
+  INVOICE_DUE_DAYS,
+  MAX_MEMBERS,
+  PAYMENT_METHODS,
+  SUBSCRIPTION_PERIODS,
+  SubscriptionError,
+  VAT_COUNTRY,
+} from '../domain/workspaceSubscription.ts';
+export type {
+  ComplimentaryFields,
+  FirstInvoice,
+  PaymentMethod,
+  SubscriptionErrorCode,
+  SubscriptionPeriod,
+  WorkspaceSubscriptionFields,
+} from '../domain/workspaceSubscription.ts';
+export type { CreateWorkspaceSubscriptionInput, GrantComplimentaryPlusInput } from '../application/subscriptions.ts';
 export type { VatErrorCode, VatRule, VatTreatment, VatTreatmentKind } from '../domain/vat.ts';
 export type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 export {
@@ -115,4 +135,22 @@ export interface VatMasterContract {
   addRate(input: AddRateInput): Promise<void>;
   /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. Permanent: its key stays taken. */
   retireCountry(input: RetireCountryInput): Promise<void>;
+}
+
+/**
+ * Starting a subscription from the operator console (AIV-P5-028). A workspace subscription is platform data, not
+ * workspace-owned; callers check the platformOperator policy first and that the workspace (or the candidate account)
+ * exists. No amount is ever an input: the server computes it from the plan. Assessment and ranking never read it.
+ * Every call throws `SubscriptionError` for an expected refusal.
+ */
+export interface SubscriptionConsole {
+  /** The first invoice the choice would make, computed from the plan and the UAE VAT rule in force on the start day. Writes nothing. */
+  previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice>;
+  /**
+   * Starts it, audited last (`subscription.created`) in the same transaction. Idempotent on `requestKey`: a second call
+   * with the same key returns the first one's id and writes nothing.
+   */
+  createWorkspaceSubscription(input: CreateWorkspaceSubscriptionInput): Promise<{ id: string }>;
+  /** Free Plus for a candidate account through its last day, with the reason as the audit note (`subscription.complimentary_granted`). */
+  grantComplimentaryPlus(input: GrantComplimentaryPlusInput): Promise<void>;
 }

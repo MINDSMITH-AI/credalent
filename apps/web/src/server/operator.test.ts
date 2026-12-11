@@ -1,4 +1,10 @@
-import type { Feature, FeatureFields, PlanFields } from '@credalent/billing';
+import type {
+  ComplimentaryFields,
+  Feature,
+  FeatureFields,
+  PlanFields,
+  WorkspaceSubscriptionFields,
+} from '@credalent/billing';
 import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -7,6 +13,7 @@ import {
   applyStatusChange,
   dashboardReads,
   editFeatureInMaster,
+  giveComplimentaryPlus,
   getCatalogueVersion,
   getWorkspaceFacts,
   catalogueEvalRuns,
@@ -19,7 +26,9 @@ import {
   listPlatformAudit,
   listWorkspaceFacts,
   platformOperator,
+  previewWorkspaceSubscription,
   setWorkspaceAiBudget,
+  startWorkspaceSubscription,
 } from './operator';
 
 // AIV-P2-035 (ADR-012): the platformOperator policy. Synthetic operators from docs/00-product/personas.md.
@@ -135,6 +144,24 @@ const planContract = vi.hoisted(() => ({
   putOnSale: vi.fn(async (_input: unknown) => {}),
 }));
 vi.mock('./plans', () => ({ getPlans: () => planContract }));
+// AIV-P5-028: subscriptions, behind their contract; the test also gets the two existence checks operator.ts passes in.
+const subscriptionContract = vi.hoisted(() => ({
+  previewWorkspaceSubscription: vi.fn(async (_fields: unknown) => ({
+    total: { amountMinor: 152_250, currency: 'AED' },
+  })),
+  createWorkspaceSubscription: vi.fn(async (_input: unknown) => ({ id: 'sub-1' })),
+  grantComplimentaryPlus: vi.fn(async (_input: unknown) => {}),
+}));
+const existence = vi.hoisted(() => ({
+  ports: undefined as
+    { workspaceExists(id: string): Promise<boolean>; accountExists(id: string): Promise<boolean> } | undefined,
+}));
+vi.mock('./subscriptions', () => ({
+  getSubscriptions: (ports: NonNullable<typeof existence.ports>) => {
+    existence.ports = ports;
+    return subscriptionContract;
+  },
+}));
 vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
 const listPlatformEntries = vi.fn();
@@ -715,5 +742,55 @@ describe('plans (AIV-P5-027)', () => {
     expect(planContract.list).not.toHaveBeenCalled();
     expect(planContract.createPlan).not.toHaveBeenCalled();
     expect(planContract.putOnSale).not.toHaveBeenCalled();
+  });
+});
+
+describe('subscriptions (AIV-P5-028)', () => {
+  const choice = { workspaceId: 'w-1', planId: 'p-1', members: 10 } as unknown as WorkspaceSubscriptionFields;
+  const gift = { accountId: 'a-1', endsOn: '2027-02-28', reason: 'University partnership' } as ComplimentaryFields;
+  const KEY = '0190d4a2-0000-7000-8000-0000000000c1';
+
+  it('lets an operator preview, start and give Plus, with their own id as the actor and no amount', async () => {
+    session.mockResolvedValue(PIA);
+    expect(await previewWorkspaceSubscription(choice)).toMatchObject({ total: { amountMinor: 152_250 } });
+    expect(await startWorkspaceSubscription(KEY, choice)).toEqual({ id: 'sub-1' });
+    await giveComplimentaryPlus(gift);
+    expect(subscriptionContract.createWorkspaceSubscription).toHaveBeenCalledWith({
+      operatorId: PIA,
+      requestKey: KEY,
+      fields: choice,
+    });
+    expect(subscriptionContract.grantComplimentaryPlus).toHaveBeenCalledWith({ operatorId: PIA, fields: gift });
+  });
+
+  it('tells a workspace that exists from one that does not by the directory summary alone, and an account by its identity user', async () => {
+    session.mockResolvedValue(PIA);
+    await previewWorkspaceSubscription(choice);
+    expect(await existence.ports?.workspaceExists('w-1')).toBe(true);
+    getUser.mockResolvedValueOnce(null);
+    expect(await existence.ports?.accountExists('a-1')).toBe(false);
+    getUser.mockResolvedValueOnce(users[PIA] ?? null);
+    expect(await existence.ports?.accountExists('a-1')).toBe(true);
+  });
+
+  // SAFETY: mutation check: removed `await billingConsole()` from startWorkspaceSubscription -> this test failed (resolved)
+  it('Scenario: Only operators: a workspace admin gets 403 before anything is computed or written', async () => {
+    session.mockResolvedValue(ALEX);
+    await expect(previewWorkspaceSubscription(choice)).rejects.toThrow('403');
+    await expect(startWorkspaceSubscription(KEY, choice)).rejects.toThrow('403');
+    await expect(giveComplimentaryPlus(gift)).rejects.toThrow('403');
+    expect(subscriptionContract.previewWorkspaceSubscription).not.toHaveBeenCalled();
+    expect(subscriptionContract.createWorkspaceSubscription).not.toHaveBeenCalled();
+    expect(subscriptionContract.grantComplimentaryPlus).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: The pilot shows no subscriptions: not found, and nothing is computed or written', async () => {
+    session.mockResolvedValue(PIA);
+    pilot.on = true;
+    await expect(previewWorkspaceSubscription(choice)).rejects.toThrow('404');
+    await expect(startWorkspaceSubscription(KEY, choice)).rejects.toThrow('404');
+    await expect(giveComplimentaryPlus(gift)).rejects.toThrow('404');
+    expect(subscriptionContract.createWorkspaceSubscription).not.toHaveBeenCalled();
+    expect(subscriptionContract.grantComplimentaryPlus).not.toHaveBeenCalled();
   });
 });

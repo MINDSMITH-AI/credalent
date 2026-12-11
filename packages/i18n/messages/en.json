@@ -1986,6 +1986,10 @@
           "country_added": "Country added to VAT master data",
           "rate_added": "VAT rate added",
           "country_retired": "Country retired from VAT master data"
+        },
+        "subscription": {
+          "created": "Workspace subscription started",
+          "complimentary_granted": "Complimentary Plus given to a candidate account"
         }
       }
     },
@@ -2361,6 +2365,103 @@
         "not_included": "Not included",
         "addon": "Add-on",
         "not_set": "Not set"
+      }
+    },
+    "subscriptions": {
+      "title": "Create a subscription",
+      "description": "Start a paid, trial or complimentary plan for a workspace or a candidate. Nothing is charged until you confirm.",
+      "breadcrumb": {
+        "label": "Breadcrumb",
+        "billing": "Billing"
+      },
+      "details": "Customer and plan",
+      "for": "Subscription for",
+      "kinds": {
+        "workspace": "A workspace",
+        "candidate": "A candidate"
+      },
+      "form": {
+        "workspace": "Workspace",
+        "workspaceHint": "Search by name.",
+        "searchLabel": "Search workspaces by name",
+        "search": "Search",
+        "searching": "Searching…",
+        "noResults": "No workspace matches.",
+        "searchFailed": "The search did not go through. Try again.",
+        "chosen": "Chosen: {name}",
+        "resultsLabel": "Workspaces that match",
+        "plan": "Plan",
+        "planOption": "{name}, up to {count, plural, one {# member} other {# members}}",
+        "noPlans": "No workspace plan is on sale yet. Put one on sale in Plans first.",
+        "members": "Members",
+        "membersHint": "{plan} includes up to {count}.",
+        "period": "Billing period",
+        "periods": {
+          "monthly": "Monthly",
+          "yearly": "Yearly"
+        },
+        "startsOn": "Starts on",
+        "payment": "Payment",
+        "paymentInvoice": "Invoice, due in {days} days",
+        "vat": "VAT",
+        "vatUae": "UAE",
+        "vatHint": "All customers are in the UAE.",
+        "accountId": "Candidate account id",
+        "accountHint": "The account must already exist. Enter its id, not a name or an email.",
+        "candidatePlan": "Plan",
+        "plusComplimentary": "Plus, complimentary",
+        "endsOn": "Ends on",
+        "endsOnHint": "Complimentary plans always have an end date.",
+        "reason": "Reason (required, kept in the audit log)",
+        "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay."
+      },
+      "preview": "Preview",
+      "cancel": "Cancel",
+      "previewing": "Previewing…",
+      "previewTitle": "Preview: what happens when you confirm",
+      "previewItems": {
+        "starts": "The subscription starts on {date, date, fullDate}.",
+        "plus": "Plus is on for the account ending {ending} through {date, date, fullDate}.",
+        "audit": "The change is recorded in the audit log under your name.",
+        "notYet": "No email is sent and no invoice is created yet."
+      },
+      "invoice": {
+        "title": "First invoice",
+        "line": "{plan}, {period}, {count, plural, one {# member} other {# members}}",
+        "extra": "Extra members ({count})",
+        "vat": "VAT at {rate, number, percent}",
+        "total": "Total due {date, date, dayMonth}"
+      },
+      "periodShort": {
+        "monthly": "monthly",
+        "yearly": "yearly"
+      },
+      "create": "Create subscription",
+      "creating": "Creating…",
+      "back": "Back to edit",
+      "created": {
+        "workspace": "Subscription created.",
+        "candidate": "Plus is on for the account ending {ending} through {date, date, fullDate}."
+      },
+      "errors": {
+        "workspace_invalid": "Choose a workspace.",
+        "workspace_not_found": "That workspace does not exist.",
+        "workspace_has_subscription": "This workspace already has a subscription.",
+        "plan_invalid": "Choose a plan.",
+        "plan_not_found": "That plan does not exist.",
+        "plan_not_on_sale": "Only a plan that is on sale can be started.",
+        "members_invalid": "Enter a whole number of members, at least 1. A plan with no extra member price cannot take more than it includes.",
+        "period_invalid": "This plan is not sold for that period.",
+        "starts_on_invalid": "Choose a start day that is today or later.",
+        "payment_invalid": "Choose how it is paid.",
+        "vat_missing": "No UAE VAT rule is in force on that day. Add one in the countries and VAT master data first.",
+        "account_invalid": "Enter the account id of the candidate.",
+        "account_not_found": "No account has that id.",
+        "already_plus": "This account already has Plus.",
+        "ends_on_required": "Complimentary plans always have an end date.",
+        "ends_on_invalid": "Choose an end date after today.",
+        "reason_required": "Reason (required, kept in the audit log). At least 10 characters.",
+        "failed": "That did not go through. Nothing was created."
       }
     }
   },
