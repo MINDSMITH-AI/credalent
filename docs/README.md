@@ -31,5 +31,6 @@ Rules live in [`../AGENTS.md`](../AGENTS.md); product in [`../PRODUCT.md`](../PR
 | [ADR-016](adr/ADR-016-workspace-branding.md)                  | Workspace branding: four accent tokens tested for contrast, the logo through `@credalent/files`, "Powered by Credalent" always; senders, sending domains and custom domains wait on owner decisions |
 | [ADR-021](adr/ADR-021-recruiter-chosen-chatgpt-and-claude.md) | Recruiter-chosen ChatGPT and Claude connector: what may leave UAE North, off by default, a person confirms every change                                                                             |
 | [ADR-022](adr/ADR-022-team-inbox-mail-outside-workspaces.md)  | Credalent's own team-inbox mail in a reserved tenant, unchanged RLS, five requests an hour per address                                                                                              |
+| [ADR-023](adr/ADR-023-plan-features-gate-the-app.md)          | How plan features gate the app: pilot grants all, unknown keys fail closed, a quota never touches a candidate (proposed)                                                                            |
 
 A new decision gets the next number, `Status: Proposed`, and is accepted in the PR that implements it.
