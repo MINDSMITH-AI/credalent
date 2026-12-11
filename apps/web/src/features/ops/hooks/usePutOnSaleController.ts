@@ -33,7 +33,6 @@ export function usePutOnSaleController(planId: string, name: string, onDone: (na
       setOpen(false);
       onDone(name);
       router.refresh();
-      return true;
     },
     failure,
   };

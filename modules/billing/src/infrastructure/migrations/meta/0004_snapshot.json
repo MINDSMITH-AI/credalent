@@ -1,5 +1,5 @@
 {
-  "id": "e99e83db-e35d-4021-a0a5-9933730e86c4",
+  "id": "c9eee2c6-db42-4dc4-a37a-e3ea6c9ca0a6",
   "prevId": "db9aee41-73f8-4f0c-952a-1c2133684059",
   "version": "7",
   "dialect": "postgresql",
@@ -253,6 +253,18 @@
           "name": "plan_audience_fields_check",
           "value": "(\"billing\".\"plan\".\"audience\" = 'workspace' and \"billing\".\"plan\".\"trial_days\" is not null and \"billing\".\"plan\".\"members_included\" is not null and \"billing\".\"plan\".\"live_jobs\" is not null and \"billing\".\"plan\".\"eligibility\" is null and \"billing\".\"plan\".\"ends_after_months\" is null and \"billing\".\"plan\".\"on_sale_from\" is null)\n        or (\"billing\".\"plan\".\"audience\" = 'candidate' and \"billing\".\"plan\".\"vat\" = 'included' and \"billing\".\"plan\".\"trial_days\" is null and \"billing\".\"plan\".\"members_included\" is null and \"billing\".\"plan\".\"live_jobs\" is null and \"billing\".\"plan\".\"extra_member_amount_minor\" is null and \"billing\".\"plan\".\"eligibility\" is not null)"
         },
+        "plan_name_check": {
+          "name": "plan_name_check",
+          "value": "btrim(\"billing\".\"plan\".\"name\") <> '' and btrim(\"billing\".\"plan\".\"description\") <> ''"
+        },
+        "plan_trial_check": {
+          "name": "plan_trial_check",
+          "value": "\"billing\".\"plan\".\"trial_days\" is null or \"billing\".\"plan\".\"trial_days\" in (0, 7, 14)"
+        },
+        "plan_limits_check": {
+          "name": "plan_limits_check",
+          "value": "coalesce(\"billing\".\"plan\".\"members_included\", 1) >= 1 and coalesce(\"billing\".\"plan\".\"live_jobs\", 1) >= 1 and coalesce(\"billing\".\"plan\".\"ends_after_months\", 1) between 1 and 60"
+        },
         "plan_yearly_check": {
           "name": "plan_yearly_check",
           "value": "(\"billing\".\"plan\".\"period\" = 'monthly_and_yearly') = (\"billing\".\"plan\".\"yearly_price_amount_minor\" is not null)"
@@ -322,7 +334,9 @@
           "name": "subscription_owner_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
           "withCheck": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
         }

@@ -2269,6 +2269,7 @@
         "audience": "Who buys it",
         "name": "Plan name",
         "nameHint": "Short and plain. Buyers see it on the pricing page.",
+        "nameHintCandidate": "Short and plain. Candidates see it on the plans page.",
         "description": "One-line description",
         "price": "Price in AED",
         "priceVatIncluded": "VAT included.",

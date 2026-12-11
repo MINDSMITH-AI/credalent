@@ -87,6 +87,34 @@ describe('Scenario: Create a candidate plan as a draft', () => {
     expect(hook.result.current.step).toBe('edit');
   });
 
+  // SAFETY: mutation check: removed setStep from onAudienceChange -> this test failed (the workspace card stayed with Save as draft)
+  it('closes the preview when the audience changes, so a card of another plan is never saved', () => {
+    const hook = renderHook(() => usePlanFormController(), { wrapper });
+    for (const [field, value] of [
+      ['name', 'Starter'],
+      ['description', 'For agencies with one or two recruiters.'],
+      ['price', '750'],
+      ['members', '3'],
+      ['liveJobs', '5'],
+    ] as const)
+      act(() => hook.result.current.onChange(field, value));
+    act(() => hook.result.current.onPreview());
+    expect(hook.result.current.preview?.audience).toBe('workspace');
+    act(() => hook.result.current.onAudienceChange('candidate'));
+    expect(hook.result.current.step).toBe('edit');
+    expect(createPlan).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: sent fieldsOf(values) instead of the checked preview -> this test failed (the untrimmed name was sent)
+  it('saves exactly the checked plan it showed, trimmed, not a fresh read of the fields', async () => {
+    createPlan.mockResolvedValue({ ok: true, id: '0190d4a2-0000-7000-8000-00000000b001' });
+    const hook = fill();
+    act(() => hook.result.current.onChange('name', '  Plus for graduates  '));
+    act(() => hook.result.current.onPreview());
+    await act(async () => hook.result.current.onSave());
+    expect(createPlan).toHaveBeenCalledWith(expect.objectContaining({ name: 'Plus for graduates' }));
+  });
+
   it('keeps the name, description and price when the audience changes, and starts the rest fresh', () => {
     const hook = fill();
     act(() => hook.result.current.onAudienceChange('workspace'));

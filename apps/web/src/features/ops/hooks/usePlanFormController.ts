@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   checkForm,
   emptyForm,
-  fieldsOf,
   fieldOf,
   type FormErrors,
   type PlanAudience,
@@ -45,6 +44,8 @@ export function usePlanFormController(): PlanFormView {
         visibility: current.visibility,
       }));
       setErrors({});
+      // The card on screen is of the other audience's plan: close it, as changing any field does.
+      setStep((current) => (current === 'preview' ? 'edit' : current));
     },
     errors,
     step,
@@ -62,10 +63,12 @@ export function usePlanFormController(): PlanFormView {
     },
     onBack: () => setStep('edit'),
     onSave: async () => {
+      // What is saved is the plan the operator was shown, as checked, never a fresh read of the fields.
+      if (!preview) return;
       setSaving(true);
       setFailure(null);
       try {
-        const result = await createPlan(fieldsOf(values));
+        const result = await createPlan(preview);
         if (result.ok) {
           setStep('saved');
           return;

@@ -37,7 +37,7 @@ describe('Scenario: Put on sale needs a reason', () => {
     const hook = open();
     act(() => hook.result.current.onReasonChange('Finance approved AED 29'));
     await act(async () => {
-      expect(await hook.result.current.onConfirm()).toBe(true);
+      await hook.result.current.onConfirm();
     });
     expect(putOnSale).toHaveBeenCalledWith({ planId: ID, reason: 'Finance approved AED 29' });
     expect(hook.result.current.open).toBe(false);

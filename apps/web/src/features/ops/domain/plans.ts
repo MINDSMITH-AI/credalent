@@ -203,6 +203,6 @@ export type PutOnSaleView = {
   reason: string;
   onReasonChange: (reason: string) => void;
   canConfirm: boolean;
-  onConfirm: () => Promise<boolean>;
+  onConfirm: () => Promise<void>;
   failure: PlanErrorCode | null;
 };

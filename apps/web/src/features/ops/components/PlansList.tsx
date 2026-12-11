@@ -79,7 +79,8 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  *   and "Includes" lists a plan's limits only: they read the feature master and come with AIV-P5-040 (#1354).
  * - Subscribers show "Not yet available" under the shared basis marker: no subscription is stored until AIV-P5-028 (#532).
  * - The Edit column holds "Put on sale" for a draft and nothing for a plan on sale: a plan's content is not editable
- *   here (a price change with notice is AIV-P5-072, #1388), and no Gherkin scenario edits a plan.
+ *   here (editing a draft is #1407 (AIV-P5-077); a price change on a plan on sale
+ *   is AIV-P5-072, #1388), and no Gherkin scenario edits a plan.
  * - The note "Prices on this screen are examples for the prototype" is left out (nothing is seeded: every price is one
  *   an operator saved), and so is "Prices exclude VAT" (VAT is chosen per plan, so each price says its own basis).
  * - The views are the shared FilterTabs (one list, a radio group with counts), not the artboard's pressed pill buttons.

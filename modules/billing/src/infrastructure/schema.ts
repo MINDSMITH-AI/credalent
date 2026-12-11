@@ -89,7 +89,8 @@ const oneOf = (values: readonly string[]) => sql.raw(`in (${values.map((v) => `'
 
 // Plans (AIV-P5-027): platform data, no workspace_id and no personal data (tenancy.test.ts GLOBAL_TABLES). A plan's
 // content never changes after it is saved: the app may only move it from draft to on sale (column grants in grants.sql);
-// editing a draft and a price change with notice are later tickets (AIV-P5-072).
+// editing a draft is #1407 (AIV-P5-077) and a price change on a plan on
+// sale, with notice, is AIV-P5-072 (#1388).
 export const plan = billing.table(
   'plan',
   {

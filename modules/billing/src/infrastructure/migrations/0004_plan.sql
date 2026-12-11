@@ -29,5 +29,8 @@ CREATE TABLE "billing"."plan" (
 	CONSTRAINT "plan_amounts_check" CHECK ("billing"."plan"."price_amount_minor" >= 0 and coalesce("billing"."plan"."yearly_price_amount_minor", 0) >= 0 and coalesce("billing"."plan"."extra_member_amount_minor", 0) >= 0),
 	CONSTRAINT "plan_audience_fields_check" CHECK (("billing"."plan"."audience" = 'workspace' and "billing"."plan"."trial_days" is not null and "billing"."plan"."members_included" is not null and "billing"."plan"."live_jobs" is not null and "billing"."plan"."eligibility" is null and "billing"."plan"."ends_after_months" is null and "billing"."plan"."on_sale_from" is null)
         or ("billing"."plan"."audience" = 'candidate' and "billing"."plan"."vat" = 'included' and "billing"."plan"."trial_days" is null and "billing"."plan"."members_included" is null and "billing"."plan"."live_jobs" is null and "billing"."plan"."extra_member_amount_minor" is null and "billing"."plan"."eligibility" is not null)),
+	CONSTRAINT "plan_name_check" CHECK (btrim("billing"."plan"."name") <> '' and btrim("billing"."plan"."description") <> ''),
+	CONSTRAINT "plan_trial_check" CHECK ("billing"."plan"."trial_days" is null or "billing"."plan"."trial_days" in (0, 7, 14)),
+	CONSTRAINT "plan_limits_check" CHECK (coalesce("billing"."plan"."members_included", 1) >= 1 and coalesce("billing"."plan"."live_jobs", 1) >= 1 and coalesce("billing"."plan"."ends_after_months", 1) between 1 and 60),
 	CONSTRAINT "plan_yearly_check" CHECK (("billing"."plan"."period" = 'monthly_and_yearly') = ("billing"."plan"."yearly_price_amount_minor" is not null))
 );

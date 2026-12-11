@@ -6,7 +6,7 @@ REVOKE UPDATE ON billing.feature FROM aivera_app;
 GRANT UPDATE (label, "group", type, routes, updated_at) ON billing.feature TO aivera_app;
 
 -- Plans (AIV-P5-027): an operator saves a draft and puts it on sale, nothing else. A saved plan's content never changes
--- and a plan is never deleted (editing a draft and a price change with notice are later tickets).
+-- and a plan is never deleted (editing a draft is #1407 (AIV-P5-077); a price change on a plan on sale is AIV-P5-072, #1388).
 REVOKE DELETE, TRUNCATE ON billing.plan FROM aivera_app;
 REVOKE UPDATE ON billing.plan FROM aivera_app;
 GRANT UPDATE (status, updated_at) ON billing.plan TO aivera_app;

@@ -44,7 +44,12 @@ const seeIt = (chunks: ReactNode) => (
  * - "Extra member" is an amount in AED a month, not the artboard's free text "AED 120 a month", so it is stored as money.
  * - Each audience has its own fields (the artboard draws a form per audience on one frame); changing "Who buys it"
  *   starts the other audience's fields fresh and keeps the name, description, price and visibility.
- * - "On sale from" is a native date field, not the artboard's text "1 Dec 2026".
+ * - "On sale from" is a native date field, not the artboard's text "1 Dec 2026", and it is on candidate plans only: the
+ *   artboard draws it for both audiences beside Visibility, but the ticket names it for candidate plans and a workspace
+ *   plan has nothing to start until subscriptions exist (AIV-P5-028, #532), so the domain refuses it there.
+ * - "Who buys it" is the shared SegmentedControl, not the artboard's pressed buttons, and the fields sit in a two-column
+ *   grid, not the artboard's rows (name and description; price, period, VAT and trial; members, live jobs and extra
+ *   member; visibility and on sale from).
  * - The preview opens under the form and closes when a field changes, so a stale card is never the one saved; it shows
  *   the card of the audience chosen, where the artboard draws both. After saving, the message replaces the form (the
  *   artboard keeps it), so a second save cannot store the plan twice. The form shows the first problem only.
@@ -126,7 +131,10 @@ export function PlanForm(view: PlanFormView) {
               ]}
             />
             <div className="grid gap-4 sm:grid-cols-2">
-              <FieldRow {...field('name', t('form.nameHint'))} label={t('form.name')}>
+              <FieldRow
+                {...field('name', t(workspace ? 'form.nameHint' : 'form.nameHintCandidate'))}
+                label={t('form.name')}
+              >
                 {(d) => <Input id={id('name')} required maxLength={60} {...bind('name')} {...aria('name', d)} />}
               </FieldRow>
               <FieldRow {...field('description')} label={t('form.description')}>
