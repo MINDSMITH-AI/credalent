@@ -223,6 +223,9 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-039: an operator added or edited a feature of the feature master, by its key.
   'feature.added',
   'feature.edited',
+  // AIV-P5-027: an operator saved a plan as a draft, or put a draft on sale, by the plan's id.
+  'plan.created',
+  'plan.put_on_sale',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -259,6 +262,14 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'featureGroup',
   'featureType',
   'featureRoutes',
+  // AIV-P5-027: a plan (its name, audience, exact price in minor units with the currency, period, visibility, status).
+  'planName',
+  'planAudience',
+  'planPriceMinor',
+  'planCurrency',
+  'planPeriod',
+  'planVisibility',
+  'planStatus',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

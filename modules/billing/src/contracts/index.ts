@@ -1,13 +1,31 @@
 // The only public surface of @credalent/billing (ADR-002): whether a candidate is on Free or Plus. Recruiter-side
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
+import type { CreatePlanInput, PutOnSaleInput } from '../application/plans.ts';
 import type { Feature } from '../domain/feature.ts';
+import type { Plan } from '../domain/plan.ts';
 import type { Entitlements } from '../domain/subscription.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
+export type { CreatePlanInput, PutOnSaleInput } from '../application/plans.ts';
+export {
+  CANDIDATE_PERIODS,
+  checkPlan,
+  CURRENCY,
+  displayStatus,
+  PLAN_AUDIENCES,
+  PLAN_ELIGIBILITY,
+  PLAN_VAT,
+  PLAN_VISIBILITY,
+  PlanError,
+  TRIAL_DAYS,
+  WORKSPACE_PERIODS,
+} from '../domain/plan.ts';
+export { MIN_REASON_LENGTH as MIN_PLAN_REASON_LENGTH } from '../domain/plan.ts';
+export type { Money, Plan, PlanAudience, PlanErrorCode, PlanField, PlanFields, PlanPeriod } from '../domain/plan.ts';
 
 export interface BillingContract {
   /**
@@ -35,4 +53,23 @@ export interface FeatureMasterContract {
    * `FeatureError` (`not_found`, `unchanged`, `reason_required` and the field errors above).
    */
   editFeature(input: EditFeatureInput): Promise<void>;
+}
+
+/**
+ * Plans (AIV-P5-027): what workspaces and candidates can buy, for the operator console. Platform data, not
+ * workspace-owned; callers check the platformOperator policy first. Assessment and ranking never read it.
+ */
+export interface PlanContract {
+  /** Every plan, workspace plans first, each audience in the order they were saved. */
+  list(): Promise<Plan[]>;
+  /**
+   * Saves a draft that nobody can buy until it is put on sale, audited last (`plan.created`) in the same transaction.
+   * Returns the plan's id. Throws `PlanError` (a `*_invalid` or `*_required` field code).
+   */
+  createPlan(input: CreatePlanInput): Promise<string>;
+  /**
+   * Puts a draft on sale with the operator's reason (`plan.put_on_sale`, before and after). Throws `PlanError`
+   * (`reason_required`, `not_found`, `not_a_draft`).
+   */
+  putOnSale(input: PutOnSaleInput): Promise<void>;
 }

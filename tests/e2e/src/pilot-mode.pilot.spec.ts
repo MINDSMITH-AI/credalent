@@ -146,6 +146,17 @@ test('Scenario: The pilot shows no feature master: an operator gets 404 and no f
   await expect(page.getByRole('button', { name: 'Add a feature' })).toHaveCount(0);
 });
 
+// AIV-P5-027: the pilot shows no plan or price, so the operator's plans are not found either (the /ops/billing layout).
+// SAFETY: mutation check: removed the pilotMode check from server/operator.ts billingConsole -> this test failed (200, the plans rendered)
+test('Scenario: The pilot shows no plans: an operator gets 404 on the list and on Create a plan', async ({ page }) => {
+  await signInOperator(page, PIA);
+  for (const path of ['/ops/billing/plans', '/ops/billing/plans/new']) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+  }
+  await expect(page.getByRole('link', { name: 'Create plan' })).toHaveCount(0);
+});
+
 test('Scenario: The rubric page of a job with a public listing has no "View public listing"', async ({ page }) => {
   // seed.ts's candidate-site employer: its five jobs are listed on the (closed) candidate site.
   await signIn(page, { email: 'employer@example.com' });

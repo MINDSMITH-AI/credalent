@@ -29,6 +29,13 @@
       "when": 1796981213947,
       "tag": "0003_feature_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796986356194,
+      "tag": "0004_plan",
+      "breakpoints": true
     }
   ]
 }

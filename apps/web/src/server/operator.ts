@@ -3,7 +3,7 @@ import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import type { Feature, FeatureFields, FeatureMasterContract } from '@credalent/billing';
+import type { Feature, FeatureFields, FeatureMasterContract, Plan, PlanContract, PlanFields } from '@credalent/billing';
 import type { Tx } from '@credalent/db';
 import type {
   CatalogueEditor,
@@ -46,6 +46,7 @@ import { env } from './env';
 import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
 import { getFeatureMaster } from './featureMaster';
+import { getPlans } from './plans';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
 import { getWorkspaces } from './workspace';
@@ -572,6 +573,27 @@ export async function addFeatureToMaster(feature: Feature, reason: string): Prom
 export async function editFeatureInMaster(key: string, fields: FeatureFields, reason: string): Promise<void> {
   const { userId, master } = await featureMasterFor();
   await master.editFeature({ operatorId: userId, reason, key, fields });
+}
+
+async function plansFor(): Promise<{ userId: string; plans: PlanContract }> {
+  const { userId } = await billingConsole();
+  return { userId, plans: getPlans() };
+}
+
+export async function listPlans(): Promise<Plan[]> {
+  return (await plansFor()).plans.list();
+}
+
+/** Saves a draft plan as the signed-in operator, audited in the platform log. Throws `PlanError` for a refusal. */
+export async function createDraftPlan(fields: PlanFields): Promise<string> {
+  const { userId, plans } = await plansFor();
+  return plans.createPlan({ operatorId: userId, fields });
+}
+
+/** Puts a draft plan on sale as the signed-in operator, with the reason, audited with before and after. */
+export async function putPlanOnSale(planId: string, reason: string): Promise<void> {
+  const { userId, plans } = await plansFor();
+  await plans.putOnSale({ operatorId: userId, planId, reason });
 }
 
 /** A platform audit entry with its operator's display name, or null when they have none (AIV-P2-054). */

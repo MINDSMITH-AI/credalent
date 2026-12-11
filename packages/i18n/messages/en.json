@@ -1977,6 +1977,10 @@
         "feature": {
           "added": "Feature added to the master",
           "edited": "Feature edited in the master"
+        },
+        "plan": {
+          "created": "Plan saved as a draft",
+          "put_on_sale": "Plan put on sale"
         }
       }
     },
@@ -2160,6 +2164,159 @@
         "billing": "Billing and plans"
       },
       "moreRoutes": "+{count}"
+    },
+    "plans": {
+      "title": "Plans and pricing",
+      "description": "What workspaces and candidates can buy. A price change applies to new subscriptions only, and existing customers get 30 days’ notice.",
+      "create": "Create plan",
+      "loading": "Loading plans…",
+      "error": "We could not load the plans. Try again.",
+      "retry": "Try again",
+      "empty": "No plans saved yet.",
+      "notAvailable": "Not yet available",
+      "breadcrumb": {
+        "label": "Breadcrumb",
+        "billing": "Billing"
+      },
+      "tabs": {
+        "label": "Plans",
+        "workspace": "Workspace plans",
+        "candidate": "Candidate plans",
+        "workspaces": "Workspaces",
+        "candidates": "Candidates"
+      },
+      "sections": {
+        "workspace": {
+          "title": "Workspace plans",
+          "note": "Invoiced monthly or yearly."
+        },
+        "candidate": {
+          "title": "Candidate plans",
+          "note": "Charged by card. Prices include VAT. Applying is always free."
+        }
+      },
+      "columns": {
+        "plan": "Plan",
+        "price": "Price",
+        "includes": "Includes",
+        "subscribers": "Subscribers",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "status": {
+        "on_sale": "On sale",
+        "draft": "Draft",
+        "private": "Private"
+      },
+      "price": {
+        "monthly": "{amount} a month",
+        "yearly": "{amount} a year",
+        "both": "{monthly} a month, or {yearly} a year",
+        "three_months_once": "{amount} for 3 months"
+      },
+      "vat": {
+        "included": "VAT included",
+        "excluded": "Before VAT"
+      },
+      "periods": {
+        "monthly": "Monthly",
+        "yearly": "Yearly",
+        "monthly_and_yearly": "Monthly and yearly",
+        "three_months_once": "One payment for 3 months"
+      },
+      "includes": {
+        "members": "{count, plural, one {# member} other {# members}}",
+        "liveJobs": "{count, plural, one {# live job} other {# live jobs}}",
+        "trial": "{days}-day free trial",
+        "endsAfter": "Ends after {months} months, then the normal Plus price"
+      },
+      "eligibility": {
+        "verified_university_email": "Needs a verified university email",
+        "anyone": "Anyone can buy it",
+        "invitation_only": "By invitation only"
+      },
+      "visibility": {
+        "public": "Shown on the pricing page",
+        "private": "Private: only staff can assign it"
+      },
+      "onSale": {
+        "open": "Put on sale",
+        "openLabel": "Put on sale: {name}",
+        "title": "Put {name} on sale?",
+        "body": "Once it is on sale, buyers can choose this plan and its price. Do this when finance has approved the price.",
+        "pending": "Putting on sale…",
+        "done": "{name} is on sale.",
+        "hint": "At least 10 characters. Recorded in the audit log."
+      },
+      "new": {
+        "title": "Create a plan",
+        "description": "A new plan for workspaces or candidates. It starts as a draft and nobody can buy it until you put it on sale.",
+        "details": "Plan details",
+        "preview": "Preview pricing card",
+        "cancel": "Cancel",
+        "previewTitle": "Preview: how it appears to buyers",
+        "draftNote": "Saved plans start as drafts. Nobody can buy a draft until you put it on sale.",
+        "save": "Save as draft",
+        "saving": "Saving…",
+        "back": "Back to edit",
+        "saved": "Saved as a draft. <link>See it in Plans and pricing</link>. Put it on sale when finance has approved the price.",
+        "ranking": {
+          "title": "Ranking and decisions",
+          "body": "No plan can change how candidates are scored or ranked, and recruiters never see who pays for Plus.",
+          "fixed": "Fixed for every plan"
+        }
+      },
+      "form": {
+        "audience": "Who buys it",
+        "name": "Plan name",
+        "nameHint": "Short and plain. Buyers see it on the pricing page.",
+        "description": "One-line description",
+        "price": "Price in AED",
+        "priceVatIncluded": "VAT included.",
+        "yearlyPrice": "Yearly price in AED",
+        "period": "Billing period",
+        "vat": "VAT",
+        "vatHint": "Workspaces usually see prices before VAT.",
+        "vatOptions": {
+          "excluded": "Price excludes VAT",
+          "included": "Price includes VAT"
+        },
+        "trial": "Free trial",
+        "trialNone": "None",
+        "trialDays": "{days} days",
+        "members": "Members included",
+        "liveJobs": "Live jobs",
+        "extraMember": "Extra member",
+        "extraMemberHint": "AED a month. Leave empty to stop at the limit.",
+        "eligibility": "Who can buy it",
+        "endsAfter": "Ends after",
+        "endsAfterOptions": {
+          "12": "12 months, then normal Plus price",
+          "none": "No end date"
+        },
+        "onSaleFrom": "On sale from",
+        "visibility": "Visibility",
+        "errors": {
+          "name_required": "Add a plan name.",
+          "description_required": "Add a one-line description.",
+          "audience_invalid": "Choose who buys it.",
+          "price_invalid": "Enter an amount in AED, such as 750 or 29.50.",
+          "yearlyPrice_invalid": "Enter the yearly price in AED, such as 7,500.",
+          "period_invalid": "Choose a billing period.",
+          "vat_invalid": "Choose whether the price includes VAT. Candidate prices always include it.",
+          "trial_invalid": "Choose a free trial length.",
+          "members_invalid": "Enter a whole number of members, at least 1.",
+          "liveJobs_invalid": "Enter a whole number of live jobs, at least 1.",
+          "extraMember_invalid": "Enter an amount in AED, such as 120, or leave it empty.",
+          "eligibility_invalid": "Choose who can buy it.",
+          "endsAfter_invalid": "Choose when it ends.",
+          "onSaleFrom_invalid": "Enter a valid date.",
+          "visibility_invalid": "Choose who sees it.",
+          "reason_required": "Add a reason (at least 10 characters).",
+          "not_found": "This plan no longer exists.",
+          "not_a_draft": "This plan is already on sale."
+        }
+      }
     }
   },
   "branding": {

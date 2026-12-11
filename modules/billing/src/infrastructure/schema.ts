@@ -1,7 +1,17 @@
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, date, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } from '../domain/feature.ts';
+import {
+  CURRENCY,
+  PLAN_AUDIENCES,
+  PLAN_ELIGIBILITY,
+  PLAN_PERIODS,
+  PLAN_STATUSES,
+  PLAN_VAT,
+  PLAN_VISIBILITY,
+  type Plan,
+} from '../domain/plan.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
 
 export const billing = pgSchema('billing');
@@ -71,5 +81,57 @@ export const feature = billing.table(
         sql`, `,
       )})`,
     ),
+  ],
+);
+
+const oneOf = (values: readonly string[]) => sql.raw(`in (${values.map((v) => `'${v}'`).join(', ')})`);
+
+// Plans (AIV-P5-027): platform data, no workspace_id and no personal data (tenancy.test.ts GLOBAL_TABLES). A plan's
+// content never changes after it is saved: the app may only move it from draft to on sale (column grants in grants.sql);
+// editing a draft and a price change with notice are later tickets (AIV-P5-072).
+export const plan = billing.table(
+  'plan',
+  {
+    id: uuid('id').primaryKey(),
+    audience: text('audience').$type<Plan['audience']>().notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    // Integer minor units and the one currency (AGENTS.md 3.8).
+    priceAmountMinor: integer('price_amount_minor').notNull(),
+    yearlyPriceAmountMinor: integer('yearly_price_amount_minor'),
+    currency: text('currency').notNull(),
+    period: text('period').$type<Plan['period']>().notNull(),
+    vat: text('vat').$type<Plan['vat']>().notNull(),
+    trialDays: integer('trial_days'),
+    membersIncluded: integer('members_included'),
+    liveJobs: integer('live_jobs'),
+    extraMemberAmountMinor: integer('extra_member_amount_minor'),
+    eligibility: text('eligibility').$type<NonNullable<Plan['eligibility']>>(),
+    endsAfterMonths: integer('ends_after_months'),
+    onSaleFrom: date('on_sale_from', { mode: 'string' }),
+    visibility: text('visibility').$type<Plan['visibility']>().notNull(),
+    status: text('status').$type<Plan['status']>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check('plan_audience_check', sql`${t.audience} ${oneOf(PLAN_AUDIENCES)}`),
+    check('plan_currency_check', sql`${t.currency} = ${sql.raw(`'${CURRENCY}'`)}`),
+    check('plan_period_check', sql`${t.period} ${oneOf(PLAN_PERIODS)}`),
+    check('plan_vat_check', sql`${t.vat} ${oneOf(PLAN_VAT)}`),
+    check('plan_visibility_check', sql`${t.visibility} ${oneOf(PLAN_VISIBILITY)}`),
+    check('plan_status_check', sql`${t.status} ${oneOf(PLAN_STATUSES)}`),
+    check('plan_eligibility_check', sql`${t.eligibility} is null or ${t.eligibility} ${oneOf(PLAN_ELIGIBILITY)}`),
+    check(
+      'plan_amounts_check',
+      sql`${t.priceAmountMinor} >= 0 and coalesce(${t.yearlyPriceAmountMinor}, 0) >= 0 and coalesce(${t.extraMemberAmountMinor}, 0) >= 0`,
+    ),
+    // A workspace plan has its limits and no candidate fields; a candidate plan the reverse, and VAT is always included.
+    check(
+      'plan_audience_fields_check',
+      sql`(${t.audience} = 'workspace' and ${t.trialDays} is not null and ${t.membersIncluded} is not null and ${t.liveJobs} is not null and ${t.eligibility} is null and ${t.endsAfterMonths} is null and ${t.onSaleFrom} is null)
+        or (${t.audience} = 'candidate' and ${t.vat} = 'included' and ${t.trialDays} is null and ${t.membersIncluded} is null and ${t.liveJobs} is null and ${t.extraMemberAmountMinor} is null and ${t.eligibility} is not null)`,
+    ),
+    check('plan_yearly_check', sql`(${t.period} = 'monthly_and_yearly') = (${t.yearlyPriceAmountMinor} is not null)`),
   ],
 );

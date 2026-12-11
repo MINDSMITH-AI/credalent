@@ -1,9 +1,9 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Input, Label, Select, Textarea } from '@credalent/ui';
+import { Input, Select, Textarea } from '@credalent/ui';
 import { FileText, Plus } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import {
   FEATURE_GROUPS,
   FEATURE_TYPES,
@@ -11,42 +11,10 @@ import {
   type FeatureFormView,
   type FormField,
 } from '../domain/featureMaster.ts';
+import { FieldRow } from './FieldRow.tsx';
 import { ReasonedChange } from './ReasonedChange.tsx';
 
 const DASH = '–';
-
-/** One labelled field with its hint and its refusal, wired for assistive technology. */
-function FieldRow({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string | undefined;
-  error?: string | undefined;
-  children: (describedBy: string) => ReactNode;
-}) {
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children(describedBy)}
-      {hint && (
-        <p id={`${id}-hint`} className="text-meta text-text-2">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-meta font-semibold text-err-text">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /**
  * "Add a feature" and "Edit" on the shared preview-confirm card (AIV-P5-039): the fields, a preview of the row, and a
