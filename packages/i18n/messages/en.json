@@ -1973,6 +1973,10 @@
         },
         "listing": {
           "moderated": "Job listing moderated"
+        },
+        "feature": {
+          "added": "Feature added to the master",
+          "edited": "Feature edited in the master"
         }
       }
     },
@@ -2041,6 +2045,121 @@
       "loading": "Loading the queue…",
       "error": "We could not load the queue. Try again.",
       "retry": "Try again"
+    },
+    "features": {
+      "title": "Feature master",
+      "description": "The one list of what Credalent can do. Plans are built from it, subscriptions inherit it, and the app checks it before showing a page.",
+      "caption": "Features by plan",
+      "loading": "Loading the feature master…",
+      "error": "We could not load the feature master. Try again.",
+      "retry": "Try again",
+      "empty": "No features are stored yet.",
+      "flow": {
+        "title": "How a feature reaches the app",
+        "master": {
+          "name": "Feature master",
+          "detail": "{count, plural, one {# feature} other {# features}}, each with a key, a type and the routes it guards"
+        },
+        "plans": {
+          "name": "Plans",
+          "detail": "Each plan picks features and sets limits"
+        },
+        "subscriptions": {
+          "name": "Subscriptions",
+          "detail": "A workspace gets its plan, plus add-ons and agreed overrides"
+        },
+        "entitlements": {
+          "name": "Entitlements",
+          "detail": "Worked out per workspace, cached, checked on every request"
+        },
+        "app": {
+          "name": "Main app",
+          "detail": "Routes, buttons, emails and the API show, lock or limit"
+        }
+      },
+      "tiles": {
+        "features": "features",
+        "groups": "{count, plural, one {In # group} other {In # groups}}",
+        "plans": "plans use them",
+        "plansDetail": "Plans are not stored yet",
+        "addOns": "add-ons",
+        "routes": "routes guarded",
+        "routesDetail": "Pages, buttons, emails and API"
+      },
+      "columns": {
+        "feature": "Feature and key",
+        "type": "Type",
+        "trial": "Trial",
+        "team": "Team",
+        "business": "Business",
+        "enterprise": "Enterprise",
+        "routes": "Routes it guards",
+        "workspaces": "Workspaces",
+        "actions": "Actions"
+      },
+      "notAvailable": "Not yet available",
+      "groups": {
+        "core": "Core",
+        "evidence": "Evidence",
+        "interviews": "Interviews",
+        "branding": "Branding",
+        "security": "Security",
+        "platform": "Platform"
+      },
+      "types": {
+        "limit": "Limit",
+        "monthly_quota": "Monthly quota",
+        "on_off": "On or off",
+        "on_off_addon": "On, off or add-on",
+        "addon": "Add-on"
+      },
+      "footer": "Keys never change once a plan uses them. Renaming a feature changes the label only. Removing one from a plan shows its impact first.",
+      "add": {
+        "open": "Add a feature",
+        "title": "Add this feature?",
+        "body": "The feature is added to the master once you confirm. Nothing is saved before that.",
+        "pending": "Adding…",
+        "done": "Added “{label}”."
+      },
+      "edit": {
+        "open": "Edit",
+        "openLabel": "Edit {label}",
+        "title": "Edit {label}?",
+        "body": "The key stays the same: renaming a feature changes the label only.",
+        "pending": "Saving…",
+        "done": "Saved “{label}”."
+      },
+      "form": {
+        "label": "Label",
+        "key": "Key",
+        "keyHint": "Lower case words joined by a dot, for example interviews.transcripts. It cannot be changed later.",
+        "keyFixed": "The key cannot be changed.",
+        "group": "Group",
+        "type": "Type",
+        "choose": "Choose…",
+        "routes": "Routes it guards",
+        "routesHint": "One page, button, email or API call per line, for example /interviews/:id.",
+        "preview": "Preview",
+        "reasonHint": "At least 10 characters. Recorded in the platform audit log.",
+        "errors": {
+          "key_invalid": "Use lower case words joined by a dot.",
+          "key_taken": "This key is already in the master.",
+          "label_required": "Enter a label.",
+          "type_invalid": "Choose a type.",
+          "group_invalid": "Choose a group.",
+          "routes_required": "Enter at least one route.",
+          "reason_required": "Write a reason of at least 10 characters.",
+          "not_found": "This feature is no longer in the master.",
+          "unchanged": "Nothing was changed."
+        },
+        "empty": "Not entered yet"
+      },
+      "basis": "Observed",
+      "breadcrumb": {
+        "label": "Breadcrumb",
+        "billing": "Billing and plans"
+      },
+      "moreRoutes": "+{count}"
     }
   },
   "branding": {

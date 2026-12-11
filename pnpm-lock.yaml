@@ -398,6 +398,9 @@ importers:
 
   modules/billing:
     dependencies:
+      '@credalent/audit':
+        specifier: workspace:*
+        version: link:../audit
       '@credalent/db':
         specifier: workspace:*
         version: link:../../packages/db

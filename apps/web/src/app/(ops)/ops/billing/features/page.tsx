@@ -1,0 +1,24 @@
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import type { Metadata } from 'next';
+import { FeatureMaster } from '@/features/ops/components/FeatureMaster.tsx';
+import { listFeatureMaster, platformOperator } from '@/server/operator';
+import { FeatureFormClient } from './FeatureFormClient.tsx';
+
+export async function generateMetadata(): Promise<Metadata> {
+  await platformOperator();
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return { title: t('ops.features.title') };
+}
+
+// The feature master (AIV-P5-039): operators only, and not found while the pilot runs (listFeatureMaster, server/operator.ts). Loading and error: loading.tsx
+// and error.tsx beside this page.
+export default async function FeatureMasterPage() {
+  await platformOperator();
+  const features = await listFeatureMaster();
+  return (
+    <FeatureMaster
+      add={<FeatureFormClient />}
+      rows={features.map((feature) => ({ ...feature, edit: <FeatureFormClient feature={feature} /> }))}
+    />
+  );
+}

@@ -15,6 +15,20 @@
       "when": 1796976173831,
       "tag": "0001_force_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796981206365,
+      "tag": "0002_feature",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796981213947,
+      "tag": "0003_feature_seed",
+      "breakpoints": true
     }
   ]
 }

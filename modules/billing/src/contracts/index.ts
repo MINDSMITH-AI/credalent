@@ -1,8 +1,13 @@
 // The only public surface of @credalent/billing (ADR-002): whether a candidate is on Free or Plus. Recruiter-side
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
+import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
+import type { Feature } from '../domain/feature.ts';
 import type { Entitlements } from '../domain/subscription.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
+export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
+export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
+export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 
 export interface BillingContract {
   /**
@@ -10,4 +15,24 @@ export interface BillingContract {
    * session, never client input; null (a 403 for the caller) when the two differ, reading nothing.
    */
   getEntitlements(sessionAccountId: string, candidateAccountId: string): Promise<Entitlements | null>;
+}
+
+/**
+ * The feature master (AIV-P5-039): the one list of what Credalent can do, for the operator console. Platform data, not
+ * workspace-owned; callers check the platformOperator policy first. Plans and workspaces do not read it yet.
+ */
+export interface FeatureMasterContract {
+  /** Every feature, grouped in the order of `FEATURE_GROUPS`, then in the order they were added. */
+  list(): Promise<Feature[]>;
+  /**
+   * Adds a feature with the operator's reason, audited last in the platform log (`feature.added`) in the same
+   * transaction. Throws `FeatureError` (`key_invalid`, `key_taken`, `label_required`, `group_invalid`, `type_invalid`,
+   * `routes_required`, `reason_required`).
+   */
+  addFeature(input: AddFeatureInput): Promise<void>;
+  /**
+   * Changes a feature's label, group, type or routes, never its key (`feature.edited`, before and after). Throws
+   * `FeatureError` (`not_found`, `unchanged`, `reason_required` and the field errors above).
+   */
+  editFeature(input: EditFeatureInput): Promise<void>;
 }

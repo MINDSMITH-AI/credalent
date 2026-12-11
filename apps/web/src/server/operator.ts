@@ -3,6 +3,7 @@ import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import type { Feature, FeatureFields, FeatureMasterContract } from '@credalent/billing';
 import type { Tx } from '@credalent/db';
 import type {
   CatalogueEditor,
@@ -34,7 +35,7 @@ import {
   type WorkspaceSummary,
 } from '@credalent/workspaces';
 import { createAiBudgetConsole, createWorkspaceDirectory } from '@credalent/workspaces/composition';
-import { forbidden, redirect } from 'next/navigation';
+import { forbidden, notFound, redirect } from 'next/navigation';
 import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
@@ -44,6 +45,8 @@ import { getDb } from './db';
 import { env } from './env';
 import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
+import { getFeatureMaster } from './featureMaster';
+import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
 import { getWorkspaces } from './workspace';
 
@@ -538,6 +541,37 @@ export async function approvalRequired(): Promise<boolean> {
 export async function setApprovalRequired(required: boolean, reason: string): Promise<void> {
   const { userId } = await platformOperator();
   await getPlatformSettings().setApprovalRequired({ operatorId: userId, required, reason });
+}
+
+/**
+ * The billing screens of the console (AIV-P5-039): not found while the pilot runs, which shows no plan, price or limit
+ * anywhere. The /ops/billing layout calls it before any page streams, so the status is a real 404. Checks the policy too.
+ */
+export async function billingConsole(): Promise<{ userId: string }> {
+  const operator = await platformOperator();
+  if (pilotMode()) notFound();
+  return operator;
+}
+
+async function featureMasterFor(): Promise<{ userId: string; master: FeatureMasterContract }> {
+  const { userId } = await billingConsole();
+  return { userId, master: getFeatureMaster() };
+}
+
+export async function listFeatureMaster(): Promise<Feature[]> {
+  return (await featureMasterFor()).master.list();
+}
+
+/** Adds a feature as the signed-in operator, audited in the platform log. Throws `FeatureError` for a refusal. */
+export async function addFeatureToMaster(feature: Feature, reason: string): Promise<void> {
+  const { userId, master } = await featureMasterFor();
+  await master.addFeature({ operatorId: userId, reason, feature });
+}
+
+/** Edits a feature (never its key) as the signed-in operator, audited with before and after. */
+export async function editFeatureInMaster(key: string, fields: FeatureFields, reason: string): Promise<void> {
+  const { userId, master } = await featureMasterFor();
+  await master.editFeature({ operatorId: userId, reason, key, fields });
 }
 
 /** A platform audit entry with its operator's display name, or null when they have none (AIV-P2-054). */

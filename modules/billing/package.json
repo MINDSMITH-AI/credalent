@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@credalent/audit": "workspace:*",
     "@credalent/db": "workspace:*",
     "drizzle-orm": "0.45.4"
   },

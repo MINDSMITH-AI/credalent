@@ -23,11 +23,14 @@ export type ReasonedChangeProps = {
   /** Omit for a change that needs no reason: the card then has no reason field. */
   reason?: { value: string; onChange: (value: string) => void; hint: string };
   canConfirm: boolean;
-  onConfirm: () => Promise<void>;
+  /** Resolves to `false` for a refusal the form already explained (the card then stays open); a rejection also counts as one. */
+  onConfirm: () => Promise<void | boolean>;
   /** The success message once confirmed; null before. */
   done: ReactNode;
   /** An icon for the trigger: it then shows the icon alone, `open` as its tooltip and `openLabel` as its name. `primary` is then ignored: only for secondary actions in a crowded row. */
   icon?: ReactNode;
+  /** An icon before the trigger's word (a plus on "Add a feature"); ignored with `icon`. */
+  leadingIcon?: ReactNode;
   /** The trigger is the view's one primary action (AIV-P2-049 "Review and publish"); secondary otherwise. */
   primary?: boolean;
   /** More preview after the body, e.g. a diff (AIV-P2-049). */
@@ -48,6 +51,7 @@ export function ReasonedChange({
   done,
   primary = false,
   icon,
+  leadingIcon,
   children,
 }: ReasonedChangeProps) {
   const reasonId = useId();
@@ -62,6 +66,7 @@ export function ReasonedChange({
           ) : (
             // openLabel starts with the visible word (WCAG 2.5.3) and tells rows of "Approve" apart.
             <Button className="self-start" variant={primary ? 'primary' : 'secondary'} aria-label={labels.openLabel}>
+              {leadingIcon}
               {labels.open}
             </Button>
           )

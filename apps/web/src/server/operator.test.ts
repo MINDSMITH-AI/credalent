@@ -1,13 +1,17 @@
+import type { Feature, FeatureFields } from '@credalent/billing';
 import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  addFeatureToMaster,
   applyStatusChange,
   dashboardReads,
+  editFeatureInMaster,
   getCatalogueVersion,
   getWorkspaceFacts,
   catalogueEvalRuns,
   listCatalogueVersions,
   isPlatformOperator,
+  listFeatureMaster,
   listOperatorActions,
   listPlatformAudit,
   listWorkspaceFacts,
@@ -113,6 +117,15 @@ vi.mock('./auth', () => ({
   sessionProof: () => operatorSession(),
 }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
+// AIV-P5-039: the feature master, behind its contract, and the pilot flag.
+const master = vi.hoisted(() => ({
+  list: vi.fn(async () => []),
+  addFeature: vi.fn(async (_input: unknown) => {}),
+  editFeature: vi.fn(async (_input: unknown) => {}),
+}));
+const pilot = vi.hoisted(() => ({ on: false }));
+vi.mock('./featureMaster', () => ({ getFeatureMaster: () => master }));
+vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
 const listPlatformEntries = vi.fn();
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({ listOperatorEntries, listPlatformEntries }) }));
@@ -123,6 +136,9 @@ vi.mock('./jobs', () => ({
   getJobs: () => ({ pausePublicListings }),
 }));
 vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_HTTP_ERROR_FALLBACK;404');
+  },
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
   },
@@ -134,6 +150,7 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   config.list = 'pia.platform@example.com,Theo.Platform@example.com';
+  pilot.on = false;
   operatorSession.mockResolvedValue(MFA);
 });
 
@@ -607,5 +624,48 @@ describe('the catalogue version history (AIV-P2-050)', () => {
     expect(catalogue.listEvalRuns).not.toHaveBeenCalled();
     expect(catalogue.listVersions).not.toHaveBeenCalled();
     expect(catalogue.getVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe('the feature master (AIV-P5-039)', () => {
+  const feature: Feature = { key: 'a.b', label: 'A', group: 'core', type: 'limit', routes: ['/x'] };
+  const fields: FeatureFields = { label: 'A', group: 'core', type: 'limit', routes: ['/x'] };
+
+  it('lets an operator read and change it, with their own id as the actor', async () => {
+    session.mockResolvedValue(PIA);
+    await listFeatureMaster();
+    await addFeatureToMaster(feature, 'New paid feature');
+    await editFeatureInMaster('a.b', fields, 'One name per thing');
+    expect(master.list).toHaveBeenCalledOnce();
+    expect(master.addFeature).toHaveBeenCalledWith({ operatorId: PIA, reason: 'New paid feature', feature });
+    expect(master.editFeature).toHaveBeenCalledWith({
+      operatorId: PIA,
+      reason: 'One name per thing',
+      key: 'a.b',
+      fields,
+    });
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator()` from billingConsole -> this test failed (resolved)
+  it('Scenario: Only operators reach the feature master: a workspace admin gets 403 before anything is read or written', async () => {
+    session.mockResolvedValue(ALEX);
+    await expect(listFeatureMaster()).rejects.toThrow('403');
+    await expect(addFeatureToMaster(feature, 'New paid feature')).rejects.toThrow('403');
+    await expect(editFeatureInMaster('a.b', fields, 'One name per thing')).rejects.toThrow('403');
+    expect(master.list).not.toHaveBeenCalled();
+    expect(master.addFeature).not.toHaveBeenCalled();
+    expect(master.editFeature).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the pilotMode check from billingConsole -> this test failed (resolved)
+  it('Scenario: The pilot shows no feature master: not found, and nothing is read or written', async () => {
+    session.mockResolvedValue(PIA);
+    pilot.on = true;
+    await expect(listFeatureMaster()).rejects.toThrow('404');
+    await expect(addFeatureToMaster(feature, 'New paid feature')).rejects.toThrow('404');
+    await expect(editFeatureInMaster('a.b', fields, 'One name per thing')).rejects.toThrow('404');
+    expect(master.list).not.toHaveBeenCalled();
+    expect(master.addFeature).not.toHaveBeenCalled();
+    expect(master.editFeature).not.toHaveBeenCalled();
   });
 });
