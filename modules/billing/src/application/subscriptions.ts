@@ -117,7 +117,8 @@ export function subscriptionUseCases({ inTransaction, inAccount, workspaceExists
     /**
      * Plus for a candidate account, free, through the last day `endsOn` (`subscription.complimentary_granted`, the reason as
      * note). The caller has checked that the account exists. Throws `SubscriptionError` (`account_invalid`,
-     * `account_not_found`, `ends_on_required`, `ends_on_invalid`, `reason_required`, `already_plus`).
+     * `account_not_found`, `ends_on_required`, `ends_on_invalid`, `reason_required`, `reason_has_contact`,
+     * `already_plus`).
      */
     async grantComplimentaryPlus({ operatorId, fields }: GrantComplimentaryPlusInput): Promise<void> {
       const checked = checkComplimentary(fields, day(now()));

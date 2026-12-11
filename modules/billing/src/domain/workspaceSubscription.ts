@@ -153,10 +153,22 @@ export function checkWorkspaceSubscription(
 /** A complimentary Plus for a candidate account (AIV-P5-028): always ends, always has a reason. */
 export type ComplimentaryFields = { accountId: string; endsOn: string; reason: string };
 
-// An audit note outlives a deletion request, so a reason names no one: an email address or a phone number is refused.
-// shortcut: catches those two patterns only, not a name; the hint beside the field asks for the rest.
-const CONTACT = /@|\d[\d\s().-]{5,}\d/;
-const ISO_DAY = /\b\d{4}-\d{2}-\d{2}\b/g;
+// An audit note outlives a deletion request, so a reason names no contact detail: an "@" (after NFKC, so the full-width
+// "＠" counts) or 9 or more digits (any script: `\p{Nd}`) once dates and year ranges are taken out is refused. A date or a
+// year range is digits too, and so is an order number, which stay allowed: 8 digits or fewer, and no "@".
+// shortcut: catches digits and "@" only. A spelled-out email or number, or a name, gets through; the hint beside the field
+// asks for the rest. A contact check on every platform note belongs in audit's `assertValidPlatformEntry` (a follow-up).
+const DATES = [
+  /\b\d{4}-\d{2}-\d{2}\b/g, // 2026-12-01
+  /\b\d{1,2}[.-]\d{1,2}[.-]\d{4}\b/g, // 01.12.2026, 01-12-2026
+  /\b(?:19|20)\d{2}\s?[-\u2013/]\s?(?:19|20)\d{2}\b/g, // 2026-2027, 2026/2027
+];
+const holdsContact = (text: string): boolean => {
+  const plain = text.normalize('NFKC');
+  if (plain.includes('@')) return true;
+  const rest = DATES.reduce((left, date) => left.replaceAll(date, ' '), plain);
+  return (rest.match(/\p{Nd}/gu) ?? []).length >= 9;
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -170,8 +182,7 @@ export function checkComplimentary(fields: ComplimentaryFields, today: string): 
   if (!isIsoDay(fields.endsOn) || fields.endsOn <= today) throw new SubscriptionError('ends_on_invalid');
   const reason = fields.reason.trim();
   if (reason.length < MIN_REASON_LENGTH) throw new SubscriptionError('reason_required');
-  // A day ("2026-12-01") is digits and dashes too: it is not a phone number.
-  if (CONTACT.test(reason.replaceAll(ISO_DAY, ''))) throw new SubscriptionError('reason_has_contact');
+  if (holdsContact(reason)) throw new SubscriptionError('reason_has_contact');
   return { ...fields, reason };
 }
 

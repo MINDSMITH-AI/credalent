@@ -149,7 +149,10 @@ describe('a complimentary Plus', () => {
     expect(checkComplimentary(ok, TODAY).reason).toBe('University partnership: graduate cohort');
   });
 
-  // SAFETY: mutation check: disabled the contact-detail check in checkComplimentary -> the email and the phone number cases failed (the reason was accepted)
+  // SAFETY: mutation check: each run and restored. Disabled the contact check in checkComplimentary -> the 12 refusal cases
+  // failed (the reason was accepted). Removed NFKC -> the full-width at sign case failed. Counted from 7 digits -> the cases
+  // 'Partner 2026 2027 cohort', 'Finance ref INV-1234567' and 'Order 12 345 678' failed. Stopped removing dates -> the two
+  // dd.mm.yyyy cases failed (2026-2027 and the ISO day stay at 8 digits, so they pass either way).
   it.each([
     ['no end date', { endsOn: '' }, 'ends_on_required'],
     ['an end date that is today', { endsOn: TODAY }, 'ends_on_invalid'],
@@ -157,16 +160,48 @@ describe('a complimentary Plus', () => {
     ['no reason', { reason: '   ' }, 'reason_required'],
     ['a short reason', { reason: 'because' }, 'reason_required'],
     ['an email address in the reason', { reason: 'Partnership with sara@example.com cohort' }, 'reason_has_contact'],
-    ['a phone number in the reason', { reason: 'Call +971 50 123 4567 about the cohort' }, 'reason_has_contact'],
+    [
+      'an email with a full-width at sign',
+      { reason: 'Partnership with name\uFF20example.com cohort' },
+      'reason_has_contact',
+    ],
+    [
+      'an email with an accented domain',
+      { reason: 'Partnership with sara@ex\u00E4mple.com cohort' },
+      'reason_has_contact',
+    ],
+    ['a phone number with a plus', { reason: 'Call +971 50 123 4567 about the cohort' }, 'reason_has_contact'],
+    ['a phone number of plain digits', { reason: 'Call 0501234567 about the cohort' }, 'reason_has_contact'],
+    ['a phone number with dashes', { reason: 'Call 050-123-4567 about the cohort' }, 'reason_has_contact'],
+    ['a phone number in brackets', { reason: 'Call (050) 123 4567 about the cohort' }, 'reason_has_contact'],
+    ['a Saudi phone number', { reason: 'Call +966 5 1234 5678 about the cohort' }, 'reason_has_contact'],
+    ['a phone number with 00', { reason: 'Call 00971501234567 about the cohort' }, 'reason_has_contact'],
+    ['a phone number with dots', { reason: 'Call +971.50.123.4567 about the cohort' }, 'reason_has_contact'],
+    [
+      'a phone number in Arabic-Indic digits',
+      { reason: 'Call \u0660\u0665\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667 about the cohort' },
+      'reason_has_contact',
+    ],
+    [
+      'a plus phone number in Arabic-Indic digits',
+      { reason: 'Call +971 \u0665\u0660 \u0661\u0662\u0663 \u0664\u0665\u0666\u0667 about the cohort' },
+      'reason_has_contact',
+    ],
     ['an account id that is not an id', { accountId: 'candidate.4471@example.com' }, 'account_invalid'],
   ])('refuses %s', (_name, over, code) => {
     expect(refusal(() => checkComplimentary({ ...ok, ...over }, TODAY))).toBe(code);
   });
 
-  it('allows a day in the reason: digits and dashes that are a date are not a phone number', () => {
-    expect(
-      checkComplimentary({ ...ok, reason: 'Approved by finance on 2026-12-01 for the cohort' }, TODAY).reason,
-    ).toContain('2026-12-01');
+  it.each([
+    'Approved by finance on 2026-12-01 for the cohort',
+    'Cohort 2026-2027 partnership',
+    'Partner 2026 2027 cohort',
+    'Partnership from 01.12.2026 to 31.05.2027',
+    'Partnership from 01-12-2026 to 31-05-2027',
+    'Finance ref INV-1234567',
+    'Order 12 345 678',
+  ])('allows %s: dates, year ranges and numbers of 8 digits or fewer are not contact details', (reason) => {
+    expect(checkComplimentary({ ...ok, reason }, TODAY).reason).toBe(reason);
   });
 
   it('is on through the last day: it stops at the start of the next', () => {

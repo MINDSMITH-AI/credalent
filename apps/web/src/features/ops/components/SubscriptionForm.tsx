@@ -59,12 +59,15 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  *   and "Plus, monthly, charged to their card" (#1405, AIV-P5-076; Stripe); the "Ask Credalent" panel (AIV-P5-064).
  * - The candidate is chosen by account id: the label reads "Candidate account id", not "Candidate account", and the field
  *   takes an id, not the board's `candidate.4471@example.com`, because the console never takes or shows a candidate's name
- *   or email (ADR-012 point 7). The hint "The account must already exist." is the board's. The reason has a hint the board lacks, "Do not write the candidate’s name or email: the
+ *   or email (ADR-012 point 7). The hint "The account must already exist." is the board's. The reason has a hint the
+ *   board lacks, "Do not write the candidate’s name or email: the
  *   reason is kept in the audit log.", because an audit note outlives a deletion request.
  * - "Plus stops on the end date" reads "Plus stops after the end date": Plus is on through its last day (the end date is
  *   the last day), and stops at the start of the next. Complimentary Plus is the only Plus plan offered.
  * - The reason's error reads "Reason (required, kept in the audit log). At least 10 characters." (the ticket's text and the
- *   shared minimum length of a reason). A reason with an email address or a phone number is refused with "Do not write a name, an email address or a phone number: the reason is kept in the audit log." (the board has no such check: an audit note outlives a deletion request).
+ *   shared minimum length of a reason). A reason with an email address or a phone number is refused with "Do not
+ *   write a name, an email address or a phone number: the reason is kept in the audit log." (the board has no such
+ *   check: an audit note outlives a deletion request).
  * - Dates are native date fields, not the board's text "1 Dec 2026". The breadcrumb's "Billing" is text, not a link (#1380).
  * - The preview is the shared PreviewBanner under the form and closes when a field changes, so a stale preview is never the
  *   one created; after creating, the message replaces the form, so a second click cannot create twice. The form shows the
