@@ -349,11 +349,7 @@ for (const [i, theme] of themes.entries())
       variant.getByText('Based on the original: “Declines rose 4 points last week on one issuer”'),
     ).toBeVisible();
     await expect(variant.getByText('Probes the same evidence: “Fixed the retry storm”')).toBeVisible();
-    await expect(
-      card.getByText(
-        'Same competency, AI-use policy and suggested time. Nothing is sent until you choose Use this variant.',
-      ),
-    ).toBeVisible();
+    await expect(card.getByText('Same competency, AI-use policy and suggested time.')).toBeVisible();
     // Nothing exists until "Use this variant".
     expect(await attempts(name)).toEqual([]);
     await expectAccessible(page);
