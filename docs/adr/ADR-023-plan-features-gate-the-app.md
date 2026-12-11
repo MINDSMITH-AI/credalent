@@ -1,6 +1,6 @@
 # ADR-023: How plan features gate the app (entitlements)
 
-- **Status:** Proposed, 11 Dec 2026. Points 1, 5 and 6 are the owner's to decide; points 2, 3, 4, 7 and 8 are the developer's. It becomes Accepted when the owner confirms or changes points 1, 5 and 6 on #1367; the date and both deciders are then written here.
+- **Status:** Accepted, 11 Dec 2026. Deciders: the owner took points 1, 5 and 6 as proposed ("accept all three", recorded on #1367); the developer decided points 2, 3, 4, 7 and 8.
 - **Ticket:** AIV-P5-038 (#1367), epic AIV-P2-E08 (#291). Gates AIV-P5-039 to AIV-P5-045 (#1353 to #1359).
 - **Extends:** AGENTS.md 1.8 (paying never changes ranking) and its architecture test. Changes no other rule.
 
@@ -31,7 +31,7 @@ Feature keys never change once a plan uses them; renaming a feature changes its 
 
 ## Consequences
 
-- **Build tickets follow this ADR.** AIV-P5-039 (#1353) to AIV-P5-045 (#1359) are amended where they differ, and AIV-P4-001 (#164) states which part of the billing contract it builds: the typed key list and the one check. Until the owner accepts, they build nothing that depends on points 1, 5 or 6.
+- **Build tickets follow this ADR.** AIV-P5-039 (#1353) to AIV-P5-045 (#1359) are amended where they differ, and AIV-P4-001 (#164) states which part of the billing contract it builds: the typed key list and the one check.
 - **Intake, evidence and interviews cannot import `billing`.** A quota that holds new CVs, an evidence check over quota or a locked live interview (point 5) is therefore applied by the composition root, which calls the check and tells the module only what to do, never why. AIV-P5-043 (#1357) settles the mechanism and keeps these modules free of any plan value.
 - **One more thing to read on every request.** The per-request memo keeps it to one read. If it shows up in a measurement, point 4's cache is the next step.
 - **Owner decisions record the product rules; the code never decides them.** A pilot customer sees no plan, price or lock, whatever is stored.
