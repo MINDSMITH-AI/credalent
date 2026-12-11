@@ -13,7 +13,7 @@ import {
 } from '@credalent/billing';
 import { z } from 'zod';
 
-export { INVOICE_DUE_DAYS, PAYMENT_METHODS, SUBSCRIPTION_PERIODS };
+export { INVOICE_DUE_DAYS };
 export type { ComplimentaryFields, FirstInvoice, Plan, SubscriptionErrorCode, SubscriptionPeriod };
 
 /**
@@ -66,6 +66,7 @@ const FIELD_OF: Record<SubscriptionErrorCode, FormField | null> = {
   ends_on_required: 'endsOn',
   ends_on_invalid: 'endsOn',
   reason_required: 'reason',
+  reason_has_contact: 'reason',
 };
 
 /** The field a refusal belongs to; null for one about the whole change (no VAT rule). */

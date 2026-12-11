@@ -149,15 +149,24 @@ describe('a complimentary Plus', () => {
     expect(checkComplimentary(ok, TODAY).reason).toBe('University partnership: graduate cohort');
   });
 
+  // SAFETY: mutation check: disabled the contact-detail check in checkComplimentary -> the email and the phone number cases failed (the reason was accepted)
   it.each([
     ['no end date', { endsOn: '' }, 'ends_on_required'],
     ['an end date that is today', { endsOn: TODAY }, 'ends_on_invalid'],
     ['an end date that is not a day', { endsOn: '2027-13-01' }, 'ends_on_invalid'],
     ['no reason', { reason: '   ' }, 'reason_required'],
     ['a short reason', { reason: 'because' }, 'reason_required'],
+    ['an email address in the reason', { reason: 'Partnership with sara@example.com cohort' }, 'reason_has_contact'],
+    ['a phone number in the reason', { reason: 'Call +971 50 123 4567 about the cohort' }, 'reason_has_contact'],
     ['an account id that is not an id', { accountId: 'candidate.4471@example.com' }, 'account_invalid'],
   ])('refuses %s', (_name, over, code) => {
     expect(refusal(() => checkComplimentary({ ...ok, ...over }, TODAY))).toBe(code);
+  });
+
+  it('allows a day in the reason: digits and dashes that are a date are not a phone number', () => {
+    expect(
+      checkComplimentary({ ...ok, reason: 'Approved by finance on 2026-12-01 for the cohort' }, TODAY).reason,
+    ).toContain('2026-12-01');
   });
 
   it('is on through the last day: it stops at the start of the next', () => {

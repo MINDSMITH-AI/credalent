@@ -2009,7 +2009,8 @@
           "created": "Workspace subscription started",
           "complimentary_granted": "Complimentary Plus given to a candidate account"
         }
-      }
+      },
+      "accountEnding": "Account ending {ending}"
     },
     "moderation": {
       "title": "Moderation",
@@ -2393,7 +2394,7 @@
         "billing": "Billing"
       },
       "details": "Customer and plan",
-      "for": "Subscription for",
+      "for": "For",
       "kinds": {
         "workspace": "A workspace",
         "candidate": "A candidate"
@@ -2480,7 +2481,8 @@
         "ends_on_required": "Complimentary plans always have an end date.",
         "ends_on_invalid": "Choose an end date after today.",
         "reason_required": "Reason (required, kept in the audit log). At least 10 characters.",
-        "failed": "That did not go through. Nothing was created."
+        "failed": "That did not go through. Nothing was created.",
+        "reason_has_contact": "Do not write a name, an email address or a phone number: the reason is kept in the audit log."
       }
     }
   },

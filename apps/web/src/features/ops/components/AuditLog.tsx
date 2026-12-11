@@ -8,6 +8,7 @@ import type { Route } from 'next';
 import Form from 'next/form';
 import Link from 'next/link';
 import { auditQuery, type AuditLogView, type AuditRow } from '../domain/audit.ts';
+import { idEnding } from '../domain/subscriptions.ts';
 import { workspaceHref } from '../domain/workspaces.ts';
 
 type ColumnId = keyof Messages['ops']['audit']['columns'];
@@ -173,6 +174,9 @@ function TargetCell({ row }: { row: AuditRow }) {
   if (!row.subject && typeof catalogueVersion === 'number')
     return <span className="whitespace-nowrap">{t('catalogueVersion', { version: catalogueVersion })}</span>;
   if (!row.subject) return <span className="text-text-2">{t('none')}</span>;
+  // A candidate's account is named by the end of its id only: the console never shows a whole candidate id (ADR-012 point 7).
+  if (row.subject.type === 'candidate_account')
+    return <span className="whitespace-nowrap">{t('accountEnding', { ending: idEnding(row.subject.id) })}</span>;
   if (row.subject.type !== 'workspace') return <span className="font-mono text-meta">{row.subject.id}</span>;
   return (
     // No prefetch: opening a workspace is recorded on the server (ADR-012), so only a real visit may render it.

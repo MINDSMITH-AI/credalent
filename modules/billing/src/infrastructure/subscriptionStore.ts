@@ -46,10 +46,15 @@ export function workspaceSubscriptionStore(
 export function complimentaryStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): ComplimentaryStore {
   return {
     async lock(candidateAccountId) {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`billing.complimentary:${candidateAccountId}`}))`);
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`billing.complimentary:${candidateAccountId}`}, 0))`,
+      );
     },
     get: (candidateAccountId) => subscriptionStore(tx).get(candidateAccountId),
     async grantPlusUntil(candidateAccountId, endsAt, now) {
+      // shortcut: the Stripe webhook writer (AIV-P4-005) must take this same per-account lock, and a complimentary row keeps
+      // an old `stripe_subscription_id`, so a late Stripe event for it could flip the row; give a complimentary Plus its own
+      // marker (or clear the old ids) when that writer exists.
       // `cancel_at_period_end` is Plus until the period ends and Free after, which is what a complimentary Plus is
       // (entitlementsAt). An existing row keeps its Stripe ids: only the plan, the status and the end change, and the new
       // row has none because no payment is behind it.

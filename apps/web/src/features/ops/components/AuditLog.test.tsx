@@ -134,6 +134,25 @@ describe('Scenario Outline: Filters narrow the list', () => {
     expect(change).not.toContain('subscriptionTotalMinor');
   });
 
+  // SAFETY: mutation check: removed the candidate_account branch from TargetCell -> this test failed (the whole account id was shown)
+  it('names a candidate account by the end of its id only, never the whole id', () => {
+    const granted: AuditRow = {
+      id: '0190d4a2-0000-7000-8000-0000000000ea',
+      occurredAt: new Date('2026-11-29T09:00:00Z'),
+      actorId: PIA,
+      operatorName: 'Pia Platform',
+      action: 'subscription.complimentary_granted',
+      subject: { type: 'candidate_account', id: '0190d4a2-0000-7000-8000-0000000000b1' },
+      note: 'University partnership: graduate cohort',
+      before: null,
+      after: null,
+    };
+    show({ table: ready([granted]) });
+    const cells = cellsOf(1).join(' ');
+    expect(cells).toContain('Account ending 00b1');
+    expect(cells).not.toContain('0190d4a2-0000-7000-8000-0000000000b1');
+  });
+
   it('is a form whose fields carry only an action key, an opaque operator id, a target id and days', () => {
     show({
       filters: {

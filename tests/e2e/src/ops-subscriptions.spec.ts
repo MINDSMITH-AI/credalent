@@ -63,6 +63,7 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
     const invoice = page.getByRole('term').locator('..').first();
     await expect(page.getByRole('heading', { level: 2, name: 'Preview: what happens when you confirm' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'First invoice' })).toBeVisible();
     await expect(page.getByText(`${plan}, monthly, 10 members`)).toBeVisible();
     await expect(page.getByText('AED 1,450', { exact: true })).toBeVisible();
     await expect(page.getByText('VAT at 5%')).toBeVisible();
@@ -126,6 +127,10 @@ for (const theme of themes) {
     await expect(page.getByRole('status')).toContainText(
       `Plus is on for the account ending ${creatorUserId.slice(-4)}`,
     );
+    await expect(page.locator('body')).not.toContainText(creatorUserId);
+    // The audit log names the account by the end of its id as well, never the whole id.
+    await page.goto('/ops/audit');
+    await expect(page.getByText(`Account ending ${creatorUserId.slice(-4)}`).first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText(creatorUserId);
   });
 }

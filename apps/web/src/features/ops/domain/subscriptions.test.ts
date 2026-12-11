@@ -122,6 +122,14 @@ describe('the candidate form', () => {
     });
   });
 
+  it('refuses an email or a phone number in the reason, beside the reason', () => {
+    expect(checkCandidateForm(candidate({ reason: 'Partnership with sara@example.com cohort' }), '2026-11-29')).toEqual(
+      {
+        errors: { reason: 'reason_has_contact' },
+      },
+    );
+  });
+
   it('refuses an email where an account id belongs', () => {
     expect(checkCandidateForm(candidate({ accountId: 'candidate.4471@example.com' }), '2026-11-29')).toEqual({
       errors: { accountId: 'account_invalid' },

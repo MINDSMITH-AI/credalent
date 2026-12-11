@@ -62,7 +62,7 @@ export function useSubscriptionFormController(plans: Plan[], today: string): Sub
     values,
     plans: sellablePlans(plans),
     onChange: (field, value) => {
-      setErrors(({ [field === 'workspace' ? 'workspace' : field]: _cleared, ...rest }) => rest);
+      setErrors(({ [field]: _cleared, ...rest }) => rest);
       change({ ...values, [field]: value });
     },
     onKindChange: (kind) => {

@@ -34,7 +34,8 @@ export type SubscriptionErrorCode =
   | 'already_plus'
   | 'ends_on_required'
   | 'ends_on_invalid'
-  | 'reason_required';
+  | 'reason_required'
+  | 'reason_has_contact';
 
 export class SubscriptionError extends Error {
   readonly code: SubscriptionErrorCode;
@@ -152,11 +153,16 @@ export function checkWorkspaceSubscription(
 /** A complimentary Plus for a candidate account (AIV-P5-028): always ends, always has a reason. */
 export type ComplimentaryFields = { accountId: string; endsOn: string; reason: string };
 
+// An audit note outlives a deletion request, so a reason names no one: an email address or a phone number is refused.
+// shortcut: catches those two patterns only, not a name; the hint beside the field asks for the rest.
+const CONTACT = /@|\d[\d\s().-]{5,}\d/;
+const ISO_DAY = /\b\d{4}-\d{2}-\d{2}\b/g;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Checks a complimentary Plus. `endsOn` is the last day Plus is on, a UTC day after `today`; the reason is trimmed.
- * Throws `SubscriptionError`: `account_invalid`, `ends_on_required`, `ends_on_invalid`, `reason_required`.
+ * Throws `SubscriptionError`: `account_invalid`, `ends_on_required`, `ends_on_invalid`, `reason_required`, `reason_has_contact`.
  */
 export function checkComplimentary(fields: ComplimentaryFields, today: string): ComplimentaryFields {
   if (!UUID.test(fields.accountId)) throw new SubscriptionError('account_invalid');
@@ -164,6 +170,8 @@ export function checkComplimentary(fields: ComplimentaryFields, today: string): 
   if (!isIsoDay(fields.endsOn) || fields.endsOn <= today) throw new SubscriptionError('ends_on_invalid');
   const reason = fields.reason.trim();
   if (reason.length < MIN_REASON_LENGTH) throw new SubscriptionError('reason_required');
+  // A day ("2026-12-01") is digits and dashes too: it is not a phone number.
+  if (CONTACT.test(reason.replaceAll(ISO_DAY, ''))) throw new SubscriptionError('reason_has_contact');
   return { ...fields, reason };
 }
 
