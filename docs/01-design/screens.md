@@ -97,6 +97,7 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 | [`AFeatures.dc.html`](artboards/AFeatures.dc.html)         | Feature master                      | J0      | `/ops/billing/features`                               |
 | [`AFeature.dc.html`](artboards/AFeature.dc.html)           | Feature impact on routes            | J0      | `/ops/billing/features/[key]`                         |
 | [`APlanFeatures.dc.html`](artboards/APlanFeatures.dc.html) | Features in plans and subscriptions | J0      | documentation board, no route                         |
+| [`ACreditNote.dc.html`](artboards/ACreditNote.dc.html)     | Credit note                         | J0      | route set by AIV-P5-069 (#1381)                       |
 | [`AModeration.dc.html`](artboards/AModeration.dc.html)     | Moderation                          | J0      | `/ops/moderation`                                     |
 | [`APrivacy.dc.html`](artboards/APrivacy.dc.html)           | Privacy requests                    | J0      | `/ops/privacy`                                        |
 | [`ALibrary.dc.html`](artboards/ALibrary.dc.html)           | Competency library                  | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
