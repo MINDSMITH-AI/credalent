@@ -61,7 +61,7 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
         {row.routes.slice(0, SHOWN_ROUTES).map((route) => (
           <li
             key={route}
-            className="whitespace-nowrap rounded-md bg-surface-subtle px-1.5 py-0.5 font-mono text-[12px] text-text"
+            className="whitespace-nowrap rounded-tag bg-surface-subtle px-1.5 py-0.5 font-mono text-[12px] text-text"
           >
             {route}
           </li>
@@ -99,7 +99,7 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
  *   without the artboard's divider line: the shared DataTable is itself the card and has one footer slot.
  * - Column headers are left-aligned: the shared DataTable aligns only numeric columns, so the plan cells are centred
  *   as on the artboard but their headers, and "Actions", are not (the artboard centres the plans and right-aligns Actions).
- * - No Credalent assistant panel (AIV-P5-064) and no console sidebar group (AIV-P5-053, AIV-P5-068).
+ * - No Credalent assistant panel (AIV-P5-064) and no console sidebar group (AIV-P5-053).
  * The artboard's "+1" after two route pills is kept: a third route or more shows as "+N", and the routes are named for
  * screen readers.
  */
@@ -180,7 +180,7 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
             getRowId={(row) => row.key}
             group={{ key: (row) => row.group, heading: groupHeading(t) }}
             emptyMessage={t('empty')}
-            footer={<span className="text-meta text-text-2">{t('footer')}</span>}
+            footer={t('footer')}
           />
         </section>
       </div>
