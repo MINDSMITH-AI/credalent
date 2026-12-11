@@ -1977,6 +1977,11 @@
         "feature": {
           "added": "Feature added to the master",
           "edited": "Feature edited in the master"
+        },
+        "vat": {
+          "country_added": "Country added to VAT master data",
+          "rate_added": "VAT rate added",
+          "country_retired": "Country retired from VAT master data"
         }
       }
     },

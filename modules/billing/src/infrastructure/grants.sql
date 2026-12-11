@@ -4,3 +4,7 @@
 REVOKE DELETE, TRUNCATE ON billing.feature FROM aivera_app;
 REVOKE UPDATE ON billing.feature FROM aivera_app;
 GRANT UPDATE (label, "group", type, routes, updated_at) ON billing.feature TO aivera_app;
+
+-- The VAT master is append-only (AIV-P5-074): the app adds versions and rules, never changes or removes one. The
+-- triggers of migration 0005 refuse it for every role; this keeps the app role from even trying.
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.vat_version, billing.vat_rule FROM aivera_app;

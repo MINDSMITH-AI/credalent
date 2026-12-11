@@ -50,6 +50,10 @@ const GLOBAL_TABLES: Record<string, string> = {
     'What Credalent operators did, outside any workspace (ADR-012); aivera_app may only insert, never read it.',
   'billing.feature':
     'The feature master (AIV-P5-039): what Credalent can do, keys, labels and the routes each guards; platform data an operator edits, no tenant data, no personal data.',
+  'billing.vat_version':
+    'Countries and VAT master data (AIV-P5-074), versions: platform data an operator edits, append-only; no tenant data, no personal data, actors are opaque operator ids or system:seed.',
+  'billing.vat_rule':
+    'Countries and VAT master data (AIV-P5-074), one rule per version: country keys, rates and currencies; no tenant data, no personal data.',
   'ops.platform_setting':
     'One row of platform settings the operators change (ADR-012 point 9, AIV-P2-039): no tenant data, no personal data.',
   // SAFETY: mutation check: removed 'regional_hint' from this list -> the forced-RLS test failed (named jobs.catalogue_regional_hint)

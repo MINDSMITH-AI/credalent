@@ -533,6 +533,13 @@
       "when": 1796981173515,
       "tag": "0075_feature_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796989898294,
+      "tag": "0076_vat_actions",
+      "breakpoints": true
     }
   ]
 }

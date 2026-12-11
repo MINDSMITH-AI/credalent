@@ -2,12 +2,17 @@
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 import type { Feature } from '../domain/feature.ts';
+import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { Entitlements } from '../domain/subscription.ts';
+import type { VatTreatment } from '../domain/vat.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
+export { MAX_RATE_BP, VAT_TREATMENTS, VatError } from '../domain/vat.ts';
+export type { VatErrorCode, VatRule, VatTreatment, VatTreatmentKind } from '../domain/vat.ts';
+export type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 
 export interface BillingContract {
   /**
@@ -35,4 +40,26 @@ export interface FeatureMasterContract {
    * `FeatureError` (`not_found`, `unchanged`, `reason_required` and the field errors above).
    */
   editFeature(input: EditFeatureInput): Promise<void>;
+}
+
+/**
+ * Countries and VAT (AIV-P5-074): platform master data an operator edits, versioned and audited. Each save publishes the
+ * next version holding one new rule; published rows never change. Callers check the platformOperator policy first.
+ * Writes throw `VatError` (`reason_required`, `stale`, `key_invalid`, `key_taken`, `label_required`, `treatment_invalid`,
+ * `rate_invalid`, `currency_invalid`, `date_invalid`, `date_in_past`, `not_found`, `retired`) and audit last in the
+ * platform log (`vat.country_added`, `vat.rate_added`, `vat.country_retired`) in the same transaction.
+ */
+export interface VatMasterContract {
+  /** Every rule of every version, with the latest version number the page must send back as `expectedVersion`. */
+  list(): Promise<{ version: number; rules: VatTreatment[] }>;
+  /**
+   * The treatment in force for a supply on `supplyDate` (UTC `YYYY-MM-DD`), with the version id: an invoice stores both
+   * when it is issued, so a later change never alters it. Null when the country has no rule started by then.
+   */
+  vatTreatmentFor(countryKey: string, supplyDate: string): Promise<VatTreatment | null>;
+  addCountry(input: AddCountryInput): Promise<void>;
+  /** A new standard rate for a country, from `effectiveFrom`; earlier supplies keep the earlier rate. */
+  addRate(input: AddRateInput): Promise<void>;
+  /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. */
+  retireCountry(input: RetireCountryInput): Promise<void>;
 }

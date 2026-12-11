@@ -42,6 +42,18 @@ describe('the platform action list (ADR-012)', () => {
     ).toThrow(new AuditError('personal_data'));
   });
 
+  // AIV-P5-074: a VAT rule's start day is a plain date, which the phone-like test would refuse; it must still be a date.
+  // SAFETY: mutation check: removed the PLATFORM_DAY_KEYS branch in assertValidPlatformEntry -> the date was refused (threw personal_data)
+  it('accepts a VAT rule start date as a day, and refuses anything else in that value', () => {
+    const rate = { actorId, action: 'vat.rate_added', note: 'Synthetic rate change test' } as const;
+    expect(() =>
+      assertValidPlatformEntry({ ...rate, after: { effectiveFrom: '2027-01-01', vatRateBp: 600 } }),
+    ).not.toThrow();
+    expect(() => assertValidPlatformEntry({ ...rate, after: { effectiveFrom: 'pia.platform@example.com' } })).toThrow(
+      new AuditError('personal_data'),
+    );
+  });
+
   // AIV-P2-053: before and after hold platform values only, whichever platform action writes them.
   // SAFETY: mutation check: removed the PLATFORM_VALUE_KEYS check in assertValidPlatformEntry -> this test failed (nothing thrown)
   it.each(PLATFORM_ACTIONS)('"%s" refuses a candidate field in before or after', (action) => {
