@@ -247,7 +247,7 @@ test('Across your jobs never names a job the hiring owner is not granted', async
   await signIn(page, { email: owner });
   await page.goto(`/app/candidates/${sara}?job=${saeId}`);
   const jobs = region(page, 'Across your jobs');
-  await expect(jobs).toContainText('They applied to 1 of your 1.');
+  await expect(jobs).toContainText('Applied to 1 of 1 jobs.');
   await expect(jobs.getByRole('listitem')).toHaveCount(1);
   await expect(page.locator('#content')).not.toContainText(/Staff Backend Engineer|Senior Product Designer/);
 });

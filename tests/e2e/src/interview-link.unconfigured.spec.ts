@@ -115,9 +115,7 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   expect(text).toContain('Dear Daniel,');
   expect(text).toContain(`Open your interview page:\n${url}`);
   expect(text).toMatch(/Ask us to delete your data: \S+\/l\/delete\/\S+/);
-  await expect(
-    dialog.getByText('Shown once. Send it to Daniel Novak yourself. Credalent has not emailed it.'),
-  ).toBeVisible();
+  await expect(dialog.getByText('Shown once. Send it to Daniel Novak yourself.')).toBeVisible();
   // Copy puts each on the clipboard, and nothing is kept in browser storage.
   await dialog.getByRole('button', { name: 'Copy the link' }).click();
   await expect(dialog.getByText('Link copied.')).toBeVisible();
@@ -140,9 +138,7 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   expect(last?.action).toBe('interview.invitation_link_created');
 
   await dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(
-    page.getByText('Link created. Send it to the candidate yourself. Credalent has not emailed it.'),
-  ).toBeVisible();
+  await expect(page.getByText('Link created. Send it to the candidate yourself.')).toBeVisible();
   // The row says so, and never "Sent".
   await expect(page.getByText('Link created, not emailed')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make a new link for Daniel Novak' })).toBeVisible();

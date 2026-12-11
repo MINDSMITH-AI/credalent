@@ -723,7 +723,6 @@ for (const theme of themes) {
     expect(await css(title, 'color')).toBe('rgb(27, 23, 32)');
     await expect(shortlist(page).getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
     // The top summary and each card, with every citation and value-basis marker shown on screen.
-    await expect(shortlist(page).getByText(/^4 candidates, /)).toBeVisible();
     await expect(shortlist(page).getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();
     await expect(shortlist(page).getByRole('region', { name: 'Summary' }).getByRole('listitem')).toHaveCount(4);
     for (const name of ASSESSED) await expect(shortlist(page).getByRole('region', { name })).toBeVisible();

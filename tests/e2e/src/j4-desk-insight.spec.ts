@@ -353,7 +353,7 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
     expect(header).toBe('﻿"Time (UTC)","Action","Made by","Actor type","Kind","About","Reason","Change","Entry id"');
     const zaidName = zaid.slice(0, zaid.indexOf('@'));
     expect(intro).toContain(`Audit trail for job ${jobId}, exported `);
-    expect(intro).toContain(` UTC by ${zaidName}. `);
+    expect(intro).toContain(` UTC by ${zaidName}.`);
     expect(rows.filter((r) => r.includes('"Decision recorded"'))).toEqual([
       expect.stringContaining(
         `,"Decision recorded","${zaidName}","user","","Sara Al Qahtani","${reason.replaceAll('"', '""')}","Advance",`,
