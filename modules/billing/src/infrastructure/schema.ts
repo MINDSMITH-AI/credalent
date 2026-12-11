@@ -1,7 +1,8 @@
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, date, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, integer, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } from '../domain/feature.ts';
+import { MAX_RATE_BP, VAT_TREATMENTS, type VatTreatmentKind } from '../domain/vat.ts';
 import {
   CURRENCY,
   PLAN_AUDIENCES,
@@ -141,5 +142,58 @@ export const plan = billing.table(
       sql`coalesce(${t.membersIncluded}, 1) >= 1 and coalesce(${t.liveJobs}, 1) >= 1 and coalesce(${t.endsAfterMonths}, 1) between 1 and 60`,
     ),
     check('plan_yearly_check', sql`(${t.period} = 'monthly_and_yearly') = (${t.yearlyPriceAmountMinor} is not null)`),
+  ],
+);
+
+// Countries and VAT master data (AIV-P5-074): platform data like the feature master (no workspace_id, no personal data;
+// tenancy.test.ts GLOBAL_TABLES), but append-only: a trigger (migration 0005) refuses UPDATE, DELETE and TRUNCATE on both
+// tables for every role, so a published version never changes. A save adds one version and the one rule it changes.
+export const vatVersion = billing.table(
+  'vat_version',
+  {
+    id: uuid('id').primaryKey(),
+    version: integer('version').notNull().unique(),
+    // The operator's identity user id, or `system:seed` (opaque, never a name).
+    publishedBy: text('published_by').notNull(),
+    reason: text('reason').notNull(),
+    // From the injected clock (AGENTS.md 3.9).
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [check('vat_version_reason_check', sql`btrim(${t.reason}) <> ''`)],
+);
+
+export const vatRule = billing.table(
+  'vat_rule',
+  {
+    version: integer('version')
+      .notNull()
+      .references(() => vatVersion.version),
+    // ISO 3166-1 alpha-2, lower case.
+    countryKey: text('country_key').notNull(),
+    label: text('label').notNull(),
+    treatment: text('treatment').$type<VatTreatmentKind>().notNull(),
+    // Basis points, 500 = 5%; null for reverse charge.
+    rateBp: integer('rate_bp'),
+    // ISO 4217.
+    currency: text('currency').notNull(),
+    effectiveFrom: date('effective_from', { mode: 'string' }).notNull(),
+    retired: boolean('retired').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.version, t.countryKey] }),
+    check('vat_rule_key_check', sql`${t.countryKey} ~ '^[a-z]{2}$'`),
+    check('vat_rule_label_check', sql`btrim(${t.label}) <> ''`),
+    check('vat_rule_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      'vat_rule_treatment_check',
+      sql`${t.treatment} in (${sql.join(
+        VAT_TREATMENTS.map((v) => sql.raw(`'${v}'`)),
+        sql`, `,
+      )})`,
+    ),
+    check(
+      'vat_rule_rate_check',
+      sql`(${t.treatment} = 'standard' and ${t.rateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}) or (${t.treatment} = 'reverse_charge' and ${t.rateBp} is null)`,
+    ),
   ],
 );
