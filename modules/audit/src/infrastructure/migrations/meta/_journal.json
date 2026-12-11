@@ -540,6 +540,13 @@
       "when": 1796986353888,
       "tag": "0076_plan_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796993790126,
+      "tag": "0077_vat_actions",
+      "breakpoints": true
     }
   ]
 }

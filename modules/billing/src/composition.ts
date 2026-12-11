@@ -5,11 +5,13 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
 import { featureUseCases } from './application/features.ts';
-import type { BillingContract, FeatureMasterContract, PlanContract } from './contracts/index.ts';
+import type { BillingContract, FeatureMasterContract, PlanContract, VatMasterContract } from './contracts/index.ts';
 import { planUseCases } from './application/plans.ts';
+import { vatUseCases } from './application/vat.ts';
 import { featureStore } from './infrastructure/featureStore.ts';
 import { planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
+import { vatStore } from './infrastructure/vatStore.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createBilling(db: Db, now: () => Date = () => new Date()): BillingContract {
@@ -30,4 +32,13 @@ export function createPlans(db: Db, audit: Pick<AuditContract, 'recordPlatform'>
     inTransaction: (work) => db.transaction((tx) => work(planStore(tx, audit))),
     newId: () => uuidv7(),
   });
+}
+
+/** Countries and VAT on the app's pool: platform data, so no workspace scope. `now` is the injected clock. */
+export function createVatMaster(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): VatMasterContract {
+  return vatUseCases({ inTransaction: (work) => db.transaction((tx) => work(vatStore(tx, audit))), now });
 }

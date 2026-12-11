@@ -36,6 +36,20 @@
       "when": 1796990355167,
       "tag": "0004_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796993792549,
+      "tag": "0005_vat",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796993799537,
+      "tag": "0006_vat_frozen_seed",
+      "breakpoints": true
     }
   ]
 }
