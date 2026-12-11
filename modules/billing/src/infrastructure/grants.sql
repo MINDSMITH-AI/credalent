@@ -17,3 +17,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON billing.plan_feature FROM aivera_app;
 -- The VAT master is append-only (AIV-P5-074): the app adds versions and rules, never changes or removes one. The
 -- triggers of the vat_frozen_seed migration refuse it for every role; this keeps the app role from even trying.
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.vat_version, billing.vat_rule FROM aivera_app;
+
+-- A workspace subscription (AIV-P5-028) is started and read, never changed or removed: add-ons and overrides are their own
+-- records (AIV-P5-041, #1355), and ending one is AIV-P5-017 (#298).
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.workspace_subscription FROM aivera_app;

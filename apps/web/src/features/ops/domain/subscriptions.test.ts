@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import {
+  checkCandidateForm,
+  checkWorkspaceForm,
+  complimentaryRequestSchema,
+  createWorkspaceRequestSchema,
+  emptyForm,
+  idEnding,
+  periodsOf,
+  sellablePlans,
+  type Plan,
+  type SubscriptionFormValues,
+} from './subscriptions.ts';
+
+// AIV-P5-028: the create form's rules, with synthetic ids only.
+const WORKSPACE = '0190d4a2-0000-7000-8000-0000000000a1';
+const PLAN = '0190d4a2-0000-7000-8000-0000000000d1';
+const SARA = '0190d4a2-0000-7000-8000-0000000000b1';
+const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
+const plan = (over: Partial<Plan> = {}): Plan => ({
+  id: PLAN,
+  audience: 'workspace',
+  name: 'Team',
+  description: 'For a hiring team.',
+  price: aed(145_000),
+  yearlyPrice: null,
+  period: 'monthly',
+  vat: 'excluded',
+  trialDays: 14,
+  membersIncluded: 10,
+  liveJobs: 5,
+  extraMember: aed(12_000),
+  eligibility: null,
+  endsAfterMonths: null,
+  onSaleFrom: null,
+  visibility: 'public',
+  features: {},
+  status: 'on_sale',
+  ...over,
+});
+const form = (over: Partial<SubscriptionFormValues> = {}): SubscriptionFormValues => ({
+  ...emptyForm([plan()], '2026-11-29'),
+  workspace: { id: WORKSPACE, name: 'Sample Logistics LLC' },
+  startsOn: '2026-12-01',
+  ...over,
+});
+
+const candidate = (over: Partial<SubscriptionFormValues> = {}) =>
+  form({
+    kind: 'candidate',
+    accountId: SARA,
+    endsOn: '2027-02-28',
+    reason: 'University partnership: graduate cohort, 2026',
+    ...over,
+  });
+
+describe('the workspace form', () => {
+  it('starts on the first plan on sale, with its included members, from today', () => {
+    expect(emptyForm([plan({ status: 'draft' }), plan({ id: 'x', name: 'Business' })], '2026-11-29')).toMatchObject({
+      planId: 'x',
+      members: '10',
+      startsOn: '2026-11-29',
+      kind: 'workspace',
+    });
+  });
+
+  it('offers workspace plans that are on sale, private ones too', () => {
+    const all = [
+      plan(),
+      plan({ id: 'b', status: 'draft' }),
+      plan({ id: 'c', audience: 'candidate' }),
+      plan({ id: 'd', visibility: 'private' }),
+    ];
+    expect(sellablePlans(all).map((p) => p.id)).toEqual([PLAN, 'd']);
+  });
+
+  it('offers only the periods the plan is sold for', () => {
+    expect(periodsOf(plan())).toEqual(['monthly']);
+    expect(periodsOf(plan({ period: 'yearly' }))).toEqual(['yearly']);
+    expect(periodsOf(plan({ period: 'monthly_and_yearly' }))).toEqual(['monthly', 'yearly']);
+    expect(periodsOf(undefined)).toEqual([]);
+  });
+
+  it('turns what was typed into the request: the choice only, never an amount', () => {
+    expect(checkWorkspaceForm(form({ members: ' 12 ' }))).toEqual({
+      request: {
+        workspaceId: WORKSPACE,
+        planId: PLAN,
+        members: 12,
+        period: 'monthly',
+        startsOn: '2026-12-01',
+        payment: 'invoice',
+      },
+    });
+  });
+
+  it.each([
+    ['no workspace chosen', { workspace: null }, { workspace: 'workspace_invalid' }],
+    ['no plan', { planId: '' }, { plan: 'plan_invalid' }],
+    ['no members', { members: '' }, { members: 'members_invalid' }],
+    ['members that are not a number', { members: 'ten' }, { members: 'members_invalid' }],
+    ['no members at all', { members: '0' }, { members: 'members_invalid' }],
+    ['a start day that is not a day', { startsOn: '1 Dec' }, { startsOn: 'starts_on_invalid' }],
+  ])('refuses %s, beside its field', (_name, over, errors) => {
+    expect(checkWorkspaceForm(form(over))).toEqual({ errors });
+  });
+});
+
+describe('the candidate form', () => {
+  it('accepts an account id, an end date after today and a reason', () => {
+    expect(checkCandidateForm(candidate(), '2026-11-29')).toEqual({
+      request: { accountId: SARA, endsOn: '2027-02-28', reason: 'University partnership: graduate cohort, 2026' },
+    });
+  });
+
+  it('asks for an end date and a reason, each beside its field', () => {
+    expect(checkCandidateForm(candidate({ endsOn: '' }), '2026-11-29')).toEqual({
+      errors: { endsOn: 'ends_on_required' },
+    });
+    expect(checkCandidateForm(candidate({ reason: ' ' }), '2026-11-29')).toEqual({
+      errors: { reason: 'reason_required' },
+    });
+  });
+
+  it('refuses an email or a phone number in the reason, beside the reason', () => {
+    expect(checkCandidateForm(candidate({ reason: 'Partnership with sara@example.com cohort' }), '2026-11-29')).toEqual(
+      {
+        errors: { reason: 'reason_has_contact' },
+      },
+    );
+  });
+
+  it('refuses an email where an account id belongs', () => {
+    expect(checkCandidateForm(candidate({ accountId: 'candidate.4471@example.com' }), '2026-11-29')).toEqual({
+      errors: { accountId: 'account_invalid' },
+    });
+  });
+
+  it('names an account by the last four characters of its id only', () => {
+    expect(idEnding(SARA)).toBe('00b1');
+  });
+});
+
+describe('the requests', () => {
+  const create = {
+    workspaceId: WORKSPACE,
+    planId: PLAN,
+    members: 10,
+    period: 'monthly',
+    startsOn: '2026-12-01',
+    payment: 'invoice',
+    requestKey: SARA,
+  };
+
+  it('refuse a field they do not know: an amount cannot ride along', () => {
+    expect(createWorkspaceRequestSchema.safeParse(create).success).toBe(true);
+    expect(createWorkspaceRequestSchema.safeParse({ ...create, total: aed(100) }).success).toBe(false);
+    expect(createWorkspaceRequestSchema.safeParse({ ...create, payment: 'card' }).success).toBe(false);
+    expect(
+      complimentaryRequestSchema.safeParse({ accountId: SARA, endsOn: '2027-02-28', reason: 'x', extra: 1 }).success,
+    ).toBe(false);
+  });
+});

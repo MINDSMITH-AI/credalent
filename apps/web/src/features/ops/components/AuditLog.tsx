@@ -1,19 +1,26 @@
 'use client';
 
 import { PLATFORM_ACTIONS, type PlatformAction } from '@credalent/audit';
-import type { Messages } from '@credalent/i18n';
+import { defaultLocale, formatMoney, type Messages } from '@credalent/i18n';
 import { useFormatter, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, buttonClassName, DataTable, Input, Label, Select, type DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
 import Form from 'next/form';
 import Link from 'next/link';
 import { auditQuery, type AuditLogView, type AuditRow } from '../domain/audit.ts';
+import { idEnding } from '../domain/subscriptions.ts';
 import { workspaceHref } from '../domain/workspaces.ts';
 
 type ColumnId = keyof Messages['ops']['audit']['columns'];
 type ValueKey = keyof Messages['ops']['audit']['values'];
 type StatusKey = keyof Messages['ops']['workspaces']['status'];
 type Value = string | number | boolean | null | undefined;
+/** Values that are money in minor units, by the key that holds their currency, and rates in basis points. */
+const MONEY_CURRENCY_KEY: Record<string, string> = {
+  subscriptionTotalMinor: 'subscriptionCurrency',
+  planPriceMinor: 'planCurrency',
+};
+const RATE_KEYS = new Set(['subscriptionVatBp', 'vatRateBp']);
 
 const cells: (Omit<DataTableColumn<AuditRow>, 'header'> & { id: ColumnId })[] = [
   { id: 'time', cell: (row) => <TimeCell row={row} /> },
@@ -167,6 +174,9 @@ function TargetCell({ row }: { row: AuditRow }) {
   if (!row.subject && typeof catalogueVersion === 'number')
     return <span className="whitespace-nowrap">{t('catalogueVersion', { version: catalogueVersion })}</span>;
   if (!row.subject) return <span className="text-text-2">{t('none')}</span>;
+  // A candidate's account is named by the end of its id only: the console never shows a whole candidate id (ADR-012 point 7).
+  if (row.subject.type === 'candidate_account')
+    return <span className="whitespace-nowrap">{t('accountEnding', { ending: idEnding(row.subject.id) })}</span>;
   if (row.subject.type !== 'workspace') return <span className="font-mono text-meta">{row.subject.id}</span>;
   return (
     // No prefetch: opening a workspace is recorded on the server (ADR-012), so only a real visit may render it.
@@ -188,12 +198,19 @@ function ReasonCell({ row }: { row: AuditRow }) {
 function ChangeCell({ row }: { row: AuditRow }) {
   const t = useTranslations('ops.audit');
   const ts = useTranslations('ops.workspaces.status');
+  const format = useFormatter();
   const keys = [...new Set([...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})])];
   if (keys.length === 0) return <span className="text-text-2">{t('none')}</span>;
   const show = (key: string, value: Value) => {
     if (value === null || value === undefined) return t('none');
     if (typeof value === 'boolean') return t(value ? 'values.on' : 'values.off');
-    if (typeof value === 'number') return t('values.count', { count: value });
+    if (typeof value === 'number') {
+      // An amount in minor units is shown as money in its own currency, a rate in basis points as a percent; never as a count.
+      const currency = MONEY_CURRENCY_KEY[key] ? (row.after ?? row.before)?.[MONEY_CURRENCY_KEY[key]] : undefined;
+      if (typeof currency === 'string') return formatMoney({ amountMinor: value, currency }, defaultLocale);
+      if (RATE_KEYS.has(key)) return format.number(value / 10_000, { style: 'percent', maximumFractionDigits: 2 });
+      return t('values.count', { count: value });
+    }
     return key === 'status' && ts.has(value as StatusKey) ? ts(value as StatusKey) : value;
   };
   return (

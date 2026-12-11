@@ -5,12 +5,20 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
 import { featureUseCases } from './application/features.ts';
-import type { BillingContract, FeatureMasterContract, PlanContract, VatMasterContract } from './contracts/index.ts';
+import type {
+  BillingContract,
+  FeatureMasterContract,
+  PlanContract,
+  SubscriptionConsole,
+  VatMasterContract,
+} from './contracts/index.ts';
 import { planUseCases } from './application/plans.ts';
+import { subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { vatUseCases } from './application/vat.ts';
 import { featureStore } from './infrastructure/featureStore.ts';
 import { planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
+import { complimentaryStore, workspaceSubscriptionStore } from './infrastructure/subscriptionStore.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -41,4 +49,24 @@ export function createVatMaster(
   now: () => Date = () => new Date(),
 ): VatMasterContract {
   return vatUseCases({ inTransaction: (work) => db.transaction((tx) => work(vatStore(tx, audit))), now });
+}
+
+/**
+ * Workspace subscriptions and complimentary Plus (AIV-P5-028), for the operator console. A workspace subscription is a
+ * platform table (no workspace scope); a complimentary Plus writes the candidate's own row inside that account's scope.
+ * `now` is the injected clock.
+ */
+export function createSubscriptions(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  exists: Pick<Ports, 'workspaceExists' | 'accountExists'>,
+  now: () => Date = () => new Date(),
+): SubscriptionConsole {
+  return subscriptionUseCases({
+    inTransaction: (work) => db.transaction((tx) => work(workspaceSubscriptionStore(tx, audit))),
+    inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
+    ...exists,
+    newId: () => uuidv7(),
+    now,
+  });
 }

@@ -1,0 +1,740 @@
+{
+  "id": "d99b250c-c035-4424-8268-0b48139da81f",
+  "prevId": "c4df2582-daca-4dae-a2f6-ac634259f240",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "billing.feature": {
+      "name": "feature",
+      "schema": "billing",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "group": {
+          "name": "group",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routes": {
+          "name": "routes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "feature_key_check": {
+          "name": "feature_key_check",
+          "value": "\"billing\".\"feature\".\"key\" ~ '^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$'"
+        },
+        "feature_label_check": {
+          "name": "feature_label_check",
+          "value": "btrim(\"billing\".\"feature\".\"label\") <> ''"
+        },
+        "feature_routes_check": {
+          "name": "feature_routes_check",
+          "value": "cardinality(\"billing\".\"feature\".\"routes\") > 0"
+        },
+        "feature_group_check": {
+          "name": "feature_group_check",
+          "value": "\"billing\".\"feature\".\"group\" in ('core', 'evidence', 'interviews', 'branding', 'security', 'platform')"
+        },
+        "feature_type_check": {
+          "name": "feature_type_check",
+          "value": "\"billing\".\"feature\".\"type\" in ('limit', 'monthly_quota', 'on_off', 'on_off_addon', 'addon')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.plan": {
+      "name": "plan",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_amount_minor": {
+          "name": "price_amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "yearly_price_amount_minor": {
+          "name": "yearly_price_amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat": {
+          "name": "vat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trial_days": {
+          "name": "trial_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "members_included": {
+          "name": "members_included",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "live_jobs": {
+          "name": "live_jobs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extra_member_amount_minor": {
+          "name": "extra_member_amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eligibility": {
+          "name": "eligibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_after_months": {
+          "name": "ends_after_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "on_sale_from": {
+          "name": "on_sale_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "plan_audience_check": {
+          "name": "plan_audience_check",
+          "value": "\"billing\".\"plan\".\"audience\" in ('workspace', 'candidate')"
+        },
+        "plan_currency_check": {
+          "name": "plan_currency_check",
+          "value": "\"billing\".\"plan\".\"currency\" = 'AED'"
+        },
+        "plan_period_check": {
+          "name": "plan_period_check",
+          "value": "\"billing\".\"plan\".\"period\" in ('monthly', 'yearly', 'monthly_and_yearly', 'three_months_once')"
+        },
+        "plan_vat_check": {
+          "name": "plan_vat_check",
+          "value": "\"billing\".\"plan\".\"vat\" in ('included', 'excluded')"
+        },
+        "plan_visibility_check": {
+          "name": "plan_visibility_check",
+          "value": "\"billing\".\"plan\".\"visibility\" in ('public', 'private')"
+        },
+        "plan_status_check": {
+          "name": "plan_status_check",
+          "value": "\"billing\".\"plan\".\"status\" in ('draft', 'on_sale')"
+        },
+        "plan_eligibility_check": {
+          "name": "plan_eligibility_check",
+          "value": "\"billing\".\"plan\".\"eligibility\" is null or \"billing\".\"plan\".\"eligibility\" in ('verified_university_email', 'anyone', 'invitation_only')"
+        },
+        "plan_amounts_check": {
+          "name": "plan_amounts_check",
+          "value": "\"billing\".\"plan\".\"price_amount_minor\" >= 0 and coalesce(\"billing\".\"plan\".\"yearly_price_amount_minor\", 0) >= 0 and coalesce(\"billing\".\"plan\".\"extra_member_amount_minor\", 0) >= 0"
+        },
+        "plan_audience_fields_check": {
+          "name": "plan_audience_fields_check",
+          "value": "(\"billing\".\"plan\".\"audience\" = 'workspace' and \"billing\".\"plan\".\"trial_days\" is not null and \"billing\".\"plan\".\"members_included\" is not null and \"billing\".\"plan\".\"live_jobs\" is not null and \"billing\".\"plan\".\"eligibility\" is null and \"billing\".\"plan\".\"ends_after_months\" is null and \"billing\".\"plan\".\"on_sale_from\" is null)\n        or (\"billing\".\"plan\".\"audience\" = 'candidate' and \"billing\".\"plan\".\"vat\" = 'included' and \"billing\".\"plan\".\"trial_days\" is null and \"billing\".\"plan\".\"members_included\" is null and \"billing\".\"plan\".\"live_jobs\" is null and \"billing\".\"plan\".\"extra_member_amount_minor\" is null and \"billing\".\"plan\".\"eligibility\" is not null)"
+        },
+        "plan_name_check": {
+          "name": "plan_name_check",
+          "value": "btrim(\"billing\".\"plan\".\"name\") <> '' and btrim(\"billing\".\"plan\".\"description\") <> ''"
+        },
+        "plan_trial_check": {
+          "name": "plan_trial_check",
+          "value": "\"billing\".\"plan\".\"trial_days\" is null or \"billing\".\"plan\".\"trial_days\" in (0, 7, 14)"
+        },
+        "plan_limits_check": {
+          "name": "plan_limits_check",
+          "value": "coalesce(\"billing\".\"plan\".\"members_included\", 1) >= 1 and coalesce(\"billing\".\"plan\".\"live_jobs\", 1) >= 1 and coalesce(\"billing\".\"plan\".\"ends_after_months\", 1) between 1 and 60"
+        },
+        "plan_yearly_check": {
+          "name": "plan_yearly_check",
+          "value": "(\"billing\".\"plan\".\"period\" = 'monthly_and_yearly') = (\"billing\".\"plan\".\"yearly_price_amount_minor\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.plan_feature": {
+      "name": "plan_feature",
+      "schema": "billing",
+      "columns": {
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "feature_key": {
+          "name": "feature_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number_value": {
+          "name": "number_value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "addon_price_amount_minor": {
+          "name": "addon_price_amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "addon_currency": {
+          "name": "addon_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "plan_feature_plan_id_plan_id_fk": {
+          "name": "plan_feature_plan_id_plan_id_fk",
+          "tableFrom": "plan_feature",
+          "tableTo": "plan",
+          "schemaTo": "billing",
+          "columnsFrom": ["plan_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "plan_feature_feature_key_feature_key_fk": {
+          "name": "plan_feature_feature_key_feature_key_fk",
+          "tableFrom": "plan_feature",
+          "tableTo": "feature",
+          "schemaTo": "billing",
+          "columnsFrom": ["feature_key"],
+          "columnsTo": ["key"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "plan_feature_plan_id_feature_key_pk": {
+          "name": "plan_feature_plan_id_feature_key_pk",
+          "columns": ["plan_id", "feature_key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "plan_feature_kind_check": {
+          "name": "plan_feature_kind_check",
+          "value": "\"billing\".\"plan_feature\".\"kind\" in ('number', 'off', 'on', 'addon')"
+        },
+        "plan_feature_value_check": {
+          "name": "plan_feature_value_check",
+          "value": "(\"billing\".\"plan_feature\".\"kind\" = 'number') = (\"billing\".\"plan_feature\".\"number_value\" is not null) and coalesce(\"billing\".\"plan_feature\".\"number_value\", 0) >= 0"
+        },
+        "plan_feature_addon_check": {
+          "name": "plan_feature_addon_check",
+          "value": "(\"billing\".\"plan_feature\".\"kind\" = 'addon') = (\"billing\".\"plan_feature\".\"addon_price_amount_minor\" is not null) and (\"billing\".\"plan_feature\".\"kind\" = 'addon') = (\"billing\".\"plan_feature\".\"addon_currency\" is not null) and coalesce(\"billing\".\"plan_feature\".\"addon_price_amount_minor\", 1) > 0 and coalesce(\"billing\".\"plan_feature\".\"addon_currency\", 'AED') = 'AED'"
+        },
+        "plan_feature_key_check": {
+          "name": "plan_feature_key_check",
+          "value": "\"billing\".\"plan_feature\".\"feature_key\" not in ('core.members', 'core.jobs')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.subscription": {
+      "name": "subscription",
+      "schema": "billing",
+      "columns": {
+        "candidate_account_id": {
+          "name": "candidate_account_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "plan": {
+          "name": "plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_period_end": {
+          "name": "current_period_end",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stripe_customer_id": {
+          "name": "stripe_customer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripe_subscription_id": {
+          "name": "stripe_subscription_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "subscription_owner_isolation": {
+          "name": "subscription_owner_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": ["public"],
+          "using": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
+          "withCheck": "\"billing\".\"subscription\".\"candidate_account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "subscription_plan_check": {
+          "name": "subscription_plan_check",
+          "value": "\"billing\".\"subscription\".\"plan\" in ('free', 'plus')"
+        },
+        "subscription_status_check": {
+          "name": "subscription_status_check",
+          "value": "\"billing\".\"subscription\".\"status\" in ('active', 'cancel_at_period_end', 'ended')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "billing.vat_rule": {
+      "name": "vat_rule",
+      "schema": "billing",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_key": {
+          "name": "country_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "treatment": {
+          "name": "treatment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_bp": {
+          "name": "rate_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_from": {
+          "name": "effective_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "vat_rule_version_vat_version_version_fk": {
+          "name": "vat_rule_version_vat_version_version_fk",
+          "tableFrom": "vat_rule",
+          "tableTo": "vat_version",
+          "schemaTo": "billing",
+          "columnsFrom": ["version"],
+          "columnsTo": ["version"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "vat_rule_version_country_key_pk": {
+          "name": "vat_rule_version_country_key_pk",
+          "columns": ["version", "country_key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vat_rule_key_check": {
+          "name": "vat_rule_key_check",
+          "value": "\"billing\".\"vat_rule\".\"country_key\" ~ '^[a-z]{2}$'"
+        },
+        "vat_rule_label_check": {
+          "name": "vat_rule_label_check",
+          "value": "btrim(\"billing\".\"vat_rule\".\"label\") <> ''"
+        },
+        "vat_rule_currency_check": {
+          "name": "vat_rule_currency_check",
+          "value": "\"billing\".\"vat_rule\".\"currency\" ~ '^[A-Z]{3}$'"
+        },
+        "vat_rule_treatment_check": {
+          "name": "vat_rule_treatment_check",
+          "value": "\"billing\".\"vat_rule\".\"treatment\" in ('standard', 'reverse_charge')"
+        },
+        "vat_rule_rate_check": {
+          "name": "vat_rule_rate_check",
+          "value": "(\"billing\".\"vat_rule\".\"treatment\" = 'standard' and \"billing\".\"vat_rule\".\"rate_bp\" between 0 and 10000) or (\"billing\".\"vat_rule\".\"treatment\" = 'reverse_charge' and \"billing\".\"vat_rule\".\"rate_bp\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.vat_version": {
+      "name": "vat_version",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "vat_version_version_unique": {
+          "name": "vat_version_version_unique",
+          "nullsNotDistinct": false,
+          "columns": ["version"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "vat_version_reason_check": {
+          "name": "vat_version_reason_check",
+          "value": "btrim(\"billing\".\"vat_version\".\"reason\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.workspace_subscription": {
+      "name": "workspace_subscription",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "members": {
+          "name": "members",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment": {
+          "name": "payment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat_version_id": {
+          "name": "vat_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat_rate_bp": {
+          "name": "vat_rate_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "workspace_subscription_plan_id_plan_id_fk": {
+          "name": "workspace_subscription_plan_id_plan_id_fk",
+          "tableFrom": "workspace_subscription",
+          "tableTo": "plan",
+          "schemaTo": "billing",
+          "columnsFrom": ["plan_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "workspace_subscription_vat_version_id_vat_version_id_fk": {
+          "name": "workspace_subscription_vat_version_id_vat_version_id_fk",
+          "tableFrom": "workspace_subscription",
+          "tableTo": "vat_version",
+          "schemaTo": "billing",
+          "columnsFrom": ["vat_version_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "workspace_subscription_request_key_key": {
+          "name": "workspace_subscription_request_key_key",
+          "nullsNotDistinct": false,
+          "columns": ["request_key"]
+        },
+        "workspace_subscription_workspace_key": {
+          "name": "workspace_subscription_workspace_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "workspace_subscription_members_check": {
+          "name": "workspace_subscription_members_check",
+          "value": "\"billing\".\"workspace_subscription\".\"members\" between 1 and 10000"
+        },
+        "workspace_subscription_period_check": {
+          "name": "workspace_subscription_period_check",
+          "value": "\"billing\".\"workspace_subscription\".\"period\" in ('monthly', 'yearly')"
+        },
+        "workspace_subscription_payment_check": {
+          "name": "workspace_subscription_payment_check",
+          "value": "\"billing\".\"workspace_subscription\".\"payment\" in ('invoice')"
+        },
+        "workspace_subscription_vat_check": {
+          "name": "workspace_subscription_vat_check",
+          "value": "\"billing\".\"workspace_subscription\".\"vat_rate_bp\" between 0 and 10000"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "billing": "billing"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

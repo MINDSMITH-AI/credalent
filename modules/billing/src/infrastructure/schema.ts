@@ -1,6 +1,17 @@
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, integer, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  date,
+  integer,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } from '../domain/feature.ts';
 import { MAX_RATE_BP, VAT_TREATMENTS, type VatTreatmentKind } from '../domain/vat.ts';
 import {
@@ -17,6 +28,13 @@ import {
   type Plan,
 } from '../domain/plan.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
+import {
+  MAX_MEMBERS,
+  PAYMENT_METHODS,
+  SUBSCRIPTION_PERIODS,
+  type PaymentMethod,
+  type SubscriptionPeriod,
+} from '../domain/workspaceSubscription.ts';
 
 export const billing = pgSchema('billing');
 
@@ -237,5 +255,41 @@ export const vatRule = billing.table(
       'vat_rule_rate_check',
       sql`(${t.treatment} = 'standard' and ${t.rateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}) or (${t.treatment} = 'reverse_charge' and ${t.rateBp} is null)`,
     ),
+  ],
+);
+
+// Workspace subscriptions (AIV-P5-028): what a workspace buys, started by an operator. Platform data like `plan`: the
+// workspace is an opaque id with no foreign key (another module owns it), and the row holds no personal data and nothing
+// a tenant wrote, so it has no tenant policy (tenancy.test.ts GLOBAL_TABLES, ADR-012 point 6). It never changes or goes
+// (column grants in grants.sql): add-ons and overrides are #1355 (AIV-P5-041), cancelling is #298 (AIV-P5-017).
+// One subscription per workspace until a plan change exists; the request key makes confirming twice create once.
+export const workspaceSubscription = billing.table(
+  'workspace_subscription',
+  {
+    id: uuid('id').primaryKey(),
+    requestKey: uuid('request_key').notNull(),
+    workspaceId: uuid('workspace_id').notNull(),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plan.id),
+    members: integer('members').notNull(),
+    period: text('period').$type<SubscriptionPeriod>().notNull(),
+    startsOn: date('starts_on', { mode: 'string' }).notNull(),
+    payment: text('payment').$type<PaymentMethod>().notNull(),
+    // The VAT version the rate came from and the rate itself, so a later change never alters this subscription.
+    vatVersionId: uuid('vat_version_id')
+      .notNull()
+      .references(() => vatVersion.id),
+    vatRateBp: integer('vat_rate_bp').notNull(),
+    // From the injected clock (AGENTS.md 3.9).
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique('workspace_subscription_request_key_key').on(t.requestKey),
+    unique('workspace_subscription_workspace_key').on(t.workspaceId),
+    check('workspace_subscription_members_check', sql`${t.members} between 1 and ${sql.raw(String(MAX_MEMBERS))}`),
+    check('workspace_subscription_period_check', sql`${t.period} ${oneOf(SUBSCRIPTION_PERIODS)}`),
+    check('workspace_subscription_payment_check', sql`${t.payment} ${oneOf(PAYMENT_METHODS)}`),
+    check('workspace_subscription_vat_check', sql`${t.vatRateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}`),
   ],
 );

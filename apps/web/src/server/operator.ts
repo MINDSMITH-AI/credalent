@@ -3,7 +3,18 @@ import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import type { Feature, FeatureFields, FeatureMasterContract, Plan, PlanContract, PlanFields } from '@credalent/billing';
+import type {
+  ComplimentaryFields,
+  Feature,
+  FeatureFields,
+  FeatureMasterContract,
+  FirstInvoice,
+  Plan,
+  PlanContract,
+  PlanFields,
+  SubscriptionConsole,
+  WorkspaceSubscriptionFields,
+} from '@credalent/billing';
 import type { Tx } from '@credalent/db';
 import type {
   CatalogueEditor,
@@ -47,6 +58,7 @@ import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
+import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
 import { getWorkspaces } from './workspace';
@@ -594,6 +606,36 @@ export async function createDraftPlan(fields: PlanFields): Promise<string> {
 export async function putPlanOnSale(planId: string, reason: string): Promise<void> {
   const { userId, plans } = await plansFor();
   await plans.putOnSale({ operatorId: userId, planId, reason });
+}
+
+// A subscription is for a workspace or an account that exists. Both answers are metadata only: the directory's summary
+// (ADR-012 point 6) and whether an identity user has this id, never a name or an email.
+let subscriptions: SubscriptionConsole | undefined;
+const subscriptionConsole = (): SubscriptionConsole =>
+  (subscriptions ??= createConsoleSubscriptions({
+    workspaceExists: async (id) => (await opsReads().workspaces.getSummary(id)) !== null,
+    accountExists: async (id) => (await getIdentity().getUser(id)) !== null,
+  }));
+
+/** The first invoice a workspace subscription would make, computed on the server from the plan. Writes nothing. */
+export async function previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> {
+  await billingConsole();
+  return subscriptionConsole().previewWorkspaceSubscription(fields);
+}
+
+/** Starts a workspace subscription as the signed-in operator, once per `requestKey`, audited in the platform log. */
+export async function startWorkspaceSubscription(
+  requestKey: string,
+  fields: WorkspaceSubscriptionFields,
+): Promise<{ id: string }> {
+  const { userId } = await billingConsole();
+  return subscriptionConsole().createWorkspaceSubscription({ operatorId: userId, requestKey, fields });
+}
+
+/** Gives a candidate account Plus for free until its end date, as the signed-in operator, with the reason in the audit log. */
+export async function giveComplimentaryPlus(fields: ComplimentaryFields): Promise<void> {
+  const { userId } = await billingConsole();
+  await subscriptionConsole().grantComplimentaryPlus({ operatorId: userId, fields });
 }
 
 /** A platform audit entry with its operator's display name, or null when they have none (AIV-P2-054). */
