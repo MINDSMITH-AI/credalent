@@ -220,6 +220,9 @@ export const PLATFORM_ACTIONS = [
   'catalogue.published',
   // AIV-P5-026: a moderation decision on a job listing, by the job id.
   'listing.moderated',
+  // AIV-P5-039: an operator added or edited a feature of the feature master, by its key.
+  'feature.added',
+  'feature.edited',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -250,6 +253,12 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'decision',
   'published',
   'workspaceId',
+  // AIV-P5-039: a feature of the feature master (its fixed key, label, group, type and routes).
+  'featureKey',
+  'featureLabel',
+  'featureGroup',
+  'featureType',
+  'featureRoutes',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

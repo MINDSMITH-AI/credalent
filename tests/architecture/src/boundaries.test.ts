@@ -67,12 +67,14 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped discardDraft from OPERATOR_ONLY_CALL -> this test failed (ops/services/discard.ts missing)
   // SAFETY: mutation check: dropped decideListing from OPERATOR_ONLY_CALL -> this test failed (moderation/services/m.ts missing)
   // SAFETY: mutation check: dropped saveDraftRegion from OPERATOR_ONLY_CALL -> this test failed (regions/services/r.ts missing)
+  // SAFETY: mutation check: dropped addFeature|editFeature from OPERATOR_ONLY_CALL -> this test failed (features/services/f.ts missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
         .filter((v) => v.rule === 'operator-only-writes')
         .map((v) => v.file),
     ).toEqual([
+      'apps/web/src/features/features/services/f.ts',
       'apps/web/src/features/job-new/services/hint.ts',
       'apps/web/src/features/job-new/services/z.ts',
       'apps/web/src/features/job-types/services/w.ts',

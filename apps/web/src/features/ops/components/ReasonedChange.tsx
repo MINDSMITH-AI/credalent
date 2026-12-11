@@ -23,7 +23,8 @@ export type ReasonedChangeProps = {
   /** Omit for a change that needs no reason: the card then has no reason field. */
   reason?: { value: string; onChange: (value: string) => void; hint: string };
   canConfirm: boolean;
-  onConfirm: () => Promise<void>;
+  /** Resolves to `false` for a refusal the form already explained (the card then stays open); a rejection also counts as one. */
+  onConfirm: () => Promise<void | boolean>;
   /** The success message once confirmed; null before. */
   done: ReactNode;
   /** An icon for the trigger: it then shows the icon alone, `open` as its tooltip and `openLabel` as its name. `primary` is then ignored: only for secondary actions in a crowded row. */

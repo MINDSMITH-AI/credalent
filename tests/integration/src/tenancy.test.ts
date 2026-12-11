@@ -48,6 +48,8 @@ const GLOBAL_TABLES: Record<string, string> = {
     'The operator console lists workspaces from it (ADR-012): workspace id and created date only, nothing a tenant wrote.',
   'audit.platform_entry':
     'What Credalent operators did, outside any workspace (ADR-012); aivera_app may only insert, never read it.',
+  'billing.feature':
+    'The feature master (AIV-P5-039): what Credalent can do, keys, labels and the routes each guards; platform data an operator edits, no tenant data, no personal data.',
   'ops.platform_setting':
     'One row of platform settings the operators change (ADR-012 point 9, AIV-P2-039): no tenant data, no personal data.',
   // SAFETY: mutation check: removed 'regional_hint' from this list -> the forced-RLS test failed (named jobs.catalogue_regional_hint)
@@ -147,7 +149,7 @@ const TENANT_KEY: Record<string, string> = { 'workspaces.workspace': 'id' };
  * are checked for the `app.candidate_account_id` policy instead of the workspace one. A table in the schema that is
  * missing here is a violation, never skipped. Row isolation between two accounts: candidate-accounts.test.ts.
  */
-const ACCOUNT_SCHEMAS = ['candidate_accounts', 'billing'];
+const ACCOUNT_SCHEMAS = ['candidate_accounts'];
 const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.account': 'identity_user_id',
   'candidate_accounts.profile': 'account_id',
@@ -160,7 +162,8 @@ const ACCOUNT_TABLES: Record<string, string> = {
   // A candidate's Plus subscription (AIV-P4-001): the account's own, never a workspace's.
   'billing.subscription': 'candidate_account_id',
 };
-const isAccountTable = (table: string) => ACCOUNT_SCHEMAS.some((schema) => table.startsWith(`${schema}.`));
+const isAccountTable = (table: string) =>
+  table in ACCOUNT_TABLES || ACCOUNT_SCHEMAS.some((schema) => table.startsWith(`${schema}.`));
 
 type Setting = 'app.workspace_id' | 'app.candidate_account_id' | 'app.user_id';
 /** The expression every policy must use, exactly as PostgreSQL prints the one `tenantPolicy` (or `candidateAccountPolicy`) generates. */

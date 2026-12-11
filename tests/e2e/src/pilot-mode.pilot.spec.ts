@@ -136,6 +136,16 @@ test('Scenario: A recruiter signs in to My desk, and every sidebar page shows no
   for (const path of paths) await expectNoPriceOrCandidateLink(page, path);
 });
 
+// AIV-P5-039: the pilot shows no plan, price or limit anywhere, so the operator's feature master is not found either.
+// SAFETY: mutation check: removed the pilotMode check from server/operator.ts billingConsole -> this test failed (200, the master rendered)
+test('Scenario: The pilot shows no feature master: an operator gets 404 and no feature is listed', async ({ page }) => {
+  await signInOperator(page, PIA);
+  const response = await page.goto('/ops/billing/features');
+  expect(response?.status()).toBe(404);
+  await expect(page.locator('body')).not.toContainText('core.members');
+  await expect(page.getByRole('button', { name: 'Add a feature' })).toHaveCount(0);
+});
+
 test('Scenario: The rubric page of a job with a public listing has no "View public listing"', async ({ page }) => {
   // seed.ts's candidate-site employer: its five jobs are listed on the (closed) candidate site.
   await signIn(page, { email: 'employer@example.com' });

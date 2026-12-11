@@ -85,17 +85,17 @@ const everyExportChecked = (text: string, policy = PLATFORM_OPERATOR_POLICY, ent
 // AIV-P2-036 (ADR-012 point 6): console code (the /ops area, features/ops*, server/ops*, modules/ops) reads platform
 // metadata only through these modules' contracts, and never holds the pool; server/operator.ts wires the reads.
 const OPS_READ_AREA = /[/\\]src[/\\](?:app[/\\]\(ops\)[/\\]|features[/\\]ops(?:-[^/\\]+)?[/\\]|server[/\\]ops[^/\\]*$)/;
-const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit']);
+const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing']);
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;
 // `@/server/…` or a relative path resolved to src/server/: of the app's server code (the pool, the full workspaces and
 // jobs contracts), console code imports only operator.ts, which holds the policy and the metadata reads.
 const APP_SERVER = /(?:^@|[/\\]src)[/\\]server[/\\]([^/\\]+?)(?:\.tsx?)?$/;
 const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
-// AIV-P2-037, AIV-P2-039 (ADR-012 points 7 and 9), AIV-P2-045, AIV-P2-046 and AIV-P2-059 (ADR-013 point 15): the contract methods that change a
-// workspace, a platform setting or the catalogue draft for an operator take no member context and check no role, so only
+// AIV-P2-037, AIV-P2-039 (ADR-012 points 7 and 9), AIV-P2-045, AIV-P2-046 and AIV-P2-059 (ADR-013 point 15), AIV-P5-039: the contract methods that change a
+// workspace, a platform setting, the feature master or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|retireDraftEntry|requestEval|decideListing)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|retireDraftEntry|requestEval|decideListing|addFeature|editFeature)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
