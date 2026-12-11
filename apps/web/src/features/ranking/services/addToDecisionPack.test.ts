@@ -84,6 +84,22 @@ describe('addToDecisionPack', () => {
     expect(decisions.addMembers).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: dropped the `.filter((a) => a.stage !== 'removed')` -> this test failed (createPack called)
+  it('an application removed from the job (AIV-P1-465) refuses the whole addition, writing nothing', async () => {
+    intake.listApplicationsForJob.mockResolvedValue([
+      { applicationId: SARA_APP, personId: 'p-sara', stage: 'removed' },
+      { applicationId: ARJUN_APP, personId: 'p-arjun', stage: 'assessing' },
+    ]);
+    const result = await addToDecisionPack({
+      jobId: JOB,
+      applicationIds: [SARA_APP, ARJUN_APP],
+      pack: { name: 'Round 2 shortlist' },
+      reason: WHY,
+    });
+    expect(result).toEqual({ ok: false, error: 'notOnJob' });
+    expect(decisions.createPack).not.toHaveBeenCalled();
+  });
+
   it('a refused pack change, a role refusal and a malformed input', async () => {
     decisions.addMembers.mockRejectedValueOnce(new PackError('pack_decided'));
     expect(

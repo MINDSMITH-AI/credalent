@@ -40,7 +40,9 @@ export async function shortlistIn(
   const names = new Map(
     rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => [c.id, c.name] as const) : [],
   );
-  return { rows: shortlistRows(toCandidateRows(applicants, ranking.rows, (id) => names.get(id))), applicants: people };
+  // A removed application (AIV-P1-465) is off the job: it is neither offered nor sent.
+  const onJob = applicants.filter((a) => a.stage !== 'removed');
+  return { rows: shortlistRows(toCandidateRows(onJob, ranking.rows, (id) => names.get(id))), applicants: people };
 }
 
 /**
