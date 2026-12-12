@@ -173,6 +173,13 @@ async function sendAnother(page: Page) {
     await expect(page.getByRole('button', { name: /^Preview as / })).toBeVisible({ timeout: 2000 });
   }).toPass();
 }
+/** "Send to {name}" opens the preview-confirm card (AIV-P1-477); its own Send is the only thing that shares. */
+async function confirmSend(page: Page, name = 'Huda Client') {
+  await page.getByRole('button', { name: `Send to ${name}` }).click();
+  const card = page.getByRole('dialog', { name: `Preview: send the shortlist to ${name}` });
+  await card.getByRole('button', { name: `Send to ${name}` }).click();
+  await expect(card).toBeHidden();
+}
 // A person's tick, never their "Recommend … to the client" box (AIV-P1-471).
 const box = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(`^(?!Recommend ).*${name}`) });
 
@@ -216,7 +223,14 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await expect(dialog).not.toContainText('Fatima');
   expect(await stored()).toMatchObject({ links: 0, emails: 0, shared: 0 });
   await page.keyboard.press('Escape');
+  // AIV-P1-477 "Sending needs a confirm": the card names who, to whom and the link, and shares nothing yet.
   await page.getByRole('button', { name: 'Send to Huda Client' }).click();
+  const card = page.getByRole('dialog', { name: 'Preview: send the shortlist to Huda Client' });
+  await expect(card).toContainText('Nothing changes until you confirm.');
+  await expect(card).toContainText(/To: huda\+send-\d+@example\.com/);
+  await expectAccessible(page);
+  expect(await stored()).toMatchObject({ links: 0, emails: 0, shared: 0 });
+  await card.getByRole('button', { name: 'Send to Huda Client' }).click();
   await expect(
     page.getByRole('heading', { name: 'Sent. We will tell you the moment Huda Client answers.' }),
   ).toBeVisible();
@@ -228,6 +242,17 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   expect(await stored()).toMatchObject({ links: 1, live: 1, emails: 1, shared: 1 });
   // The token is in no page URL.
   expect(page.url()).not.toContain('/share/');
+  // AIV-P1-477 "Copy the client link": shown once, copied by its button, and it opens the client's page.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copy = page.getByRole('button', { name: 'Copy the link for Huda Client' });
+  await copy.click();
+  await expect(copy).toHaveText('Copied');
+  const link = await page.getByRole('textbox', { name: 'Link to send to Huda Client' }).inputValue();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  const client = await page.context().newPage();
+  expect((await client.goto(new URL(link).pathname))?.status()).toBe(200);
+  await expect(client.getByText('Daniel Novak').first()).toBeVisible();
+  await client.close();
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const [row] = await withWorkspace(db, workspaceId, (tx) =>
@@ -257,7 +282,7 @@ test('Scenario: Undo send within 30 seconds: the link is revoked and the email c
   await openSend(page);
   // Its own send, so the 30 seconds start here, whatever the test before took.
   await sendAnother(page);
-  await page.getByRole('button', { name: 'Send to Huda Client' }).click();
+  await confirmSend(page);
   const undo = page.getByRole('button', { name: 'Undo send' });
   await expect(undo).toBeVisible();
   const before = await stored();
@@ -302,6 +327,11 @@ test('Scenario: Keyboard: tick, add a recipient, pick a day, write the note, pre
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Send to Huda Client' }).focus();
   await page.keyboard.press('Enter');
+  // The card opens on Cancel; its Send is the next stop.
+  const card = page.getByRole('dialog', { name: 'Preview: send the shortlist to Huda Client' });
+  await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await card.getByRole('button', { name: 'Send to Huda Client' }).focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Undo send' })).toBeVisible();
   expect(await stored()).toMatchObject({ live: before.live + 2, emails: before.emails + 2 });
   // After 30 seconds "Undo send" gives way to "Revoke link", one per person.
@@ -309,6 +339,18 @@ test('Scenario: Keyboard: tick, add a recipient, pick a day, write the note, pre
   await expect(page.getByRole('button', { name: 'Undo send' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Revoke link for Huda Client' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Revoke link for Falcon Pay CTO' })).toBeVisible();
+  // AIV-P1-477 "issue a new one later": after its confirm the old link stops and the new one is shown to copy.
+  const old = await page.getByRole('textbox', { name: 'Link to send to Falcon Pay CTO' }).inputValue();
+  await page.getByRole('button', { name: 'Issue a new link for Falcon Pay CTO' }).click();
+  const reissue = page.getByRole('dialog', { name: 'Preview: issue a new link for Falcon Pay CTO' });
+  await reissue.getByRole('button', { name: 'Issue a new link' }).click();
+  await expect(reissue).toBeHidden();
+  const fresh = page.getByRole('textbox', { name: 'Link to send to Falcon Pay CTO' });
+  await expect(fresh).not.toHaveValue(old);
+  const client = await page.context().newPage();
+  await client.goto(new URL(old).pathname);
+  await expect(client.getByText('This link does not work', { exact: false })).toBeVisible();
+  await client.close();
 });
 
 for (const theme of themes) {

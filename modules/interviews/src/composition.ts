@@ -23,7 +23,7 @@ import type { Handler, Scheduler } from '@credalent/db/consumer';
 import { enqueue, newEnvelope, type EventDefinition } from '@credalent/db/outbox';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
+import { assertJobOpen, type ApprovedRubricReads, type JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
 import { eq, sql } from 'drizzle-orm';
@@ -149,7 +149,10 @@ export function createInterviews(
   decisions?: DecisionPorts &
     Partial<
       Pick<SubmitPorts, 'suggestedQuestions'> &
-        Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'cancelReminder'> &
+        Pick<
+          Ports,
+          'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled' | 'cancelReminder'
+        > &
         Pick<OfferPorts, 'auditTimesOffered'> & {
           /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
           variants: {
@@ -184,10 +187,12 @@ export function createInterviews(
       return grantsCover(grants, job);
     },
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
+    jobOpen: async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
     ...(decisions?.interviewGaps && { interviewGaps: decisions.interviewGaps }),
     ...(decisions?.auditMeetingLink && { auditMeetingLink: decisions.auditMeetingLink }),
     ...(decisions?.auditPanel && { auditPanel: decisions.auditPanel }),
     ...(decisions?.auditRescheduled && { auditRescheduled: decisions.auditRescheduled }),
+    ...(decisions?.auditScheduled && { auditScheduled: decisions.auditScheduled }),
     ...(decisions?.cancelReminder && { cancelReminder: decisions.cancelReminder }),
     ...(decisions?.auditTimesOffered && { auditTimesOffered: decisions.auditTimesOffered }),
     newToken,

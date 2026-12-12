@@ -47,6 +47,8 @@ export type SheetPorts = {
   publishSheetStep(tx: Tx, sheet: SheetImport): Promise<void>;
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
+  /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
+  jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /** Intake's own `receiveBatch`: one confirmation, audited last. */
   receiveBatch(ctx: WorkspaceContext, input: ReceiveBatchInput): Promise<{ batchId: string }>;
   /** Every email, lower-cased, of the people with an application on the job (the candidates module's record). */
@@ -123,6 +125,7 @@ export function sheetImportUseCases(p: SheetPorts) {
     async startSheetImport(ctx: WorkspaceContext, input: { jobId: string; fileId: string }) {
       await p.authorize(ctx, 'candidate.create');
       if (!(await p.jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+      await p.jobOpen(ctx, input.jobId);
       const sheet: SheetImport = {
         id: p.newId(),
         workspaceId: ctx.workspaceId,

@@ -1,10 +1,13 @@
 'use server';
 
 import { CandidateError } from '@credalent/candidates';
+import { assertJobOpen } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
+import { getIntake } from '@/server/intake';
+import { getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
 import { inActiveWorkspace } from '@/server/workspace';
 import { mergeSchema, undoMergeSchema, type MergeResult } from '../domain/duplicates.ts';
@@ -36,8 +39,16 @@ async function run(work: Parameters<typeof inActiveWorkspace>[0]): Promise<Merge
 export async function mergeDuplicate(input: unknown): Promise<MergeResult> {
   const parsed = mergeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const { survivorId, mergedId, reason } = parsed.data;
-  return run((ctx) => getCandidates().mergePeople(ctx, survivorId, mergedId, reason));
+  const { jobId, survivorId, mergedId, reason } = parsed.data;
+  return run(async (ctx) => {
+    // The ranking the merge came from, and one of the two people must be on it: a request cannot name any open job.
+    const job = await getJobs().getJob(ctx, jobId);
+    if (!job) throw new ForbiddenError();
+    assertJobOpen(job);
+    const onJob = await getIntake().listApplicationsOfPeople(ctx, [survivorId, mergedId]);
+    if (!onJob.some((a) => a.jobId === job.id)) throw new ForbiddenError();
+    return getCandidates().mergePeople(ctx, survivorId, mergedId, reason);
+  });
 }
 
 export async function undoMerge(input: unknown): Promise<MergeResult> {

@@ -49,16 +49,18 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
   const { candidateId, jobId, competencyId } = parsed.data;
   try {
     const evidence = getEvidence();
-    const opened = await inActiveWorkspace(async (ctx) => ({
-      // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
-      // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
-      noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
-      // One competency's ask joins the open draft, or starts one; a sent request comes back unchanged (AIV-P1-455).
-      request: competencyId
-        ? await evidence.createDraftRequest(ctx, { candidateId, jobId, competencyId })
-        : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
-          (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
-    }));
+    const opened = await inActiveWorkspace(async (ctx) => {
+      return {
+        // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
+        // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
+        noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
+        // One competency's ask joins the open draft, or starts one; a sent request comes back unchanged (AIV-P1-455).
+        request: competencyId
+          ? await evidence.createDraftRequest(ctx, { candidateId, jobId, competencyId })
+          : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
+            (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
+      };
+    });
     if (!opened) forbidden();
     const { status, sentChannel, id: requestId } = opened.value.request;
     if (status !== 'draft')

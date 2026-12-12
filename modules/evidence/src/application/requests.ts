@@ -1,6 +1,7 @@
 import { recordFallback } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credalent/workspaces';
+import { assertJobOpen } from '@credalent/jobs';
 import type { NewEntry } from '@credalent/audit';
 import { EvidenceError } from '../domain/evidence.ts';
 import {
@@ -74,7 +75,7 @@ export type EvidenceRequestView = EvidenceRequest & { items: OpenClaim[]; listed
  * Where a candidate's open request for a job stands (AIV-P1-105): ids, status, send time and the automatic reminders
  * sent (My desk's "Reminded automatically twice", AIV-P2-017) only.
  */
-export type OpenRequestStatus = Pick<EvidenceRequest, 'candidateId' | 'status' | 'sentAt' | 'followUpsSent'>;
+export type OpenRequestStatus = Pick<EvidenceRequest, 'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent'>;
 
 /** One request item as `evidence.draftRequest` reads it: its claim and, when the mapping named one, what would show it. */
 export type DraftSource = { itemId: string; text: string };
@@ -267,6 +268,8 @@ export function requestUseCases(ports: RequestPorts) {
     for (const send of sends) {
       const { requestId, message, followUp, channel } = send;
       let found = await load(ctx, requestId);
+      // A closed job sends nothing (AIV-P1-478): its drafts stay drafts.
+      assertJobOpen(await candidateJob(ctx, found.candidateId, found.jobId));
       const hadListedProfile = found.listedProfile !== null;
       if (!canMove(found.status, 'sent', 'user')) throw new EvidenceError('request_status');
       if (send.withoutListedProfile && found.listedProfile) {
@@ -300,6 +303,9 @@ export function requestUseCases(ports: RequestPorts) {
           before: { status: found.status },
           after: {
             status: 'sent',
+            // The job's audit trail finds the request by its job (AIV-P1-476).
+            jobId: found.jobId,
+            candidateId: found.candidateId,
             followUpAfterDays: policy.afterDays,
             followUpMaxCount,
             channel,
@@ -332,6 +338,8 @@ export function requestUseCases(ports: RequestPorts) {
       // The candidate's application for the job (the intake resolver): a job-scoped member is checked on it.
       const job = await candidateJob(ctx, input.candidateId, input.jobId);
       await authorize(ctx, 'candidate.create', job ?? undefined);
+      // A closed job asks nobody for anything (AIV-P1-478).
+      assertJobOpen(job);
       const rubric = (await approvedRubric?.(ctx.tx, ctx.workspaceId, input.jobId)) ?? null;
       // SAFETY: the ask text is the approved rubric's line for a competency on it, never anything the client sent.
       const asked =
@@ -510,7 +518,7 @@ export function requestUseCases(ports: RequestPorts) {
         action: 'evidence_request.closed',
         subject: { type: 'evidence_request', id: requestId },
         before: { status: found.status },
-        after: { status: 'closed' },
+        after: { status: 'closed', jobId: found.jobId, candidateId: found.candidateId },
       });
     },
 

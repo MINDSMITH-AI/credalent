@@ -11,7 +11,14 @@ import { SendShortlist } from '@/features/decision-pack/components/SendShortlist
 // AIV-P1-268: "Send the shortlist" with its controller; the server actions and the router are faked. The send, the
 // undo and the reminder are proven against PostgreSQL in tests/integration/src/send-shortlist.test.ts. Synthetic cast
 // only (personas.md, epic #958's mapping).
-const fake = vi.hoisted(() => ({ send: vi.fn(), undo: vi.fn(), revoke: vi.fn(), refresh: vi.fn() }));
+const fake = vi.hoisted(() => ({
+  send: vi.fn(),
+  undo: vi.fn(),
+  revoke: vi.fn(),
+  reissue: vi.fn(),
+  copy: vi.fn(),
+  refresh: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fake.refresh }) }));
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -51,12 +58,15 @@ const page = (over: Partial<SendPage> = {}): SendPage => ({
   location: 'Dubai',
   applicants: 21,
   notAssessed: 0,
+  interviewed: 0,
   rows: ROWS,
+  unscored: [],
   guide: true,
   decision: { state: 'none', packId: null, mayDecide: true },
   recipient: { name: 'Huda Client', email: 'huda@example.com' },
   answerBy: ['2026-12-08', '2026-12-09', '2026-12-11'],
   outbound: true,
+  linkDays: 14,
   workspace: 'Gulf Talent Partners',
   sender: 'Layla Haddad',
   sent: null,
@@ -69,6 +79,8 @@ function Harness({ value }: { value: SendPage }) {
     sendShortlist: fake.send,
     undoSend: fake.undo,
     revokeClientLink: fake.revoke,
+    reissueClientLink: fake.reissue,
+    copy: fake.copy,
   });
   return (
     <SendShortlist page={value} view={view} branding={{ name: 'Gulf Talent Partners', logoSrc: null, accent: 'ink' }} />
@@ -80,6 +92,13 @@ const show = (value = page()) =>
       <Harness value={value} />
     </IntlProvider>,
   );
+
+/** "Send to {name}" opens the preview-confirm card (AIV-P1-477); its own button sends. */
+async function sendTo(name: string) {
+  await userEvent.click(screen.getByRole('button', { name: `Send to ${name}` }));
+  const card = screen.getByRole('dialog', { name: `Preview: send the shortlist to ${name}` });
+  await userEvent.click(within(card).getByRole('button', { name: `Send to ${name}` }));
+}
 
 describe('Feature: Send the shortlist to the client in Simple mode', () => {
   it('Scenario: The three steps, ticked by the Interview suggestion', () => {
@@ -109,7 +128,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
   });
 
   it('Scenario: Nothing is shared until she sends: the preview shows the three and the note, and calls nothing', async () => {
-    fake.send.mockResolvedValue({ status: 'sent' });
+    fake.send.mockResolvedValue({ status: 'sent', links: [] });
     show();
     const note = 'Hi Huda, here are the 3 strongest of 21 for the QA role. One click on each tells me who to book.';
     await userEvent.type(screen.getByRole('textbox', { name: 'Your note to the client' }), note);
@@ -121,7 +140,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(dialog.textContent).not.toContain('Fatima');
     expect(fake.send).not.toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
+    await sendTo('Huda Client');
     expect(fake.send).toHaveBeenCalledExactlyOnceWith({
       jobId: id(9),
       candidateIds: [id(1), id(2), id(3)],
@@ -136,7 +155,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
 
   // AIV-P1-471: "Recommended" only from the recruiter's choice, and only for someone ticked.
   it('Scenario: "Recommend to the client" is off by default, shows in the preview and is sent for ticked people only', async () => {
-    fake.send.mockResolvedValue({ status: 'sent' });
+    fake.send.mockResolvedValue({ status: 'sent', links: [] });
     show();
     const daniel = screen.getByRole('checkbox', { name: 'Recommend Daniel Novak to the client' }) as HTMLInputElement;
     expect(daniel.checked).toBe(false);
@@ -152,7 +171,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
       'Priya Nair: Option 2',
     ]);
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
+    await sendTo('Huda Client');
     expect(fake.send).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ candidateIds: [id(1), id(2)], recommended: [id(2)] }),
     );
@@ -235,20 +254,77 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(screen.queryByText('No one is at Interview yet.')).toBeNull();
   });
 
-  it('Scenario Outline: the job has no client contact: step 2 asks for a name and email', async () => {
+  // AIV-P1-477: Send stays disabled until every recipient has a name and a valid email; each field says what it lacks.
+  it('Scenario: Send stays disabled without a recipient', async () => {
     show(page({ recipient: null }));
     expect(screen.getByText('This job has no client contact yet. Enter who should get the shortlist.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Send to the client' }));
-    expect(fake.send).not.toHaveBeenCalled();
+    expect((screen.getByRole('button', { name: 'Send to the client' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Enter their name.')).toBeTruthy();
+    await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'QA Client Two');
+    await userEvent.type(screen.getByRole('textbox', { name: /Email/ }), 'qa-client2@example');
+    expect((screen.getByRole('button', { name: 'Send to QA Client Two' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.type(screen.getByRole('textbox', { name: /Email/ }), '.com');
+    expect((screen.getByRole('button', { name: 'Send to QA Client Two' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(fake.send).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-477: nothing reaches a client by one click.
+  it('Scenario: Sending needs a confirm, then each link can be copied', async () => {
+    fake.send.mockResolvedValue({
+      status: 'sent',
+      links: [{ client: 'Huda Client', url: 'https://credalent.example/share/t1' }],
+    });
+    fake.copy.mockResolvedValue(undefined);
+    const { rerender } = show();
+    await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
+    const card = screen.getByRole('dialog', { name: 'Preview: send the shortlist to Huda Client' });
+    for (const text of [
+      'Nothing changes until you confirm.',
+      '3 people: Priya Nair, Daniel Novak, Hessa Al Mazrouei',
+      'To: huda@example.com',
+      'working for 14 days',
+    ])
+      expect(card.textContent).toContain(text);
+    expect(fake.send).not.toHaveBeenCalled();
+    await userEvent.click(within(card).getByRole('button', { name: 'Send to Huda Client' }));
+    expect(fake.send).toHaveBeenCalledOnce();
+    // The refresh brings the send in, as the server renders it.
+    rerender(
+      <IntlProvider {...intl}>
+        <Harness
+          value={page({
+            sent: {
+              packId: id(20),
+              client: 'Huda Client',
+              sharedAt: new Date(),
+              today: true,
+              undoUntil: null,
+              openedAt: null,
+              decided: 0,
+              of: 3,
+              interviews: 0,
+              links: [{ shareId: id(21), client: 'Huda Client' }],
+            },
+          })}
+        />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Copy the link for Huda Client' }));
+    expect(fake.copy).toHaveBeenCalledExactlyOnceWith('https://credalent.example/share/t1');
+    expect(screen.getByRole('button', { name: 'Copy the link for Huda Client' }).textContent).toBe('Copied');
   });
 
   it('Scenario Outline: the send fails: nothing was sent, and "Try again" sends again', async () => {
     fake.send.mockResolvedValue({ status: 'error', error: 'failed' });
     show();
-    await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
+    await sendTo('Huda Client');
     expect(screen.getByRole('alert').textContent).toContain('That did not go through.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: /Preview: send the shortlist/ })).getByRole('button', {
+        name: 'Send to Huda Client',
+      }),
+    );
     expect(fake.send).toHaveBeenCalledTimes(2);
   });
 
@@ -300,5 +376,53 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     );
     expect(screen.queryByRole('button', { name: 'Undo send' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Revoke link for Huda Client' })).toBeTruthy();
+  });
+
+  // AIV-P1-477: nobody drops off "Who goes in" without a word.
+  it('Scenario: Unscored people are shown with a reason', () => {
+    show(page({ unscored: [{ candidateId: id(7), name: 'Daniel Novak', noEvidence: false }] }));
+    const list = screen.getByRole('list', { name: 'Not scored yet' });
+    expect(list.textContent).toBe('Daniel Novak · Not assessed yet: request evidence or re-assess first');
+    expect(within(list).queryByRole('checkbox')).toBeNull();
+  });
+
+  // AIV-P1-477: Karim's Round 1 is done: the panel says so and links to the ranking.
+  it('Scenario: The Decision panel counts interviewed people', () => {
+    show(page({ rows: [person(5, 'Omar Haddad', 40, 20, 'moreEvidence')], interviewed: 1 }));
+    expect(screen.getByText(/1 interviewed: add them to a decision pack\./)).toBeTruthy();
+    expect(screen.queryByText(/No one is at Interview yet/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open the ranking' }).getAttribute('href')).toBe(
+      `/app/jobs/${id(9)}/candidates?stage=interview`,
+    );
+  });
+
+  // AIV-P1-477: a bounced email need not end the client step.
+  it('Scenario: Issue a new link after a confirm, and copy it', async () => {
+    fake.reissue.mockResolvedValue('https://credalent.example/share/t2');
+    show(
+      page({
+        sent: {
+          packId: id(20),
+          client: 'Huda Client',
+          sharedAt: new Date(Date.now() - 60_000),
+          today: true,
+          undoUntil: null,
+          openedAt: null,
+          decided: 0,
+          of: 3,
+          interviews: 0,
+          links: [{ shareId: id(21), client: 'Huda Client' }],
+        },
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Issue a new link for Huda Client' }));
+    const card = screen.getByRole('dialog', { name: 'Preview: issue a new link for Huda Client' });
+    expect(card.textContent).toContain('The old link stops working at once.');
+    expect(fake.reissue).not.toHaveBeenCalled();
+    await userEvent.click(within(card).getByRole('button', { name: 'Issue a new link' }));
+    expect(fake.reissue).toHaveBeenCalledExactlyOnceWith({ jobId: id(9), packId: id(20), shareId: id(21) });
+    expect((screen.getByRole('textbox', { name: 'Link to send to Huda Client' }) as HTMLInputElement).value).toBe(
+      'https://credalent.example/share/t2',
+    );
   });
 });

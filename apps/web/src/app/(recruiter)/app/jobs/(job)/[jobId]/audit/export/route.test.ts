@@ -64,6 +64,7 @@ vi.mock('@/server/workspace', async () => {
   const { forbidden } = await import('next/navigation');
   return {
     getWorkspaces: () => ({ authorize }),
+    workspaceTimeZone: async () => 'Asia/Dubai',
     // As server/workspace.ts: a refusal inside the work becomes the 403.
     inActiveWorkspace: async (fn: (c: typeof ctx) => unknown) => {
       if (!member) return null;
@@ -120,7 +121,7 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
     displayName = 'ayesha.perera@example.com';
     const body = await (await get()).text();
     expect(body).toContain('"Member with no name (ayesha)","user","","Arjun Menon"');
-    expect(body).toContain(' UTC by Member with no name (ayesha).');
+    expect(body).toContain(' (Gulf time) by Member with no name (ayesha).');
     expect(body).not.toContain('@');
   });
 

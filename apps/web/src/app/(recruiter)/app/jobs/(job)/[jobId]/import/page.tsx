@@ -15,6 +15,8 @@ export default async function ImportPage({ params }: PageProps<'/app/jobs/[jobId
   // No workspace, or not found or forbidden: the layout renders that instead.
   if (!loaded || 'missing' in loaded) return null;
   if (!loaded.canImport) forbidden();
+  // A closed job takes no CVs (AIV-P1-478): the header's banner says so and offers "Reopen job"; the upload refuses too.
+  if (loaded.header.job.stage === 'closed') return null;
   const view = await loadAddCvs(loaded.header.job.id);
   if (!view) return null;
   return <ImportClient view={view} jobId={loaded.header.job.id} jobTitle={loaded.header.job.title} />;

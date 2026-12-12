@@ -42,7 +42,8 @@ export function AddCvsButton(props: ButtonProps) {
 /**
  * Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. Deviations: the
  * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" nor "Invite someone new" (AIV-P1-280),
- * nor the application days' badge of a published job (AIV-P3-017: no artboard draws the dates).
+ * nor the application days' badge of a published job (AIV-P3-017: no artboard draws the dates), nor a closed job's line
+ * "This job is closed. Reopen it to make changes." (AIV-P1-478: no artboard draws a closed job).
  */
 export function JobHeader({
   view,
@@ -141,6 +142,12 @@ export function JobHeader({
           </div>
         }
       />
+      {/* AIV-P1-478: every tab says the job is closed; "Reopen job" is the header's own action, for admins and recruiters. */}
+      {view.closed && (
+        <output className="mb-4 flex flex-wrap items-center gap-2 rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
+          {t('jobHeader.closedBanner')}
+        </output>
+      )}
       <nav aria-label={t('jobHeader.stagesLabel')}>
         {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): each step is a short line, not the artboards' card with a status line. */}
         {/* Every step is numbered and says Done, Current or Not started in words beside its icon (AIV-P1-337); the bar

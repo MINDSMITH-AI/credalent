@@ -582,7 +582,7 @@ export { RECIPIENTS_MAX };
 
 /** `sent`: the emails are queued. `linked`: sending is off here, so each link is returned once for the person to send. */
 export type ShareResult =
-  | { status: 'sent' }
+  | { status: 'sent'; links: { client: string; url: string }[] }
   | { status: 'linked'; links: { client: string; url: string }[] }
   | { status: 'error'; error: 'invalid' | 'rawData' | 'failed' };
 
