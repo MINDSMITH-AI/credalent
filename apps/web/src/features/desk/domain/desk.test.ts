@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   approvalItems,
   byAge,
+  coverageOf,
   dayPart,
   demoWorkspace,
   jobCard,
@@ -222,7 +223,7 @@ describe('"Things need you today" counts every action card, the kept items too (
 
 /** A ranking row whose verified score is `verified`; the rest is what the desk does not read. */
 const rankingRow = (candidateId: string, backedScore: number, verified: number | null) =>
-  ({ candidateId, backedScore, verifiedScore: verified, upperBound: backedScore }) as RankingRow;
+  ({ candidateId, backedScore, verifiedScore: verified, upperBound: backedScore, skills: [] }) as unknown as RankingRow;
 
 const app = (personId: string, stage: 'new' | 'interview' = 'new') => ({
   applicationId: `a-${personId}`,
@@ -277,6 +278,7 @@ describe('A job’s card: best match, buckets and the people to invite (AIV-P1-2
       best: { backed: 82, upTo: 82 },
       // Hessa is 74 with 40 verified: 54% of the match, so Interview.
       counts: { interview: 4, verifyFirst: 2, maybe: 1, moreEvidence: 1 },
+      coverage: { backed: 0, claim: 0, unknown: 0 },
       next: { kind: 'sendShortlist', packId: 'pk1' },
     });
     expect(toInvite).toEqual(['a-priya', 'a-daniel', 'a-hessa']);
@@ -384,5 +386,14 @@ describe('notYetAssessedCount: the people the Inbox would run the first pass on'
         { personId: 'p-sneha', ranked: false, needsLook: true },
       ]),
     ).toBe(1);
+  });
+});
+
+const skill = (proven: number, claimed: number) => ({ proven, claimed });
+
+describe('Evidence coverage counts a claim as zero', () => {
+  it('counts a competency as backed only when something was proven; a claim alone is a claim; neither is unknown', () => {
+    const rows = [{ skills: [skill(2, 0), skill(1, 3), skill(0, 2), skill(0, 0)] }, { skills: [skill(0, 4)] }];
+    expect(coverageOf(rows as never)).toEqual({ backed: 2, claim: 2, unknown: 1 });
   });
 });

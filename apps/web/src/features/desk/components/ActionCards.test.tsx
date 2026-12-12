@@ -22,6 +22,8 @@ const show = (items: YouItem[], extra: Partial<Parameters<typeof ActionCards>[0]
     </IntlProvider>,
   );
 
+// A row's detail says how long it has waited (opened by its chevron); the cases below read the row itself.
+const WAITING = /Waiting (since today|on you|\d+ days?)$/;
 const since = new Date('2026-11-15T06:00:00Z');
 const ITEMS: YouItem[] = [
   {
@@ -69,7 +71,7 @@ describe('Scenario: The things that need her, one card each', () => {
       answered: [{ requestId: 'q1', candidate: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/x', refused: 1 }],
     });
     const cards = screen.getAllByRole('listitem');
-    expect(cards.map((r) => r.textContent)).toEqual([
+    expect(cards.map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
       'Ready to interviewQA Automation EngineerInvite all 3',
       'Waiting on evidenceQA Automation Engineer. Requested 2 days ago.Review 2 evidence requests',
       'Shortlist to sendFalcon Pay is waitingSend shortlist',
@@ -78,7 +80,7 @@ describe('Scenario: The things that need her, one card each', () => {
       'Not yet assessed2 people in the Inbox with no first pass.Run first pass on 2',
       'Round 1 completeSenior AI EngineerRecord Round 1 decision',
       'Client decisions received: Senior AI EngineerFrom Dune LogisticsReview client decisions',
-      'Sara Al Qahtani answered your evidence requestSenior AI Engineer1 file was rejected by the malware scanReview the answer',
+      'Sara Al Qahtani answered your evidence requestSenior AI EngineerReview the answer1 file was rejected by the malware scan',
     ]);
     for (const card of screen.getAllByRole('listitem')) expect(within(card).getAllByRole('link')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();
@@ -115,7 +117,7 @@ describe('Scenario: The things that need her, one card each', () => {
       { ...(ITEMS[2] as YouItem & { kind: 'pack' }), client: null },
       { ...(ITEMS[1] as YouItem & { kind: 'proof' }), age: 0 },
     ]);
-    expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+    expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
       'Shortlist to sendQA Automation EngineerSend shortlist',
       'Waiting on evidenceQA Automation Engineer. Requested today.Review 2 evidence requests',
     ]);
@@ -123,7 +125,7 @@ describe('Scenario: The things that need her, one card each', () => {
 
   it('with everyone in the Inbox assessed, the triage card asks to review the new applications', () => {
     show([{ kind: 'triage', key: 't', job: '', count: 212, pending: 0, since, age: 0 }]);
-    expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+    expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
       'Triage new applications212 new applications across your jobs.Review 212 new applications',
     ]);
   });
@@ -146,7 +148,7 @@ it('a candidate who chose an interview time, and one whose offered times are gon
     { ...offer, key: 'b', interviewId: 'i2', candidate: null, at: null },
     { ...offer, key: 'c', interviewId: 'i3', candidate: 'Daniel Novak', at: null, undelivered: true },
   ]);
-  expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+  expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
     'Huda Al Mansoori chose an interview timeSenior AI Engineer. Booked for Wed 9 Dec, 10:00 Gulf time.Open interviews',
     'Offer an applicant new interview timesSenior AI Engineer. The times you offered are no longer available.Open interviews',
     'Offer Daniel Novak new interview timesSenior AI Engineer. The email with the times was not delivered.Open interviews',
@@ -191,7 +193,7 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
   it('its card says why, and has one "Send again" button that only opens the preview', () => {
     const resend = view();
     showWith([sara, { ...sara, key: 'a', requestId: 'r2', candidate: null, failure: 'failed', age: 0 }], resend);
-    expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+    expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
       'Evidence request not delivered: Sara Al QahtaniSenior AI Engineer. The email bounced.Send again',
       'Evidence request not delivered: an applicantSenior AI Engineer. The email could not be delivered.Send again',
     ]);

@@ -1,4 +1,9 @@
 'use client';
+// AIV-P1-506: now "Jobs by pace", the Credalent Blue artboard R-Desk 2.1 (docs/01-design/artboards/R-Desk.dc.html): one
+// shared Card of rows, each a job with its Mix of backed, claim and unknown competency scores. Deviations: no "On pace" /
+// "Needs evidence" chip (Credalent holds no pace for a job, so none is invented); each row keeps its one next action,
+// highest score and suggestions legend from Simple mode (AIV-P1-266), and its bar is the artboard's Mix, not the colour
+// bar; the rows are not one big link, because the row holds its own action button.
 // AIV-P1-266: "Your jobs", from board S.1 (docs/01-design/artboards/SimpleDesk.dc.html): one card per open job the
 // member may see, with its best match, client and CVs, its suggestions as a bar and one next action. Deviations:
 // - the fourth bucket is "Needs more evidence", not "Unlikely fit": thin evidence is a gap to close, never a reason to
@@ -24,20 +29,13 @@
 //   is a button posting the audited switch, never a link carrying a workspace id.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { ReviewBadge, ValueBasis, buttonClassName, Card as SharedCard } from '@credalent/ui';
+import { Card, Empty, Mix, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Score } from '@/features/ranking';
 import { packHref } from '@/features/ranking/domain/pack.ts';
-import { SUGGESTIONS, type Suggestion } from '@/features/ranking/domain/simple.ts';
+import { SUGGESTIONS } from '@/features/ranking/domain/simple.ts';
 import type { DemoWorkspace, JobCard, NextStep } from '../domain/desk.ts';
-
-const BAR: Record<Suggestion, string> = {
-  interview: 'bg-ok-text',
-  verifyFirst: 'bg-info-text',
-  maybe: 'bg-text-3',
-  moreEvidence: 'bg-border-strong',
-};
 
 const hrefOf = (jobId: string, next: NextStep) =>
   next.kind === 'sendShortlist' || next.kind === 'decideRound2'
@@ -64,7 +62,7 @@ function Legend({ counts }: { counts: JobCard['counts'] }) {
   );
 }
 
-function Card({ job }: { job: JobCard }) {
+function Row({ job }: { job: JobCard }) {
   const t = useTranslations('desk.simple');
   const observed = useTranslations('ranking')('observed');
   const total = SUGGESTIONS.reduce((sum, s) => sum + job.counts[s], 0);
@@ -81,14 +79,15 @@ function Card({ job }: { job: JobCard }) {
   );
   if (total === 0 || job.best === null)
     return (
-      <SharedCard as="li" contentClassName="flex flex-col gap-2">
+      <li className="flex flex-col gap-2 border-t border-border px-6 py-4">
         <h3 className="text-card font-bold">{job.title}</h3>
         <span className="text-meta text-text-2">{t('noBest')}</span>
         <div className="mt-1">{link}</div>
-      </SharedCard>
+      </li>
     );
+  const { backed, claim, unknown } = job.coverage;
   return (
-    <SharedCard as="li" contentClassName="flex flex-col gap-3.5">
+    <li className="flex flex-col gap-3.5 border-t border-border px-6 py-4">
       <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-card font-bold">{job.title}</h3>
         <span className="text-meta text-text-2">
@@ -101,16 +100,13 @@ function Card({ job }: { job: JobCard }) {
         <span className="text-meta font-semibold text-text-2">{t('best')}</span>
         <Score score={job.best} />
       </div>
-      <div
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn bar, named with every count in words
-        role="img"
-        aria-label={t('bar', { total, ...job.counts })}
-        className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
-      >
-        {SUGGESTIONS.map(
-          (s) => job.counts[s] > 0 && <span key={s} className={BAR[s]} style={{ flex: `${job.counts[s]} 1 0` }} />,
-        )}
-      </div>
+      <Mix
+        backed={backed}
+        claim={claim}
+        unknown={unknown}
+        label={t('mix', { backed, claim, unknown })}
+        unavailableLabel={t('noBest')}
+      />
       <Legend counts={job.counts} />
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex flex-wrap items-center gap-2 text-meta text-text-2">
@@ -119,7 +115,7 @@ function Card({ job }: { job: JobCard }) {
         </span>
         {link}
       </div>
-    </SharedCard>
+    </li>
   );
 }
 
@@ -131,40 +127,52 @@ export function JobCards({
   jobs,
   demo,
   switchTo,
+  addJob,
 }: {
+  /** The label of the one button that adds a job (admins and recruiters), else none. */
+  addJob?: string | undefined;
   jobs: JobCard[];
   demo: DemoWorkspace | null;
   switchTo: (workspaceId: string) => Promise<void>;
 }) {
   const t = useTranslations('desk.simple');
   return (
-    <section aria-labelledby="your-jobs" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="your-jobs" className="font-display text-section">
+    <section aria-labelledby="your-jobs">
+      <Card flush>
+        <h2 id="your-jobs" className="px-6 py-4 text-card text-text">
           {t('jobs')}
         </h2>
-      </div>
-      {jobs.length === 0 ? (
-        <>
-          <p className="text-text-2">{t('noJobs')}</p>
-          {demo && (
-            <form action={switchTo.bind(null, demo.workspaceId)}>
-              <button
-                type="submit"
-                className="inline-flex min-h-10 cursor-pointer items-center text-body font-semibold text-text underline underline-offset-2"
-              >
-                {t('demoWorkspace', { name: demo.name })}
-              </button>
-            </form>
-          )}
-        </>
-      ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4">
-          {jobs.map((job) => (
-            <Card key={job.jobId} job={job} />
-          ))}
-        </ul>
-      )}
+        {jobs.length === 0 ? (
+          <Empty
+            title={t('noJobs')}
+            action={
+              addJob && (
+                <Link href="/app/jobs/new" className={buttonClassName('secondary')}>
+                  {addJob}
+                </Link>
+              )
+            }
+          >
+            {t('noJobsBody')}
+          </Empty>
+        ) : (
+          <ul>
+            {jobs.map((job) => (
+              <Row key={job.jobId} job={job} />
+            ))}
+          </ul>
+        )}
+        {jobs.length === 0 && demo && (
+          <form action={switchTo.bind(null, demo.workspaceId)} className="px-6 pb-6 text-center">
+            <button
+              type="submit"
+              className="inline-flex min-h-10 cursor-pointer items-center text-body font-semibold text-text underline underline-offset-2"
+            >
+              {t('demoWorkspace', { name: demo.name })}
+            </button>
+          </form>
+        )}
+      </Card>
     </section>
   );
 }

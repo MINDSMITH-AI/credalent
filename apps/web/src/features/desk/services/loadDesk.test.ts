@@ -85,6 +85,7 @@ const row = (candidateId: string, backedScore: number, verifiedScore: number) =>
   candidateId,
   backedScore,
   verifiedScore,
+  skills: [],
 });
 
 const setUp = (role: string) => {
@@ -157,6 +158,7 @@ describe('loadDesk per role', () => {
         assessed: 2,
         best: { backed: 82 },
         counts: { interview: 1, verifyFirst: 1, maybe: 0, moreEvidence: 0 },
+        coverage: { backed: 0, claim: 0, unknown: 0 },
         next: { kind: 'sendShortlist', packId: 'pk1' },
       },
     ]);

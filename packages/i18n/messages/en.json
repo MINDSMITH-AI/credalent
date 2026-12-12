@@ -3744,7 +3744,7 @@
       "openCandidates": "Open candidates",
       "askProof": "Request evidence from {count}",
       "nextLabel": "{action}: {job}",
-      "jobs": "Your jobs",
+      "jobs": "Jobs by pace",
       "noJobs": "No open jobs yet.",
       "demoWorkspace": "See a filled job in the demo workspace {name}",
       "legend": "Suggestions",
@@ -3755,7 +3755,12 @@
       "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "toInterview": "{interview} to interview · {verify} to verify",
       "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs evidence {moreEvidence}",
-      "moving": "Moving on its own ({count})"
+      "moving": "Moving on its own ({count})",
+      "title": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}, {name}",
+      "waiting": "Waiting {days, plural, =0 {since today} one {# day} other {# days}}",
+      "waitingOnYou": "Waiting on you",
+      "mix": "{backed} backed, {claim} claim, {unknown} unknown",
+      "noJobsBody": "Add a job and its scoring guide, then take in CVs. Its candidates appear here."
     },
     "timePicked": "{named, select, yes {{name}} other {An applicant}} chose an interview time",
     "timePickedContext": "{job}. Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}.",
@@ -3763,7 +3768,36 @@
     "timesGoneContext": "{job}. The times you offered are no longer available.",
     "openInterviews": "Open interviews",
     "openInterviewsFor": "Open interviews: {named, select, yes {{name}} other {an applicant}}, {job}",
-    "timesUndeliveredContext": "{job}. The email with the times was not delivered."
+    "timesUndeliveredContext": "{job}. The email with the times was not delivered.",
+    "showDetail": "Show detail: {title}",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "decideFirst": "What should I decide first?",
+      "chaseEvidence": "Chase open evidence requests"
+    },
+    "kpi": {
+      "ready": "Ready for you",
+      "oldest": "{days, plural, =0 {Oldest arrived today} one {Oldest has waited # day} other {Oldest has waited # days}}",
+      "nothing": "Nothing is waiting for you.",
+      "seeTasks": "See what needs you",
+      "coverage": "Evidence behind scores",
+      "coverageNone": "No one is assessed yet.",
+      "assessed": "{count, plural, one {# assessed application} other {# assessed applications}}",
+      "backedShare": "of scores are backed by evidence",
+      "mix": "{backed} backed, {claim} claim, {unknown} unknown",
+      "keyBacked": "Backed by evidence",
+      "keyClaim": "Rests on a claim",
+      "keyUnknown": "Unknown",
+      "hires": "Interviews per hire",
+      "hiresNone": "No hire has completed yet.",
+      "hiresError": "We could not load interviews per hire. Try again.",
+      "before": "Before",
+      "now": "Now",
+      "target": "Target",
+      "fewer": "{n, plural, one {# fewer} other {# fewer}} than before",
+      "more": "{n, plural, one {# more} other {# more}} than before",
+      "hiresNow": "{now} per hire"
+    }
   },
   "files": {
     "upload": "Upload a file",
