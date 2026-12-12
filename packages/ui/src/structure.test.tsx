@@ -78,6 +78,18 @@ describe('Credalent Blue structure', () => {
     expect(cards()[2]).not.toContain('bg-ok-bg');
     rerender(<Chain label="How it became evidence" nodes={nodes} verified />);
     expect(cards()[2]).toContain('bg-ok-bg');
+    expect(container.querySelectorAll('[data-part="verified-icon"]')).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: isVerified without `i >= 2` -> the two-node source was drawn verified and this test failed
+  it('Chain never draws a source as verified: two nodes stay claim and source', () => {
+    const nodes = [
+      { caption: 'Claim', line: '"Led the migration"' },
+      { caption: 'Source', line: 'Commits 12 to 40' },
+    ];
+    const { container } = render(<Chain label="How it became evidence" nodes={nodes} verified />);
+    expect(container.querySelector('.bg-ok-bg')).toBeNull();
+    expect(container.querySelector('[data-part="verified-icon"]')).toBeNull();
   });
 
   it('Panel renders eyebrow, headline, sentence and action on the ink panel', () => {
