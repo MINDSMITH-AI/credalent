@@ -1,8 +1,9 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { NOTE_MAX, RECIPIENTS_MAX, recipientSchema } from '../domain/pack.ts';
-import { defaultTicks, type SendPage, type SendResult, type SendView } from '../domain/send.ts';
+import { NOTE_MAX, RECIPIENTS_MAX } from '../domain/pack.ts';
+import { defaultTicks, recipientErrors, type SendPage, type SendResult, type SendView } from '../domain/send.ts';
 import * as revoke from '../services/clientShare.ts';
+import { copyWhenReady } from '../services/clipboard.ts';
 import * as send from '../services/sendShortlist.ts';
 
 /**
@@ -12,7 +13,8 @@ import * as send from '../services/sendShortlist.ts';
  */
 export function useSendShortlistController(
   page: SendPage,
-  services: Pick<typeof send, 'sendShortlist' | 'undoSend'> & Pick<typeof revoke, 'revokeClientLink'> = {
+  services: Pick<typeof send, 'sendShortlist' | 'undoSend'> &
+    Pick<typeof revoke, 'revokeClientLink' | 'reissueClientLink'> & { copy?: (text: string) => Promise<void> } = {
     ...send,
     ...revoke,
   },
@@ -28,7 +30,6 @@ export function useSendShortlistController(
   const [recipients, setRecipients] = useState<SendView['recipients']>(() => [
     page.recipient ? { key: 0, ...page.recipient, owner: true } : { key: 0, name: '', email: '', owner: false },
   ]);
-  const [errors, setErrors] = useState<SendView['errors']>([]);
   const [answerBy, setAnswerBy] = useState(page.answerBy[0] ?? '');
   const [remind, setRemind] = useState(page.outbound);
   const [note, setNote] = useState('');
@@ -36,6 +37,12 @@ export function useSendShortlistController(
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<SendView['error']>(null);
   const [linked, setLinked] = useState<SendView['linked']>(null);
+  const [emailed, setEmailed] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reissueReason, setReissueReason] = useState('');
+  const [reissuing, setReissuing] = useState<string | null>(null);
   const undoUntil = page.sent?.undoUntil?.getTime() ?? 0;
   // Re-rendered when the window ends; a refused late undo closes it at once.
   const [, setWindowEnded] = useState(0);
@@ -54,23 +61,9 @@ export function useSendShortlistController(
     return () => clearTimeout(timer);
   }, [undoUntil, now]);
 
-  function validRecipients() {
-    const seen = new Set<string>();
-    const rowErrors = recipients.map(({ name, email }) => {
-      const parsed = recipientSchema.safeParse({ name, email });
-      const fields = new Set(parsed.success ? [] : parsed.error.issues.map((i) => i.path[0]));
-      const key = email.trim().toLowerCase();
-      const duplicate = !fields.has('email') && seen.has(key);
-      seen.add(key);
-      return {
-        ...(fields.has('name') && { name: true as const }),
-        ...(fields.has('email') ? { email: 'invalid' as const } : duplicate && { email: 'duplicate' as const }),
-      };
-    });
-    setErrors(rowErrors);
-    return rowErrors.every((e) => Object.keys(e).length === 0);
-  }
-
+  // Read as the person types (AIV-P1-477): each field says what it lacks, and Send stays off until none does.
+  const errors = recipientErrors(recipients);
+  const recipientsComplete = errors.every((e) => Object.keys(e).length === 0);
   const noteTooLong = note.trim().length > NOTE_MAX;
   return {
     showSent,
@@ -102,7 +95,6 @@ export function useSendShortlistController(
         : null,
     onRemove(index) {
       setRecipients((rows) => rows.filter((_, i) => i !== index));
-      setErrors((rows) => rows.filter((_, i) => i !== index));
     },
     errors,
     answerBy,
@@ -114,14 +106,21 @@ export function useSendShortlistController(
     noteTooLong,
     previewing,
     onPreview: setPreviewing,
-    canSend: ticked.size > 0 && !pending,
+    canSend: ticked.size > 0 && recipientsComplete && !noteTooLong && !pending,
     pending,
     error,
-    onSend() {
-      if (ticked.size === 0 || noteTooLong || !validRecipients()) return;
+    confirming,
+    onConfirming: setConfirming,
+    reason,
+    onReasonChange: setReason,
+    reissueReason,
+    onReissueReason: setReissueReason,
+    async onSend() {
+      if (ticked.size === 0 || noteTooLong || !recipientsComplete) return;
       setPending(true);
       setError(null);
       setLinked(null);
+      setCopied(null);
       const input = {
         jobId: page.jobId,
         // In rank order, as the page lists them.
@@ -134,24 +133,53 @@ export function useSendShortlistController(
         answerBy,
         remind,
         note,
+        reason,
       };
-      void services
-        .sendShortlist(input)
-        .then(
-          (result: SendResult) => {
-            if (result.status === 'error') return setError(result.error);
-            if (result.status === 'linked') setLinked(result.links);
-            setPreviewing(false);
-            setShowSent(true);
-            setUndo(null);
-            setUndoClosed(false);
-            router.refresh();
-          },
-          () => setError('failed'),
-        )
-        .finally(() => setPending(false));
+      try {
+        const result: SendResult = await services.sendShortlist(input);
+        setConfirming(false);
+        if (result.status === 'error') return setError(result.error);
+        setReason('');
+        // Each link once, to copy (AIV-P1-477), emailed or not.
+        setLinked(result.links.length > 0 ? result.links : null);
+        setEmailed(result.status === 'sent');
+        setPreviewing(false);
+        setShowSent(true);
+        setUndo(null);
+        setUndoClosed(false);
+        router.refresh();
+      } finally {
+        setPending(false);
+      }
     },
     linked,
+    emailed,
+    copied,
+    onCopy(url) {
+      void (services.copy ?? ((text: string) => copyWhenReady(Promise.resolve(text))))(url).then(
+        () => setCopied(url),
+        () => setCopied(null),
+      );
+    },
+    reissuing,
+    // Each link's card starts with no reason of its own (AIV-P1-517).
+    onReissuing: (shareId) => {
+      setReissuing(shareId);
+      setReissueReason('');
+    },
+    async onReissue(shareId, client) {
+      const packId = page.sent?.packId;
+      if (!packId) return;
+      const url = await services.reissueClientLink({ jobId: page.jobId, packId, shareId, reason: reissueReason });
+      // The card says it did not go through; the old link still works.
+      if (!url) throw new Error('reissue refused');
+      setReissuing(null);
+      setReissueReason('');
+      setLinked([{ client, url }]);
+      setEmailed(false);
+      setCopied(null);
+      router.refresh();
+    },
     undoOpen,
     undoing,
     undo,

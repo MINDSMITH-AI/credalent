@@ -69,6 +69,7 @@ async function linkMadeAt(at: Date, more: Partial<ClientView> = {}): Promise<str
       if (!latest) throw new Error('Nothing was shared yet.');
       const input = {
         packId,
+        reason: 'Client review',
         recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: { ...latest.view, ...more } }],
       };
       const [link] = (await decisions.sharePack(ctx, input)).links;
@@ -244,6 +245,7 @@ test('Scenarios: The hiring owner is offered first, Send the link: one email and
     }, theme);
     await expectAccessible(page);
   }
+  await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(/CPO, Payments · shared/)).toBeVisible();
@@ -425,7 +427,7 @@ test('Scenario: Accessible and usable on a phone: no horizontal scroll at 375 px
 }) => {
   const token = await linkMadeAt(new Date());
   for (const width of [1280, 375]) {
-    // Reduced motion: the segments' 120 ms colour transition would otherwise be mid-way when the theme flips for axe.
+    // Reduced motion: the segments' 150 ms colour transition would otherwise be mid-way when the theme flips for axe.
     const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     await page.goto(shareUrl(token));
@@ -507,6 +509,7 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
     }, theme);
     await expectAccessible(page);
   }
+  await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(/Panel lead · shared/)).toBeVisible();
@@ -582,6 +585,7 @@ for (const theme of themes)
       await expect(dialog).toBeVisible({ timeout: 500 });
     }).toPass();
     await expect(dialog.getByRole('group').first().getByRole('textbox', { name: 'Email' })).toHaveValue(owner);
+    await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
     await dialog.getByRole('button', { name: 'Send link' }).click();
     await expect(dialog).toHaveCount(0);
     const check = createDb(databaseUrl, { max: 1 });

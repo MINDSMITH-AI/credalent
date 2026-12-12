@@ -4,6 +4,7 @@ import {
   Accordion,
   Agent,
   Button,
+  Card,
   Chain,
   Empty,
   EvidenceHighlight,
@@ -12,6 +13,7 @@ import {
   Panel,
   SourceLine,
   Steps,
+  TaskList,
   Tile,
 } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
@@ -19,7 +21,7 @@ import { Section } from './Section.tsx';
 
 const x = sample.structure;
 
-/** Credalent Blue structure (AIV-P1-504): tile, note, agent strip, empty state, steps, chain, expandable, panel, link. */
+/** Credalent Blue structure (AIV-P1-504): tile, note, agent strip, task queue, empty state, steps, chain, expandable, panel, link. */
 export function StructureSection() {
   return (
     <Section id="structure" title={sample.sections.structure}>
@@ -48,9 +50,22 @@ export function StructureSection() {
         prompt={x.agentPrompt}
         suggestions={x.agentSuggestions}
         onSelect={() => undefined}
-        tool="rank_candidates"
+        tool={['get_ranking', 'choose_for_interview']}
         confirmNote={x.agentNote}
       />
+      <Card flush>
+        <TaskList
+          tasks={x.tasks.map((task) => ({
+            id: task.id,
+            icon: x.tileLabel,
+            ...(task.id === 'bounced' ? { tone: 'err' as const } : {}),
+            title: task.title,
+            context: task.context,
+            actionLabel: task.action,
+            onAction: () => undefined,
+          }))}
+        />
+      </Card>
       <Empty
         tile={<Tile>{x.tileLabel}</Tile>}
         title={x.emptyTitle}

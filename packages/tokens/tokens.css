@@ -81,7 +81,7 @@
   --control-standard: 44px;
   --control-touch: 44px;
   --control-large: 52px;
-  --motion-duration: 120ms;
+  --motion-duration: 150ms;
   --motion-ease: cubic-bezier(.16,1,.3,1);
 }
 
