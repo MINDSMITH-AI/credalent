@@ -11,10 +11,18 @@ import { expectAccessible, themes } from './gallery.ts';
 const RANIA = 'rania.inbox@example.com';
 
 const views = (page: Page) => page.getByRole('radiogroup', { name: 'Views' });
+// AIV-P1-509: one Expandable row per person in the list card; its details open from "Show details for <name>".
 const personRow = (page: Page, name: string) =>
-  page.getByRole('row').filter({ has: page.getByText(name, { exact: true }) });
-// The first cell is the Select checkbox (AIV-P1-023); the person's name leads the second.
-const names = (page: Page) => page.getByRole('row').locator('td:nth-child(2) > span:first-child');
+  page
+    .getByRole('region', { name: 'New applications, strongest first pass first' })
+    .getByRole('listitem')
+    .filter({ has: page.getByText(name, { exact: true }) });
+const names = (page: Page) =>
+  page.getByRole('region', { name: 'New applications, strongest first pass first' }).locator('li .font-semibold');
+const openRow = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: `Show details for ${name}` }).click();
+  return personRow(page, name);
+};
 
 test('Scenario: Header and views: opened from the sidebar, with its count', async ({ page }) => {
   await signIn(page, { email: RANIA });
@@ -38,11 +46,12 @@ test('Scenario: Header and views: opened from the sidebar, with its count', asyn
 test('Scenario: A row shows what the first pass rests on', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  const fatima = personRow(page, 'Fatima Al Hammadi');
+  const fatima = await openRow(page, 'Fatima Al Hammadi');
   await expect(fatima).toContainText('LinkedIn');
   await expect(fatima).toContainText('Referral');
-  await expect(fatima).toContainText('QA Automation Engineer1 job');
-  await expect(fatima).toContainText('3 of 3must-haves backed');
+  await expect(fatima).toContainText('QA Automation Engineer');
+  await expect(fatima.getByRole('img', { name: '3 backed, 0 claim, 0 unknown' })).toBeVisible();
+  await expect(fatima).toContainText('First pass only. A full assessment collects evidence');
   // Only the quoted phrase carries the highlighter, with its hidden "cited evidence" word; the rest of the line does not.
   await expect(fatima.locator('mark')).toHaveText('cited evidence 148 of 171 test cases');
   await expect(fatima).toContainText('148 of 171 test cases in checkout-e2e are hers.');
@@ -52,7 +61,7 @@ test('Scenario: A row shows what the first pass rests on', async ({ page }) => {
   );
   // Several jobs: one row, under the strongest first pass.
   await expect(personRow(page, 'Youssef Aziz')).toHaveCount(1);
-  await expect(personRow(page, 'Youssef Aziz')).toContainText('Staff Backend Engineer5 jobs · best fit shown');
+  await expect(personRow(page, 'Youssef Aziz')).toContainText('Staff Backend Engineer · 5 jobs · best fit shown');
 });
 
 // AIV-P1-022: the flags. The seed's jobs all have approved guides; best fit among them is unit-tested (inbox.test.ts).
@@ -60,18 +69,12 @@ test('Scenario: Several jobs, best fit shown, and already submitted: flags with 
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
   const tarek = personRow(page, 'Tarek Mansour');
-  await expect(tarek).toContainText('Staff Backend Engineer2 jobs · best fit shown');
-  await expect(tarek.getByRole('button', { name: 'Applied to 2 jobs' }).locator('svg')).toHaveAttribute(
-    'aria-hidden',
-    'true',
-  );
+  await expect(tarek).toContainText('Staff Backend Engineer · 2 jobs · best fit shown');
+  await expect(tarek.getByText('Applied to 2 jobs').locator('svg')).toHaveAttribute('aria-hidden', 'true');
   const youssef = personRow(page, 'Youssef Aziz');
-  await expect(youssef.getByRole('button', { name: 'Applied to 5 jobs' })).toBeVisible();
+  await expect(youssef.getByText('Applied to 5 jobs')).toBeVisible();
   const anna = personRow(page, 'Anna Schmidt');
-  await expect(anna.getByRole('button', { name: 'Already submitted, Tue 3 Nov' }).locator('svg')).toHaveAttribute(
-    'aria-hidden',
-    'true',
-  );
+  await expect(anna.getByText('Already submitted, Tue 3 Nov').locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(anna.getByRole('link', { name: 'Check before acting' })).toBeVisible();
   await views(page).locator('label', { hasText: 'Already submitted' }).click();
   await expect(names(page)).toHaveText(['Anna Schmidt']);
@@ -81,11 +84,11 @@ test('Scenario: Several jobs, best fit shown, and already submitted: flags with 
 test('Scenario: Same CV to five roles', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  const youssef = personRow(page, 'Youssef Aziz');
-  await expect(youssef).toContainText('Staff Backend Engineer5 jobs · best fit shown');
+  const youssef = await openRow(page, 'Youssef Aziz');
+  await expect(youssef).toContainText('Staff Backend Engineer · 5 jobs · best fit shown');
   await expect(youssef).toContainText('The same CV sent to all five jobs. Nothing to inspect yet.');
   // Tarek's two applications share a CV too, but his line cites evidence, so it stays as it is.
-  await expect(personRow(page, 'Tarek Mansour')).not.toContainText('The same CV');
+  await expect(await openRow(page, 'Tarek Mansour')).not.toContainText('The same CV');
 });
 
 test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', async ({ page }) => {
@@ -118,8 +121,8 @@ test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async
   await expect(views(page).getByRole('radio', { name: 'Needs evidence 3' })).toBeChecked();
   await expect(page).toHaveURL(/\/app\/inbox\?view=needsEvidence$/);
   await expect(names(page)).toHaveText(['Mark Reyes', 'Paolo Garcia', 'Youssef Aziz']);
-  const paolo = personRow(page, 'Paolo Garcia');
-  await expect(paolo).toContainText('0 of 3must-haves backed');
+  const paolo = await openRow(page, 'Paolo Garcia');
+  await expect(paolo.getByRole('img', { name: '0 backed, 3 claim, 0 unknown' })).toBeVisible();
   await expect(paolo).toContainText('CV only. Every must-have rests on a claim.');
   // AIV-P1-466: the row's "Request evidence" opens the request preview here, without leaving the Inbox; Cancel sends nothing.
   const preview = page.getByRole('region', { name: 'Preview: evidence request to Paolo Garcia' });
@@ -184,6 +187,72 @@ for (const theme of themes) {
   });
 }
 
+// AIV-P1-509: the Expandable rows by keyboard: select all, a row's checkbox, its one action, then its chevron.
+test('Scenario: Keyboard path through the Inbox: select all, row checkbox, action, chevron', async ({ page }) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app/inbox?view=needsEvidence');
+  const list = page.getByRole('region', { name: 'New applications, strongest first pass first' });
+  const first = list.getByRole('listitem').first();
+  await page.getByRole('checkbox', { name: /^Select all \d+ shown$/ }).focus();
+  await page.keyboard.press('Tab');
+  await expect(first.getByRole('checkbox')).toBeFocused();
+  await page.keyboard.press('Tab');
+  // The row's one action: a button or a link, never two.
+  await expect(first.locator(':focus')).toHaveCount(1);
+  await expect(first.locator(':focus')).not.toHaveAttribute('aria-expanded');
+  await page.keyboard.press('Tab');
+  const toggle = first.getByRole('button', { name: /^Show details for / });
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(first).toContainText('First pass only');
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle.locator('svg')).toBeVisible();
+});
+
+// AIV-P1-509 "Assess all N": it only opens the preview of everyone in the open view; Cancel changes nothing.
+test('Scenario: Bulk assess is previewed and confirmed: "Assess all N" opens the preview and Cancel moves nobody', async ({
+  page,
+}) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app/inbox?view=needsEvidence');
+  const assess = page.getByRole('button', { name: /^Assess all \d+$/ });
+  await expect(assess).toBeVisible();
+  const count = (await assess.textContent())?.match(/\d+/)?.[0] ?? '';
+  await assess.click();
+  const preview = page.getByRole('region', { name: new RegExp(`^Assess ${count} (people|person) fully`) });
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText('Nothing changes until you confirm.');
+  await expect(preview.getByRole('listitem')).toHaveCount(Number(count));
+  await expectAccessible(page);
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+  await expect(preview).toHaveCount(0);
+  // Nobody moved: the same people are listed, and no outcome is announced.
+  await expect(names(page)).toHaveCount(Number(count));
+  await expect(page.getByText(/moved to full assessment/)).toHaveCount(0);
+});
+
+// AIV-P1-509 (replaces the Inbox entry of tables-on-phone.spec.ts): the rows are Expandable rows, not a table.
+for (const theme of themes)
+  test(`Scenario: The Inbox on a 390 px phone: its rows reflow, nothing scrolls sideways, axe clean (${theme})`, async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, { email: RANIA });
+    await page.goto('/app/inbox');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(personRow(page, 'Fatima Al Hammadi')).toBeVisible();
+    await page.getByRole('button', { name: 'Show details for Fatima Al Hammadi' }).click();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await expectAccessible(page);
+  });
+
 // AIV-P1-333 J2 step: "Run first pass on N" for the 24 synthetic applicants the worker has not reached, after a preview.
 // Confirming queues their assessment (no worker runs in these specs), so their rows still read "First pass not run yet"
 // and the counts above hold. The per-person checks (role, job) and the refusal are proven on PostgreSQL
@@ -227,7 +296,9 @@ test('Scenario: Inbox offers the first pass: confirm queues it, and the queued l
   await preview.getByRole('button', { name: 'Run first pass on 24' }).click();
   await expect(page.getByText('First pass started for 24 people. Their rows update when it is done.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Run first pass on/ })).toHaveCount(0);
-  await expect(personRow(page, 'Fatima Al Hammadi')).toContainText('3 of 3must-haves backed');
+  await expect(
+    personRow(page, 'Fatima Al Hammadi').getByRole('img', { name: '3 backed, 0 claim, 0 unknown' }),
+  ).toBeVisible();
 });
 
 // AIV-P1-333: My desk's "Not yet assessed" card counts the same 24 and leads to the Inbox.

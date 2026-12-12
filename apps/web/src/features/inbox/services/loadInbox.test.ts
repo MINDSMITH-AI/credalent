@@ -10,9 +10,13 @@ const fake = vi.hoisted(() => ({
   firstPasses: vi.fn(),
   cvs: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
   requests: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
+  rubric: vi.fn(async (..._args: unknown[]) => ({ competencies: [{ id: 'c1', name: 'Test automation design' }] })),
 }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
-vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
+vi.mock('@/server/jobs', () => ({
+  getJobs: () => ({ listJobs: fake.jobs }),
+  getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
+}));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listNewApplications: fake.list }) }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listFirstPasses: fake.firstPasses }) }));
 vi.mock('@/server/evidence', () => ({
@@ -43,6 +47,9 @@ const passed = {
 
 afterEach(() => vi.clearAllMocks());
 
+const names = (data: Awaited<ReturnType<typeof loadInbox>>) =>
+  data?.rows[0]?.firstPass.status === 'done' ? data.rows[0].firstPass.mustHaves.map((m) => m.name) : [];
+
 describe('loadInbox', () => {
   it('reads every open job of the active workspace, never a closed one', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
@@ -72,6 +79,17 @@ describe('loadInbox', () => {
     const data = await loadInbox({ needsLook: true });
     expect(fake.cvs.mock.calls.map(([, jobId, ids]) => [jobId, ids])).toEqual([['j-qa', ['p-fatima']]]);
     expect(data?.rows[0]?.needsLook).toBe(true);
+  });
+
+  it('names the must-haves from the approved scoring guide; the sidebar count reads no guide', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
+    fake.list.mockResolvedValue([fatima]);
+    fake.firstPasses.mockResolvedValue(passed);
+    expect(names(await loadInbox({ needsLook: true }))).toEqual(['Test automation design', null, null]);
+    expect(fake.rubric).toHaveBeenCalledTimes(1);
+    expect(names(await loadInbox())).toEqual([null, null, null]);
+    expect(fake.rubric).toHaveBeenCalledTimes(1);
   });
 
   // AIV-P1-276: the Inbox follows the answer.

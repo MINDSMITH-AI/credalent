@@ -99,26 +99,33 @@ const show = (view: AddCvsView, props: Partial<AddCvsProps> = {}) =>
     </IntlProvider>,
   );
 
-describe('Add CVs in Simple mode (AIV-P1-267)', () => {
-  it('Scenario Outline: no CV yet: only the drop zone and "What happens to each CV"', () => {
-    show(base);
-    expect(screen.getByText('Drop all the CVs here')).toBeTruthy();
-    expect(screen.getByText('PDF or Word, as many as you have.')).toBeTruthy();
+const kpi = (label: string) => screen.getByText(label).closest('div') as HTMLElement;
+
+describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
+  it('Scenario: Bring in candidates offers the ways in, and the assistant strip', async () => {
+    const onAsk = vi.fn();
+    show(base, { onAsk });
+    expect(screen.getByText('Three ways in. They all end in the same inbox.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Drop CVs' })).toBeTruthy();
+    expect(screen.getByText('PDF or Word, up to 200 at once.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'What happens to each CV' })).toBeTruthy();
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      '1Read against the 11 competencies of this job',
-      '2Links to work opened and checked',
-      '3Duplicates merged or flagged for you',
-      '4One score and one suggestion',
-    ]);
+    expect(screen.getByRole('heading', { name: 'Import an export' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Choose a file' }).getAttribute('href')).toBe('/app/jobs/j1/import/sheet');
+    expect(screen.getByText('add_cvs_from_chat')).toBeTruthy();
+    expect(screen.getByText('get_cv_upload_link')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Add the CVs from my last email' }));
+    expect(onAsk).toHaveBeenCalledWith('Add the CVs from my last email');
+    // No CV yet: no progress card.
     expect(screen.queryByText(/Just scored|Reading|Done\./)).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Progress of each CV' })).toBeNull();
   });
 
   it('Scenario: Board tiles that are not built are not shown', () => {
     for (const view of [base, reading, done]) {
       show(view);
-      expect(screen.queryByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open/)).toBeNull();
+      expect(
+        screen.queryByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open|Copy link/),
+      ).toBeNull();
       cleanup();
     }
   });
@@ -127,23 +134,35 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     const onFiles = vi.fn();
     show(base, { onFiles });
     const cv = new File(['%PDF'], 'cv-sample-1.pdf', { type: 'application/pdf' });
-    fireEvent.drop(screen.getByText('Drop all the CVs here').parentElement as HTMLElement, {
+    fireEvent.drop(screen.getByText('Drop all the CVs here').closest('div[class*="border-dashed"]') as HTMLElement, {
       dataTransfer: { files: [cv] },
     });
     expect(onFiles).toHaveBeenCalledWith([cv]);
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(input?.accept).toBe('.pdf,.docx');
+    expect(input?.multiple).toBe(true);
     const picker = vi.spyOn(input as HTMLInputElement, 'click');
     screen.getByRole('button', { name: 'Choose files' }).focus();
     await userEvent.keyboard('{Enter}');
     expect(picker).toHaveBeenCalled();
   });
 
-  it('Scenario: watch progress: "Reading 21 CVs…", "13 done", announced politely, and the latest five', () => {
-    show(reading);
+  it('Scenario: Progress counts what was read, merged and found, each with its basis', () => {
+    show({ ...reading, batch: { people: 19, merged: 2, matched: 0 } });
     expect(screen.getByRole('img', { name: '62% done' })).toBeTruthy();
     const status = screen.getByText('Reading 21 CVs…').closest('output');
     expect(status?.textContent).toBe('Reading 21 CVs…13 done');
+    const steps = screen.getByRole('list', { name: 'Progress of each CV' });
+    expect(steps.textContent).toContain('Read');
+    expect(steps.textContent).toContain('Score against scoring guide');
+    expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain('Score against scoring guide');
+    expect(kpi('CVs read').textContent).toContain('21');
+    expect(kpi('People in the latest save').textContent).toContain('19');
+    expect(kpi('People in the latest save').textContent).toContain('2 duplicates merged');
+    expect(kpi('Scored so far').textContent).toContain('13');
+    // Nothing counts evidence links yet: it says so, never 0 (AGENTS.md 1.7).
+    expect(kpi('Evidence links found').textContent).toContain('Not yet available');
+    expect(screen.getByRole('link', { name: 'Open the inbox' }).getAttribute('href')).toBe('/app/inbox');
     const scored = screen.getByRole('region', { name: 'Just scored' });
     expect([...scored.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'Tarek Mansour57 of 100',
@@ -152,7 +171,6 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
       'Omar Al Suwaidi50 of 100',
       'Kristine Dela Cruz50 of 100',
     ]);
-    expect(screen.queryByText('Drop all the CVs here')).toBeNull();
   });
 
   it('Scenario: CVs that need a person go to the inbox', () => {
@@ -162,19 +180,15 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
 
   it('Scenario: The done summary counts the suggestions and decides nothing', () => {
     show(done);
-    expect(screen.getByText('Done. 21 CVs in 3 minutes.').parentElement?.textContent).toContain('Observed');
-    expect(screen.getByRole('img', { name: 'Suggestions across 21 candidates' })).toBeTruthy();
-    for (const word of ['Interview 3', 'Verify first 2', 'Maybe 6', 'Needs evidence 10'])
-      expect(screen.getByText(word)).toBeTruthy();
+    expect(screen.getByText('Done. 21 CVs in 3 minutes.').closest('output')?.parentElement?.textContent).toContain(
+      'Observed',
+    );
     expect(screen.getByText('Ready to interview').parentElement?.textContent).toContain('3');
     expect(screen.getByText('82 of 100')).toBeTruthy();
     expect(screen.getByText('Priya Nair')).toBeTruthy();
-    // Every figure says it is observed (AGENTS.md 1.7).
-    expect(screen.getAllByText('Observed')).toHaveLength(4);
     expect(screen.getByRole('link', { name: 'See the results' }).getAttribute('href')).toBe('/app/jobs/j1/candidates');
-    expect(screen.getByRole('button', { name: 'Add more CVs' })).toBeTruthy();
-    // Nothing on the page contacts, moves or rejects anyone: one link and one button only, besides the inbox link.
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Add more CVs']);
+    // Nothing on the page contacts, moves or rejects anyone: its one button opens the file dialog.
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose files']);
   });
 
   it('Scenario Outline: the scoring guide is not approved: CVs are taken in and scoring waits for it', () => {
@@ -186,12 +200,14 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     expect(screen.getByRole('link', { name: 'Open the scoring guide' }).getAttribute('href')).toBe(
       '/app/jobs/j1/rubric',
     );
-    expect(screen.getByText('Read against the competencies of this job')).toBeTruthy();
+    expect(
+      screen.getByRole('list', { name: 'Progress of each CV' }).querySelector('[aria-current="step"]')?.textContent,
+    ).toContain('Score against scoring guide');
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
   });
 
-  // Reviewer finding on #998: after a save the page moves to its progress and "Choose files" is gone.
-  it('closing the dialog with no "Choose files" on the page puts focus on the heading, not the page body', async () => {
+  // Reviewer finding on #998: after a save the dialog closes onto the page, not its body.
+  it('closing the dialog puts focus back on "Choose files", not the page body', async () => {
     const { rerender } = show(reading, { upload: { ...upload, open: true } });
     rerender(
       <IntlProvider {...intl}>
@@ -199,15 +215,7 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
       </IntlProvider>,
     );
     // Radix returns focus on a timer after the dialog unmounts.
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Add CVs' })),
-    );
-  });
-
-  it('the progress bar stops moving under reduced motion', () => {
-    show(reading);
-    const bar = document.querySelector('[style*="width: 62%"]');
-    expect(bar?.className).toContain('motion-reduce:transition-none');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose files' })));
   });
 
   describe('AIV-P1-284: the newest save is summed up by the duplicate rule of the results page', () => {

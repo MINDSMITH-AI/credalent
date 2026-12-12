@@ -6,10 +6,9 @@ import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-357: below 640 px the recruiter tables are cards (the shared DataTable `stackBelow`); at 1280 px they are the
 // same tables as before. AP's workspace "Demo" has the Senior AI Engineer job with eight candidates in its ranking (seed.ts);
-// Rania's "Inbox Co" has the Inbox artboard's applicants (inbox.spec.ts); AP is the admin of "Demo", so Settings
+// AP is the admin of "Demo", so Settings
 // members lists at least AP. The gallery's stacked state is in gallery.spec.ts.
 
-const RANIA = 'rania.inbox@example.com';
 const cards = (page: Page) => page.locator('li[data-card]');
 // Not the stage chart's screen-reader table (AIV-P1-035): it holds the chart's figures, not rows of a list.
 const tables = (page: Page) =>
@@ -26,7 +25,6 @@ async function jobId(page: Page) {
 
 const pages = [
   { name: 'Jobs', email: AP, path: () => '/app/jobs', title: 'Senior AI Engineer', action: true },
-  { name: 'Inbox', email: RANIA, path: () => '/app/inbox', title: 'Fatima Al Hammadi', action: true },
   {
     name: 'Ranking',
     email: AP,
