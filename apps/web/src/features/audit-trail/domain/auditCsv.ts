@@ -1,6 +1,13 @@
 // A job's audit trail as CSV (AIV-P2-133): the pilot gate's evidence of who did what, when and why. Pure.
 import type { JobTrailEntry } from '@credalent/audit';
-import { formatClock, formatDate, formatDateTime, zoneLabel, type getTranslations } from '@credalent/i18n';
+import {
+  formatClock,
+  formatDate,
+  formatDateTime,
+  sortableLocalTime,
+  zoneLabel,
+  type getTranslations,
+} from '@credalent/i18n';
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -20,13 +27,9 @@ export type Trail = {
   applicants: ReadonlyMap<string, string>;
 };
 
-/** "2026-12-12 02:24:50" in `timeZone`: sorts as text, as the ISO UTC column does. */
-const localTime = (at: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'medium' }).format(at);
-
 /** The file's name holds the opaque job id and the workspace's day only (AGENTS.md 1.2). */
 export const auditFileName = (jobId: string, at: Date, timeZone: string) =>
-  `audit-${jobId}-${localTime(at, timeZone).slice(0, 10)}.csv`;
+  `audit-${jobId}-${sortableLocalTime(at, timeZone).slice(0, 10)}.csv`;
 
 // SAFETY: a spreadsheet runs a cell that starts with one of these as a formula; the apostrophe makes it text.
 // shortcut: where a spreadsheet's list separator is ";", a cell holding ";=" can split into a new cell that starts a
@@ -158,7 +161,7 @@ export function auditCsv(
     ],
     ...entries.map((entry) => [
       entry.occurredAt.toISOString(),
-      localTime(entry.occurredAt, timeZone),
+      sortableLocalTime(entry.occurredAt, timeZone),
       actionWords(entry),
       entry.actor.type === 'user' ? member(entry.actor.id) : t(`auditTrail.madeBy.${entry.actor.type}`),
       entry.actor.type,
