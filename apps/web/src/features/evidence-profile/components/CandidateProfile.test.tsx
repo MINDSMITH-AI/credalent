@@ -388,7 +388,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     within(link).getByText('Claim only');
     expect(link.querySelector('mark')).toBeNull();
     screen.getByText('3 more links in the CV were not read');
-    fireEvent.click(within(link).getByRole('button', { name: 'Request evidence for the link in the CV' }));
+    fireEvent.click(within(link).getByRole('button', { name: 'Request evidence' }));
     expect(onRequest).toHaveBeenCalledOnce();
   });
 
@@ -804,6 +804,21 @@ describe('CandidateProfile: competency by competency', () => {
     // A value the catalogue has no words for shows no suffix, never its raw value.
     expect(cardOf('Arabic and bilingual NLP').getByRole('list', { name: 'Sources' }).textContent).toBe(
       'github.com/…/notes-site (opens in a new tab)',
+    );
+  });
+
+  // AIV-P1-470: a page Karim Nasser's CV links, read by the link reader, says so on its chip.
+  it('Scenario: A portfolio link in a CV is cited "from a link in the CV" on its chip', () => {
+    const page = {
+      key: 'okr:',
+      kind: 'link',
+      text: 'portfolio.credalent.example/…/okr-case-study',
+      url: 'https://portfolio.credalent.example/karim/okr-case-study',
+      via: 'cv',
+    } as EvidenceCard['sources'][number];
+    showOpen(ready(scored, null, { competencies: [{ ...retrieval, sources: [page] }] }));
+    expect(cardOf('Retrieval and evaluation').getByRole('list', { name: 'Sources' }).textContent).toBe(
+      'portfolio.credalent.example/…/okr-case-study · from a link in the CV (opens in a new tab)',
     );
   });
 

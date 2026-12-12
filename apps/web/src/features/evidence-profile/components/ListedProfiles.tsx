@@ -105,11 +105,11 @@ export function ListedProfiles({
                 <strong className="font-semibold text-text">{t('candidateProfile.limit')}</strong>{' '}
                 {t('candidateProfile.cvLink.limit')}
               </p>
+              {/* shortcut: opens the candidate's request as it stands, with no item for this link; AIV-P1-500 (#1451) adds it. */}
               {onRequestEvidence && (
                 <div>
                   <IconButton
                     label={t('evidenceRequests.open')}
-                    aria-label={t('candidateProfile.cvLink.request')}
                     icon={<MailQuestion aria-hidden="true" className="size-4" />}
                     onClick={onRequestEvidence}
                   />

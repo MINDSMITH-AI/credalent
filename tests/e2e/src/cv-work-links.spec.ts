@@ -14,7 +14,8 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-470, J2: the work links in Tarek Mansour's CV (synthetic) on his profile for Engineering Manager, Platform. No
+// AIV-P1-470, J2: the work links in Tarek Mansour's CV (synthetic) on his profile for Engineering Manager, Platform, whose
+// scoring guide is approved, so "Request evidence" has a competency to ask about (AIV-P1-466). No
 // worker runs here, so the state the worker leaves is seeded: one CV link the reader found missing (404) and three
 // past the cap of 5. The parse queueing them, the guarded fetch, the capped "Authorship unclear" source, RLS and the
 // log line are proven on PostgreSQL in tests/integration/src/cv-parse.test.ts and link-read.test.ts.
@@ -46,6 +47,21 @@ test.beforeAll(async () => {
           synthetic: true,
         })
       ).id;
+      const saved = await jobs.saveRubric(ctx, jobId, {
+        successStatement: 'Runs a reliable platform with a team that ships.',
+        competencies: [
+          {
+            name: 'Platform reliability',
+            evidenceExpected: 'A case study or write-up of a reliability programme you led',
+            weightPercent: 100,
+            levelNeeded: 3,
+            type: 'mandatory',
+            origin: 'from_description',
+          },
+        ],
+      });
+      const sent = await jobs.submitRubric(ctx, saved.id);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       const fileId = crypto.randomUUID();
       tarek = (
         await receiveConfirmed(intake, ctx, {
@@ -95,14 +111,17 @@ test('Scenario: An unreadable link counts zero and can be asked about, by keyboa
   await expect(link).toContainText('Claim only');
   await expect(link).not.toContainText(/verified/i);
   await expect(page.getByText('3 more links in the CV were not read')).toBeVisible();
-  const ask = link.getByRole('button', { name: 'Request evidence for the link in the CV' });
+  const ask = link.getByRole('button', { name: 'Request evidence' });
   await hydrated(ask);
   await ask.focus();
   await page.keyboard.press('Enter');
-  // The request's own preview opens; nothing is sent until a person confirms (AGENTS.md 1.5).
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  // The request's own preview opens; nothing is sent until a person confirms (AGENTS.md 1.5). Asking for this link as
+  // its own item is AIV-P1-500 (#1451).
+  const preview = page.getByRole('region', { name: `Preview: evidence request to ${TAREK}` });
+  await expect(preview).toBeVisible();
+  await expect(preview.getByText('Not sent yet')).toBeVisible();
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+  await expect(preview).toBeHidden();
 });
 
 for (const theme of themes) {

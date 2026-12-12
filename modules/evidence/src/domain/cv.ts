@@ -5,6 +5,7 @@
 // `restore_skills_from_markdown` (Apache-2.0, modified): THIRD_PARTY_NOTICES.md.
 import type { UnusualContent } from '@credalent/ai';
 import type { EvidenceItem } from './evidence.ts';
+import { MAX_LINK_LENGTH } from './link.ts';
 import { isGitHubLogin, parseRepositoryUrl } from './repository.ts';
 
 /**
@@ -555,19 +556,19 @@ export function profileLogins(text: string, excluded: readonly { start: number; 
 }
 
 /** The most other work links one CV has read (AIV-P1-470): its own few, never a list a CV could pad to spend reads. */
-export const MAX_CV_WORK_LINKS = 5;
-
-/** The limit on what a link in the CV backs: the candidate's own statement of where the work is (AIV-P1-470). */
-export const CV_LINK_LIMIT = 'Authorship unclear: a link in the CV is the candidate’s own statement.';
+const MAX_CV_WORK_LINKS = 5;
 
 // An https link up to whitespace or a bracket or quote around it; trailing sentence punctuation is cut below.
+// shortcut: a link with "(" in its path (a Wikipedia-style page) is cut there and read as its shorter path; match
+// balanced brackets if pilot CVs carry such links.
 const HTTPS_LINK = /https:\/\/[^\s<>"'()[\]{}]+/gi;
 // Profiles, not work: LinkedIn, X (and its old name) and Instagram, on any of their subdomains.
 const SOCIAL = /(^|\.)(linkedin\.com|x\.com|twitter\.com|instagram\.com)$/i;
 
 /**
  * The CV's other https work links (AIV-P1-470): portfolio pages, case studies, published documents, GitLab or Bitbucket
- * repositories, once each, CV order, at most MAX_CV_WORK_LINKS; `notRead` counts the ones past it. GitHub (read by
+ * repositories, once each, CV order, at most MAX_CV_WORK_LINKS; `notRead` counts the ones past it. A link longer than
+ * MAX_LINK_LENGTH is not one (as for an application's links). GitHub (read by
  * `repositoryLinks` and `profileLogins`), social profiles, mail links and anything not https are not work links; a link
  * inside text aimed at the AI or hidden in the file (`excluded`) is left out, as for `repositoryLinks`.
  */
@@ -578,6 +579,8 @@ export function cvWorkLinks(
   const all = [...text.matchAll(HTTPS_LINK)]
     .filter((m) => !excluded.some((i) => overlaps(i, { start: m.index, end: m.index + m[0].length })))
     .map((m) => m[0].replace(/[.,;:!?]+$/, ''))
+    // SAFETY: a link longer than the link reader keeps is dropped, never queued: queueing it would throw and fail the parse.
+    .filter((link) => link.length <= MAX_LINK_LENGTH)
     .filter((link) => {
       const host = URL.parse(link)?.hostname.toLowerCase();
       return host !== undefined && !SOCIAL.test(host) && host !== 'github.com' && !host.endsWith('.github.com');

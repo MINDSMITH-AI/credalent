@@ -52,6 +52,8 @@ describe('AddWorkLink', () => {
   it.each([
     ['invalidUrl', 'Enter a link that starts with https://'],
     ['exists', 'This link is already on Tarek Mansour’s evidence.'],
+    ['notReadable', 'Add Tarek Mansour’s CV again to confirm it before adding a link.'],
+    ['failed', 'That did not go through. Try again.'],
   ] as const)('%s shows "%s" as an alert', (error, message) => {
     draw(view({ error }));
     expect(screen.getByRole('alert').textContent).toBe(message);

@@ -40,6 +40,16 @@ describe('Scenario: Add a GitHub repository link', () => {
     expect(intake.addLink).toHaveBeenCalledWith({}, APPLICATION, REPO, 'candidate');
   });
 
+  // SAFETY: mutation check: passed the link to intake as typed -> this test failed (the second spelling reached intake)
+  it('passes a GitHub repository in one spelling, so another spelling of the same one is caught as already added', async () => {
+    await addLink({
+      applicationId: APPLICATION,
+      url: 'https://github.com/Example-Org/Platform-SRE/?tab=readme',
+      origin: 'found',
+    });
+    expect(intake.addLink).toHaveBeenCalledWith({}, APPLICATION, REPO, 'found');
+  });
+
   it('a link already on the application, or on one the worker never reads, is refused by name, never by the link', async () => {
     intake.addLink.mockRejectedValueOnce(new IntakeError('link_exists'));
     expect(await addLink({ applicationId: APPLICATION, url: REPO, origin: 'found' })).toEqual({

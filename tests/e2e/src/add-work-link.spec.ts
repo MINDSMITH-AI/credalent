@@ -1,4 +1,5 @@
 import { createAudit } from '@credalent/audit/composition';
+import { withWorkspace } from '@credalent/db';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb } from '@credalent/db/client';
 import { createIntake } from '@credalent/intake/composition';
@@ -78,8 +79,11 @@ async function profile(page: Page, email: string, name: string) {
 const lastAudit = async () => {
   const db = createDb(databaseUrl, { max: 1 });
   try {
-    const [row] = await db.execute<{ action: string; after: Record<string, unknown> }>(
-      sql`select action, after from audit.entry where workspace_id = ${workspaceId} order by seq desc limit 1`,
+    // As the app role, inside the workspace: the audit log is under row-level security like every workspace table.
+    const [row] = await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute<{ action: string; after: Record<string, unknown> }>(
+        sql`select action, after from audit.entry order by seq desc limit 1`,
+      ),
     );
     return row;
   } finally {

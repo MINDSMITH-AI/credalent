@@ -495,7 +495,11 @@ describe('Feature: Read the work links in a CV (AIV-P1-470)', () => {
     try {
       const doc = await fromCv('Fatima Al Hammadi', 'https://portfolio.credalent.example/karim/okr-case-study');
       const line = info.mock.calls.find((call) => call[1] === 'link read');
-      expect(line?.[0]).toEqual({ 'evidence.source_id': doc.sourceId, outcome: 'read', bytes: expect.any(Number) });
+      expect(line?.[0]).toEqual({
+        'evidence.source_id': doc.sourceId,
+        'credalent.evidence.link_outcome': 'read',
+        'credalent.evidence.link_bytes': expect.any(Number),
+      });
       expect(JSON.stringify(info.mock.calls)).not.toMatch(/credalent\.example|okr|karim|fatima/i);
     } finally {
       info.mockRestore();

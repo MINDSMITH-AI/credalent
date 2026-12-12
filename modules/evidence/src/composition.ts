@@ -1414,7 +1414,11 @@ export function createLinkReadHandler(config: {
         annotateSpan({ 'credalent.evidence.unusual_count': result.notes });
         // SAFETY: the source id, the outcome (a listed word) and the byte count only: never the link or the page.
         log.info(
-          { 'evidence.source_id': sourceId, outcome: result.failure ?? result.status, bytes: result.bytes },
+          {
+            'evidence.source_id': sourceId,
+            'credalent.evidence.link_outcome': result.failure ?? 'read',
+            'credalent.evidence.link_bytes': result.bytes,
+          },
           'link read',
         );
       }),

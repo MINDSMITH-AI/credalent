@@ -787,7 +787,10 @@ describe('checkBatch', () => {
 
 const REPO = 'https://github.com/example-org/platform-sre';
 const member = { workspaceId: 'w1', userId: 'u1', role: 'recruiter', tx: {} } as WorkspaceContext;
-function setupLink(store: { hasLink?: boolean; batchId?: string | null; consented?: boolean } = {}) {
+function setupLink(
+  store: { hasLink?: boolean; batchId?: string | null; consented?: boolean } = {},
+  authorize: Ports['authorize'] = async () => undefined,
+) {
   const calls: string[] = [];
   const application = { id: 'a1', jobId: JOB.jobId, personId: 'p1', stage: 'new' } as Application;
   const auditLinkAdded = vi.fn<Ports['auditLinkAdded']>(async () => void calls.push('audit'));
@@ -799,9 +802,16 @@ function setupLink(store: { hasLink?: boolean; batchId?: string | null; consente
         batchOfApplication: async () => (store.batchId === undefined ? 'b1' : store.batchId),
         hasApplicantConsent: async () => store.consented ?? false,
         insertSource: async () => void calls.push('insert'),
+        listAddedLinks: async () => (
+          calls.push('read'),
+          [{ sourceId: 's1', links: ['https://github.com/example-org/platform-sre'], addedBy: 'u1', addedAt: at }]
+        ),
       }) as unknown as IntakeStore,
     publishApplicationReceived: async () => void calls.push('publish'),
-    authorize: async () => undefined,
+    authorize: async (...args) => {
+      calls.push(`authorize:${args[1]}`);
+      return authorize(...args);
+    },
     auditBatchConfirmed: vi.fn(),
     auditStageChanged: vi.fn(),
     auditLinkAdded,
@@ -822,7 +832,7 @@ describe('addLink (AIV-P1-469)', () => {
   it('stores the link, announces it, and audits evidence.link_added last with ids and the origin, never the link', async () => {
     const { useCases, calls, auditLinkAdded } = setupLink();
     expect(await useCases.addLink(member, 'a1', REPO, 'candidate')).toEqual({ sourceId: 's1' });
-    expect(calls).toEqual(['insert', 'publish', 'audit']);
+    expect(calls).toEqual(['authorize:application.add_link', 'insert', 'publish', 'audit']);
     expect(auditLinkAdded).toHaveBeenCalledWith(member, {
       applicationId: 'a1',
       jobId: JOB.jobId,
@@ -836,14 +846,35 @@ describe('addLink (AIV-P1-469)', () => {
   it('refuses a link the application already carries, writing nothing', async () => {
     const { useCases, calls } = setupLink({ hasLink: true });
     await expect(useCases.addLink(member, 'a1', REPO, 'found')).rejects.toMatchObject({ code: 'link_exists' });
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['authorize:application.add_link']);
   });
 
   it('refuses an application the worker would never read (no batch, no consent), so nothing says "Reading…"', async () => {
     const { useCases, calls } = setupLink({ batchId: null });
     await expect(useCases.addLink(member, 'a1', REPO, 'found')).rejects.toBeInstanceOf(IntakeError);
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['authorize:application.add_link']);
     const consented = setupLink({ batchId: null, consented: true });
     await expect(consented.useCases.addLink(member, 'a1', REPO, 'found')).resolves.toEqual({ sourceId: 's1' });
+  });
+});
+
+describe('listAddedLinks (AIV-P1-469)', () => {
+  const viewer = { workspaceId: 'w1', userId: 'u2', role: 'hiring_owner', tx: {} } as WorkspaceContext;
+
+  it("checks candidate.view on the application's job, then lists each link with who added it and when", async () => {
+    const { useCases, calls } = setupLink();
+    expect(await useCases.listAddedLinks(viewer, 'a1')).toEqual([
+      { sourceId: 's1', url: 'https://github.com/example-org/platform-sre', addedBy: 'u1', addedAt: at },
+    ]);
+    expect(calls).toEqual(['authorize:candidate.view', 'read']);
+  });
+
+  // SAFETY: mutation check: removed authorize(ctx, 'candidate.view', job) from listAddedLinks -> this test failed (the links were read)
+  it('a refused member reads no link', async () => {
+    const { useCases, calls } = setupLink({}, async () => {
+      throw new ForbiddenError();
+    });
+    await expect(useCases.listAddedLinks(viewer, 'a1')).rejects.toBeInstanceOf(ForbiddenError);
+    expect(calls).toEqual(['authorize:candidate.view']);
   });
 });

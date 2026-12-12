@@ -8,8 +8,10 @@ type LinkRead = Extract<WorkLinkRead, { kind: 'link' }>;
 /** Where the link's read stands; no read yet (its event still in the outbox) is reading too. */
 export type AddedLinkState = 'reading' | 'read' | 'fork' | 'notRead';
 
+// shortcut: a link read whose message was dead-lettered stays `pending`, so it says "Reading…" for good; show it as
+// not read once the worker records a dead-lettered read (as cv_parse does past PARSE_GIVE_UP_MS).
 export function addedLinkState(read: Pick<WorkLinkRead, 'status'> | undefined): AddedLinkState {
-  if (!read || read.status === 'pending' || read.status === 'failed') return 'reading';
+  if (!read || read.status === 'pending') return 'reading';
   if (read.status === 'read') return 'read';
   return read.status === 'fork' ? 'fork' : 'notRead';
 }

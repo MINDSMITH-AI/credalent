@@ -1,5 +1,6 @@
 'use server';
 
+import { parseRepositoryUrl } from '@credalent/evidence';
 import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
@@ -20,7 +21,10 @@ export async function addLink(input: unknown): Promise<AddLinkResult> {
   const parsed = addLinkSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: parsed.error.issues.some((i) => i.path[0] === 'url') ? 'invalidUrl' : 'failed' };
-  const { applicationId, url, origin } = parsed.data;
+  const { applicationId, origin } = parsed.data;
+  // One spelling per GitHub repository (case, a trailing slash, `?tab=`), so the same repository is caught as already added.
+  const repo = parseRepositoryUrl(parsed.data.url);
+  const url = repo ? `https://github.com/${repo.owner}/${repo.name}` : parsed.data.url;
   try {
     const result = await inActiveWorkspace((ctx) => getIntake().addLink(ctx, applicationId, url, origin));
     if (!result) forbidden();

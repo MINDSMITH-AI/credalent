@@ -3,7 +3,6 @@
 // pure: which URLs and addresses may be fetched at all (the SSRF guard), robots.txt, and the page's title and text.
 import { BlockList, isIP } from 'node:net';
 import type { UnusualContent } from '@credalent/ai';
-import { CV_LINK_LIMIT } from './cv.ts';
 import { documentLimit, maskNotes, type DocumentItem } from './document.ts';
 
 export const LINK_READ_STATUSES = ['pending', 'read', 'not_reachable', 'failed'] as const;
@@ -33,6 +32,9 @@ export const LINK_FAILURES = [
   'empty',
 ] as const;
 export type LinkFailure = (typeof LINK_FAILURES)[number];
+
+/** The limit on what a link in the CV backs: the candidate's own statement of where the work is (AIV-P1-470). */
+export const CV_LINK_LIMIT = 'Authorship unclear: a link in the CV is the candidate’s own statement.';
 
 /** The label of a link that reached an application with no name of its own (AIV-P1-076's plain links). */
 export const LINK_LABEL = 'Linked work';

@@ -18,7 +18,6 @@ export const addLinkSchema = z.strictObject({
   /** "Where did this link come from?": the member's statement, never proof of who wrote the work. */
   origin: z.enum(LINK_ORIGINS),
 });
-export type AddLinkInput = z.input<typeof addLinkSchema>;
 
 /**
  * `invalidUrl`: not an https link (nothing saved); `exists`: the application already carries it; `notReadable`: an

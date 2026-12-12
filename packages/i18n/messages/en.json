@@ -467,8 +467,7 @@
     "repositoryStatus": {
       "pending": "Reading the commit history…",
       "not_accessible": "This repository is private or no longer exists.",
-      "fork": "This repository is a fork. Forked code is not counted as the candidate’s work.",
-      "plainLink": "Only public GitHub repository links can be read. This link is kept on the candidate as a plain link."
+      "fork": "This repository is a fork. Forked code is not counted as the candidate’s work."
     },
     "sourceVia": {
       "cv_profile": "from the GitHub profile in the CV",
@@ -4954,7 +4953,6 @@
     "cvLink": {
       "title": "Link listed, could not be read: {reason}",
       "limit": "Credalent could not read this page, so none of its work was inspected and it counts zero. The candidate can send it another way.",
-      "request": "Request evidence for the link in the CV",
       "notRead": "{count, plural, one {# more link in the CV was not read} other {# more links in the CV were not read}}",
       "reason": {
         "refused_url": "only https links without a password can be read",
