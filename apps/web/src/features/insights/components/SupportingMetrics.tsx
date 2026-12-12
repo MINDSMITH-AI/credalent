@@ -23,6 +23,7 @@ import {
 //   figure, not yours yet" for an illustrative one, "Your baseline" for the workspace's own): every figure carries its
 //   basis, and a metric with nothing shows "Not yet available", never a 0 (AGENTS.md 1.7);
 // - each card keeps its definition (AIV-P1-326) and its next step, a link to where it is done;
+// - the label reads "Shortlist acceptance rate" (Credalent's metric), not the artboard's "Shortlist accepted by client";
 // - no icon tiles, no "Export": nothing in Credalent exports this page.
 
 type Key = keyof Messages['value']['supporting']['metrics'];
@@ -99,9 +100,16 @@ function NextStepLink({ next }: { next: NextStep }) {
   );
 }
 
+/** The figure a card shows; an illustrative baseline reads "about N", as everywhere (AIV-P1-326). */
+function headline(reading: MetricReading, shown: MetricValue, about: (value: string) => string) {
+  const text = figure(reading.key, shown);
+  return text !== null && isApproximate(shown) ? about(text) : text;
+}
+
 export function SupportingMetrics({ view }: { view: SupportingView }) {
   const t = useTranslations('value.supporting');
   const tBasis = useTranslations('insights.basis');
+  const tValue = useTranslations('value');
   if (view.status === 'error')
     return (
       <section aria-labelledby="supporting-title" className="flex flex-col gap-3 lg:col-span-full">
@@ -129,7 +137,7 @@ export function SupportingMetrics({ view }: { view: SupportingView }) {
             <Kpi
               key={reading.key}
               label={t(`metrics.${reading.key as Key}`)}
-              value={figure(reading.key, shown)}
+              value={headline(reading, shown, (v) => tValue('about', { value: v }))}
               // With no figure the card says "Not yet available" in words; its basis prop is not read then.
               basis={kind === 'not-available' ? 'observed' : kind}
               basisLabel={tBasis(shown.basis)}

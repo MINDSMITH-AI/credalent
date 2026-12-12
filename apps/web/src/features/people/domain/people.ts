@@ -96,7 +96,7 @@ export const parseTab = (value: string | null, data: PeopleData) =>
  * "Awaiting evidence" a gap to close (request evidence, never a rejection); "All" is everyone, so a person with another
  * step (a round to book) is in All only.
  */
-export const TABS = ['all', 'ready', 'awaiting'] as const;
+const TABS = ['all', 'ready', 'awaiting'] as const;
 export type StatusTab = (typeof TABS)[number];
 export const parseStatusTab = (value: string | null): StatusTab => TABS.find((tab) => tab === value) ?? 'all';
 

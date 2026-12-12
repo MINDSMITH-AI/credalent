@@ -35,6 +35,7 @@ describe('AuthPage', () => {
     render(
       <AuthPage
         wordmark="Credalent"
+        panelLabel="Why Credalent"
         headline="A clearer view of every hire."
         points={['Nobody is rejected automatically.']}
         proof={proof}
@@ -52,9 +53,32 @@ describe('AuthPage', () => {
     expect(screen.getByText('Nobody is rejected automatically.')).toBeTruthy();
   });
 
+  it('names the ink panel as a landmark, so axe finds no content outside one', () => {
+    render(
+      <AuthPage
+        wordmark="Credalent"
+        panelLabel="Why Credalent"
+        headline="Headline"
+        points={[]}
+        title="Title"
+        lead="Lead"
+      >
+        <span />
+      </AuthPage>,
+    );
+    expect(screen.getByRole('complementary', { name: 'Why Credalent' })).toBeTruthy();
+  });
+
   it('leaves the sample out where a page gives none (the candidate door)', () => {
     render(
-      <AuthPage wordmark="Credalent" headline="Headline" points={[]} title="Title" lead="Lead">
+      <AuthPage
+        wordmark="Credalent"
+        panelLabel="Why Credalent"
+        headline="Headline"
+        points={[]}
+        title="Title"
+        lead="Lead"
+      >
         <span />
       </AuthPage>,
     );

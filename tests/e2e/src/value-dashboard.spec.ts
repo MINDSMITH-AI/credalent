@@ -211,7 +211,7 @@ const metric = (page: Page, name: string) =>
     .getByRole('region', { name: 'Supporting metrics' })
     .locator('div.rounded-card')
     .filter({ has: page.getByText(name, { exact: true }) });
-const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per completed hire/ });
+const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per hire/ });
 
 test('J4 "read the North Star before any hire": not yet available, every value with its basis, the supporting metrics and the thin evidence', async ({
   page,
@@ -259,7 +259,7 @@ for (const [width, height] of [
     const x = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.x;
     const second = await x('Where evidence is thin');
     expect(await x('Supporting metrics')).toBe(second);
-    if (width >= 1024) expect(await x('Interviews per completed hire')).toBe(await x('Needs a human decision'));
+    if (width >= 1024) expect(await x('Interviews per hire')).toBe(await x('Needs a human decision'));
     await expect(page.getByText('Pilot pass line')).toHaveCount(0);
     await expect(page.getByText('No metrics yet.')).toHaveCount(0);
   });
@@ -300,12 +300,12 @@ test('Scenarios: Invalid baseline, then adding our own baseline, by keyboard', a
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible({ timeout: 500 });
   }).toPass();
-  await dialog.getByRole('textbox', { name: 'Interviews per completed hire' }).fill('0');
+  await dialog.getByRole('textbox', { name: 'Interviews per hire' }).fill('0');
   await page.keyboard.press('Enter');
   await expect(dialog.getByText('Enter a number above 0.')).toBeVisible();
   await expect(dialog.getByText('Say where the figure comes from.')).toBeVisible();
   expect(await stored(sql`select count(*)::int as n from insights.workspace_baseline`)).toBe(0);
-  await dialog.getByRole('textbox', { name: 'Interviews per completed hire' }).fill('16');
+  await dialog.getByRole('textbox', { name: 'Interviews per hire' }).fill('16');
   await dialog.getByRole('textbox', { name: 'Where it comes from' }).fill('Last 6 hires, 2025');
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);

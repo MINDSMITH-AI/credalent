@@ -2,6 +2,7 @@
 // the shared PublicHeader and PublicFooter (AIV-P1-334). Deviations, each for a rule or a later ticket:
 // - the header's "Create workspace" stays secondary and the hero's "Create your workspace" is the page's one primary (DESIGN.md:
 //   one primary per view), where the artboard draws a primary in both; the header also links Job families and Why trust it;
+// - the "Evidence-based hiring" chip has no icon (the shared Chip takes one, none is drawn yet);
 // - the call to action reads "Create your workspace", where the artboard says "Start a pilot": the copy lint keeps
 //   one name for creating a workspace;
 // - the hero's second button reads "See the product" and opens the app, where the artboard's "See a candidate" opens a

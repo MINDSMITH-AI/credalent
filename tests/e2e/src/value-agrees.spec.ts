@@ -9,7 +9,7 @@ import { expectAccessible, themes } from './gallery.ts';
 // (tests/integration/src/insights.test.ts, "Another workspace").
 const AP = 'ap@example.com';
 
-const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per completed hire/ });
+const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per hire/ });
 
 /** The Jobs list's "Evidence found" cells ("5 of 8"), summed over the open jobs. */
 async function evidenceFoundOnJobs(page: Page) {

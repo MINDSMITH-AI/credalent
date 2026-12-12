@@ -10,6 +10,7 @@ import { AuthPage, type ProofLabels } from './AuthPage.tsx';
 
 type SignInFormLabels = {
   wordmark: string;
+  panelLabel: string;
   headline: ReactNode;
   panelLead: string;
   proof: ProofLabels;
@@ -46,6 +47,7 @@ export function SignInForm({ action, next, error, labels: l, google, candidateNo
   return (
     <AuthPage
       wordmark={l.wordmark}
+      panelLabel={l.panelLabel}
       headline={l.headline}
       panelLead={l.panelLead}
       proof={l.proof}

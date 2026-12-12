@@ -119,7 +119,7 @@ test('Scenario Outline: Six areas, closed until opened, and one primary per sect
     ['Hiring defaults', 'Save defaults'],
   ] as const)
     await expect(section(page, title).locator(':is(a, button).bg-action')).toHaveText([primary]);
-  await expect(page.getByText("Scores, evidence and status colours always stay Credalent's.")).toBeVisible();
+  await expect(page.getByText('Scores, evidence and status colours always stay Credalent’s.')).toBeVisible();
   await expect(
     page.getByText('An agent can do what you can do. Every change still waits for your confirmation.'),
   ).toBeVisible();

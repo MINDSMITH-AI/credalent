@@ -41,6 +41,20 @@ describe('SettingsAreas', () => {
     expect(screen.getByRole('button', { name: 'Show details, workspace' }).getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('opens the area when the address changes on the page, and not again on a re-render', async () => {
+    const { rerender } = render(<SettingsAreas areas={areas} agent={agent} />);
+    const toggle = screen.getByRole('button', { name: 'Show details, people' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    window.location.hash = '#people';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    // The same areas again (a save refreshed the page): the address does not reopen what was closed.
+    rerender(<SettingsAreas areas={[...areas]} agent={agent} />);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('asks only when the page wires onAsk', async () => {
     const onAsk = vi.fn();
     render(<SettingsAreas areas={areas} agent={agent} onAsk={onAsk} />);

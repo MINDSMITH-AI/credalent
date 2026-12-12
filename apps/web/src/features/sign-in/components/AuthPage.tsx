@@ -15,6 +15,8 @@ import type { ReactNode } from 'react';
 
 type AuthPageProps = {
   wordmark: string;
+  /** The ink panel's landmark name, from i18n: it sits beside the form's main region, so it is a named aside. */
+  panelLabel: string;
   /** The display headline; the page wraps its last words in the mint mark. */
   headline: ReactNode;
   /** One line under the headline on the ink panel; omitted on pages with no promise to add. */
@@ -44,7 +46,7 @@ export type ProofLabels = {
   source: string;
 };
 
-/** The headline's last words, in the mint of the ink panel (the only place brand-mint is text). */
+/** The headline's last words, in the mint of the ink panel (brand-mint is text only on that ground). */
 export const mintMark = (chunks: ReactNode) => <span className="text-brand-mint">{chunks}</span>;
 
 function Proof({
@@ -83,7 +85,17 @@ function Proof({
 const pad = 'min-w-0 p-[clamp(28px,5vw,72px)]';
 
 /** The SignIn and SignUp artboards: the form on the left, the ink panel with the promise on the right (stacks when narrow). */
-export function AuthPage({ wordmark, headline, panelLead, points, proof, title, lead, children }: AuthPageProps) {
+export function AuthPage({
+  wordmark,
+  panelLabel,
+  headline,
+  panelLead,
+  points,
+  proof,
+  title,
+  lead,
+  children,
+}: AuthPageProps) {
   return (
     <div className="flex min-h-screen flex-col bg-surface text-text min-[780px]:flex-row">
       <main
@@ -100,22 +112,24 @@ export function AuthPage({ wordmark, headline, panelLead, points, proof, title, 
         </div>
         <div className="flex max-w-110 flex-col gap-4">{children}</div>
       </main>
-      <Panel
-        title={headline}
-        action={
-          <>
-            {proof && <Proof {...proof} />}
-            <ul className="flex max-w-prose flex-col gap-2 text-body text-on-panel-2">
-              {points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          </>
-        }
-        className="m-4 justify-center gap-7 p-[clamp(28px,5vw,56px)] min-[780px]:flex-[1_1_420px]"
-      >
-        {panelLead}
-      </Panel>
+      <aside aria-label={panelLabel} className="m-4 flex min-[780px]:flex-[1_1_420px]">
+        <Panel
+          title={headline}
+          action={
+            <>
+              {proof && <Proof {...proof} />}
+              <ul className="flex max-w-prose flex-col gap-2 text-body text-on-panel-2">
+                {points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </>
+          }
+          className="flex-1 justify-center gap-7 p-[clamp(28px,5vw,56px)]"
+        >
+          {panelLead}
+        </Panel>
+      </aside>
     </div>
   );
 }

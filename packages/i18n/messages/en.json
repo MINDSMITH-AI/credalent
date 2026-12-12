@@ -692,7 +692,8 @@
       "failed": "Sign-in did not finish. Try again."
     },
     "errorLead": "Not signed in.",
-    "or": "or"
+    "or": "or",
+    "panelLabel": "Why Credalent"
   },
   "oauthConsent": {
     "pageTitle": "Connect an app",
@@ -2765,7 +2766,7 @@
         "title": "Data and privacy",
         "meta": "Hosted in the UAE",
         "region": "UAE North",
-        "body": "Candidate data stays in the UAE, and candidates can ask for their data to be deleted."
+        "body": "Candidate data is stored in UAE North, and candidates can ask for their data to be deleted. A ChatGPT or Claude connector, if an admin turns it on, receives only what the connector settings say."
       },
       "billing": {
         "title": "Plan and billing",
@@ -6386,7 +6387,7 @@
       "projection": "an estimate, not yet observed"
     },
     "northStar": {
-      "title": "Interviews per completed hire",
+      "title": "Interviews per hire",
       "noHire": "No hire has completed, so there is no actual figure. It appears when the first hire closes.",
       "hires": "{count, plural, one {# hire} other {# hires}}{small, select, true {, small sample} other {}}",
       "baseline": "Baseline",
@@ -6407,8 +6408,8 @@
     "baseline": {
       "open": "Add your baseline",
       "title": "Add your baseline",
-      "description": "Interviews per completed hire before Credalent, from your own records.",
-      "value": "Interviews per completed hire",
+      "description": "Interviews per hire before Credalent, from your own records.",
+      "value": "Interviews per hire",
       "valueError": "Enter a number above 0.",
       "source": "Where it comes from",
       "sourceHint": "For example: Last 6 hires, last year",
@@ -6857,7 +6858,7 @@
     "unnamed": "Name not read yet"
   },
   "pool": {
-    "description": "People you have assessed before. Their evidence carries over to new jobs.",
+    "description": "People you have assessed before.",
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
       "fit": "Who in the pool fits my open job?"

@@ -55,6 +55,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
     return (
       <AuthPage
         wordmark={t('shell.wordmark')}
+        panelLabel={t('signIn.panelLabel')}
         headline={t.rich('signIn.headline', { mark: mintMark })}
         points={[t('signup.points.define'), t('signup.points.rank'), t('signup.points.decide')]}
         title={t('access.noWorkspaceTitle')}

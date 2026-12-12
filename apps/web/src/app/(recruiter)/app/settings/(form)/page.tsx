@@ -3,6 +3,9 @@
 // the area that holds it. Deviations:
 // - the people area reads "People and jobs", where the artboard says "People and roles" (the copy lint keeps "role"
 //   for members);
+// - a hiring owner or interviewer opening /app/settings gets the not-found page (404), as every screen they may not open
+//   does (`requireScreen`), not a 403;
+// - People and jobs shows the member count (members and open invitations) for an admin, the only role that lists them;
 // - Workspace holds Hiring defaults, the work week and the time zone: the artboard's "Workspace name" lives in Branding,
 //   and "Default location" is not held (each job has its own location);
 // - Branding: "Candidate page address" and "Custom domain" are not built (BrandingSection's own list); its four accents
@@ -82,8 +85,7 @@ export default async function SettingsPage() {
   if (!result) notFound();
   const { name, type, settings, branding, canEdit, members, clients } = result.value;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  const tArea = (id: string, key: 'title' | 'meta' | 'toggle', values?: Record<string, string>) =>
-    t(`settings.areas.${id}.${key}` as 'settings.areas.workspace.title', values);
+  const tArea = (id: string) => t(`settings.areas.${id}.title` as 'settings.areas.workspace.title');
   const icon = 'size-5';
   const areas: SettingsArea[] = [
     {
@@ -104,7 +106,7 @@ export default async function SettingsPage() {
       id: 'people',
       sections: ['people', 'members', 'clients'],
       icon: <Users aria-hidden="true" className={icon} />,
-      meta: t('settings.areas.people.meta'),
+      meta: members ? t('members.section.count', { count: members.rows.length }) : t('settings.areas.people.meta'),
       children: (
         <>
           <MembersClient members={members} settings={settings} canEdit={canEdit} outbound={outboundOn()} />
@@ -151,8 +153,8 @@ export default async function SettingsPage() {
     },
   ].map((area) => ({
     ...area,
-    title: tArea(area.id, 'title'),
-    toggleLabel: t('settings.areas.toggle', { name: tArea(area.id, 'title') }),
+    title: tArea(area.id),
+    toggleLabel: t('settings.areas.toggle', { name: tArea(area.id) }),
   }));
   return (
     <>

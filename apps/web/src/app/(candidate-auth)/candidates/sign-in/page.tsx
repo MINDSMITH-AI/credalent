@@ -27,6 +27,7 @@ export default async function CandidateSignInPage({ searchParams }: PageProps<'/
       error={errorKey && t(`signIn.errors.${errorKey}`)}
       labels={{
         wordmark: t('shell.wordmark'),
+        panelLabel: t('signIn.panelLabel'),
         headline: t.rich('candidate.signIn.headline', { mark: mintMark }),
         panelLead: t('candidate.signIn.panelLead'),
         points: [

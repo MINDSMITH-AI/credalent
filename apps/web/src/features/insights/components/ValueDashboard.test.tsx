@@ -62,7 +62,8 @@ const baselineView = (over: Partial<BaselineView> = {}): BaselineView => ({
   ...over,
 });
 
-describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
+describe('Feature: Interviews per hire (AIV-P2-025)', () => {
+  // SAFETY: mutation check: the headline's fallback "Not yet available" -> '0' -> this test failed
   it('Scenario: The North star band before the first hire says Not yet available, never a figure', () => {
     show(<NorthStarPanel reading={northStar()} />);
     expect(screen.getByRole('heading', { name: 'Interviews per hire: Not yet available' })).toBeTruthy();
@@ -138,9 +139,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
     );
     expect(screen.getByText('Enter a number above 0.')).toBeTruthy();
     expect(screen.getByText('Say where the figure comes from.')).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Interviews per completed hire' }).getAttribute('aria-invalid')).toBe(
-      'true',
-    );
+    expect(screen.getByRole('textbox', { name: 'Interviews per hire' }).getAttribute('aria-invalid')).toBe('true');
   });
 
   it('Scenario: After the first hire', () => {
@@ -201,7 +200,7 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
     };
     show(<SupportingMetrics view={{ status: 'ready', rows: [only] }} />);
     const card = cardOf('Shortlist acceptance rate');
-    expect(card.textContent).toContain('80%');
+    expect(card.textContent).toContain('about 80%');
     expect(card.textContent).toContain('Baseline');
     expect(card.textContent).toContain('Industry figure, not yours yet');
   });
@@ -221,6 +220,7 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
     expect(screen.getByRole('link', { name: 'Close 3 thin competencies' }).getAttribute('href')).toBe('#thin-evidence');
   });
 
+  // SAFETY: mutation check: the Kpi value `figure(...)` -> `figure(...) ?? '0'` -> this test failed
   it('Scenario: a metric with nothing at all says Not yet available, never a 0', () => {
     const empty: SupportingRow = {
       reading: { key: 'evidence_coverage', actual: NYA, baseline: NYA, projection: NYA },
@@ -283,7 +283,7 @@ describe('Feature: The Value dashboard tells the same story as the rest of the a
       /^(Shortlist acceptance|Evidence found|Time to decision|Candidates interviewed|Hiring owner hours)/,
     );
     expect(new Set(labels.map((l) => l.textContent)).size).toBe(supporting.length);
-    expect(screen.queryByText('Interviews per completed hire')).toBeNull();
+    expect(screen.queryByText('Interviews per hire')).toBeNull();
     expect(screen.queryByText(/~|or more/)).toBeNull();
     expect(screen.getAllByText(/^Baseline: about /)).toHaveLength(2);
   });
@@ -301,7 +301,7 @@ describe('Feature: The Value dashboard tells the same story as the rest of the a
         baseline={null}
       />,
     );
-    expect(screen.getByRole('region', { name: /Interviews per completed hire/ }).textContent).toContain(note);
+    expect(screen.getByRole('region', { name: /Interviews per hire/ }).textContent).toContain(note);
     expect(screen.queryByText(/No interview rounds are under way yet/)).toBeNull();
   });
 });

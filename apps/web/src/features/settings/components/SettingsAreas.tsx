@@ -28,19 +28,21 @@ export function SettingsAreas({
   onAsk?: ((question: string) => void) | undefined;
 }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // A key of the section ids, so a re-render with the same areas (a save refreshes the page) never reopens or scrolls.
+  const key = JSON.stringify(areas.map((a) => [a.id, a.sections]));
   useEffect(() => {
     const reveal = () => {
       const named = window.location.hash.slice(1);
-      const area = areas.find((a) => a.sections.includes(named));
+      const area = (JSON.parse(key) as [string, string[]][]).find(([, sections]) => sections.includes(named));
       if (!area) return;
-      setOpen((now) => ({ ...now, [area.id]: true }));
+      setOpen((now) => ({ ...now, [area[0]]: true }));
       // The panel is hidden until this render: scroll to the section once it shows.
       requestAnimationFrame(() => document.getElementById(named)?.scrollIntoView());
     };
     reveal();
     window.addEventListener('hashchange', reveal);
     return () => window.removeEventListener('hashchange', reveal);
-  }, [areas]);
+  }, [key]);
   return (
     <div className="flex flex-col gap-4">
       {onAsk && (

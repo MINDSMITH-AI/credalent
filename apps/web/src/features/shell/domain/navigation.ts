@@ -18,14 +18,14 @@ export type Screen = {
 
 // A section whose screen is not built carries its own flag, off until that ticket ships: it leaves the sidebar and its
 // route answers 404 (AIV-P1-095, docs/01-design/screens.md). The screen's ticket removes its flag. Only the pool is flagged now:
-// the Inbox shipped (AIV-P1-021); Talent pool is flagged off until its screen is built (AIV-P1-330);
-// Decision packs (AIV-P1-219) and Value dashboard are built.
+// the Inbox shipped (AIV-P1-021); the Talent pool page is built (AIV-P1-516) and stays flagged off until AIV-P1-330
+// removes the flag; Decision packs (AIV-P1-219) and Value dashboard are built.
 export const navigation = [
   { id: 'desk', path: '/app', capability: 'member', flag: null },
   { id: 'inbox', path: '/app/inbox', capability: 'recruiter', flag: null },
   { id: 'jobs', path: '/app/jobs', capability: 'member', flag: null },
   { id: 'candidates', path: '/app/candidates', capability: 'recruiter', flag: null },
-  // AIV-P1-330: hidden (nav item, Inbox button, 404) until the pool page is built; its ticket removes the flag.
+  // AIV-P1-330: hidden (nav item, Inbox button, 404) until that ticket removes the flag; the page itself is built (AIV-P1-516).
   { id: 'pool', path: '/app/pool', capability: 'recruiter', flag: 'pool' },
   // AIV-P2-002: every role; the interviews contract lists only granted jobs and, to an interviewer, their own.
   { id: 'interviews', path: '/app/interviews', capability: 'member', flag: null },

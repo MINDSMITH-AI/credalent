@@ -35,6 +35,7 @@ export default async function ConsentPage({ searchParams }: PageProps<'/oauth/co
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const shell = {
     wordmark: t('shell.wordmark'),
+    panelLabel: t('signIn.panelLabel'),
     headline: t.rich('signIn.headline', { mark: mintMark }),
     points: [t('signIn.points.cites'), t('signIn.points.claims'), t('signIn.points.people')],
   };

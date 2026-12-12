@@ -26,6 +26,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
       signInHref={signInHref(to)}
       labels={{
         wordmark: t('shell.wordmark'),
+        panelLabel: t('signIn.panelLabel'),
         headline: t.rich('signIn.headline', { mark: mintMark }),
         panelLead: t('signUp.panelLead'),
         proof: proofLabels(t),

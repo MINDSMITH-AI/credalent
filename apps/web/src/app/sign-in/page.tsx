@@ -32,6 +32,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
       candidateNotice={candidate ? { text: t('signIn.candidateNotice'), link: t('signIn.goToMyApplications') } : null}
       labels={{
         wordmark: t('shell.wordmark'),
+        panelLabel: t('signIn.panelLabel'),
         headline: t.rich('signIn.headline', { mark: mintMark }),
         points: [t('signIn.points.cites'), t('signIn.points.claims'), t('signIn.points.people')],
         panelLead: t('signIn.panelLead'),

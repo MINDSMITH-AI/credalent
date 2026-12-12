@@ -36,6 +36,8 @@ import {
 // each for a rule, for data Credalent does not hold or for a later ticket:
 // - no avatar initials and no "Filter" button: @credalent/ui has no avatar, and the job filter is a labelled Select
 //   (the job tabs of AIV-P1-048 became it, so the artboard's "All, Ready, Awaiting evidence" tabs lead);
+// - "Awaiting evidence" is a person whose next step is "Request evidence" (the evidence is thin and not yet asked
+//   for), not people with an open request; the tab is a gap to close, never a verdict;
 // - "Ready" is a person's step to take (invite, record a decision, the decision pack) and "Awaiting evidence" a gap to
 //   close; a person whose step is a round to book is in All only. Neither is a verdict (AGENTS.md 1.5);
 // - the Pipeline counts where people stand now, not the artboard's running totals (a person is in one stage), and
@@ -154,7 +156,10 @@ const count = (rows: PersonRow[], group: StageGroup) => rows.filter((row) => sta
 /** Where the shown people stand now. Each stage links to the list narrowed to it; Hired has no figure yet. */
 function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' }> }) {
   const t = useTranslations('people.pipeline');
-  const jobParam = view.job === ALL_JOBS ? '' : `&job=${encodeURIComponent(view.job)}`;
+  const keep = new URLSearchParams();
+  if (view.job !== ALL_JOBS) keep.set('job', view.job);
+  if (view.tab !== 'all') keep.set('tab', view.tab);
+  const kept = keep.size > 0 ? `&${keep}` : '';
   const current = view.stage ? STAGES.indexOf(view.stage) : undefined;
   return (
     <Pipeline
@@ -163,7 +168,7 @@ function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' 
         ...STAGES.map((stage) => ({
           label: t(stage),
           count: String(count(view.ofJob, stage)),
-          href: `/app/candidates?stage=${stage}${jobParam}`,
+          href: `/app/candidates?stage=${stage}${kept}`,
         })),
         { label: t('hired'), count: '—', href: '/app/packs' },
       ]}

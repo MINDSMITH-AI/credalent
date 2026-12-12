@@ -2,7 +2,8 @@
 // deviations. Also: no "Workspace name", "Work email" or "We are" fields, no "An agency" or "An in-house team" choice and
 // no "Continue with Google or Microsoft" here: the tenant's page holds the email, the workspace is named and made after
 // sign-up (every workspace starts in-house; an admin sets an agency, AIV-P0-906), and Google goes direct from /sign-in
-// (AIV-P0-928). The button is a link to the flow-start route, which refuses prefetches so a visit never overwrites a
+// (AIV-P0-928). The button reads "Continue with email", not "Create workspace": it starts the tenant's sign-up, and the
+// workspace is created after it. The button is a link to the flow-start route, which refuses prefetches so a visit never overwrites a
 // sign-in's PKCE cookies (AIV-P0-009).
 import { buttonClassName, Link as TextLink, Note } from '@credalent/ui';
 import type { Route } from 'next';
@@ -16,6 +17,7 @@ type Props = {
   signInHref: string;
   labels: {
     wordmark: string;
+    panelLabel: string;
     headline: ReactNode;
     panelLead: string;
     proof: ProofLabels;
@@ -33,6 +35,7 @@ export function SignUpForm({ startHref, signInHref, labels: l }: Props) {
   return (
     <AuthPage
       wordmark={l.wordmark}
+      panelLabel={l.panelLabel}
       headline={l.headline}
       panelLead={l.panelLead}
       proof={l.proof}
