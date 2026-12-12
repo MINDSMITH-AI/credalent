@@ -49,7 +49,7 @@ export function StructureSection() {
         prompt={x.agentPrompt}
         suggestions={x.agentSuggestions}
         onSelect={() => undefined}
-        tools={['get_ranking', 'choose_for_interview']}
+        tool={['get_ranking', 'choose_for_interview']}
         confirmNote={x.agentNote}
       />
       <div className="overflow-hidden rounded-card border border-border bg-surface">

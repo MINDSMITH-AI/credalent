@@ -9,8 +9,8 @@ export type AgentProps = {
   /** Up to two questions in the person's words (more are not shown); the page answers or opens a preview (PreviewBanner / PreviewConfirmCard). */
   suggestions: readonly AgentSuggestion[];
   onSelect: (id: string) => void;
-  /** The real MCP tool names that do this screen's primary actions, in mono; none yet shows prompts only. */
-  tools?: readonly string[];
+  /** The real MCP tool name (or names) that do this screen's primary actions, each in mono; none yet shows prompts only. */
+  tool?: string | readonly string[];
   /** "Nothing changes until you confirm." Shown whenever a suggestion can change something. */
   confirmNote?: string;
   className?: string;
@@ -21,7 +21,7 @@ export type AgentProps = {
  * It never applies anything: a suggestion that changes data goes through the shared PreviewConfirm (AGENTS.md 1.5).
  */
 // Deviation from the AgentBar: its prompts are 44 px targets, not 32 px pills (AGENTS.md section 4 touch targets).
-export function Agent({ prompt, suggestions, onSelect, tools = [], confirmNote, className }: AgentProps) {
+export function Agent({ prompt, suggestions, onSelect, tool, confirmNote, className }: AgentProps) {
   return (
     <div
       className={cx(
@@ -43,12 +43,12 @@ export function Agent({ prompt, suggestions, onSelect, tools = [], confirmNote, 
           {s.label}
         </button>
       ))}
-      {tools.map((tool) => (
+      {([] as readonly string[]).concat(tool ?? []).map((name) => (
         <code
-          key={tool}
+          key={name}
           className="inline-flex items-center rounded-tag border border-border bg-surface px-2 py-0.5 font-mono text-chip font-normal text-text-2"
         >
-          {tool}
+          {name}
         </code>
       ))}
     </div>

@@ -37,7 +37,7 @@ describe('Credalent Blue structure', () => {
         prompt="Ask"
         suggestions={[{ id: 'a', label: 'Who is strongest?' }]}
         onSelect={onSelect}
-        tools={['get_ranking', 'choose_for_interview']}
+        tool={['get_ranking', 'choose_for_interview']}
         confirmNote="Nothing changes until you confirm."
       />,
     );
