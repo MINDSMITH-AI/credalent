@@ -81,6 +81,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     approvedRubric: async () => RUBRIC,
     canInterview: async (_ctx, userId) => userId === LINA || userId === AYESHA,
     isSyntheticWorkspace: async () => false,
+    jobOpen: async () => undefined,
     newId: () => id(61),
     now: () => NOW,
     ...over,
@@ -117,6 +118,22 @@ describe('scheduleInterview (AIV-P2-007)', () => {
       {},
       expect.objectContaining({ id: unscheduled.id, scheduledAt: at, status: 'scheduled' }),
     );
+  });
+
+  // SAFETY: mutation check: dropped the auditScheduled call -> this test failed (no booking entry)
+  it('audits the booking last with its job and candidate, so the job’s audit trail finds it (AIV-P1-476)', async () => {
+    const auditScheduled = vi.fn(async () => undefined);
+    const { useCases, store } = setup({ auditScheduled }, [{ ...unscheduled, roundName: 'Round 1' }]);
+    store.list.mockResolvedValue([]);
+    await useCases.scheduleInterview(ctxAs('recruiter'), input());
+    expect(auditScheduled).toHaveBeenCalledWith(ctxAs('recruiter'), {
+      interviewId: unscheduled.id,
+      jobId: JOB.jobId,
+      candidateId: DANIEL,
+      interviewerUserId: LINA,
+      scheduledAt: at,
+      roundName: 'Round 1',
+    });
   });
 
   // SAFETY: mutation check: dropped the `scheduledAt <= now()` check -> this test failed (a past time was stored)
@@ -207,10 +224,17 @@ describe('rescheduleInterview (AIV-P1-310)', () => {
 
   it('moves the others when one of the round is "not taking part" (cancelled), who keeps the old time', async () => {
     const rows = [stored(), stored({ id: id(62), interviewerUserId: AYESHA, status: 'cancelled' })];
-    const { useCases, store } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
+    const { useCases, store, ports } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
     store.list.mockResolvedValue([]);
     expect(await useCases.rescheduleInterview(ctxAs('recruiter'), input)).toEqual({ status: 'scheduled' });
     expect(store.move.mock.calls).toEqual([['w1', id(60), from, to]]);
+    expect(ports.auditRescheduled).toHaveBeenCalledWith(ctxAs('recruiter'), {
+      interviewId: id(60),
+      jobId: JOB.jobId,
+      candidateId: DANIEL,
+      from,
+      to,
+    });
   });
 
   // SAFETY: mutation check: removed authorize from rescheduleInterview -> this test failed (the interview moved)
@@ -232,6 +256,21 @@ describe('rescheduleInterview (AIV-P1-310)', () => {
 });
 
 describe('createInterview', () => {
+  // SAFETY: mutation check: removed `await ports.jobOpen(ctx, job.jobId)` from createInterview -> this test failed (the interview was written)
+  it('Scenario: a closed job refuses the invite to interview, and nothing is written (AIV-P1-478)', async () => {
+    const closed = Object.assign(new Error('This job is closed. Reopen it to make changes.'), {
+      name: 'JobClosedError',
+    });
+    const { useCases, store, ports } = setup({
+      jobOpen: async () => {
+        throw closed;
+      },
+    });
+    await expect(useCases.createInterview(ctxAs('recruiter'), round1())).rejects.toBe(closed);
+    expect(store.insert).not.toHaveBeenCalled();
+    expect(ports.publishInterviewScheduled).not.toHaveBeenCalled();
+  });
+
   it('a timed interview is scheduled, from the stored application, and announced', async () => {
     const { useCases, store, ports } = setup();
     expect(await useCases.createInterview(ctxAs('recruiter'), round1())).toEqual({ interviewId: id(61) });

@@ -62,7 +62,9 @@ export function jobStore(tx: Tx): JobStore {
         .select()
         .from(job)
         .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
-      const [row] = opts?.lock ? await query.for('update') : await query;
+      // 'share' (AIV-P1-517): a send holds the job against a close; a close (`true`) waits for it, and it for a close.
+      const [row] =
+        opts?.lock === 'share' ? await query.for('share') : opts?.lock ? await query.for('update') : await query;
       return row ? toJob(row) : null;
     },
     async listJobs(workspaceId) {

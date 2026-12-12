@@ -1,0 +1,11 @@
+# PreviewConfirm
+
+The dialog for any change the assistant proposes or any action that cannot be undone: show before and after, then ask.
+
+You provide: a title phrased as a question, the current and proposed values, one sentence on what happens next and who is contacted, and the buttons.
+
+- The proposed value is outlined in `brand`; the current value sits on `surface-subtle`.
+- Assistant proposals carry the violet "Suggested by Credalent" chip. The person, not the assistant, confirms: a human records every hiring outcome.
+- Buttons: one primary named after the action ("Confirm move"), then Edit, then Cancel. Never "Yes" and "No".
+- Always end with "Nothing changes until you confirm."
+- Dialogs are 550px wide, `radius-dialog`, `shadow-pop`, over a 40% `panel` scrim. On mobile they become bottom sheets.

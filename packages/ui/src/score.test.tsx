@@ -173,14 +173,14 @@ describe('NeedVsProvenBar: "Not inspected yet"', () => {
 
   // SAFETY: mutation check: `&& proven === 0` removed -> the proven 1 row failed (inspected work read "Not inspected yet")
   it.each([
-    [1, 1, 3, '2 short', 'warn'],
+    [1, 1, 3, '2 short', 'text-2'],
     [3, 3, 3, 'Meets the need', 'ok'],
     [4, 4, 3, 'Above the need', 'ok'],
   ])(
     'proven %i, claimed %i, needed %i keeps "%s" even with the label passed',
     (proven, claimed, needed, label, tone) => {
       renderOpen(proven, claimed, needed);
-      expect(classesOf(screen.getByText(label))).toContain(`text-${tone}-text`);
+      expect(classesOf(screen.getByText(label))).toContain(tone === 'text-2' ? 'text-text-2' : `text-${tone}-text`);
       expect(screen.queryByText(/Not inspected/)).toBeNull();
     },
   );
@@ -200,10 +200,11 @@ describe('Scenario Outline: Need versus proven', () => {
     [1, 3, 2, '1 short, claimed', 'warn'],
     [0, 3, 2, '2 short, claimed', 'warn'],
     [1, 2, 2, '1 short, claimed', 'warn'],
-    [1, 1, 3, '2 short', 'warn'],
+    // SAFETY: mutation check: the plain shortfall's tone neutral -> warn -> the three text-2 rows failed
+    [1, 1, 3, '2 short', 'text-2'],
     // AIV-P1-172 "The badge matches the striped bar".
     // SAFETY: mutation check: `claimed > proven` check removed from the partly branch -> the proven 1, claimed 1, needed 4 row failed
-    [1, 1, 4, '3 short', 'warn'],
+    [1, 1, 4, '3 short', 'text-2'],
     [1, 3, 4, '3 short, partly claimed', 'warn'],
     [1, 4, 4, '3 short, claimed', 'warn'],
     [4, 4, 4, 'Meets the need', 'ok'],
@@ -212,7 +213,8 @@ describe('Scenario Outline: Need versus proven', () => {
     expect(screen.getByText(`Proven ${proven} of 5 · job needs ${needed}`)).toBeTruthy();
     const chip = screen.getByText(outcome);
     expect(chip.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(classesOf(chip)).toContain(`text-${tone}-text`);
+    // "Below target" with evidence is neutral (text-2); only a claim is amber (credalent-blue CompetencyRow).
+    expect(classesOf(chip)).toContain(tone === 'text-2' ? 'text-text-2' : `text-${tone}-text`);
     expect(part(container, 'need')?.style.insetInlineStart).toBe(`${needed * 20}%`);
   });
 

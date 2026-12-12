@@ -143,6 +143,12 @@ describe('AIV-P1-165: the row button', () => {
     // AIV-P1-321: My desk's rule decides an approved job: "Request evidence from 3" is read, "Add CVs" opens Add CVs.
     [{ rubric: { approved: true, latest: 'approved' }, nextAction: null, next: { kind: 'askProof', count: 3 } }, null],
     [{ rubric: { approved: true, latest: 'approved' }, nextAction: null, next: { kind: 'addCvs' } }, 'import'],
+    // AIV-P1-478: a closed job is offered "Reopen job", never "Add CVs".
+    [{ rubric: { approved: true, latest: 'approved' }, nextAction: null, stage: 'closed' }, 'reopen'],
+    [
+      { rubric: { approved: true, latest: 'approved' }, nextAction: null, next: { kind: 'addCvs' }, stage: 'closed' },
+      'reopen',
+    ],
   ] as const)('%j -> %s', (job, page) => {
     expect(rowButton(job)).toBe(page);
   });

@@ -1,0 +1,45 @@
+<!-- @dsCard group="Evidence" height=170 -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        background: var(--bg);
+      }
+      .wrap {
+        padding: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cr wrap">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 28px; flex-wrap: wrap">
+          <span style="display: inline-flex; align-items: center; gap: 8px"
+            ><span class="cr-str" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span
+            ><b>Strong</b></span
+          ><span style="display: inline-flex; align-items: center; gap: 8px"
+            ><span class="cr-str" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span
+            ><b>Medium</b></span
+          ><span style="display: inline-flex; align-items: center; gap: 8px"
+            ><span class="cr-str" aria-hidden="true"><i class="on"></i><i></i><i></i></span><b>Supporting</b></span
+          ><span style="display: inline-flex; align-items: center; gap: 8px"
+            ><span class="cr-str" aria-hidden="true"><i></i><i></i><i></i></span><b>Claim only</b></span
+          >
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <span class="cr-chip"><i class="cr-basis cr-basis--observed"></i>Observed</span
+          ><span class="cr-chip"><i class="cr-basis cr-basis--baseline"></i>Baseline</span
+          ><span class="cr-chip"><i class="cr-basis cr-basis--projection"></i>Projection</span
+          ><span class="cr-chip"><i class="cr-basis cr-basis--na"></i>Not yet available</span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
