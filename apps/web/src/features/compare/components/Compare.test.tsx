@@ -199,14 +199,17 @@ describe('Scenario: No safest pick when the top match is tied or not an Intervie
   it('names nobody safest on a tie, and each "pick if" line names a skill they alone lead', () => {
     show(ready([daniel, hessa]));
     expect(screen.queryByText(/safest pick/)).toBeNull();
+    // SAFETY: mutation check: Head's `topPick` passed as true for every column -> this test failed
+    expect(screen.getAllByRole('columnheader').filter((h) => h.textContent?.includes('Top pick'))).toHaveLength(0);
     const lines = screen.getByRole('region', { name: 'What the figures say' });
     expect(lines.textContent).toContain('Pick Daniel Novak if Risk-based testing matters most');
     expect(lines.textContent).toContain('Pick Hessa Al Mazrouei if CI test runs matters most');
     expect(lines.textContent).toContain('The strongest of those compared there. Suggestion: interview.');
   });
 
-  it('shows no lines at all when nobody leads anything and nobody is safest', () => {
+  it('gives no "pick" or "safest" line and no "Top pick" when nobody leads anything and nobody is safest', () => {
     show(ready([daniel, { ...daniel, id: 'a-p4', personId: 'p4', name: 'Omar Al Suwaidi' }]));
+    expect(screen.queryByText('Top pick')).toBeNull();
     const lines = screen.getByRole('region', { name: 'What the figures say' });
     expect(lines.textContent).not.toMatch(/safest pick|^Pick /);
     expect(lines.textContent).not.toContain('matters most');
@@ -252,6 +255,16 @@ describe('Scenario: Sending opens the shortlist flow and sends nothing', () => {
     show(ready(TRIO, { client: 'Falcon Pay' }));
     expect(screen.queryByRole('button', { name: /^Send shortlist|^Add these/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Change candidates' }).getAttribute('href')).toBe(base.selectionHref);
+  });
+});
+
+describe('Meets N of M (AIV-P1-513)', () => {
+  // SAFETY: mutation check: the chip counted `s.claimed >= s.levelNeeded` from the skills -> this test failed (Meets 4 of 4)
+  it('shows the assessment’s count, which a claim above the need never raises', () => {
+    const claims = skills(3).map((s) => ({ ...s, claimed: 5 }));
+    const ahead = candidate('p5', 'Omar Al Suwaidi', 4, 60, 30, claims);
+    show(ready([priya, ahead]));
+    expect(screen.getAllByRole('columnheader')[2]?.textContent).toContain('Meets 2 of 4');
   });
 });
 

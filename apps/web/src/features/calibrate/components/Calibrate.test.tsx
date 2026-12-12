@@ -33,7 +33,7 @@ const ready = (more: Partial<Extract<CalibrateData, { status: 'ready' }>> = {}):
   calibrationId: 'cal',
   cards: [card('sara', 1, 'Sara Al Qahtani', 68), card('rana', 19, 'Rana Malik', 29)],
   mine: { name: 'Layla Haddad', agreed: 4, recorded: 6, drafted: 0, of: 6 },
-  others: [{ name: 'Head of Engineering', agreed: 5, of: 6 }],
+  others: [{ userId: 'user-head', name: 'Head of Engineering', agreed: 5, of: 6 }],
   movedTogether: [{ name: 'Rana Malik', view: 'higher', rank: 19 }],
   reasons: 2,
   canPropose: true,
@@ -279,6 +279,18 @@ describe('Scenario: Calibrate shows agreement with its basis (AIV-P1-513)', () =
     );
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Nobody has double-scored yet' })).toBeTruthy();
+  });
+
+  it('says the version changed when the six were ranked on one that is no longer approved', () => {
+    show(ready({ rubric: null }));
+    expect(screen.getByText('Scoring guide version').parentElement?.textContent).toBe(
+      'Scoring guide versionChangedObservedThe six were ranked on an earlier version',
+    );
+  });
+
+  it('draws no assistant strip without a way to ask', () => {
+    show(ready());
+    expect(screen.queryByText('Ask Credalent, or let your agent do it')).toBeNull();
   });
 
   it('shows the assistant strip only with a way to ask, with the page’s own question', async () => {

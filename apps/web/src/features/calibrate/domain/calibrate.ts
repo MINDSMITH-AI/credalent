@@ -58,7 +58,7 @@ export type CalibrateData =
       cards: CalibrateCard[];
       /** The member's own count, with the AI-drafted part of what they recorded. */
       mine: { name: string; agreed: number; recorded: number; drafted: number; of: number };
-      others: { name: string; agreed: number; of: number }[];
+      others: { userId: string; name: string; agreed: number; of: number }[];
       /** Candidates the people moved the same way, with the rank they hold now. */
       movedTogether: { name: string | null; view: 'higher' | 'lower'; rank: number }[];
       /** Everyone's "higher" and "lower" views: the suggested scoring guide change is asked again when it grows. */
@@ -118,7 +118,7 @@ export function calibrateData(
       drafted: person?.drafted ?? 0,
       of,
     },
-    others: others.map((p) => ({ name: members.get(p.userId) ?? '', agreed: p.agreed, of })),
+    others: others.map((p) => ({ userId: p.userId, name: members.get(p.userId) ?? '', agreed: p.agreed, of })),
     movedTogether: summary.movedTogether.flatMap(({ candidateId, view }) => {
       const row = rows.find((r) => r.candidateId === candidateId);
       return row ? [{ name: names.get(candidateId) ?? null, view, rank: row.rank }] : [];

@@ -43,7 +43,7 @@ export function AgreementSummary({ data }: { data: Ready }) {
           {t('by', { name: mine.name })}
           {mine.drafted > 0 && ` · ${t('drafted', { count: mine.drafted })}`}
           {others.map((other) => (
-            <span key={other.name} className="block">
+            <span key={other.userId} className="block">
               {t('other', other)}
             </span>
           ))}
@@ -68,7 +68,9 @@ export function AgreementSummary({ data }: { data: Ready }) {
  * view each (agree, higher, lower), not a level per competency, so "Where scorers differ" has a row per candidate, a
  * column per person who recorded, the backed score as "Credalent" and Agree or Discuss (StatusBadge, icon and word), and
  * "Biggest gap" names the candidate whose views lie furthest apart, not a competency and "2 levels apart"; the board's
- * candidate chip over the table and its assistant note are left out (the suggested scoring guide change below is a
+ * Kpi tiles are the shared 40 px Tile, not the board's 34 px; the version Kpi reads "Changed" when the six were
+ * ranked on a version that is no longer the approved one; the board's candidate chip over the table and its assistant
+ * note are left out (the suggested scoring guide change below is a
  * person's proposal, not the assistant's).
  *
  * The Calibrate page (Calibrate artboard, AIV-P2-071), optional and never a gate. Deviations, each from the owner's
@@ -99,7 +101,9 @@ export function Calibrate({
 }) {
   const t = useTranslations('calibrate');
   // The drawer's first question for this page (AssistantPanel), which names nobody.
-  const question = useTranslations('assistant.suggestions.calibrate')('0');
+  const assistant = useTranslations('assistant');
+  const question = assistant('suggestions.calibrate.0');
+  const strip = assistant('strip');
   // Discard, Escape and "Confirm all" close the preview, which replaced the button: focus returns to it (WCAG 2.4.3).
   const ai = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -134,8 +138,8 @@ export function Calibrate({
           <ToInterviews jobId={data.jobId} label={t('skip')} />
         </div>
       </div>
-      {onAsk && (
-        <Agent prompt={t('agent')} suggestions={[{ id: 'ask', label: question }]} onSelect={() => onAsk(question)} />
+      {onAsk && data.status === 'ready' && (
+        <Agent prompt={strip} suggestions={[{ id: question, label: question }]} onSelect={onAsk} />
       )}
       {draft.status === 'failed' && (
         <p role="alert" className="text-body text-err-text">

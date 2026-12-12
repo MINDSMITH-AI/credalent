@@ -1,5 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Chip, Empty, Kpi, StatusBadge } from '@credalent/ui';
+import { Card, Chip, Empty, Kpi, StatusBadge, Tile } from '@credalent/ui';
+import { FileText, TriangleAlert, Users } from 'lucide-react';
 import { Score } from '@/features/ranking';
 import { agreementOf, scorersAgree, type CalibrateData, type View } from '../domain/calibrate.ts';
 
@@ -12,6 +13,7 @@ type Ready = Extract<CalibrateData, { status: 'ready' }>;
  */
 export function Scorers({ data }: { data: Ready }) {
   const t = useTranslations('calibrate');
+  const percentSign = useTranslations('rubric')('percentSign');
   const { double, percent, gap } = scorersAgree(data.cards);
   const words = {
     basis: 'observed' as const,
@@ -21,25 +23,46 @@ export function Scorers({ data }: { data: Ready }) {
   const view = (v: View) => t(`views.${v}`);
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* .cr-g4: four columns on a wide screen, as the board draws its three Kpis. */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Kpi
           {...words}
           label={t('scorers.agree')}
           value={percent === null ? null : String(percent)}
-          unit={t('scorers.percentSign')}
+          unit={percentSign}
+          icon={
+            <Tile>
+              <Users size={18} aria-hidden="true" />
+            </Tile>
+          }
           detail={percent === null ? t('scorers.agreeNone') : t('scorers.agreeDetail', { count: double })}
         />
         <Kpi
           {...words}
           label={t('scorers.gap')}
+          icon={
+            <Tile tone="warn">
+              <TriangleAlert size={18} aria-hidden="true" />
+            </Tile>
+          }
           value={double === 0 ? null : gap ? (gap.card.name ?? t('unnamed')) : t('scorers.noGap')}
           detail={gap ? gap.views.map(view).join(' · ') : double > 0 ? t('scorers.noGapDetail') : undefined}
         />
         <Kpi
           {...words}
           label={t('scorers.version')}
-          value={data.rubric ? String(data.rubric.version) : null}
-          detail={data.rubric?.approvedAt ? t('scorers.versionDetail', { at: data.rubric.approvedAt }) : undefined}
+          icon={
+            <Tile>
+              <FileText size={18} aria-hidden="true" />
+            </Tile>
+          }
+          // Null: the six were ranked on a version that is no longer the approved one; say so, never "not available".
+          value={data.rubric ? String(data.rubric.version) : t('scorers.versionChanged')}
+          detail={
+            data.rubric
+              ? data.rubric.approvedAt && t('scorers.versionDetail', { at: data.rubric.approvedAt })
+              : t('scorers.versionChangedDetail')
+          }
         />
       </div>
       <Card as="section" flush aria-labelledby="calibrate-differ">
@@ -60,11 +83,7 @@ export function Scorers({ data }: { data: Ready }) {
                     {t('scorers.you')}
                   </th>
                   {data.others.map((o) => (
-                    <th
-                      key={`${o.name}-${data.others.indexOf(o)}`}
-                      scope="col"
-                      className="px-3 py-2.5 text-start font-semibold"
-                    >
+                    <th key={o.userId} scope="col" className="px-3 py-2.5 text-start font-semibold">
                       {o.name}
                     </th>
                   ))}
@@ -84,9 +103,11 @@ export function Scorers({ data }: { data: Ready }) {
                       <th scope="row" className="px-5 py-3 text-start font-semibold text-text">
                         {card.name ?? t('unnamed')}
                       </th>
-                      {[card.view, ...card.others].map((v, i) => (
-                        // oxlint-disable-next-line react/no-array-index-key -- one column per person, in a fixed order
-                        <td key={i} className="px-3 py-3 text-text">
+                      {[
+                        { id: 'you', v: card.view },
+                        ...data.others.map((o, i) => ({ id: o.userId, v: card.others[i] ?? null })),
+                      ].map(({ id, v }) => (
+                        <td key={id} className="px-3 py-3 text-text">
                           {v ? view(v) : <span className="text-text-2">{t('scorers.noView')}</span>}
                         </td>
                       ))}

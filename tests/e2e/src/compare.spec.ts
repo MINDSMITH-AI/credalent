@@ -291,3 +291,24 @@ for (const theme of themes) {
     expect(downloads).toBe(0);
   });
 }
+
+// AIV-P1-513: Noor Panel is an interviewer in AP's "Demo" granted no job (seed.ts): the server refuses Compare and
+// Calibrate for Senior AI Engineer, whatever the address (AGENTS.md 1.3).
+test('Scenario: A member without the job is refused on the server, on Compare and Calibrate', async ({
+  page,
+  context,
+}) => {
+  await compare(page, TRIO);
+  const address = new URL(page.url());
+  const jobId = /\/app\/jobs\/([0-9a-f-]{36})\/compare/.exec(address.pathname)?.[1];
+  expect(jobId).toBeTruthy();
+  await context.clearCookies({ name: '__Host-credalent-session' });
+  await signIn(page, { email: 'noor.panel@example.com' });
+  for (const path of [address.pathname + address.search, `/app/jobs/${jobId}/calibrate`]) {
+    const response = await page.goto(path);
+    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Arjun Menon|Huda Al Mansoori/);
+  }
+});

@@ -8,7 +8,7 @@ import type { CompareData } from '@/features/compare/domain/compare.ts';
 import { usePackController } from '@/features/ranking';
 
 /**
- * The comparison with "Send these 3 to Falcon Pay" (AIV-P1-265): the ranking's add-to-pack preview-confirm for the
+ * The comparison with "Send shortlist to Falcon Pay" (AIV-P1-265, AIV-P1-513): the ranking's add-to-pack preview-confirm for the
  * compared candidates until the send-shortlist page lands (AIV-P1-268), offered only when the server gave this member
  * the action (admins and recruiters, AGENTS.md 1.3).
  */

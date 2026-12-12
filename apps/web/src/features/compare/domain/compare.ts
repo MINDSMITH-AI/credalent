@@ -69,11 +69,11 @@ export type CompareData =
       rows: CompareRow[];
       /** The compared candidates as the ranking's rows, in rank order (those not yet scored last). */
       candidates: CandidateRow[];
-      /** The job's client, for "Send these 3 to Falcon Pay"; null without one or for a member who may not see it. */
+      /** The job's client, for "Send shortlist to Falcon Pay"; null without one or for a member who may not see it. */
       client: string | null;
       /**
        * The job's undecided packs, for a member who may add to a pack (admins and recruiters, decided on the server):
-       * "Send these…" opens the ranking's add-to-pack preview. Null for anyone else.
+       * "Send shortlist to …" opens the ranking's add-to-pack preview. Null for anyone else.
        */
       packs: PackChoice[] | null;
     });

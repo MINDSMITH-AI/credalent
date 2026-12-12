@@ -51,7 +51,9 @@ export function NumbersSection() {
             unavailableLabel={t('score.unavailable')}
           />
         </div>
-        {/* AIV-P1-513: the key alone, stacked, as Compare's table corner draws it. */}
+      </State>
+      {/* AIV-P1-513: the key alone, stacked, as Compare's table corner draws it. */}
+      <State title={n.scoreKey}>
         <ScoreKey labels={n.key} column />
       </State>
       <State title={n.vbar}>

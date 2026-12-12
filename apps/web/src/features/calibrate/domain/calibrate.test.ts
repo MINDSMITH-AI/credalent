@@ -93,7 +93,7 @@ describe('calibrateData', () => {
     );
     if (result.status !== 'ready') throw new Error('not ready');
     expect(result.mine).toEqual({ name: 'Layla Haddad', agreed: 4, recorded: 6, drafted: 0, of: 2 });
-    expect(result.others).toEqual([{ name: 'Head of Engineering', agreed: 5, of: 2 }]);
+    expect(result.others).toEqual([{ userId: HEAD, name: 'Head of Engineering', agreed: 5, of: 2 }]);
     expect(result.movedTogether).toEqual([{ name: 'Rana Malik', view: 'higher', rank: 19 }]);
     // Each card holds the member's own view and reason, never the other person's.
     expect(result.cards.map((c) => [c.view, c.text])).toEqual([
@@ -137,6 +137,7 @@ const at = (rank: number, view: CalibrateCard['view'], others: CalibrateCard['ot
 });
 
 describe('Scenario: Calibrate shows agreement with its basis (AIV-P1-513)', () => {
+  // SAFETY: mutation check: agreementOf's `views.every(…)` written `views.some(…)` -> this test failed (Discuss read Agree)
   it('reads each of the six as agree, discuss, one view or none', () => {
     expect(
       [at(1, 'agree', ['agree']), at(2, 'agree', ['higher']), at(3, null, ['lower']), at(4, null, [null])].map(

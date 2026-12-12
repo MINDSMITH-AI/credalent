@@ -20,6 +20,7 @@
 // - "Top pick" is the computed safest pick (strictly highest match, suggested Interview), so it may be nobody, not
 //   always the first column; it is a Chip with a ★ and its word, never colour alone; the review state (SuggestionBadge,
 //   "Needs more evidence" and the rest) stays under it, which the board does not draw;
+// - the Ring is the shared 112 px summary size, not the board's 96 px (@credalent/ui has 128, 112 and 64);
 // - the Ring is the backed score only, its dotted arc the claims, named "68 of 100 backed by evidence · up to 84 if
 //   claims hold" (Simple mode's Match); a candidate not yet scored keeps their column, reading "Not yet scored", basis
 //   "Not yet available" (AGENTS.md 1.5, 1.7); a line under the table gives the figures' basis, "Observed";
@@ -44,8 +45,11 @@ import {
   PageHeader,
   Ring,
   ScoreKey,
+  SendIcon,
+  StatusBadge,
   SuccessBanner,
   ValueBasis,
+  PeopleIcon,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -80,7 +84,7 @@ export function Compare({
   view: CompareView;
   /** Asks Ask Credalent a question (the assistant strip); without it the strip is not shown, so it is never dead. */
   onAsk?: ((question: string) => void) | undefined;
-  /** "Send these…" and its preview-confirm, for a member the server lets add to a pack. */
+  /** "Send shortlist to …" and its preview-confirm, for a member the server lets add to a pack. */
   pack?: PackView | undefined;
   children?: ReactNode;
 }) {
@@ -114,6 +118,7 @@ export function Compare({
   // Built from opaque ids, which typed routes cannot check.
   const changeSelection = (variant: 'primary' | 'secondary') => (
     <Link href={view.selectionHref as Route} className={buttonClassName(variant)}>
+      <PeopleIcon className="size-4 shrink-0" />
       {t('compare.changeSelection')}
     </Link>
   );
@@ -170,6 +175,7 @@ export function Compare({
                 variant={pack.preview ? 'secondary' : 'primary'}
                 onClick={() => pack.onPreview(candidates.map((row) => row.id))}
               >
+                <SendIcon />
                 {view.client ? t('compare.simple.send', { client: view.client }) : t('compare.simple.shortlist')}
               </Button>
             )}
@@ -271,7 +277,7 @@ function Ask({ onAsk }: { onAsk: (question: string) => void }) {
   return (
     <Agent
       className="print:hidden"
-      prompt={t('compare.agent')}
+      prompt={t('assistant.strip')}
       suggestions={[{ id: question, label: question }]}
       onSelect={onAsk}
       tool="get_ranking"
@@ -290,7 +296,8 @@ function Head({ row, name, jobId, topPick }: { row: CandidateRow; name: string; 
         <Ring
           size="summary"
           value={figures.backed}
-          upTo={Math.max(figures.backed, figures.upTo)}
+          // A claims-only band states its range's top, as its caption does (formatScore).
+          upTo={figures.band ? figures.band.to : figures.upTo}
           label={formatScore(t, figures).caption}
           unit={t('compare.simple.backedUnit')}
           unavailableLabel={t('score.unavailable')}
@@ -318,8 +325,8 @@ function Head({ row, name, jobId, topPick }: { row: CandidateRow; name: string; 
           ) : (
             <Chip>
               {t('compare.simple.meets', {
-                // SAFETY: counted from proven levels, as the rows show them, so a claim never meets a need (AGENTS.md 1.6).
-                meets: score.skills.filter((s) => s.proven >= s.levelNeeded).length,
+                // The assessment's own count, from proven levels: a claim never meets a need (AGENTS.md 1.6).
+                meets: score.meetsNeed,
                 count: score.competencyCount,
               })}
             </Chip>
@@ -351,7 +358,11 @@ function Cards({
   const { safest, picks } = lines;
   const bucket = (s: Recommendations['picks'][number]['suggestion']) => inSentence(t(`ranking.suggestion.${s}`));
   return (
-    <section aria-label={t('compare.simple.recommendations')} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <section aria-labelledby="compare-figures" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {/* The cards' h3s sit under this h2, not straight under the page's h1 (WCAG 1.3.1). */}
+      <h2 id="compare-figures" className="sr-only">
+        {t('compare.simple.recommendations')}
+      </h2>
       {candidates.map((c) => {
         const { strength, gap } = strengthAndGap(c, rows, lines.strongest);
         const pick = picks.find((p) => p.row.personId === c.personId);
@@ -362,17 +373,14 @@ function Cards({
             {(strength || gap) && (
               <div className="flex flex-wrap gap-1.5">
                 {strength && (
-                  <Chip tone="ok" icon={<Glyph path="m5 12.5 4.5 4.5L19 7.5" />}>
-                    {t(strength.won ? 'compare.simple.strengthWon' : 'compare.simple.strengthMet', {
+                  <StatusBadge
+                    status="supported"
+                    label={t(strength.won ? 'compare.simple.strengthWon' : 'compare.simple.strengthMet', {
                       skill: strength.skill,
                     })}
-                  </Chip>
+                  />
                 )}
-                {gap && (
-                  <Chip tone="warn" icon={<Glyph path="M12 8v5M12 16.5v.5" circle />}>
-                    {t('compare.simple.gap', { skill: gap })}
-                  </Chip>
-                )}
+                {gap && <StatusBadge status="needsValidation" label={t('compare.simple.gap', { skill: gap })} />}
               </div>
             )}
             {safest?.row.personId === c.personId && (
@@ -419,26 +427,6 @@ function Cards({
         );
       })}
     </section>
-  );
-}
-
-function Glyph({ path, circle = false }: { path: string; circle?: boolean }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      {circle && <circle cx="12" cy="12" r="9" />}
-      <path d={path} />
-    </svg>
   );
 }
 
