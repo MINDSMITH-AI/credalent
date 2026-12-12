@@ -216,7 +216,8 @@ for (const theme of themes) {
       'From 55 to 75 of 100 backed by evidence.',
     );
     await expect(effect(page).getByText('Before: Observed')).toBeVisible();
-    await expect(effect(page).getByText('After: Projection')).toBeVisible();
+    // AIV-P1-472: the marker the submitted result carries.
+    await expect(effect(page).getByText('After: Observed')).toBeVisible();
     await expectAccessible(page);
     // Strongly shown reads as Clearly shown, so wait for its own answer.
     const strongly = page.waitForResponse(

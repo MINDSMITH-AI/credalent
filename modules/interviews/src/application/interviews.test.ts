@@ -662,7 +662,18 @@ describe('scorecard draft (AIV-P2-004)', () => {
     expect(store.saveDraft).not.toHaveBeenCalled();
   });
 
-  it('refuses a closed interview, a competency the interview does not test, one listed twice, and an unknown field', async () => {
+  // AIV-P1-473: every competency of the interview's rubric version may be rated, the planned ones first.
+  // SAFETY: mutation check: saveScorecardDraft checked `interview.competencyIds` alone again -> this test failed (Cost refused)
+  it('saves a rating of a rubric competency the round was not planned on', async () => {
+    const { useCases, store } = setup({}, [started]);
+    await useCases.saveScorecardDraft(ctxAs('interviewer', LINA), started.id, {
+      ...DRAFT,
+      competencies: [...DRAFT.competencies, { ...RATED, competencyId: COST }],
+    });
+    expect(store.saveDraft).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a closed interview, a competency outside its rubric version, one listed twice, and an unknown field', async () => {
     const cancelled = stored({ id: id(63), status: 'cancelled' });
     const { useCases, store } = setup({}, [started, closed, cancelled]);
     const me = ctxAs('interviewer', LINA);
@@ -673,7 +684,7 @@ describe('scorecard draft (AIV-P2-004)', () => {
     await expect(useCases.saveScorecardDraft(me, cancelled.id, DRAFT)).rejects.toMatchObject({
       code: 'scorecard_closed',
     });
-    for (const competencies of [[{ ...RATED, competencyId: COST }], [RATED, RATED]])
+    for (const competencies of [[{ ...RATED, competencyId: id(99) }], [RATED, RATED]])
       await expect(useCases.saveScorecardDraft(me, started.id, { ...DRAFT, competencies })).rejects.toMatchObject({
         code: 'competency_not_in_interview',
       });

@@ -121,6 +121,21 @@ export function rebuildDraft(
   };
 }
 
+/**
+ * The competencies a round's scorecard rates (AIV-P1-473): the interview's own first (the claimed and the gaps it was
+ * planned on), then every other competency of its rubric version, "Other competencies in this job". `rubric` is the
+ * job's approved version: another version than the interview's adds none. An unrated competency changes nothing.
+ */
+export const scorecardCompetencyIds = (
+  interview: { competencyIds: readonly string[]; rubricVersionId: string },
+  rubric: { id: string; competencies: readonly { id: string }[] } | null,
+): string[] => [
+  ...new Set([
+    ...interview.competencyIds,
+    ...(rubric?.id === interview.rubricVersionId ? rubric.competencies.map((c) => c.id) : []),
+  ]),
+];
+
 /** A live task's answer (AIV-P2-055) as it travels with the rating of the competency it probes. */
 export type LiveTaskNote = {
   title: string;

@@ -79,9 +79,9 @@ describe('Scenario: Preview shows the strength and backed score before and after
     expect(changes).toEqual([]);
   });
 
-  it('not_shown weakens submitted work that counted to Claim only: backed score 80 to 55, the claim range kept', () => {
+  it('not_shown weakens submitted work that counted to Claim only: backed score 80 to 55, the range narrowed too', () => {
     const { before, after, changes } = preview('c-cost', 'not_shown', [...LINKS, DOC]);
-    expect([before.backedScore, after.backedScore, after.upperBound]).toEqual([80, 55, before.upperBound]);
+    expect([before.backedScore, after.backedScore, before.upperBound, after.upperBound]).toEqual([80, 55, 100, 75]);
     expect(changes.map((c) => [c.from, c.to, c.change.itemIds])).toEqual([
       [{ strength: 'medium', provenLevel: 3 }, { strength: 'claim', provenLevel: 0 }, ['i-doc']],
     ]);
@@ -171,6 +171,43 @@ describe("Scenario: The interviewer's word is not verification", () => {
     const weakened = preview('c-cost', 'not_shown', [...LINKS, DOC]).after;
     expect(weakened.competencies[2]?.proven).toEqual({ level: 0, itemIds: [] });
     expect(weakened.backedScore).toBe(55);
+  });
+});
+
+describe('Scenario: "Not shown" is a finding: it narrows the range and adds nothing (AIV-P1-473)', () => {
+  // Tarek Mansour (synthetic): 0 backed, Retrieval claimed at 4 on his CV, nothing on Cost.
+  const claimsOnly: EvidenceLink[] = [cvClaim(4)];
+
+  // SAFETY: mutation check: withInterviewChanges kept the weakened links' level ({ ...l, strength }) -> this test failed (up to 20, not 0)
+  it('on a claimed competency: the claim no longer counts towards "up to", the backed score stays, it is still cited', () => {
+    const { before, after } = preview('c-retrieval', 'not_shown', claimsOnly);
+    expect([before.backedScore, before.upperBound]).toEqual([0, 20]);
+    expect([after.backedScore, after.upperBound]).toEqual([0, 0]);
+    expect(after.competencies[1]).toMatchObject({ proven: { level: 0, itemIds: [] }, claimItemIds: ['i-cv'] });
+  });
+
+  // SAFETY: mutation check: RATING_TARGET mapped not_shown to 'medium' -> this test failed (backed 0 to 25)
+  it('on a competency with nothing: never a claim, never backed, the scores unchanged', () => {
+    const { before, after, changes } = preview('c-cost', 'not_shown', claimsOnly);
+    expect([after.backedScore, after.upperBound]).toEqual([before.backedScore, before.upperBound]);
+    expect(after.competencies[2]).toMatchObject({ proven: { level: 0, itemIds: [] }, claimItemIds: [] });
+    expect(
+      withInterviewChanges(
+        claimsOnly,
+        changes.map((c) => c.change),
+      ),
+    ).toEqual(claimsOnly);
+  });
+
+  it('a later interview that shows it restores it', () => {
+    const notShown = preview('c-retrieval', 'not_shown', claimsOnly).changes.map((c) => c.change);
+    const { after } = preview('c-retrieval', 'clearly_shown', claimsOnly, notShown, 'interview-2');
+    expect(after.competencies[1]?.proven).toEqual({ level: 3, itemIds: ['interview-2'] });
+  });
+
+  it('an unrated competency changes nothing', () => {
+    const { before, after, changes } = previewRatings(RUBRIC, claimsOnly, [], [], INTERVIEW);
+    expect([after, changes]).toEqual([before, []]);
   });
 });
 

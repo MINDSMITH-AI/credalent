@@ -16,8 +16,8 @@ import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 // - the heading follows what moved (strength, then proven level), not the rating: a rating that moves nothing, such as
 //   Clearly shown beside stronger checked work, reads "No change";
 // - every rated competency gets its heading and strength line (the artboard draws one), and the backed score line is
-//   one line under them all, with "Before: Observed" and "After: Projection" (AGENTS.md 1.7), as the meeting
-//   summary's preview card;
+//   one line under them all, with "Before: Observed" and "After: Observed" (AGENTS.md 1.7): the marker the result
+//   carries once submitted, as a submitted scorecard's score is observed, not projected (AIV-P1-472);
 // - the score line is a polite live region, asked for 400 ms after the last rating, so a run of clicks is announced
 //   once; "Previewing…" (until the answer for the current ratings arrives) and "Preview unavailable…" are the ticket's
 //   and X4's states, which the artboard does not draw;
@@ -53,7 +53,8 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
                 {t('scorecard.effect.source')}
               </a>
               {'. '}
-              {t('scorecard.effect.limit')}
+              {/* Its own limit, never the claim's (AIV-P1-472); a Not shown is the interviewer's finding (AIV-P1-473). */}
+              {t(line.rating === 'not_shown' ? 'scorecard.effect.limitNotShown' : 'scorecard.effect.limit')}
             </span>
             {/* Only Not shown weakens evidence: say what would lift it (AIV-P1-274). */}
             {line.direction === 'weakened' && (
@@ -75,7 +76,7 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
         {state.status === 'ready' && (
           <>
             <ValueBasis basis="observed" label={t('interviewSummary.before')} />
-            <ValueBasis basis="projection" label={t('interviewSummary.after')} />
+            <ValueBasis basis="observed" label={t('interviewSummary.after')} />
           </>
         )}
       </div>

@@ -4,7 +4,7 @@ import { ForbiddenError } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
 import { AssistantError, PROPOSAL_TTL_MS, type Proposal } from '../domain/proposal.ts';
 import { assistantUseCases, type AssistantStore, type Ports } from './assistant.ts';
-import type { InterviewRead, Reads } from './tools.ts';
+import { kindOf, type InterviewRead, type Reads } from './tools.ts';
 
 // Feature: Assistant answers with citations (AIV-P2-028) and its actions are previews until confirmed (AIV-P2-030).
 // Synthetic cast only (docs/00-product/personas.md).
@@ -486,5 +486,37 @@ describe('Scenario: A proposed stage move is only a preview', () => {
       await expect(use.confirmAction({ ...ctx, userId: 'u-other' }, proposalId)).rejects.toThrow(AssistantError);
       expect(t.commands.planNextRound).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('A level one scorecard sets is never "proven" (AIV-P1-472)', () => {
+  // SAFETY: mutation check: the facts line ignored `interview` on the row's skills -> this test failed ("proven level 4")
+  it('the facts say "shown in one interview", not "proven level", for a level an interviewer set', async () => {
+    const shown = { ...row(SARA, 1, 72, 85, 'ev-sara'), skills: [{ competencyId: 'k1', interview: true as const }] };
+    const t = setup({ ranking: async () => [shown, row(ARJUN, 2, 58, 80, 'ev-arjun')] });
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Summarise her evidence', { page: 'candidates', jobId: JOB, candidateId: SARA }));
+    expect(sent(t)).toContain(
+      'Retrieval and evaluation: shown in one interview (level 4), not checked by a second source, up to 5 if claims hold.',
+    );
+    expect(sent(t)).not.toContain('proven level 4');
+  });
+});
+
+describe("An interviewer's note is sent as the interviewer's, never as a claim (AIV-P1-473)", () => {
+  // SAFETY: mutation check: kindOf tested provenance 'claim' before the interview kind -> this test failed ('cv')
+  it('a Not shown finding, stored Claim only, is an interview source', () => {
+    const finding =
+      "The interviewer's finding: not shown in the interview. It adds nothing to what is backed by evidence.";
+    expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', limit: finding })).toBe('interview');
+    expect(kindOf({ sourceKind: 'interview_note', provenance: 'submitted', limit: 'One interviewer saw this.' })).toBe(
+      'interview',
+    );
+    expect(kindOf({ sourceKind: 'document', provenance: 'claim', limit: 'A claim.' })).toBe('cv');
+    // A claim the mapping read from interview notes (the seed's "Round 1 notes", or a first-person line the model
+    // labelled Claim only) stays the candidate's claim: told apart by who wrote it, never by its strength.
+    for (const limit of ['A claim until a document or a second source supports it.', 'Round 1 notes'])
+      expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', limit })).toBe('cv');
   });
 });

@@ -6,6 +6,7 @@ import { Card, Chip } from '@credalent/ui';
 import { useState } from 'react';
 import type { HistoryView } from '../domain/history.ts';
 import { icon } from './icon.tsx';
+import { AboveRange } from './ScoreHistory.tsx';
 
 // Candidate profile redesign, board 5.2c (docs/01-design/artboards/CandidateNew.dc.html): "How the score got here", the
 // line of the backed score over time, one step to pick for why, and the picked step's words. It reads the same history
@@ -22,7 +23,9 @@ import { icon } from './icon.tsx';
 // - the date carries its year ("14 November 2026"), the catalogue's one date format;
 // - the first step reads "CV read" and "Source: the CV" only at a backed score of 0 (a CV is a claim, AGENTS.md 1.6); a first
 //   assessment that already backs points is "First assessment", sourced to the evidence mapped to the scoring guide;
-// - a step's change is in ink, not green or orange: the detail chip carries the tone with its icon and words.
+// - a step's change is in ink, not green or orange: the detail chip carries the tone with its icon and words;
+// - AIV-P1-472: an interview step that lifted the backed score above the earlier "up to" says why (AboveRange), which
+//   the board does not draw.
 
 const check = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 const info = icon(
@@ -220,6 +223,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
               ))
             )}
           </ul>
+          {current.kind === 'interview' && <AboveRange step={current} />}
           <span className="text-meta text-text-2">
             {current.kind === 'interview'
               ? tTime('sourceScorecard')

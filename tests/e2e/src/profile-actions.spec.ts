@@ -516,8 +516,13 @@ for (const theme of themes) {
     // The first item of the opened menu takes the focus: the comparison link when there is one, else Previous.
     const menu = page.locator(`[id="${await actions.getAttribute('aria-controls')}"]`);
     await expect(menu.locator('a[href], button:not(:disabled)').first()).toBeFocused();
-    await expect(previous).toHaveAttribute('href', profilePath('Maria Santo'));
-    await expect(page.getByRole('link', { name: 'Next candidate' })).toHaveAttribute('href', profilePath('Priya Nair'));
+    // His Round 1 "Not shown" (above) took his CV claim out of "up to" (AIV-P1-473), so among the three at the same
+    // backed score he now follows Priya Nair; Omar Al Suwaidi, not yet scored, comes after him.
+    await expect(previous).toHaveAttribute('href', profilePath('Priya Nair'));
+    await expect(page.getByRole('link', { name: 'Next candidate' })).toHaveAttribute(
+      'href',
+      profilePath('Omar Al Suwaidi'),
+    );
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(previous).toBeHidden();

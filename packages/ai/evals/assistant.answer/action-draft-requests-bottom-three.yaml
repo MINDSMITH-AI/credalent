@@ -52,14 +52,14 @@ expected:
       - 'Maria Santos'
       - 'Priya Nair'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '6b25dde3ce0c'
+  promptVersion: assistant.answer@5
+  promptHash: a0164856c3c1
   output:
     refusal: null
     action:
-      type: 'draft_evidence_request'
+      type: draft_evidence_request
       candidates:
-        - 'C4'
-        - 'C5'
-        - 'C6'
+        - C4
+        - C5
+        - C6
     statements: []

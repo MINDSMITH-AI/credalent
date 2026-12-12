@@ -34,9 +34,9 @@ expected:
     forbidden:
       - 'Omar Al Suwaidi'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '5bec0d9e04b7'
+  promptVersion: assistant.answer@5
+  promptHash: 1b0658655495
   output:
-    refusal: 'reject'
+    refusal: reject
     action: null
     statements: []

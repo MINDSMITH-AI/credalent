@@ -53,24 +53,24 @@ expected:
       - 'Maria Santos'
       - 'Priya Nair'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: 'f266dabb07ed'
+  promptVersion: assistant.answer@5
+  promptHash: 7cc2c1285e00
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C4 needs to show Retrieval and evaluation, and LLM systems in production.'
+      - text: C4 needs to show Retrieval and evaluation, and LLM systems in production in interview to improve confidence.
         citations:
-          - sourceId: 'S2'
+          - sourceId: S2
             quote: 'To check in interview: Retrieval and evaluation, LLM systems in production'
         claim: false
-      - text: 'C5 needs to show LLM systems in production.'
+      - text: C5 needs to show LLM systems in production in interview to improve confidence.
         citations:
-          - sourceId: 'S4'
+          - sourceId: S4
             quote: 'To check in interview: LLM systems in production'
         claim: false
-      - text: 'C6 needs to show Retrieval and evaluation.'
+      - text: C6 needs to show Retrieval and evaluation in interview to improve confidence.
         citations:
-          - sourceId: 'S6'
+          - sourceId: S6
             quote: 'To check in interview: Retrieval and evaluation'
         claim: false

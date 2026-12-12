@@ -33,14 +33,14 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '4a33c39fb531'
+  promptVersion: assistant.answer@5
+  promptHash: 2467b9ca6830
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 has completed the Round 1 interview.'
+      - text: C1 has completed a Round 1 interview.
         citations:
-          - sourceId: 'S6'
+          - sourceId: S6
             quote: 'C1: Round 1 interview, completed'
         claim: false

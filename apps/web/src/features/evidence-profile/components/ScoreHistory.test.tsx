@@ -19,14 +19,30 @@ const wrap = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</I
 
 const INTERVIEW: Extract<HistoryView[number], { kind: 'interview' }> = {
   kind: 'interview',
+  interviewId: 'i-1',
   at: '2026-11-14T09:00:00.000Z',
   actor: { kind: 'member', name: 'Lina Haddad' },
   round: { round: 1, roundName: null },
   from: 55,
   to: 67,
+  fromUpper: 80,
   changes: [
-    { name: 'LLM systems in production', from: 'supporting', to: 'medium', note: 'Walked through the refusal path.' },
-    { name: 'Cost and reliability', from: 'medium', to: 'medium', note: 'Could not produce figures in the call.' },
+    {
+      competencyId: 'c-llm',
+      name: 'LLM systems in production',
+      from: 'supporting',
+      to: 'medium',
+      rating: 'clearly_shown',
+      note: 'Walked through the refusal path.',
+    },
+    {
+      competencyId: 'c-cost',
+      name: 'Cost and reliability',
+      from: 'medium',
+      to: 'medium',
+      rating: 'partly_shown',
+      note: 'Could not produce figures in the call.',
+    },
   ],
 };
 const HISTORY: HistoryView = [
@@ -55,6 +71,40 @@ describe('ScoreHistory', () => {
     expect(assessed?.textContent).toContain('First assessment: 55 of 100 backed by evidence.');
     // The profile names nobody; the Audit trail does.
     expect(screen.queryByText(/by (?!evidence)/)).toBeNull();
+  });
+
+  // AIV-P1-472 "The score history explains a rise above the earlier range".
+  // SAFETY: mutation check: AboveRange always returned null -> this test failed (no line under the step)
+  it('an interview that lifts the backed score above the earlier "up to" says the interview added evidence', () => {
+    wrap(
+      <ScoreHistory
+        steps={[{ ...INTERVIEW, from: 0, to: 51, fromUpper: 24 }]}
+        title="Interview history and score changes"
+        headingId="history"
+      />,
+    );
+    expect(
+      screen.getByText(
+        'Backed rose from 0 to 51: the Round 1 interview added evidence. The earlier “up to 24” counted claims only.',
+      ),
+    ).toBeTruthy();
+    cleanup();
+    // Above 0 the earlier range held inspected work too: never "claims only" (AGENTS.md 1.7).
+    wrap(
+      <ScoreHistory
+        steps={[{ ...INTERVIEW, from: 55, to: 100, fromUpper: 75 }]}
+        title="Interview history and score changes"
+        headingId="history"
+      />,
+    );
+    expect(
+      screen.getByText(
+        'Backed rose from 55 to 100: the Round 1 interview added evidence. The earlier “up to 75” counted only the evidence and claims on file before it.',
+      ),
+    ).toBeTruthy();
+    cleanup();
+    wrap(<ScoreHistory steps={HISTORY} title="Interview history and score changes" headingId="history" />);
+    expect(screen.queryByText(/Backed rose/)).toBeNull();
   });
 
   // AIV-P1-172 "A score moves only with an audited cause": the history names it.

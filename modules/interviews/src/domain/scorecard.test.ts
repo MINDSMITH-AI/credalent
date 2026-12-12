@@ -6,6 +6,7 @@ import {
   notAssessed,
   nothingAssessed,
   rebuildDraft,
+  scorecardCompetencyIds,
   scorecardDraftSchema,
   toInterviewNoteEvidence,
   unexplained,
@@ -349,5 +350,19 @@ describe('Scenario: No AI or overall judgement of the person', () => {
       false,
     );
     expect(scorecardDraftSchema.safeParse(draft(rated)).success).toBe(true);
+  });
+});
+
+describe('scorecardCompetencyIds (AIV-P1-473): every competency of the round can be rated', () => {
+  const interview = { competencyIds: [COST], rubricVersionId: 'v2' };
+  const rubric = { id: 'v2', competencies: [{ id: RETRIEVAL }, { id: COST }] };
+
+  it("lists the round's own first, then the rest of its rubric version", () => {
+    expect(scorecardCompetencyIds(interview, rubric)).toEqual([COST, RETRIEVAL]);
+  });
+
+  it('adds none from another version than the interview was planned on', () => {
+    expect(scorecardCompetencyIds(interview, { ...rubric, id: 'v3' })).toEqual([COST]);
+    expect(scorecardCompetencyIds(interview, null)).toEqual([COST]);
   });
 });

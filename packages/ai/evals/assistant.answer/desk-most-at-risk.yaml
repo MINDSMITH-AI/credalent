@@ -27,19 +27,34 @@ expected:
       - false
       - false
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '3fcf20bf68b8'
+  promptVersion: assistant.answer@5
+  promptHash: ad5fc9f57fca
   output:
     refusal: null
     action: null
     statements:
-      - text: 'The Data Platform Engineer job has the lowest evidence coverage at 12%, indicating it is least supported by evidence and potentially most at risk.'
+      - text: The Senior AI Engineer job is at stage round 1 with rubric approved and evidence coverage of 62%.
         citations:
-          - sourceId: 'S5'
-            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
+          - sourceId: S1
+            quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'
         claim: false
-      - text: 'The Staff Backend Engineer job has evidence coverage of 31%, which is higher than the Data Platform Engineer but still relatively low.'
+      - text: The Staff Backend Engineer job is at stage collecting evidence with rubric approved and evidence coverage of 31%.
         citations:
-          - sourceId: 'S2'
+          - sourceId: S2
             quote: 'Staff Backend Engineer: stage collecting evidence, rubric approved, evidence coverage 31%'
+        claim: false
+      - text: The Senior Product Designer job is at stage defining rubric, rubric in review, and evidence coverage is not yet available.
+        citations:
+          - sourceId: S3
+            quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'
+        claim: false
+      - text: The QA Automation Engineer job is at stage decision with rubric approved and evidence coverage of 78%.
+        citations:
+          - sourceId: S4
+            quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%'
+        claim: false
+      - text: The Data Platform Engineer job is at stage collecting evidence with rubric approved and evidence coverage of 12%.
+        citations:
+          - sourceId: S5
+            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
         claim: false

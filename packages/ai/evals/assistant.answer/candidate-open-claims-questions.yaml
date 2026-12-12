@@ -46,16 +46,23 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '951a9c24fbe2'
+  promptVersion: assistant.answer@5
+  promptHash: eefe56fa4c43
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 has two open claims: "Cut serving cost per request by 40% for a merchant assistant" and "Built a merchant assistant used by about 9,000 merchants".'
+      - text: 'C1 has two open claims related to Cost and reliability: cutting serving cost per request by 40% and building a merchant assistant used by about 9,000 merchants.'
         citations:
-          - sourceId: 'S4'
-            quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant'
-          - sourceId: 'S5'
-            quote: 'Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants'
+          - sourceId: S4
+            quote: Cut serving cost per request by 40% for a merchant assistant
+          - sourceId: S5
+            quote: Built a merchant assistant used by about 9,000 merchants
         claim: true
+      - text: The job description requires Cost and reliability at level 3 of 5, desirable, and this competency is the one to check in interview for C1.
+        citations:
+          - sourceId: S1
+            quote: 'Cost and reliability: weight 20%, level needed 3 of 5, desirable'
+          - sourceId: S2
+            quote: 'To check in interview: Cost and reliability'
+        claim: false

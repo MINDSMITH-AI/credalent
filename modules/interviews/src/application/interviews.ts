@@ -20,7 +20,12 @@ import {
 } from '../domain/interview.ts';
 import { meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
 import { BUILT_IN_PLAN, MAX_ROUNDS, roundCompetencies, roundPlanSchema, type RoundPlan } from '../domain/roundPlan.ts';
-import { scorecardDraftSchema, type Recommendation, type ScorecardDraft } from '../domain/scorecard.ts';
+import {
+  scorecardCompetencyIds,
+  scorecardDraftSchema,
+  type Recommendation,
+  type ScorecardDraft,
+} from '../domain/scorecard.ts';
 import { slotRules } from './slot.ts';
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
@@ -500,7 +505,12 @@ export function interviewUseCases(ports: Ports) {
       const interview = await scorecardHolder(ports, ctx, interviewId);
       draftOpen(interview);
       const ids = draft.competencies.map((c) => c.competencyId);
-      if (new Set(ids).size !== ids.length || !ids.every((id) => interview.competencyIds.includes(id)))
+      // Every competency of the interview's rubric version may be rated (AIV-P1-473), the interview's own first.
+      const rated = scorecardCompetencyIds(
+        interview,
+        await ports.approvedRubric(ctx.tx, ctx.workspaceId, interview.jobId),
+      );
+      if (new Set(ids).size !== ids.length || !ids.every((id) => rated.includes(id)))
         throw new InterviewError('competency_not_in_interview');
       // A draft's questions are stored as the browser sent them; the submit (AIV-P2-006) rebuilds them on the questions
       // the page shows before it reads `assessedRatings`, so a made-up question never leaves a competency unscored.

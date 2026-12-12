@@ -132,6 +132,11 @@ export type ScorecardCompetency = {
   competencyId: string;
   name: string;
   weightPercent: number;
+  /**
+   * Not one the round was planned on (the claimed and the gaps): listed under "Other competencies in this job", with
+   * the same scale (AIV-P1-473). Left unrated it changes nothing, and "Submit anyway?" does not count it.
+   */
+  other: boolean;
   /** What the latest assessment cites for the competency; null when there is no result on the interview's rubric version. */
   evidence: EvidenceCard | null;
   /** The interview guide's questions (AIV-P2-003), else the stored suggested ones (AIV-P1-113); empty with neither. */
@@ -202,23 +207,33 @@ export const startingDraft = (
     stored,
   );
 
+/** The ids under "Other competencies in this job" (AIV-P1-473). */
+export const othersOf = (competencies: readonly Pick<ScorecardCompetency, 'competencyId' | 'other'>[]) =>
+  new Set(competencies.filter((c) => c.other).map((c) => c.competencyId));
+
+/** The round's own competencies of the draft: those it was planned on, not "Other competencies in this job". */
+const ownOf = (draft: ScorecardDraft, others: ReadonlySet<string>) =>
+  draft.competencies.filter((c) => !others.has(c.competencyId));
+
 /**
- * Competencies with no rating and not marked as untested: "3 of 7 competencies are not rated. Submit anyway?"
- * (AIV-P1-172). They stay gaps once submitted; the person confirms that is meant.
+ * The round's own competencies with no rating and not marked as untested: "3 of 7 competencies are not rated. Submit
+ * anyway?" (AIV-P1-172). They stay gaps once submitted; the person confirms that is meant. "Other competencies in this
+ * job" are optional and never counted.
  */
-export const unratedCount = (draft: ScorecardDraft) =>
-  draft.competencies.filter((c) => !c.rating && !notAssessed(c)).length;
+export const unratedCount = (draft: ScorecardDraft, others: ReadonlySet<string> = new Set()) =>
+  ownOf(draft, others).filter((c) => !c.rating && !notAssessed(c)).length;
 
 /**
  * The live page's coverage (AIV-P1-196): competencies rated (one marked as not tested is not), and the suggested
  * questions with a mark (Not asked, Not answered or Asked and answered). A competency's unnamed entry for the interviewer's own questions is
  * not a question to count.
  */
-export const liveCoverage = (draft: ScorecardDraft) => {
-  const questions = draft.competencies.flatMap((c) => c.questions.filter((q) => q.text));
+export const liveCoverage = (draft: ScorecardDraft, others: ReadonlySet<string> = new Set()) => {
+  const own = ownOf(draft, others);
+  const questions = own.flatMap((c) => c.questions.filter((q) => q.text));
   return {
-    rated: draft.competencies.filter((c) => c.rating !== null && !notAssessed(c)).length,
-    competencies: draft.competencies.length,
+    rated: own.filter((c) => c.rating !== null && !notAssessed(c)).length,
+    competencies: own.length,
     marked: questions.filter((q) => q.mark !== null).length,
     questions: questions.length,
   };

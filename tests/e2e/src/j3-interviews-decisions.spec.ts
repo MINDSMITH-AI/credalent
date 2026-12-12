@@ -33,6 +33,10 @@ import { approvedWorkspace } from './workspaces.ts';
 //    link shows the decisions, with "Candidates are not contacted from this page."
 // AIV-P1-306: once the decisions are recorded, the results are emailed, with the report in the email itself. With email
 // off the report is copied instead: pack-results.unconfigured.spec.ts.
+// AIV-P1-472 and AIV-P1-473: the preview's "After" carries "Observed", as the result does; the round was planned on
+// "Retrieval and evaluation" alone, so "Cost and reliability" is rated from "Other competencies in this job", Not shown
+// with a note: on the profile it reads "Interview finding · Not shown in Round 1", never a claim, and the score holds;
+// the retrieval source reads "Shown in interview" with its own limit, never the claim's.
 // Serial: each step needs the one before it.
 test.describe.configure({ mode: 'serial' });
 
@@ -266,8 +270,36 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   }).toPass();
   await card.getByLabel('What you saw or heard').fill('Walked through the 200-question set he built');
   await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+  // AIV-P1-472: the marker the submitted result carries, never "Projection"; the scorecard's own limit.
+  await expect(effect.getByText('After: Observed')).toBeVisible();
+  await expect(effect.getByText('After: Projection')).toHaveCount(0);
+  await expect(effect).toContainText('One interviewer saw this in the interview. Not checked by a second source.');
+
+  // AIV-P1-473: every competency of the guide can be rated: the others, collapsed, with the same scale.
+  const others = page.getByRole('button', { name: 'Other competencies in this job' });
+  await expect(others).toHaveAttribute('aria-expanded', 'false');
+  await expect(async () => {
+    await others.click();
+    await expect(others).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+  }).toPass();
+  const cost = page.getByRole('region', { name: /^Cost and reliability/ });
+  const notShown = page
+    .getByRole('radiogroup', { name: /^Your assessment ?: Cost and reliability$/ })
+    .getByRole('radio', { name: 'Not shown' });
+  await expect(page.getByRole('radiogroup', { name: /^Your assessment ?: Python service engineering$/ })).toBeVisible();
+  await notShown.focus();
+  await page.keyboard.press('Space');
+  await expect(notShown).toBeChecked();
+  await cost.getByLabel('What you saw or heard').fill('Asked about the March incident; could not name what failed.');
+  // A Not shown on a competency with nothing on file moves nothing: the score stays the shown one's.
+  await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
   await page.getByRole('radiogroup', { name: 'Next-stage recommendation' }).getByRole('radio').first().check();
-  await expectAccessible(page);
+  for (const theme of themes) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset['theme'] = value;
+    }, theme);
+    await expectAccessible(page);
+  }
 
   // Submit: the scorecard is logged and the ranking shows the new score.
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
@@ -276,6 +308,10 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     hasText: 'Scorecard submitted and logged. Daniel Novak’s assessment has been updated.',
   });
   await expect(confirmed).toBeVisible();
+  // AIV-P1-472: the result carries the same marker the preview showed.
+  await expect(page.getByRole('list', { name: 'Interview rounds' }).getByRole('listitem').first()).toContainText(
+    /75 of 100 backed by evidence.*Observed/,
+  );
   await expectAccessible(page);
   await confirmed.getByRole('link', { name: 'See the ranking' }).click();
   const ranking = page.getByRole('table', { name: 'Ranked candidates' });
@@ -283,6 +319,35 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expect(row(page, 'Daniel Novak')).toContainText('75');
   await expect(row(page, 'Daniel Novak')).toContainText('Round 1 complete');
   await expectAccessible(page);
+
+  // His profile: the scorecard source and the interviewer's finding, each with its own words (AIV-P1-472, AIV-P1-473).
+  const rankingPath = new URL(page.url()).pathname;
+  await row(page, 'Daniel Novak').getByRole('link', { name: 'Daniel Novak' }).first().click();
+  await expect(page).toHaveURL(/\/app\/candidates\//);
+  const open = async (name: string) => {
+    const toggle = page.getByRole('button', { name: `Show the evidence for ${name}` });
+    await expect(async () => {
+      await toggle.click();
+      await expect(page.getByRole('button', { name: `Hide the evidence for ${name}` })).toBeVisible({ timeout: 500 });
+    }).toPass();
+    return page.getByRole('article', { name });
+  };
+  const retrieval = await open('Retrieval and evaluation');
+  await expect(retrieval.getByText('Shown in interview').first()).toBeVisible();
+  await expect(retrieval).toContainText('One interviewer saw this in the interview. Not checked by a second source.');
+  await expect(retrieval).not.toContainText('A claim until a document or a second source supports it.');
+  const costCard = await open('Cost and reliability');
+  await expect(costCard.getByText('Interview finding · Not shown in Round 1')).toBeVisible();
+  await expect(costCard).toContainText('“Asked about the March incident; could not name what failed.”');
+  await expect(costCard).not.toContainText(/Claim, not yet shown in work|A claim, not inspected work/);
+  for (const theme of themes) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset['theme'] = value;
+    }, theme);
+    await expectAccessible(page);
+  }
+  await page.goto(rankingPath);
+  await expect(ranking.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
 
   // Build the decision pack from the ranking: a preview first, then confirm.
   for (const name of NAMES)

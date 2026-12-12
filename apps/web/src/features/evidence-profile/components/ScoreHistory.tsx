@@ -3,7 +3,7 @@
 import type { Strength } from '@credalent/evidence';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Card } from '@credalent/ui';
-import type { Actor, HistoryView } from '../domain/history.ts';
+import { aboveRange, type Actor, type HistoryView } from '../domain/history.ts';
 
 // AIV-P1-046: "Interview history and score changes" of the Candidate artboard (docs/01-design/artboards/Candidate.dc.html),
 // and the "Audit trail" card of the Interview artboard (Interview.dc.html), which is the same history with who made
@@ -25,7 +25,30 @@ import type { Actor, HistoryView } from '../domain/history.ts';
 //   place of the artboard's one-line entries; "Round 1 guide generated from 2 evidence gaps" is not listed: guides are
 //   AIV-P2-003 (#117), and suggested questions are not audited (AGENTS.md 1.5, they change nothing);
 // - the padding is the shared Card's 16 px, not 20 px: @credalent/ui has no other;
-// - a re-assessment that changed nothing a person sees is not listed (AIV-P1-046): the audit log keeps every one.
+// - a re-assessment that changed nothing a person sees is not listed (AIV-P1-046): the audit log keeps every one;
+// - AIV-P1-472: an interview that lifted the backed score above the earlier "up to N" says why, under its score line.
+
+type InterviewStep = Extract<HistoryView[number], { kind: 'interview' }>;
+
+/** "Backed rose from 0 to 51: the Round 1 interview added evidence. The earlier “up to 24” counted…" (AIV-P1-472). */
+export function AboveRange({ step }: { step: InterviewStep }) {
+  const t = useTranslations('candidateProfile.history');
+  const tInterviews = useTranslations('interviews');
+  const rose = aboveRange(step);
+  if (!rose) return null;
+  return (
+    <span className="text-body text-text-2">
+      {step.round
+        ? t('aboveRange', {
+            ...rose,
+            round: step.round.roundName ?? tInterviews('roundNumber', { n: step.round.round }),
+          })
+        : t('aboveRangeNoRound', rose)}{' '}
+      {/* From 0 the range was claims alone; above 0 it held inspected work too (AGENTS.md 1.7). */}
+      {t(rose.from === 0 ? 'earlierClaims' : 'earlierOnFile', rose)}
+    </span>
+  );
+}
 
 export function ScoreHistory({
   steps,
@@ -98,6 +121,7 @@ export function ScoreHistory({
                   </span>
                 ))}
               <span className="text-body font-semibold text-text tabular-nums">{score(step.from, step.to)}</span>
+              {step.kind === 'interview' && <AboveRange step={step} />}
             </li>
           ))}
         </ol>

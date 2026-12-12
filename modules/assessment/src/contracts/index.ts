@@ -200,8 +200,8 @@ export interface AssessmentContract {
    * moves nothing now is listed with why (`noChange`). Writes nothing. `candidate.view` on the snapshot's job. Throws
    * `ForbiddenError` for a snapshot of another workspace or none; `ScoreChangeError` `stale` (not the latest snapshot),
    * `not_yet_scored` (evidence the snapshot has not scored), `source_not_found` (no interview of this candidate and job
-   * the context can see), `interview_not_held`, `competency_not_in_interview`, `competency_not_in_rubric`; a zod error
-   * for a malformed input.
+   * the context can see), `interview_not_held`, `competency_not_in_rubric` (any competency of the version may be rated,
+   * AIV-P1-473); a zod error for a malformed input.
    */
   previewScoreChange(ctx: WorkspaceContext, input: ScoreChangeInput): Promise<ScoreChangePreview>;
   /**

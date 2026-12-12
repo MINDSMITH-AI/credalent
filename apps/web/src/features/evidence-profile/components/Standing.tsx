@@ -3,6 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { ProvenanceTag, StrengthMeter } from '@credalent/ui';
 import type { EvidenceCard } from '../domain/evidenceCards.ts';
+import type { Finding } from '../domain/history.ts';
 
 // AIV-P1-165 §11, "Calm evidence cards": how a competency's cited evidence states its strength and its limit, on the
 // profile and on the scorecard. Both use the shared StrengthMeter and ProvenanceTag; deviations are listed in
@@ -49,4 +50,46 @@ export function LimitLine({ card }: { card: Pick<EvidenceCard, 'claimOnly' | 'li
       {card.claimOnly ? t('claimLimit') : card.limits.join(' ')}
     </p>
   );
+}
+
+/**
+ * An interviewer's Not shown on the competency (AIV-P1-473): "Interview finding · Not shown in Round 1", the note quoted
+ * and attributed to the interviewer, never the claim label or the claim limit. Beside a claim (`claims`) it says the
+ * claim no longer counts towards "up to N" (`upTo`, the current figure). Neutral ink: a finding is not a verdict.
+ */
+// shortcut: "no longer counts" is said of every claim on the card; a claim recorded after the interview still counts.
+// Name the items a finding weakened when the assessment offers that read.
+export function FindingLines({
+  findings,
+  claims,
+  upTo,
+}: {
+  findings: readonly Finding[];
+  claims: boolean;
+  upTo: number | null;
+}) {
+  const t = useTranslations('candidateProfile.finding');
+  return findings.map((f, i) => {
+    const round = f.round === null ? null : f.round.round;
+    const by =
+      f.actor.kind === 'you'
+        ? t('byYou')
+        : f.actor.kind === 'member' && f.actor.name
+          ? t('byMember', { name: f.actor.name })
+          : t('byInterviewer');
+    return (
+      <figure key={i} className="flex max-w-[72ch] flex-col gap-1 text-body text-text">
+        <span className="text-meta font-semibold">{round === null ? t('titleNoRound') : t('title', { round })}</span>
+        {f.note && (
+          <blockquote className="border-s-2 border-border-strong ps-3">{t('quote', { note: f.note })}</blockquote>
+        )}
+        <figcaption className="text-meta text-text-2">{by}</figcaption>
+        {claims && upTo !== null && (
+          <p className="text-meta text-text-2">
+            {round === null ? t('narrowedNoRound', { upTo }) : t('narrowed', { round, upTo })}
+          </p>
+        )}
+      </figure>
+    );
+  });
 }

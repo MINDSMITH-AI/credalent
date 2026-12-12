@@ -7,7 +7,9 @@ import {
   checkLink,
   checkSource,
   EvidenceError,
+  INTERVIEW_SUMMARY_LIMIT,
   REFERENCE_ROLES,
+  SCORECARD_FINDING_LIMIT,
   type CompetencyLink,
   type EvidenceItem,
   type EvidenceSource,
@@ -243,8 +245,8 @@ export type RecordInterviewSummaryInput = {
   synthetic: boolean;
 };
 
-export const INTERVIEW_SUMMARY_LIMIT = "The interviewer's summary of the interview: their word, not inspected work.";
-export const SCORECARD_NOTE_LIMIT = "The interviewer's note on their scorecard: their word, not inspected work.";
+/** A scorecard's Clearly or Strongly shown (owner decision of 12 Dec 2026, AIV-P1-472): "shown in interview". */
+export const SCORECARD_NOTE_LIMIT = 'One interviewer saw this in the interview. Not checked by a second source.';
 
 // shortcut: recording and linking are open to admins and recruiters (`candidate.create`). Hiring owners and
 // interviewers read through a job: `listEvidenceForCandidate`, `listComparisons` and `getEvidenceMapping` authorise
@@ -379,7 +381,11 @@ export function evidenceUseCases({
           excerptSpan: null,
           provenance: i.strength === 'claim' ? 'claim' : 'submitted',
           strength: i.strength,
-          limit: scorecard ? SCORECARD_NOTE_LIMIT : INTERVIEW_SUMMARY_LIMIT,
+          limit: !scorecard
+            ? INTERVIEW_SUMMARY_LIMIT
+            : i.strength === 'claim'
+              ? SCORECARD_FINDING_LIMIT
+              : SCORECARD_NOTE_LIMIT,
           competencies: [{ jobId: input.jobId, competencyId: i.competencyId, level: i.level }],
         })),
         synthetic: input.synthetic,

@@ -91,7 +91,7 @@ let next = 0x1000;
  * CV claim, and a Round 1 interview with Lina, never scheduled (the pilot), testing retrieval and cost. `strongCost`
  * adds checked work for Cost and reliability (Strong, corroborated), so the backed score is no longer 55.
  */
-const daniel = async ({ strongCost = false } = {}) => {
+const daniel = async ({ strongCost = false, competencyIds = [RETRIEVAL, COST] } = {}) => {
   const n = next++;
   const { personId: candidateId, applicationId } = await as(AYESHA, w1, (ctx) =>
     intake.receiveApplication(ctx, {
@@ -147,7 +147,7 @@ const daniel = async ({ strongCost = false } = {}) => {
       applicationId,
       round: 1,
       interviewerUserId: LINA,
-      competencyIds: [RETRIEVAL, COST],
+      competencyIds,
     }),
   );
   return { candidateId, applicationId, interviewId };
@@ -391,6 +391,72 @@ describe('Scenario: Only what the preview showed is recorded', () => {
   });
 });
 
+// AIV-P1-472 and AIV-P1-473 against real PostgreSQL: a round planned on Retrieval and evaluation (claimed on the CV)
+// only. Lina finds it Not shown, and rates Cost and reliability, a gap the round was not planned on, Clearly shown.
+describe('Scenario: A Not shown is a finding that narrows the range; any competency of the guide can be rated', () => {
+  // SAFETY: mutation check: withInterviewChanges kept the weakened claim's level -> this test failed (up to 100, not 80)
+  it('backed 55 to 80 (Cost shown in interview), up to 75 to 80 (the claim no longer counts), each audited with "up to"', async () => {
+    const d = await daniel({ competencyIds: [RETRIEVAL] });
+    const before = await latest(d.candidateId);
+    expect([before?.backedScore, before?.upperBound]).toEqual([55, 75]);
+    const draft: ScorecardDraft = {
+      competencies: [
+        {
+          competencyId: RETRIEVAL,
+          rating: 'not_shown',
+          note: 'Could not say how the 71% was measured',
+          questions: [{ text: '', mark: null }],
+        },
+        { competencyId: PYTHON, rating: null, note: '', questions: [{ text: '', mark: null }] },
+        { competencyId: COST, rating: 'clearly_shown', note: NOTE, questions: [{ text: '', mark: null }] },
+      ],
+      recommendation: null,
+    };
+    const entries = (await audit.listFor(w1, { type: 'candidate', id: d.candidateId })).length;
+    await submit(d.interviewId, await prepared(d.interviewId, draft));
+    const after = await latest(d.candidateId);
+    expect([after?.backedScore, after?.upperBound]).toEqual([80, 80]);
+    // The CV claim is still cited, as a claim; Python service engineering, left unrated, is where it was.
+    expect(after?.competencies.find((c) => c.competencyId === RETRIEVAL)).toMatchObject({
+      proven: { level: 0 },
+      claimedLevel: 0,
+    });
+    expect(after?.competencies.find((c) => c.competencyId === PYTHON)?.proven).toEqual(
+      before?.competencies.find((c) => c.competencyId === PYTHON)?.proven,
+    );
+    // The note is the interviewer's finding with its own limit, never the claim limit; the shown one has its own too.
+    const items = await admin.execute<{ competency: string; provenance: string; strength: string; limit: string }>(sql`
+      select l.competency_id as competency, i.provenance, i.strength, i.limit_statement as "limit" from evidence.item i
+        join evidence.source s on s.id = i.source_id
+        join evidence.competency_link l on l.item_id = i.id
+       where s.candidate_id = ${d.candidateId} and s.kind = 'interview_note' order by i.strength`);
+    expect(items).toEqual([
+      {
+        competency: RETRIEVAL,
+        provenance: 'claim',
+        strength: 'claim',
+        limit: "The interviewer's finding: not shown in the interview. It adds nothing to what is backed by evidence.",
+      },
+      {
+        competency: COST,
+        provenance: 'submitted',
+        strength: 'medium',
+        limit: 'One interviewer saw this in the interview. Not checked by a second source.',
+      },
+    ]);
+    // One entry per rating, by Lina, with the time, her note and "up to" before and after: the last writes (3.6).
+    const logged = (await audit.listFor(w1, { type: 'candidate', id: d.candidateId })).slice(entries);
+    const by = (e: (typeof logged)[number]) => (e.actor.type === 'system' ? null : e.actor.id);
+    expect(logged.map((e) => [e.action, by(e), e.note, e.before?.['upperBound'], e.after?.['rating']])).toEqual(
+      expect.arrayContaining([
+        ['score.changed', LINA, NOTE, 75, 'clearly_shown'],
+        ['score.changed', LINA, 'Could not say how the 71% was measured', 75, 'not_shown'],
+      ]),
+    );
+    expect(logged.every((e) => e.after?.['upperBound'] === 80 && e.occurredAt.getTime() === NOW.getTime())).toBe(true);
+  });
+});
+
 /** A scorecard rating Retrieval and evaluation Not shown with `note`, Cost and reliability left unrated. */
 const notShown = (note: string): ScorecardDraft => ({
   competencies: [
@@ -548,7 +614,8 @@ describe('Scenario: A question marked "Asked and answered"', () => {
       interviews.previewScorecardRatings(ctx, d.interviewId, [{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]),
     );
     expect(await submit(d.interviewId, previewId)).toEqual({ updated: true });
-    expect(await marks()).toEqual([['answered'], ['not_asked']]);
+    // The submitted scorecard lists every competency of the guide (AIV-P1-473): Python, not planned, stays unrated.
+    expect(await marks()).toEqual([['answered'], ['not_asked'], [null]]);
   });
 });
 

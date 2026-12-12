@@ -50,14 +50,21 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '00b0c981f2d0'
+  promptVersion: assistant.answer@5
+  promptHash: 061f2256d723
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C2 is to be checked in interview for Retrieval and evaluation, and Cost and reliability.'
+      - text: C2 is ranked 2 of 64, with 61 of 100 backed by evidence and up to 80 if claims hold, meeting the need on 3 of 5 competencies with medium confidence. The competencies to check in interview are Retrieval and evaluation, and Cost and reliability.
         citations:
-          - sourceId: 'S4'
-            quote: 'To check in interview: Retrieval and evaluation, Cost and reliability'
+          - sourceId: S4
+            quote: 'C2: ranked 2 of 64, 61 of 100 backed by evidence, up to 80 if claims hold. Meets the need on 3 of 5 competencies; confidence Medium. To check in interview: Retrieval and evaluation, Cost and reliability'
         claim: false
+      - text: C2 claims to have led the retrieval rebuild for a payments search product, which is a medium strength claim but has not yet been inspected.
+        citations:
+          - sourceId: S5
+            quote: |-
+              Evidence of C2 (CV): Led the retrieval rebuild for a payments search product.
+              Strength medium, claim. Limit: Nothing to inspect yet
+        claim: true

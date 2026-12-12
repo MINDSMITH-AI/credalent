@@ -130,6 +130,7 @@ const card = {
   sources: [{ key: 's-cv:page 2', kind: 'file', text: 'CV, page 2', fileId: FILE }],
   claimOnly: false,
   limits: ['CV supplied, authorship unverified.'],
+  claims: false,
 };
 const statements = [{ text: 'Two competencies still rest on claims.', citations: [] }];
 

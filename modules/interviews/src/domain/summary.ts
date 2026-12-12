@@ -87,8 +87,10 @@ export function fillDraft(
   stored: ScorecardDraft | null,
   fills: readonly { competencyId: string; rating: Rating; note: string }[],
 ): ScorecardDraft {
+  // A competency rated outside the interview's own (AIV-P1-473) stays on the draft, after them.
+  const ids = new Set([...competencyIds, ...(stored?.competencies.map((c) => c.competencyId) ?? [])]);
   return {
-    competencies: competencyIds.map((competencyId): DraftCompetency => {
+    competencies: [...ids].map((competencyId): DraftCompetency => {
       const saved = stored?.competencies.find((c) => c.competencyId === competencyId) ?? {
         competencyId,
         rating: null,

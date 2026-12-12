@@ -688,6 +688,7 @@ const retrieval: EvidenceCard = {
   ],
   claimOnly: false,
   limits: ['Shows the tooling, not how results changed product decisions.'],
+  claims: false,
 };
 const arabic: EvidenceCard = {
   competencyId: 'arabic',
@@ -698,6 +699,7 @@ const arabic: EvidenceCard = {
   sources: [{ key: 's4:', kind: 'text', text: 'Round 1 notes, 14 Nov' }],
   claimOnly: true,
   limits: [],
+  claims: true,
 };
 const uncited: EvidenceCard = {
   ...arabic,

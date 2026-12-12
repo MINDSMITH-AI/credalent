@@ -1,4 +1,5 @@
 import 'server-only';
+import { scorecardCompetencyIds } from '@credalent/interviews';
 import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
 import { toConsentView } from '@/features/interview-consent';
@@ -67,7 +68,8 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
     const view = stored && questionsView(stored, names, evidence);
     const questions = shownQuestions(assessed !== null, view);
     const guideGaps = new Map(guide?.status === 'ready' ? guide.gaps.map((g) => [g.competencyId, g]) : []);
-    const competencies = interview.competencyIds.flatMap((id) => {
+    // The round's own competencies first, then every other one of its rubric version (AIV-P1-473).
+    const competencies = scorecardCompetencyIds(interview, approved).flatMap((id) => {
       const competency = rubric.find((c) => c.id === id);
       if (!competency) return [];
       const task = guideGaps.get(id)?.liveTask ?? null;
@@ -75,6 +77,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
         competencyId: id,
         name: competency.name,
         weightPercent: competency.weightPercent,
+        other: !interview.competencyIds.includes(id),
         evidence: cards.get(id) ?? null,
         questions: questions.get(id) ?? [],
         description: guideGaps.get(id)?.description ?? null,

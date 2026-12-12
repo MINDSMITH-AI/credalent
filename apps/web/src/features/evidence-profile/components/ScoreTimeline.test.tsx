@@ -22,13 +22,22 @@ const show = (steps: HistoryView) =>
 
 const INTERVIEW: Extract<HistoryView[number], { kind: 'interview' }> = {
   kind: 'interview',
+  interviewId: 'i-1',
   at: '2026-11-14T09:00:00.000Z',
   actor: { kind: 'you' },
   round: { round: 1, roundName: null },
   from: 55,
   to: 67,
+  fromUpper: 80,
   changes: [
-    { name: 'LLM systems in production', from: 'supporting', to: 'medium', note: 'Walked through the refusal path.' },
+    {
+      competencyId: 'c-llm',
+      name: 'LLM systems in production',
+      from: 'supporting',
+      to: 'medium',
+      rating: 'clearly_shown',
+      note: 'Walked through the refusal path.',
+    },
   ],
 };
 // Newest first, as the history is stored.

@@ -36,6 +36,7 @@ const competency = (competencyId: string, name: string): ScorecardCompetency => 
   competencyId,
   name,
   weightPercent: 20,
+  other: false,
   evidence: null,
   description: null,
   liveTask: null,

@@ -25,6 +25,18 @@ const withCause = (cause: string): ScoreEntry => ({
 const causeOf = (cause: string) => scoreHistory(new Set(['r3']), [withCause(cause)])[0];
 
 describe('scoreHistory', () => {
+  it('an interview step keeps "up to" before it and each rating, a Not shown included (AIV-P1-472, AIV-P1-473)', () => {
+    const entry = rating('c-pay', 'claim', 'claim', 'Could not describe the design.');
+    const [step] = scoreHistory(new Set(['r2']), [
+      {
+        ...entry,
+        before: { ...entry.before, upperBound: 24 },
+        after: { ...entry.after, rating: 'not_shown' },
+      },
+    ]);
+    expect(step).toMatchObject({ fromUpper: 24, changes: [{ rating: 'not_shown' }] });
+  });
+
   it('a candidate assessed once has only "Evidence assessed" with the first backed score', () => {
     expect(scoreHistory(new Set(['r1']), [assessed(10, 'r1', 55)])).toEqual([
       { kind: 'assessed', at: day(10), actorId: null, from: null, to: 55, cause: null },
@@ -45,9 +57,22 @@ describe('scoreHistory', () => {
         interviewId: 'i-1',
         from: 55,
         to: 67,
+        fromUpper: null,
         changes: [
-          { competencyId: 'c-llm', from: 'supporting', to: 'medium', note: 'Walked through the refusal path.' },
-          { competencyId: 'c-cost', from: 'medium', to: 'medium', note: 'Could not produce figures.' },
+          {
+            competencyId: 'c-llm',
+            from: 'supporting',
+            to: 'medium',
+            rating: 'clearly_shown',
+            note: 'Walked through the refusal path.',
+          },
+          {
+            competencyId: 'c-cost',
+            from: 'medium',
+            to: 'medium',
+            rating: 'clearly_shown',
+            note: 'Could not produce figures.',
+          },
         ],
       },
       { kind: 'assessed', at: day(10), actorId: null, from: null, to: 55, cause: null },

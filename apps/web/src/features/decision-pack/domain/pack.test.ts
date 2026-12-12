@@ -198,6 +198,7 @@ describe('scoreNow', () => {
     actorId: null,
     from: 0,
     to: 31,
+    fromUpper: null,
     changes: [],
   };
 

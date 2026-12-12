@@ -28,14 +28,14 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '62bbcb835638'
+  promptVersion: assistant.answer@5
+  promptHash: 5ccdf96e0efd
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 has a Round 1 interview with a scorecard due.'
+      - text: C1's Round 1 interview scorecard is due.
         citations:
-          - sourceId: 'S1'
+          - sourceId: S1
             quote: 'C1: Round 1 interview, scorecard_due'
         claim: false

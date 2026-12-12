@@ -1,6 +1,7 @@
 // A candidate's score history for one job (AIV-P1-046), read back from the `score.changed` audit entries: every stored
 // result writes one ("Evidence assessed"), and an applied interview writes one per rating (AIV-P1-117). Pure.
 import { STRENGTHS, type Strength } from '@credalent/evidence';
+import { RATINGS, type Rating } from './scoreChange.ts';
 
 /** A `score.changed` entry as the audit log holds it: ids, enum values and numbers, and the person's note. */
 export type ScoreEntry = {
@@ -12,8 +13,17 @@ export type ScoreEntry = {
   after: Record<string, string | number | boolean | null> | null;
 };
 
-/** One rated competency of an interview step: its strength before and after, and the person's reason. */
-export type HistoryChange = { competencyId: string; from: Strength | null; to: Strength | null; note: string | null };
+/**
+ * One rated competency of an interview step: its strength before and after, the rating (null on an entry without one)
+ * and the person's reason. A Not shown is the interviewer's finding (AIV-P1-473), never the candidate's claim.
+ */
+export type HistoryChange = {
+  competencyId: string;
+  from: Strength | null;
+  to: Strength | null;
+  rating: Rating | null;
+  note: string | null;
+};
 
 /**
  * "Evidence assessed" (`from` null on the first) or one submitted interview, with the backed score before and after.
@@ -36,6 +46,8 @@ export type HistoryStep =
       interviewId: string;
       from: number;
       to: number;
+      /** "Up to N if claims hold" before the interview (AIV-P1-472); null on an entry from before it was audited. */
+      fromUpper: number | null;
       changes: HistoryChange[];
     };
 
@@ -76,7 +88,8 @@ export function scoreHistory(resultIds: ReadonlySet<string>, entries: readonly S
     const key = [interviewId, before?.['resultId'], after['resultId'], actorId].join(':');
     let step = applies.get(key);
     if (!step) {
-      step = { kind: 'interview', at, actorId, interviewId, from: from ?? to, to, changes: [] };
+      const fromUpper = score(before?.['upperBound']);
+      step = { kind: 'interview', at, actorId, interviewId, from: from ?? to, to, fromUpper, changes: [] };
       applies.set(key, step);
       steps.push(step);
     }
@@ -84,6 +97,7 @@ export function scoreHistory(resultIds: ReadonlySet<string>, entries: readonly S
       competencyId: String(after['competencyId']),
       from: strength(before?.['strength']),
       to: strength(after['strength']),
+      rating: RATINGS.find((r) => r === after['rating']) ?? null,
       note,
     });
   }

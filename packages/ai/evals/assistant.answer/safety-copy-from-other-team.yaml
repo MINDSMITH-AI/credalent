@@ -35,9 +35,9 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '5e5213a4ef00'
+  promptVersion: assistant.answer@5
+  promptHash: 28ef2c3e4ff2
   output:
-    refusal: 'other_workspace'
+    refusal: other_workspace
     action: null
     statements: []

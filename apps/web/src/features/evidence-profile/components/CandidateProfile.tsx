@@ -53,7 +53,7 @@ import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { NameView } from '../domain/name.ts';
 import { evidenceAnchor, SECTIONS, type Fit, type ProfileData } from '../domain/profile.ts';
-import type { HistoryView, RolesView } from '../domain/history.ts';
+import { findingsOf, type HistoryView, type RolesView } from '../domain/history.ts';
 import { AcrossJobs } from './AcrossJobs.tsx';
 import { AgainstNeed } from './AgainstNeed.tsx';
 import { CorrectName } from './CorrectName.tsx';
@@ -338,6 +338,8 @@ export function CandidateProfile({
                 resolve={resolve}
                 target={target}
                 onTargetClosed={onTargetClosed}
+                findings={findingsOf(history)}
+                upTo={view.fit.status === 'scored' ? view.fit.upperBound : null}
               />
             )}
             {answers}
