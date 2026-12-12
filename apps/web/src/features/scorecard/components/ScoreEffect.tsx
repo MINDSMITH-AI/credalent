@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, ValueBasis } from '@credalent/ui';
+import { Card, Ring, ValueBasis } from '@credalent/ui';
 import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 
 // AIV-P2-005: "Effect on the assessment", the Interview artboard's card at the top of the right column
@@ -16,8 +16,11 @@ import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 // - the heading follows what moved (strength, then proven level), not the rating: a rating that moves nothing, such as
 //   Clearly shown beside stronger checked work, reads "No change";
 // - every rated competency gets its heading and strength line (the artboard draws one), and the backed score line is
-//   one line under them all, with "Before: Observed" and "After: Observed" (AGENTS.md 1.7): the marker the result
-//   carries once submitted, as a submitted scorecard's score is observed, not projected (AIV-P1-472);
+//   one line under them all, with "Before: Observed" and "After: Projection" (AGENTS.md 1.7): until it is submitted the
+//   after is what would happen (AIV-P1-514's Gherkin; AIV-P1-472 had read "After: Observed");
+// AIV-P1-514 (R-Scorecard.dc.html, Credalent Blue): "Score if you submit now" heads the card, with the backed score
+// "now" and "after" as two shared Rings (backed arcs only: no claim range is previewed) once the preview is ready; the
+// artboard's "+8 backed. The performance testing claim becomes evidence." is the lines under them, from the preview.
 // - the score line is a polite live region, asked for 400 ms after the last rating, so a run of clicks is announced
 //   once; "Previewing…" (until the answer for the current ratings arrives) and "Preview unavailable…" are the ticket's
 //   and X4's states, which the artboard does not draw;
@@ -76,7 +79,7 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
         {state.status === 'ready' && (
           <>
             <ValueBasis basis="observed" label={t('interviewSummary.before')} />
-            <ValueBasis basis="observed" label={t('interviewSummary.after')} />
+            <ValueBasis basis="projection" label={t('scorecard.effect.afterProjection')} />
           </>
         )}
       </div>
@@ -84,12 +87,30 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
   );
 }
 
-export function ScoreEffect({ state, first }: { state: EffectState; first: string }) {
+/** `live`: the live page's "Score as you rate", the score before the interview and now (R-Live.dc.html). */
+export function ScoreEffect({ state, first, live = false }: { state: EffectState; first: string; live?: boolean }) {
   const t = useTranslations();
+  const ring = (value: number, unit: string) => (
+    <Ring
+      size="summary"
+      value={value}
+      unit={unit}
+      label={t('scorecard.effect.ring', { score: value, when: unit })}
+      unavailableLabel={t('ranking.notYetAvailable')}
+    />
+  );
   return (
     <Card>
       <div className="flex flex-col gap-3">
-        <h2 className="font-display text-section text-text">{t('interviewSummary.effect')}</h2>
+        <h2 className="text-eyebrow uppercase text-text-3">
+          {t(live ? 'scorecard.live.scoreTitle' : 'scorecard.effect.title')}
+        </h2>
+        {state.status === 'ready' && (
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            {ring(state.backedScore.from, t(live ? 'scorecard.effect.before' : 'scorecard.effect.now'))}
+            {ring(state.backedScore.to, t(live ? 'scorecard.effect.now' : 'scorecard.effect.after'))}
+          </div>
+        )}
         {state.status === 'empty' && (
           <p className="text-body text-text-2">{t('scorecard.effect.empty', { name: first })}</p>
         )}

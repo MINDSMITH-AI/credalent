@@ -1,7 +1,7 @@
 'use client';
 
 import { PlusIcon } from '@/features/interviews/components/CalendarIcons.tsx';
-import { CalendarSection } from '@/features/interviews/components/CalendarSection.tsx';
+import { CalendarSection, ShowControl } from '@/features/interviews/components/CalendarSection.tsx';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
 import { TimeOfferActions, TimeOfferDialog } from '@/features/interviews/components/TimeOffer.tsx';
 import { atNow } from '@/features/interviews/domain/calendar.ts';
@@ -18,7 +18,7 @@ import { useStartController } from '@/features/interviews/hooks/useStartControll
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Button, PageHeader } from '@credalent/ui';
+import { Agent, Button, PageHeader } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
@@ -27,8 +27,15 @@ export function InterviewsClient({
   empty,
   withCalendar,
   showJob,
+  onAsk,
   ...read
-}: InterviewsData & { empty?: ReactNode; withCalendar?: boolean; showJob?: boolean }) {
+}: InterviewsData & {
+  empty?: ReactNode;
+  withCalendar?: boolean;
+  showJob?: boolean;
+  /** Opens Ask Credalent with the strip's question; unwired until the integration branch passes it (AIV-P1-514). */
+  onAsk?: (question: string) => void;
+}) {
   const timeZone = useTimeZone();
   const clock = useNow(read.now);
   const data = { ...read, ongoing: inListOrder(atNow(read.ongoing, clock.now, timeZone)) };
@@ -65,18 +72,34 @@ export function InterviewsClient({
   return (
     <TimeOfferActions value={{ offer: data.interviewers && offer, reminder }}>
       {withCalendar && (
-        <PageHeader
-          title={t('shell.nav.interviews')}
-          description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
-          actions={
-            canSchedule && (
-              <Button variant="primary" onClick={() => schedule.onPick(waiting)}>
-                <PlusIcon />
-                {t('interviews.calendar.schedule')}
-              </Button>
-            )
-          }
-        />
+        <>
+          <PageHeader
+            title={t('shell.nav.interviews')}
+            description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
+            actions={
+              <>
+                <ShowControl view={calendar} />
+                {canSchedule && (
+                  <Button variant="primary" onClick={() => schedule.onPick(waiting)}>
+                    <PlusIcon />
+                    {t('interviews.calendar.schedule')}
+                  </Button>
+                )}
+              </>
+            }
+          />
+          {/* The assistant strip (R-Interviews.dc.html): the drawer is for admins and recruiters, who schedule. */}
+          {canSchedule && (
+            <Agent
+              className="mb-6"
+              prompt={t('interviews.agent.ask')}
+              suggestions={[{ id: 'ready', label: t('interviews.agent.scheduleReady') }]}
+              onSelect={() => onAsk?.(t('interviews.agent.scheduleReady'))}
+              tool="list_interviews_to_schedule"
+              confirmNote={t('mcp.confirm.nothingChanges')}
+            />
+          )}
+        </>
       )}
       <InterviewsList
         view={{

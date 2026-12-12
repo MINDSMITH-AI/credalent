@@ -39,7 +39,6 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
   ['gallery/components/BrandSection.tsx', 1, 'a swatch tile in the gallery'],
   ['import/components/AddCvs.tsx', 1, 'a dashed drop zone'],
   ['insights/components/ValueLegend.tsx', 1, 'a legend strip'],
-  ['interviews/components/SummaryCards.tsx', 1, 'the Interviews calendar cards (ink and highlighter variants)'],
   ['marketing-home/components/EvidenceCard.tsx', 1, 'the marketing evidence card (raised, own motion)'],
   ['marketing-home/components/RoleFamilies.tsx', 1, 'wrapped by the marketing Reveal, not a plain element'],
   ['mcp-widgets/components/CandidateCard.tsx', 1, 'a group inside a widget card'],

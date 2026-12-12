@@ -33,7 +33,7 @@ import { approvedWorkspace } from './workspaces.ts';
 //    link shows the decisions, with "Candidates are not contacted from this page."
 // AIV-P1-306: once the decisions are recorded, the results are emailed, with the report in the email itself. With email
 // off the report is copied instead: pack-results.unconfigured.spec.ts.
-// AIV-P1-472 and AIV-P1-473: the preview's "After" carries "Observed", as the result does; the round was planned on
+// AIV-P1-514 and AIV-P1-473: the preview's "After" is a projection until submitted, then the result is observed; the round was planned on
 // "Retrieval and evaluation" alone, so "Cost and reliability" is rated from "Other competencies in this job", Not shown
 // with a note: on the profile it reads "Interview finding · Not shown in Round 1", never a claim, and the score holds;
 // the retrieval source reads "Shown in interview" with its own limit, never the claim's.
@@ -261,7 +261,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   // Rate "Retrieval and evaluation" Clearly shown: the preview moves the evidence score, and nothing is applied yet.
   const card = page.getByRole('region', { name: /^Retrieval and evaluation/ });
   const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
-  const effect = page.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).locator('xpath=..');
+  const effect = page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
   const clearly = ratings.getByRole('radio', { name: 'Clearly shown' });
   await expect(async () => {
     await clearly.focus();
@@ -270,9 +270,10 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   }).toPass();
   await card.getByLabel('What you saw or heard').fill('Walked through the 200-question set he built');
   await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
-  // AIV-P1-472: the marker the submitted result carries, never "Projection"; the scorecard's own limit.
-  await expect(effect.getByText('After: Observed')).toBeVisible();
-  await expect(effect.getByText('After: Projection')).toHaveCount(0);
+  // AIV-P1-514: until submitted, the after is a projection; the score now is observed; the scorecard's own limit.
+  await expect(effect.getByText('Before: Observed')).toBeVisible();
+  await expect(effect.getByText('After: Projection')).toBeVisible();
+  await expect(effect.getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
   await expect(effect).toContainText('One interviewer saw this in the interview. Not checked by a second source.');
 
   // AIV-P1-473: every competency of the guide can be rated: the others, collapsed, with the same scale.
@@ -302,13 +303,14 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   }
 
   // Submit: the scorecard is logged and the ranking shows the new score.
+  await expect(page.getByText('You record the outcome. Submitting is logged.')).toBeVisible();
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   const confirmed = page.getByRole('status').filter({
     hasText: 'Scorecard submitted and logged. Daniel Novak’s assessment has been updated.',
   });
   await expect(confirmed).toBeVisible();
-  // AIV-P1-472: the result carries the same marker the preview showed.
+  // Once submitted, the result is observed (the preview's after was a projection, AIV-P1-514).
   await expect(page.getByRole('list', { name: 'Interview rounds' }).getByRole('listitem').first()).toContainText(
     /75 of 100 backed by evidence.*Observed/,
   );

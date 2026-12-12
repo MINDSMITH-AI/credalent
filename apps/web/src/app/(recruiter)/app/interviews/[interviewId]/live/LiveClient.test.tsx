@@ -9,9 +9,10 @@ import { LiveClient } from './LiveClient.tsx';
 
 // AIV-P1-196: the live interview page over the scorecard's own draft, the server action and the router faked. Daniel
 // Novak's Round 1 on Senior AI Engineer (synthetic cast, personas.md).
-const fake = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
+const fake = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), refresh: vi.fn(), preview: vi.fn() }));
 vi.mock('@/features/scorecard/services/saveDraft.ts', () => ({ saveScorecardDraft: fake.save }));
 vi.mock('@/features/scorecard/services/submitScorecard.ts', () => ({ submitScorecard: vi.fn() }));
+vi.mock('@/features/scorecard/services/previewEffect.ts', () => ({ previewScorecardRatings: fake.preview }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: fake.push, refresh: fake.refresh }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -25,7 +26,10 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
-beforeEach(() => fake.save.mockResolvedValue(true));
+beforeEach(() => {
+  fake.save.mockResolvedValue(true);
+  fake.preview.mockResolvedValue({ previewId: 'p1', backedScore: { from: 55, to: 67 }, changes: [] });
+});
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
@@ -79,23 +83,33 @@ const show = (over: Partial<ScorecardData> = {}) =>
   );
 
 describe('Scenario: The live page lays out the scorecard for the call', () => {
-  it('names the round, says it is live, leads back to the scorecard and holds the call panel', () => {
+  it('names the round, says it is live, leads back to the scorecard and keeps the call in the meeting software', () => {
     show();
-    expect(screen.getByRole('heading', { level: 1, name: 'Round 1 with Daniel Novak' })).toBeTruthy();
-    expect(screen.getByText('Live view')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Live interview' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'The call runs in your meeting software. This page keeps the questions and the score beside it.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Live · Round 1')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Daniel Novak' })).toBeTruthy();
+    expect(screen.getByText('Question 1 of 2 · Retrieval and evaluation')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'End interview and review' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Video call' }).textContent).toContain('No meeting link yet.');
-    expect(screen.queryByRole('link', { name: /^Join the call/ })).toBeNull();
+    expect(screen.getByText(/No meeting link yet\./)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Open meeting/ })).toBeNull();
+    // No clock is invented: the interview stores no start time or length (AGENTS.md 1.7).
+    expect(screen.queryByText(/min left/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit scorecard' })).toBeNull();
   });
 
   it('opens the meeting link in its tool, in a new window, beside the page (AIV-P1-197)', () => {
     show({ meetingUrl: 'https://meet.google.com/abc-defg-hij', meetingTool: 'meet' });
-    const join = screen.getByRole('link', { name: /^Join the call in Google Meet/ });
+    const join = screen.getByRole('link', { name: /^Open meeting/ });
+    expect(join.textContent).toBe('Open meeting in Google Meet (opens in a new window)');
     expect(join.getAttribute('href')).toBe('https://meet.google.com/abc-defg-hij');
     expect(join.getAttribute('target')).toBe('_blank');
     expect(join.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(screen.getByText('The call opens in its own window. Keep this page beside it.')).toBeTruthy();
+    expect(screen.getByText(/The call opens in its own window\. Keep this page beside it\./)).toBeTruthy();
     // Still one primary button: the join is secondary.
     expect(screen.getByRole('button', { name: 'End interview and review' }).className).toContain('bg-action');
     expect(join.className).not.toContain('bg-action');
@@ -103,8 +117,8 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
 
   it('tells a viewer who may not see the link only that one is saved', () => {
     show({ meetingUrl: null, meetingTool: 'teams', canEdit: false });
-    expect(screen.getByText('Teams meeting link saved')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /^Join the call/ })).toBeNull();
+    expect(screen.getByText(/Teams meeting link saved/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Open meeting/ })).toBeNull();
   });
 
   it('counts a competency covered once it is rated, and saves the rating to the draft', async () => {
@@ -121,6 +135,8 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
 
   it('counts a question marked "Not asked" as marked, and its untested competency as not rated', async () => {
     show();
+    // The next question is a row; its card opens under it.
+    await userEvent.click(screen.getByRole('button', { name: 'Show the question on Cost and reliability' }));
     const card = screen.getByRole('region', { name: /^Cost and reliability/ });
     await userEvent.click(within(card).getByRole('button', { name: 'Not asked' }));
     expect(screen.getByText('1 of 2 questions marked')).toBeTruthy();
@@ -156,6 +172,29 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
     const last = fake.save.mock.calls.at(-1)?.[0] as { draft: ScorecardData['draft'] };
     expect(last.draft.competencies[0]?.rating).toBe('strongly_shown');
     expect(fake.save.mock.invocationCallOrder.at(-1)).toBeLessThan(fake.push.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('"Ask this now" makes the next question the current one, and the score as you rate is a projection', async () => {
+    show();
+    expect(screen.getByText('Next: Cost and reliability')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Ask this now' }));
+    expect(screen.getByText('Question 2 of 2 · Cost and reliability')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show the question on Retrieval and evaluation' })).toBeTruthy();
+    await userEvent.click(
+      within(screen.getByRole('region', { name: /^Cost and reliability/ })).getByRole('radio', {
+        name: 'Clearly shown',
+      }),
+    );
+    expect(
+      await screen.findByRole('img', { name: '67 of 100 backed by evidence now' }, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(screen.getByRole('img', { name: '55 of 100 backed by evidence before' })).toBeTruthy();
+    expect(screen.getByText('After: Projection')).toBeTruthy();
+    // The preview writes nothing: only the draft saves.
+    expect(fake.preview).toHaveBeenCalledWith({
+      interviewId: data().interviewId,
+      ratings: [{ competencyId: competencies[1]?.competencyId, rating: 'clearly_shown' }],
+    });
   });
 
   it('reads only, with a line saying why, for someone who may not fill it in', () => {

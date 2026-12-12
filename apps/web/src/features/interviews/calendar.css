@@ -1,10 +1,11 @@
-/* AIV-P1-311: InterviewsCal.dc.html's calendar, as FullCalendar's classic theme drawn with the Case file tokens, which
-   already follow light and dark. A state's colours are set once here, for its entry and its legend swatch. */
+/* AIV-P1-311: InterviewsCal.dc.html's calendar, as FullCalendar's classic theme drawn with the tokens, which already
+   follow light and dark. A state's colours are set once here, for its entry and its legend swatch. AIV-P1-514: Credalent
+   Blue's Calendar spec: today on brand-subtle, the next interview outlined in brand, the now line in err-text. */
 .interview-calendar {
   --fc-classic-primary: var(--focus);
   --fc-classic-event: var(--surface);
   --fc-classic-event-contrast: var(--text);
-  --fc-classic-today: color-mix(in srgb, var(--hl) 18%, var(--surface));
+  --fc-classic-today: var(--brand-subtle);
   --fc-classic-now: var(--err-text);
   --fc-classic-background: var(--surface);
   --fc-classic-background-event: transparent;
@@ -21,10 +22,9 @@
 
 :is(.interview-calendar, .interview-legend) {
   .look-next {
-    --look-bg: var(--action);
-    --look-border: var(--action);
-    --look-text: var(--on-action);
-    --look-state: var(--hl-text);
+    --look-bg: var(--brand-subtle);
+    --look-border: var(--brand);
+    --look-state: var(--brand-text);
   }
   .look-today,
   .look-in_progress {
@@ -79,9 +79,6 @@
   border: 1px solid var(--look-border);
   color: var(--look-state);
 }
-.legend-swatch.look-next {
-  color: var(--on-action);
-}
 
 /* The hours stand on their lines, in the body face (AIV-P1-380, not the artboard's evidence face); no half-hour lines. */
 .interview-calendar .calendar-hour {
@@ -133,25 +130,25 @@
   border: 1px solid var(--look-border);
   color: var(--look-text, var(--text));
 }
-/* Selected: the artboard's highlighter ring, with an ink edge so it reads without colour. */
+/* Selected: a brand ring, with an ink edge so it reads without colour (the highlighter is for cited evidence). */
 .interview-calendar .calendar-entry.is-selected {
   border-color: var(--text);
   box-shadow:
     0 0 0 1px var(--surface),
-    0 0 0 4px var(--hl);
+    0 0 0 4px var(--brand-subtle);
 }
-/* The dark highlighter is close to the dark ground: a thin ink line holds the ring. */
+/* The dark brand-subtle is close to the dark ground: a thin ink line holds the ring. */
 [data-theme='dark'] .interview-calendar .calendar-entry.is-selected {
   box-shadow:
     0 0 0 1px var(--surface),
-    0 0 0 4px var(--hl),
+    0 0 0 4px var(--brand-subtle),
     0 0 0 5px var(--text);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .interview-calendar .calendar-entry.is-selected {
     box-shadow:
       0 0 0 1px var(--surface),
-      0 0 0 4px var(--hl),
+      0 0 0 4px var(--brand-subtle),
       0 0 0 5px var(--text);
   }
 }
@@ -193,7 +190,8 @@
   font-weight: 700;
 }
 .interview-calendar .look-next .calendar-state {
-  background: var(--hl);
+  background: var(--brand);
+  color: var(--on-action);
 }
 .interview-calendar .look-scorecard_due .calendar-state {
   background: var(--err-text);

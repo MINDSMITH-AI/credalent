@@ -1,6 +1,11 @@
 'use client';
-// AIV-P1-311: the Interviews page, from docs/01-design/artboards/InterviewsCal.dc.html (the owner's "6.1b Interviews,
-// calendar (redesign)"). Deviations, besides those at the top of SummaryCards, SelectedInterview and ToSchedule:
+// AIV-P1-514: the Interviews page, from docs/01-design/artboards/R-Interviews.dc.html (Credalent Blue), over AIV-P1-311's
+// calendar (InterviewsCal.dc.html). The calendar stays FullCalendar (AGENTS.md 4), drawn with the tokens as the Calendar
+// component spec says (docs/01-design/credalent-blue/components/Calendar): the next interview in brand, today on
+// brand-subtle, the now line in err-text. Day, Week and Month (and List) are the header's segments (ShowControl).
+// Deviations, besides those at the top of UpNext, SelectedInterview and ToSchedule:
+// - the artboard's static five-day strip (.cr-cal) is the interactive calendar: the spec keeps .cr-cal for emails;
+// - "Selected" stands beside the calendar above "Waiting on you": the spec opens a chosen interview in a side panel;
 // - no "Redesign: calendar" tag, and no "What changed" and "How this maps onto FullCalendar" panels (owner; notes);
 // - colours by state (owner, 7 Dec 2026): upcoming blue, today orange, scorecard due red, done green; each with its icon
 //   and word, and "New" on the one just booked;
@@ -22,7 +27,7 @@ import type { ScheduleView } from '../domain/schedule.ts';
 import { ArrowIcon, LOOK_ICONS } from './CalendarIcons.tsx';
 import { ListBody } from './InterviewsList.tsx';
 import { SelectedInterview } from './SelectedInterview.tsx';
-import { SummaryCards } from './SummaryCards.tsx';
+import { UpNext } from './UpNext.tsx';
 import { ToSchedule } from './ToSchedule.tsx';
 
 // The library is a chunk of its own: only this page loads it, and not for List.
@@ -75,7 +80,7 @@ export function CalendarSection({
             round: said.roundName ?? t('roundNumber', { n: said.round }),
           })}
       </output>
-      <SummaryCards
+      <UpNext
         view={{
           ...view,
           onGoTo: (entry) => {
@@ -83,8 +88,7 @@ export function CalendarSection({
             selected.current?.focus();
           },
         }}
-        waiting={schedule && waiting}
-        onWaiting={() => queue.current?.focus()}
+        canSchedule={schedule !== null}
       />
       <div className="@container">
         <div
@@ -153,13 +157,7 @@ export function CalendarSection({
               <SelectedInterview key={view.selected?.id} view={view} schedule={schedule} />
             </Card>
             {(schedule || view.untimed.length > 0) && (
-              <Card
-                as="section"
-                ref={queue}
-                tabIndex={-1}
-                aria-label={c('queue.title')}
-                contentClassName="flex flex-col gap-3.5"
-              >
+              <Card as="section" flush ref={queue} tabIndex={-1} aria-label={c('queue.title')} contentClassName="pb-2">
                 <ToSchedule view={view} schedule={schedule} />
               </Card>
             )}
@@ -197,14 +195,21 @@ function Toolbar({ view, heading }: { view: CalendarView; heading: RefObject<HTM
         <Title view={view} />
       </h2>
       <span className="text-meta text-text-2">{c('timeZone', { zone: zoneLabel(view.timeZone) })}</span>
-      <SegmentedControl
-        legend={c('showLabel')}
-        className="ms-auto [&>legend]:sr-only"
-        options={SHOWS.map((value) => ({ value, label: c(`shows.${value}`) }))}
-        value={show}
-        onValueChange={(value) => view.onShowChange(SHOWS.find((each) => each === value) ?? 'week')}
-      />
     </div>
+  );
+}
+
+/** Day, Week, Month and List: the page header's segments (R-Interviews.dc.html), which change the calendar's view. */
+export function ShowControl({ view }: { view: Pick<CalendarView, 'show' | 'onShowChange'> }) {
+  const c = useTranslations('interviews.calendar');
+  return (
+    <SegmentedControl
+      legend={c('showLabel')}
+      className="[&>legend]:sr-only"
+      options={SHOWS.map((value) => ({ value, label: c(`shows.${value}`) }))}
+      value={view.show}
+      onValueChange={(value) => view.onShowChange(SHOWS.find((each) => each === value) ?? 'week')}
+    />
   );
 }
 

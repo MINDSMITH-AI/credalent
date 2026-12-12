@@ -16,8 +16,10 @@ import {
 } from '@credalent/interviews';
 import {
   Accordion,
+  Agent,
   Button,
   Card,
+  Chip,
   EvidenceHighlight,
   Label,
   PageHeader,
@@ -35,6 +37,20 @@ import { FindingLines, LimitLine, Standing, type Finding } from '@/features/evid
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domain/scorecard.ts';
 
+// AIV-P1-514: R-Scorecard.dc.html (Credalent Blue): the head, the assistant strip, then two columns: the
+// competencies (each with "Claim to test" or "Unassessed", its questions, what to look for, the rating segments and the
+// note) and, beside them, "Score if you submit now" (ScoreEffect) over "Your recommendation" with "You record the
+// outcome. Submitting is logged." and "Submit scorecard". Deviations from R-Scorecard, besides those below:
+// - "Save draft" reads "Save and close": the draft already saves itself after each change, and the button closes;
+// - the rating's third segment reads "Clearly shown" and the note's label "What you saw or heard", not "Shown" and
+//   "Notes": the audit trail, the evidence profile and the assessment use those words for the same stored rating;
+// - the recommendations are the stored three, worded as a person's recommendation ("Recommend for the Round 2
+//   shortlist"), as radios, not the segments "Advance", "Hold", "Do not advance": nothing advances by itself
+//   (AGENTS.md 1.5), and the long words do not fit segments;
+// - the assistant strip names `get_interview_links` and suggests nothing: "Suggest a follow-up to her last answer"
+//   needs the call's transcript, which the assistant does not read; the drawer is the shell's "Ask Credalent";
+// - the rounds, the scale card, the meeting summary, the live task and the audit trail stay (earlier tickets below);
+// - a competency with stored evidence behind it shows its strength (Standing) where the artboard has no chip.
 // AIV-P2-004: the Interview artboard (docs/01-design/artboards/Interview.dc.html): breadcrumb, title, subtitle and "Save
 // and close"; the rounds; one card per competency to investigate with its evidence, questions, rating and note; and
 // "Your recommendation" with "Submit scorecard".
@@ -161,6 +177,13 @@ const svg = (path: ReactNode, strokeWidth = 2) => (
   </svg>
 );
 const tick = svg(<path d="m5 12.5 4.5 4.5L19 7.5" />, 2.6);
+const claimIcon = svg(
+  <>
+    <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
+    <path d="M12 7.5V12l2.5 2" />
+  </>,
+);
+const unassessedIcon = svg(<circle cx="12" cy="12" r="9" strokeDasharray="3 3" />);
 const linkIcon = svg(
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
 );
@@ -280,6 +303,7 @@ export function Scorecard({
         }
       />
       <div className="flex flex-col gap-6">
+        <Agent prompt={t('scorecard.agent')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
         {!view.canEdit && (
           <p className="text-body text-text">
             {t(view.submitted ? 'scorecard.submittedReadOnly' : 'scorecard.readOnly')}
@@ -299,8 +323,8 @@ export function Scorecard({
               : t(view.guide.status === 'no_gaps' ? 'scorecard.guide.noGaps' : 'scorecard.guide.failed')}
           </p>
         )}
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex min-w-0 flex-[8_1_600px] flex-col gap-6">
+        <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1.76fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-5">
             {/* The scale and the summary first; the recommendation and "Submit scorecard" after the competencies. */}
             <RatingScale />
             {children}
@@ -333,6 +357,9 @@ export function Scorecard({
                 </Accordion>
               </Card>
             )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            {effect}
             <Card>
               <section aria-labelledby="recommendation-title" className="flex flex-col gap-3">
                 <h2 id="recommendation-title" className="font-display text-section text-text">
@@ -350,6 +377,8 @@ export function Scorecard({
                 />
                 {view.canEdit && (
                   <>
+                    {/* A person records the outcome; submitting is audited and moves no stage (AGENTS.md 1.5). */}
+                    <p className="text-meta text-text-2">{t('scorecard.yourCall')}</p>
                     <div>
                       <Button
                         variant={quietSubmit || view.confirming ? 'secondary' : 'primary'}
@@ -433,9 +462,6 @@ export function Scorecard({
                 {view.submitted && !done && <div className="text-body">{ranking}</div>}
               </section>
             </Card>
-          </div>
-          <div className="flex min-w-0 flex-[4_1_320px] flex-col gap-6">
-            {effect}
             {audit}
           </div>
         </div>
@@ -581,10 +607,13 @@ export function Competency({
   competency,
   view,
   findings = new Map(),
+  withEvidence = true,
 }: {
   competency: ScorecardCompetency;
   view: Ready;
   findings?: ReadonlyMap<string, readonly Finding[]>;
+  /** The live page shows the evidence beside the question, as "Evidence so far" (AIV-P1-514). */
+  withEvidence?: boolean;
 }) {
   const t = useTranslations();
   const { competencyId: id, name, evidence } = competency;
@@ -603,36 +632,19 @@ export function Competency({
               {t('candidateProfile.weight', { weight: competency.weightPercent })}
             </span>
           </h2>
+          {/* What the round tests: a claim with nothing behind it, or a competency with no evidence at all. */}
+          {evidence?.claimOnly ? (
+            <Chip tone="warn" icon={claimIcon}>
+              {t('scorecard.claimToTest')}
+            </Chip>
+          ) : (
+            (!evidence || evidence.items.length === 0) && <Chip icon={unassessedIcon}>{t('scorecard.unassessed')}</Chip>
+          )}
           {evidence?.lead && <Standing {...evidence.lead} />}
         </div>
-        {found.length > 0 && (
-          <FindingLines findings={found} claims={evidence?.claims ?? false} upTo={view.assessed?.upperBound ?? null} />
+        {withEvidence && (
+          <CompetencyEvidence competency={competency} findings={found} upTo={view.assessed?.upperBound ?? null} />
         )}
-        {!evidence || evidence.items.length === 0 ? (
-          <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
-        ) : (
-          <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
-            {evidence.items.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {/* SAFETY: the highlighter marks only what the proven level rests on; a claim stays plain (AGENTS.md 1.6). */}
-                <span>
-                  {item.highlighted ? (
-                    <EvidenceHighlight
-                      text={item.excerpt}
-                      citations={[{ start: 0, end: item.excerpt.length, sourceId: item.id }]}
-                      markLabel={t('candidateProfile.markLabel')}
-                    />
-                  ) : (
-                    item.excerpt
-                  )}
-                </span>
-                {/* SAFETY: an item weaker than the row's lead says so itself; it never reads under the lead's tag. */}
-                {item.own && <Standing {...item.own} under={evidence.lead} />}
-              </li>
-            ))}
-          </ul>
-        )}
-        {evidence && <LimitLine card={evidence} />}
         {competency.description && (
           <p className="flex max-w-[72ch] flex-col gap-0.5 text-body text-text">
             <span className="text-meta font-semibold">{t('scorecard.guide.forCandidate')}</span>
@@ -658,7 +670,7 @@ export function Competency({
               return (
                 // The model may repeat a question, and questions are never reordered.
                 <li key={`${i}:${question.text}`} className="flex flex-col gap-1">
-                  {question.text && <span>{question.text}</span>}
+                  {question.text && <span className="text-card">{question.text}</span>}
                   {suggested && (
                     <>
                       <span className="text-meta text-text-2">
@@ -717,36 +729,6 @@ export function Competency({
           ) : (
             <p className="text-meta text-text-2">{t('scorecard.guide.noLiveTask')}</p>
           ))}
-        {evidence && evidence.sources.length > 0 && (
-          <ul
-            aria-label={t('candidateProfile.sources')}
-            className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2"
-          >
-            {evidence.sources.map((chip) => (
-              <li key={chip.key} className="inline-flex items-center gap-1.5">
-                {linkIcon}
-                <span>
-                  {chip.kind === 'check' ? (
-                    t('candidateProfile.checked', { method: chip.method, at: chip.at })
-                  ) : chip.kind === 'text' ? (
-                    chip.text
-                  ) : (
-                    <a
-                      // A file opens through the route that issues its 5-minute link and audits the access; the id is opaque.
-                      href={chip.kind === 'link' ? chip.url : `/api/files/${chip.fileId}/link`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-2 hover:text-text"
-                    >
-                      {chip.text}
-                      <span className="sr-only"> {t('candidateProfile.newTab')}</span>
-                    </a>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
         <div className="-mx-4 flex flex-col gap-2 border-t border-border px-4 pt-3.5">
           <SegmentedControl
             legend={
@@ -796,5 +778,82 @@ export function Competency({
         </div>
       </section>
     </Card>
+  );
+}
+
+/**
+ * What the latest assessment cites for a competency: its interview findings, each cited item's own words (only what the
+ * proven level rests on highlighted), the limit and the sources. On the scorecard's card, and the live page's "Evidence
+ * so far" (AIV-P1-514).
+ */
+export function CompetencyEvidence({
+  competency: { evidence },
+  findings: found = [],
+  upTo = null,
+}: {
+  competency: ScorecardCompetency;
+  findings?: readonly Finding[];
+  upTo?: number | null;
+}) {
+  const t = useTranslations();
+  return (
+    <>
+      {found.length > 0 && <FindingLines findings={found} claims={evidence?.claims ?? false} upTo={upTo} />}
+      {!evidence || evidence.items.length === 0 ? (
+        <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
+      ) : (
+        <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
+          {evidence.items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {/* SAFETY: the highlighter marks only what the proven level rests on; a claim stays plain (AGENTS.md 1.6). */}
+              <span>
+                {item.highlighted ? (
+                  <EvidenceHighlight
+                    text={item.excerpt}
+                    citations={[{ start: 0, end: item.excerpt.length, sourceId: item.id }]}
+                    markLabel={t('candidateProfile.markLabel')}
+                  />
+                ) : (
+                  item.excerpt
+                )}
+              </span>
+              {/* SAFETY: an item weaker than the row's lead says so itself; it never reads under the lead's tag. */}
+              {item.own && <Standing {...item.own} under={evidence.lead} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {evidence && <LimitLine card={evidence} />}
+      {evidence && evidence.sources.length > 0 && (
+        <ul
+          aria-label={t('candidateProfile.sources')}
+          className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2"
+        >
+          {evidence.sources.map((chip) => (
+            <li key={chip.key} className="inline-flex items-center gap-1.5">
+              {linkIcon}
+              <span>
+                {chip.kind === 'check' ? (
+                  t('candidateProfile.checked', { method: chip.method, at: chip.at })
+                ) : chip.kind === 'text' ? (
+                  chip.text
+                ) : (
+                  <a
+                    // A file opens through the route that issues its 5-minute link and audits the access; the id is opaque.
+                    href={chip.kind === 'link' ? chip.url : `/api/files/${chip.fileId}/link`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-text"
+                  >
+                    {chip.text}
+                    <span className="sr-only"> {t('candidateProfile.newTab')}</span>
+                  </a>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

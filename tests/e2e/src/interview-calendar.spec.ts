@@ -39,7 +39,8 @@ const entry = (page: Page, candidate: string) =>
   grid(page).locator('[role="button"], button').filter({ hasText: candidate });
 const column = (page: Page, days: number) => grid(page).locator(`[role="cell"][data-date="${day(days)}"]`);
 const selected = (page: Page) => page.getByRole('region', { name: 'Selected', exact: true });
-const queue = (page: Page) => page.getByRole('region', { name: 'To schedule', exact: true });
+const queue = (page: Page) => page.getByRole('region', { name: 'Waiting on you', exact: true });
+const upNext = (page: Page) => page.getByRole('region', { name: 'Up next', exact: true });
 const state = (page: Page, candidate: string) => entry(page, candidate).locator('[data-status]');
 const background = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
 /** A token's colour as the page computes it. */
@@ -261,12 +262,21 @@ test('Scenario: The page answers the first questions', async ({ page }) => {
   ).toBeVisible();
   const next = page.getByRole('button', { name: /^Up next · 10:00/ });
   await expect(next).toContainText('Priya Nair, Round 1');
-  await expect(next.locator('..')).toContainText('20min');
+  await expect(upNext(page)).toContainText('20min');
+  await expect(upNext(page).getByRole('link', { name: 'Open scorecard' })).toBeVisible();
   const join = page.getByRole('link', { name: 'Join the call with Priya Nair in Teams' });
   await expect(join).toHaveAttribute('href', MEETING);
   await expect(join).toHaveAttribute('rel', 'noopener noreferrer');
-  await expect(page.getByRole('button', { name: /^1 ?scorecard due/ })).toContainText('Daniel Novak, today, 08:30');
-  await expect(page.getByRole('button', { name: /^2 ?to schedule/ })).toBeVisible();
+  // "Waiting on you": the scorecard due, then the people to schedule (R-Interviews.dc.html).
+  const due = queue(page).getByRole('region', { name: 'Scorecards due' });
+  await expect(due).toContainText('Daniel Novak');
+  await expect(due).toContainText('Scorecard due');
+  await expect(due.getByRole('link', { name: 'Open the scorecard for Daniel Novak' })).toBeVisible();
+  await expect(queue(page).getByRole('button', { name: /^Find a time for / })).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: 'Day' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Month' })).toBeVisible();
+  await expect(page.getByText('Ask Credalent, or let your agent do it')).toBeVisible();
+  await expect(page.getByText('list_interviews_to_schedule', { exact: true })).toBeVisible();
   await expect(grid(page).getByRole('columnheader')).toHaveCount(5);
   await expect(page.getByRole('heading', { name: new RegExp(`^${Number(day(0).slice(8))}.* to `) })).toBeVisible();
   await expect(grid(page).getByRole('columnheader').last()).toContainText('Free day');
@@ -283,18 +293,17 @@ test('Scenario: The page answers the first questions', async ({ page }) => {
     await grid(page).evaluate((el) => el.getBoundingClientRect().right),
   );
   // One primary button per view (DESIGN.md).
-  await expect(primaryButtons(page)).toHaveText(['Schedule interview']);
-  // Choosing a card goes to what it names.
-  await page.getByRole('button', { name: /^1 ?scorecard due/ }).click();
-  await expect(selected(page)).toContainText('Daniel Novak');
-  await expect(selected(page).getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
+  await expect(primaryButtons(page)).toHaveText(['Schedule']);
+  // Up next goes to what it names.
+  await next.click();
+  await expect(selected(page)).toContainText('Priya Nair');
 });
 
 test('Scenario: Colours with words', async ({ page }) => {
   await signIn(page, { email: ayesha });
   await open(page);
   for (const [name, word, colour] of [
-    ['Priya Nair', 'In 20 min', '--action'],
+    ['Priya Nair', 'In 20 min', '--brand-subtle'],
     ['Daniel Novak', 'Scorecard due', '--err-bg'],
     ['Arjun Menon', 'Upcoming', '--info-bg'],
   ] as const) {
@@ -386,7 +395,7 @@ test('Scenario: Schedule from anywhere: the header, an empty time, and dragging'
   await open(page);
   const dialog = page.getByRole('dialog');
   // The header: nobody is known yet.
-  await page.getByRole('button', { name: 'Schedule interview' }).click();
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'Schedule an interview' })).toBeVisible();
   await expect(dialog.getByLabel('Candidate').getByRole('option')).toHaveCount(3);
   await page.keyboard.press('Escape');
@@ -453,7 +462,7 @@ test('Scenario: Records are never removed', async ({ page }) => {
   const done = queue(page).getByRole('region', { name: 'Done without a booked time' });
   await expect(done).toContainText('Omar Al Suwaidi');
   await expect(done.getByRole('button', { name: 'Plan Round 2 for Omar Al Suwaidi' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^1 ?to schedule/ })).toBeVisible();
+  await expect(queue(page).getByRole('button', { name: /^Find a time for / })).toHaveCount(1);
   // A Saturday at 19:00 brings its day and its hour; Sunday stays out.
   await open(page, `?show=week&date=${day(14)}`);
   await expect(grid(page).getByRole('columnheader')).toHaveCount(6);
@@ -879,7 +888,7 @@ test('"Nothing booked ahead" points to To schedule only for someone who can sche
   await signIn(page, { email: rami });
   await open(page, '', gulf(40, '09:40'));
   await expect(page.getByText('Nothing booked ahead')).toBeVisible();
-  await expect(page.getByText('Find a time for someone under To schedule.')).toHaveCount(0);
+  await expect(page.getByText('Find a time for someone under Waiting on you.')).toHaveCount(0);
 });
 
 test('"Plan Round 2" says what it did beside the record, and the round waits under To schedule', async ({ page }) => {
