@@ -298,7 +298,8 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
             />
             {view.ticked.has(r.candidateId) && (
               <Checkbox
-                className="ms-8 pb-2"
+                // Indented under the person's tick from `sm` up; flush on a phone, so 200% zoom never scrolls sideways.
+                className="pb-2 sm:ms-8"
                 checked={view.recommended.has(r.candidateId)}
                 onChange={(event) => view.onRecommend(r.candidateId, event.target.checked)}
                 label={t('decisionPack.send.recommend', { name: r.name ?? t('ranking.unnamed') })}
