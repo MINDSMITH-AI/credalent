@@ -1,0 +1,50 @@
+<!-- @dsCard group="Forms" height=296 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Field</title>
+
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        padding: 16px;
+        background: var(--surface);
+      }
+    </style>
+  </head>
+  <body class="cr">
+    <div class="cr-col" style="max-width: 380px; gap: 16px">
+      <div class="cr-field">
+        <label for="i">Invoice</label
+        ><select id="i" class="cr-input">
+          <option>CR-INV-2026-0142 · Gulf Talent Partners</option>
+        </select>
+      </div>
+      <div class="cr-field">
+        <label for="e">Billing email</label
+        ><input id="e" class="cr-input" aria-invalid="true" value="billing@example" /><span class="cr-error"
+          ><svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" /></svg
+          >Enter a full email address.</span
+        >
+      </div>
+      <label class="cr-check"><input type="checkbox" checked />Send a copy to the billing contact</label>
+    </div>
+  </body>
+</html>

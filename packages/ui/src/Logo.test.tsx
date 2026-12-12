@@ -5,11 +5,15 @@ import { PublicFooter } from './PublicFooter.tsx';
 import { PublicHeader } from './PublicHeader.tsx';
 
 describe('Logo (AIV-P1-334)', () => {
-  it('is the tile and the wordmark, and the tick is the only highlighter', () => {
+  it('is the cobalt tile, white C and mint tick (fixed brand tokens), then the wordmark', () => {
     const { container } = render(<Logo wordmark="Credalent" />);
     expect(screen.getByText('Credalent')).toBeTruthy();
     expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
-    expect(container.innerHTML.match(/(?:stroke|fill|bg|text)-hl/g)).toEqual(['stroke-hl']);
+    expect(container.innerHTML.match(/(?:stroke|fill)-(?:brand-mint|on-brand|brand|hl)\b/g)).toEqual([
+      'fill-brand',
+      'stroke-on-brand',
+      'stroke-brand-mint',
+    ]);
   });
 
   it('adds a suffix lockup only when asked', () => {

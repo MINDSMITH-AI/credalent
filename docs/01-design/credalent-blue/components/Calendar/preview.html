@@ -1,0 +1,118 @@
+<!-- @dsCard group="Data" height=680 -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Calendar</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&display=swap" />
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        padding: 16px;
+        background: var(--bg);
+      }
+    </style>
+  </head>
+  <body class="cr">
+    <div class="cr-card cr-card__pad">
+      <div class="cr-f cr-f--wrap" style="justify-content: space-between; margin-bottom: 16px">
+        <h2>14 to 18 December</h2>
+        <span class="cr-seg" role="group" aria-label="View"
+          ><button type="button" data-view="timeGridDay">Day</button
+          ><button type="button" data-view="timeGridWeek" class="is-on">Week</button
+          ><button type="button" data-view="dayGridMonth">Month</button></span
+        >
+      </div>
+      <div id="cal" class="cr-fc"></div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <script>
+      (function () {
+        var el = document.getElementById('cal');
+        if (!window.FullCalendar) {
+          el.textContent = 'FullCalendar did not load.';
+          return;
+        }
+        var cal = new FullCalendar.Calendar(el, {
+          initialView: 'timeGridWeek',
+          initialDate: '2026-12-15',
+          now: '2026-12-15T09:40:00',
+          headerToolbar: false,
+          hiddenDays: [0, 6],
+          firstDay: 1,
+          allDaySlot: false,
+          expandRows: true,
+          height: 560,
+          slotMinTime: '08:00:00',
+          slotMaxTime: '18:00:00',
+          slotDuration: '01:00:00',
+          nowIndicator: true,
+          businessHours: [
+            { daysOfWeek: [1, 2, 3, 4, 5], startTime: '08:00', endTime: '13:00' },
+            { daysOfWeek: [1, 2, 3, 4, 5], startTime: '14:00', endTime: '18:00' },
+          ],
+          dayHeaderFormat: { weekday: 'short', day: 'numeric' },
+          slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+          eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+          eventClassNames: function (a) {
+            var s = a.event.extendedProps.status;
+            return s ? [s] : [];
+          },
+          eventContent: function (a) {
+            var b = document.createElement('b');
+            b.textContent = a.event.title;
+            var m = document.createElement('span');
+            m.textContent = a.timeText + ' · ' + a.event.extendedProps.meta;
+            return { domNodes: [b, m] };
+          },
+          events: [
+            {
+              title: 'Hessa Al Mazrouei',
+              start: '2026-12-15T10:00',
+              end: '2026-12-15T11:00',
+              extendedProps: { meta: 'Round 2 · in 20 min', status: 'is-next' },
+            },
+            {
+              title: 'Omar Haddad',
+              start: '2026-12-16T14:00',
+              end: '2026-12-16T15:00',
+              extendedProps: { meta: 'Round 1' },
+            },
+            {
+              title: 'Suggested slot',
+              start: '2026-12-16T16:00',
+              end: '2026-12-16T17:00',
+              extendedProps: { meta: 'Sara Al Qahtani', status: 'fc-suggest' },
+            },
+            {
+              title: 'Scorecard due',
+              start: '2026-12-17T11:00',
+              end: '2026-12-17T12:00',
+              extendedProps: { meta: 'Karim Nasser', status: 'is-due' },
+            },
+            {
+              title: 'Layla Farouk',
+              start: '2026-12-18T09:30',
+              end: '2026-12-18T10:30',
+              extendedProps: { meta: 'Round 1' },
+            },
+          ],
+        });
+        cal.render();
+        var seg = document.querySelectorAll('.cr-seg button');
+        seg.forEach(function (b) {
+          b.addEventListener('click', function () {
+            seg.forEach(function (x) {
+              x.classList.remove('is-on');
+            });
+            b.classList.add('is-on');
+            cal.changeView(b.getAttribute('data-view'));
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>
