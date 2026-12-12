@@ -16,13 +16,13 @@ async function openRubric(page: Page) {
   return page.url();
 }
 
-// "What the job needs" (R-Rubric artboard, AIV-P1-508): one row per competency, each with a "Show details for …" toggle.
-const needs = (page: Page) =>
-  page.locator('section').filter({ has: page.getByRole('heading', { name: 'What the job needs', level: 2 }) });
+// "What the job needs" (R-Rubric artboard, AIV-P1-508): a list, one item per competency, each with its "Show details
+// for …" toggle; a row is the list item that holds that toggle.
+const needs = (page: Page) => page.getByRole('list', { name: 'What the job needs' });
 const row = (page: Page, name: string) =>
   needs(page)
-    .getByRole('button', { name: `Show details for ${name}`, exact: true })
-    .locator('xpath=ancestor::div[contains(@class, "border-t")][1]');
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: `Show details for ${name}`, exact: true }) });
 const toggles = (page: Page) => needs(page).getByRole('button', { name: /^Show details for / });
 
 test('Scenario: Approved rubric version 2', async ({ page }) => {
@@ -54,7 +54,13 @@ test('Scenario: The rubric page draws the artboard', async ({ page }) => {
   await expect(page.getByText('Editing a weight creates version 3')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Hiring owner: Head of Engineering', level: 3 })).toBeVisible();
   await expect(page.getByText('Optional review before you approve')).toBeVisible();
-  await expect(needs(page).getByText('Approved', { exact: true })).toBeVisible();
+  // The list's state chip beside its heading (the job header carries its own badge).
+  await expect(
+    page
+      .getByRole('heading', { name: 'What the job needs', level: 2 })
+      .locator('..')
+      .getByText('Approved', { exact: true }),
+  ).toBeVisible();
   const llm = row(page, 'LLM systems in production');
   await expect(llm.getByText('Mandatory', { exact: true })).toBeVisible();
   await llm.getByRole('button', { name: /^Show details/ }).press('Enter');

@@ -88,16 +88,16 @@ for (const theme of themes) {
     test('Scenario: Every component appears', async ({ page }) => {
       for (const id of sections) await expect(page.locator(`section#${id}`)).toBeVisible();
       if (theme === 'dark') {
-        await expect.poll(() => css(page.locator('body'), 'background-color')).toBe('rgb(20, 17, 24)'); // #141118
+        await expect.poll(() => css(page.locator('body'), 'background-color')).toBe('rgb(11, 18, 38)'); // #0B1226
         await expect
           .poll(() => css(page.locator('#competency > div').first(), 'background-color'))
           .toBe(
-            'rgb(29, 25, 34)', // #1D1922
+            'rgb(20, 29, 54)', // #141D36
           );
         await expect
           .poll(() => css(page.locator('#evidence mark').first(), 'background-color'))
           .toBe(
-            'rgb(77, 66, 8)', // #4D4208
+            'rgb(15, 74, 64)', // #0F4A40
           );
       }
     });

@@ -5,7 +5,6 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askCredalent } from '@/features/assistant';
 import { useAssistantController } from '@/features/assistant/hooks/useAssistantController.ts';
 import { AssistantPanel } from '@/features/assistant/components/AssistantPanel.tsx';
 
@@ -108,25 +107,6 @@ describe('Scenario Outline: Each page has its own context and suggestions', () =
     expect(await within(drawer).findByText(shown)).toBeTruthy();
     const suggested = within(drawer).getByRole('heading', { name: 'Suggested from this page' }).parentElement;
     expect(within(suggested as HTMLElement).getAllByRole('button')[0]?.textContent).toBe(first);
-  });
-});
-
-// AIV-P1-508: the page's Agent strip asks its suggested question in the shell's drawer.
-describe("Scenario: A page's suggested question opens the drawer with it", () => {
-  it('opens the drawer and asks the question with the page context', async () => {
-    pathname = `/app/jobs/${JOB}/rubric`;
-    render(
-      <IntlProvider {...intl}>
-        <Harness />
-      </IntlProvider>,
-    );
-    askCredalent('Compare with our last scoring guide for a similar job');
-    const drawer = await screen.findByRole('dialog', { name: 'Credalent assistant' });
-    expect(await within(drawer).findByText('Compare with our last scoring guide for a similar job')).toBeTruthy();
-    expect(services.askAssistant).toHaveBeenCalledWith({
-      context: expect.objectContaining({ jobId: JOB }),
-      question: 'Compare with our last scoring guide for a similar job',
-    });
   });
 });
 

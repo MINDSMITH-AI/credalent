@@ -3,7 +3,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { afterConfirm, pageContextOf, type AssistantView, type Turn } from '../domain/assistant.ts';
 import * as actions from '../services/assistant.ts';
-import { jobParam, onAskCredalent } from '../services/location.ts';
+import { jobParam } from '../services/location.ts';
 
 type Services = Pick<typeof actions, 'askAssistant' | 'confirmAssistantAction' | 'describeAssistantContext'>;
 
@@ -39,40 +39,33 @@ export function useAssistantController(services: Services = actions): AssistantV
     };
   }, [open, pathname, loaded, services]);
 
-  function ask(question: string) {
-    const id = ++next.current;
-    const tooLong = question.length > QUESTION_MAX;
-    setTurns((all) => [...all, { id, question, answer: tooLong ? 'too_long' : 'thinking', previews: [], skipped: [] }]);
-    if (tooLong) return;
-    services
-      .askAssistant({ context: current(), question })
-      .catch(() => ({ status: 'unavailable' }) as const)
-      .then((answer) =>
-        update(id, (t) => ({
-          ...t,
-          answer,
-          previews: answer.status === 'answered' ? answer.previews.map((preview) => ({ preview, outcome: null })) : [],
-          skipped: answer.status === 'answered' ? answer.skipped : [],
-        })),
-      );
-  }
-
-  // A page's suggested question (Agent strip) opens the drawer and asks it (AIV-P1-508).
-  // No dependency list: it re-subscribes each render, so it always asks with this render's page.
-  useEffect(() =>
-    onAskCredalent((question) => {
-      setOpen(true);
-      ask(question);
-    }),
-  );
-
   return {
     open,
     onOpenChange: setOpen,
     page: pageContextOf(pathname, null).page,
     context: context?.path === pathname ? context.line : null,
     turns,
-    onAsk: ask,
+    onAsk(question) {
+      const id = ++next.current;
+      const tooLong = question.length > QUESTION_MAX;
+      setTurns((all) => [
+        ...all,
+        { id, question, answer: tooLong ? 'too_long' : 'thinking', previews: [], skipped: [] },
+      ]);
+      if (tooLong) return;
+      services
+        .askAssistant({ context: current(), question })
+        .catch(() => ({ status: 'unavailable' }) as const)
+        .then((answer) =>
+          update(id, (t) => ({
+            ...t,
+            answer,
+            previews:
+              answer.status === 'answered' ? answer.previews.map((preview) => ({ preview, outcome: null })) : [],
+            skipped: answer.status === 'answered' ? answer.skipped : [],
+          })),
+        );
+    },
     async onConfirm(turnId, proposalId) {
       const outcome = await services.confirmAssistantAction(proposalId);
       update(turnId, (t) => afterConfirm(t, proposalId, outcome));

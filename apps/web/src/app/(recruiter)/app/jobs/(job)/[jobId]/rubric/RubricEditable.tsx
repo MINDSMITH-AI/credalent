@@ -3,7 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import type { approvesAs } from '@credalent/jobs';
 import { Agent } from '@credalent/ui';
-import { askCredalent } from '@/features/assistant';
+import { useAskAssistant } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
 import { RubricPublish } from '@/features/rubric/components/RubricPublish.tsx';
@@ -49,6 +49,8 @@ export function RubricEditable({
   const canSend = panel.canSend && outbound;
   const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
+  // Null for members who may not ask: then no assistant strip is drawn.
+  const ask = useAskAssistant();
   const decision = useRubricDecisionController(
     jobId,
     review,
@@ -71,13 +73,13 @@ export function RubricEditable({
           <RubricDecisionActions review={review} decision={decision} canReturn={canReturn} canSend={canSend} />
         ) : undefined
       }
-      // The assistant strip: editors are admins and recruiters, the members the assistant answers (assistant.ask).
+      // The assistant strip: its suggested question opens Ask Credalent with it (AIV-P1-508).
       agent={
-        canEdit && !editor.editing ? (
+        ask && !editor.editing ? (
           <Agent
             prompt={tr('agent.prompt')}
             suggestions={[{ id: 'compare', label: tr('agent.compare') }]}
-            onSelect={() => askCredalent(tr('agent.compare'))}
+            onSelect={() => ask(tr('agent.compare'))}
             tool="get_job"
           />
         ) : undefined

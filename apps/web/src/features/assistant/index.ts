@@ -1,3 +1,2 @@
-// The assistant feature's API for other features (ADR-003): a page's Agent strip asks its suggested question in the
-// drawer (AIV-P1-508).
-export { askCredalent } from './services/location.ts';
+// The assistant's public API (ADR-003): other features ask the drawer a question only through here.
+export { AskAssistantProvider, useAskAssistant } from './hooks/useAskAssistant.tsx';

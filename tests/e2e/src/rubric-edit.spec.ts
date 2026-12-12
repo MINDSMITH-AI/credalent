@@ -54,7 +54,10 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
   ]);
   // The list shows the version in force, still 15% for Cost and reliability, and says edits go into version 3.
   await expect(
-    page.getByRole('button', { name: 'Show details for Cost and reliability', exact: true }).locator('xpath=..'),
+    page
+      .getByRole('list', { name: 'What the job needs' })
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: 'Show details for Cost and reliability', exact: true }) }),
   ).toContainText('15%');
   await expect(page.getByText('Edits go into version 3, not yet approved')).toBeVisible();
   await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');

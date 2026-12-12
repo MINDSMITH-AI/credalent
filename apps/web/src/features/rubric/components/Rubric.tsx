@@ -158,11 +158,13 @@ export function Rubric({ state, editor, hiringOwner = null, actions, agent, asid
           ) : shown.length === 0 ? (
             <Empty title={t('noRubric')}>{t('noRubricBody')}</Empty>
           ) : (
-            <div>
+            <ul aria-label={t('needs')}>
               {shown.map((c) => (
-                <CompetencyNeed key={c.name} competency={c} anchors={anchors[c.name] ?? null} />
+                <li key={c.name}>
+                  <CompetencyNeed competency={c} anchors={anchors[c.name] ?? null} />
+                </li>
               ))}
-            </div>
+            </ul>
           )}
           {(shown.length > 0 || editing) && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">

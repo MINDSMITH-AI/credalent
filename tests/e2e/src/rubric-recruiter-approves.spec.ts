@@ -63,13 +63,12 @@ for (const theme of themes) {
     // AIV-P1-165 "Levels and Mandatory are explained where they appear".
     // AIV-P1-289: the four drafted competencies; the two suggestions were left unticked. Each level is in the
     // competency's details, with its one-line meaning (AIV-P1-508).
-    const toggles = page.getByRole('button', { name: /^Show details for / });
-    await expect(toggles).toHaveCount(4);
-    for (const toggle of await toggles.all()) await toggle.click();
-    const levels = page.getByText(/^Level \d of 5$/);
-    await expect(levels).toHaveCount(4);
-    for (const level of await levels.all())
-      await expect(level.locator('xpath=../..')).toHaveText(/Level \d of 5\S.+\.$/);
+    const rows = page.getByRole('list', { name: 'What the job needs' }).getByRole('listitem');
+    await expect(rows).toHaveCount(4);
+    for (const row of await rows.all()) {
+      await row.getByRole('button', { name: /^Show details for / }).click();
+      await expect(row).toContainText(/Level \d of 5\S.+\./);
+    }
     // AIV-P1-165 "Scoring definitions are behind a toggle": collapsed, and Enter on the toggle expands them.
     const claim = page.getByText('Stated, with nothing to inspect. Counts as zero.');
     await expect(claim).toBeHidden();
