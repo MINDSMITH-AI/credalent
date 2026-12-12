@@ -290,6 +290,9 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
+    // Her CV was added to this job alone: the Add CVs summary counts her once, to check.
+    await page.goto(`/app/jobs/${poId}/import`);
+    await expect(page.getByText('1 person · 1 possible duplicate to check')).toBeVisible();
     await page.goto(`/app/jobs/${poId}/candidates`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const rana = row(page.getByRole('table', { name: 'Ranked candidates' }), 'Rana Khoury');
