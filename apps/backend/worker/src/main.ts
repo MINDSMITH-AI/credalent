@@ -342,6 +342,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         stage: async (tx, workspaceId, personId, jobId) =>
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
         person: contactableAsSystem,
+        jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
       },
       acs: {
         endpoint: env.ACS_ENDPOINT,

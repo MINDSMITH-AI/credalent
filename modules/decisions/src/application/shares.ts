@@ -53,6 +53,8 @@ export type SharePorts = Pick<PackPorts, 'storeFor' | 'authorize' | 'job' | 'new
   newToken(): { token: string; hash: string };
   /** `pack.shared` (the pack; the client's name as the note), last. */
   auditShared(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare): Promise<void>;
+  /** The jobs contract's `holdOpen`: holds the job's row against a close and refuses a closed job (AIV-P1-517). */
+  holdOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /** `pack.link_reissued` (the pack, with the share), last (AIV-P1-477). */
   auditReissued(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare): Promise<void>;
   /** `pack.share_revoked` (the pack), last. */
@@ -159,8 +161,12 @@ export function shareUseCases(ports: SharePorts) {
     const job = pack && (await ports.job(ctx, pack.jobId));
     if (!pack || !job) throw new PackError('pack_not_found');
     await authorize(ctx, 'pack.prepare', job);
-    // A closed job sends nothing new (AIV-P1-478); revoking or undoing a link still works.
-    if (sending) assertJobOpen(job);
+    // A closed job sends nothing new (AIV-P1-478), and a close cannot slip in before this commits (AIV-P1-517);
+    // revoking or undoing a link still works.
+    if (sending) {
+      assertJobOpen(job);
+      await ports.holdOpen(ctx, job.jobId);
+    }
     return pack;
   }
 

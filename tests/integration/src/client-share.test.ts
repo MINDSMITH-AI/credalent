@@ -125,7 +125,7 @@ beforeAll(async () => {
   execFileSync(process.execPath, [dbCli, 'migrate'], {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
-  app = createDb(urlFor('aivera_app'), { max: 2 });
+  app = createDb(urlFor('aivera_app'), { max: 3 });
   audit = createAudit(app, now);
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, now);
@@ -860,5 +860,36 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
     await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
     expect(await shares.openShare(token)).toEqual({ status: 'revoked' });
     expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('closed');
+  });
+
+  // AIV-P1-517: one lock order. The close locks the job's row first; a share holds it FOR SHARE, so the close waits for
+  // the share to commit and then revokes its link.
+  // SAFETY: mutation check: dropped `holdOpen` from sharePack -> this test failed (the link committed after the close stayed live)
+  it('a share committing while the job closes leaves no live link', async () => {
+    let entered!: () => void;
+    let release!: () => void;
+    const inside = new Promise<void>((resolve) => (entered = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const sending = as(ZAID, w1, (ctx) =>
+      decisions.sharePack(ctx, { packId, recipients: [{ ...CPO, view: view() }] }, async () => {
+        entered();
+        await gate;
+      }),
+    );
+    await inside;
+    const closing = as(ZAID, w1, (ctx) =>
+      jobs.closeJob(ctx, jobId, 'Synthetic: closed during a send.', async () => {
+        for (const pack of await decisions.listPacks(ctx, jobId))
+          for (const s of await decisions.listShares(ctx, pack.id))
+            if (s.state === 'active') await decisions.revokeShare(ctx, s.id);
+      }),
+    );
+    // The close is waiting on the share's hold; let the share commit.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    const [{ links }] = await Promise.all([sending, closing]);
+    const [link] = links;
+    expect(await shares.openShare(link?.token ?? '')).toEqual({ status: 'revoked' });
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
   });
 });

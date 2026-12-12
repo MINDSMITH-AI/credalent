@@ -37,6 +37,7 @@ describe('sharePack: one link per recipient, audits last (AIV-P1-218)', () => {
   const ports = {
     storeFor: () => ({ findPack: async () => pack }),
     job: async () => ({ jobId: 'job-1' }),
+    holdOpen: async () => undefined,
     authorize: async () => undefined,
     newId: () => `share-${++n}`,
     now: () => new Date('2026-12-04T08:00:00.000Z'),
@@ -81,6 +82,7 @@ describe('reissueShareLink', () => {
     const ports = {
       storeFor: () => ({ findPack: async () => ({ id: PACK, workspaceId: 'w1', jobId: 'job-1' }) }),
       job: async () => ({ jobId: 'job-1', stage }),
+      holdOpen: async () => void log.push('hold job'),
       authorize: async () => undefined,
       now: () => new Date('2026-12-04T08:00:00.000Z'),
       newToken: () => ({ token: 't-new', hash: 'h-new' }),
@@ -100,14 +102,14 @@ describe('reissueShareLink', () => {
   it('replaces the stored hash it read, audits it last, and returns the new token once', async () => {
     const { run, log } = setup(true);
     expect(await run()).toEqual({ token: 't-new', expiresAt: share.expiresAt });
-    expect(log).toEqual(['replace h-old -> h-new', 'audit']);
+    expect(log).toEqual(['hold job', 'replace h-old -> h-new', 'audit']);
   });
 
   // SAFETY: mutation check: ignored replaceToken's false -> this test failed (a stale reissue was audited)
   it('a reissue that lost the race changes and audits nothing', async () => {
     const { run, log } = setup(false);
     await expect(run()).rejects.toMatchObject({ code: 'share_ended' });
-    expect(log).toEqual(['replace h-old -> h-new']);
+    expect(log).toEqual(['hold job', 'replace h-old -> h-new']);
   });
 
   it('a closed job issues no new link (AIV-P1-478)', async () => {

@@ -47,7 +47,7 @@ export const PACK_SUMMARY_QUEUE = 'assessment';
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createDecisions(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'getSettings'>,
-  jobs: Pick<JobsContract, 'getJob'>,
+  jobs: Pick<JobsContract, 'getJob' | 'holdOpen'>,
   assessment: Pick<AssessmentContract, 'listRanking' | 'getLatestAssessment'>,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
@@ -164,6 +164,7 @@ export function createDecisions(
       shareStoreFor: shareStore,
       shareDays: async (ctx) => (await workspaces.getSettings(ctx)).clientShareLinkDays,
       newToken,
+      holdOpen: (ctx, jobId) => jobs.holdOpen(ctx, jobId),
       auditShared: (ctx, pack, share) =>
         audit.record(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },

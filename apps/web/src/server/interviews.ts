@@ -3,6 +3,7 @@ import type { InterviewJoin, InterviewsContract, TaskLinks, TimePicks } from '@c
 import {
   createInterviewJoin,
   createInterviews,
+  interviewAuditPorts,
   createTaskLinks,
   createTimePicks,
 } from '@credalent/interviews/composition';
@@ -50,63 +51,8 @@ export const getInterviews = (): InterviewsContract =>
       recordSummaryEvidence: (ctx, input) => getEvidence().recordInterviewSummary(ctx, input),
       // A round whose plan names no competencies tests the candidate's evidence gaps (AIV-P2-095).
       interviewGaps: (ctx, candidateId, jobId) => getAssessment().interviewGaps(ctx, candidateId, jobId),
-      // A meeting link's set or removal (AIV-P1-197): the tool's name only, never the link (AGENTS.md 1.2).
-      auditMeetingLink: (ctx, { interviewId, set, tool }) =>
-        getAudit().record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          {
-            action: set ? 'interview.meeting_link_set' : 'interview.meeting_link_removed',
-            subject: { type: 'interview', id: interviewId },
-            ...(tool && { after: { tool } }),
-          },
-        ),
-      // A panel change (AIV-P1-281): the interviewer's user id (opaque) and the reason, never a name.
-      auditPanel: (ctx, { interviewId, jobId, candidateId, interviewerUserId, added, note }) =>
-        getAudit().record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          {
-            action: added ? 'interview.interviewer_added' : 'interview.interviewer_withdrawn',
-            subject: { type: 'interview', id: interviewId },
-            ...(note && { note }),
-            after: { interviewerUserId, jobId, candidateId },
-          },
-        ),
-      // A booked interview's new time (AIV-P1-310): both times in UTC, so the old one is never lost.
-      auditRescheduled: (ctx, { interviewId, jobId, candidateId, from, to }) =>
-        getAudit().record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          {
-            action: 'interview.rescheduled',
-            subject: { type: 'interview', id: interviewId },
-            before: { scheduledAt: from.toISOString() },
-            after: { scheduledAt: to.toISOString(), jobId, candidateId },
-          },
-        ),
-      // A booked interview (AIV-P1-476): its time in UTC and the interviewer's user id; the round's name is the note.
-      auditScheduled: (ctx, { interviewId, jobId, candidateId, interviewerUserId, scheduledAt, roundName }) =>
-        getAudit().record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          {
-            action: 'interview.scheduled',
-            subject: { type: 'interview', id: interviewId },
-            ...(roundName && { note: roundName }),
-            after: { scheduledAt: scheduledAt.toISOString(), interviewerUserId, jobId, candidateId },
-          },
-        ),
-      // The times offered to a candidate (AIV-P1-312): the times and the link's end, never the link.
-      auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>
-        getAudit().record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          {
-            action: 'interview.times_offered',
-            subject: { type: 'interview', id: interviewId },
-            after: {
-              times: times.map((at) => at.toISOString()).join(', '),
-              channel,
-              expiresAt: expiresAt.toISOString(),
-            },
-          },
-        ),
+      // The interviews' audit entries, as the module's one wiring (AIV-P1-517: proven on PostgreSQL there).
+      ...interviewAuditPorts(getAudit()),
       // Where sending is off no reminder was queued. One already sent stays sent.
       cancelReminder: async (ctx, interviewId) => {
         await getNotifications()?.notifications.cancelQueued(ctx, interviewId, 'scorecard-reminder');

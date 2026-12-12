@@ -445,7 +445,7 @@ export function createEmailHandler(config: {
               status === 'sent'
                 ? 'email sent'
                 : status === 'cancelled'
-                  ? 'email not sent: its application no longer stands'
+                  ? 'email not sent: its application or job no longer stands'
                   : 'email refused by ACS',
             ),
           publishNotDelivered: publishNotDelivered(now),
