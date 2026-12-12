@@ -48,11 +48,9 @@ describe('Credalent Blue structure', () => {
   });
 
   it('Agent shows every tool it is given', () => {
-    render(
-      <Agent prompt="Ask" suggestions={[]} onSelect={() => {}} tool={['add_cvs_from_chat', 'get_cv_upload_link']} />,
-    );
-    expect(screen.getByText('add_cvs_from_chat')).toBeTruthy();
-    expect(screen.getByText('get_cv_upload_link')).toBeTruthy();
+    render(<Agent prompt="Ask" suggestions={[]} onSelect={vi.fn()} tool={['list_jobs', 'create_job_draft']} />);
+    expect(screen.getByText('list_jobs')).toBeTruthy();
+    expect(screen.getByText('create_job_draft')).toBeTruthy();
   });
 
   it('Empty shows heading, sentence and its action', () => {

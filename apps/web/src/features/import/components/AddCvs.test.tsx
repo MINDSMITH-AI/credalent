@@ -187,11 +187,8 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     expect(screen.getByText('82 of 100')).toBeTruthy();
     expect(screen.getByText('Priya Nair')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See the results' }).getAttribute('href')).toBe('/app/jobs/j1/candidates');
-    // Nothing on the page contacts, moves or rejects anyone: its buttons only ask the assistant or open the file dialog.
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Add the CVs from my last email',
-      'Choose files',
-    ]);
+    // Nothing on the page contacts, moves or rejects anyone: its one button opens the file dialog.
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose files']);
   });
 
   it('Scenario Outline: the scoring guide is not approved: CVs are taken in and scoring waits for it', () => {

@@ -5,6 +5,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { PageHeader } from '@credalent/ui';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { useAskAssistant } from '@/features/assistant';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { Inbox } from '@/features/inbox/components/Inbox.tsx';
@@ -20,7 +21,6 @@ export function InboxClient({
   canSendEvidence,
   followUpPolicy,
   actions,
-  onAsk,
 }: {
   data: InboxData;
   /** Whether sending is on here (OUTBOUND, AIV-P1-165): off, the request is created and its link copied. */
@@ -28,10 +28,10 @@ export function InboxClient({
   followUpPolicy: FollowUpPolicy;
   /** The page's links (Add CVs, Talent pool), made on the server. */
   actions: ReactNode;
-  /** Opens Ask Credalent with a question; composed by the shell at integration, unwired until then. */
-  onAsk?: ((question: string) => void) | undefined;
 }) {
   const t = useTranslations('inbox');
+  // Null for members who may not ask: no assistant strip then.
+  const onAsk = useAskAssistant();
   const view = useInboxController(data);
   // AIV-P1-466: the row's "Request evidence" opens the shared preview here, for the row's person and job.
   const router = useRouter();

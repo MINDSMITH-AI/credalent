@@ -68,7 +68,7 @@ export type AddCvsProps = {
   /** The Add CVs dialog's state, from its controller; it has no trigger of its own here. */
   upload: Omit<ComponentProps<typeof AddApplicantsDialog>, 'trigger' | 'onCloseAutoFocus'>;
   /** A suggestion of the assistant strip: opens Ask Credalent with that question. */
-  onAsk?: ((question: string) => void) | undefined;
+  onAsk?: ((question: string) => void) | null | undefined;
 };
 
 export function AddCvs({ view, hrefs, onFiles, upload, onAsk }: AddCvsProps) {
@@ -92,13 +92,15 @@ export function AddCvs({ view, hrefs, onFiles, upload, onAsk }: AddCvsProps) {
           (chooser.current ?? heading.current)?.focus();
         }}
       />
-      <Agent
-        prompt={t('agent.prompt')}
-        suggestions={[{ id: 'email', label: t('agent.email') }]}
-        onSelect={() => onAsk?.(t('agent.email'))}
-        tool={['add_cvs_from_chat', 'get_cv_upload_link']}
-        confirmNote={t('agent.confirmNote')}
-      />
+      {onAsk && (
+        <Agent
+          prompt={t('agent.prompt')}
+          suggestions={[{ id: 'email', label: t('agent.email') }]}
+          onSelect={() => onAsk(t('agent.email'))}
+          tool={['add_cvs_from_chat', 'get_cv_upload_link']}
+          confirmNote={t('agent.confirmNote')}
+        />
+      )}
       {view.awaitingRubric && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-body text-text">
           {view.stage === 'waiting' && <span>{t('waiting', { count: view.received })}</span>}

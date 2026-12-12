@@ -62,18 +62,18 @@ export function Inbox({
    */
   request?: { onOpen: (row: InboxRow) => void; preview: ReactNode } | undefined;
   /** A suggestion of the assistant strip: opens Ask Credalent with that question. */
-  onAsk?: ((question: string) => void) | undefined;
+  onAsk?: ((question: string) => void) | null | undefined;
 }) {
   const t = useTranslations('inbox');
   const ready = view.status === 'ready' ? view : null;
   const selected = bulk?.selectedIds ?? [];
   return (
     <div className="flex flex-col gap-4">
-      {ready && (
+      {onAsk && ready && (
         <Agent
           prompt={t('agent.prompt')}
           suggestions={[{ id: 'first', label: t('agent.first') }]}
-          onSelect={() => onAsk?.(t('agent.first'))}
+          onSelect={() => onAsk(t('agent.first'))}
           tool="add_cvs_from_chat"
           confirmNote={t('agent.confirmNote')}
         />
