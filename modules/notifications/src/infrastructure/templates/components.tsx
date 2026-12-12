@@ -13,46 +13,46 @@ import type { ReactNode } from 'react';
 // "<recruiter> via <workspace>" (ACS sets no display name per message: ADR-016 point 4, the owner's sender decision).
 
 // The EStyle colour tokens. Mail clients need literal values, and modules may not import @credalent/tokens (AGENTS.md
-// 9.4), so they are written here; each equals its Case file token (packages/tokens/src/tokens.json).
+// 9.4), so they are written here; each equals its Credalent Blue token (AIV-P1-515) (packages/tokens/src/tokens.json).
 // shortcut: nothing fails when a token changes and these do not, except the accents and --on-accent (branding.test.ts);
 // add a check for the rest under tests/ if the palette starts moving (AIV-P5-E03, #34)
 export const color = {
   light: {
-    bg: '#F6F4F1',
+    bg: '#F4F7FC',
     card: '#FFFFFF',
-    text: '#1B1720',
-    textMuted: '#55505A',
-    border: '#E4DFD9',
-    logoBorder: '#CFC8C0',
-    subtle: '#EFECE8',
+    text: '#142343',
+    textMuted: '#485875',
+    border: '#E1E7F1',
+    logoBorder: '#D9E1EE',
+    subtle: '#EFF3F9',
     onAccent: '#FFFFFF',
-    highlight: '#FFE873',
-    onHighlight: '#1B1720',
-    ok: '#1F6B3A',
-    warn: '#9A3412',
+    highlight: '#D5F6EB',
+    onHighlight: '#075F53',
+    ok: '#066C5A',
+    warn: '#8F530B',
   },
   dark: {
-    bg: '#141118',
-    card: '#1D1922',
-    text: '#F4F1F6',
-    textMuted: '#BDB5C6',
-    border: '#322C3B',
-    logoBorder: '#4A4355',
-    subtle: '#262130',
-    onAccent: '#1B1720',
-    highlight: '#4D4208',
-    onHighlight: '#FFF3B0',
-    ok: '#8FE0A8',
-    warn: '#FDBA8C',
+    bg: '#0B1226',
+    card: '#141D36',
+    text: '#F2F5FB',
+    textMuted: '#B9C3D6',
+    border: '#26324F',
+    logoBorder: '#36456B',
+    subtle: '#0F172C',
+    onAccent: '#0B1226',
+    highlight: '#0F4A40',
+    onHighlight: '#A6F2DF',
+    ok: '#7FE3CF',
+    warn: '#F6C177',
   },
 };
 /** The four workspace accents (ADR-016 point 1), light and dark: `--accent-<name>` in tokens.json. */
 export const accentColor: Record<'light' | 'dark', Record<Accent, string>> = {
-  light: { teal: '#0B3D5C', ink: '#1B1720', mulberry: '#7A2A5E', amber: '#8A4B08' },
-  dark: { teal: '#8CC8EA', ink: '#F4F1F6', mulberry: '#E7A6D3', amber: '#F2B56B' },
+  light: { teal: '#0B3D5C', ink: '#142343', mulberry: '#7A2A5E', amber: '#8A4B08' },
+  dark: { teal: '#8CC8EA', ink: '#F2F5FB', mulberry: '#E7A6D3', amber: '#F2B56B' },
 };
 const c = color.light;
-const font = "'Hanken Grotesk', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const font = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const mono = 'Menlo, Consolas, monospace';
 
 // Classes only switch colours (dark) and the 375 px layout; every value also sits inline for clients without <style>.
