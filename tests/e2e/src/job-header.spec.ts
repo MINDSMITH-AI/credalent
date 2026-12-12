@@ -404,7 +404,14 @@ for (const theme of themes) {
     // Names what sticks out, so a failure says which element is too wide.
     const wide = await page.evaluate(() =>
       [...document.querySelectorAll('body *')]
-        .filter((el) => !el.parentElement?.closest('ol') && el.getBoundingClientRect().right > window.innerWidth + 1)
+        // Skip only what sits inside a scroll container (the step bar scrolls sideways on purpose); anything else that
+        // sticks out widens the page, and is named here so a failure says which element.
+        .filter((el) => {
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return false;
+          }
+          return el.getBoundingClientRect().right > window.innerWidth + 1;
+        })
         .slice(0, 5)
         .map(
           (el) =>
