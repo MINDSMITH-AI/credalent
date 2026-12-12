@@ -324,12 +324,14 @@ export function CandidateProfile({
         />
         {view.needs.length > 0 && <AgainstNeed rows={view.needs} onRequest={actions?.requestCompetency} />}
         {history && history.length > 0 && <ScoreTimeline steps={history} headingId="history" />}
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-6">
-            {score && <GlanceWhy skills={score.skills} />}
-            {children}
-            {notes}
-          </div>
+        <div className={`grid items-start gap-6 ${score || children || notes ? 'lg:grid-cols-2' : ''}`}>
+          {(score || children || notes) && (
+            <div className="flex min-w-0 flex-col gap-6">
+              {score && <GlanceWhy skills={score.skills} />}
+              {children}
+              {notes}
+            </div>
+          )}
           <div className="flex min-w-0 flex-col gap-6">
             {(view.competencies.length > 0 || view.notes.length > 0) && (
               <EvidenceCards
