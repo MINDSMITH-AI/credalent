@@ -388,7 +388,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     within(link).getByText('Claim only');
     expect(link.querySelector('mark')).toBeNull();
     screen.getByText('3 more links in the CV were not read');
-    fireEvent.click(within(link).getByRole('button', { name: 'Request evidence' }));
+    fireEvent.click(within(link).getByRole('button', { name: 'Ask the candidate for this work another way' }));
     expect(onRequest).toHaveBeenCalledOnce();
   });
 

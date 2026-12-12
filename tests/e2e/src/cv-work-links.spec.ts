@@ -111,7 +111,7 @@ test('Scenario: An unreadable link counts zero and can be asked about, by keyboa
   await expect(link).toContainText('Claim only');
   await expect(link).not.toContainText(/verified/i);
   await expect(page.getByText('3 more links in the CV were not read')).toBeVisible();
-  const ask = link.getByRole('button', { name: 'Request evidence' });
+  const ask = link.getByRole('button', { name: 'Ask the candidate for this work another way' });
   await hydrated(ask);
   await ask.focus();
   await page.keyboard.press('Enter');

@@ -109,7 +109,8 @@ export function ListedProfiles({
               {onRequestEvidence && (
                 <div>
                   <IconButton
-                    label={t('evidenceRequests.open')}
+                    // Its own name: the profile's "Request evidence" must stay the only one by that exact name.
+                    label={t('candidateProfile.cvLink.request')}
                     icon={<MailQuestion aria-hidden="true" className="size-4" />}
                     onClick={onRequestEvidence}
                   />
