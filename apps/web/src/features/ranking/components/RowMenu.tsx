@@ -76,7 +76,7 @@ export function RowMenu({
             <Button
               size="compact"
               variant="ghost"
-              aria-controls="skill-panel"
+              aria-controls="ranked-candidates"
               aria-label={t('rowMenu.showFor', { name })}
               onClick={() => {
                 onShow();

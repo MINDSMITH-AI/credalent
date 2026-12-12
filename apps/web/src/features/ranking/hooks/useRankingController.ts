@@ -20,8 +20,8 @@ import {
 import { compareHref } from '@/features/compare/domain/compare.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { compareState, parseSelected } from '../domain/selection.ts';
-import { assessedRows, scored, suggestionCounts } from '../domain/simple.ts';
-import { replaceSelectedInUrl } from '../services/selectionUrl.ts';
+import { assessedRows, suggestionCounts } from '../domain/simple.ts';
+import { replaceSelectedInUrl, revealRankedRow } from '../services/selectionUrl.ts';
 
 /**
  * The ranked table's search, filters and Columns menu. The rows arrive whole from the server; filtering happens here.
@@ -72,9 +72,12 @@ export function useRankingController({
     assessing,
     /** Simple mode (AIV-P1-263): each suggestion's count over every scored row, for the filter and the summary. */
     counts: suggestionCounts(rows),
-    /** The person the side panel shows: the one chosen, else the first scored; null with nobody scored. */
-    panelId: (rows.some((row) => row.personId === panelId) ? panelId : null) ?? scored(rows)[0]?.personId ?? null,
-    onPanelChange: setPanelId,
+    /** The person whose detail is open in the ranked list (AIV-P1-510); none until one is opened. */
+    panelId: rows.some((row) => row.personId === panelId) ? panelId : null,
+    onPanelChange(personId: string | null) {
+      setPanelId(personId);
+      if (personId) revealRankedRow(personId);
+    },
     rows: shown,
     filters,
     onFiltersChange: (change: Partial<RankingFilters>) => setFilters({ ...filters, ...change }),

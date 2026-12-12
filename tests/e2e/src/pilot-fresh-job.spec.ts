@@ -251,8 +251,8 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   }
 });
 
-const NO_TOP = 'No top 3 yet: request evidence to separate them';
-const NOTHING = 'Nothing to plot yet: no one has evidence backing a competency';
+// AIV-P1-510: with nothing backed, the ranked list names no top pick and "How sure are we" reads 0 % backed.
+const SURE = 'How sure are we0% backed';
 
 // AIV-P1-278: with nothing backed, every page points to asking for evidence. Before the AIV-P1-277 test below, which
 // drafts requests: here nobody has one yet.
@@ -341,9 +341,7 @@ async function requestStatuses() {
 
 // AIV-P1-277: CV-only candidates told apart honestly. Priya and Daniel (both up to 100) share the band 80–100, Maria
 // (67) is alone in 60–79 on this one-competency guide (bands of 20).
-test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request evidence" previews and sends nothing', async ({
-  page,
-}) => {
+test('Scenarios: Tied bands and no top pick; "Request evidence" previews and sends nothing', async ({ page }) => {
   const before = await stored();
   const table = await openRanking(page);
   await expect(page.getByText(BANNER, { exact: true })).toBeVisible();
@@ -357,12 +355,11 @@ test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request eviden
     await expect(row(name)).toContainText(`0 of 100up to ${range} if claims hold`);
   }
   await expect(page.getByText('All read against the one competency')).toBeVisible();
-  const top = page.getByRole('region', { name: 'Your top 3' });
-  await expect(top.getByText(NO_TOP, { exact: true })).toBeVisible();
-  await expect(top.getByText(/^#1/)).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Match against evidence' }).getByText(NOTHING)).toBeVisible();
-  // By keyboard: the preview opens with the first candidates' drafts, and Cancel sends nothing.
-  await top.getByRole('button', { name: 'Request evidence' }).focus();
+  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
+  await expect(ranked.getByText(/^#1/)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'At a glance' })).toContainText(SURE);
+  // By keyboard: the head's "Request evidence" opens the preview with the first candidates' drafts; Cancel sends nothing.
+  await page.locator('main button.bg-action', { hasText: 'Request evidence' }).focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
   await expect(preview.getByText('Not sent yet')).toBeVisible();
@@ -379,8 +376,8 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByText(BANNER, { exact: true })).toBeVisible();
     // AIV-P1-277: the empty top 3 and the chart's empty state are on the page axe checks.
-    await expect(page.getByText(NO_TOP, { exact: true })).toBeVisible();
-    await expect(page.getByText(NOTHING, { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'At a glance' })).toContainText(SURE);
+    await expect(page.getByRole('region', { name: 'Ranked candidates' })).toBeVisible();
     await expectAccessible(page);
   });
 }

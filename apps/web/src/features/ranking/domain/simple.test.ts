@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { CandidateRow, Skill } from './ranking.ts';
 import {
+  backedShare,
   bestAt,
   gap,
   matchPercent,
+  needingEvidence,
+  openClaims,
   strengths,
   strongestPerSkill,
   suggestion,
   suggestionCounts,
   topPick,
-  topThree,
   verifiedPercent,
 } from './simple.ts';
 
@@ -107,18 +109,29 @@ describe('topPick', () => {
 });
 
 // AIV-P1-277: "Your top 3" holds only backed candidates; a claims-only order is tied bands, not a top 3.
-describe('topThree', () => {
-  it('is empty while nobody has a backed score above 0', () => {
-    expect(topThree([row('sneha', 0, 0), row('hessa', 0, 0), { ...row('lukas', 0, 0), score: null }])).toEqual([]);
+describe('needingEvidence, openClaims and backedShare (AIV-P1-510)', () => {
+  // SAFETY: mutation check: needingEvidence read upperBound in place of the suggestion -> this test failed.
+  it('asks those needing more evidence, the no-evidence ones too, in rank order; never one ready to interview', () => {
+    const none: CandidateRow = { ...row('lukas', 0, 0), score: null, noEvidence: true };
+    const unscored: CandidateRow = { ...row('omar', 0, 0), score: null };
+    const rows = [row('priya', 80, 60), row('sneha', 0, 0), row('karim', 28, 4), none, unscored];
+    expect(needingEvidence(rows).map((r) => r.personId)).toEqual(['sneha', 'karim', 'lukas']);
+    expect(needingEvidence(Array.from({ length: 12 }, (_, i) => row(`p${i}`, 0, 0)))).toHaveLength(10);
   });
 
-  // SAFETY: mutation check: dropped the backed > 0 filter from `topThree` -> this test failed (sneha and hessa listed).
-  it('never lifts a backed-0 candidate into it, whatever their "up to"', () => {
-    const youssef = row('youssef', 31, 10);
-    const sneha = row('sneha', 0, 0);
-    expect(sneha.score?.upperBound).toBe(95);
-    expect(topThree([youssef, sneha, row('hessa', 0, 0)]).map((r) => r.personId)).toEqual(['youssef']);
-    expect(topThree([row('a', 80, 60), row('b', 70, 50), row('c', 60, 30), row('d', 50, 20)])).toHaveLength(3);
+  it('counts each competency claimed above its proven level, over the scored rows', () => {
+    const rows = [
+      row('priya', 80, 60, [skill('A', 10, 3, 3, 4), skill('B', 10, 3, 3)]),
+      row('sneha', 0, 0, [skill('A', 10, 3, 0, 2)]),
+    ];
+    expect(openClaims(rows)).toBe(2);
+  });
+
+  // SAFETY: mutation check: backedShare summed upperBound on top -> this test failed (100).
+  it('is the backed share of the combined "up to", and not yet available with nobody scored', () => {
+    // 80 + 15 backed of 95 + 95 possible.
+    expect(backedShare([row('priya', 80, 60), row('sneha', 15, 0)])).toBe(50);
+    expect(backedShare([{ ...row('lukas', 0, 0), score: null }])).toBeNull();
   });
 });
 

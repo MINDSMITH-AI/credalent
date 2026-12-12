@@ -5,7 +5,7 @@ import { AP } from './demo.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
-// AIV-P1-035: "Who is ahead, and how sure are we?" on the ranking, as AP, admin of "Demo" (seed.ts). Figures are read
+// AIV-P1-035: "Who is ahead at each stage" (AIV-P1-510; once "Who is ahead, and how sure are we?") on the ranking, as AP, admin of "Demo" (seed.ts). Figures are read
 // from the ranking table on the page, never typed here, so a seed change does not break the spec.
 // Deviation from the ticket's Gherkin: the Stage filter offers intake stages only, so "Not yet interviewed" is not a
 // choice; the chart is shown to follow the search box instead.
@@ -18,7 +18,7 @@ async function openRanking(page: Page) {
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The table lists every assessed candidate, however many the seed has: wait for the chart's first point instead.
-  const chart = page.getByRole('region', { name: 'Who is ahead, and how sure are we?' });
+  const chart = page.getByRole('region', { name: 'Who is ahead at each stage' });
   await expect(chart.getByRole('img').first()).toBeVisible();
   return { table, chart };
 }
@@ -76,7 +76,7 @@ test('Scenario: No candidates', async ({ page }) => {
   });
   await signIn(page, { email });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  const chart = page.getByRole('region', { name: 'Who is ahead, and how sure are we?' });
+  const chart = page.getByRole('region', { name: 'Who is ahead at each stage' });
   await expect(chart.getByText('No one assessed yet')).toBeVisible();
   await expect(chart.locator('svg')).toHaveCount(0);
   await expect(page.getByText('No candidates match these filters.')).toHaveCount(0);
@@ -106,7 +106,7 @@ for (const theme of themes) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/dev/stage-chart');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const chart = page.getByRole('region', { name: 'Who is ahead, and how sure are we?' });
+    const chart = page.getByRole('region', { name: 'Who is ahead at each stage' });
     await expect(chart.getByRole('img').first()).toBeVisible();
     await expectAccessible(page);
     await expect(chart).toHaveScreenshot(`stage-chart-${theme}.png`);

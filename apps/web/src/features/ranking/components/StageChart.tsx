@@ -1,5 +1,6 @@
 'use client';
 // AIV-P1-035: "Who is ahead, and how sure are we?", the Candidates artboard (docs/01-design/artboards/Candidates.dc.html).
+// AIV-P1-510: titled "Who is ahead at each stage", as the page head (R-Ranking 5.1) now asks the artboard's question.
 // Deviations:
 // - it draws the top 7 scored rows of the table's filtered rows, not the artboard's fixed copy, so it follows the search
 //   and the Stage filter (the filter offers intake stages, so "Not yet interviewed" is not a literal choice);
