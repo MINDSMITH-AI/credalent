@@ -4,7 +4,6 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AskAssistantProvider } from '@/features/assistant';
 import type { JobRow } from '../domain/jobsList.ts';
 import { JobsList, type JobsListView } from './JobsList.tsx';
 
@@ -15,12 +14,10 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const show = (view: JobsListView, canImport = false, ask: ((question: string) => void) | null = null) =>
+const show = (view: JobsListView, canImport = false) =>
   render(
     <IntlProvider {...intl}>
-      <AskAssistantProvider value={ask}>
-        <JobsList view={view} canImport={canImport} />
-      </AskAssistantProvider>
+      <JobsList view={view} canImport={canImport} />
     </IntlProvider>,
   );
 
@@ -68,6 +65,7 @@ const ready = (rows: JobRow[], more: Partial<Extract<JobsListView, { status: 're
   clients: null,
   client: '',
   onClientChange: () => {},
+  onAsk: null,
   ...more,
 });
 const card = (title: string) => within(screen.getByRole('heading', { name: title }).closest('article') as HTMLElement);
@@ -125,7 +123,7 @@ describe('AIV-P1-507 Scenario: The jobs list draws a card per job', () => {
 describe('AIV-P1-507 Scenario: the assistant strip', () => {
   it('a member who may ask sees the question and both tools, and the question goes to the drawer', async () => {
     const ask = vi.fn();
-    show(ready([qa({})]), false, ask);
+    show(ready([qa({})], { onAsk: ask }));
     expect(screen.getByText('list_jobs')).toBeTruthy();
     expect(screen.getByText('create_job_draft')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Which job is furthest behind?' }));

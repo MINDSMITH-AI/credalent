@@ -59,6 +59,7 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         hiringOwners={[]}
         clients={null}
         labels={labels}
+        onAsk={null}
         {...over}
       />
     </IntlProvider>,

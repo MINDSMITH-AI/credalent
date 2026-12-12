@@ -11,7 +11,6 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Agent, Button, Card, Empty, FilterTabs, Label, Note, Select, Tile, buttonClassName } from '@credalent/ui';
 import { Briefcase, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useAskAssistant } from '@/features/assistant';
 import { JOB_FILTERS, parseFilter, type ClientOption, type JobFilter, type JobRow } from '../domain/jobsList.ts';
 import { JobCard } from './JobCard.tsx';
 
@@ -30,12 +29,13 @@ export type JobsListView =
       /** The chosen client's id; '' is every job. */
       client: string;
       onClientChange: (client: string) => void;
+      /** Opens Ask Credalent with a question; null for members who may not ask, who get no assistant strip. */
+      onAsk: ((question: string) => void) | null;
     };
 
 /** Every job as a card, where it stands and what it needs (AIV-P1-006). Every figure shows its basis (AGENTS.md 1.7). */
 export function JobsList({ view, canImport = false }: { view: JobsListView; canImport?: boolean }) {
   const t = useTranslations('jobsList');
-  const ask = useAskAssistant();
   if (view.status === 'loading')
     return (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
@@ -63,11 +63,11 @@ export function JobsList({ view, canImport = false }: { view: JobsListView; canI
   );
   return (
     <div className="flex flex-col gap-4">
-      {ask && (
+      {view.onAsk && (
         <Agent
           prompt={t('agent.prompt')}
           suggestions={[{ id: 'furthest', label: t('agent.furthest') }]}
-          onSelect={() => ask(t('agent.furthest'))}
+          onSelect={() => view.onAsk?.(t('agent.furthest'))}
           tool={['list_jobs', 'create_job_draft']}
         />
       )}

@@ -1,3 +1,4 @@
+import { useAskAssistant } from '@/features/assistant';
 import { useSearchParams } from 'next/navigation';
 import {
   filterByClient,
@@ -18,6 +19,7 @@ import { replaceInUrl } from '../services/filterUrl.ts';
  */
 export function useJobsListController(rows: JobRow[], clients: ClientOption[] | null) {
   const params = useSearchParams();
+  const onAsk = useAskAssistant();
   const filter = parseFilter(params.get('filter'));
   const client = parseClient(params.get('client'), clients);
   const scoped = filterByClient(rows, client);
@@ -30,6 +32,7 @@ export function useJobsListController(rows: JobRow[], clients: ClientOption[] | 
     onFilterChange: (next: JobFilter) => replaceInUrl('filter', next === 'active' ? '' : next),
     clients,
     client,
+    onAsk,
     onClientChange: (next: string) => replaceInUrl('client', next),
   };
 }

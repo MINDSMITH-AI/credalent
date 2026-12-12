@@ -30,7 +30,6 @@ import {
   Steps,
   Textarea,
 } from '@credalent/ui';
-import { useAskAssistant } from '@/features/assistant';
 import {
   DESCRIPTION_MAX,
   FORM_ID,
@@ -127,6 +126,8 @@ type NewJobFormProps = {
   /** An agency's clients; null for an in-house team, which names a team instead. */
   clients: readonly Option[] | null;
   labels: NewJobLabels;
+  /** Opens Ask Credalent with a question; null for members who may not ask, who get no assistant strip. */
+  onAsk: ((question: string) => void) | null;
 };
 
 const id = (field: string) => `job-new-${field}`;
@@ -138,18 +139,17 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 export function NewJobForm(props: NewJobFormProps) {
   const { state, errors, labels, jobType } = props;
   const chosen = props.jobTypes.find((t) => t.value === jobType);
-  const ask = useAskAssistant();
   const optional = <span className="ms-1 font-normal text-text-2">{labels.optional}</span>;
   // A field to fix is never hidden: the fields open again with their error.
   const collapsed = props.drafted && !props.detailsOpen && !errors.title && !errors.jobType;
   return (
     <>
-      {ask && (
+      {props.onAsk && (
         <Agent
           className="mb-4"
           prompt={labels.agentPrompt}
           suggestions={[{ id: 'draft', label: labels.agentDraft }]}
-          onSelect={() => ask(labels.agentDraft)}
+          onSelect={() => props.onAsk?.(labels.agentDraft)}
           tool={['create_job_draft', 'list_job_types']}
         />
       )}

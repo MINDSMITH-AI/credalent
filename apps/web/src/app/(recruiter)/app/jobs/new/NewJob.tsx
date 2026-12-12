@@ -11,6 +11,7 @@ import { FORM_ID, SAVE_ID } from '@/features/job-new/domain/jobNew.ts';
 import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompetencyDraftController.ts';
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
 import { useSendRubricController } from '@/features/job-new/hooks/useSendRubricController.ts';
+import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
 type Props = Pick<ComponentProps<typeof NewJobForm>, 'labels' | 'jobTypes' | 'hiringOwners' | 'clients'> & {
@@ -29,6 +30,7 @@ export function NewJob({ defaultJobType, catalogue, canSend, earlierJobs, breadc
   const drafted = draft.rows.length > 0;
   const send = useSendRubricController(job.state.rubricVersionId);
   const t = useTranslations();
+  const onAsk = useAskAssistant();
   const invite = useInviteOwnerController(job.state.jobId ?? '', t('members.owner.defaultReason'));
   // The page heading follows the state: "Add a job", then "Job saved" (AIV-P1-165).
   if (job.state.saved)
@@ -56,6 +58,7 @@ export function NewJob({ defaultJobType, catalogue, canSend, earlierJobs, breadc
   const form = (
     <NewJobForm
       {...props}
+      onAsk={onAsk}
       {...job}
       errors={result.status === 'invalid' ? result.errors : job.state.errors}
       // A new draft collapses the job fields again (AIV-P1-165).
