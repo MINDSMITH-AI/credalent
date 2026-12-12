@@ -298,6 +298,18 @@ describe('Feature: Branded candidate pages', () => {
 });
 
 // AIV-P1-455, AIV-P1-466: a competency ask is the job's own words, never the candidate's: stated plainly, unmarked.
+// AIV-P1-512: the artboard's reassurances.
+describe('the portal page: the reassuring lines', () => {
+  it('says declining costs nothing, offers a drop zone and shows the three trust lines', () => {
+    show(model());
+    expect(screen.getByText('Choosing not to share costs you nothing.')).toBeTruthy();
+    expect(screen.getByText(/Your score stays as it is\. The interviewer may ask about it instead\./)).toBeTruthy();
+    expect(screen.getByText('Or drop a file')).toBeTruthy();
+    for (const line of ['Only the hiring team sees it', 'Stored in the UAE', 'You can ask for it to be deleted'])
+      expect(screen.getByText(line)).toBeTruthy();
+  });
+});
+
 describe('the portal page: a competency ask', () => {
   it('lists the ask by its competency and rubric line, under "What would show it:", with no "in your words" mark', () => {
     const ask = {

@@ -152,10 +152,21 @@ const tokenColour = (page: Page, variable: string) =>
 /** Elements of the page body, but buttons, links and fields, whose computed colour is the accent's (ADR-016 point 1). */
 const takingAccent = (page: Page, accent: string) =>
   page.evaluate((colour) => {
+    // The ink accent is the text colour itself (--accent-ink equals --text), so text is skipped for it: its button check
+    // and background and border checks stand.
+    const ink = (() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--text)';
+      document.body.append(probe);
+      const text = getComputedStyle(probe).color;
+      probe.remove();
+      return text === colour;
+    })();
     const bad: string[] = [];
     for (const el of document.querySelectorAll('main *:not(button, a, input, select, textarea, svg, path)')) {
       const css = getComputedStyle(el);
-      if ([css.color, css.backgroundColor, css.borderTopColor].includes(colour)) bad.push(el.tagName.toLowerCase());
+      if ([ink ? '' : css.color, css.backgroundColor, css.borderTopColor].includes(colour))
+        bad.push(el.tagName.toLowerCase());
     }
     return bad;
   }, accent);
@@ -200,8 +211,6 @@ for (const theme of themes)
       );
       await expect(page.getByRole('main').locator('mark').filter({ hasText: CLAIM })).toHaveClass(/\bbg-hl\b/);
       // The accent sets the primary button and nothing else in the body; a mark, status chip or score in it would fail.
-      // Not run in this change (e2e is run serially by the integrator); the rule it checks is mutation-checked in
-      // packages/ui/src/accent.test.ts.
       const colour = await tokenColour(page, `--accent-${accent}`);
       await expect(page.getByRole('button', { name: 'Send to the hiring team' })).toHaveCSS('background-color', colour);
       expect(await takingAccent(page, colour)).toEqual([]);
