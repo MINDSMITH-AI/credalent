@@ -359,7 +359,7 @@ test('Scenarios: Tied bands and no top pick; "Request evidence" previews and sen
   await expect(ranked.getByText(/^#1/)).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'At a glance' })).toContainText(SURE);
   // By keyboard: the head's "Request evidence" opens the preview with the first candidates' drafts; Cancel sends nothing.
-  await page.locator('main button.bg-action', { hasText: 'Request evidence' }).focus();
+  await page.getByRole('button', { name: 'Request evidence from 3 who need it' }).focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
   await expect(preview.getByText('Not sent yet')).toBeVisible();

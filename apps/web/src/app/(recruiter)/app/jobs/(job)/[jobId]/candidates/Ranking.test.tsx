@@ -1615,8 +1615,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
   it('Scenario: While nobody is backed, "Request evidence" asks them all and opens a preview that sends nothing', async () => {
     fake.openRequest.mockImplementation(drafted);
     requestable(true, tiedBands());
-    // The head's primary button comes before the bulk bar's.
-    await userEvent.click(screen.getAllByRole('button', { name: 'Request evidence' })[0] as HTMLElement);
+    await userEvent.click(screen.getByRole('button', { name: 'Request evidence from 4 who need it' }));
     const card = await screen.findByRole('region', { name: 'Preview: evidence requests to 4 people' });
     expect(within(card).getByText('Not sent yet')).toBeTruthy();
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p1', 'p2', 'p3', 'p4']);
@@ -1654,7 +1653,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     fake.openRequest.mockImplementation(drafted);
     const twelve = Array.from({ length: 12 }, (_, i) => cvOnly(i + 1, `Candidate ${i + 1}`, 25, 1, 12));
     requestable(true, twelve);
-    await userEvent.click(screen.getByRole('button', { name: 'Request evidence from the first 10' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Request evidence from the first 10 of 12 who need it' }));
     await screen.findByRole('region', { name: 'Preview: evidence requests to 10 people' });
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(
       twelve.slice(0, 10).map((row) => row.personId),
@@ -1761,6 +1760,23 @@ const simpleRow = (n: number, name: string, backed: number, verified: number, ap
   };
 };
 
+// The page for a member who may ask the assistant (the shell provides useAskAssistant).
+const withAssistant = (rows: CandidateRow[], ask = vi.fn()) =>
+  render(
+    <IntlProvider {...intl}>
+      <AskAssistantProvider value={ask}>
+        <Ranking
+          canSendEvidence
+          followUpPolicy={POLICY}
+          jobId={JOB}
+          awaitingRubric={false}
+          rows={rows}
+          bulkActions={[]}
+        />
+      </AskAssistantProvider>
+    </IntlProvider>,
+  );
+
 describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263, AIV-P1-510)', () => {
   // Verified shares 72%, 56%, 52%, 49%, 41%, 14%: 3 Interview, 2 Verify first, 1 Needs evidence.
   const qa = [
@@ -1803,25 +1819,45 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
 
   it('Scenario: The assistant strip asks Credalent the chosen question, for a member who may ask', async () => {
     const ask = vi.fn();
-    render(
-      <IntlProvider {...intl}>
-        <AskAssistantProvider value={ask}>
-          <Ranking
-            canSendEvidence
-            followUpPolicy={POLICY}
-            jobId={JOB}
-            awaitingRubric={false}
-            rows={qa}
-            bulkActions={[]}
-          />
-        </AskAssistantProvider>
-      </IntlProvider>,
-    );
+    withAssistant(qa, ask);
     expect(screen.getByText('get_ranking')).toBeTruthy();
     expect(screen.getByText('choose_for_interview')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Why is Priya Nair ahead of Daniel Novak?' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Who needs one more piece of evidence?' }));
     expect(ask).toHaveBeenCalledWith('Who needs one more piece of evidence?');
+  });
+
+  // SAFETY: mutation check: offered "ahead" whenever two rows were scored -> this test failed (the tied pairs).
+  it('never asks why one is ahead of a tie: claims-only bands or equal backed scores', () => {
+    withAssistant(tiedBands());
+    expect(screen.queryByRole('button', { name: /ahead of/ })).toBeNull();
+    cleanup();
+    withAssistant([simpleRow(1, 'Daniel Novak', 75, 42, 2), simpleRow(2, 'Hessa Al Mazrouei', 75, 39, 4)]);
+    expect(screen.queryByRole('button', { name: /ahead of/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Who needs one more piece of evidence?' })).toBeTruthy();
+  });
+
+  it('with the choose preview open, the head holds no primary button: the preview’s Confirm is', async () => {
+    render(
+      <IntlProvider {...intl}>
+        <Ranking
+          canSendEvidence
+          followUpPolicy={POLICY}
+          jobId={JOB}
+          jobTitle="QA Automation Engineer"
+          awaitingRubric={false}
+          rows={qa}
+          bulkActions={['requestEvidence', 'chooseForInterview', 'compare']}
+        />
+      </IntlProvider>,
+    );
+    const request = screen.getByRole('button', { name: 'Request evidence from 1 who needs it' });
+    expect(request.className).toContain('bg-action');
+    await userEvent.click(screen.getByRole('button', { name: 'Show details, Priya Nair' }));
+    await userEvent.click(within(ranked()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
+    await screen.findByRole('region', { name: /^Preview: / });
+    expect(request.className).not.toContain('bg-action');
+    expect(screen.getByRole('link', { name: 'Compare top 3' }).className).not.toContain('bg-action');
   });
 
   it('names no top pick on a tie', () => {

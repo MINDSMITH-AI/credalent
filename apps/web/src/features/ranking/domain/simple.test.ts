@@ -119,6 +119,7 @@ describe('needingEvidence, openClaims and backedShare (AIV-P1-510)', () => {
     expect(needingEvidence(Array.from({ length: 12 }, (_, i) => row(`p${i}`, 0, 0)))).toHaveLength(10);
   });
 
+  // SAFETY: mutation check: openClaims counted claimed >= proven -> this test failed (3).
   it('counts each competency claimed above its proven level, over the scored rows', () => {
     const rows = [
       row('priya', 80, 60, [skill('A', 10, 3, 3, 4), skill('B', 10, 3, 3)]),

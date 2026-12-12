@@ -8,7 +8,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
-import { assessedRows, backedShare, openClaims, scored, suggestionCounts } from '../domain/simple.ts';
+import { assessedRows, backedShare, openClaims, scored, suggestionCounts, topPick } from '../domain/simple.ts';
 
 const TOP = 3;
 // The tools an agent calls for the same questions (the MCP connector, ADR-021).
@@ -46,8 +46,10 @@ export function RankingOverview({
   const share = backedShare(rows);
   const tile = { basis: 'observed' as const, basisLabel: t('observed'), notAvailableLabel: t('notYetAvailable') };
   const [first, second] = ranked.map((row) => rowName(row, t('unnamed'), t('nameNotRead')));
+  // SAFETY: "ahead" only when the first is the top pick, strictly ahead on backed evidence; never on a tie (AIV-P1-277).
+  const ahead = topPick(rows) !== null;
   const suggestions = [
-    ...(first && second ? [{ id: 'ahead', label: t('board.agent.ahead', { first, second }) }] : []),
+    ...(ahead && first && second ? [{ id: 'ahead', label: t('board.agent.ahead', { first, second }) }] : []),
     { id: 'evidence', label: t('board.agent.evidence') },
   ];
 
@@ -71,7 +73,16 @@ export function RankingOverview({
             </Link>
           )}
           {onRequestEvidence && (
-            <Button variant={primary ? 'primary' : 'secondary'} onClick={onRequestEvidence}>
+            <Button
+              variant={primary ? 'primary' : 'secondary'}
+              // Named apart from the bulk bar's "Request evidence": who it asks (WCAG 2.4.6); the visible words lead it.
+              aria-label={
+                counts.moreEvidence > asked
+                  ? t('board.requestFirstNeeded', { asked, total: counts.moreEvidence })
+                  : t('board.requestNeeded', { total: asked })
+              }
+              onClick={onRequestEvidence}
+            >
               {/* More than one preview takes: the button says it asks the first ones only (AIV-P1-277). */}
               {counts.moreEvidence > asked ? t('simple.requestFirst', { count: asked }) : t('bulk.request')}
             </Button>

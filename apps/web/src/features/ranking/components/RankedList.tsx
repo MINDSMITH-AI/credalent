@@ -7,7 +7,7 @@
 //   request preview for those whose suggestion is "Needs more evidence", up to 10 (MAX_REQUEST), and is left out when
 //   nobody needs it or the member may not ask; with it absent "Compare top 3" is the primary;
 // - the assistant strip's suggestions open Ask Credalent with the question (useAskAssistant), and members who may not
-//   ask see no strip; "Why is A ahead of B?" names the first two scored and is left out with fewer; the tools are the
+//   ask see no strip; "Why is A ahead of B?" names the first two scored, left out on a tie; the tools are the
 //   connector's get_ranking and choose_for_interview;
 // - the Kpis: "Candidates assessed" keeps the read tally line (AIV-P1-468); "Open claims" counts competencies claimed
 //   above their proven level; "How sure are we" is the backed share of the combined "up to" and says "Not yet
@@ -18,6 +18,7 @@
 // - no "Meets N of 6 needs" dots: "Meets N of M" is in words under the name, and the dots would repeat it;
 // - the rank marker reads "Tied #2–3" or "Claims only" on a claims-only row (AIV-P1-277); the top pick is marked only
 //   when strictly ahead, with the words "#1 · Top pick" and an ink outline, not the artboard's filled rank (Simple mode);
+// - "Why is A ahead of B?" is asked only when A is the top pick, strictly ahead on backed evidence (AIV-P1-277);
 // - the status chip is the suggestion (ReviewBadge, icon and word): "Interview", "Verify first", "Maybe" or
 //   "Needs evidence", not "Ready to interview"; someone assessed with nothing to score is listed after the scored
 //   with "Needs evidence" and no ring (AIV-P1-325);
@@ -31,25 +32,23 @@
 //   offered only to members the server allows;
 // - "Show competencies" in a table row's menu opens that row here; filters, selection, bulk actions, duplicates, CV
 //   status and removal stay in the full table below, which the artboard does not draw;
-// - no one is assessed yet: the shared Empty, with "Bring in candidates" linking the job's Add CVs page.
+// - no one is assessed yet: the shared Empty, with "Bring in candidates" linking the job's Add CVs page;
+// - the StageChart card ("Who is ahead at each stage", AIV-P1-035) stays between the list and the table, which the
+//   artboard does not draw: it is the only view of who is ahead per interview stage;
+// - a row whose reason is a claim heads it "Nothing backed yet", never "Strongest evidence" (AGENTS.md 1.6);
+// - the rank marker is the shared Chip (neutral; the top pick in its ink tone), not the artboard's 32 px disc, so
+//   "Tied #2–3" fits; the avatar's initials are first and last, as the stage chart draws them.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Button, Card, Empty, NeedLevelBar, Ring, Tile, buttonClassName } from '@credalent/ui';
+import { Accordion, Button, Card, Chip, Empty, NeedLevelBar, Ring, Tile, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { rankedRowId, rowName, type CandidateRow } from '../domain/ranking.ts';
 import { formatScore, scoreOf } from '../domain/score.ts';
 import { assessedRows, topPick } from '../domain/simple.ts';
-import { ReasonLine, SuggestionBadge } from './RankingTable.tsx';
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .filter((_, i, all) => i === 0 || i === all.length - 1)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
+import { chartInitials } from '../domain/stageChart.ts';
+import { RankWords, ReasonLine, SuggestionBadge } from './RankingTable.tsx';
 
 export function RankedList({
   jobId,
@@ -147,13 +146,6 @@ function Row({
   // SAFETY: the ring's solid arc is the backed score; a claims-only row's dotted arc runs to its band's top, as its
   // name states the band and never the exact "up to" (AIV-P1-277, AGENTS.md 1.6).
   const upTo = figures && Math.max(figures.backed, figures.band?.to ?? figures.upTo);
-  const rank =
-    score &&
-    (score.tiedTo
-      ? t('ranking.tied', { from: score.rank, to: score.tiedTo })
-      : score.band
-        ? t('ranking.claimsOnly')
-        : String(score.rank));
   return (
     <Accordion
       open={open}
@@ -161,17 +153,13 @@ function Row({
       toggleLabel={t('ranking.board.details', { name })}
       leading={
         <span className="flex flex-none items-center gap-3">
-          {rank && (
-            <span
-              className={`inline-grid h-8 min-w-8 place-items-center rounded-full px-2 text-meta font-bold whitespace-nowrap tabular-nums ${
-                isPick ? 'bg-surface text-text ring-2 ring-text' : 'bg-surface-subtle text-text-2'
-              }`}
-            >
-              {/* SAFETY: the top pick is named in words with an ink outline, never by colour alone (DESIGN.md). */}
-              {isPick ? t('ranking.simple.topPick') : rank}
-            </span>
+          {score && (
+            // SAFETY: the top pick is named in words with an ink outline, never by colour alone (DESIGN.md).
+            <Chip tone={isPick ? 'ink' : 'neutral'} className="whitespace-nowrap tabular-nums">
+              {isPick ? t('ranking.simple.topPick') : <RankWords score={score} />}
+            </Chip>
           )}
-          {!row.fileName && row.name && <Tile className="rounded-full">{initials(row.name)}</Tile>}
+          {!row.fileName && row.name && <Tile className="rounded-full">{chartInitials(row.name)}</Tile>}
         </span>
       }
       title={<h3 className="text-card text-text">{name}</h3>}
@@ -224,7 +212,10 @@ function Row({
           </ul>
         )}
         <div className="flex flex-col gap-3">
-          <p className="text-eyebrow text-text-3 uppercase">{t('ranking.board.strongest')}</p>
+          {/* SAFETY: a claim is never "Strongest evidence": it counts 0 (AGENTS.md 1.6). */}
+          <p className="text-eyebrow text-text-3 uppercase">
+            {t(score?.reason?.claim ? 'ranking.board.nothingBacked' : 'ranking.board.strongest')}
+          </p>
           {score?.reason ? (
             <ReasonLine reason={score.reason} glance={score.glance} personId={row.personId} jobId={jobId} />
           ) : (

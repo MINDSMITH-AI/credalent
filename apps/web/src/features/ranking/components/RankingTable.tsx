@@ -78,7 +78,7 @@ import { StageLine } from './StageLine.tsx';
 //   StatusBadge: icon, words and colour), the same as on the profile's Fit card; the artboard draws none. When it says
 //   "nothing inspected yet", the reason line drops its repeated lead and reads "Largest claim: …, claimed at N of 5. A
 //   claim counts 0.", still called a claim (AGENTS.md 1.6). Never a verdict, the error or the amber status (1.5);
-// - no "Who is ahead, and how sure are we?" proof map chart: AIV-P1-035 (#99);
+// - the "Who is ahead" proof map chart is StageChart (AIV-P1-035), titled "Who is ahead at each stage" (AIV-P1-510);
 // - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar is its own region above
 //   the table, shown only while rows are selected, not the table card's top strip; the checkbox column has a
 //   "Select all N shown" box where the artboard has a hidden "Compare" header; a row's box is named "Select <name>",
@@ -839,11 +839,15 @@ export function ReasonLine({
  * A shared claims-only band reads "Tied #4–6" and a claims-only row alone in its band "Claims only": never a rank that
  * reads as a lead on claims (AIV-P1-277, AGENTS.md 1.6). Only backed candidates show a bare rank.
  */
-function RankCell({ score }: { score: CandidateScore }) {
+export function RankWords({ score }: { score: Pick<CandidateScore, 'rank' | 'tiedTo' | 'band'> }) {
   const t = useTranslations('ranking');
+  return score.tiedTo ? t('tied', { from: score.rank, to: score.tiedTo }) : score.band ? t('claimsOnly') : score.rank;
+}
+
+function RankCell({ score }: { score: CandidateScore }) {
   return (
     <span className="whitespace-nowrap text-text-2 tabular-nums">
-      {score.tiedTo ? t('tied', { from: score.rank, to: score.tiedTo }) : score.band ? t('claimsOnly') : score.rank}
+      <RankWords score={score} />
     </span>
   );
 }

@@ -4706,7 +4706,7 @@
       "assessed": "Candidates assessed",
       "of": "of {total}",
       "openClaims": "Open claims",
-      "openClaimsDetail": "Competencies resting on a claim. A claim counts 0.",
+      "openClaimsDetail": "Competencies claimed above what the evidence shows. A claim counts 0.",
       "sure": "How sure are we",
       "backedUnit": "% backed",
       "sureDetail": "How much of the possible score evidence backs",
@@ -4722,7 +4722,10 @@
       "openProfileFor": "Open profile, {name}",
       "emptyTitle": "No one is assessed yet",
       "emptyBody": "Assessed candidates appear here, highest first, each with the evidence behind their score.",
-      "emptyAction": "Bring in candidates"
+      "emptyAction": "Bring in candidates",
+      "nothingBacked": "Nothing backed yet",
+      "requestNeeded": "{total, plural, one {Request evidence from # who needs it} other {Request evidence from # who need it}}",
+      "requestFirstNeeded": "Request evidence from the first {asked} of {total} who need it"
     }
   },
   "evidenceProfile": {
