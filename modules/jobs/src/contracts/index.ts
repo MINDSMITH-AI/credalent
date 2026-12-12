@@ -260,9 +260,16 @@ export interface JobsContract {
   /**
    * Admins and recruiters on the job (`job.change_stage`, AIV-P1-206): closes it with a reason (1 to 500 characters,
    * else `JobError('reason')`), keeping the stage it closes from; a published job is unpublished in the same
-   * transaction. Audited as `job.closed` with the reason as the note. Closing a closed job writes nothing.
+   * transaction. Audited as `job.closed` with the reason as the note. Closing a closed job writes nothing. `alongside`
+   * runs once the job's row is locked and before the close (AIV-P1-517): what else the close ends (requests, links), so
+   * the job's audit entry stays last.
    */
-  closeJob(ctx: WorkspaceContext, jobId: string, reason: string): Promise<void>;
+  closeJob(ctx: WorkspaceContext, jobId: string, reason: string, alongside?: () => Promise<void>): Promise<void>;
+  /**
+   * Holds the job's row until commit (`FOR SHARE`) and throws `JobClosedError` for a closed job (AIV-P1-517): a send
+   * calls it so a concurrent close either waits for the send, whose link it then revokes, or the send sees it closed.
+   */
+  holdOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /** Returns a closed job to the stage it closed from, with a reason; audited as `job.reopened` (AIV-P1-206). */
   reopenJob(ctx: WorkspaceContext, jobId: string, reason: string): Promise<void>;
   /**

@@ -11,7 +11,7 @@ import type {
   Subject,
 } from '../domain/entry.ts';
 
-export { AuditError, JOB_TRAIL_ACTIONS, PLATFORM_ACTIONS } from '../domain/entry.ts';
+export { AuditError, auditReasonSchema, JOB_TRAIL_ACTIONS, PLATFORM_ACTIONS, REASON_MAX } from '../domain/entry.ts';
 export type {
   Action,
   Actor,

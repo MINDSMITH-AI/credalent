@@ -76,7 +76,9 @@ beforeAll(async () => {
   dbMigrate();
   app = createDb(urlFor('aivera_app'), { max: 1 }); // one connection, so the reused-connection case below is real
   audit = createAudit(app);
-  workspaces = createWorkspaces(app, audit);
+  // The app passes the jobs contract's assertJobOpen; these jobs are never closed, and the closed-job refusal is
+  // proven in modules/workspaces invitations.test.ts (AIV-P1-517).
+  workspaces = createWorkspaces(app, audit, undefined, async () => {});
 });
 
 afterAll(async () => {

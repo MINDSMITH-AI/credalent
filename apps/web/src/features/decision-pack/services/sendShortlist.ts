@@ -32,7 +32,7 @@ const failed = (message: string, error: unknown) =>
 export async function sendShortlist(input: unknown): Promise<SendResult> {
   const parsed = sendShortlistSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
-  const { jobId, candidateIds, recommended, recipients, answerBy, remind, note } = parsed.data;
+  const { jobId, candidateIds, recommended, recipients, answerBy, remind, note, reason } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx): Promise<SendResult | 'notFound'> => {
@@ -83,6 +83,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
         ctx,
         {
           packId,
+          reason,
           recipients: recipients.map(({ name, email: address }) => ({
             name,
             email: address,

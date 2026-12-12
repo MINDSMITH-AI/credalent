@@ -93,25 +93,38 @@ const send = async (candidateId: string, how: { followUp: boolean } | 'link') =>
   const draft = await as((ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId: JOB }));
   const message = 'Hi, could you share a dashboard export?';
   if (how === 'link')
-    await as((ctx) => evidence.sendRequests(ctx, [{ requestId: draft.id, message, followUp: true, channel: 'link' }]));
+    await as((ctx) =>
+      evidence.sendRequests(ctx, [
+        { requestId: draft.id, message, reason: 'Synthetic: missing evidence', followUp: true, channel: 'link' },
+      ]),
+    );
   else
     await as((ctx) =>
-      evidence.sendRequest(ctx, draft.id, { message, followUp: how.followUp }, ({ request, portalToken }) =>
-        notifications.queueEmail(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId },
-          {
-            template: 'evidence-request',
-            to: `candidate.${candidateId.slice(-4)}@example.com`,
-            causedBy: request.id,
-            sender: { name: 'Alex Recruiter', shortName: 'Alex', email: 'alex@example.com', workspace: 'Demo hiring' },
-            data: {
-              jobTitle: 'Senior AI Engineer',
-              message,
-              link: `https://credalent.example${portalPath(portalToken)}`,
-              deleteUrl: 'https://credalent.example/l/delete/signed-token',
+      evidence.sendRequest(
+        ctx,
+        draft.id,
+        { message, reason: 'Synthetic: missing evidence', followUp: how.followUp },
+        ({ request, portalToken }) =>
+          notifications.queueEmail(
+            { tx: ctx.tx, workspaceId: ctx.workspaceId },
+            {
+              template: 'evidence-request',
+              to: `candidate.${candidateId.slice(-4)}@example.com`,
+              causedBy: request.id,
+              sender: {
+                name: 'Alex Recruiter',
+                shortName: 'Alex',
+                email: 'alex@example.com',
+                workspace: 'Demo hiring',
+              },
+              data: {
+                jobTitle: 'Senior AI Engineer',
+                message,
+                link: `https://credalent.example${portalPath(portalToken)}`,
+                deleteUrl: 'https://credalent.example/l/delete/signed-token',
+              },
             },
-          },
-        ),
+          ),
       ),
     );
   return draft.id;

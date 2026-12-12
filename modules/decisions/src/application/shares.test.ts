@@ -6,7 +6,8 @@ import { responsesInput, shareInputSchema, shareUseCases, type SharePorts } from
 const PACK = '0190d4a2-0000-7000-9000-000000000010';
 const view = { members: [{ candidateId: '0190d4a2-0000-7000-9000-000000000020' }] };
 const person = (n: number, email = `panel.${n}@example.com`) => ({ name: `Panel ${n}`, email, view });
-const parse = (recipients: unknown[]) => shareInputSchema.safeParse({ packId: PACK, recipients }).success;
+const parse = (recipients: unknown[]) =>
+  shareInputSchema.safeParse({ packId: PACK, reason: 'Client review', recipients }).success;
 
 describe('shareInputSchema: 1 to 10 recipients, each a valid address, none twice', () => {
   it('takes one and ten, refuses none and eleven', () => {
@@ -37,6 +38,7 @@ describe('sharePack: one link per recipient, audits last (AIV-P1-218)', () => {
   const ports = {
     storeFor: () => ({ findPack: async () => pack }),
     job: async () => ({ jobId: 'job-1' }),
+    holdOpen: async () => undefined,
     authorize: async () => undefined,
     newId: () => `share-${++n}`,
     now: () => new Date('2026-12-04T08:00:00.000Z'),
@@ -51,7 +53,7 @@ describe('sharePack: one link per recipient, audits last (AIV-P1-218)', () => {
   it('stores and queues every link before the first pack.shared entry', async () => {
     const { links } = await shareUseCases(ports).sharePack(
       ctx,
-      { packId: PACK, recipients: [person(1), person(2)] },
+      { reason: 'Client review', packId: PACK, recipients: [person(1), person(2)] },
       async (s) => void log.push(`email ${s.clientEmail}`),
     );
     expect(links.map((l) => l.clientName)).toEqual(['Panel 1', 'Panel 2']);
@@ -81,6 +83,7 @@ describe('reissueShareLink', () => {
     const ports = {
       storeFor: () => ({ findPack: async () => ({ id: PACK, workspaceId: 'w1', jobId: 'job-1' }) }),
       job: async () => ({ jobId: 'job-1', stage }),
+      holdOpen: async () => void log.push('hold job'),
       authorize: async () => undefined,
       now: () => new Date('2026-12-04T08:00:00.000Z'),
       newToken: () => ({ token: 't-new', hash: 'h-new' }),
@@ -94,20 +97,20 @@ describe('reissueShareLink', () => {
       auditReissued: async () => void log.push('audit'),
     } as unknown as SharePorts;
     const ctx = { workspaceId: 'w1', userId: 'u-ayesha', role: 'recruiter', tx: {} } as WorkspaceContext;
-    return { run: () => shareUseCases(ports).reissueShareLink(ctx, SHARE), log };
+    return { run: () => shareUseCases(ports).reissueShareLink(ctx, SHARE, 'Client lost the email'), log };
   };
 
   it('replaces the stored hash it read, audits it last, and returns the new token once', async () => {
     const { run, log } = setup(true);
     expect(await run()).toEqual({ token: 't-new', expiresAt: share.expiresAt });
-    expect(log).toEqual(['replace h-old -> h-new', 'audit']);
+    expect(log).toEqual(['hold job', 'replace h-old -> h-new', 'audit']);
   });
 
   // SAFETY: mutation check: ignored replaceToken's false -> this test failed (a stale reissue was audited)
   it('a reissue that lost the race changes and audits nothing', async () => {
     const { run, log } = setup(false);
     await expect(run()).rejects.toMatchObject({ code: 'share_ended' });
-    expect(log).toEqual(['replace h-old -> h-new']);
+    expect(log).toEqual(['hold job', 'replace h-old -> h-new']);
   });
 
   it('a closed job issues no new link (AIV-P1-478)', async () => {

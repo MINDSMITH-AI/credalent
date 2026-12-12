@@ -975,10 +975,16 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     // One draft per selected person, by person id: the drafts are theirs, not the application’s.
     expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId).toSorted()).toEqual(['p1', 'p2', 'p3']);
     expect(fake.sendRequests).not.toHaveBeenCalled();
+    // AIV-P1-517: the reason, each request's audit note.
+    await userEvent.type(
+      within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
+      'Missing backlog evidence',
+    );
     await userEvent.click(within(card).getByRole('button', { name: 'Send 3 requests' }));
     expect(fake.sendRequests).toHaveBeenCalledExactlyOnceWith({
       requests: ['r-p1', 'r-p2', 'r-p3'].map((requestId) => expect.objectContaining({ requestId })),
       followUp: true,
+      reason: 'Missing backlog evidence',
     });
     expect(
       await screen.findByText('3 evidence requests sent. My desk will tell you if anyone goes quiet.'),

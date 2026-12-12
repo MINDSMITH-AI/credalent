@@ -15,7 +15,7 @@ import {
   type InterviewsContract,
   type ScorecardDraft,
 } from '@credalent/interviews';
-import { createInterviews } from '@credalent/interviews/composition';
+import { createInterviews, interviewAuditPorts } from '@credalent/interviews/composition';
 import type { Competency, JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -1063,16 +1063,8 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
       previewScoreChange: unwired,
       applyScoreChange: unwired,
       recordSummaryEvidence: unwired,
-      auditPanel: (ctx, { interviewId, interviewerUserId, added, note }) =>
-        audit.record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          {
-            action: added ? 'interview.interviewer_added' : 'interview.interviewer_withdrawn',
-            subject: { type: 'interview', id: interviewId },
-            ...(note && { note }),
-            after: { interviewerUserId },
-          },
-        ),
+      // The audit wiring the web app passes (apps/web/src/server/interviews.ts, AIV-P1-517).
+      ...interviewAuditPorts(audit),
     });
     youssef = await apply(w1, seniorAi.jobId, 'Youssef Aziz');
     first = (
@@ -1122,9 +1114,23 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
       expect.objectContaining({
         action: 'interview.interviewer_added',
         actor: { type: 'user', id: AYESHA },
-        after: { interviewerUserId: LINA },
+        after: { interviewerUserId: LINA, jobId: seniorAi.jobId, candidateId: expect.any(String) },
       }),
     ]);
+    // AIV-P1-517 "Scheduling Round 1 appears in the job's trail on PostgreSQL", through the app's audit wiring.
+    // SAFETY: mutation check: dropped auditScheduled from interviewAuditPorts -> this test failed (no booking in the trail)
+    const trailOf = (jobId: string) =>
+      withWorkspace(app, w1, (tx) => createAudit(app).listForJob(w1, { jobId, resultIds: [] }, { tx }));
+    expect((await trailOf(seniorAi.jobId)).filter((e) => e.action === 'interview.scheduled')).toEqual([
+      expect.objectContaining({
+        actor: { type: 'user', id: AYESHA },
+        subject: { type: 'interview', id: first },
+        after: expect.objectContaining({ jobId: seniorAi.jobId, interviewerUserId: AYESHA }),
+      }),
+    ]);
+    expect(
+      (await trailOf('0190d4a2-0000-7000-8000-0000000000ff')).filter((e) => e.action === 'interview.scheduled'),
+    ).toEqual([]);
     // Lina, an interviewer, sees her own interview of the round, not Ayesha's.
     expect((await roundOf(LINA)).map((i) => i.interviewerUserId)).toEqual([LINA]);
   });
@@ -1186,7 +1192,7 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
       expect.objectContaining({
         action: 'interview.interviewer_withdrawn',
         note: 'Travelling that day',
-        after: { interviewerUserId: DANIEL },
+        after: { interviewerUserId: DANIEL, jobId: seniorAi.jobId, candidateId: expect.any(String) },
       }),
     );
     await as(AYESHA, w1, (ctx) => panel.withdrawInterviewer(ctx, of(LINA), 'Busy'));

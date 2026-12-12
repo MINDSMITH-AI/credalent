@@ -152,15 +152,16 @@ export type JobErrorCode = keyof typeof MESSAGES;
 
 /**
  * Refused because the job is closed (AIV-P1-478): nothing is added to it or sent from it until a person reopens it.
- * A `ForbiddenError`, so every caller that maps a refusal to HTTP 403 maps this one too.
- * shortcut: the web app shows its generic 403 page for it (only the MCP connector says "This job is closed"); the closed
- * job's pages offer none of these actions, so only a stale tab reaches it. Map it per service if pilots hit it.
+ * A `ForbiddenError`, so every caller that maps a refusal to HTTP 403 maps this one too; `jobId` (opaque) lets the web
+ * app send a stale tab to the job's page, which says the job is closed (AIV-P1-517).
  */
 export class JobClosedError extends ForbiddenError {
-  constructor() {
+  readonly jobId: string | null;
+  constructor(jobId: string | null = null) {
     super();
     this.name = 'JobClosedError';
     this.message = 'This job is closed. Reopen it to make changes.';
+    this.jobId = jobId;
   }
 }
 
@@ -168,8 +169,8 @@ export class JobClosedError extends ForbiddenError {
  * Throws `JobClosedError` for a closed job (AIV-P1-478). Every command that adds to a job or contacts someone about it
  * calls it with the stored job; viewing, exporting, recording a decision and revoking a link do not.
  */
-export function assertJobOpen(job: { stage?: string } | null | undefined): void {
-  if (job?.stage === 'closed') throw new JobClosedError();
+export function assertJobOpen(job: { stage?: string; id?: string; jobId?: string } | null | undefined): void {
+  if (job?.stage === 'closed') throw new JobClosedError(job.id ?? job.jobId ?? null);
 }
 
 /** A refused jobs operation. */

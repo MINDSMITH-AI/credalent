@@ -223,7 +223,7 @@ export interface DecisionsContract {
    * nothing. Access as `sharePack` (refused on a closed job); audited `pack.link_reissued` last. Throws `PackError`
    * `share_not_found`, `share_ended` (revoked, expired, or a racing second reissue).
    */
-  reissueShareLink(ctx: WorkspaceContext, shareId: string): Promise<{ token: string; expiresAt: Date }>;
+  reissueShareLink(ctx: WorkspaceContext, shareId: string, reason: string): Promise<{ token: string; expiresAt: Date }>;
   /**
    * "Undo send" (AIV-P1-268): within `UNDO_MS` of a send, revokes every link of it on the pack, takes back its emails
    * through `cancel` (the notifications contract's `cancelQueued`), and audits `pack.share_undone` per link, last. Access

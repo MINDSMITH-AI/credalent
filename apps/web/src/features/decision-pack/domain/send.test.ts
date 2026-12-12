@@ -131,6 +131,7 @@ describe('Feature: Send the shortlist to the client in Simple mode, its rules', 
       answerBy: '2026-12-08',
       remind: false,
       note: '',
+      reason: 'Client review',
     };
     expect(sendShortlistSchema.parse(input).recommended).toEqual([]);
     expect(sendShortlistSchema.safeParse({ ...input, recommended: [id(2)] }).success).toBe(true);

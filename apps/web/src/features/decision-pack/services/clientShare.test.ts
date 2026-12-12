@@ -54,7 +54,7 @@ vi.mock('next/navigation', () => ({
 
 const CPO = { name: 'CPO, Payments', email: 'cpo.payments@example.com' };
 const LEAD = { name: 'Panel lead', email: 'panel.lead@example.com' };
-const input = { jobId: JOB, packId: PACK, recipients: [CPO, LEAD] };
+const input = { jobId: JOB, packId: PACK, recipients: [CPO, LEAD], reason: 'Client review' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -86,6 +86,7 @@ describe('shareWithClient', () => {
       expect.anything(),
       {
         packId: PACK,
+        reason: 'Client review',
         recipients: [
           { ...CPO, view: { ...preview, preparedFor: CPO.name, accent: 'teal' } },
           { ...LEAD, view: { ...preview, preparedFor: LEAD.name, accent: 'teal' } },

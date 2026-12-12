@@ -97,6 +97,10 @@ const show = (value = page()) =>
 async function sendTo(name: string) {
   await userEvent.click(screen.getByRole('button', { name: `Send to ${name}` }));
   const card = screen.getByRole('dialog', { name: `Preview: send the shortlist to ${name}` });
+  await userEvent.type(
+    within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
+    'Client review',
+  );
   await userEvent.click(within(card).getByRole('button', { name: `Send to ${name}` }));
 }
 
@@ -149,6 +153,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
       answerBy: '2026-12-08',
       remind: true,
       note,
+      reason: 'Client review',
     });
     expect(fake.refresh).toHaveBeenCalled();
   });
@@ -286,7 +291,14 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     ])
       expect(card.textContent).toContain(text);
     expect(fake.send).not.toHaveBeenCalled();
-    await userEvent.click(within(card).getByRole('button', { name: 'Send to Huda Client' }));
+    // AIV-P1-517 "The send waits for a reason".
+    const confirm = within(card).getByRole('button', { name: 'Send to Huda Client' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    await userEvent.type(
+      within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
+      'Client review',
+    );
+    await userEvent.click(confirm);
     expect(fake.send).toHaveBeenCalledOnce();
     // The refresh brings the send in, as the server renders it.
     rerender(
@@ -419,8 +431,17 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     const card = screen.getByRole('dialog', { name: 'Preview: issue a new link for Huda Client' });
     expect(card.textContent).toContain('The old link stops working at once.');
     expect(fake.reissue).not.toHaveBeenCalled();
+    await userEvent.type(
+      within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
+      'Client lost the email',
+    );
     await userEvent.click(within(card).getByRole('button', { name: 'Issue a new link' }));
-    expect(fake.reissue).toHaveBeenCalledExactlyOnceWith({ jobId: id(9), packId: id(20), shareId: id(21) });
+    expect(fake.reissue).toHaveBeenCalledExactlyOnceWith({
+      jobId: id(9),
+      packId: id(20),
+      shareId: id(21),
+      reason: 'Client lost the email',
+    });
     expect((screen.getByRole('textbox', { name: 'Link to send to Huda Client' }) as HTMLInputElement).value).toBe(
       'https://credalent.example/share/t2',
     );
