@@ -4043,7 +4043,7 @@
       "risks": "Outstanding risks",
       "round1": "Round 1 finding",
       "none": "None stated in this summary.",
-      "suggestion": "Credalent’s suggestion:",
+      "suggestion": "Credalent suggests",
       "interviewer": "{round} interviewer: {recommendation}",
       "preparedWith": "Prepared with Credalent · A person decides.",
       "sources": "Sources",
@@ -4398,6 +4398,28 @@
       "packName": "Shortlist for {client}, {date, date, weekday} {date, date, dayMonth}",
       "reason": "Sent to the client as a shortlist",
       "openPreview": "Open full preview"
+    },
+    "youDecide": "You record each decision. Credalent only suggests.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "draftNote": "Draft the note to the {agency, select, yes {client} other {hiring owner}}"
+    },
+    "summaryCards": {
+      "label": "Pack summary",
+      "competencies": "{count, plural, one {# competency} other {# competencies}} · {mustHaves, plural, =0 {no must-haves} one {# must-have} other {# must-haves}}",
+      "candidates": "{count, plural, one {# candidate} other {# candidates}}",
+      "decisions": "{advance} advance · {hold} hold · {no} do not advance",
+      "undecided": "No decisions recorded yet",
+      "clientSees": "{agency, select, yes {Client} other {Hiring owner}} sees scores and evidence"
+    },
+    "member": {
+      "backed": "backed",
+      "strengths": "{count, plural, one {# strength} other {# strengths}}",
+      "risks": "{count, plural, one {# risk} other {# risks}}",
+      "round": "{round}: {count, plural, one {# scorecard} other {# scorecards}}",
+      "why": "Why",
+      "whyMeta": "Strengths, risks and the Round 1 finding",
+      "showWhy": "Show why for {name}"
     }
   },
   "ranking": {

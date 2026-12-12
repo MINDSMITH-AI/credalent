@@ -1,9 +1,44 @@
 'use client';
+// AIV-P1-515: ported to the Credalent Blue artboard R-Pack 6.3 (docs/01-design/artboards/R-Pack.dc.html): "You record
+// each decision. Credalent only suggests." under the title, the assistant strip, three summary cards with their tiles
+// ("What the job needs", "N candidates" with the decisions so far, "Client sees scores and evidence" with "Preview the
+// client view"), and per member a card with the Ring (backed solid, claims dotted), "N strengths", "N risks", the
+// latest round's scorecards as a chip, the decision segments beside them and "Why" below. Deviations, each with its reason:
+// - no "Download PDF": Credalent makes no PDF of a pack (a link can be revoked and expire; a file cannot, epic #958);
+// - "Send to client" is the existing "Share pack" dialog (AIV-P1-268 keeps it), secondary: the view's one primary
+//   button is "Record decisions", the decision the person makes (AGENTS.md 1.5);
+// - the assistant strip has no mono tool name: no MCP tool acts on a pack yet (the artboard's "pack" is not one), and
+//   its question is passed to `onAsk` from the page, which the integrator wires to Ask Credalent;
+// - "N strengths" and "N risks" count the cited summary's statements, shown only once that summary is ready; the round
+//   chip names the latest round and its submitted scorecards ("Round 1: 2 scorecards"), not "shown": the finding
+//   itself is under "Why", cited;
+// - the decision is the shared SegmentedControl with its visible legend and the next round's name ("Advance to Round
+//   2"), nothing chosen at first (AGENTS.md 1.5);
+// - "Why" opens by default and holds the interview results, the cited summary with its sources and the violet
+//   "Credalent suggests" note, so the evidence is read before deciding (AGENTS.md 1.6); the artboard draws it closed
+//   with three chips;
+// - the must-haves, success statement and weights stay in their own card under the summary cards (AIV-P1-287);
+// - the Ring is 112 px (the shared Ring's summary size), not 88 px, and the tiles the shared Tile's 40 px, not 48 px.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, ScoreWithUncertainty, Skeleton, ValueBasis, buttonClassName } from '@credalent/ui';
+import {
+  Accordion,
+  Agent,
+  Button,
+  Card,
+  CheckIcon,
+  Link as UiLink,
+  Chip,
+  ClockIcon,
+  PeopleIcon,
+  Ring,
+  Skeleton,
+  Tile,
+  ValueBasis,
+  buttonClassName,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -92,8 +127,11 @@ export function DecisionPack({
   facts,
   share,
   hire,
+  onAsk,
 }: {
   view: DecisionPackView;
+  /** The assistant strip's question, for Ask Credalent; without it the strip's question does nothing yet. */
+  onAsk?: ((question: string) => void) | undefined;
   record?: RecordView;
   /** "Record hire" for a recruiter or an admin once the pack is decided (AIV-P2-032); without it the hires are read-only. */
   hire?: HireView;
@@ -118,7 +156,7 @@ export function DecisionPack({
         <Button onClick={view.onRetry}>{t('ranking.retry')}</Button>
       </div>
     );
-  return <Pack pack={view.pack} record={record} hire={hire} note={note} facts={facts} share={share} />;
+  return <Pack pack={view.pack} record={record} hire={hire} note={note} facts={facts} share={share} onAsk={onAsk} />;
 }
 
 function Pack({
@@ -128,6 +166,7 @@ function Pack({
   note,
   facts,
   share,
+  onAsk,
 }: {
   pack: PackPage;
   record: RecordView | undefined;
@@ -135,10 +174,13 @@ function Pack({
   note: NoteView | undefined;
   facts: FactsView | undefined;
   share: { view: ShareView; links: ClientLinks; results: ResultsView } | undefined;
+  onAsk: ((question: string) => void) | undefined;
 }) {
   const t = useTranslations();
   const names = new Map(pack.members.map((m) => [m.candidateId, m.name ?? t('ranking.unnamed')] as const));
   // Read-only once recorded, before the page is read again too, and for anyone but a recruiter or an admin.
+  // An in-house pack goes to its hiring owner; only an agency's names a client (AIV-P1-165).
+  const draftNote = t('decisionPack.agent.draftNote', { agency: pack.client ? 'yes' : 'no' });
   const readOnly = pack.decided !== null || !pack.mayDecide || Boolean(record?.recordedAt);
   // jobPageHref builds the path from the job id, which typed routes cannot check.
   const ranking = (label: string, variant: 'primary' | 'secondary') => (
@@ -161,6 +203,7 @@ function Pack({
           {pack.client && (
             <p className="text-meta text-text-2">{t('decisionPack.preparedFor', { client: pack.client })}</p>
           )}
+          <p className="text-body text-text-2">{t('decisionPack.youDecide')}</p>
         </div>
         {/* packHref and compareHref build their paths from opaque ids, which typed routes cannot check. */}
         <div className="flex flex-wrap gap-2">
@@ -177,9 +220,6 @@ function Pack({
               {t('decisionPack.openComparison')}
             </Link>
           )}
-          <Link href={`${packHref(pack.jobId, pack.packId)}/preview` as Route} className={buttonClassName('secondary')}>
-            {t('decisionPack.openPreview')}
-          </Link>
           {share && pack.members.length > 0 && (
             <ShareWithClient
               view={share.view}
@@ -196,11 +236,16 @@ function Pack({
       </div>
       {share && <ClientLinksList view={share.view} links={share.links} />}
       {share && share.links.results.length > 0 && <SentResults results={share.links.results} />}
+      <Agent
+        prompt={t('decisionPack.agent.prompt')}
+        suggestions={[{ id: draftNote, label: draftNote }]}
+        onSelect={(question) => onAsk?.(question)}
+      />
+      <SummaryCards pack={pack} record={record} />
       {pack.role && (
         <Card>
           <div className="flex flex-wrap gap-x-10 gap-y-5">
             <div className="flex min-w-0 flex-[2_1_380px] flex-col gap-2">
-              <h3 className="text-section text-text">{t('decisionPack.role.needs')}</h3>
               {pack.role.successStatement && <p className="text-body text-text-2">{pack.role.successStatement}</p>}
               {/* The must-haves and the level each needs (AIV-P1-287), so the box is never empty. */}
               {pack.role.mustHaves.length ? (
@@ -234,18 +279,24 @@ function Pack({
           <TopSummary members={pack.members} />
           {pack.mayPrepare && note && <PackNote view={note} />}
           {pack.members.map((m) => (
-            <Member key={m.candidateId} jobId={pack.jobId} member={m}>
+            <Member
+              key={m.candidateId}
+              jobId={pack.jobId}
+              member={m}
+              decision={
+                <DecisionChoice
+                  member={m}
+                  name={names.get(m.candidateId) ?? ''}
+                  record={record}
+                  readOnly={readOnly}
+                  next={pack.nextRound}
+                />
+              }
+            >
               {pack.mayPrepare && facts && (
                 <MemberFacts view={facts} member={m} name={names.get(m.candidateId) ?? ''} />
               )}
               {share && <ClientSaid links={share.links} candidateId={m.candidateId} />}
-              <DecisionChoice
-                member={m}
-                name={names.get(m.candidateId) ?? ''}
-                record={record}
-                readOnly={readOnly}
-                next={pack.nextRound}
-              />
             </Member>
           ))}
         </>
@@ -265,88 +316,192 @@ function Pack({
 function Member({
   jobId,
   member: m,
+  decision,
   children,
 }: {
   jobId: string;
   member: PackPage['members'][number];
+  /** The decision segments, beside the score as R-Pack draws them. */
+  decision: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations();
   const titleId = `member-${m.candidateId}`;
   const profile = profileHref(m.candidateId, jobId);
+  const name = m.name ?? t('ranking.unnamed');
+  const summary = m.summary.status === 'ready' ? m.summary.summary : null;
+  const lastRound = m.scorecards.at(-1);
+  const inLast = lastRound ? m.scorecards.filter((s) => s.round === lastRound.round).length : 0;
   return (
-    <section aria-labelledby={titleId}>
-      <Card>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <span className="flex flex-[1_1_200px] flex-col">
-              <h3 id={titleId} className="text-section text-text">
-                {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-                <Link href={profile as Route} className="underline-offset-2 hover:underline">
-                  {m.name ?? t('ranking.unnamed')}
-                </Link>
-              </h3>
-              {m.added && (
-                <span className="text-meta text-text-2">
-                  {t('decisionPack.addedBy', { name: m.added.by, date: m.added.at })}
-                </span>
-              )}
+    <Card as="section" aria-labelledby={titleId} flush>
+      <div className="flex flex-wrap items-center gap-5 p-6">
+        <Ring
+          size="summary"
+          value={m.backedScore}
+          upTo={m.upperBound}
+          label={t('score.backedUpToCompact', { backed: m.backedScore, upTo: m.upperBound })}
+          unit={t('decisionPack.member.backed')}
+          unavailableLabel={t('score.unavailable')}
+        />
+        <div className="flex min-w-50 flex-[1_1_200px] flex-col gap-1.5">
+          <h3 id={titleId} className="text-card text-text">
+            {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
+            <Link href={profile as Route} className="underline-offset-2 hover:underline">
+              {name}
+            </Link>
+          </h3>
+          {m.added && (
+            <span className="text-meta text-text-2">
+              {t('decisionPack.addedBy', { name: m.added.by, date: m.added.at })}
             </span>
-            <span className="max-w-80 min-w-60 flex-[1_1_240px]">
-              <ScoreWithUncertainty
-                compact
-                backed={m.backedScore}
-                upTo={m.upperBound}
-                backedLabel={(backed) => t('score.backed', { backed })}
-                captionLabel={(backed, upTo) => t('score.backedUpToCompact', { backed, upTo })}
-                upToLabel={(upTo) => t('score.upToCompact', { upTo })}
-                scaleLabel={(score) => t('score.ofHundred', { score })}
-                unavailableLabel={t('score.unavailable')}
-              />
-              {m.now && <ScoreNowLine now={m.now} joined={m.backedScore} added={m.added?.at ?? null} />}
-            </span>
-          </div>
-          <Interviews scorecards={m.scorecards} />
-          {m.summary.status === 'ready' ? (
-            <SummaryText
-              summary={m.summary.summary}
-              labels={{
-                strengths: t('decisionPack.summary.strengths'),
-                risks: t('decisionPack.summary.risks'),
-                recommendation: t('decisionPack.summary.suggestion'),
-              }}
-              interviewers={m.scorecards.flatMap((s) =>
-                s.recommendation
-                  ? [
-                      {
-                        interviewId: s.interviewId,
-                        text: t('decisionPack.summary.interviewer', {
-                          round: s.roundName ?? t('interviews.roundNumber', { n: s.round }),
-                          recommendation: t(`scorecard.recommendations.${s.recommendation}`, { round: s.round }),
-                        }),
-                      },
-                    ]
-                  : [],
-              )}
-              // A source opens its evidence item on the profile, by opaque id; the assessment's facts open the profile.
-              hrefFor={(itemId) => (itemId ? `${profile}#${evidenceAnchor(itemId)}` : profile)}
-            />
-          ) : m.summary.status === 'preparing' ? (
-            <output className="block text-body text-text-2">{t('decisionPack.summary.preparing')}</output>
-          ) : (
-            <>
-              <p className="text-body text-text-2">{t('decisionPack.summary.unavailable')}</p>
-              <Needs
-                title={t('decisionPack.summary.strengths')}
-                rows={m.summary.strengths}
-                empty={t('decisionPack.preview.noStrengths')}
-              />
-            </>
           )}
-          {children}
+          <div className="flex flex-wrap gap-2">
+            {summary && (
+              <>
+                <Chip tone="ok" icon={<CheckIcon className="size-3.5" />}>
+                  {t('decisionPack.member.strengths', { count: summary.strengths.length })}
+                </Chip>
+                <Chip tone="warn" icon={<ClockIcon className="size-3.5" />}>
+                  {t('decisionPack.member.risks', { count: summary.risks.length })}
+                </Chip>
+              </>
+            )}
+            {lastRound && (
+              <Chip tone="info">
+                {t('decisionPack.member.round', {
+                  round: lastRound.roundName ?? t('interviews.roundNumber', { n: lastRound.round }),
+                  count: inLast,
+                })}
+              </Chip>
+            )}
+          </div>
+          {m.now && <ScoreNowLine now={m.now} joined={m.backedScore} added={m.added?.at ?? null} />}
         </div>
-      </Card>
-    </section>
+        <div className="min-w-0 flex-[1_1_320px]">{decision}</div>
+      </div>
+      <Accordion
+        defaultOpen
+        title={t('decisionPack.member.why')}
+        meta={t('decisionPack.member.whyMeta')}
+        toggleLabel={t('decisionPack.member.showWhy', { name })}
+      >
+        <Interviews scorecards={m.scorecards} />
+        {m.summary.status === 'ready' ? (
+          <SummaryText
+            summary={m.summary.summary}
+            labels={{
+              strengths: t('decisionPack.summary.strengths'),
+              risks: t('decisionPack.summary.risks'),
+              recommendation: t('decisionPack.summary.suggestion'),
+            }}
+            interviewers={m.scorecards.flatMap((s) =>
+              s.recommendation
+                ? [
+                    {
+                      interviewId: s.interviewId,
+                      text: t('decisionPack.summary.interviewer', {
+                        round: s.roundName ?? t('interviews.roundNumber', { n: s.round }),
+                        recommendation: t(`scorecard.recommendations.${s.recommendation}`, { round: s.round }),
+                      }),
+                    },
+                  ]
+                : [],
+            )}
+            // A source opens its evidence item on the profile, by opaque id; the assessment's facts open the profile.
+            hrefFor={(itemId) => (itemId ? `${profile}#${evidenceAnchor(itemId)}` : profile)}
+          />
+        ) : m.summary.status === 'preparing' ? (
+          <output className="block text-body text-text-2">{t('decisionPack.summary.preparing')}</output>
+        ) : (
+          <>
+            <p className="text-body text-text-2">{t('decisionPack.summary.unavailable')}</p>
+            <Needs
+              title={t('decisionPack.summary.strengths')}
+              rows={m.summary.strengths}
+              empty={t('decisionPack.preview.noStrengths')}
+            />
+          </>
+        )}
+        {children}
+      </Accordion>
+    </Card>
+  );
+}
+
+/** R-Pack's three summary cards: what the job needs, the candidates and the decisions so far, what the client sees. */
+function SummaryCards({ pack, record }: { pack: PackPage; record: RecordView | undefined }) {
+  const t = useTranslations('decisionPack');
+  const decisions = pack.members.map((m) => m.decision ?? record?.choices[m.candidateId]);
+  const count = (d: string) => decisions.filter((x) => x === d).length;
+  const cards = [
+    {
+      key: 'needs',
+      icon: (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <path d="M4 6h5M4 12h5M4 18h5M12 6h8M12 12h5M12 18h3" />
+        </svg>
+      ),
+      title: t('role.needs'),
+      meta: pack.role
+        ? t('summaryCards.competencies', {
+            count: pack.role.competencies.length,
+            mustHaves: pack.role.mustHaves.length,
+          })
+        : null,
+    },
+    {
+      key: 'members',
+      icon: <PeopleIcon className="size-4.5" />,
+      title: t('summaryCards.candidates', { count: pack.members.length }),
+      meta: decisions.some(Boolean)
+        ? t('summaryCards.decisions', {
+            advance: count('advance'),
+            hold: count('hold'),
+            no: count('do_not_advance'),
+          })
+        : t('summaryCards.undecided'),
+    },
+    {
+      key: 'client',
+      icon: (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      ),
+      title: t('summaryCards.clientSees', { agency: pack.client ? 'yes' : 'no' }),
+      meta: <UiLink href={`${packHref(pack.jobId, pack.packId)}/preview`}>{t('openPreview')}</UiLink>,
+    },
+  ];
+  return (
+    <ul aria-label={t('summaryCards.label')} className="grid gap-5 md:grid-cols-3">
+      {cards.map((c) => (
+        <Card key={c.key} as="li" contentClassName="flex items-center gap-4">
+          <Tile>{c.icon}</Tile>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="text-card text-text">{c.title}</h3>
+            {c.meta && <span className="text-meta text-text-2">{c.meta}</span>}
+          </div>
+        </Card>
+      ))}
+    </ul>
   );
 }
 

@@ -10,7 +10,8 @@ import type { PackPreview } from '../domain/pack.ts';
 // 2026; the canvas does not draw it yet, so the spec is AIV-P1-175 and AIV-P1-176): the title block, "Recruiter's
 // note", four tiles and "Side by side, competency by competency", then the line under the table.
 // Deviations, each for a rule or the shared components:
-// - the note's start rule is ink, not the workspace accent: ADR-016 keeps the accent on the tile and the header band;
+// - the note is the shared Card with no start rule (AIV-P1-515: Card has no edge variant, and ADR-016 keeps the
+//   workspace accent on the tile and the header band);
 // - the tiles are the shared Kpi (16 px padding, 20 px figure); "How this shortlist was formed" is a Card in the
 //   same frame, as Kpi has no list. Every tile carries its value-basis marker (AGENTS.md 1.7);
 // - the numbers of every bar are visible text ("1 / 3"), and the sentence opens on hover, focus and tap and is the
@@ -35,16 +36,13 @@ export function PackOverview({ preview }: { preview: PackPreview }) {
         </h2>
       </div>
       {preview.note && (
-        <section
-          aria-labelledby="pack-note"
-          className="rounded-card border border-s-4 border-border border-s-text bg-surface p-4 shadow-1"
-        >
+        <Card as="section" aria-labelledby="pack-note">
           <h3 id="pack-note" className="text-meta font-semibold text-text-2">
             {t('overview.note')}
           </h3>
           <p className="mt-1.5 text-body whitespace-pre-line text-text">{preview.note}</p>
           <p className="mt-2 text-meta text-text-2">{t('overview.signed', { workspace: preview.workspace })}</p>
-        </section>
+        </Card>
       )}
       {members.length === 0 && <p className="text-body text-text">{t('overview.empty')}</p>}
       <Tiles preview={preview} />

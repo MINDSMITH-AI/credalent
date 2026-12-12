@@ -313,8 +313,8 @@ describe('DecisionPack', () => {
     const huda = { ...sara, recommendation: { ...sara.recommendation, focus: 'Cost and reliability' } };
     show(page([member('p3', 'Huda Al Mansoori', { status: 'ready', summary: huda })]));
     const card = screen.getByRole('region', { name: 'Huda Al Mansoori' });
-    expect(within(card).getByText('Credalent’s suggestion:').textContent).toBe(
-      'Credalent’s suggestion: advance, and look into Cost and reliability next [1]',
+    expect(within(card).getByText('Credalent suggests').parentElement?.textContent).toBe(
+      'Credalent suggests advance, and look into Cost and reliability next [1]',
     );
     expect(within(card).getByText('Prepared with Credalent · A person decides.')).toBeTruthy();
     expect(card.textContent).not.toContain('Your recommendation');
@@ -327,7 +327,11 @@ describe('DecisionPack', () => {
     expect(
       document.querySelectorAll('[aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]'),
     ).toHaveLength(0);
-    expect(screen.queryByRole('button')).toBeNull();
+    // AIV-P1-515: only the assistant strip's question and the "Why" toggle; no decision button.
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Draft the note to the hiring owner',
+      'Show why for Huda Al Mansoori',
+    ]);
   });
 
   it('Scenario: Generated text without a valid citation is not shown: "Summary unavailable" with the raw strengths list', () => {
@@ -346,7 +350,7 @@ describe('DecisionPack', () => {
       'Python services',
     );
     expect(card.textContent).not.toContain('Cost and reliability');
-    expect(within(card).queryByText('Credalent’s suggestion:')).toBeNull();
+    expect(within(card).queryByText('Credalent suggests')).toBeNull();
   });
 
   it("Scenario: The AI summary sits beside the interviewer's view, both visible when they differ (AIV-P1-471)", () => {
@@ -360,7 +364,7 @@ describe('DecisionPack', () => {
     };
     show(page([fatima]));
     const card = screen.getByRole('region', { name: 'Fatima Al Hammadi' });
-    expect(within(card).getByText(/^Credalent’s suggestion:/).textContent).toContain('hold');
+    expect(within(card).getByText('Credalent suggests').parentElement?.textContent).toContain('hold');
     // One line per scorecard whose recommendation the reader may see.
     expect(
       within(card)
