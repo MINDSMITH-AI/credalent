@@ -1,15 +1,8 @@
-// Deviations from the SignIn artboard (docs/01-design/artboards/SignIn.dc.html): the primary button reads "Continue
-// with email", not the white "Sign in with Microsoft" button, until the tenant federates Microsoft accounts (AIV-P1-058);
-// no "Last used" tag, invite banner, trust row, glows, rise or float motion, or the other card states (Microsoft
-// explainer, no account, choose a workspace); no "Email me a sign-in code" or company single sign-on (AIV-P1-057); the
-// email field and "Forgot password?" are gone because the tenant's page owns both; no environment pill, language
-// switch or footer links (Arabic and the legal pages are not shipped); "Keep me signed in" stays, since it sets the
-// session length (auth.ts); the proof card is a plain decorative sample without the hatched claim range or competency
-// rows; title 32/40 and card 472 px are the shared AuthPage sizes; the points explain a claim in plain words
-// (AIV-P1-165 §15).
-import { Button, Checkbox } from '@credalent/ui';
-import type { Route } from 'next';
-import Link from 'next/link';
+// Sign in (AIV-P1-516), the form of R-SignIn on the shared AuthPage, whose header lists the page's deviations. The
+// primary button reads "Continue with email" and goes to the tenant's page, where the email and password are typed;
+// "Keep me signed in" stays, since it sets the session length (auth.ts); no environment pill, language switch or footer
+// links (Arabic and the legal pages are not shipped).
+import { Button, Checkbox, Link as TextLink, Note } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { signUpPath } from '../domain/signIn.ts';
@@ -26,7 +19,7 @@ type SignInFormLabels = {
   passwordNote: string;
   remember: string;
   signIn: string;
-  or: string;
+  errorLead: string;
   google: string;
   newHere: string;
   createWorkspace: string;
@@ -61,20 +54,14 @@ export function SignInForm({ action, next, error, labels: l, google, candidateNo
       lead={l.lead}
     >
       {error && (
-        <p role="alert" className="text-body text-text">
-          {error}
-        </p>
+        <Note tone="err" lead={l.errorLead}>
+          <span role="alert">{error}</span>
+        </Note>
       )}
       {candidateNotice && (
-        <p className="rounded-[10px] border border-border bg-surface-subtle p-3.5 text-body text-text">
-          {candidateNotice.text}{' '}
-          <Link
-            href={CANDIDATE_HOME as Route}
-            className="font-semibold text-text underline decoration-1 underline-offset-3"
-          >
-            {candidateNotice.link}
-          </Link>
-        </p>
+        <Note>
+          {candidateNotice.text} <TextLink href={CANDIDATE_HOME}>{candidateNotice.link}</TextLink>
+        </Note>
       )}
       <form action={action} className="flex flex-col gap-4">
         <input type="hidden" name="next" value={next} />
@@ -83,23 +70,14 @@ export function SignInForm({ action, next, error, labels: l, google, candidateNo
           {l.signIn}
         </Button>
         {google && (
-          <>
-            <p className="text-center text-meta text-text-2">{l.or}</p>
-            <Button type="submit" name="method" value="google" size="large">
-              {l.google}
-            </Button>
-          </>
+          <Button type="submit" name="method" value="google">
+            {l.google}
+          </Button>
         )}
-        <p className="rounded-[10px] bg-surface-subtle p-3.5 text-meta text-text-2">{l.passwordNote}</p>
+        <Note>{l.passwordNote}</Note>
       </form>
-      <p className="text-body text-text-2">
-        {l.newHere}{' '}
-        <Link
-          href={signUpPath(next) as Route}
-          className="font-semibold text-text underline decoration-1 underline-offset-3"
-        >
-          {l.createWorkspace}
-        </Link>
+      <p className="text-meta text-text-3">
+        {l.newHere} <TextLink href={signUpPath(next)}>{l.createWorkspace}</TextLink>
       </p>
     </AuthPage>
   );

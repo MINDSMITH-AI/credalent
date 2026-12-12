@@ -644,29 +644,32 @@
   },
   "signIn": {
     "title": "Sign in",
-    "headline": "Hire on <mark>evidence</mark>, not claims.",
+    "headline": "A clearer view of <mark>every hire.</mark>",
     "points": {
       "cites": "Every score cites the work it rests on.",
       "claims": "Claims are labelled as claims: what a CV says that no work shows yet.",
       "people": "Nobody is rejected automatically."
     },
-    "heading": "Sign in to Credalent",
-    "lead": "Use your work email. Your password goes only to our secure sign-in page.",
+    "heading": "Welcome back",
+    "lead": "Sign in to your workspace.",
     "panelLead": "Sign in to see who can actually do the job, and what still rests on their word.",
     "proof": {
       "name": "Sample candidate",
       "role": "Senior AI Engineer · sample ranking",
-      "score": "68",
-      "source": "Evidence",
-      "evidence": "Wrote most of her evaluation harness: <mark>412 of 460 commits</mark>."
+      "sample": "Sample",
+      "unit": "backed",
+      "upTo": "Up to {upTo} if the claim holds",
+      "evidence": "Wrote most of her evaluation harness: 412 of 460 commits.",
+      "cited": "412 of 460 commits",
+      "markLabel": "cited evidence",
+      "source": "Evidence · commit history"
     },
     "continue": "Continue with email",
     "passwordNote": "Next, you’ll enter your password on our secure sign-in page.",
     "remember": "Keep me signed in",
     "signIn": "Sign in",
-    "or": "or",
     "google": "Continue with Google",
-    "newHere": "New to Credalent?",
+    "newHere": "New here?",
     "createWorkspace": "Create a workspace",
     "candidateNotice": "You are signed in as a candidate. To hire, sign in as a recruiter below.",
     "goToMyApplications": "Go to My applications",
@@ -677,7 +680,9 @@
       "mfaRequired": "Sign in again with Google, or with your password and a second factor, such as a code sent to your email.",
       "signInAgain": "To connect an app, sign in again. It keeps your account safe if someone else has your browser.",
       "failed": "Sign-in did not finish. Try again."
-    }
+    },
+    "errorLead": "Not signed in.",
+    "or": "or"
   },
   "oauthConsent": {
     "pageTitle": "Connect an app",
@@ -962,10 +967,10 @@
   },
   "signUp": {
     "title": "Create your workspace",
-    "lead": "Start with your work email. You can invite your team afterwards.",
+    "lead": "Two minutes. No card needed for a pilot.",
     "panelLead": "Set up Credalent for your hiring team. Your first job takes about ten minutes to define.",
     "start": "Continue with email",
-    "haveAccount": "Already have a workspace?",
+    "haveAccount": "Already have one?",
     "signIn": "Sign in"
   },
   "signup": {
