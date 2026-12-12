@@ -43,7 +43,7 @@ export type InvitationPorts<Tx> = {
   revokeJobAccess(ctx: WorkspaceContext<Tx>, grantId: string): Promise<void>;
   /**
    * Throws `JobClosedError` for a closed job (the jobs contract's `assertJobOpen`, AIV-P1-517). The app supplies it:
-   * this module cannot read jobs. Without it, "Copy the link again" does not check the job.
+   * this module cannot read jobs. Without it, "Copy the link again" on a job is refused rather than left unchecked.
    */
   jobOpen?(ctx: WorkspaceContext<Tx>, jobId: string): Promise<void>;
 };
@@ -175,7 +175,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         if (!open.some((i) => i.id === invitationId && invitesOwnerOf(i, jobId)))
           throw new WorkspaceError('invitation_invalid');
         // A closed job gives nobody new access (AIV-P1-517): its owner link is not made again until it reopens.
-        await ports.jobOpen?.(ctx, jobId);
+        if (!ports.jobOpen) throw new Error('The job check is not wired in this app');
+        await ports.jobOpen(ctx, jobId);
       }
       const token = newToken(ctx.workspaceId);
       const expiresAt = invitationExpiry(now(), withDefaults(await store.readSettings(ctx.workspaceId)).invitationDays);

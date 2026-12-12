@@ -159,19 +159,22 @@ export function shareUseCases(ports: SharePorts) {
 
   /** The pack, locked until commit, when the context sees its job and may prepare packs on it (`pack.prepare`). */
   async function preparing(ctx: WorkspaceContext, packId: string, lock = true, sending = false) {
-    const pack = z.uuid().safeParse(packId).success
-      ? await storeFor(ctx.tx).findPack(ctx.workspaceId, packId, lock)
-      : null;
+    const valid = z.uuid().safeParse(packId).success;
+    // SAFETY: one lock order with a close (AIV-P1-517): job, then share, then pack. A send reads the pack unlocked,
+    // holds the job, and only then locks the pack, so it never holds the pack while waiting on a closing job.
+    const pack = valid ? await storeFor(ctx.tx).findPack(ctx.workspaceId, packId, lock && !sending) : null;
     const job = pack && (await ports.job(ctx, pack.jobId));
     if (!pack || !job) throw new PackError('pack_not_found');
     await authorize(ctx, 'pack.prepare', job);
+    if (!sending) return pack;
     // A closed job sends nothing new (AIV-P1-478), and a close cannot slip in before this commits (AIV-P1-517);
     // revoking or undoing a link still works.
-    if (sending) {
-      assertJobOpen(job);
-      await ports.holdOpen(ctx, job.jobId);
-    }
-    return pack;
+    assertJobOpen(job);
+    await ports.holdOpen(ctx, job.jobId);
+    if (!lock) return pack;
+    const locked = await storeFor(ctx.tx).findPack(ctx.workspaceId, packId, true);
+    if (!locked) throw new PackError('pack_not_found');
+    return locked;
   }
 
   /** `preparing`, for what may leave with the decisions (AIV-P1-306): a decided pack, with no raw file or contact detail. */

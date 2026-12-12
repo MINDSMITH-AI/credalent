@@ -542,6 +542,8 @@ describe('Feature: Send evidence requests after the preview (AIV-P1-039)', () =>
     // Actor and change, never the message (AGENTS.md 1.2, 3.6).
     expect(sent).toMatchObject({
       actor: { type: 'user', id: ALEX },
+      // AIV-P1-517: the person's reason is the note.
+      note: 'Synthetic: missing evidence',
       before: { status: 'draft' },
       after: { status: 'sent', followUpMaxCount: 0 },
     });

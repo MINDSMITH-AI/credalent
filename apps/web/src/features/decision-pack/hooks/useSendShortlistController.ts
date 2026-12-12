@@ -139,6 +139,7 @@ export function useSendShortlistController(
         const result: SendResult = await services.sendShortlist(input);
         setConfirming(false);
         if (result.status === 'error') return setError(result.error);
+        setReason('');
         // Each link once, to copy (AIV-P1-477), emailed or not.
         setLinked(result.links.length > 0 ? result.links : null);
         setEmailed(result.status === 'sent');
@@ -161,7 +162,11 @@ export function useSendShortlistController(
       );
     },
     reissuing,
-    onReissuing: setReissuing,
+    // Each link's card starts with no reason of its own (AIV-P1-517).
+    onReissuing: (shareId) => {
+      setReissuing(shareId);
+      setReissueReason('');
+    },
     async onReissue(shareId, client) {
       const packId = page.sent?.packId;
       if (!packId) return;

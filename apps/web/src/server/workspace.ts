@@ -15,7 +15,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { revalidatePath } from 'next/cache';
 import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { cache } from 'react';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from './auth';
 import { getDb } from './db';
 import { getJobs } from './jobs';
@@ -51,15 +51,14 @@ function refused(error: unknown): void {
   if (error instanceof SecondFactorRequiredError) redirect(SECOND_FACTOR);
   // A stale tab on a closed job (AIV-P1-517): back to the job, whose every page says "This job is closed. Reopen it to
   // make changes.", not the generic 403. The transaction has rolled back; the path holds the opaque id only.
-  if (error instanceof JobClosedError && error.jobId && UUID.test(error.jobId)) {
+  if (error instanceof JobClosedError && z.uuid().safeParse(error.jobId).success) {
     // The tab's job pages were read while it was open: read them again, so they say it is closed and offer nothing.
+    // Only commands (server actions) throw it; a page render never does, where revalidatePath would not be allowed.
     revalidatePath(`/app/jobs/${error.jobId}`, 'layout');
     redirect(`/app/jobs/${error.jobId}`);
   }
   if (error instanceof ForbiddenError) forbidden();
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // shortcut: refusals land on settings whatever page refused; carry the page's path when an admin action off settings
 // needs it.

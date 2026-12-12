@@ -941,4 +941,37 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
     expect(await shares.openShare(link?.token ?? '')).toEqual({ status: 'revoked' });
     await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
   });
+
+  // AIV-P1-517: the other order. The close holds the job first; a share on a pack that already has a live link waits on
+  // the job, never holding the pack, so the close revokes that link and the share is refused, with no deadlock.
+  // SAFETY: mutation check: locked the pack before holdOpen in preparing -> this test failed (deadlock detected, 40P01)
+  it('a share started while the job closes is refused, and the live link is revoked, with no deadlock', async () => {
+    const { token: live } = await share();
+    const before = (await shareRows()).length;
+    let entered!: () => void;
+    let release!: () => void;
+    const inside = new Promise<void>((resolve) => (entered = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const closing = as(ZAID, w1, (ctx) =>
+      jobs.closeJob(ctx, jobId, 'Synthetic: closed before a send.', async () => {
+        entered();
+        await gate;
+        for (const pack of await decisions.listPacks(ctx, jobId))
+          for (const s of await decisions.listShares(ctx, pack.id))
+            if (s.state === 'active') await decisions.revokeShare(ctx, s.id);
+      }),
+    );
+    await inside;
+    const sending = as(ZAID, w1, (ctx) =>
+      decisions.sharePack(ctx, { reason: 'Client review', packId, recipients: [{ ...CPO, view: view() }] }),
+    );
+    // The share is waiting on the close's hold of the job; let the close finish.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await closing;
+    await expect(sending).rejects.toMatchObject({ name: 'JobClosedError' });
+    expect(await shareRows()).toHaveLength(before);
+    expect(await shares.openShare(live)).toEqual({ status: 'revoked' });
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
+  });
 });

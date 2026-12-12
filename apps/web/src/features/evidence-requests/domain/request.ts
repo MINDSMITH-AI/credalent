@@ -1,8 +1,8 @@
 import type { FollowUpPolicy, OpenClaim } from '@credalent/evidence';
 import { auditReasonSchema } from '@credalent/audit';
+import { z } from 'zod';
 
 export { REASON_MAX } from '@credalent/audit';
-import { z } from 'zod';
 
 // AIV-P1-038: an evidence request's message, drafted for one person and one role and shown as a preview. Pure.
 

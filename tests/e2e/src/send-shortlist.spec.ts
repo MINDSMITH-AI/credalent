@@ -228,6 +228,8 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await page.getByRole('button', { name: 'Send to Huda Client' }).click();
   const card = page.getByRole('dialog', { name: 'Preview: send the shortlist to Huda Client' });
   await expect(card).toContainText('Nothing changes until you confirm.');
+  // AIV-P1-517 "The send waits for a reason".
+  await expect(card.getByRole('button', { name: 'Send to Huda Client' })).toBeDisabled();
   await expect(card).toContainText(/To: huda\+send-\d+@example\.com/);
   await expectAccessible(page);
   expect(await stored()).toMatchObject({ links: 0, emails: 0, shared: 0 });
