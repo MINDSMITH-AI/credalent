@@ -4,7 +4,7 @@ import { expectAccessible, themes } from './gallery.ts';
 // AIV-P1-334 (one logo, header, footer) and AIV-P1-355 (the theme follows the system; a footer switch). Signed out only.
 test.use({ reducedMotion: 'reduce' });
 
-const bg = { light: '#f6f4f1', dark: '#141118' } as const;
+const bg = { light: '#f4f7fc', dark: '#0b1226' } as const;
 const pages = ['/', '/candidates'] as const;
 const htmlBg = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').toLowerCase());

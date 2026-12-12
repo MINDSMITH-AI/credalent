@@ -42,7 +42,7 @@ export function Agent({ prompt, suggestions, onSelect, tool, confirmNote, classN
           {s.label}
         </button>
       ))}
-      {[tool ?? []].flat().map((name) => (
+      {([] as readonly string[]).concat(tool ?? []).map((name) => (
         <code
           key={name}
           className="inline-flex items-center rounded-tag border border-border bg-surface px-2 py-0.5 font-mono text-chip font-normal text-text-2"

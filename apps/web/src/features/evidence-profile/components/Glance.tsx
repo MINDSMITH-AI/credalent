@@ -101,8 +101,8 @@ export function GlanceSummary({
         {t('evidenceProfile.simple.summary')}
       </h2>
       {score ? (
-        // The ink band: the page's ink is its background and the on-ink colour its text, so it reads in light and dark.
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-text p-6 text-on-action">
+        // The ink band: the panel tokens are dark in both themes, so it reads in light and dark (AIV-P1-501).
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-panel p-6 text-on-panel">
           <Ring
             value={score.backedScore}
             upTo={score.upperBound}

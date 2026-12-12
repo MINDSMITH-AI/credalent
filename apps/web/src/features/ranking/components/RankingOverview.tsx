@@ -36,7 +36,7 @@ export function RankingOverview({
   skills?: number | undefined;
   /** False while a preview is open: its Confirm is then the view's one primary button. */
   primary?: boolean;
-  /** Opens Ask Credalent with the question; the shell wires it (left unwired, the question goes nowhere). */
+  /** Opens Ask Credalent with the question; absent for members who may not ask, who see no assistant strip. */
   onAsk?: ((question: string) => void) | undefined;
 }) {
   const t = useTranslations('ranking');
@@ -79,12 +79,14 @@ export function RankingOverview({
         </div>
       </div>
 
-      <Agent
-        prompt={t('board.agent.prompt')}
-        suggestions={suggestions}
-        onSelect={(id) => onAsk?.(suggestions.find((s) => s.id === id)?.label ?? '')}
-        tool={TOOLS}
-      />
+      {onAsk && (
+        <Agent
+          prompt={t('board.agent.prompt')}
+          suggestions={suggestions}
+          onSelect={(id) => onAsk(suggestions.find((s) => s.id === id)?.label ?? '')}
+          tool={TOOLS}
+        />
+      )}
 
       <section aria-label={t('simple.counts')} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
         <Kpi

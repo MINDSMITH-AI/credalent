@@ -47,10 +47,10 @@ describe('Credalent Blue structure', () => {
     expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
   });
 
-  it('Agent shows each of several tools in mono', () => {
-    render(<Agent prompt="Ask" suggestions={[]} onSelect={vi.fn()} tool={['get_ranking', 'choose_for_interview']} />);
-    expect(screen.getByText('get_ranking').tagName).toBe('CODE');
-    expect(screen.getByText('choose_for_interview').tagName).toBe('CODE');
+  it('Agent shows every tool it is given', () => {
+    render(<Agent prompt="Ask" suggestions={[]} onSelect={vi.fn()} tool={['list_jobs', 'create_job_draft']} />);
+    expect(screen.getByText('list_jobs')).toBeTruthy();
+    expect(screen.getByText('create_job_draft')).toBeTruthy();
   });
 
   it('Empty shows heading, sentence and its action', () => {

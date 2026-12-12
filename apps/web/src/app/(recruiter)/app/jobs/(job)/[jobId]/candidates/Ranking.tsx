@@ -4,6 +4,7 @@ import type { FollowUpPolicy } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
+import { useAskAssistant } from '@/features/assistant';
 import { useCvRetryController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
@@ -24,16 +25,12 @@ import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-fro
 export function Ranking({
   canSendEvidence,
   followUpPolicy,
-  onAsk,
   ...data
-}: RankingData & {
-  canSendEvidence: boolean;
-  followUpPolicy: FollowUpPolicy;
-  /** Opens Ask Credalent with a question from the assistant strip; unwired until the shell passes it (AIV-P1-510). */
-  onAsk?: (question: string) => void;
-}) {
+}: RankingData & { canSendEvidence: boolean; followUpPolicy: FollowUpPolicy }) {
   const t = useTranslations('ranking');
   const view = useRankingController(data);
+  // Null for members who may not ask: the head then draws no assistant strip.
+  const ask = useAskAssistant();
   const clearSelection = () => view.selection?.onSelectedIdsChange([]);
   // My desk's "Invite all N" (AIV-P1-266) opens the preview for those of the job's applications: nothing changes until a
   // person confirms with a reason.
@@ -104,7 +101,7 @@ export function Ranking({
             primary={
               choose.preview === null && pack.preview === null && request.status === 'idle' && removal.preview === null
             }
-            onAsk={onAsk}
+            onAsk={ask ?? undefined}
           />
           <RankedList
             jobId={data.jobId}

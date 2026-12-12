@@ -6,8 +6,9 @@
 // - "Compare top 3" is offered once someone has a backed score (AIV-P1-277); "Request evidence" opens the shared
 //   request preview for those whose suggestion is "Needs more evidence", up to 10 (MAX_REQUEST), and is left out when
 //   nobody needs it or the member may not ask; with it absent "Compare top 3" is the primary;
-// - the assistant strip's suggestions go to Ask Credalent through the page's `onAsk`; "Why is A ahead of B?" names the
-//   first two scored and is left out with fewer; the tools are the connector's get_ranking and choose_for_interview;
+// - the assistant strip's suggestions open Ask Credalent with the question (useAskAssistant), and members who may not
+//   ask see no strip; "Why is A ahead of B?" names the first two scored and is left out with fewer; the tools are the
+//   connector's get_ranking and choose_for_interview;
 // - the Kpis: "Candidates assessed" keeps the read tally line (AIV-P1-468); "Open claims" counts competencies claimed
 //   above their proven level; "How sure are we" is the backed share of the combined "up to" and says "Not yet
 //   available" with nobody scored (AGENTS.md 1.7); it has no tile, as no icon in @credalent/ui means "certainty";
