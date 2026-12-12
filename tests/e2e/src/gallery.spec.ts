@@ -92,12 +92,12 @@ for (const theme of themes) {
         await expect
           .poll(() => css(page.locator('#competency > div').first(), 'background-color'))
           .toBe(
-            'rgb(29, 25, 34)', // #1D1922
+            'rgb(20, 29, 54)', // #141D36
           );
         await expect
           .poll(() => css(page.locator('#evidence mark').first(), 'background-color'))
           .toBe(
-            'rgb(77, 66, 8)', // #4D4208
+            'rgb(15, 74, 64)', // #0F4A40
           );
       }
     });
