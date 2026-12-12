@@ -37,7 +37,7 @@ export function Agent({ prompt, suggestions, onSelect, tool, confirmNote, classN
           key={s.id}
           type="button"
           onClick={() => onSelect(s.id)}
-          className="inline-flex min-h-8 items-center rounded-full border border-ai-border bg-surface px-3 py-1 text-meta font-bold text-ai-text"
+          className="inline-flex min-h-11 items-center rounded-full border border-ai-border bg-surface px-3 py-1 text-meta font-bold text-ai-text"
         >
           {s.label}
         </button>
