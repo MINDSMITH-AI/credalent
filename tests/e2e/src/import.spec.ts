@@ -28,7 +28,7 @@ let creator: string;
 let owner: string;
 const IMPORT_PATH = /^\/app\/jobs\/[0-9a-f-]{36}\/import$/;
 
-const row = (page: Page, title: string) => page.getByRole('row').filter({ hasText: title });
+const row = (page: Page, title: string) => page.getByRole('article').filter({ hasText: title });
 
 async function openFromJobs(page: Page, title: string, addCvsButton = true) {
   await page.goto('/app/jobs');

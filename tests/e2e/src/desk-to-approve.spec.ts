@@ -20,7 +20,7 @@ async function saveDraft(page: Page, title: string) {
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByText(/^Job saved\./)).toBeFocused();
 }
 

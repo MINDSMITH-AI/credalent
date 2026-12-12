@@ -35,7 +35,7 @@ for (const theme of themes) {
     await page.getByLabel('Job description').fill(DESCRIPTION);
     await page.getByRole('button', { name: 'Draft competencies' }).click();
     await expect(page.getByText('Weights total 100%')).toBeVisible();
-    await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+    await page.getByRole('button', { name: 'Continue to approval' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Job saved');
 
     // Scenario: Invite from Add a job.

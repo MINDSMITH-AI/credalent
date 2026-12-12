@@ -90,7 +90,7 @@ for (const theme of themes) {
     await expect(type).toHaveValue('desirable');
     await page.getByRole('button', { name: 'Done' }).click();
 
-    await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();
+    await page.getByRole('button', { name: 'Continue to approval' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText(SAVED)).toBeFocused();
   });

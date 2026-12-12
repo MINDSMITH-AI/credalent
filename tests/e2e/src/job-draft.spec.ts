@@ -35,13 +35,16 @@ for (const theme of themes) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await fill(page, 'Senior AI Engineer', DESCRIPTION);
     // AIV-P1-165 "Save appears only when there is a draft to save".
-    const saveButton = page.getByRole('button', { name: 'Save job and scoring guide' });
+    const saveButton = page.getByRole('button', { name: 'Continue to approval' });
     await expect(saveButton).toHaveCount(0);
     await draftButton(page).focus();
     await page.keyboard.press('Enter');
 
     await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
-    await expect(page.getByText('2. Draft')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByRole('list', { name: 'Steps' }).getByRole('listitem').nth(1)).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
     await expect(saveButton).toBeVisible();
     // AIV-P1-165 "After drafting, the job fields collapse and the list leads": one line to expand, which takes the
     // focus, and at 1280 x 800 the stepper, the summary and the first competencies share the screen.
@@ -210,7 +213,7 @@ for (const theme of themes) {
 test('Scenario: The longer draft stays a draft the recruiter decides on', async ({ page, context }) => {
   const title = `Long QA Engineer ${Date.now()}`;
   await draftLong(page, title);
-  await expect(page.getByText('Nothing is saved until you choose Save job and scoring guide.')).toBeVisible();
+  await expect(page.getByText('Nothing is saved until you choose Continue to approval.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove Bug Reporting' }).click();
   // Nothing was saved by drafting or removing: another tab's Jobs list has no such job.
   const jobs = await context.newPage();
@@ -218,7 +221,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await expect(jobs.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
   await expect(jobs.getByText(title)).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByText(/Job saved\. These competencies are now version 1/)).toBeVisible();
 
   // Version 1, a draft, with exactly the rows she kept (the drafted ones; the two suggestions were left unticked,
@@ -268,7 +271,7 @@ test('Scenario: Drafting in progress, then the AI service fails', async ({ page 
   await expect(rowOf(page, 'Assistant operations')).toBeVisible();
   await page.getByRole('button', { name: 'Remove Assistant operations' }).click();
   // A job is saved with its scoring guide: saving with no competency kept asks for one and stores nothing.
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Keep at least' })).toHaveText(
     'Keep at least one competency to save the job and scoring guide.',
   );

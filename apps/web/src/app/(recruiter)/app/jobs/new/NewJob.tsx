@@ -7,6 +7,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { CompetencyDraft } from '@/features/job-new/components/CompetencyDraft.tsx';
 import { JobSaved } from '@/features/job-new/components/JobSaved.tsx';
 import { NewJobForm } from '@/features/job-new/components/NewJobForm.tsx';
+import { FORM_ID, SAVE_ID } from '@/features/job-new/domain/jobNew.ts';
 import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompetencyDraftController.ts';
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
 import { useSendRubricController } from '@/features/job-new/hooks/useSendRubricController.ts';
@@ -25,6 +26,7 @@ export function NewJob({ defaultJobType, catalogue, canSend, earlierJobs, breadc
   const job = useNewJobController(defaultJobType, catalogue);
   const { result, onDraft, onSaving, onUseStarters, rubric, replacing, onConfirmRedraft, onCancelRedraft, ...draft } =
     useCompetencyDraftController(catalogue);
+  const drafted = draft.rows.length > 0;
   const send = useSendRubricController(job.state.rubricVersionId);
   const t = useTranslations();
   const invite = useInviteOwnerController(job.state.jobId ?? '', t('members.owner.defaultReason'));
@@ -67,7 +69,7 @@ export function NewJob({ defaultJobType, catalogue, canSend, earlierJobs, breadc
       onSaving={onSaving}
       rubric={rubric}
       drafting={draft.drafting}
-      drafted={draft.rows.length > 0}
+      drafted={drafted}
       draftHelp={job.title.trim() ? t('jobDraft.before', { title: job.title.trim() }) : t('jobDraft.beforeUntitled')}
       draftSection={
         <CompetencyDraft
@@ -83,7 +85,22 @@ export function NewJob({ defaultJobType, catalogue, canSend, earlierJobs, breadc
   );
   return (
     <>
-      <PageHeader breadcrumb={breadcrumb} title={titles.form} />
+      <PageHeader
+        breadcrumb={breadcrumb}
+        title={titles.form}
+        description={t('jobNew.intro')}
+        actions={
+          <>
+            {(job.dirty || drafted) && <Button onClick={job.onCancel}>{props.labels.cancel}</Button>}
+            {/* Only once there is a draft to save (AIV-P1-165): until then "Draft competencies" is the one primary. */}
+            {drafted && (
+              <Button type="submit" id={SAVE_ID} form={FORM_ID} variant="primary" disabled={job.pending}>
+                {job.pending ? props.labels.submitting : props.labels.save}
+              </Button>
+            )}
+          </>
+        }
+      />
       {form}
     </>
   );

@@ -79,14 +79,14 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).toBeVisible();
 
   await page.goto('/app/jobs');
-  await expect(page.getByRole('radio', { name: 'All 0' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Active 0' })).toBeChecked();
   await expect(page.getByRole('link', { name: 'Senior AI Engineer' })).toHaveCount(0);
-  // The tabs are a native radio group: from "All", the left arrow wraps to the last tab, "Closed".
-  await page.getByRole('radio', { name: 'All 0' }).focus();
+  // The tabs are a native radio group: from "Active", the left arrow wraps to the last tab, "Closed".
+  await page.getByRole('radio', { name: 'Active 0' }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('radio', { name: 'Closed 1' })).toBeChecked();
   await expect(page).toHaveURL(/\?filter=closed$/);
-  const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) });
+  const row = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) });
   await expect(row).toContainText('Closed');
 
   await row.getByRole('link', { name: 'Senior AI Engineer' }).click();
@@ -103,7 +103,7 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await page.goto('/app/jobs');
   // AIV-P1-283: the row reads the job header's current step: approved, with nobody brought in yet.
   await expect(
-    page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) }),
+    page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) }),
   ).toContainText('Add CVs');
   await expect(page.getByRole('radio', { name: 'Closed 0' })).toBeVisible();
 });

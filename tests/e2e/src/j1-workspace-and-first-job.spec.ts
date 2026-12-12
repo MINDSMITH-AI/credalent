@@ -97,7 +97,7 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await expectAccessibleInBothThemes(r);
 
   // Save version 1, and send it for approval.
-  await r.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await r.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(r.getByRole('heading', { level: 1 })).toHaveText('Job saved');
   await expectAccessibleInBothThemes(r);
   await r.getByRole('button', { name: 'Send scoring guide for approval' }).click();

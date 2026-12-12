@@ -2,6 +2,8 @@
 // - A suggestion's "Why:" sentence and the description lines it rests on sit behind "Why suggested?"; the artboard
 //   shows them open. The list of competencies leads.
 // - "Duplicate an earlier job or rubric" is not on the artboard: it copies an earlier job's competencies into the draft.
+// - AIV-P1-507: the artboard's weights bar and accordion rows are not drawn: the rows stay tables, since each holds the
+//   editing controls (weight, level, type, remove) and their errors; the "Draft · 100%" chip and the assistant note are.
 // - AIV-P1-289: suggestions (Credalent's, a pack's) start unticked, with Add, where the artboard shows
 //   them kept with Remove; the drafted ones alone start in the scoring guide. An unticked suggestion shows no weight,
 //   level or type until added: they apply only once it is in the scoring guide.
@@ -12,8 +14,10 @@ import type { ReactNode } from 'react';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  Card,
   IconButton,
   Chip,
+  Note,
   DataTable,
   EvidenceHighlight,
   Input,
@@ -134,6 +138,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
   const detected = result.status === 'drafted' && result.industry?.key === industry ? result.industry : null;
   const drafted = result.status === 'drafted';
   const total = weightsTotal(rows);
+  const hasKept = rows.some((row) => !row.removed);
   const removed = rows.find((row) => row.id === props.removedId && row.removed);
   const notice = {
     // The help before drafting sits above "Draft competencies" (AIV-P1-382), in the form.
@@ -151,10 +156,23 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
   const alert = ['failed', 'budget', 'copyFailed', 'saveFailed', 'saveForbidden'].includes(result.status);
 
   return (
-    <section aria-labelledby="job-draft-heading" aria-busy={props.drafting} className="mt-8 flex flex-col gap-3">
-      <h2 id="job-draft-heading" className="font-display text-section text-text">
-        {t('heading')}
-      </h2>
+    <Card
+      as="section"
+      aria-labelledby="job-draft-heading"
+      aria-busy={props.drafting}
+      contentClassName="flex flex-col gap-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="job-draft-heading" className="font-display text-section text-text">
+          {t('heading')}
+        </h2>
+        {hasKept && <Chip tone="info">{t('draftChip', { total })}</Chip>}
+      </div>
+      {hasKept && (
+        <Note tone="ai" lead={t('draftedLead')}>
+          {t('draftedNote')}
+        </Note>
+      )}
       {/* Announces the wait and a removal: label changes and new rows are not read out, a polite region's text is. */}
       <output className="sr-only">
         {props.drafting ? tJob('drafting') : removed ? t('removed', { name: removed.name || t('newCompetency') }) : ''}
@@ -332,9 +350,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           )}
         </>
       )}
-      {rows.some((row) => !row.removed) && (
-        <p className="text-meta font-semibold text-text">{t('weightsTotal', { total })}</p>
-      )}
+      {hasKept && <p className="text-meta font-semibold text-text">{t('weightsTotal', { total })}</p>}
       {props.evidence && (
         <dl className="flex flex-wrap gap-x-2 text-meta">
           <dt className="font-semibold text-text">{t('evidenceCounts')}</dt>
@@ -353,7 +369,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         </p>
       )}
       {rows.length > 0 && <p className="text-meta text-text-2">{t('notSaved')}</p>}
-    </section>
+    </Card>
   );
 }
 

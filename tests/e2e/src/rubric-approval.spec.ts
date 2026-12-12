@@ -38,7 +38,7 @@ async function addJob(page: Page, title: string) {
   await page.getByLabel('Hiring owner').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByText(/^Job saved\./)).toBeFocused();
 }
 

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  backedPercent,
   filterByClient,
   filterCounts,
   filterJobs,
   jobHref,
   jobProgress,
+  paceOf,
+  pipelineCurrent,
   parseClient,
   parseFilter,
   rowButton,
@@ -19,6 +22,7 @@ const row = (title: string, more: Partial<JobRow>): JobRow => ({
   location: null,
   stage: 'collecting_evidence',
   rubric: { approved: true, latest: 'approved' },
+  imported: 0,
   assessed: 0,
   backed: 0,
   step: null,
@@ -51,8 +55,8 @@ const rows = [
 ];
 
 describe('Jobs list filters', () => {
-  it('count every job, the ones needing the recruiter, and the ones without an approved scoring guide', () => {
-    expect(filterCounts(rows)).toEqual({ all: 5, needsAction: 8, rubricNotApproved: 2, closed: 0 });
+  it('count the active jobs, the drafts without an approved scoring guide, and the closed ones', () => {
+    expect(filterCounts(rows)).toEqual({ active: 3, drafts: 2, closed: 0 });
   });
 
   it('a closed job is listed only under "Closed" (AIV-P1-206)', () => {
@@ -63,29 +67,49 @@ describe('Jobs list filters', () => {
       needsYou: 1,
     });
     const withClosed = [...rows, closed];
-    expect(filterCounts(withClosed)).toEqual({ all: 5, needsAction: 8, rubricNotApproved: 2, closed: 1 });
+    expect(filterCounts(withClosed)).toEqual({ active: 3, drafts: 2, closed: 1 });
     expect(filterJobs(withClosed, 'closed')).toEqual([closed]);
   });
 
-  it('"Needs your action" lists the jobs My desk holds cards for, and counts the cards (AIV-P1-283)', () => {
-    expect(filterJobs(rows, 'needsAction').map((r) => r.title)).toEqual([
+  it('"Active" lists the open jobs with a scoring guide in force, "Drafts" the open ones without', () => {
+    expect(filterJobs(rows, 'active').map((r) => r.title)).toEqual([
       'Senior AI Engineer',
       'QA Automation Engineer',
-      'Senior Product Designer',
+      'Staff Backend Engineer',
     ]);
+    expect(filterJobs(rows, 'drafts').map((r) => r.title)).toEqual(['Platform Engineer', 'Senior Product Designer']);
   });
 
-  it('"Scoring guide not approved" lists only jobs with no version in force', () => {
-    expect(filterJobs(rows, 'rubricNotApproved').map((r) => r.title)).toEqual([
-      'Platform Engineer',
-      'Senior Product Designer',
-    ]);
+  it('an unknown filter in the URL reads as "Active"', () => {
+    expect(parseFilter('drafts')).toBe('drafts');
+    expect(parseFilter('anything')).toBe('active');
+    expect(parseFilter(null)).toBe('active');
+  });
+});
+
+describe('AIV-P1-507: the card', () => {
+  const ok = { approved: true, latest: 'approved' } as const;
+  // SAFETY: mutation check: counted claim-only people as backed -> the percentage test failed
+  it('"backed by evidence" counts only backed people, and is absent before approval or with no one assessed', () => {
+    expect(backedPercent({ rubric: ok, assessed: 11, backed: 3 })).toBe(27);
+    expect(backedPercent({ rubric: ok, assessed: 11, backed: 0 })).toBe(0);
+    expect(backedPercent({ rubric: ok, assessed: 0, backed: 0 })).toBeNull();
+    expect(backedPercent({ rubric: { approved: false, latest: 'draft' }, assessed: 4, backed: 4 })).toBeNull();
   });
 
-  it('an unknown filter in the URL reads as "All"', () => {
-    expect(parseFilter('rubricNotApproved')).toBe('rubricNotApproved');
-    expect(parseFilter('anything')).toBe('all');
-    expect(parseFilter(null)).toBe('all');
+  it('the pace chip: scoring guide first, then what waits on the member, then a job nobody applied to', () => {
+    expect(paceOf({ rubric: { approved: false, latest: 'draft' }, needsYou: 3, imported: 5 })).toBe('rubricFirst');
+    expect(paceOf({ rubric: ok, needsYou: 3, imported: 5 })).toBe('needsYou');
+    expect(paceOf({ rubric: ok, needsYou: 0, imported: 0 })).toBe('justOpened');
+    expect(paceOf({ rubric: ok, needsYou: 0, imported: 5 })).toBe('onPace');
+  });
+
+  it("the pipeline's current stage follows the job header's step", () => {
+    expect(pipelineCurrent('rubric')).toBe(0);
+    expect(pipelineCurrent('candidates')).toBe(1);
+    expect(pipelineCurrent('interviews')).toBe(2);
+    expect(pipelineCurrent('pack')).toBe(3);
+    expect(pipelineCurrent(null)).toBeUndefined();
   });
 });
 
@@ -154,6 +178,7 @@ describe('jobProgress', () => {
 
   it('an approved rubric and 11 of 21 assessed: Interviews is the current step, not the scoring guide', () => {
     expect(jobProgress(true, facts, 5)).toEqual({
+      imported: 21,
       assessed: 11,
       backed: 3,
       step: 'interviews',

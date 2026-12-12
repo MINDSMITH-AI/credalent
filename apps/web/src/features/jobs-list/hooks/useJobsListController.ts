@@ -27,7 +27,7 @@ export function useJobsListController(rows: JobRow[], clients: ClientOption[] | 
     counts: filterCounts(scoped),
     total: rows.length,
     rows: filterJobs(scoped, filter),
-    onFilterChange: (next: JobFilter) => replaceInUrl('filter', next === 'all' ? '' : next),
+    onFilterChange: (next: JobFilter) => replaceInUrl('filter', next === 'active' ? '' : next),
     clients,
     client,
     onClientChange: (next: string) => replaceInUrl('client', next),
