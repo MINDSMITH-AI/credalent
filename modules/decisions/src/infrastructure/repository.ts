@@ -199,6 +199,14 @@ export function shareStore(tx: Tx): ShareStore {
     async revoke(workspaceId, shareId, by, at) {
       await tx.update(packShare).set({ revokedAt: at, revokedBy: by }).where(one(workspaceId, shareId));
     },
+    async replaceToken(workspaceId, shareId, from, to) {
+      const changed = await tx
+        .update(packShare)
+        .set({ tokenHash: to })
+        .where(and(one(workspaceId, shareId), eq(packShare.tokenHash, from), isNull(packShare.revokedAt)))
+        .returning({ id: packShare.id });
+      return changed.length === 1;
+    },
     async markOpened(workspaceId, shareId, at) {
       await tx.update(packShare).set({ lastOpenedAt: at }).where(one(workspaceId, shareId));
     },

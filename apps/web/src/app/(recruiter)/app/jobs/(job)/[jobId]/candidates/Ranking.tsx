@@ -54,7 +54,7 @@ export function Ranking({
     jobTitle: data.jobTitle ?? '',
     name: row.name,
   });
-  const duplicates = useDuplicatesController();
+  const duplicates = useDuplicatesController(data.jobId);
   const request = useEvidenceRequestController({
     jobId: data.jobId,
     jobTitle: data.jobTitle ?? '',

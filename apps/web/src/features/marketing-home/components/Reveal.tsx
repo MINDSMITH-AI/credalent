@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 export type RevealProps = {
   children: ReactNode;
-  /** Position in its group: each item starts one 120 ms step after the one before. */
+  /** Position in its group: each item starts one 150 ms step (--motion-duration) after the one before. */
   index?: number;
   as?: 'div' | 'li';
   className?: string;
@@ -41,7 +41,11 @@ export function Reveal({ children, index = 0, as = 'div', className = '' }: Reve
   const ref = useRevealOnScroll<HTMLDivElement & HTMLLIElement>();
   const Tag = as;
   return (
-    <Tag ref={ref} className={`mk-reveal ${className}`} style={{ transitionDelay: `${index * 120}ms` }}>
+    <Tag
+      ref={ref}
+      className={`mk-reveal ${className}`}
+      style={{ transitionDelay: `calc(${index} * var(--motion-duration))` }}
+    >
       {children}
     </Tag>
   );
@@ -55,7 +59,7 @@ export function DrawnRule({ index = 0 }: { index?: number }) {
       ref={ref}
       aria-hidden="true"
       className="mk-rule block h-0.5 origin-left bg-text rtl:origin-right"
-      style={{ transitionDelay: `${index * 120}ms` }}
+      style={{ transitionDelay: `calc(${index} * var(--motion-duration))` }}
     />
   );
 }

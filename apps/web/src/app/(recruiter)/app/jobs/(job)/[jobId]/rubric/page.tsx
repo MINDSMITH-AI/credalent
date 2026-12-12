@@ -55,7 +55,8 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       canEdit={loaded.canEdit}
       approver={loaded.approver}
       link={reviewLink(await searchParams)}
-      outbound={outboundOn()}
+      // A closed job is neither listed again nor sent anywhere from here (AIV-P1-478); the server refuses it too.
+      outbound={outboundOn() && header?.job.stage !== 'closed'}
       publication={{
         published: header?.job.published ?? false,
         approved: Boolean(header?.approved),

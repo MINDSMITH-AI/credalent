@@ -1,5 +1,6 @@
 'use server';
 
+import { auditReasonSchema } from '@credalent/audit';
 import { PackError } from '@credalent/decisions';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
@@ -26,7 +27,7 @@ const failed = (message: string, error: unknown) =>
 export async function shareWithClient(input: unknown): Promise<ShareResult> {
   const parsed = shareInputSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
-  const { jobId, packId, recipients } = parsed.data;
+  const { jobId, packId, recipients, reason } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx): Promise<ShareResult | 'notFound'> => {
@@ -39,6 +40,7 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
         ctx,
         {
           packId,
+          reason,
           recipients: recipients.map(({ name, email: address }) => ({
             name,
             email: address,
@@ -66,12 +68,9 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
             }
           : undefined,
       );
-      return email
-        ? { status: 'sent' }
-        : {
-            status: 'linked',
-            links: links.map((l) => ({ client: l.clientName, url: `${env().AUTH_URL ?? ''}${sharePath(l.token)}` })),
-          };
+      // Each link once, to copy (AIV-P1-477); with sending off it is the only way the client gets it.
+      const copied = links.map((l) => ({ client: l.clientName, url: `${env().AUTH_URL ?? ''}${sharePath(l.token)}` }));
+      return { status: email ? 'sent' : 'linked', links: copied };
     });
   } catch (error) {
     unstable_rethrow(error);
@@ -91,6 +90,8 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
 }
 
 const revokeInput = z.strictObject({ jobId: z.uuid(), packId: z.uuid(), shareId: z.uuid() });
+/** "Issue a new link" with the person's reason, its audit note (AIV-P1-517). */
+const reissueInput = revokeInput.extend({ reason: auditReasonSchema });
 
 /**
  * "Revoke link" (AIV-P2-013): the link opens nothing from now on, audited by the decisions module. Access as
@@ -113,4 +114,29 @@ export async function revokeClientLink(input: unknown): Promise<boolean> {
   if (!result) forbidden();
   revalidatePath(`/app/jobs/${jobId}/packs/${packId}`);
   return true;
+}
+
+/**
+ * "Issue a new link" (AIV-P1-477), from the person's confirm: the link gets a new token and the old one opens nothing,
+ * audited by the decisions module. The new link is returned once, to copy; never logged. Access as `revokeClientLink`;
+ * refused on a closed job. Null when it did not go through (the link ended meanwhile, or it failed).
+ */
+export async function reissueClientLink(input: unknown): Promise<string | null> {
+  const parsed = reissueInput.safeParse(input);
+  if (!parsed.success) return null;
+  const { jobId, packId, shareId, reason } = parsed.data;
+  let result;
+  try {
+    result = await inActiveWorkspace((ctx) => getDecisions().reissueShareLink(ctx, shareId, reason));
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof PackError && error.code === 'share_not_found') notFound();
+    if (!(error instanceof PackError)) failed('client link reissue failed', error);
+    return null;
+  }
+  if (!result) forbidden();
+  revalidatePath(`/app/jobs/${jobId}/packs/${packId}`);
+  revalidatePath(`/app/jobs/${jobId}/pack`);
+  return `${env().AUTH_URL ?? ''}${sharePath(result.value.token)}`;
 }

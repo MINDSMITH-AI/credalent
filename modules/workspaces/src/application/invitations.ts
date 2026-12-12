@@ -41,6 +41,11 @@ export type InvitationPorts<Tx> = {
   authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
   grantJobAccess(ctx: WorkspaceContext<Tx>, input: GrantJobAccessInput): Promise<void>;
   revokeJobAccess(ctx: WorkspaceContext<Tx>, grantId: string): Promise<void>;
+  /**
+   * Throws `JobClosedError` for a closed job (the jobs contract's `assertJobOpen`, AIV-P1-517). The app supplies it:
+   * this module cannot read jobs. Without it, "Copy the link again" on a job is refused rather than left unchecked.
+   */
+  jobOpen?(ctx: WorkspaceContext<Tx>, jobId: string): Promise<void>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -169,6 +174,9 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         const open = await store.listInvitations(ctx.workspaceId);
         if (!open.some((i) => i.id === invitationId && invitesOwnerOf(i, jobId)))
           throw new WorkspaceError('invitation_invalid');
+        // A closed job gives nobody new access (AIV-P1-517): its owner link is not made again until it reopens.
+        if (!ports.jobOpen) throw new Error('The job check is not wired in this app');
+        await ports.jobOpen(ctx, jobId);
       }
       const token = newToken(ctx.workspaceId);
       const expiresAt = invitationExpiry(now(), withDefaults(await store.readSettings(ctx.workspaceId)).invitationDays);

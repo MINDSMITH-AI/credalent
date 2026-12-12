@@ -76,7 +76,7 @@ export type AppShellProps = {
 
 const navLink =
   'flex h-10 items-center gap-2.5 rounded-control px-2.5 font-medium text-text-2 pointer-coarse:min-h-11 ' +
-  'transition-colors duration-120 ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
+  'transition-colors duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
   'aria-[current=page]:bg-action aria-[current=page]:font-semibold aria-[current=page]:text-on-action';
 
 const avatar =
@@ -225,7 +225,7 @@ export function AppShell({
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] print:block">
       <header
         ref={headerRef}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-3 lg:col-start-2 print:hidden"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-2.5 lg:col-start-2 print:hidden"
       >
         <Button
           variant="ghost"

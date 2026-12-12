@@ -15,6 +15,7 @@ import * as actions from '../services/mergeDuplicates.ts';
  * failed save keeps the dialog and reason so the person can try again.
  */
 export function useDuplicatesController(
+  jobId: string,
   services: Pick<typeof actions, 'mergeDuplicate' | 'undoMerge'> = actions,
 ): DuplicatesView {
   const router = useRouter();
@@ -24,7 +25,7 @@ export function useDuplicatesController(
 
   const input = (dup: RowDuplicates, kind: 'merge' | 'undo') =>
     kind === 'merge'
-      ? { survivorId: dialog?.survivorId, mergedId: dup.personId, reason }
+      ? { jobId, survivorId: dialog?.survivorId, mergedId: dup.personId, reason }
       : { mergeId: dup.undo?.mergeId, reason };
 
   return {
