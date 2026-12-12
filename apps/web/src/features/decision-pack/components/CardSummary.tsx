@@ -125,8 +125,8 @@ export function SummaryText({
   summary: MemberSummary;
   labels: { strengths: string; risks: string; recommendation: string; noStrengths?: string };
   hrefFor: HrefFor;
-  /** "Round 1 interviewer: Recommend for the Round 2 shortlist", one line per submitted scorecard the reader may see. */
-  interviewers?: string[];
+  /** "Round 1 interviewer: Recommend for the Round 2 shortlist", one per submitted scorecard the reader may see. */
+  interviewers?: { interviewId: string; text: string }[];
   children?: ReactNode;
 }) {
   const t = useTranslations('decisionPack.summary');
@@ -159,9 +159,9 @@ export function SummaryText({
           </strong>{' '}
           <span className="text-meta">{mark(numberedSources(recommendation.citations), recommendation.citations)}</span>
         </p>
-        {interviewers.map((line) => (
-          <p key={line} className="text-text">
-            {line}
+        {interviewers.map(({ interviewId, text }) => (
+          <p key={interviewId} className="text-text">
+            {text}
           </p>
         ))}
         <p className="text-meta">{t('preparedWith')}</p>

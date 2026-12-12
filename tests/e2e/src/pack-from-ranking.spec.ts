@@ -652,10 +652,12 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
     );
     await expect(card.locator('mark').filter({ hasText: 'authored 301 of 340 commits' })).toBeVisible();
     await expect(card.getByText('Source: rag-service')).toBeVisible();
-    // AIV-P1-270, "A hiring owner sees the same recommendation": hold, naming the mandatory evidence to look into.
-    await expect(card.getByText(`${workspaceName} recommends:`)).toHaveText(
-      `${workspaceName} recommends: hold, and look into Cost and reliability next [1]`,
+    // AIV-P1-270, "A hiring owner sees the same recommendation": hold, naming the mandatory evidence to look into,
+    // labelled Credalent's suggestion, never the workspace's own (AIV-P1-471).
+    await expect(card.getByText('Credalent’s suggestion:')).toHaveText(
+      'Credalent’s suggestion: hold, and look into Cost and reliability next [1]',
     );
+    await expect(card).not.toContainText(`${workspaceName} recommends`);
     await expect(card.getByText('Prepared with Credalent · A person decides.')).toBeVisible();
   }
   // Maria Santos is not in the pack.

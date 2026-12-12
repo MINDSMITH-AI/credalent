@@ -20,7 +20,7 @@ import {
 } from '../domain/interview.ts';
 import { meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
 import { BUILT_IN_PLAN, MAX_ROUNDS, roundCompetencies, roundPlanSchema, type RoundPlan } from '../domain/roundPlan.ts';
-import { scorecardDraftSchema, type ScorecardDraft } from '../domain/scorecard.ts';
+import { scorecardDraftSchema, type Recommendation, type ScorecardDraft } from '../domain/scorecard.ts';
 import { slotRules } from './slot.ts';
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
@@ -56,6 +56,11 @@ export type InterviewStore = {
   /** Interviews with a stored status in `statuses`, soonest first and those with no time last; one interviewer's if given. */
   list(workspaceId: string, statuses: readonly InterviewStatus[], interviewerUserId?: string): Promise<Interview[]>;
   findDraft(workspaceId: string, interviewId: string): Promise<ScorecardDraft | null>;
+  /** The job's completed interviews' recommendations, from their submitted scorecards (AIV-P1-471). */
+  submittedRecommendations(
+    workspaceId: string,
+    jobId: string,
+  ): Promise<{ interviewId: string; recommendation: Recommendation }[]>;
   /** Stores the interview's one draft, replacing an earlier one. */
   saveDraft(
     row: ScorecardDraft & { workspaceId: string; interviewId: string; updatedBy: string; updatedAt: Date },
@@ -462,6 +467,20 @@ export function interviewUseCases(ports: Ports) {
         round: next,
         interviewerUserId: ctx.userId,
       });
+    },
+
+    /**
+     * Each submitted scorecard's recommendation on the job, by interview id (AIV-P1-471): what the decision pack shows
+     * beside Credalent's suggestion. Only the recommendation, never the notes or ratings, and only to admins and
+     * recruiters on the job (`pack.prepare`); a job the context cannot see reads as none.
+     */
+    async submittedRecommendations(ctx: WorkspaceContext, jobId: string): Promise<Record<string, Recommendation>> {
+      const job = await jobResource(ctx, jobId);
+      if (!job) return {};
+      // SAFETY: hiring owners and interviewers are refused; a draft's notes stay with its interviewer (AGENTS.md 1.3).
+      await authorize(ctx, 'pack.prepare', job);
+      const rows = await storeFor(ctx.tx).submittedRecommendations(ctx.workspaceId, jobId);
+      return Object.fromEntries(rows.map((r) => [r.interviewId, r.recommendation]));
     },
 
     async getScorecard(ctx: WorkspaceContext, interviewId: string): Promise<Scorecard | null> {

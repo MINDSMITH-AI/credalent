@@ -60,7 +60,7 @@ export const shortlistRows = (rows: readonly CandidateRow[]): ShortlistRow[] =>
     atLevel: atLevel(r.score.skills),
     strengths: clientStrengths(r.score.skills),
     gap: gap(r.score.skills),
-    interview: r.score.skills.some((k) => k.interview && k.proven > 0),
+    interview: r.score.skills.some((k) => k.interview),
     suggestion: suggestion(r.score),
   }));
 

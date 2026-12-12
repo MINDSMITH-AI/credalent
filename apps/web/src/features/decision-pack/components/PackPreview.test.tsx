@@ -160,10 +160,11 @@ describe('PackPreview', () => {
     );
     expect(within(sara).getByText('authored 412 of 460 commits').closest('mark')).toBeTruthy();
     expect(within(sara).getByText('Source: llm-eval-harness')).toBeTruthy();
-    // AIV-P1-165: the recommendation is the recruiter’s workspace’s, marked "Prepared with Credalent".
-    expect(within(sara).getByText('Gulf Talent Partners recommends:').textContent).toBe(
-      'Gulf Talent Partners recommends: advance, and look into Cost and reliability next [1]',
+    // AIV-P1-471: the AI summary is Credalent's suggestion, never "Gulf Talent Partners recommends".
+    expect(within(sara).getByText('Credalent’s suggestion:').textContent).toBe(
+      'Credalent’s suggestion: advance, and look into Cost and reliability next [1]',
     );
+    expect(sara.textContent).not.toContain('recommends');
     expect(within(sara).getByText('Prepared with Credalent · A person decides.')).toBeTruthy();
     // AIV-P1-165: an empty "Round 1 finding" is left out.
     expect(within(sara).queryByText('Round 1 finding')).toBeNull();

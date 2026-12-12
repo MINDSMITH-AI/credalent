@@ -14,6 +14,8 @@ import { roundLabels } from './RecordDecisions.tsx';
 // test in the interview", "Questions worth asking"), the Round 1 finding and the workspace's recommendation, "From the
 // recruiter · not checked by Credalent", and the hiring owner's Interview / Hold / Pass with a note.
 // Deviations, each for a rule, the shared components or a later ticket:
+// - the workspace's recommendation reads "Credalent's suggestion:" (AIV-P1-471): it is the model's summary, and the
+//   hiring owner and the client must never read it as the agency's or the recruiter's own recommendation;
 // - Interview, Hold, Pass and the note are disabled and have no handler: in the recruiter's preview nothing is recorded
 //   (AGENTS.md 1.5); AIV-P2-014 (#128) enables them on the shared link. They are left out of the printout;
 // - a question names its sources as text and links nowhere; its quotes and the strong and weak answers stay on the
@@ -31,7 +33,6 @@ type Member = PackPreview['members'][number];
 export function PreviewCard({
   members,
   index,
-  workspace,
   choice,
   decided = null,
   nextRound = null,
@@ -45,7 +46,6 @@ export function PreviewCard({
   /** The pack's members in reading order (`byBackedScore`); this card is `members[index]`. */
   members: readonly Member[];
   index: number;
-  workspace: string;
 }) {
   const t = useTranslations();
   const member = members[index];
@@ -92,7 +92,8 @@ export function PreviewCard({
               summary={member.backedScore === 0 ? { ...summary.summary, strengths: [] } : summary.summary}
               labels={{
                 ...labels,
-                recommendation: t('decisionPack.preview.recommends', { workspace }),
+                // AIV-P1-471: the AI summary is Credalent's suggestion, never the recruiter's or the agency's word.
+                recommendation: t('decisionPack.summary.suggestion'),
                 // SAFETY: only a backed score of 0 is "no inspected work"; otherwise no strengths reads as no strengths.
                 ...(member.backedScore === 0 && { noStrengths: t('decisionPack.preview.noProven') }),
               }}

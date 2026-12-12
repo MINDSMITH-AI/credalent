@@ -4069,7 +4069,6 @@
         "hint": "The hiring owner chooses here."
       },
       "noRisks": "Every competency reaches the needed level on inspected work.",
-      "recommends": "{workspace} recommends:",
       "poweredBy": "Powered by Credalent",
       "sharedOn": "Shared {date, date, fullDate} · Confidential",
       "notShared": "Not shared yet. The link and how long it works are set when you share.",

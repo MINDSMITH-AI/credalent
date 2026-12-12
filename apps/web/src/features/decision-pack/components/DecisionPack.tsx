@@ -318,10 +318,13 @@ function Member({
               interviewers={m.scorecards.flatMap((s) =>
                 s.recommendation
                   ? [
-                      t('decisionPack.summary.interviewer', {
-                        round: s.roundName ?? t('interviews.roundNumber', { n: s.round }),
-                        recommendation: t(`scorecard.recommendations.${s.recommendation}`, { round: s.round }),
-                      }),
+                      {
+                        interviewId: s.interviewId,
+                        text: t('decisionPack.summary.interviewer', {
+                          round: s.roundName ?? t('interviews.roundNumber', { n: s.round }),
+                          recommendation: t(`scorecard.recommendations.${s.recommendation}`, { round: s.round }),
+                        }),
+                      },
                     ]
                   : [],
               )}

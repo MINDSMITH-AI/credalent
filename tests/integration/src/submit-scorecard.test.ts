@@ -35,6 +35,7 @@ const AYESHA = id(0xa1); // the recruiter who creates the workspaces (their admi
 const LINA = id(0xa2); // the interviewer on Daniel's interview, granted the job
 const NOOR = id(0xa3); // another interviewer, granted the job but not on the interview
 const FAISAL = id(0xa4); // a hiring owner with no grant on the job
+const RANIA = id(0xa5); // a recruiter, not an admin (AIV-P1-471)
 const NOW = new Date('2026-11-26T09:00:00.000Z');
 const NOTE = 'Walked through the 200-question set he built';
 
@@ -262,7 +263,7 @@ beforeAll(async () => {
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
       (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${NOOR}, 'interviewer', 'active'),
-      (${w1}, ${FAISAL}, 'hiring_owner', 'active')`),
+      (${w1}, ${FAISAL}, 'hiring_owner', 'active'), (${w1}, ${RANIA}, 'recruiter', 'active')`),
   );
   for (const userId of [LINA, NOOR])
     await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId, jobId: sae }));
@@ -566,6 +567,13 @@ describe('Scenario: Recommendation does not decide', () => {
     const scorecard = await as(LINA, w1, (ctx) => interviews.getScorecard(ctx, d.interviewId));
     expect(scorecard?.draft?.recommendation).toBe('not_recommended');
     expect(scorecard?.canEdit).toBe(false);
+    // AIV-P1-471: the decision pack shows it beside Credalent's suggestion to a recruiter who is not an admin; an
+    // interviewer is refused and a hiring owner without the job reads nothing.
+    expect(await as(RANIA, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).toMatchObject({
+      [d.interviewId]: 'not_recommended',
+    });
+    await expect(as(LINA, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).rejects.toThrow();
+    expect(await as(FAISAL, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).toEqual({});
     const ranking = await as(AYESHA, w1, (ctx) => assessment.listRanking(ctx, sae));
     expect(ranking.status === 'ranked' && ranking.rows.some((r) => r.candidateId === d.candidateId)).toBe(true);
   });

@@ -21,9 +21,8 @@ export function useSendShortlistController(
   const router = useRouter();
   const [showSent, setShowSent] = useState(page.sent !== null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(defaultTicks(page.rows)));
-  // "Recommend to the client" (AIV-P1-471): nobody by default, and only someone ticked.
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
-  const recommended = new Set([...chosen].filter((id) => ticked.has(id)));
+  // "Recommend to the client" (AIV-P1-471): nobody by default; unticking someone takes their recommendation with them.
+  const [recommended, setRecommended] = useState<ReadonlySet<string>>(() => new Set());
   const [everyone, setEveryone] = useState(false);
   const [nextKey, setNextKey] = useState(1);
   const [recipients, setRecipients] = useState<SendView['recipients']>(() => [
@@ -80,9 +79,12 @@ export function useSendShortlistController(
       setUndo(null);
     },
     ticked,
-    onTick: (id, on) => setTicked((current) => toggled(current, id, on)),
+    onTick: (id, on) => {
+      setTicked((current) => toggled(current, id, on));
+      if (!on) setRecommended((current) => toggled(current, id, false));
+    },
     recommended,
-    onRecommend: (id, on) => setChosen((current) => toggled(current, id, on)),
+    onRecommend: (id, on) => setRecommended((current) => toggled(current, id, on)),
     everyone,
     onEveryone: () => setEveryone((on) => !on),
     recipients,
@@ -124,7 +126,10 @@ export function useSendShortlistController(
         jobId: page.jobId,
         // In rank order, as the page lists them.
         candidateIds: page.rows.filter((r) => ticked.has(r.candidateId)).map((r) => r.candidateId),
-        recommended: [...recommended],
+        // From the same rows, so a person who left the ranking is neither sent nor recommended.
+        recommended: page.rows
+          .filter((r) => ticked.has(r.candidateId) && recommended.has(r.candidateId))
+          .map((r) => r.candidateId),
         recipients: recipients.map(({ name, email }) => ({ name, email })),
         answerBy,
         remind,

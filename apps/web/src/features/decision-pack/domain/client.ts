@@ -91,6 +91,9 @@ export function clientPageOf(view: ClientView): ClientPage {
     location: simple?.location ?? null,
     applicants: simple?.applicants ?? null,
     notAssessed: simple?.notAssessed ?? 0,
+    // shortcut: a link shared before AIV-P1-471 keeps its stored strengths, so a scorecard-only level still reads
+    // "inspected" and the explanation "counting only work we could inspect" until it expires (14 days by default);
+    // revoke and resend such a link if a client must read it corrected sooner.
     interviewed: members.some((m) => m.interview),
     answerBy: simple?.answerBy ?? null,
     recruiter: simple?.recruiter || null,

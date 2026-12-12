@@ -317,8 +317,11 @@ for (const theme of themes) {
     await openSend(page);
     await sendAnother(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    // The "Recommended" badge and its ring are drawn in the preview too (AIV-P1-471).
+    await page.getByRole('checkbox', { name: 'Recommend Priya Nair to the client' }).check();
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Preview as Huda Client' }).click();
+    await expect(page.getByRole('dialog').getByText('Recommended', { exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectAccessible(page);
   });
@@ -364,10 +367,9 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   await expect(header).toContainText('Falcon Pay');
   await expect(header).toContainText(/Answer by \w{3} \d{1,2} \w{3}/);
   await expect(page.getByText('QA Automation Engineer', { exact: false }).first()).toBeVisible();
-  // AIV-P1-471: the headline judges nobody; the last send recommended nobody, so no card is "Recommended".
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    /people on this shortlist, from 4 applicants( · \d+ not assessed yet)?$/,
-  );
+  // AIV-P1-471: the headline judges nobody (all 4 applicants are assessed, so none is "not assessed yet"); the last
+  // send recommended nobody, so no card is "Recommended".
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/people on this shortlist, from 4 applicants$/);
   await expect(page.getByText('One click on each tells me who to book.')).toBeVisible();
   const first = page.getByRole('article').first();
   await expect(first).toContainText('Option 1');

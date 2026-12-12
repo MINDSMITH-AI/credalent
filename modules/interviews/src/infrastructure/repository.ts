@@ -118,6 +118,26 @@ export function interviewStore(tx: Tx): InterviewStore {
         .where(and(eq(scorecardDrafts.workspaceId, workspaceId), eq(scorecardDrafts.interviewId, interviewId)));
       return row ?? null;
     },
+    async submittedRecommendations(workspaceId, jobId) {
+      const rows = await tx
+        .select({ interviewId: scorecardDrafts.interviewId, recommendation: scorecardDrafts.recommendation })
+        .from(scorecardDrafts)
+        .innerJoin(
+          interview,
+          and(eq(interview.workspaceId, scorecardDrafts.workspaceId), eq(interview.id, scorecardDrafts.interviewId)),
+        )
+        .where(
+          and(
+            eq(scorecardDrafts.workspaceId, workspaceId),
+            eq(interview.jobId, jobId),
+            eq(interview.status, 'completed'),
+            isNotNull(scorecardDrafts.recommendation),
+          ),
+        );
+      return rows.flatMap((r) =>
+        r.recommendation ? [{ interviewId: r.interviewId, recommendation: r.recommendation }] : [],
+      );
+    },
     async saveDraft(row) {
       const { interviewId: _id, workspaceId: _workspace, ...values } = row;
       await tx
