@@ -7,7 +7,10 @@ import { cited, type Source } from '../citations.ts';
 // checks each quote (citations.ts).
 
 /** Bump with any change to the system prompt, the prompt or the schema; it is stored on every mapped link. */
-export const MAP_TO_COMPETENCY_VERSION = 'evidence.mapToCompetency@6';
+export const MAP_TO_COMPETENCY_VERSION = 'evidence.mapToCompetency@7';
+// @7 (AIV-P1-467): a CV line naming work, a result or a responsibility in a competency's own area is a claim to link,
+// with no tool or skill word needed (on @6 a VP's "led 3 PMs" and "increased revenue 300%" were left unlinked, so 7 of 12
+// QA CVs showed "CV covers 0%"); praise with no work named links at level 1; a word that only appears is still no link.
 // @6 (AIV-P1-181): a test tool's own files under a test folder are code using it, as the classifier grades them since
 // AIV-P1-180; only a language or library there, or anything under an example or fixture folder, is declaration.
 // @5 (AIV-P1-157): a CV line that only rates the candidate maps at level 1 however it is worded; a link's quote names the
@@ -32,6 +35,11 @@ export const MAP_TO_COMPETENCY_SYSTEM = [
   'Link a line only to a competency whose own subject (its skill, tool or kind of work) the quoted words name: a',
   'neighbouring practice is not that subject (a code review habit is not a static analysis tool, building a',
   'dashboard is not data modelling, on-call duty is not capacity planning).',
+  "A CV line naming work, a result or a responsibility in a competency's own area is a claim to link even when it",
+  'names no tool or skill: leading, hiring or growing a team speaks to leading one; a delivery, revenue or adoption',
+  'figure the candidate reports speaks to owning that outcome. A line of praise that names no work ("built a',
+  'world-class team", "transformed culture") still links, at level 1, to the competency whose area it names. A word',
+  "that only appears in a line (a tool, a sector, a ceremony) does not put the line in a competency's area.",
   'A quote never contains a placeholder ([CANDIDATE], [EMAIL_1], [PHONE_1]): for "[CANDIDATE] wrote the scorer", quote',
   '"wrote the scorer".',
   'Strength, by the first rule that fits the sources the link cites. The kind attribute of a source decides, never',

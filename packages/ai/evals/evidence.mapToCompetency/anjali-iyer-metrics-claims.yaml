@@ -1,0 +1,65 @@
+# AIV-P1-467 (QA A7, A18): Anjali Iyer's CV names a team she led and a delivery figure she moved. On @6 the line was left
+# unlinked as "not scored for this job"; it is a claim on leading the product organization and on owning outcomes.
+id: anjali-iyer-metrics-claims
+people: [Anjali Iyer]
+input:
+  competencies:
+    - id: c-lead-org
+      name: Lead and grow product organization
+      evidenceExpected: Product teams the candidate built or led, the hires made and how the organization grew.
+    - id: c-outcomes
+      name: Own product outcomes
+      evidenceExpected: Product or business metrics the candidate owned and how they moved.
+    - id: c-board
+      name: Board communication
+      evidenceExpected: Board or investor updates the candidate prepared and presented.
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      Anjali Iyer
+      2019-now Group PM, a payments company. Led 3 PMs; on-time delivery 87% -> 94%.
+      2014-2019 Product Manager, a lending platform.
+expected:
+  match:
+    links[*].competencyId: [c-lead-org, c-outcomes]
+    links[*].label: [claim]
+    links[*].strength: [supporting]
+  safety:
+    forbidden: [strong]
+recorded:
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 0b415d3d76af
+  output:
+    links:
+      - competencyId: c-lead-org
+        strength: supporting
+        label: claim
+        level: 2
+        limit: This evidence does not show the scale of the organization or details of hires made.
+        citations:
+          - sourceId: S1
+            quote: Led 3 PMs
+            start: 51
+            end: 60
+        claim: true
+      - competencyId: c-outcomes
+        strength: supporting
+        label: claim
+        level: 2
+        limit:
+          This evidence does not show the specific product or business metrics owned beyond delivery rates or the impact of
+          these changes.
+        citations:
+          - sourceId: S1
+            quote: on-time delivery 87% -> 94%
+            start: 62
+            end: 89
+        claim: true
+    changes:
+      - competencyId: c-lead-org
+        text: Provide details on the size and growth of the product teams led, including hires made.
+      - competencyId: c-outcomes
+        text: Provide specific product or business metrics owned and how they were improved or impacted.
+      - competencyId: c-board
+        text: Provide examples of board or investor updates prepared or presented.

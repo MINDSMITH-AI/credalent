@@ -165,11 +165,22 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
 
   // SAFETY: mutation check: restored @5's rule-3 wording ("code only under test or example folders") -> this test failed
   it("AIV-P1-181 (@6): a test tool's files under tests/ are code; a language there and example folders stay declaration", () => {
-    expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@6');
     expect(MAP_TO_COMPETENCY_SYSTEM).not.toContain('code only under test or example folders');
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain("A test tool's own files under a test folder");
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain('a language or library whose code is only under test folders');
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain('any skill whose files are only under example or fixture folders');
+  });
+
+  // SAFETY: mutation check: removed @7's claim-recall sentences -> this test failed
+  it("AIV-P1-467 (@7): a CV line naming work in a competency's area is a claim to link; a word that only appears is not", () => {
+    expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@7');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain(
+      "A CV line naming work, a result or a responsibility in a competency's own area is a claim to link",
+    );
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('still links, at level 1, to the competency whose area it names');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain(
+      'A word that only appears in a line (a tool, a sector, a ceremony) does not',
+    );
   });
 });
 

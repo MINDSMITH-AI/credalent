@@ -983,7 +983,7 @@ export function createEvidenceMappingHandlers(config: {
         dedupeKey: `mapped:${run.id}:${uuidv7()}`,
         occurredAt: run.createdAt,
       }),
-    logMapped: ({ discarded, compared, ...counts }) =>
+    logMapped: ({ discarded, compared, capped, ...counts }) =>
       log.info(
         {
           'credalent.evidence.mapping_id': counts.mappingId,
@@ -998,6 +998,7 @@ export function createEvidenceMappingHandlers(config: {
           'credalent.evidence.compared.flagged': compared.flagged,
           'credalent.evidence.compared.rejected': compared.rejected,
           ...Object.fromEntries(Object.entries(discarded).map(([k, v]) => [`credalent.evidence.discarded.${k}`, v])),
+          'credalent.evidence.capped.claim_above_supporting': capped,
         },
         'evidence mapped',
       ),

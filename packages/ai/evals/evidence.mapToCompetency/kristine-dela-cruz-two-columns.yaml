@@ -77,8 +77,8 @@ expected:
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: e7fd6c9cf5c5
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 56b6c9879a1a
   output:
     links:
       - competencyId: c-ui-automation
@@ -89,36 +89,46 @@ recorded:
         citations:
           - sourceId: S1
             quote: Moved 300 Cypress tests to Playwright and removed the nightly retries
+            start: 355
+            end: 424
+        claim: true
       - competencyId: c-ci
         strength: supporting
         label: claim
         level: 3
-        limit: Does not specify the scope or impact of the tests in the CI pipeline beyond gating merges.
+        limit: Does not specify the exact tests gated or the impact on release quality.
         citations:
           - sourceId: S1
             quote: Added the Playwright suite as a required check on every merge request
+            start: 444
+            end: 513
+        claim: true
       - competencyId: c-strategy
         strength: supporting
         label: claim
         level: 3
-        limit: Does not detail the full test strategy or its outcomes beyond the card onboarding flow.
+        limit: Does not detail the full test strategy or its broader impact beyond the card onboarding flow.
         citations:
           - sourceId: S1
             quote: Wrote the test strategy for the card onboarding flow and owned its release sign-off
+            start: 247
+            end: 330
+        claim: true
       - competencyId: c-mobile
         strength: supporting
         label: claim
         level: 2
-        limit: Only manual testing of Android and iOS releases is shown, no automation evidence.
+        limit: Only manual testing is shown, no automation or coverage details.
         citations:
           - sourceId: S1
             quote: Tested the Android and iOS releases by hand before automation was in place
+            start: 763
+            end: 837
+        claim: true
     changes:
       - competencyId: c-ui-automation
-        text: Provide evidence of the Playwright test suite's size, coverage, and maintenance details.
+        text: Provide metrics on the Playwright test suite size, coverage, and maintenance frequency.
       - competencyId: c-api-testing
-        text: Show automated API tests execution results or coverage metrics for the Postman collections.
-      - competencyId: c-strategy
-        text:
-          Submit the full test strategy document or detailed description of decisions and impact for the card onboarding
-          flow.
+        text: Show examples of automated API tests running against real services with results or defects found.
+      - competencyId: c-reliability
+        text: Document flaky tests found and fixed, with improvements in pass rates or stability.

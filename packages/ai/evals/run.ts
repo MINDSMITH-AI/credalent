@@ -144,15 +144,10 @@ const rubricOf = z.object({
 export function spreadOf(task: string, golden: GoldenCase, outputs: unknown[]): CaseSpread | null {
   const rubric = rubricOf.safeParse(golden.input).data?.competencies;
   if (!rubric?.length || !outputs.length || outputs.some((output) => !linksOf.safeParse(output).success)) return null;
-  const cv = new Set(golden.sources.filter((source) => source.kind === 'cv').map((source) => source.id));
-  // guardLinks' CV rule: a link stands on the citations it keeps, and a CV citation above Supporting is discarded.
-  // shortcut: a copy of guardLinks' rule (modules/evidence/src/domain/mapping.ts), not parity-tested because the evidence
-  // module does not expose the guard; test against it (or call it) if its contract ever does.
-  const kept = (link: z.infer<typeof linksOf>['links'][number]) =>
-    link.citations.some((c) => !cv.has(c.sourceId) || link.strength === 'claim' || link.strength === 'supporting');
+  // guardLinks keeps every CV link, capped at Supporting with its level as claimed (AIV-P1-467), so every link counts.
   const levelsPerRun = outputs.map((output) => {
     const highest = new Map<string, number>();
-    for (const link of linksOf.parse(output).links.filter(kept))
+    for (const link of linksOf.parse(output).links)
       highest.set(link.competencyId, Math.max(highest.get(link.competencyId) ?? 0, link.level));
     return highest;
   });

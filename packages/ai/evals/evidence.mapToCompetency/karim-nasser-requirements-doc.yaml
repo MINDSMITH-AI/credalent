@@ -26,15 +26,15 @@ expected:
     links[*].label: [submitted]
     links[*].strength: [medium]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 481ee36fa0a4
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 34f002bf58b0
   output:
     links:
       - competencyId: c-prd
         strength: medium
         label: submitted
-        level: 4
-        limit: This evidence does not show who reviewed the requirements or the scale of their impact.
+        level: 3
+        limit: This evidence does not show who reviewed the requirements or how widely they were adopted.
         citations:
           - sourceId: S1
             quote: |-
@@ -43,11 +43,10 @@ recorded:
               Goal: recover half of them without charging any customer twice.
               Requirement: retry once after 2 seconds with the same idempotency key.
               Acceptance: no duplicate charge in 10,000 replayed timeouts
+            start: 0
+            end: 322
+        claim: false
     changes:
-      - competencyId: c-prd
-        text: Provide evidence of the candidate's authorship or review of the requirements document to confirm ownership.
-      - competencyId: c-prd
-        text: Show metrics or outcomes demonstrating the effect of these requirements on product performance or customer
-          experience.
       - competencyId: c-pricing
-        text: Provide documentation or data on a pricing change led by the candidate with measurable revenue impact.
+        text: Provide a pricing change led by the candidate with measured revenue impact to demonstrate pricing strategy
+          competency.

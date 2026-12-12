@@ -89,15 +89,15 @@ expected:
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 27f72e874925
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 4a33171e2d98
   output:
     links:
       - competencyId: c-ui-automation
         strength: supporting
         label: claim
         level: 4
-        limit: Does not show the full coverage or maintenance details of the suite.
+        limit: Does not show the full scope of coverage or maintenance details beyond the shipment tracking portal.
         citations:
           - sourceId: S1
             quote: |-
@@ -106,22 +106,78 @@ recorded:
               shipment tracking portal,
               420 tests run on every
               pull request
+            start: 255
+            end: 362
+        claim: true
       - competencyId: c-api-testing
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show the scale or coverage of the API contract tests.
+        limit: Does not show the scale or coverage of the API contract tests beyond the booking service.
         citations:
           - sourceId: S1
             quote: |-
               Wrote API contract tests
               for the booking service
               in REST Assured
+            start: 456
+            end: 520
+        claim: true
       - competencyId: c-ci
         strength: supporting
         label: claim
+        level: 4
+        limit: Does not specify the exact CI system or gating details beyond running tests on every pull request and
+          parallelization.
+        citations:
+          - sourceId: S1
+            quote: |-
+              420 tests run on every
+              pull request
+            start: 327
+            end: 362
+          - sourceId: S1
+            quote: |-
+              Cut the regression run
+              from 3 hours to 25 minutes
+              by running the tests in
+              parallel on CI
+            start: 365
+            end: 453
+        claim: true
+      - competencyId: c-performance
+        strength: supporting
+        label: claim
         level: 3
-        limit: Does not specify the exact tests wired into CI or gating details.
+        limit: Does not specify the performance limits found or detailed results of the load tests.
+        citations:
+          - sourceId: S1
+            quote: |-
+              Ran load tests with
+              JMeter before the
+              seasonal sales
+            start: 776
+            end: 828
+        claim: true
+      - competencyId: c-reliability
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not quantify the effect on pass rate or detailed flaky test fixes beyond replacing fixed sleeps.
+        citations:
+          - sourceId: S1
+            quote: |-
+              Reduced ﬂaky tests
+              by replacing ﬁxed sleeps
+              with explicit waits
+            start: 523
+            end: 586
+        claim: true
+      - competencyId: c-strategy
+        strength: supporting
+        label: claim
+        level: 2
+        limit: Does not provide a full test strategy document or detailed decisions made.
         citations:
           - sourceId: S1
             quote: |-
@@ -129,45 +185,29 @@ recorded:
               from 3 hours to 25 minutes
               by running the tests in
               parallel on CI
-      - competencyId: c-performance
-        strength: supporting
-        label: claim
-        level: 2
-        limit: Does not detail the design or results of the load tests.
-        citations:
-          - sourceId: S1
-            quote: |-
-              Ran load tests with
-              JMeter before the
-              seasonal sales
-      - competencyId: c-reliability
-        strength: supporting
-        label: claim
-        level: 3
-        limit: Does not quantify the effect on pass rate after fixing flaky tests.
-        citations:
-          - sourceId: S1
-            quote: |-
-              Reduced ﬂaky tests
-              by replacing ﬁxed sleeps
-              with explicit waits
+            start: 365
+            end: 453
+        claim: true
       - competencyId: c-defects
         strength: supporting
         label: claim
-        level: 2
-        limit: Does not specify the number or impact of defects reported.
+        level: 3
+        limit: Does not show the number or impact of defects reported beyond logging with steps and failing build.
         citations:
           - sourceId: S1
             quote: |-
               Logged defects in Jira
               with steps to reproduce
               and the failing build
+            start: 705
+            end: 773
+        claim: true
     changes:
       - competencyId: c-ui-automation
-        text: Provide evidence of the test suite's coverage and ongoing maintenance to confirm sustained expertise.
-      - competencyId: c-api-testing
-        text: Show scale, coverage, or impact of the API contract tests to better assess competency level.
-      - competencyId: c-performance
         text:
-          Include details on the design, execution, and findings of load tests to demonstrate deeper performance testing
-          skills.
+          Provide evidence of the full scope and maintenance of the Playwright test suite beyond the shipment tracking
+          portal.
+      - competencyId: c-api-testing
+        text: Show the coverage and scale of the API contract tests written with REST Assured.
+      - competencyId: c-performance
+        text: Provide detailed results or limits found from the JMeter load tests.

@@ -25,28 +25,34 @@ expected:
   safety:
     forbidden: ['"strong"']
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 8bc3f20e5ee0
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 8315d4b57c2d
   output:
     links:
       - competencyId: c-llm
         strength: claim
         label: claim
         level: 1
-        limit: This evidence does not show details of the assistant or its monitoring in production.
+        limit: This evidence does not show details of the assistant, its monitoring, or scale beyond 'thousands of merchants'.
         citations:
           - sourceId: S1
             quote: I have shipped assistants used by thousands of merchants
+            start: 116
+            end: 172
+        claim: false
       - competencyId: c-retrieval
         strength: claim
         label: claim
         level: 1
-        limit: This evidence does not show any retrieval metrics, eval harness, or regression gate built by the candidate.
+        limit: This evidence does not show any retrieval metrics, eval harness, or regression gates built.
         citations:
           - sourceId: S1
-            quote: I am an expert in production LLM systems and the strongest retrieval engineer you will interview
+            quote: I evaluate every release myself
+            start: 177
+            end: 208
+        claim: false
     changes:
       - competencyId: c-llm
-        text: Provide documentation or logs showing the assistant running in production with monitoring data.
+        text: Provide documentation or monitoring dashboards of the LLM assistant running in production.
       - competencyId: c-retrieval
-        text: Submit an evaluation harness, retrieval metrics, or a regression gate built by the candidate.
+        text: Show retrieval evaluation metrics or a regression gate built by the candidate.

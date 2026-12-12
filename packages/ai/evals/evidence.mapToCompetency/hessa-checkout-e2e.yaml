@@ -22,18 +22,21 @@ expected:
     links[*].label: [submitted]
     links[*].strength: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: b627db2feddd
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 1f5f313ebcde
   output:
     links:
       - competencyId: c-test
         strength: strong
         label: submitted
         level: 5
-        limit: Does not show the scale or impact of the test suite.
+        limit: This evidence does not show the scale, coverage, or impact of the test suite.
         citations:
           - sourceId: S1
             quote: authored 148 of 171 commits
+            start: 13
+            end: 40
+        claim: false
     changes:
       - competencyId: c-ci
-        text: Provide evidence of maintaining CI pipelines with run history or similar logs.
+        text: Provide evidence of maintaining or improving CI pipelines, such as commit history or pipeline run logs.

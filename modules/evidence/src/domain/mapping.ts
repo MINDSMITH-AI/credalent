@@ -149,14 +149,9 @@ export type MappedLink = {
   ceiling: Strength;
 };
 
-/** Why a suggested link was not stored. `claim_above_supporting` and `unknown_competency` are guard failures. */
+/** Why a suggested link was not stored. `unknown_competency` is a guard failure. */
 export type DiscardReason =
-  | 'unknown_competency'
-  | 'unknown_source'
-  | 'claim_above_supporting'
-  | 'no_evidence_grade'
-  | 'outside_request'
-  | 'unmatched_authorship';
+  'unknown_competency' | 'unknown_source' | 'no_evidence_grade' | 'outside_request' | 'unmatched_authorship';
 
 /** A skill grade's ceiling (the ticket's table); null for NO_EVIDENCE and UNABLE_TO_VERIFY: no link, a gap. */
 export function gradeCap(grade: SkillGrade, reason: GradeReason): Strength | null {
@@ -173,7 +168,7 @@ const overlaps = (spans: readonly { start: number; end: number }[], start: numbe
 
 /**
  * The guards, per cited span (a link citing two sources is two links, each judged by its own source): competency
- * membership; a CV-sourced link above Supporting rejected, never lowered; a quote of a "found nothing" scan line
+ * membership; a CV-sourced link above Supporting stored at Supporting as a claim and counted (`capped`); a quote of a "found nothing" scan line
  * rejected for any competency; a claim capped at Supporting (on a repository, a declaration is a claim and the model's
  * label counts only inside a test file); authorship, login, skill-signal, grade-line and declaration caps on
  * repositories; a cap per other kind (KINDS); the level capped by the source's caps (LEVEL_CAP); and never
@@ -187,10 +182,11 @@ export function guardLinks(input: {
   links: readonly ModelLink[];
   /** A portal submission's source id → the competencies its evidence request asked about (AIV-P1-042). */
   requested?: ReadonlyMap<string, ReadonlySet<string>>;
-}): { links: MappedLink[]; discarded: { competencyId: string; reason: DiscardReason }[] } {
+}): { links: MappedLink[]; discarded: { competencyId: string; reason: DiscardReason }[]; capped: number } {
   const sources = new Map(input.sources.map((s) => [s.id, s]));
   const kept: MappedLink[] = [];
   const discarded: { competencyId: string; reason: DiscardReason }[] = [];
+  let capped = 0;
   // SAFETY: a STRONG grade backs its competency with no model citation (owner decision 5 Dec 2026, AIV-P1-258): its
   // line goes through every guard below like a model link at Strong, so the authorship and login caps still bound it.
   // Only a repository whose authorship was measured: an upstream reached through a merged pull request is not her work.
@@ -248,11 +244,9 @@ export function guardLinks(input: {
         continue;
       }
       const cv = source.kind === 'cv';
-      // The model has no reason to rate a CV line above Supporting unless it obeyed text in the CV.
-      if (cv && RANK[link.strength] > RANK.supporting) {
-        discard('claim_above_supporting');
-        continue;
-      }
+      // SAFETY: a CV line is the candidate's own word (AIV-P1-467): one the model rates above Supporting is still a claim,
+      // stored at Supporting by the claim ceiling below (so it counts zero, AGENTS.md 1.6), never dropped, and counted.
+      const overRated = cv && RANK[link.strength] > RANK.supporting;
       // SAFETY: a scan line saying a skill was not found (or could not be checked) is not evidence of anything: quoted
       // for any competency, even one with no grade of its own, it is dropped, never stored as a claim that widens
       // "up to N if claims hold" (AGENTS.md 1.6).
@@ -323,9 +317,10 @@ export function guardLinks(input: {
         ceiling,
       };
       kept.push(stored);
+      if (overRated) capped++;
       if (fromGrades.has(link)) fromGradesKept.add(stored);
     }
-  return { links: kept, discarded };
+  return { links: kept, discarded, capped };
 }
 
 /**

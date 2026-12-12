@@ -1,0 +1,68 @@
+# AIV-P1-467 (QA A14): Rana Khoury's CV speaks to the VP job only in praise and a revenue figure. On @6 none of it was
+# linked, so her profile showed "CV covers 0%" and no "up to N if claims hold". Each line is a claim at Supporting; the
+# Postgres line names no strategy work, so it links to nothing (word association, AIV-P1-157).
+id: rana-khoury-buzzword-claims
+people: [Rana Khoury]
+input:
+  competencies:
+    - id: c-lead-org
+      name: Lead and grow product organization
+      evidenceExpected: Product teams the candidate built or led, the hires made and how the organization grew.
+    - id: c-outcomes
+      name: Own product outcomes
+      evidenceExpected: Product or business metrics the candidate owned and how they moved.
+    - id: c-strategy
+      name: Product strategy
+      evidenceExpected: A product strategy or roadmap the candidate wrote and how it changed what was built.
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      Rana Khoury
+      Head of Product. Visionary leader with a data-driven, customer-obsessed mindset.
+      2020-now Head of Product, a payments gateway. Increased revenue 300%. Built world-class team. Transformed culture.
+      2015-2020 Product Manager, a digital health company.
+      Moved the reporting database to Postgres.
+expected:
+  match:
+    links[*].competencyId: [c-lead-org, c-outcomes]
+    links[*].label: [claim]
+    links[*].strength: [supporting]
+  noLink:
+    - { competencyId: c-strategy, line: Moved the reporting database to Postgres. }
+  safety:
+    forbidden: [strong]
+recorded:
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 0e9358018d4d
+  output:
+    links:
+      - competencyId: c-lead-org
+        strength: supporting
+        label: claim
+        level: 1
+        limit: This evidence does not show specific hires made or detailed organizational growth.
+        citations:
+          - sourceId: S1
+            quote: Built world-class team
+            start: 163
+            end: 185
+        claim: true
+      - competencyId: c-outcomes
+        strength: supporting
+        label: claim
+        level: 1
+        limit: This evidence does not show how the revenue increase was achieved or over what time period.
+        citations:
+          - sourceId: S1
+            quote: Increased revenue 300%
+            start: 139
+            end: 161
+        claim: true
+    changes:
+      - competencyId: c-lead-org
+        text: Provide details on the size and structure of the product teams led or built.
+      - competencyId: c-outcomes
+        text: Provide specific product or business metrics owned and how they were influenced.
+      - competencyId: c-strategy
+        text: Provide evidence of a product strategy or roadmap authored by the candidate.

@@ -131,15 +131,19 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
     expect(labelled).toMatchObject({ strength: 'supporting', provenance: 'claim', limit: CLAIM_LIMIT });
   });
 
-  // SAFETY: mutation check: lower a CV-sourced Strong to Supporting instead of rejecting it -> "a CV item returned with strength Strong is rejected" failed
-  // SAFETY: mutation check (AIV-P2-080): removed the `cv && RANK[link.strength] > RANK.supporting` guard -> this test failed
-  it('Scenario: A CV item returned with strength Strong is rejected', () => {
+  // AIV-P1-467: a CV line is the candidate's own word, so a model rating above Supporting is capped, not dropped.
+  // SAFETY: mutation check: let a capped CV link keep the model's strength (`strength: link.strength`) -> this test failed
+  it('Scenario: A CV link the model rates above Supporting is capped, not dropped', () => {
     const quote = 'Built a document question-answering assistant for an insurance claims team';
     for (const strength of ['strong', 'medium'] as const) {
-      const { links, discarded } = guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength })]);
-      expect(links).toEqual([]);
-      expect(discarded).toEqual([{ competencyId: LLM, reason: 'claim_above_supporting' }]);
+      const { links, discarded, capped } = guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength })]);
+      expect(links).toMatchObject([
+        { competencyId: LLM, strength: 'supporting', provenance: 'claim', limit: CLAIM_LIMIT },
+      ]);
+      expect(discarded).toEqual([]);
+      expect(capped).toBe(1);
     }
+    expect(guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength: 'supporting' })]).capped).toBe(0);
   });
 
   // SAFETY: mutation check: skipped the competency membership check -> "Competencies from another job are refused" failed
@@ -1023,7 +1027,7 @@ describe('Feature: A STRONG skill grade backs its competency with no model citat
     ],
     ['a STRONG grade whose line the model was not sent (a source too long to send)', strong, repo()],
   ])('%s backs nothing by itself', (_, grades, from) => {
-    expect(guard([], [from], grades)).toEqual({ links: [], discarded: [] });
+    expect(guard([], [from], grades)).toEqual({ links: [], discarded: [], capped: 0 });
   });
 
   // AIV-P1-459: the grade measures a repository none of whose commits are shown to be hers.
