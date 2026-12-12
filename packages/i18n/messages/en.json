@@ -4594,7 +4594,7 @@
     "nameNotReadFile": "Name not read yet, {file}",
     "stageChart": {
       "caption": "The dashed line is how high the score could go if open claims hold.",
-      "title": "Who is ahead, and how sure are we?",
+      "title": "Who is ahead at each stage",
       "label": "Who is ahead: {count, plural, one {# candidate} other {# candidates}} by stage, each with what the evidence backs and how high open claims could take it.",
       "stage": "{stage, select, 0 {Evidence assessed} 1 {Round 1 complete} 2 {Round 2 complete} other {Round 3 complete}}",
       "nobody": "Nobody yet",
@@ -4673,7 +4673,7 @@
       "reason": "Reason",
       "defaultReason": "First shortlist",
       "reasonRequired": "Give a reason for this choice",
-      "consequence": "Each appears on the Interviews page as “Not scheduled yet”.",
+      "consequence": "Nothing changes until you confirm. Each appears on the Interviews page as “Not scheduled yet”.",
       "confirm": "{count, plural, =0 {Nobody to choose} other {Choose # for interview}}",
       "pending": "Choosing…",
       "cancel": "Cancel",
@@ -4739,6 +4739,36 @@
       "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}{remove, select, true {, Remove from job} other {}}",
       "show": "Show competencies",
       "showFor": "Show {name}’s competencies"
+    },
+    "board": {
+      "title": "Who is ahead, and how sure are we?",
+      "lead": "{job} · Ranked by the score that is backed by evidence.",
+      "leadNoJob": "Ranked by the score that is backed by evidence.",
+      "agent": {
+        "prompt": "Ask Credalent, or let your agent do it",
+        "ahead": "Why is {first} ahead of {second}?",
+        "evidence": "Who needs one more piece of evidence?"
+      },
+      "assessed": "Candidates assessed",
+      "of": "of {total}",
+      "openClaims": "Open claims",
+      "openClaimsDetail": "Competencies resting on a claim. A claim counts 0.",
+      "sure": "How sure are we",
+      "backedUnit": "% backed",
+      "sureDetail": "How much of the possible score evidence backs",
+      "list": "Ranked candidates",
+      "keyBacked": "Backed by evidence",
+      "keyClaim": "Rests on a claim",
+      "keyNone": "Unknown",
+      "meets": "Meets {meets} of {count}",
+      "details": "Show details, {name}",
+      "strongest": "Strongest evidence",
+      "nothingCited": "No cited item to show here yet.",
+      "openProfile": "Open profile",
+      "openProfileFor": "Open profile, {name}",
+      "emptyTitle": "No one is assessed yet",
+      "emptyBody": "Assessed candidates appear here, highest first, each with the evidence behind their score.",
+      "emptyAction": "Bring in candidates"
     }
   },
   "evidenceProfile": {

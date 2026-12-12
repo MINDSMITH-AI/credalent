@@ -1,3 +1,5 @@
+import { rankedRowId } from '../domain/ranking.ts';
+
 // Mirrors the ranking's selection to the URL without a server round trip, as the Jobs list keeps its filter
 // (filterUrl.ts), so a reload or a shared link restores it. The ids are opaque application ids (AGENTS.md 1.2).
 export function replaceSelectedInUrl(ids: string[]) {
@@ -13,4 +15,9 @@ export function dropInviteFromUrl() {
   if (!url.searchParams.has('invite')) return;
   url.searchParams.delete('invite');
   window.history.replaceState(null, '', url);
+}
+
+// "Show competencies" in a table row's menu opens that candidate's row in the ranked list above; this brings it into view.
+export function revealRankedRow(personId: string) {
+  requestAnimationFrame(() => document.getElementById(rankedRowId(personId))?.scrollIntoView?.({ block: 'nearest' }));
 }

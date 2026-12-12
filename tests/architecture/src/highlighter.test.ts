@@ -23,7 +23,6 @@ export const ALLOWED: readonly (readonly [RegExp, string])[] = [
     'the candidate home hero and Plus button',
   ],
   [/^apps\/web\/src\/features\/sign-in\/components\/AuthPage\.tsx$/, 'the sign-in and sign-up ink panel'],
-  [/^apps\/web\/src\/features\/ranking\/components\/SimpleSummary\.tsx$/, 'Simple mode: the top pick'],
   [/^apps\/web\/src\/features\/compare\/components\/Compare\.tsx$/, 'Simple mode: the strongest on a skill'],
   [
     /^apps\/web\/src\/features\/interviews\/(?:components\/SummaryCards\.tsx|calendar\.css)$/,

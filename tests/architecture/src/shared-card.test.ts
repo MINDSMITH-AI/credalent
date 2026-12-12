@@ -47,11 +47,6 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
   ['ranking/components/DuplicateActions.tsx', 1, 'a field group'],
   ['ranking/components/RankingTable.tsx', 3, 'two notes and a menu'],
   ['ranking/components/RowMenu.tsx', 1, 'a menu'],
-  [
-    'ranking/components/SimpleSummary.tsx',
-    2,
-    'a note and the top-pick card, outlined in ink (Card has no variant yet)',
-  ],
   ['shell/components/AppShell.tsx', 1, 'a warning note'],
   ['shell/components/WorkspaceSwitcher.tsx', 1, 'a popover menu'],
 ];

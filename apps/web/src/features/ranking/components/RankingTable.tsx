@@ -1,13 +1,13 @@
 'use client';
 // AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
-// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: each candidate is a card (name first, then rank, score with its basis, and the other columns), none hidden; the next action is the card's last button. The match chart keeps its width and scrolls sideways in a named region with an edge fade (MatchChart).
+// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: each candidate is a card (name first, then rank, score with its basis, and the other columns), none hidden; the next action is the card's last button.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", provenance in plain words, and since
 // AIV-P1-328 one score notation, "68 of 100"), not the artboard's terms.
 // Deviations from Simple mode's board S.3 (AIV-P1-263, docs/01-design/artboards/SimpleResults.dc.html):
 // - the Score cell is the shared ScoreWithUncertainty, "68 of 100", its bar and "up to 84 if claims hold" (AIV-P1-328),
 //   not the board's "82%": one notation on every page. It holds no button (AIV-P1-332): "Show competencies", which
-//   opens the side panel, and "Re-assess" are in the row's "More actions" menu, an icon button with a tooltip;
-// - the page's one primary button is "Compare top 3" (or, with no top 3, "Request evidence"); every row's next step is
+//   opens the row in the ranked list above, and "Re-assess" are in the row's "More actions" menu, an icon button with a tooltip;
+// - the page's one primary button is the head's "Request evidence" (or "Compare top 3", AIV-P1-510); every row's next step is
 //   secondary (AIV-P1-332, DESIGN.md: one primary per view);
 // - the Verified cell is "72% verified" in words, not the board's five-segment meter: a meter of a percentage reads as
 //   a rating, and the words say the same with no second encoding to keep in step;
@@ -803,7 +803,7 @@ function NameCell({
  * tagged a claim and said to count 0: it never reads as backing (AGENTS.md 1.6). Under a status that already says
  * nothing was inspected (AIV-P1-256) the claim's line is short: "Largest claim: …, claimed at N of 5. A claim counts 0."
  */
-function ReasonLine({
+export function ReasonLine({
   reason,
   glance,
   personId,

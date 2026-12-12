@@ -47,6 +47,12 @@ describe('Credalent Blue structure', () => {
     expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
   });
 
+  it('Agent shows each of several tools in mono', () => {
+    render(<Agent prompt="Ask" suggestions={[]} onSelect={vi.fn()} tool={['get_ranking', 'choose_for_interview']} />);
+    expect(screen.getByText('get_ranking').tagName).toBe('CODE');
+    expect(screen.getByText('choose_for_interview').tagName).toBe('CODE');
+  });
+
   it('Empty shows heading, sentence and its action', () => {
     render(
       <Empty title="No jobs yet" action={<button type="button">Add job</button>}>
