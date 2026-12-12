@@ -32,6 +32,8 @@ const proof = vi.fn(async () => ({
 vi.mock('./auth', () => ({ getSessionUserId: () => session(), getIdentity: () => ({}), sessionProof: () => proof() }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('./jobs', () => ({ getJobs: () => ({}) }));
+const revalidated = vi.hoisted(() => vi.fn());
+vi.mock('next/cache', () => ({ revalidatePath: revalidated }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({ createWorkspaces: () => fake }));
 vi.mock('next/navigation', () => ({
@@ -99,6 +101,8 @@ describe('the second factor in the workspace context', () => {
     const JOB = '0190d4a2-0000-7000-8000-00000000000b';
     fake.authorize.mockRejectedValueOnce(new JobClosedError(JOB));
     await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow(`NEXT_REDIRECT;/app/jobs/${JOB}`);
+    // Its pages are read again, so they say it is closed and offer nothing.
+    expect(revalidated).toHaveBeenCalledWith(`/app/jobs/${JOB}`, 'layout');
     fake.authorize.mockRejectedValueOnce(new JobClosedError());
     await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     fake.authorize.mockRejectedValueOnce(new ForbiddenError());

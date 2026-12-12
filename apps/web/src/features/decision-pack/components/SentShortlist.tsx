@@ -13,7 +13,8 @@ import { ReasonField } from './ReasonField.tsx';
 // for 30 seconds, then "Revoke link" per link. Deviations: each step's bar is ink once reached and its word says the
 // state too, so the bar is never the only signal; "Open decision pack" (record decisions and the hire) and "Send another
 // shortlist" are added below it; each link is shown once to copy, and "Issue a new link" replaces one (AIV-P1-477).
-// The S.6 artboard draws neither; they are what lets a client act when an email bounces.
+// The S.6 artboard draws neither; they are what lets a client act when an email bounces. "Issue a new link" asks for the
+// person's reason, its audit note (AIV-P1-517).
 
 export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent; view: SendView }) {
   const t = useTranslations('decisionPack.send');

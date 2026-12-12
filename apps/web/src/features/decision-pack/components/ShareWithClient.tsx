@@ -10,6 +10,7 @@ import { RecipientFields } from './RecipientFields.tsx';
 // AIV-P2-013: "Share with client" beside "Preview the client view", and the pack's client links with "Revoke link".
 // Deviations: the Pack artboard (docs/01-design/artboards/Pack.dc.html) draws neither; they use the shared
 // preview-confirm card and the email's own copy (EPack.dc.html) as its preview.
+// AIV-P1-517 deviation: the card asks for "Reason, recorded in the audit log", the share's audit note; no artboard draws it.
 // The link's length is the workspace setting (AIV-P1-051), shown, not chosen here: an owner decision (18 Nov 2026).
 // AIV-P1-218: 1 to 10 people, one fieldset each with "Add another person", the job's hiring owner offered first; one
 // link per person, all or nothing.

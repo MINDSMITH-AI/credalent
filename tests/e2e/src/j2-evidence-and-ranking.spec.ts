@@ -319,6 +319,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await expect(preview).toHaveCount(0);
   expect(await queued()).toBe(0);
   await open();
+  await preview.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
   await preview.getByRole('button', { name: 'Send 2 requests' }).click();
   await expect(page.getByText('2 evidence requests sent. My desk will tell you if anyone goes quiet.')).toBeVisible();
   expect(await queued()).toBe(2);
@@ -508,6 +509,7 @@ test('J2 nothing on file: an unread CV says so, and a candidate with nothing on 
   ]);
   await expect(preview).not.toContainText('Nothing rests on a claim');
   await expectAccessibleInBothThemes(page);
+  await preview.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
   await preview.getByRole('button', { name: 'Send request' }).click();
   await expect(
     page.getByText(

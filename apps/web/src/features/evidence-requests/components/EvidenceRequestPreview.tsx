@@ -27,6 +27,7 @@ import {
 // AIV-P1-038: the evidence request preview, the shared inline PreviewBanner where the Candidate artboard
 // (docs/01-design/artboards/Candidate.dc.html) draws it under the profile's header; with several people it is the
 // Candidates and Evidence artboards' bulk preview. Deviations:
+// - "Reason, recorded in the audit log" (AIV-P1-517), the request's audit note, which no artboard draws; Send waits for it;
 // - where sending is off (OUTBOUND, AIV-P1-165), or for one candidate with no email on file (AIV-P1-286), the confirm
 //   reads "Create request and copy link" and the follow-up
 //   checkbox is left out: Credalent sends nothing, so it chases nothing (AIV-P1-204); the link panel and "Make a new

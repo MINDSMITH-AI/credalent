@@ -210,3 +210,29 @@ for (const theme of themes) {
     await expect(page.getByRole('button', { name: 'Edit job details' })).toBeFocused();
   });
 }
+
+// AIV-P1-517 "A stale tab on a closed job says the job is closed": one tab closes the job, the other still holds the
+// edit form; its save is refused on the server and lands on the job, which says why, not on the generic 403 page.
+// SAFETY: mutation check: dropped the JobClosedError branch from refused (server/workspace.ts) -> this test failed (the 403 page)
+test('Scenario: A stale tab on a closed job says the job is closed', async ({ page }) => {
+  const { email, jobId } = await jobAtRound1('stale');
+  await signIn(page, { email });
+  await page.goto(`/app/jobs/${jobId}/description`);
+  await page.getByRole('button', { name: 'Edit job details' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit job details' });
+  await dialog.getByRole('textbox', { name: 'Location (optional)' }).fill('Dubai, hybrid');
+
+  const other = await page.context().newPage();
+  await other.goto(`/app/jobs/${jobId}/candidates`);
+  await other.getByRole('button', { name: 'Close job' }).click();
+  const close = other.getByRole('dialog', { name: 'Close this job' });
+  await close.getByRole('button', { name: 'Close job' }).click();
+  await expect(close).toBeHidden();
+  await other.close();
+
+  await dialog.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByText('This job is closed. Reopen it to make changes.')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/[a-z]+$`));
+  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toHaveCount(0);
+  await expect(page.getByText(/Dubai, hybrid/)).toHaveCount(0);
+});
