@@ -28,9 +28,14 @@ export type RingProps = {
   size?: keyof typeof sizes;
 };
 
-/** The dash list for the claim arc: one short dash every DASH + GAP px from `from` to `to`, then a gap past the end. */
+/**
+ * The dash list for the claim arc: short dashes from `from` that never pass `to` (AGENTS.md 1.6: the claim range is
+ * never drawn wider than it is), then a gap past the end. A range shorter than one dash is one dash of its own length.
+ */
 function claimDashes(from: number, to: number, circumference: number) {
-  const count = Math.max(1, Math.floor((to - from) / (DASH + GAP)));
+  const length = to - from;
+  if (length < DASH) return `${length} ${circumference}`;
+  const count = Math.floor((length + GAP) / (DASH + GAP));
   return `${Array.from({ length: count }, () => `${DASH} ${GAP}`).join(' ')} 0 ${circumference}`;
 }
 
@@ -46,7 +51,9 @@ export function Ring({ value, upTo = value, label, unit, percentSign, unavailabl
   const r = px / 2 - STROKE / 2;
   const c = 2 * Math.PI * r;
   const backed = (value / 100) * c;
-  const start = backed + (value > 0 ? CAP_CLEARANCE : 0);
+  const end = (upTo / 100) * c;
+  // Clear the backed arc's round cap, unless the claim is too short for it: then start at the backed end.
+  const start = value > 0 && end - backed >= CAP_CLEARANCE + DASH ? backed + CAP_CLEARANCE : backed;
   const circle = { cx: px / 2, cy: px / 2, r, fill: 'none', strokeWidth: STROKE };
   return (
     <span
@@ -78,7 +85,7 @@ export function Ring({ value, upTo = value, label, unit, percentSign, unavailabl
             {...circle}
             data-part="claimed"
             className="ring-claim"
-            strokeDasharray={claimDashes(start, (upTo / 100) * c, c)}
+            strokeDasharray={claimDashes(start, end, c)}
             strokeDashoffset={-start}
           />
         )}
