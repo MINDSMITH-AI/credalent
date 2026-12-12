@@ -1,24 +1,38 @@
-<!-- @dsCard group="Status" height=112 -->
+<!-- @dsCard group="Status" height=150 width=1100 -->
 <!doctype html>
-<html lang="en">
+<html>
   <head>
     <meta charset="utf-8" />
-    <title>Chip</title>
-
     <style>
-      html,
       body {
         margin: 0;
+        background: var(--bg);
       }
-      body {
-        padding: 16px;
-        background: var(--surface);
+      .wrap {
+        padding: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
       }
     </style>
   </head>
-  <body class="cr">
-    <div class="cr-f cr-f--wrap">
-      <span class="cr-chip">Unassessed</span
+  <body>
+    <div class="cr wrap">
+      <span class="cr-chip cr-chip--ok"
+        ><svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m2 12.5 4.5 4.5L15 8M11.5 16l1 1L22 8" /></svg
+        >Independently corroborated</span
       ><span class="cr-chip cr-chip--ok"
         ><svg
           width="14"
@@ -31,9 +45,23 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="M18 6 7 17l-5-5" />
-          <path d="m22 10-7.5 7.5L13 16" /></svg
-        >Independently corroborated</span
+          <path d="m5 12.5 4.5 4.5L19 7.5" /></svg
+        >Meets target</span
+      >
+      <span class="cr-chip"
+        ><svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 20h14" /></svg
+        >Candidate-submitted</span
       ><span class="cr-chip cr-chip--warn"
         ><svg
           width="14"
@@ -46,9 +74,25 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <circle cx="12" cy="12" r="9" stroke-dasharray="3 3" />
-          <path d="M12 7.5V12l2.5 2" /></svg
-        >1 open claim</span
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" /></svg
+        >Claim awaiting validation</span
+      >
+      <span class="cr-chip cr-chip--err"
+        ><svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3 21 12 12 21 3 12z" />
+          <path d="M12 8v4.5M12 16v.5" /></svg
+        >Contradictory</span
       ><span class="cr-chip cr-chip--err"
         ><svg
           width="14"
@@ -61,11 +105,25 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" x2="12" y1="8" y2="12" />
-          <line x1="12" x2="12.01" y1="16" y2="16" /></svg
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="m2 7 10 7 10-7" /></svg
         >Delivery failed</span
-      ><span class="cr-chip cr-chip--info">6 skills</span
+      >
+      <span class="cr-chip cr-chip--info"
+        ><svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v6M12 7.5v.5" /></svg
+        >Round 1 complete</span
       ><span class="cr-chip cr-chip--ai"
         ><svg
           width="14"
@@ -78,19 +136,10 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path
-            d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"
-          />
-          <path d="M20 3v4" />
-          <path d="M22 5h-4" />
-          <path d="M4 17v2" />
-          <path d="M5 18H3" /></svg
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+          <path d="M19 15v4M17 17h4" /></svg
         >Suggested follow-up</span
-      >
-    </div>
-    <div class="cr-f cr-f--wrap" style="margin-top: 8px">
-      <span class="cr-chip cr-chip--ok">Meets target</span><span class="cr-chip cr-chip--warn">Claim only</span
-      ><span class="cr-chip cr-chip--ok">On pace</span><span class="cr-chip cr-chip--warn">Needs evidence</span>
+      ><span class="cr-chip">Unassessed</span>
     </div>
   </body>
 </html>

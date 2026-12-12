@@ -401,6 +401,17 @@ for (const theme of themes) {
     await expect(current).toContainText('Decision');
     // 200 percent zoom (a 195 px wide window): nothing is cut off the page sideways.
     await page.setViewportSize({ width: 195, height: 400 });
+    // Names what sticks out, so a failure says which element is too wide.
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('body *')]
+        .filter((el) => !el.parentElement?.closest('ol') && el.getBoundingClientRect().right > window.innerWidth + 1)
+        .slice(0, 5)
+        .map(
+          (el) =>
+            `${el.tagName} "${(el.textContent ?? '').slice(0, 40)}" right=${Math.round(el.getBoundingClientRect().right)}`,
+        ),
+    );
+    expect(wide).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expectAccessible(page);
   });

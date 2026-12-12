@@ -23,7 +23,7 @@ import type { Handler, Scheduler } from '@credalent/db/consumer';
 import { enqueue, newEnvelope, type EventDefinition } from '@credalent/db/outbox';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
+import { assertJobOpen, type ApprovedRubricReads, type JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
 import { eq, sql } from 'drizzle-orm';
@@ -149,7 +149,10 @@ export function createInterviews(
   decisions?: DecisionPorts &
     Partial<
       Pick<SubmitPorts, 'suggestedQuestions'> &
-        Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'cancelReminder'> &
+        Pick<
+          Ports,
+          'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled' | 'cancelReminder'
+        > &
         Pick<OfferPorts, 'auditTimesOffered'> & {
           /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
           variants: {
@@ -184,10 +187,12 @@ export function createInterviews(
       return grantsCover(grants, job);
     },
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
+    jobOpen: async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
     ...(decisions?.interviewGaps && { interviewGaps: decisions.interviewGaps }),
     ...(decisions?.auditMeetingLink && { auditMeetingLink: decisions.auditMeetingLink }),
     ...(decisions?.auditPanel && { auditPanel: decisions.auditPanel }),
     ...(decisions?.auditRescheduled && { auditRescheduled: decisions.auditRescheduled }),
+    ...(decisions?.auditScheduled && { auditScheduled: decisions.auditScheduled }),
     ...(decisions?.cancelReminder && { cancelReminder: decisions.cancelReminder }),
     ...(decisions?.auditTimesOffered && { auditTimesOffered: decisions.auditTimesOffered }),
     newToken,
@@ -707,5 +712,64 @@ export async function readInterviewStatesAsSystem(
   return {
     interviews: interviews.map((i) => ({ round: i.round, status: effectiveStatus(i, now) })),
     rounds: plan.length,
+  };
+}
+
+/** The audit context of a member's own action. */
+const byUser = (ctx: WorkspaceContext) =>
+  ({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }) as const;
+
+/**
+ * The interviews' audit entries as an app writes them (AIV-P1-517): one wiring, which the web app passes to
+ * `createInterviews` and tests/integration proves on PostgreSQL. Each entry about an interview carries its job and
+ * candidate ids, so the job's audit trail finds it; never a name, a link or a token (AGENTS.md 1.2).
+ */
+export function interviewAuditPorts(
+  audit: Pick<AuditContract, 'record'>,
+): Required<Pick<Ports, 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled'>> &
+  Required<Pick<OfferPorts, 'auditTimesOffered'>> {
+  return {
+    // A meeting link's set or removal (AIV-P1-197): the tool's name only, never the link (AGENTS.md 1.2).
+    auditMeetingLink: (ctx, { interviewId, set, tool }) =>
+      audit.record(byUser(ctx), {
+        action: set ? 'interview.meeting_link_set' : 'interview.meeting_link_removed',
+        subject: { type: 'interview', id: interviewId },
+        ...(tool && { after: { tool } }),
+      }),
+    // A panel change (AIV-P1-281): the interviewer's user id (opaque) and the reason, never a name.
+    auditPanel: (ctx, { interviewId, jobId, candidateId, interviewerUserId, added, note }) =>
+      audit.record(byUser(ctx), {
+        action: added ? 'interview.interviewer_added' : 'interview.interviewer_withdrawn',
+        subject: { type: 'interview', id: interviewId },
+        ...(note && { note }),
+        after: { interviewerUserId, jobId, candidateId },
+      }),
+    // A booked interview's new time (AIV-P1-310): both times in UTC, so the old one is never lost.
+    auditRescheduled: (ctx, { interviewId, jobId, candidateId, from, to }) =>
+      audit.record(byUser(ctx), {
+        action: 'interview.rescheduled',
+        subject: { type: 'interview', id: interviewId },
+        before: { scheduledAt: from.toISOString() },
+        after: { scheduledAt: to.toISOString(), jobId, candidateId },
+      }),
+    // A booked interview (AIV-P1-476): its time in UTC and the interviewer's user id; the round's name is the note.
+    auditScheduled: (ctx, { interviewId, jobId, candidateId, interviewerUserId, scheduledAt, roundName }) =>
+      audit.record(byUser(ctx), {
+        action: 'interview.scheduled',
+        subject: { type: 'interview', id: interviewId },
+        ...(roundName && { note: roundName }),
+        after: { scheduledAt: scheduledAt.toISOString(), interviewerUserId, jobId, candidateId },
+      }),
+    // The times offered to a candidate (AIV-P1-312): the times and the link's end, never the link.
+    auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>
+      audit.record(byUser(ctx), {
+        action: 'interview.times_offered',
+        subject: { type: 'interview', id: interviewId },
+        after: {
+          times: times.map((at) => at.toISOString()).join(', '),
+          channel,
+          expiresAt: expiresAt.toISOString(),
+        },
+      }),
   };
 }

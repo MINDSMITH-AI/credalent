@@ -137,17 +137,21 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
     const result = await inActiveWorkspace(async (ctx) => {
       const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
       const ranking = await getAssessment().listRanking(ctx, jobId);
-      const duplicates = await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))]);
+      const job = await getJobs().getJob(ctx, jobId);
+      // A closed job takes nothing new (AIV-P1-478): no action that adds or contacts, and no merge. Each is also
+      // refused on the server.
+      const open = job?.stage !== 'closed';
+      const duplicates = open
+        ? await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))])
+        : new Map<string, RowDuplicates>();
       const interviews = await currentInterviewsOf(ctx);
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3).
-      const bulkActions = bulkActionsFor(ctx.role, enabledFlags());
+      const bulkActions = open ? bulkActionsFor(ctx.role, enabledFlags()) : [];
       const cvs = await cvsOf(ctx, { jobId, rubricApproved: ranking.status !== 'awaiting_rubric' }, applicants);
       // "Re-assess" on a scored row, as evidence's `reassess` authorises (AGENTS.md 1.3).
       // The title an evidence request's message names (AIV-P1-036) and a new pack's default name (AIV-P1-290), for
       // members who may request evidence (the same roles who add to a pack).
-      const jobTitle = bulkActions.includes('requestEvidence')
-        ? (await getJobs().getJob(ctx, jobId))?.title
-        : undefined;
+      const jobTitle = bulkActions.includes('requestEvidence') ? job?.title : undefined;
       // Who removed an application (AIV-P1-465), by display name, never their email. shortcut: one identity read per
       // distinct member named, as the archive does; batch it through identity if a page names dozens.
       const removers = new Map<string, string | null>();

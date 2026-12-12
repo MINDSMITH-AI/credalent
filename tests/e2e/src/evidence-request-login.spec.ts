@@ -152,6 +152,7 @@ test('Scenario: The ask is previewed, and nothing is sent until the person sends
   await expect(preview.getByRole('textbox', { name: 'Message' })).toHaveValue(/confirm the GitHub login your CV lists/);
   await expectAccessible(page);
   expect(await stored()).toMatchObject({ status: 'draft', source: sourceId, login: null });
+  await preview.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
   const send = preview.getByRole('button', { name: 'Send request' });
   await send.focus();
   await page.keyboard.press('Enter');

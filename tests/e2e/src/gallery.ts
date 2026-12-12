@@ -21,7 +21,7 @@ export async function expectAccessible(page: Page) {
   // Next streams an async generateMetadata title in after the content, so after router.refresh() the page can be
   // briefly untitled; audit the settled page. A page that never gets a title still fails here.
   await expect(page).toHaveTitle(/\S/);
-  // A 120 ms fade (a dialog opening, a button enabling) reads as low contrast until it ends; a loading pulse never ends.
+  // A 150 ms fade (a dialog opening, a button enabling) reads as low contrast until it ends; a loading pulse never ends.
   await page.evaluate(() =>
     Promise.all(
       document

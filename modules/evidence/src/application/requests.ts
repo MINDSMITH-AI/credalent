@@ -1,7 +1,8 @@
 import { recordFallback } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credalent/workspaces';
-import type { NewEntry } from '@credalent/audit';
+import { assertJobOpen } from '@credalent/jobs';
+import { auditReasonSchema, type NewEntry } from '@credalent/audit';
 import { EvidenceError } from '../domain/evidence.ts';
 import {
   canMove,
@@ -74,7 +75,7 @@ export type EvidenceRequestView = EvidenceRequest & { items: OpenClaim[]; listed
  * Where a candidate's open request for a job stands (AIV-P1-105): ids, status, send time and the automatic reminders
  * sent (My desk's "Reminded automatically twice", AIV-P2-017) only.
  */
-export type OpenRequestStatus = Pick<EvidenceRequest, 'candidateId' | 'status' | 'sentAt' | 'followUpsSent'>;
+export type OpenRequestStatus = Pick<EvidenceRequest, 'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent'>;
 
 /** One request item as `evidence.draftRequest` reads it: its claim and, when the mapping named one, what would show it. */
 export type DraftSource = { itemId: string; text: string };
@@ -100,6 +101,8 @@ export type RequestSend = {
   requestId: string;
   message: string;
   followUp: boolean;
+  /** The person's reason, recorded as the audit note (AIV-P1-517): `auditReasonSchema`, never an email address. */
+  reason: string;
   /** The person left the listed-profile item out (AIV-P1-210): it is removed before the send. */
   withoutListedProfile?: boolean;
   /** The assistant and MCP tool the send came through (AIV-P1-235), recorded on its audit entry as `via: connector`. */
@@ -264,9 +267,17 @@ export function requestUseCases(ports: RequestPorts) {
     // An admin's change between preview and send applies the new policy; the stored row and audit say which.
     const policy = await followUpSettings(ctx);
     const done: { sent: SentRequest; entry: NewEntry }[] = [];
-    for (const send of sends) {
-      const { requestId, message, followUp, channel } = send;
+    // Every reason is checked before anything is written (AIV-P1-517).
+    const checked = sends.map((send) => ({ ...send, reason: auditReasonSchema.parse(send.reason) }));
+    for (const send of checked) {
+      const { requestId, message, followUp, channel, reason } = send;
       let found = await load(ctx, requestId);
+      // A closed job sends nothing (AIV-P1-478): its drafts stay drafts.
+      // shortcut: the job is read, not held, so a send committing while the job closes makes the close's closeRequest
+      // refuse (request_status) and the close rolls back, to be tried again; hold the job (`holdOpen`) through the
+      // candidate job resolver if pilots close jobs while sending. A request email queued just before a close still
+      // leaves: its message carries no job for the worker's re-check.
+      assertJobOpen(await candidateJob(ctx, found.candidateId, found.jobId));
       const hadListedProfile = found.listedProfile !== null;
       if (!canMove(found.status, 'sent', 'user')) throw new EvidenceError('request_status');
       if (send.withoutListedProfile && found.listedProfile) {
@@ -297,9 +308,13 @@ export function requestUseCases(ports: RequestPorts) {
         entry: {
           action: 'evidence_request.sent',
           subject: { type: 'evidence_request', id: requestId },
+          note: reason,
           before: { status: found.status },
           after: {
             status: 'sent',
+            // The job's audit trail finds the request by its job (AIV-P1-476).
+            jobId: found.jobId,
+            candidateId: found.candidateId,
             followUpAfterDays: policy.afterDays,
             followUpMaxCount,
             channel,
@@ -332,6 +347,8 @@ export function requestUseCases(ports: RequestPorts) {
       // The candidate's application for the job (the intake resolver): a job-scoped member is checked on it.
       const job = await candidateJob(ctx, input.candidateId, input.jobId);
       await authorize(ctx, 'candidate.create', job ?? undefined);
+      // A closed job asks nobody for anything (AIV-P1-478).
+      assertJobOpen(job);
       const rubric = (await approvedRubric?.(ctx.tx, ctx.workspaceId, input.jobId)) ?? null;
       // SAFETY: the ask text is the approved rubric's line for a competency on it, never anything the client sent.
       const asked =
@@ -421,7 +438,7 @@ export function requestUseCases(ports: RequestPorts) {
     async sendRequest(
       ctx: WorkspaceContext,
       requestId: string,
-      choice: { message: string; followUp: boolean },
+      choice: { message: string; followUp: boolean; reason: string },
       queueEmail: QueueRequestEmail,
     ): Promise<SentRequest> {
       const [sent] = await sendAll(ctx, [{ requestId, ...choice, channel: 'email', queueEmail }]);
@@ -510,7 +527,7 @@ export function requestUseCases(ports: RequestPorts) {
         action: 'evidence_request.closed',
         subject: { type: 'evidence_request', id: requestId },
         before: { status: found.status },
-        after: { status: 'closed' },
+        after: { status: 'closed', jobId: found.jobId, candidateId: found.candidateId },
       });
     },
 

@@ -5,7 +5,7 @@ import { expectAccessible } from './gallery.ts';
 // AIV-P0-032: the J0 smoke journey on the seeded synthetic workspace, the role fixtures, and the axe helper.
 
 test('Scenario: J0 smoke journey', async ({ recruiter: page }) => {
-  // No 120 ms colour transition after the theme switch, so axe reads the settled dark colours.
+  // No 150 ms colour transition after the theme switch, so axe reads the settled dark colours.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
