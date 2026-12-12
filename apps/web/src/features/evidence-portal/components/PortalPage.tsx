@@ -1,18 +1,22 @@
 'use client';
 
-import { Card } from '@credalent/ui';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
+  BrandStrip,
   BrandTile,
   Button,
+  Card,
   Checkbox,
   EvidenceHighlight,
   FilePicker,
   Input,
   Label,
+  Note,
   SuccessBanner,
+  Tile,
   Textarea,
 } from '@credalent/ui';
+import { FileText, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
@@ -22,8 +26,27 @@ import { initials } from '@/features/shell/domain/shell.ts';
 import type { PortalView as Page } from '@credalent/evidence';
 import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../domain/portal.ts';
 
-// AIV-P1-041: the candidate upload page, ported from the Portal artboard (docs/01-design/artboards/Portal.dc.html).
-// Deviations:
+// AIV-P1-041, AIV-P1-512: the candidate upload page, ported from the Credalent Blue artboard
+// (docs/01-design/artboards/R-Portal.dc.html). The workspace's accent sets the primary button and links through
+// `data-accent` (ADR-016, styles.css), and the header is its 4 px strip, tile and name. Deviations:
+// - the heading ("Show us the work behind two things you told us") and the primary "Send to the hiring team" keep the
+//   app's copy, not the artboard's "One thing would strengthen your application, {name}" and "Share my work": the page
+//   holds one to many items, a claim or a competency ask, so the heading counts them and says which, and the button says
+//   where the answer goes; six e2e specs select on both. Port them in one pass with those specs if the owner wants the
+//   artboard's words;
+// - the accent reaches the primary button and links only (ADR-016 point 1): Checkbox, RadioGroup and Tooltip keep the
+//   brand action colour, and the accent button has no hover change (shortcut in styles.css);
+// - the third trust line reads "You can ask for it to be deleted", not "Delete it any time": a candidate asks, a person
+//   deletes (the confidentiality note and the sent page say the same);
+// - "Powered by Credalent" is text (a link outside the preview), not the artboard's 20 px logo beside it;
+// - "I cannot share this" is each item's checkbox, not one page-level ghost button: declining is per item, and the page
+//   keeps "Save and finish later" as its ghost button;
+// - the note reads "as it is. The interviewer" (copy rule: no semicolons);
+// - the drop zone's limits read the app's real limit (files.limits.evidence), not the artboard's "PDF, ZIP or images, up
+//   to 25 MB";
+// - the item's icon tile is one generic document icon: the request stores no competency icon;
+// - the trust line "Stored in the UAE" and the other two are the artboard's; "Only the hiring team sees it" is the
+//   page's existing promise (AGENTS.md 1.9);
 // - each item's heading is its rubric competency's name and its guidance one line for every item: the request stores
 //   the claim and its competency, not the artboard's per-item title ("Your Gulf Arabic evaluation set") or advice;
 // - the claim is shown as it was recorded on the request, so it can read as recruiter wording ("States they built…");
@@ -101,9 +124,11 @@ export function PortalFrame({
   );
   return (
     <div
+      data-accent={branding?.accent}
       className={`flex flex-col bg-bg text-text ${preview ? 'overflow-hidden rounded-card border border-border' : 'min-h-screen'}`}
     >
       <header className="border-b border-border bg-surface">
+        {branding && <BrandStrip accent={branding.accent} />}
         {branding ? (
           <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
             <span className="flex items-center gap-3">
@@ -113,7 +138,7 @@ export function PortalFrame({
                 logoSrc={branding.logoSrc}
                 accent={branding.accent}
               />
-              <span className="text-card font-bold">{branding.name}</span>
+              <b className="text-section font-bold">{branding.name}</b>
             </span>
             <span className="flex flex-col gap-0.5 text-meta text-text-2 sm:items-end">
               {header && <span>{header}</span>}
@@ -185,11 +210,7 @@ export function PortalPage({
       account={model.account}
       branding={branding}
     >
-      {model.preview && (
-        <p className="rounded-card border border-info-border bg-info-bg p-3 text-meta text-info-text">
-          {t('previewNote', { named, firstName })}
-        </p>
-      )}
+      {model.preview && <Note>{t('previewNote', { named, firstName })}</Note>}
       <div className="flex flex-col gap-2.5">
         <h1 className="font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
           {t('heading', {
@@ -215,10 +236,8 @@ export function PortalPage({
             return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
           })}
           {page.confirmLogin && <LoginItem n={page.items.length + 1} model={model} />}
-          <p className="flex items-start gap-2.5 rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
-            <InfoIcon />
-            <span>{t('confidential')}</span>
-          </p>
+          <Note>{t('confidential')}</Note>
+          <Note lead={t('noPenaltyLead')}>{t('noPenalty')}</Note>
           {model.linkConsent !== null && (
             <Checkbox
               className="min-h-11"
@@ -234,6 +253,7 @@ export function PortalPage({
       <SuccessBanner>{sent && t('done', { named, firstName, jobTitle: page.jobTitle })}</SuccessBanner>
       {sent && <p className="max-w-[62ch] text-text-2">{t('doneNext')}</p>}
       {sent && afterSent}
+      {!sent && <Trust />}
     </PortalFrame>
   );
 }
@@ -327,14 +347,19 @@ function Item({
   const claim = item.listedProfile ? t('portal.listedProfile.claim', { login: item.claim }) : item.claim;
   return (
     <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
-      <h2 id={`${id}-title`} className="font-display text-section text-text">
-        {/* A claim on two competencies is one item naming both (AIV-P1-172). */}
-        {item.listedProfile
-          ? t('portal.listedProfile.title', { n })
-          : item.names.length
-            ? t('portal.item', { n, name: format.list(item.names, { type: 'conjunction' }) })
-            : t('portal.itemUnnamed', { n })}
-      </h2>
+      <div className="flex items-center gap-3">
+        <Tile>
+          <FileText className="size-4.5" />
+        </Tile>
+        <h2 id={`${id}-title`} className="font-display text-section text-text">
+          {/* A claim on two competencies is one item naming both (AIV-P1-172). */}
+          {item.listedProfile
+            ? t('portal.listedProfile.title', { n })
+            : item.names.length
+              ? t('portal.item', { n, name: format.list(item.names, { type: 'conjunction' }) })
+              : t('portal.itemUnnamed', { n })}
+        </h2>
+      </div>
       {item.ask ? (
         // A competency ask (AIV-P1-455) is the job's own words, never hers: stated plainly, with no "in your words" mark.
         <p>
@@ -389,6 +414,7 @@ function Item({
         <FilePicker
           label={t('files.upload')}
           hint={t('files.limits.evidence')}
+          dropText={t('portal.drop')}
           accept={model.accept}
           disabled={disabled || upload.phase === 'uploading' || upload.phase === 'checking'}
           progress={upload.phase === 'uploading' ? upload.percent : null}
@@ -471,6 +497,28 @@ function Actions({ model }: { model: PortalModel }) {
         )}
       </output>
     </div>
+  );
+}
+
+/** The artboard's three reassurances under the form. */
+function Trust() {
+  const t = useTranslations('portal.trust');
+  const lines = [
+    ['private', Lock],
+    ['region', ShieldCheck],
+    ['delete', Trash2],
+  ] as const;
+  return (
+    <ul className="grid gap-4 sm:grid-cols-3">
+      {lines.map(([key, Icon]) => (
+        <li key={key} className="flex items-center gap-3 text-meta text-text-2">
+          <Tile>
+            <Icon className="size-4.5" />
+          </Tile>
+          {t(key)}
+        </li>
+      ))}
+    </ul>
   );
 }
 

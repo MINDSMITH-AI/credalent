@@ -5985,7 +5985,10 @@
     "confirmedLogin": {
       "status": "Candidate-confirmed",
       "line": "The candidate confirmed the GitHub login {login}. It is their own claim: the repository stays capped at Medium until a second source confirms it."
-    }
+    },
+    "nothingSent": "Nothing is sent until you confirm. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
+    "nothingSentLink": "Nothing is created until you confirm. Credalent sends nothing: you send the link.",
+    "twoMinutes": "Two minutes for the candidate. Declining costs nothing."
   },
   "portal": {
     "pageTitle": "Evidence request",
@@ -6057,7 +6060,15 @@
       "failed": "That did not go through. Try again in a moment."
     },
     "askedFor": "What would show it:",
-    "askGuidance": "Nothing you sent us shows this yet. A link to work that does, a sample of it, or a short note on how you did it."
+    "askGuidance": "Nothing you sent us shows this yet. A link to work that does, a sample of it, or a short note on how you did it.",
+    "drop": "Or drop a file",
+    "noPenaltyLead": "Choosing not to share costs you nothing.",
+    "noPenalty": "Your score stays as it is. The interviewer may ask about it instead.",
+    "trust": {
+      "private": "Only the hiring team sees it",
+      "region": "Stored in the UAE",
+      "delete": "You can ask for it to be deleted"
+    }
   },
   "assistant": {
     "open": "Ask Credalent",
