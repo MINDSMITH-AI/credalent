@@ -1,0 +1,102 @@
+// Credalent Blue Ring (.cr-ring): the solid arc is backed by evidence, the dotted arc what still rests on claims, the
+// track unknown. The solid arc is the backed score only, never the "up to" bound (AGENTS.md 1.6). Values arrive as props;
+// scoring lives in @credalent/assessment. Strokes are the ring-* utilities in styles.css, with their forced-colours fallback.
+
+import { cx } from './cx.ts';
+
+// 128 px on a profile header, 112 px on a summary card, 64 px inline (number only); the stroke stays 10 px.
+const sizes = { profile: 128, summary: 112, inline: 64 } as const;
+const STROKE = 10;
+// .cr-ring .c: 2 px dashes, 2.6 px apart, starting clear of the solid arc's round cap.
+const DASH = 2;
+const GAP = 2.6;
+const CAP_CLEARANCE = 8.6;
+
+export type RingProps = {
+  /** The backed score (or a share done), a whole number from 0 to 100: the solid arc. */
+  value: number;
+  /** The ceiling if every open claim holds, value to 100: the dotted arc runs from value to it. Defaults to value. */
+  upTo?: number | undefined;
+  /** The accessible name, with both numbers: "68 of 100 backed by evidence · up to 84 if claims hold", from i18n. */
+  label: string;
+  /** The one word under the number ("backed"), from i18n; not drawn inline. */
+  unit?: string | undefined;
+  /** "%", from i18n, drawn smaller beside the number. */
+  percentSign?: string | undefined;
+  /** Shown instead when the values are inconsistent. */
+  unavailableLabel: string;
+  size?: keyof typeof sizes;
+};
+
+/** The dash list for the claim arc: one short dash every DASH + GAP px from `from` to `to`, then a gap past the end. */
+function claimDashes(from: number, to: number, circumference: number) {
+  const count = Math.max(1, Math.floor((to - from) / (DASH + GAP)));
+  return `${Array.from({ length: count }, () => `${DASH} ${GAP}`).join(' ')} 0 ${circumference}`;
+}
+
+const whole = (n: number) => Number.isInteger(n) && n >= 0 && n <= 100;
+
+export function Ring({ value, upTo = value, label, unit, percentSign, unavailableLabel, size = 'profile' }: RingProps) {
+  if (!(whole(value) && whole(upTo) && value <= upTo)) {
+    // A wrong number must never reach a recruiter: loud in development (as ScoreBar), plain in production.
+    if (process.env['NODE_ENV'] !== 'production') throw new Error('Ring: values out of range');
+    return <span className="text-meta text-text-2">{unavailableLabel}</span>;
+  }
+  const px = sizes[size];
+  const r = px / 2 - STROKE / 2;
+  const c = 2 * Math.PI * r;
+  const backed = (value / 100) * c;
+  const start = backed + (value > 0 ? CAP_CLEARANCE : 0);
+  const circle = { cx: px / 2, cy: px / 2, r, fill: 'none', strokeWidth: STROKE };
+  return (
+    <span
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn ring and its number, named as one image
+      role="img"
+      aria-label={label}
+      className="relative inline-grid shrink-0 place-items-center"
+      style={{ width: px, height: px }}
+    >
+      <svg
+        width={px}
+        height={px}
+        viewBox={`0 0 ${px} ${px}`}
+        className="absolute inset-0 -rotate-90"
+        aria-hidden="true"
+      >
+        <circle {...circle} className="ring-track" />
+        {value > 0 && (
+          <circle
+            {...circle}
+            data-part="backed"
+            className="ring-backed"
+            strokeLinecap="round"
+            strokeDasharray={`${backed} ${c}`}
+          />
+        )}
+        {upTo > value && (
+          <circle
+            {...circle}
+            data-part="claimed"
+            className="ring-claim"
+            strokeDasharray={claimDashes(start, (upTo / 100) * c, c)}
+            strokeDashoffset={-start}
+          />
+        )}
+      </svg>
+      <span className="flex flex-col items-center" aria-hidden="true">
+        <b
+          className={cx(
+            'font-bold tracking-tight tabular-nums',
+            // The preview's 35/26/17 px: the title step, .cr-ring__in's 26 px, the card step.
+            size === 'inline' ? 'text-card' : size === 'summary' ? 'text-ring' : 'text-title',
+          )}
+        >
+          {value}
+          {percentSign && <span className="text-card">{percentSign}</span>}
+        </b>
+        {/* Inherits the text colour at 70 % (not text-3), so it reads on a light card and on the ink band alike. */}
+        {unit && size !== 'inline' && <span className="text-caption opacity-70">{unit}</span>}
+      </span>
+    </span>
+  );
+}

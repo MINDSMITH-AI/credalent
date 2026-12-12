@@ -9,7 +9,8 @@ export type LevelMeterProps = {
   label: string;
 };
 
-/** The level a job needs (CHome and CJob artboards .seg): neutral ink segments, so a need never reads as a grade. */
+/** The level a job needs (CHome and CJob artboards .seg): neutral ink segments, so a need never reads as a grade. The empty
+ * segment is drawn as Credalent Blue's empty .cr-str pip. */
 export function LevelMeter({ level, of = 5, label }: LevelMeterProps) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
@@ -18,7 +19,7 @@ export function LevelMeter({ level, of = 5, label }: LevelMeterProps) {
         {Array.from({ length: of }, (_, n) => n + 1).map((i) => (
           <span
             key={i}
-            className={cx('h-3.5 w-2 rounded-xs', i <= level ? 'bg-text-2' : 'border border-border-strong')}
+            className={cx('h-3.5 w-2 rounded-xs', i <= level ? 'bg-text-2' : 'border border-field-border')}
           />
         ))}
       </span>

@@ -27,8 +27,10 @@ export { ProvenanceTag } from './ProvenanceTag.tsx';
 export type { Provenance, ProvenanceTagProps } from './ProvenanceTag.tsx';
 export { StrengthMeter } from './StrengthMeter.tsx';
 export type { Strength, StrengthMeterProps } from './StrengthMeter.tsx';
-export { StatTile } from './StatTile.tsx';
-export type { StatTileProps } from './StatTile.tsx';
+export { Kpi, Stat } from './Kpi.tsx';
+export type { KpiProps, StatProps } from './Kpi.tsx';
+export { Mix, Pipeline, Vbar } from './Charts.tsx';
+export type { MixProps, PipelineProps, PipelineStage, VbarBar, VbarProps } from './Charts.tsx';
 export { NotAvailable, ValueBasis } from './ValueBasis.tsx';
 export type { ValueBasisKind, ValueBasisProps } from './ValueBasis.tsx';
 
@@ -67,8 +69,8 @@ export { CompetencyRow } from './CompetencyRow.tsx';
 export type { CompetencyRowProps } from './CompetencyRow.tsx';
 export { NeedLevelBar, NeedVsProvenBar, ScoreWithUncertainty } from './ScoreBar.tsx';
 export type { NeedLevelBarProps, NeedVsProvenBarProps, ScoreWithUncertaintyProps } from './ScoreBar.tsx';
-export { MatchRing } from './MatchRing.tsx';
-export type { MatchRingProps } from './MatchRing.tsx';
+export { Ring } from './Ring.tsx';
+export type { RingProps } from './Ring.tsx';
 
 // AIV-P3-003: the level a job needs, on the candidate site; AIV-P1-034: how many competencies meet the need ("4 of 6")
 export { LevelMeter } from './LevelMeter.tsx';

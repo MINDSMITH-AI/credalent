@@ -14,11 +14,11 @@
 //   (useLiveRefresh, as the ranking does), not through TanStack Query, which the app does not use;
 // - "N need a look" links to the Inbox's "CV needs a look" view, which lists every open job's new applications whose CV
 //   a person must read, not this job's alone; the done line counts the CVs assessed, with its "Observed" marker, and
-//   has no tick icon; the share done is drawn with the shared MatchRing, its word "done" under the figure;
+//   has no tick icon; the share done is drawn with the shared Ring, its word "done" under the figure;
 // - applicants with no CV on record ten minutes after arriving (a sheet row without a CV link) do not keep the page on
 //   "Reading";
 // - the done summary's bucket bar uses the status tokens with a word and a count for each, and "Needs more evidence"
-//   for "Unlikely fit" (epic AIV-P1-E16); the three cards are the shared StatTile, each marked Observed (AGENTS.md
+//   for "Unlikely fit" (epic AIV-P1-E16); the three cards are the shared Kpi, each marked Observed (AGENTS.md
 //   1.7), and "To verify first" reads "Strong match, little of it verified" as on Results (AIV-P1-263);
 // - "From a CSV or Excel file" (AIV-P1-103) stays reachable under the drop zone; the job picker of the earlier page is
 //   gone: the Jobs list and the job header choose the job;
@@ -29,7 +29,7 @@
 //   count a link to the results page.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, MatchRing, StatTile, UploadIcon, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Button, Card, Kpi, Ring, UploadIcon, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRef, type ComponentProps, type ReactNode } from 'react';
@@ -174,7 +174,8 @@ function Reading({ view, inbox }: { view: AddCvsView; inbox: Route }) {
     <>
       <Card className="p-7">
         <div className="flex flex-wrap items-center gap-6">
-          <MatchRing
+          <Ring
+            size="summary"
             value={view.percentDone}
             label={t('percentDone', { percent: view.percentDone })}
             unit={t('doneUnit')}
@@ -273,14 +274,14 @@ function Done({
         </div>
       </Card>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <StatTile label={t('ready')} value={String(done.buckets.interview)} detail={t('readyDetail')} {...tile} />
-        <StatTile
+        <Kpi label={t('ready')} value={String(done.buckets.interview)} detail={t('readyDetail')} {...tile} />
+        <Kpi
           label={t('verifyFirst')}
           value={String(done.buckets.verifyFirst)}
           detail={t('verifyFirstDetail')}
           {...tile}
         />
-        <StatTile
+        <Kpi
           label={t('best')}
           value={done.best ? t('match', { value: done.best.match }) : null}
           detail={done.best ? (done.best.name ?? t('unnamed')) : t('noBest')}

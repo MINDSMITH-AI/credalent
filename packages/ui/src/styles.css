@@ -86,6 +86,17 @@
   --text-metric--line-height: 1.2;
   --text-metric--font-weight: 700;
   --text-metric--letter-spacing: -1.45px;
+  /* .cr-stat's figure, .cr-ring__in's number and its 11 px caption (AIV-P1-503). */
+  --text-stat: 28px;
+  --text-stat--line-height: 1.1;
+  --text-stat--font-weight: 700;
+  --text-stat--letter-spacing: -1.2px;
+  --text-ring: 26px;
+  --text-ring--line-height: 1.1;
+  --text-ring--font-weight: 700;
+  --text-ring--letter-spacing: -1px;
+  --text-caption: 11px;
+  --text-caption--line-height: 1.1;
   --text-title: 34px;
   --text-title--line-height: 1.2;
   --text-title--font-weight: 700;
@@ -162,6 +173,30 @@
     forced-color-adjust: none;
     background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 6px);
     box-shadow: inset 0 0 0 1.5px CanvasText;
+  }
+}
+
+/* AIV-P1-503 Ring (.cr-ring): the same three marks as strokes. Forced colours redraw them in system colours: the backed
+   arc solid, the claim arc in its dashes, the track in GrayText so the unknown part stays visible. */
+@utility ring-track {
+  stroke: var(--score-track);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    stroke: GrayText;
+  }
+}
+@utility ring-backed {
+  stroke: var(--score-fill);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+  }
+}
+@utility ring-claim {
+  stroke: var(--claim-b);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    stroke: CanvasText;
   }
 }
 

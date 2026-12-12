@@ -15,7 +15,7 @@
 //   also reads each skill's level against its need.
 // - "Proof by skill" and the "Authorship checks" card beside it are not drawn as the artboard has them: the second is the
 //   panel under the table (features/evidence); a per-skill backed count is a later ticket.
-// - The four stat tiles are the shared StatTile (ink only, with a value-basis marker), not the artboard's orange tile.
+// - The four stat tiles are the shared Kpi (ink only, with a value-basis marker), not the artboard's orange tile.
 // - The filters are the shared FilterTabs (one Tab stop, arrow keys), not four pressed buttons; the stage bar and the
 //   page title are the job layout's, not this page's.
 // - "CV covers", "Backed" and "To verify" are computed in the browser from the rubric weights and each cell's strength
@@ -37,15 +37,7 @@
 //   read ("3 of 4 read against the 8 competencies · 1 could not be read"); the artboard's tile has no detail line.
 
 import { useTranslations } from '@credalent/i18n/react';
-import {
-  Button,
-  DataTable,
-  FilterTabs,
-  IconButton,
-  StatTile,
-  buttonClassName,
-  type DataTableColumn,
-} from '@credalent/ui';
+import { Button, DataTable, FilterTabs, IconButton, Kpi, buttonClassName, type DataTableColumn } from '@credalent/ui';
 import { FileText, MailQuestion } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -291,23 +283,23 @@ function Stats({ ready }: { ready: EvidenceMatrixView }) {
   const percent = (value: number | null) => (value === null ? null : t('percentAverage', { value }));
   return (
     <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      <StatTile
+      <Kpi
         {...basis}
         label={t('stat.covers')}
         value={percent(stats.covers)}
         // The job never says every CV was read when one gave nothing (AIV-P1-468).
         detail={read('analysedDetail', { skills: ready.columns.length, ...ready.read })}
       />
-      <StatTile {...basis} label={t('stat.backed')} value={percent(stats.backed)} />
+      <Kpi {...basis} label={t('stat.backed')} value={percent(stats.backed)} />
       {ready.requests && (
         <>
-          <StatTile
+          <Kpi
             {...basis}
             label={t('stat.notAsked')}
             value={t('count', { value: stats.notAsked })}
             detail={t('stat.notAskedDetail')}
           />
-          <StatTile
+          <Kpi
             {...basis}
             label={t('stat.sent')}
             value={t('count', { value: stats.waiting + stats.replied })}
