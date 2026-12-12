@@ -1,3 +1,4 @@
+import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import { dayAsDate } from '@credalent/jobs';
 import Link from 'next/link';
@@ -18,7 +19,11 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
   const Heading = `h${headingLevel}` as const;
   const facts = [job.descriptor, job.location, job.pay].filter(Boolean).join(SEP);
   return (
-    <article className="relative flex w-full min-w-0 flex-col gap-1.5 rounded-card border border-border bg-surface p-5 shadow-1 transition-[border-color] duration-120 ease-case hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none">
+    <Card
+      as="article"
+      className="relative w-full min-w-0 transition-[border-color] duration-120 ease-case hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none"
+      contentClassName="flex flex-col gap-1.5"
+    >
       <Heading className="text-[17px] leading-6 font-semibold text-balance">
         {/* The stretched link: its ::after covers the card, so a click anywhere opens the job. */}
         <Link
@@ -41,6 +46,6 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
           .filter(Boolean)
           .join(SEP)}
       </p>
-    </article>
+    </Card>
   );
 }

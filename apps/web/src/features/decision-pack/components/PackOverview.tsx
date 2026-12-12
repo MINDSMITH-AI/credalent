@@ -180,7 +180,7 @@ function SideBySide({
           {t('legendNeeded')}
         </li>
       </ul>
-      <div className="overflow-x-auto rounded-card border border-border bg-surface shadow-1">
+      <Card flush className="overflow-x-auto">
         {/* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- explicit
             table roles: WebKit and Firefox drop the semantics of a table laid out as blocks (the phone layout). */}
         <table
@@ -242,7 +242,7 @@ function SideBySide({
           </tbody>
         </table>
         {/* oxlint-enable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role */}
-      </div>
+      </Card>
       {line && (
         <p className="text-body text-text">
           {line.key === 'none'

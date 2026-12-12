@@ -5,7 +5,7 @@
 // Deviations: no name in the heading (the page names nobody), and a time that is gone stays listed, greyed and said in
 // words, so the candidate sees that it was offered.
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, RadioGroup, SuccessBanner } from '@credalent/ui';
+import { Button, RadioGroup, SuccessBanner, Card } from '@credalent/ui';
 import { useId } from 'react';
 import type { PickModel } from '../domain/pickTime.ts';
 
@@ -53,7 +53,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
             model.onBook();
           }}
         >
-          <div className="rounded-card border border-border bg-surface p-6 shadow-1">
+          <Card>
             <RadioGroup
               legend={t('legend')}
               value={model.chosen}
@@ -72,7 +72,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
                 ),
               }))}
             />
-          </div>
+          </Card>
           <p className="rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
             {t('note')}
           </p>

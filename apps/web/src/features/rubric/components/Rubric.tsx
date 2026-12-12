@@ -73,7 +73,7 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
 
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <section className="min-w-0 flex-[8_1_600px] rounded-card border border-border bg-surface shadow-1">
+      <Card as="section" flush className="min-w-0 flex-[8_1_600px]">
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3.5">
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
             <h2 className="text-section">{t('competencies')}</h2>
@@ -127,7 +127,7 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
           </div>
         )}
         {message}
-      </section>
+      </Card>
       {rubric && (
         <div className="flex min-w-0 flex-[4_1_320px] flex-col gap-6">
           {aside}

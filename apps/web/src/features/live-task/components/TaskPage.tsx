@@ -18,7 +18,7 @@
 //   as "You:" and "AI helper:" lines, a prompt box with its hint and a secondary "Send" button; at the allowance, or
 //   when the model is unavailable, one status line under the box says so. A not-allowed task has no such card.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Input, Label, SegmentedControl, Textarea } from '@credalent/ui';
+import { Button, Input, Label, SegmentedControl, Textarea, Card } from '@credalent/ui';
 import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
@@ -52,7 +52,7 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
         <h1 className={heading}>{page.title}</h1>
         <p className={lead}>{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
-      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-1">
+      <Card contentClassName="flex flex-col gap-4">
         {/* The server sends the scenario once the page's script has started the time box. */}
         <p className="max-w-[72ch] text-[16px] leading-6 whitespace-pre-line">{page.scenario ?? t('loading')}</p>
         <p className="text-body font-semibold">{t(`aiPolicy.${page.aiPolicy}`)}</p>
@@ -66,7 +66,7 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
             </span>
           </span>
         </div>
-      </div>
+      </Card>
       <div className="flex flex-col gap-4">
         <SegmentedControl
           legend={t('formatLegend')}
@@ -137,10 +137,7 @@ function Assistant({ model }: { model: TaskPageModel }) {
   const used = page.allowanceUsed || model.assistant === 'allowance_used';
   const asking = model.assistant === 'asking';
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-1"
-    >
+    <Card as="section" aria-labelledby={headingId} contentClassName="flex flex-col gap-4">
       <h2 id={headingId} className="text-[16px] leading-6 font-semibold">
         {t('title')}
       </h2>
@@ -189,6 +186,6 @@ function Assistant({ model }: { model: TaskPageModel }) {
       <output className="block text-body font-semibold empty:hidden">
         {used ? t('allowanceUsed') : model.assistant === 'unavailable' ? t('unavailable') : null}
       </output>
-    </section>
+    </Card>
   );
 }

@@ -15,6 +15,7 @@
 //   which leaves empty space above and below under 1000 px wide and centres the drawing above 1000 px;
 // - the card's header gap and caption width follow the artboard; nothing moves, so there is no motion to switch off.
 
+import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 import { CHART, STAGES, chartInitials, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
@@ -48,9 +49,12 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
     t('stageChart.dot', { name: p.name, backed: p.backed, range: range(p), stage: stage(p.column) });
 
   return (
-    <section
+    <Card
+      as="section"
+      flush
       aria-labelledby="stage-chart"
-      className="flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface pt-5 shadow-1"
+      className="min-w-0"
+      contentClassName="flex flex-col gap-2 pt-5"
     >
       <div className="flex flex-col gap-0.5 px-5">
         <h2 id="stage-chart" className="font-display text-section text-text">
@@ -189,6 +193,6 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
           </table>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
