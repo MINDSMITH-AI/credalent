@@ -110,8 +110,9 @@ for (const theme of themes) {
       await expect(claimed).toBeVisible();
       await expect(none).toBeVisible();
       for (const chip of [claimed, none]) await expect(chip.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-      expect(await css(none, 'background-color')).not.toBe(
-        await css(need.getByText('2 short', { exact: true }), 'background-color'),
+      // Both are neutral now (only a claim is amber): they differ by word and icon shape, never by colour alone.
+      expect(await none.locator('svg').innerHTML()).not.toBe(
+        await need.getByText('Below target', { exact: true }).locator('svg').innerHTML(),
       );
     });
 

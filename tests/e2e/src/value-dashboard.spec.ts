@@ -252,7 +252,8 @@ for (const [width, height] of [
   test(`the value dashboard's two rows share column x positions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openValue(page);
-    const x = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.x;
+    const x = async (name: string) =>
+      (await page.getByRole(name === 'Supporting metrics' ? 'table' : 'region', { name }).boundingBox())?.x;
     const second = await x('Where evidence is thin');
     expect(await x('Supporting metrics')).toBe(second);
     if (width >= 1024) expect(await x('Interviews per completed hire')).toBe(await x('Needs a human decision'));
