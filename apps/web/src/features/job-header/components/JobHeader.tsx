@@ -90,6 +90,8 @@ export function JobHeader({
     // An agency job ends on its client (Import, Evidence and Calibrate artboards), in-house on the assessed count
     // (Rubric artboard); the artboards disagree, so open question 5 of AIV-P1-100 stands.
     view.client ? t('jobHeader.client', { name: view.client }) : t('jobHeader.assessed', { count: view.assessed }),
+    // The R-Rubric artboard's line under the H1 says what the page is for (AIV-P1-508).
+    current === 'rubric' && !onDescription && t('rubric.tagline'),
   ].filter(Boolean);
   const marked = onDescription ? null : current;
   const heading = onDescription ? t('jobHeader.descriptionPage') : current && t(`jobHeader.stages.${current}`);

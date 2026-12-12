@@ -2,8 +2,10 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { approvesAs } from '@credalent/jobs';
+import { Agent } from '@credalent/ui';
+import { useAskAssistant } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
-import { RubricDecision } from '@/features/rubric/components/RubricDecision.tsx';
+import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
 import { RubricPublish } from '@/features/rubric/components/RubricPublish.tsx';
 import { approverView, decisionPanel, type PublicationView, type RubricView } from '@/features/rubric/domain/rubric.ts';
 import { useRubricDecisionController } from '@/features/rubric/hooks/useRubricDecisionController.ts';
@@ -16,6 +18,7 @@ type Props = {
   jobTitle: string;
   rubric: RubricView;
   hiringOwner: string | null;
+  invitedOwner: string | null;
   canEdit: boolean;
   approver: ReturnType<typeof approvesAs>;
   link: { versionId: string; revision: number } | null;
@@ -35,6 +38,7 @@ export function RubricEditable({
   jobTitle,
   rubric,
   hiringOwner,
+  invitedOwner,
   canEdit,
   approver,
   link,
@@ -46,6 +50,9 @@ export function RubricEditable({
   const { review, canReturn, withOwner } = panel;
   const canSend = panel.canSend && outbound;
   const t = useTranslations('rubric.decide');
+  const tr = useTranslations('rubric');
+  // Null for members who may not ask: then no assistant strip is drawn.
+  const ask = useAskAssistant();
   const decision = useRubricDecisionController(
     jobId,
     review,
@@ -62,16 +69,33 @@ export function RubricEditable({
       state={{ status: 'ready', rubric: approver && !canEdit ? view.rubric : rubric }}
       editor={canEdit ? (outbound ? editor : { ...editor, onSend: undefined }) : undefined}
       hiringOwner={hiringOwner}
+      invitedOwner={invitedOwner}
+      // One primary button per view: the decision's buttons step aside while the admin edits the rubric.
+      actions={
+        approver && !editor.editing && review && !decision.returning ? (
+          <RubricDecisionActions review={review} decision={decision} canReturn={canReturn} canSend={canSend} />
+        ) : undefined
+      }
+      // The assistant strip: its suggested question opens Ask Credalent with it (AIV-P1-508).
+      agent={
+        ask && !editor.editing ? (
+          <Agent
+            prompt={tr('agent.prompt')}
+            suggestions={[{ id: 'compare', label: tr('agent.compare') }]}
+            onSelect={() => ask(tr('agent.compare'))}
+            tool="get_job"
+          />
+        ) : undefined
+      }
       aside={
         <>
-          {/* One primary button per view: the approval panel steps aside while the admin edits the rubric. */}
+          {/* The approval panel steps aside while the admin edits the rubric, as its buttons do. */}
           {approver && !editor.editing && (review || decision.status !== 'idle') && (
             <RubricDecision
               review={review}
               decision={decision}
               outdatedLink={view.outdatedLink}
               canReturn={canReturn}
-              canSend={canSend}
               withOwner={withOwner}
             />
           )}
