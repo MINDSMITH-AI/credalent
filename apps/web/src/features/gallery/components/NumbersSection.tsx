@@ -25,7 +25,7 @@ export function NumbersSection() {
       <State title={n.ring}>
         <div className="flex flex-wrap items-center gap-6">
           {[false, true].map((ink) => (
-            <span key={String(ink)} className={ink ? 'rounded-card bg-text p-3 text-on-action' : 'p-3 text-text'}>
+            <span key={String(ink)} className={ink ? 'rounded-card bg-panel p-3 text-on-panel' : 'p-3 text-text'}>
               <Ring {...ring} />
             </span>
           ))}
@@ -67,7 +67,7 @@ export function NumbersSection() {
       </State>
       <State title={n.pipeline}>
         <Pipeline stages={stages} current={1} />
-        <div className="max-w-80 rounded-card border border-border bg-surface p-4">
+        <div className="max-w-lg rounded-card border border-border bg-surface p-4">
           <Pipeline stages={stages} current={1} mini />
         </div>
       </State>

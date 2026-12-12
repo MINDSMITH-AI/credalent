@@ -134,14 +134,12 @@ export function SupportingMetrics({ view }: { view: SupportingView }) {
   const tBasis = useTranslations('insights.basis');
   const { filled, empty } = splitEmpty(view.status === 'ready' ? view.rows : []);
   return (
+    // Not a named landmark: a scrolling table names its scroll box after the caption, the same text as the heading (axe landmark-unique).
     <section
-      aria-labelledby="supporting-title"
       className={`min-w-0 rounded-card border border-border bg-surface shadow-1 ${view.status === 'error' ? 'lg:col-span-full' : 'lg:col-span-7'}`}
     >
       <div className="flex flex-col gap-0.5 px-5 pt-5 pb-3.5">
-        <h2 id="supporting-title" className="font-display text-section text-text">
-          {t('title')}
-        </h2>
+        <h2 className="font-display text-section text-text">{t('title')}</h2>
       </div>
       {(filled.length > 0 || view.status === 'error') && (
         <DataTable
