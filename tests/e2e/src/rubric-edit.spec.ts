@@ -27,6 +27,8 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
   await signIn(page);
   await openRubric(page);
   await page.getByRole('button', { name: 'Edit scoring guide' }).click();
+  // AIV-P1-508 "Editing an approved rubric creates a new version": said before saving.
+  await expect(page.getByText('Editing a weight creates version 3')).toBeVisible();
 
   // Weights must total 100 before sending.
   await weight(page, 'Product judgement').fill('10');

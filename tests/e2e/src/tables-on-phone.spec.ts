@@ -34,7 +34,6 @@ const pages = [
     title: 'Sara Al Qahtani',
     action: false,
   },
-  // The scoring guide reads as a list of rows, not a table (R-Rubric, AIV-P1-508); only its edit mode is a table.
   { name: 'Settings members', email: AP, path: () => '/app/settings/members', title: '', action: true },
 ];
 
@@ -62,6 +61,23 @@ for (const theme of themes) {
         await expectAccessible(page);
       });
     }
+
+    // The scoring guide reads as a list of rows at every width (R-Rubric, AIV-P1-508); its edit mode is the table that
+    // stacks as cards on a phone.
+    test('Scenario: The scoring guide fits 390 px, read and in edit mode as cards', async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width: 390, height: 800 });
+      await signIn(page, { email: AP });
+      await page.goto(`/app/jobs/${await jobId(page)}/rubric`);
+      await expect(page.getByRole('list', { name: 'What the job needs' })).toBeVisible();
+      await noSideScroll(page);
+      await page.getByRole('button', { name: 'Edit scoring guide' }).click();
+      await expect(cards(page).first()).toBeVisible();
+      await expect(tables(page)).toHaveCount(0);
+      await noSideScroll(page);
+      await expectAccessible(page);
+      await page.getByRole('button', { name: 'Cancel' }).click();
+    });
 
     test('Scenario: A ranking card keeps its score, basis and every candidate; two cards open Compare', async ({
       page,

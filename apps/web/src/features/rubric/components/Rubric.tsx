@@ -16,24 +16,15 @@
 //   success means", Publish, scoring definitions and the approval history in a side column, the decision panel.
 // - A competency with code anchors shows "What each level looks like in code" in its details (AIV-P1-190), and one
 //   suggested by Credalent says so under its name; the artboard draws neither.
+// - The version card's line ("Editing a weight creates version N", or "Edits go into version N" while one is open) and
+//   "Optional review before you approve" are said only to the recruiter who edits; the summary stays in edit mode.
 
 import { useTranslations } from '@credalent/i18n/react';
-import {
-  Button,
-  Card,
-  DataTable,
-  Empty,
-  Label,
-  Note,
-  Skeleton,
-  StatusBadge,
-  StrengthMeter,
-  Textarea,
-} from '@credalent/ui';
+import { Button, Card, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { STRENGTHS, weightsTotal, type RubricEditorView, type RubricView } from '../domain/rubric.ts';
 import { cells, type Row } from './RubricCells.tsx';
-import { CompetencyNeed, RubricSummary } from './RubricNeeds.tsx';
+import { NeedsList, RubricSummary } from './RubricNeeds.tsx';
 
 export type RubricState =
   { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rubric: RubricView };
@@ -44,6 +35,8 @@ type Props = {
   editor?: RubricEditorView | undefined;
   /** The job's hiring owner: the summary card, and who approves the new version, for the "sent" message. */
   hiringOwner?: string | null;
+  /** An invited hiring owner who has not accepted yet, for the summary card. */
+  invitedOwner?: string | null;
   /** The decision's buttons, at the top of the page (RubricDecisionActions); absent for readers. */
   actions?: ReactNode;
   /** The assistant strip (the shared Agent), for members who can ask; absent for everyone else. */
@@ -65,7 +58,16 @@ type Props = {
  * the intro adds "Mandatory never rejects anyone automatically."; the scoring definitions sit under a "Show scoring
  * definitions" toggle; approving goes through the preview-confirm card with a reason (RubricDecision).
  */
-export function Rubric({ state, editor, hiringOwner = null, actions, agent, aside, asideEnd }: Props) {
+export function Rubric({
+  state,
+  editor,
+  hiringOwner = null,
+  invitedOwner = null,
+  actions,
+  agent,
+  aside,
+  asideEnd,
+}: Props) {
   const t = useTranslations('rubric');
   const tc = useTranslations('tableCards');
   const ta = useTranslations('access');
@@ -91,22 +93,24 @@ export function Rubric({ state, editor, hiringOwner = null, actions, agent, asid
       </Note>
     </div>
   );
-  // The newest version's state, beside "What the job needs" (history is newest first).
-  const latest = rubric?.history[0];
+  // The state of the version the list shows, beside "What the job needs".
+  const shownState = rubric?.history.find((h) => h.version === rubric.shown?.version)?.status;
   const open = rubric?.review ?? rubric?.approvable;
+  // An edit goes into the open version, or else makes the next number after every version so far.
+  const next = Math.max(rubric?.shown?.version ?? 0, ...(rubric?.history.map((h) => h.version) ?? [])) + 1;
 
   return (
     <div className="flex flex-col gap-6">
       {actions && <div className="flex flex-wrap justify-end gap-2">{actions}</div>}
       {agent}
-      {rubric?.shown && !editing && (
+      {/* Kept in edit mode, so the version an edit makes is said before saving (AIV-P1-508 scenario 3). */}
+      {rubric?.shown && (
         <RubricSummary
-          competencies={rubric.shown.competencies}
+          competencies={shown}
           version={rubric.shown.version}
-          editsVersion={
-            open ? { version: open.version, open: true } : { version: (latest?.version ?? 0) + 1, open: false }
-          }
+          editsVersion={open ? { version: open.version, open: true } : { version: next, open: false }}
           hiringOwner={hiringOwner}
+          invitedOwner={invitedOwner}
           forRecruiter={Boolean(editor)}
         />
       )}
@@ -115,10 +119,10 @@ export function Rubric({ state, editor, hiringOwner = null, actions, agent, asid
           <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-4">
             <h2 className="text-section">{t('needs')}</h2>
             <div className="flex flex-wrap items-center gap-3">
-              {latest && !editing && (
+              {shownState && !editing && (
                 <StatusBadge
-                  status={latest.status === 'approved' ? 'supported' : 'needsValidation'}
-                  label={t(`state.${latest.status}`)}
+                  status={shownState === 'approved' ? 'supported' : 'needsValidation'}
+                  label={t(`state.${shownState}`)}
                 />
               )}
               {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
@@ -138,33 +142,8 @@ export function Rubric({ state, editor, hiringOwner = null, actions, agent, asid
               getRowId={(c) => c.id}
               emptyMessage={t('noRubric')}
             />
-          ) : state.status === 'loading' ? (
-            <div className="px-6 pb-6">
-              <output className="sr-only">{t('loading')}</output>
-              <div aria-busy="true">
-                <Skeleton className="h-48" />
-              </div>
-            </div>
-          ) : state.status === 'error' ? (
-            // No half-drawn weights: the error replaces the whole list.
-            <div className="flex flex-col items-start gap-3 px-6 pb-6">
-              <div role="alert">
-                <Note tone="err" lead={t('errorLead')}>
-                  {t('error')}
-                </Note>
-              </div>
-              <Button onClick={state.onRetry}>{t('retry')}</Button>
-            </div>
-          ) : shown.length === 0 ? (
-            <Empty title={t('noRubric')}>{t('noRubricBody')}</Empty>
           ) : (
-            <ul aria-label={t('needs')}>
-              {shown.map((c) => (
-                <li key={c.name}>
-                  <CompetencyNeed competency={c} anchors={anchors[c.name] ?? null} />
-                </li>
-              ))}
-            </ul>
+            <NeedsList state={state} competencies={shown} anchors={anchors} />
           )}
           {(shown.length > 0 || editing) && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">

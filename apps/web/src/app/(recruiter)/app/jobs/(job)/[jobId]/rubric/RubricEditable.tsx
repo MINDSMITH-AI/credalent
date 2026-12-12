@@ -18,6 +18,7 @@ type Props = {
   jobTitle: string;
   rubric: RubricView;
   hiringOwner: string | null;
+  invitedOwner: string | null;
   canEdit: boolean;
   approver: ReturnType<typeof approvesAs>;
   link: { versionId: string; revision: number } | null;
@@ -37,6 +38,7 @@ export function RubricEditable({
   jobTitle,
   rubric,
   hiringOwner,
+  invitedOwner,
   canEdit,
   approver,
   link,
@@ -67,9 +69,10 @@ export function RubricEditable({
       state={{ status: 'ready', rubric: approver && !canEdit ? view.rubric : rubric }}
       editor={canEdit ? (outbound ? editor : { ...editor, onSend: undefined }) : undefined}
       hiringOwner={hiringOwner}
+      invitedOwner={invitedOwner}
       // One primary button per view: the decision's buttons step aside while the admin edits the rubric.
       actions={
-        approver && !editor.editing ? (
+        approver && !editor.editing && review && !decision.returning ? (
           <RubricDecisionActions review={review} decision={decision} canReturn={canReturn} canSend={canSend} />
         ) : undefined
       }

@@ -1,6 +1,6 @@
 import type { CodeAnchors, Competency } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Card, Chip, LevelMeter, Tile } from '@credalent/ui';
+import { Accordion, Button, Card, Chip, Empty, LevelMeter, Note, Skeleton, Tile } from '@credalent/ui';
 import { History, ListChecks, UserRound } from 'lucide-react';
 import { anchorLine, weightsTotal } from '../domain/rubric.ts';
 
@@ -14,12 +14,21 @@ type SummaryProps = {
   /** The version an edit goes into: the open one, or the next number when none is open. */
   editsVersion: { version: number; open: boolean };
   hiringOwner: string | null;
-  /** "Optional review before you approve": said to the recruiter, who approves; not to the hiring owner. */
+  /** A hiring owner invited to the job who has not accepted yet (AIV-P1-280); read when there is no hiring owner. */
+  invitedOwner: string | null;
+  /** The version line and "Optional review before you approve" are said to the recruiter, who edits and approves. */
   forRecruiter: boolean;
 };
 
 /** The R-Rubric artboard's three summary cards: competencies, version, hiring owner (AIV-P1-508). */
-export function RubricSummary({ competencies, version, editsVersion, hiringOwner, forRecruiter }: SummaryProps) {
+export function RubricSummary({
+  competencies,
+  version,
+  editsVersion,
+  hiringOwner,
+  invitedOwner,
+  forRecruiter,
+}: SummaryProps) {
   const t = useTranslations('rubric.summary');
   const tj = useTranslations('jobHeader');
   const cards = [
@@ -34,11 +43,17 @@ export function RubricSummary({ competencies, version, editsVersion, hiringOwner
     {
       icon: <History className="size-4.5" />,
       title: t('version', { version }),
-      meta: t(editsVersion.open ? 'openVersion' : 'nextVersion', { version: editsVersion.version }),
+      meta: forRecruiter
+        ? t(editsVersion.open ? 'openVersion' : 'nextVersion', { version: editsVersion.version })
+        : null,
     },
     {
       icon: <UserRound className="size-4.5" />,
-      title: hiringOwner ? tj('hiringOwner', { name: hiringOwner }) : tj('noHiringOwner'),
+      title: hiringOwner
+        ? tj('hiringOwner', { name: hiringOwner })
+        : invitedOwner
+          ? tj('invitedOwner', { name: invitedOwner })
+          : tj('noHiringOwner'),
       meta: forRecruiter ? t('ownerReview') : null,
     },
   ];
@@ -57,11 +72,56 @@ export function RubricSummary({ competencies, version, editsVersion, hiringOwner
   );
 }
 
+type ListState = { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready' };
+
+/** "What the job needs" read: loading, error (no half-drawn weights), empty, or one row per competency. */
+export function NeedsList({
+  state,
+  competencies,
+  anchors,
+}: {
+  state: ListState;
+  competencies: readonly Competency[];
+  anchors: Record<string, CodeAnchors>;
+}) {
+  const t = useTranslations('rubric');
+  if (state.status === 'loading')
+    return (
+      <div className="px-6 pb-6">
+        <output className="sr-only">{t('loading')}</output>
+        <div aria-busy="true">
+          <Skeleton className="h-48" />
+        </div>
+      </div>
+    );
+  if (state.status === 'error')
+    return (
+      <div className="flex flex-col items-start gap-3 px-6 pb-6">
+        <div role="alert">
+          <Note tone="err" lead={t('errorLead')}>
+            {t('error')}
+          </Note>
+        </div>
+        <Button onClick={state.onRetry}>{t('retry')}</Button>
+      </div>
+    );
+  if (competencies.length === 0) return <Empty title={t('noRubric')}>{t('noRubricBody')}</Empty>;
+  return (
+    <ul aria-label={t('needs')}>
+      {competencies.map((c) => (
+        <li key={c.name}>
+          <CompetencyNeed competency={c} anchors={anchors[c.name] ?? null} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * One competency of "What the job needs" as the artboard's `.cr-x` row: name, Mandatory, weight; its details open to
  * the target level, what counts as evidence and what does not, and its code anchors (AIV-P1-190) when it has them.
  */
-export function CompetencyNeed({ competency: c, anchors }: { competency: Competency; anchors: CodeAnchors | null }) {
+function CompetencyNeed({ competency: c, anchors }: { competency: Competency; anchors: CodeAnchors | null }) {
   const t = useTranslations('rubric');
   return (
     <Accordion
@@ -77,18 +137,18 @@ export function CompetencyNeed({ competency: c, anchors }: { competency: Compete
     >
       <div className="grid gap-4 md:grid-cols-3">
         <div className="flex flex-col gap-1.5">
-          <h4 className="text-eyebrow text-text-3 uppercase">{t('target')}</h4>
+          <h3 className="text-eyebrow text-text-3 uppercase">{t('target')}</h3>
           <LevelMeter level={c.levelNeeded} label={t('levelOf', { level: c.levelNeeded })} />
           {isLevel(c.levelNeeded) && (
             <span className="text-meta text-text-2">{t(`levelMeaning.${c.levelNeeded}`)}</span>
           )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <h4 className="text-eyebrow text-text-3 uppercase">{t('counts')}</h4>
+          <h3 className="text-eyebrow text-text-3 uppercase">{t('counts')}</h3>
           <span className="text-meta text-text-2">{c.evidenceExpected}</span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <h4 className="text-eyebrow text-text-3 uppercase">{t('notCounted')}</h4>
+          <h3 className="text-eyebrow text-text-3 uppercase">{t('notCounted')}</h3>
           <span className="text-meta text-text-2">{t('notCountedList')}</span>
         </div>
       </div>

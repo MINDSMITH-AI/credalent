@@ -45,7 +45,11 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
   const loadedJob = job && 'header' in job ? job : null;
   if (!loaded.canEdit && !loaded.approver)
     return withDescription(
-      <Rubric state={{ status: 'ready', rubric: loaded.rubric }} hiringOwner={loadedJob?.hiringOwner ?? null} />,
+      <Rubric
+        state={{ status: 'ready', rubric: loaded.rubric }}
+        hiringOwner={loadedJob?.hiringOwner ?? null}
+        invitedOwner={loadedJob?.invitedOwner?.name ?? null}
+      />,
     );
   const header = loadedJob?.header;
   return withDescription(
@@ -54,6 +58,7 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       jobTitle={header?.job.title ?? ''}
       rubric={loaded.rubric}
       hiringOwner={loadedJob?.hiringOwner ?? null}
+      invitedOwner={loadedJob?.invitedOwner?.name ?? null}
       canEdit={loaded.canEdit}
       approver={loaded.approver}
       link={reviewLink(await searchParams)}

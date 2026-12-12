@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { RubricEditorView } from '../domain/rubric.ts';
 import { Rubric, type RubricState } from './Rubric.tsx';
 
 afterEach(cleanup);
@@ -13,12 +14,31 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const show = (state: RubricState) =>
+const show = (state: RubricState, props: Partial<Parameters<typeof Rubric>[0]> = {}) =>
   render(
     <IntlProvider {...intl}>
-      <Rubric state={state} />
+      <Rubric state={state} {...props} />
     </IntlProvider>,
   );
+
+// A recruiter's edit mode, not started: the summary says what an edit makes (AIV-P1-508).
+const editor = (more: Partial<RubricEditorView> = {}): RubricEditorView => ({
+  editing: false,
+  competencies: [],
+  successStatement: '',
+  total: 100,
+  canSave: true,
+  pending: false,
+  status: 'idle',
+  onStart: vi.fn(),
+  onCancel: vi.fn(),
+  onChange: vi.fn(),
+  onAdd: vi.fn(),
+  onRemove: vi.fn(),
+  onSuccessStatement: vi.fn(),
+  onSave: vi.fn(),
+  ...more,
+});
 
 describe('Scenario: Loading and error', () => {
   it('a slow request shows a skeleton and announces it', () => {
@@ -94,7 +114,9 @@ describe('A rubric read on its page', () => {
     expect(screen.getByRole('heading', { name: '1 competency' })).toBeTruthy();
     expect(screen.getByText('1 mandatory · weights total 100%')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Version 1' })).toBeTruthy();
-    expect(screen.getByText('Editing a weight creates version 1')).toBeTruthy();
+    // Said to the recruiter who edits, not to a reader.
+    expect(screen.queryByText(/^Editing a weight creates version/)).toBeNull();
+    expect(screen.queryByText('Optional review before you approve')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Hiring owner: not assigned' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'What the job needs' })).toBeTruthy();
     expect(screen.getByText('Mandatory')).toBeTruthy();
@@ -129,6 +151,15 @@ const competency = (name: string) => ({
   origin: 'added_by_recruiter' as const,
 });
 
+// One line of the approval history.
+const line = (version: number, status: 'approved' | 'draft') => ({
+  version,
+  status,
+  approved: status === 'approved' ? { by: 'Head of Engineering', at: new Date('2026-12-08T09:00:00Z') } : null,
+  note: null,
+  returnNote: null,
+});
+
 // AIV-P1-389: "Rubric versions", "One heading".
 describe('Approved version line', () => {
   it('names the date and the approver, and the list reads "Approved"', () => {
@@ -149,12 +180,59 @@ describe('Approved version line', () => {
       approvedCompetencies: 1,
       codeAnchors: {},
     };
-    show({ status: 'ready', rubric });
+    show({ status: 'ready', rubric }, { editor: editor(), invitedOwner: 'Huda Client' });
     expect(screen.getByText('Version 1, approved 8 December 2026 by Head of Engineering')).toBeTruthy();
     expect(screen.getAllByText('What the job needs')).toHaveLength(1);
     expect(screen.getByText('Approved')).toBeTruthy();
-    // Nothing is open, so an edit makes the next version.
+    // Nothing is open, so an edit makes the next version; a pending owner reads as invited.
     expect(screen.getByText('Editing a weight creates version 2')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Hiring owner: invited Huda Client, not yet accepted' })).toBeTruthy();
+  });
+
+  // Review of AIV-P1-508: the chip is the shown version's state, and an edit goes into the open draft.
+  it('with version 2 approved and a version 3 draft, the list reads "Approved" and edits go into version 3', () => {
+    const v2 = { version: 2, successStatement: '', competencies: [competency('Test automation design')] };
+    const draft = {
+      versionId: '0190d4a2-0000-7000-8000-000000000508',
+      revision: 0,
+      version: 3,
+      changeNote: null,
+      approvedVersion: 2,
+      successStatement: '',
+      competencies: v2.competencies,
+    };
+    show(
+      {
+        status: 'ready',
+        rubric: {
+          shown: v2,
+          history: [line(3, 'draft'), line(2, 'approved')],
+          edit: null,
+          review: null,
+          approvable: draft,
+          approvedCompetencies: 1,
+          codeAnchors: {},
+        },
+      },
+      { editor: editor() },
+    );
+    expect(screen.getByText('Approved')).toBeTruthy();
+    expect(screen.queryByText('Draft, needs approval')).toBeNull();
+    expect(screen.getByText('Edits go into version 3, not yet approved')).toBeTruthy();
+  });
+
+  it('keeps the version line on screen while editing', () => {
+    const rubric = {
+      shown: { version: 2, successStatement: '', competencies: [competency('API design')] },
+      history: [],
+      edit: null,
+      review: null,
+      approvable: null,
+      approvedCompetencies: 1,
+      codeAnchors: {},
+    };
+    show({ status: 'ready', rubric }, { editor: editor({ editing: true, competencies: rubric.shown.competencies }) });
+    expect(screen.getByText('Editing a weight creates version 3')).toBeTruthy();
   });
 });
 

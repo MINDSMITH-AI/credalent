@@ -3079,7 +3079,6 @@
     }
   },
   "rubric": {
-    "competencies": "Agreed competencies",
     "tableCaption": "Competencies, levels and weights",
     "columns": {
       "competency": "Competency and evidence expected",
