@@ -6682,7 +6682,7 @@
   },
   "messageCandidates": {
     "title": "Message candidates",
-    "lead": "{job} · emails go out under {workspace}, with your logo and colour.",
+    "lead": "Emails go out under {workspace}, with your logo and colour.",
     "kindLegend": "What are you sending?",
     "kinds": {
       "advance": "Decision: through to the next round",
@@ -6778,7 +6778,21 @@
     "nothing": "There is no one to message yet. Record the decisions on a decision pack, or select people on the ranking.",
     "loading": "Loading the message…",
     "loadFailed": "We could not load Message candidates. Try again.",
-    "editBranding": "Edit branding"
+    "editBranding": "Edit branding",
+    "drafted": "{job} · Drafted from your decisions. Nothing is sent until you press Send.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "warmer": "Make the rejection warmer"
+    },
+    "groups": {
+      "title": "{messages, plural, one {# message} other {# messages}}, {people, plural, one {# person} other {# people}}",
+      "advance": "Through to the next round",
+      "not_advanced": "Not taken forward",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "show": "Show the draft for {group}",
+      "quote": "“{text}”",
+      "write": "Write this message"
+    }
   },
   "removeFromJob": {
     "action": "Remove from job",
