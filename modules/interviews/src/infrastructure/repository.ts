@@ -134,6 +134,7 @@ export function interviewStore(tx: Tx): InterviewStore {
             isNotNull(scorecardDrafts.recommendation),
           ),
         );
+      // `isNotNull` filters in SQL; this narrows the column's type for TypeScript.
       return rows.flatMap((r) =>
         r.recommendation ? [{ interviewId: r.interviewId, recommendation: r.recommendation }] : [],
       );

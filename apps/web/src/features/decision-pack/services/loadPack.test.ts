@@ -267,6 +267,8 @@ describe('loadPack', () => {
     ]);
     expect(fake.recommendations).toHaveBeenCalledWith(fake.ctx, JOB);
     expect(fake.scorecard).not.toHaveBeenCalled();
+    // A recruiter makes the share links: the shared view still carries no recommendation.
+    expect(JSON.stringify(await loadPackPreview(JOB, PACK))).not.toContain('"shortlist"');
   });
 
   it('the pack with the job, its scoring guide version, each member by name, and how many others stay in the ranking', async () => {

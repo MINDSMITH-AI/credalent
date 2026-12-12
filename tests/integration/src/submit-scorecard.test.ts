@@ -572,7 +572,9 @@ describe('Scenario: Recommendation does not decide', () => {
     expect(await as(RANIA, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).toMatchObject({
       [d.interviewId]: 'not_recommended',
     });
-    await expect(as(LINA, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).rejects.toThrow();
+    await expect(as(LINA, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     expect(await as(FAISAL, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).toEqual({});
     const ranking = await as(AYESHA, w1, (ctx) => assessment.listRanking(ctx, sae));
     expect(ranking.status === 'ranked' && ranking.rows.some((r) => r.candidateId === d.candidateId)).toBe(true);
