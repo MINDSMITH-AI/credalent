@@ -82,7 +82,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           .orderBy(desc(mapping.createdAt), desc(mapping.id))
           .limit(1);
       const rows = await tx
-        .select({ item, source, via: repositoryRead.via })
+        .select({ item, source, via: repositoryRead.via, linkVia: linkRead.via })
         .from(item)
         .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
         // At most one read per source (its primary key); a source with none was not read from a repository link.
@@ -90,6 +90,8 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           repositoryRead,
           and(eq(repositoryRead.workspaceId, source.workspaceId), eq(repositoryRead.sourceId, source.id)),
         )
+        // A link in the CV (AIV-P1-470) says so on its chip, as a repository the CV's profile led to does.
+        .leftJoin(linkRead, and(eq(linkRead.workspaceId, source.workspaceId), eq(linkRead.sourceId, source.id)))
         .where(
           and(
             eq(item.workspaceId, workspaceId),
@@ -137,11 +139,11 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             or(inArray(comparison.itemId, ids), inArray(comparison.otherItemId, ids)),
           ),
         );
-      return rows.map(({ item: { mappingId: _run, ...own }, source: src, via }) => ({
+      return rows.map(({ item: { mappingId: _run, ...own }, source: src, via: repositoryVia, linkVia }) => ({
         ...own,
         ...shownAs(own, comparisons),
         openContradiction: openContradictions(own.id, comparisons).length > 0,
-        source: { ...src, via },
+        source: { ...src, via: repositoryVia ?? linkVia },
         competencies: links
           .filter((l) => l.itemId === own.id)
           .map((l) => ({ jobId: l.jobId, competencyId: l.competencyId, level: l.level })),

@@ -402,11 +402,15 @@ describe('Scenario: Every item names its environment (AIV-P1-124)', () => {
 describe('Scenario Outline: A value outside its list never leaves the process (AIV-P1-125)', () => {
   // SAFETY: mutation check: credalent.ai.outcome moved back to ALLOWED (any string) -> the "Sara Al Qahtani's CV" case failed
   // SAFETY: mutation check: credalent.worker.queue moved to ALLOWED (any string) -> the sara@example.com case failed
+  // SAFETY: mutation check: credalent.evidence.link_outcome moved to ALLOWED (any string) -> the portfolio URL case failed
   it.each([
     ['credalent.ai.outcome', 'citation_rejected', 'citation_rejected'],
     ['credalent.ai.outcome', "Sara Al Qahtani's CV", REDACTED],
     ['credalent.evidence.parse_outcome', 'unreadable', 'unreadable'],
     ['credalent.evidence.parse_outcome', 'Sara Al Qahtani', REDACTED],
+    ['credalent.evidence.link_outcome', 'not_found', 'not_found'],
+    ['credalent.evidence.link_outcome', 'https://portfolio.credalent.example/karim', REDACTED],
+    ['credalent.evidence.link_bytes', '2048', '2048'],
     ['credalent.worker.queue', 'evidence', 'evidence'],
     ['credalent.worker.queue', 'sara@example.com', REDACTED],
   ])('%s = %j exports as %j', (key, value, exported) => {

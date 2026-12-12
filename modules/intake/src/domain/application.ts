@@ -139,7 +139,16 @@ export type ApplicationSource = {
   applyKey: string | null;
   /** The applicant's own consent from the careers page (AIV-P3-008): the worker reads an arrival that has it, batch or not. */
   applicantConsented: boolean;
+  /** The member who added the link by hand (AIV-P1-469), for "Linked by {member}"; absent or null for any other arrival. */
+  addedBy?: string | null;
 };
+
+/**
+ * Where the member says a link they added came from (AIV-P1-469): the candidate gave it, or the member found it. Their
+ * statement, kept in the audit entry; never proof of who wrote the work.
+ */
+export const LINK_ORIGINS = ['candidate', 'found'] as const;
+export type LinkOrigin = (typeof LINK_ORIGINS)[number];
 
 /** One confirmation that the recruiter is responsible for the right to process the CVs added together (AIV-P1-104). */
 export type ImportBatch = {
@@ -222,6 +231,8 @@ const MESSAGES = {
   invalid_mapping: 'Choose a different column for each field, with Name and Email set',
   consent_required: 'The applicant must agree before applying',
   already_applied: 'This person has already applied to this job',
+  link_exists: 'This link is already on the candidate’s evidence',
+  link_not_readable: 'Add this candidate’s CV again to confirm it before adding a link',
 } as const;
 
 export type IntakeErrorCode = keyof typeof MESSAGES;

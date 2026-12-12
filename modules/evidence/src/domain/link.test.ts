@@ -1,6 +1,15 @@
 import { detectUnusualContent } from '@credalent/ai';
+import { LISTED } from '@credalent/observability';
 import { describe, expect, it } from 'vitest';
-import { checkLinkUrl, extractPage, isRefusedAddress, LINK_LIMITS, linkItem, robotsAllows } from './link.ts';
+import {
+  checkLinkUrl,
+  extractPage,
+  isRefusedAddress,
+  LINK_FAILURES,
+  LINK_LIMITS,
+  linkItem,
+  robotsAllows,
+} from './link.ts';
 
 // AIV-P1-077 unit tests: the SSRF guard's pure rules, robots.txt, extraction and the link's item. Synthetic pages only.
 
@@ -185,5 +194,24 @@ describe('linkItem', () => {
 
   it('is nothing for a page without text', () => {
     expect(linkItem('  ', 'Write-up', [])).toBeNull();
+  });
+
+  // SAFETY: mutation check: gave a CV link's item strength 'strong' in linkItem -> this test failed
+  it('a link in the CV stays capped at Medium, "Authorship unclear", and is never more than a submission (AIV-P1-470)', () => {
+    expect(linkItem(TEXT, 'Linked work', [], 'cv')).toEqual({
+      excerpt: TEXT,
+      excerptSpan: null,
+      provenance: 'submitted',
+      strength: 'medium',
+      limit: 'Authorship unclear: a link in the CV is the candidate’s own statement.',
+    });
+  });
+});
+
+// AIV-P1-470: the link-read log's outcome is a closed telemetry list; a failure added here but not there exports as
+// "[redacted]" and the outcome is lost.
+describe('the link-read outcome telemetry list', () => {
+  it('lists exactly "read" and every link failure', () => {
+    expect([...LISTED['credalent.evidence.link_outcome']].toSorted()).toEqual(['read', ...LINK_FAILURES].toSorted());
   });
 });

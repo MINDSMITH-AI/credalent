@@ -13,6 +13,7 @@ import {
   REMOVAL_REASONS,
   type Application,
   type ApplicationSource,
+  type LinkOrigin,
   type CvCheck,
   type ImportBatch,
   type Removal,
@@ -42,6 +43,13 @@ export type IntakeStore = {
   hasCareersSource(workspaceId: string, applicationId: string): Promise<boolean>;
   /** Whether any arrival of the application carries the applicant's own consent (links added later inherit it). */
   hasApplicantConsent(workspaceId: string, applicationId: string): Promise<boolean>;
+  /** Whether any arrival of the application already carries this exact link (AIV-P1-469). */
+  hasLink(workspaceId: string, applicationId: string, url: string): Promise<boolean>;
+  /** The application's sources a member added by hand (AIV-P1-469), oldest first. */
+  listAddedLinks(
+    workspaceId: string,
+    applicationId: string,
+  ): Promise<{ sourceId: string; links: string[]; addedBy: string; addedAt: Date }[]>;
   /** The batch of any source of the application (links added later inherit it), or null when none has one. */
   batchOfApplication(workspaceId: string, applicationId: string): Promise<string | null>;
   findApplication(workspaceId: string, applicationId: string): Promise<Application | null>;
@@ -166,6 +174,11 @@ export type Ports = {
   auditBatchConfirmed(ctx: WorkspaceContext, batch: ImportBatch, people: number): Promise<void>;
   /** Appends `application.stage_changed` to the audit log in `ctx.tx`, with the reason as its note. */
   auditStageChanged(ctx: WorkspaceContext, change: StageChange): Promise<void>;
+  /** Appends `evidence.link_added` to the audit log in `ctx.tx` (AIV-P1-469): ids and the origin, never the link. */
+  auditLinkAdded(
+    ctx: WorkspaceContext,
+    added: { applicationId: string; jobId: string; sourceId: string; origin: LinkOrigin },
+  ): Promise<void>;
   interviews?: InterviewPorts;
   removal?: RemovalPorts;
   /** The candidates contract's `findOrCreatePerson`. */
@@ -347,6 +360,7 @@ export function applicationUseCases({
   authorize,
   auditBatchConfirmed,
   auditStageChanged,
+  auditLinkAdded,
   interviews,
   removal,
   findOrCreatePerson,
@@ -652,14 +666,27 @@ export function applicationUseCases({
       return storeFor(ctx.tx).latestBatch(ctx.workspaceId, jobId);
     },
 
-    async addLink(ctx: WorkspaceContext, applicationId: string, url: string): Promise<{ sourceId: string }> {
+    async addLink(
+      ctx: WorkspaceContext,
+      applicationId: string,
+      url: string,
+      origin: LinkOrigin,
+    ): Promise<{ sourceId: string }> {
       const store = storeFor(ctx.tx);
       const application = await store.findApplication(ctx.workspaceId, applicationId);
       if (!application) throw new IntakeError('application_not_found');
       // The job comes from the stored application, never the request: a job the context cannot see is refused.
       const job = await jobResource(ctx, application.jobId);
       if (!job) throw new ForbiddenError();
+      // SAFETY: admins and recruiters on the job only; hiring owners and interviewers are refused (AIV-P1-469).
       await authorize(ctx, 'application.add_link', job);
+      // shortcut: two adds of the same link at the same instant both pass this check (evidence still reads it once, per
+      // candidate and URL); add a unique (application, link) table if pilot recruiters double-submit.
+      if (await store.hasLink(ctx.workspaceId, applicationId, url)) throw new IntakeError('link_exists');
+      const batchId = await store.batchOfApplication(ctx.workspaceId, applicationId);
+      const applicantConsented = await store.hasApplicantConsent(ctx.workspaceId, applicationId);
+      // An application from before batches (AIV-P1-104) is never read by the worker: refused, so nothing says "Reading…".
+      if (!batchId && !applicantConsented) throw new IntakeError('link_not_readable');
       const source: ApplicationSource = {
         id: newId(),
         workspaceId: ctx.workspaceId,
@@ -670,14 +697,28 @@ export function applicationUseCases({
         links: [url],
         githubLogin: null,
         cvHash: null,
-        // shortcut: an application from before batches (AIV-P1-104) has none, so its new links are stored but not read; backfill a system batch if pilot data needs it.
-        batchId: await store.batchOfApplication(ctx.workspaceId, applicationId),
+        batchId,
         applyKey: null,
-        applicantConsented: await store.hasApplicantConsent(ctx.workspaceId, applicationId),
+        applicantConsented,
+        addedBy: ctx.userId,
       };
       await store.insertSource(source);
       await publishApplicationReceived(ctx.tx, source);
+      // The audit write is the last statement before commit (AGENTS.md 3.6).
+      await auditLinkAdded(ctx, { applicationId, jobId: application.jobId, sourceId: source.id, origin });
       return { sourceId: source.id };
+    },
+
+    async listAddedLinks(ctx: WorkspaceContext, applicationId: string) {
+      const store = storeFor(ctx.tx);
+      const application = await store.findApplication(ctx.workspaceId, applicationId);
+      if (!application) throw new IntakeError('application_not_found');
+      const job = await jobResource(ctx, application.jobId);
+      if (!job) throw new ForbiddenError();
+      await authorize(ctx, 'candidate.view', job);
+      return (await store.listAddedLinks(ctx.workspaceId, applicationId)).flatMap(
+        ({ sourceId, links, addedBy, addedAt }) => links.map((url) => ({ sourceId, url, addedBy, addedAt })),
+      );
     },
 
     async chooseForInterview(

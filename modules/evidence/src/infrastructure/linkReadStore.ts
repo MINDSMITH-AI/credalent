@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { LinkReadStore } from '../application/linkRead.ts';
 import { linkRead, source } from './schema.ts';
 
@@ -37,10 +37,10 @@ export function linkReadStore(tx: Tx): LinkReadStore {
         .where(and(eq(linkRead.workspaceId, workspaceId), eq(linkRead.sourceId, sourceId)));
       return row ?? null;
     },
-    async finish(workspaceId, sourceId, status, title = null) {
+    async finish(workspaceId, sourceId, status, { title = null, failure = null } = {}) {
       const updated = await tx
         .update(linkRead)
-        .set({ status, title })
+        .set({ status, title, failure })
         .where(
           and(
             eq(linkRead.workspaceId, workspaceId),
@@ -51,6 +51,18 @@ export function linkReadStore(tx: Tx): LinkReadStore {
         .returning({ sourceId: linkRead.sourceId });
       return updated.length > 0;
     },
+    listForCandidate: (workspaceId, candidateId) =>
+      tx
+        .select({
+          sourceId: linkRead.sourceId,
+          url: linkRead.url,
+          status: linkRead.status,
+          via: linkRead.via,
+          failure: linkRead.failure,
+        })
+        .from(linkRead)
+        .where(and(eq(linkRead.workspaceId, workspaceId), eq(linkRead.candidateId, candidateId)))
+        .orderBy(asc(linkRead.sourceId)),
     async setFingerprint(workspaceId, sourceId, textFingerprint) {
       await tx
         .update(source)

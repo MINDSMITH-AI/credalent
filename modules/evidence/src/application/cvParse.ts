@@ -14,6 +14,7 @@ import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import {
   CV_LABEL,
   cvClaims,
+  cvWorkLinks,
   hiddenText,
   looksLike,
   nameFromCv,
@@ -28,10 +29,12 @@ import {
   type SourceNote,
 } from '../domain/cv.ts';
 import { EvidenceError, type EvidenceItem, type EvidenceSource } from '../domain/evidence.ts';
+import { LINK_LABEL, type LinkVia } from '../domain/link.ts';
 import type { MappingFailureReason } from '../domain/mapping.ts';
 import type { Ports } from './evidence.ts';
 import type { MappingStore } from './mapping.ts';
 import type { queueProfileExpansion } from './profileExpansion.ts';
+import type { RequestLinkReadInput } from './linkRead.ts';
 import type { RequestRepositoryReadInput } from './repositoryRead.ts';
 
 /** Document Intelligence says the file is not a document it can read (a corrupt or unsupported file). */
@@ -73,6 +76,8 @@ export type CvParseStore = {
   pendingForFile(workspaceId: string, fileId: string): Promise<string[]>;
   /** Sets the status only while pending, waiting or failed; false when another delivery finished it first. */
   finish(workspaceId: string, sourceId: string, status: Exclude<CvParseStatus, 'pending'>): Promise<boolean>;
+  /** Records how many of the CV's work links were past the cap and not read (AIV-P1-470). */
+  setLinksNotRead(workspaceId: string, sourceId: string, count: number): Promise<void>;
   /**
    * Sets a `failed` parse, or one still `pending` from before `staleBefore`, back to pending as asked for `at`; null when
    * it is neither (or not this workspace's).
@@ -83,7 +88,14 @@ export type CvParseStore = {
     workspaceId: string,
     candidateIds: string[],
   ): Promise<
-    { candidateId: string; sourceId: string; fileId: string | null; status: CvParseStatus; requestedAt: Date }[]
+    {
+      candidateId: string;
+      sourceId: string;
+      fileId: string | null;
+      status: CvParseStatus;
+      requestedAt: Date;
+      linksNotRead: number;
+    }[]
   >;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
   pendingReads(workspaceId: string, candidateIds: string[]): Promise<number>;
@@ -108,7 +120,8 @@ export type CvPorts = Pick<Ports, 'authorize' | 'newId' | 'now'> & {
  */
 export type CvStatusView = {
   candidateId: string;
-  cv: { sourceId: string; fileId: string | null; status: CvParseStatus } | null;
+  /** `linksNotRead`: the CV's work links past the cap of 5, not read (AIV-P1-470). */
+  cv: { sourceId: string; fileId: string | null; status: CvParseStatus; linksNotRead?: number } | null;
   mappingFailed: MappingFailureReason | null;
   /** Mapped, and nothing links to the job's competencies (AIV-P1-468): read, but found nothing that speaks to them. */
   nothingFound: boolean;
@@ -384,6 +397,8 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
     nameApplicant(tx: Tx, workspaceId: string, candidateId: string, name: string): Promise<void>;
     /** `queueRepositoryRead` (AIV-P1-076): one pending read per candidate and link, as the system, in `tx`. */
     queueRead(tx: Tx, workspaceId: string, input: RequestRepositoryReadInput): Promise<unknown>;
+    /** `queueLinkRead` (AIV-P1-470): one pending read per candidate and link, by the guarded link reader, in `tx`. */
+    queueLink(tx: Tx, workspaceId: string, input: RequestLinkReadInput & { via: LinkVia }): Promise<unknown>;
     /** `queueProfileExpansion` (AIV-P1-112): one pending expansion per candidate and profile, in `tx`. */
     queueProfile(tx: Tx, workspaceId: string, input: Parameters<typeof queueProfileExpansion>[3]): Promise<unknown>;
     /** Adds the CV's emails and phones to the candidate record (the candidates module, in `tx`). */
@@ -431,6 +446,7 @@ export async function parseCv(
     nameApplicant,
     recordContact,
     queueRead,
+    queueLink,
     queueProfile,
     newId,
     now,
@@ -531,6 +547,18 @@ export async function parseCv(
         emails: [],
         synthetic: source.synthetic,
       });
+    // Any other work link (a portfolio, a case study, GitLab) goes to the guarded link reader (AIV-P1-470), at most 5, CV
+    // order; social profiles and mail links are not work. Hidden or AI-aimed text queues nothing, as above.
+    const work = cvWorkLinks(layout.content, [...instructions, ...hidden]);
+    for (const url of work.links)
+      await queueLink(tx, workspaceId, {
+        candidateId: source.candidateId,
+        url,
+        label: LINK_LABEL,
+        synthetic: source.synthetic,
+        via: 'cv',
+      });
+    if (work.notRead > 0) await cvStoreFor(tx).setLinksNotRead(workspaceId, sourceId, work.notRead);
     // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
     for (const login of profileLogins(layout.content, [...instructions, ...hidden]))
       await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });

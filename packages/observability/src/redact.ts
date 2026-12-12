@@ -63,6 +63,8 @@ const ALLOWED = [
   'credalent.evidence.similarity',
   // "Unusual content in this source" notes found on one CV parse (AIV-P1-025): a count, never the notes.
   'credalent.evidence.unusual_count',
+  // The bytes of HTML one link read fetched (AIV-P1-470): a number, never the page.
+  'credalent.evidence.link_bytes',
   // A GitHub profile expansion's end (AIV-P1-112): the repositories queued and the outcome word, never a name or a login.
   'credalent.evidence.profile_queued',
   'credalent.evidence.profile_outcome',
@@ -157,6 +159,22 @@ export const LISTED = {
   ],
   // How one CV parse or document read ended (AIV-P1-125): a fixed word, never the file or its text.
   'credalent.evidence.parse_outcome': ['ok', 'failed', 'unreadable', 'too_long'],
+  // How one link read ended (AIV-P1-470): `read`, or why it could not be (LINK_FAILURES in modules/evidence), never the link.
+  'credalent.evidence.link_outcome': [
+    'read',
+    'refused_url',
+    'refused_address',
+    'robots',
+    'redirects',
+    'too_large',
+    'not_html',
+    'not_found',
+    'login_required',
+    'status',
+    'timeout',
+    'network',
+    'empty',
+  ],
   // The queue a worker message came from (AIV-P1-125): the namespace's queue names (infra/modules/messaging.bicep,
   // storage.bicep), never a payload value.
   'credalent.worker.queue': ['assessment', 'candidates', 'evidence', 'jobs', 'notifications', 'malware-scan-results'],

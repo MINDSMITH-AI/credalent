@@ -4,7 +4,14 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import type { SourceNote } from '../domain/cv.ts';
 import { checkSource, EvidenceError, type EvidenceItem, type EvidenceSource } from '../domain/evidence.ts';
 import { fingerprintText } from '../domain/fingerprint.ts';
-import { extractPage, linkItem, MAX_LINK_LENGTH, type LinkReadStatus } from '../domain/link.ts';
+import {
+  extractPage,
+  linkItem,
+  MAX_LINK_LENGTH,
+  type LinkFailure,
+  type LinkReadStatus,
+  type LinkVia,
+} from '../domain/link.ts';
 import type { CvParseStore, ParsePorts } from './cvParse.ts';
 import { flagCrossApplicantCopies, type Ports } from './evidence.ts';
 
@@ -16,19 +23,14 @@ export type LinkRead = {
   url: string;
   status: LinkReadStatus;
   title: string | null;
+  /** `cv`: a work link written in the candidate's CV (AIV-P1-470); null or absent otherwise. */
+  via?: LinkVia | null;
+  /** Why a `not_reachable` read could not be read (AIV-P1-470); null otherwise. */
+  failure?: LinkFailure | null;
 };
 
 /** Why a fetch made no page; for tests and the store's `not_reachable`, never shown or logged with the URL. */
-export type FetchFailure =
-  | 'refused_url'
-  | 'refused_address'
-  | 'robots'
-  | 'redirects'
-  | 'too_large'
-  | 'not_html'
-  | 'status'
-  | 'timeout'
-  | 'network';
+export type FetchFailure = Exclude<LinkFailure, 'empty'>;
 /** Fetches a candidate-supplied link behind the SSRF guard (infrastructure/linkFetch.ts); never throws. */
 export type FetchPage = (url: string) => Promise<{ ok: true; html: string } | { ok: false; reason: FetchFailure }>;
 
@@ -37,14 +39,24 @@ export type LinkReadStore = {
   /** Stores the source and its pending read; returns the existing read's source id for the same candidate and URL. */
   insertOrGet(source: EvidenceSource, read: LinkRead): Promise<string | null>;
   find(workspaceId: string, sourceId: string): Promise<{ read: LinkRead; source: EvidenceSource } | null>;
-  /** Sets the status (and title) only while pending or failed; false when another delivery finished it first. */
+  /**
+   * Sets the status (and the title, or why it could not be read) only while pending or failed; false when another
+   * delivery finished it first.
+   */
   finish(
     workspaceId: string,
     sourceId: string,
     status: Exclude<LinkReadStatus, 'pending'>,
-    title?: string | null,
+    found?: { title?: string | null; failure?: LinkFailure | null },
   ): Promise<boolean>;
   setFingerprint(workspaceId: string, sourceId: string, textFingerprint: string | null): Promise<void>;
+  /** Every link read of the candidate, oldest source first, with its status (AIV-P1-469). */
+  listForCandidate(
+    workspaceId: string,
+    candidateId: string,
+  ): Promise<
+    { sourceId: string; url: string; status: LinkReadStatus; via: LinkVia | null; failure: LinkFailure | null }[]
+  >;
 };
 
 export type RequestLinkReadInput = {
@@ -80,7 +92,7 @@ export async function queueLinkRead(
   ports: LinkPorts,
   tx: Tx,
   workspaceId: string,
-  input: RequestLinkReadInput & { kind?: 'shipped_product' | 'portal_submission' },
+  input: RequestLinkReadInput & { kind?: 'shipped_product' | 'portal_submission'; via?: LinkVia },
 ): Promise<{ sourceId: string; queued: boolean }> {
   const at = ports.now();
   const url = input.url.trim();
@@ -109,6 +121,7 @@ export async function queueLinkRead(
     url,
     status: 'pending',
     title: null,
+    via: input.via ?? null,
   };
   const existing = await ports.linkStoreFor(tx).insertOrGet(source, read);
   if (existing) return { sourceId: existing, queued: false };
@@ -161,24 +174,25 @@ export async function readLink(
   tx: Tx,
   workspaceId: string,
   sourceId: string,
-): Promise<{ status: LinkReadStatus; notes: number } | null> {
+): Promise<{ status: LinkReadStatus; notes: number; bytes: number; failure: LinkFailure | null } | null> {
   const store = ports.linkStoreFor(tx);
   const found = await store.find(workspaceId, sourceId);
   if (found?.read.status !== 'pending' && found?.read.status !== 'failed') return null;
   const { source, read } = found;
-  const unreachable = async () =>
-    (await store.finish(workspaceId, sourceId, 'not_reachable'))
-      ? { status: 'not_reachable' as const, notes: 0 }
+  const unreachable = async (failure: LinkFailure, bytes = 0) =>
+    (await store.finish(workspaceId, sourceId, 'not_reachable', { failure }))
+      ? { status: 'not_reachable' as const, notes: 0, bytes, failure }
       : null;
 
   const page = await ports.fetchPage(read.url);
-  if (!page.ok) return unreachable();
+  if (!page.ok) return unreachable(page.reason);
+  const bytes = Buffer.byteLength(page.html);
   const { title, text } = extractPage(page.html);
   // SAFETY: the page text is data: notes flag what is aimed at an AI, and it is cut out of what mapping reads.
   const flagged = detectUnusualContent(text);
-  const fields = linkItem(text, source.label, flagged);
-  if (!fields) return unreachable();
-  if (!(await store.finish(workspaceId, sourceId, 'read', title))) return null;
+  const fields = linkItem(text, source.label, flagged, read.via ?? null);
+  if (!fields) return unreachable('empty', bytes);
+  if (!(await store.finish(workspaceId, sourceId, 'read', { title }))) return null;
 
   const createdAt = ports.now();
   const base = { workspaceId, candidateId: source.candidateId, sourceId, createdAt };
@@ -197,5 +211,5 @@ export async function readLink(
   await store.setFingerprint(workspaceId, sourceId, textFingerprint);
   await flagCrossApplicantCopies(ports, tx, { ...source, textFingerprint });
   await ports.publishRecorded(tx, source, [item.id]);
-  return { status: 'read', notes: notes.length };
+  return { status: 'read', notes: notes.length, bytes, failure: null };
 }

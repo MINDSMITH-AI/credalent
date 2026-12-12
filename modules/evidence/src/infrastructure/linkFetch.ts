@@ -24,6 +24,13 @@ class Refused extends Error {
   }
 }
 
+/** Why a response status made no page (AIV-P1-470): a missing page and a login wall are named; null for a 2xx. */
+const statusFailure = (status: number): FetchFailure | null => {
+  if (status >= 200 && status < 300) return null;
+  if (status === 404 || status === 410) return 'not_found';
+  return status === 401 || status === 403 ? 'login_required' : 'status';
+};
+
 export function createLinkFetcher({
   resolve = (host) => lookup(host, { all: true, verbatim: true }),
   limits = LINK_LIMITS,
@@ -117,7 +124,7 @@ export function createLinkFetcher({
     const type = response.headers['content-type'] ?? '';
     if (status < 200 || status >= 300 || !/^text\/html\s*(;|$)/i.test(type)) {
       response.destroy();
-      throw new Refused(status < 200 || status >= 300 ? 'status' : 'not_html');
+      throw new Refused(statusFailure(status) ?? 'not_html');
     }
     const data = await body(response);
     const charset = /charset="?([\w-]+)/i.exec(type)?.[1] ?? 'utf-8';

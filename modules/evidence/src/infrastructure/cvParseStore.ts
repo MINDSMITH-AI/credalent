@@ -74,6 +74,12 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .returning({ sourceId: cvParse.sourceId });
       return updated.length > 0;
     },
+    async setLinksNotRead(workspaceId, sourceId, linksNotRead) {
+      await tx
+        .update(cvParse)
+        .set({ linksNotRead })
+        .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId)));
+    },
     async retry(workspaceId, sourceId, at, staleBefore) {
       // Compare-and-set: of two retries at once, only one sees `failed` (or the stale request time), so one parse is queued.
       const [row] = await tx
@@ -98,6 +104,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
           fileId: source.blobFileId,
           status: cvParse.status,
           requestedAt: cvParse.requestedAt,
+          linksNotRead: cvParse.linksNotRead,
         })
         .from(cvParse)
         .innerJoin(source, and(eq(source.workspaceId, cvParse.workspaceId), eq(source.id, cvParse.sourceId)))

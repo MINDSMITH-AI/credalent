@@ -111,6 +111,41 @@ export function intakeStore(tx: Tx): IntakeStore {
         .limit(1);
       return row?.batchId ?? null;
     },
+    // shortcut: compares the link as stored; an apply-form link kept as the candidate typed it is not matched against
+    // the standard GitHub form a recruiter adds (evidence still reads it once). Store links in one form if pilots see doubles.
+    async hasLink(workspaceId, applicationId, url) {
+      const [row] = await tx
+        .select({ id: applicationSource.id })
+        .from(applicationSource)
+        .where(
+          and(
+            eq(applicationSource.workspaceId, workspaceId),
+            eq(applicationSource.applicationId, applicationId),
+            sql`${url} = any(${applicationSource.links})`,
+          ),
+        )
+        .limit(1);
+      return row !== undefined;
+    },
+    async listAddedLinks(workspaceId, applicationId) {
+      const rows = await tx
+        .select({
+          sourceId: applicationSource.id,
+          links: applicationSource.links,
+          addedBy: applicationSource.addedBy,
+          addedAt: applicationSource.receivedAt,
+        })
+        .from(applicationSource)
+        .where(
+          and(
+            eq(applicationSource.workspaceId, workspaceId),
+            eq(applicationSource.applicationId, applicationId),
+            isNotNull(applicationSource.addedBy),
+          ),
+        )
+        .orderBy(asc(applicationSource.receivedAt), asc(applicationSource.id));
+      return rows.flatMap(({ addedBy, ...row }) => (addedBy ? [{ ...row, addedBy }] : []));
+    },
     async findSource(workspaceId, sourceId) {
       const [row] = await tx
         .select({

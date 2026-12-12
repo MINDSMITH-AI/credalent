@@ -84,8 +84,9 @@ export const PERMISSIONS = {
   'insights.view': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter'] },
   // A workspace's own baseline on the value dashboard (AIV-P2-025): the people who read the metrics.
   'insights.baseline': { scope: 'workspace', roles: ['admin', 'recruiter'] },
-  // Adding a work link on a candidate's application; a GitHub repository link is then read (AIV-P1-076).
-  'application.add_link': { scope: 'job', roles: ['admin', 'recruiter', 'hiring_owner', 'interviewer'] },
+  // Adding a work link on a candidate's application, which is then read (AIV-P1-076): the recruiter's statement about
+  // where the work is, so admins and recruiters only (AIV-P1-469).
+  'application.add_link': { scope: 'job', roles: ['admin', 'recruiter'] },
   // Uploading a CV or evidence file, and reading one's own upload's status (AIV-P0-016).
   'file.upload': { scope: 'workspace', roles: ['admin', 'recruiter'] },
   // Downloading a clean file: raw candidate files are for admins and recruiters; hiring owners and interviewers see

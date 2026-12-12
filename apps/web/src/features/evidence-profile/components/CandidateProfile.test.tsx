@@ -48,6 +48,9 @@ const ready = (
       | 'uncitedLinkCount'
       | 'listedProfiles'
       | 'unavailableRepositories'
+      | 'addedLinks'
+      | 'cvLinks'
+      | 'cvLinksNotRead'
       | 'cvFacts'
     >
   > = {},
@@ -74,6 +77,11 @@ const ready = (
   uncitedLinkCount: 0,
   listedProfiles: [],
   unavailableRepositories: [],
+  applicationId: '0190d4a2-0000-7000-9000-0000000000a1',
+  canAddLink: false,
+  addedLinks: [],
+  cvLinks: [],
+  cvLinksNotRead: 0,
   cvFacts: null,
   ...more,
 });
@@ -361,6 +369,59 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     // A job-scoped member gets no URL (AGENTS.md 1.9), but the same reason.
     expect(within(repositories[1] as HTMLElement).queryByText(/github\.com/)).toBeNull();
     within(repositories[1] as HTMLElement).getByText(reason);
+  });
+
+  // AIV-P1-470: a CV link that could not be read is a claim counting zero, with its reason and "Request evidence".
+  it('an unread CV link reads "Link listed, could not be read: the page was not found", and the cap is one line', () => {
+    const onRequest = vi.fn();
+    show(
+      ready(scored, null, {
+        cvLinks: [{ sourceId: 'c1', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'not_found' }],
+        cvLinksNotRead: 3,
+      }),
+      false,
+      undefined,
+      { actions: actions({ requestEvidence: onRequest }) },
+    );
+    const link = screen.getByRole('article', { name: 'Link listed, could not be read: the page was not found' });
+    within(link).getByText('https://portfolio.credalent.example/tarek/gone');
+    within(link).getByText('Claim only');
+    expect(link.querySelector('mark')).toBeNull();
+    screen.getByText('3 more links in the CV were not read');
+    fireEvent.click(within(link).getByRole('button', { name: 'Ask the candidate for this work another way' }));
+    expect(onRequest).toHaveBeenCalledOnce();
+  });
+
+  // AIV-P1-469: a link a member added says who added it, when, and that it is being read; never "verified".
+  it('an added link reads "Linked by you on 12 Dec · Reading…", and another member\'s by their name', () => {
+    show(
+      ready(scored, null, {
+        addedLinks: [
+          {
+            sourceId: 'l1',
+            url: 'https://github.com/example-org/platform-sre',
+            by: 'Aisha Patel',
+            mine: true,
+            at: '2026-12-12T09:00:00.000Z',
+            state: 'reading',
+          },
+          {
+            sourceId: 'l2',
+            url: null,
+            by: 'Aisha Patel',
+            mine: false,
+            at: '2026-12-10T09:00:00.000Z',
+            state: 'notRead',
+          },
+        ],
+      }),
+    );
+    const links = screen.getAllByRole('article', { name: 'Work link' });
+    within(links[0] as HTMLElement).getByText('https://github.com/example-org/platform-sre');
+    within(links[0] as HTMLElement).getByText('Linked by you on 12 Dec · Reading…');
+    within(links[1] as HTMLElement).getByText('Linked by Aisha Patel on 10 Dec · Could not be read');
+    expect(within(links[1] as HTMLElement).queryByText(/https:/)).toBeNull();
+    expect(links.map((l) => l.textContent).join(' ')).not.toMatch(/verified/i);
   });
 
   it('a member who may not request evidence sees the claim with no button; no claim, no card', () => {
@@ -743,6 +804,21 @@ describe('CandidateProfile: competency by competency', () => {
     // A value the catalogue has no words for shows no suffix, never its raw value.
     expect(cardOf('Arabic and bilingual NLP').getByRole('list', { name: 'Sources' }).textContent).toBe(
       'github.com/…/notes-site (opens in a new tab)',
+    );
+  });
+
+  // AIV-P1-470: a page Karim Nasser's CV links, read by the link reader, says so on its chip.
+  it('Scenario: A portfolio link in a CV is cited "from a link in the CV" on its chip', () => {
+    const page = {
+      key: 'okr:',
+      kind: 'link',
+      text: 'portfolio.credalent.example/…/okr-case-study',
+      url: 'https://portfolio.credalent.example/karim/okr-case-study',
+      via: 'cv',
+    } as EvidenceCard['sources'][number];
+    showOpen(ready(scored, null, { competencies: [{ ...retrieval, sources: [page] }] }));
+    expect(cardOf('Retrieval and evaluation').getByRole('list', { name: 'Sources' }).textContent).toBe(
+      'portfolio.credalent.example/…/okr-case-study · from a link in the CV (opens in a new tab)',
     );
   });
 
