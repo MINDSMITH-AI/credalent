@@ -119,6 +119,8 @@ export type Ports = {
   /** Whether `userId` is an active member who can see the job: admin or recruiter, or granted the job or its client. */
   canInterview(ctx: WorkspaceContext, userId: string, job: JobResource): Promise<boolean>;
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
+  /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
+  jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /**
    * The competencies a candidate's evidence leaves open on the job (the assessment's `interviewGaps`), for a round
    * whose plan names none. Undefined in an app that does not wire it: such a round then cannot be planned there.
@@ -367,6 +369,7 @@ export function interviewUseCases(ports: Ports) {
     slot: { scheduledAt: Date; interviewerUserId: string },
   ) {
     await authorize(ctx, 'interview.schedule', job);
+    await ports.jobOpen(ctx, job.jobId);
     return openSlotClash(ctx, job, interview, slot);
   }
 
@@ -473,6 +476,7 @@ export function interviewUseCases(ports: Ports) {
       const job = interview && (await jobResource(ctx, interview.jobId));
       if (!interview || !job) throw new InterviewError('interview_not_found');
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       if (interview.status !== 'completed') throw new InterviewError('interview_not_held');
       // shortcut: an application the hiring owner has decided on (not advanced, or past this round) can still be
       // planned a round; nobody is contacted, so it only adds work. Read intake's stage here when a decision closes one.
@@ -546,6 +550,7 @@ export function interviewUseCases(ports: Ports) {
       const job = application && (await jobResource(ctx, application.jobId));
       if (!application || !job) throw new InterviewError('application_not_found');
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       const rubric = await ports.approvedRubric(ctx.tx, ctx.workspaceId, job.jobId);
       if (!rubric) throw new InterviewError('rubric_not_approved');
       const inRubric = new Set(rubric.competencies.map((c) => c.id));
@@ -678,6 +683,7 @@ export function interviewUseCases(ports: Ports) {
       const { interviewId, from, scheduledAt, keepClash } = rescheduleInterviewInputSchema.parse(raw);
       const { interview, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       // SAFETY: a started, due, completed or cancelled interview is a record: its time never changes.
       if (effectiveStatus(interview, now()) !== 'scheduled') throw new InterviewError('not_schedulable');
       if (interview.scheduledAt?.getTime() !== from.getTime()) throw new InterviewError('status_move');
@@ -733,6 +739,7 @@ export function interviewUseCases(ports: Ports) {
       const reason = panelReasonSchema.parse(raw.reason);
       const { interview: found, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       const store = storeFor(ctx.tx);
       await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
       // SAFETY: read again under the lock: the round may have moved meanwhile, and the new interviewer gets its new time.

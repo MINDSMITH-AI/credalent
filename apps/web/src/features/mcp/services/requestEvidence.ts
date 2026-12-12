@@ -1,6 +1,7 @@
 import 'server-only';
 import { claimGroups, EvidenceError, followUpPolicy, inAskOrder } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { assertJobOpen } from '@credalent/jobs';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import type { z } from 'zod';
 import { profileHref } from '@/features/evidence-profile/domain/profile';
@@ -60,6 +61,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   if (!email || !address) throw new McpRefusal('mcp.evidenceRequest.emailOff', { link });
   const job = await getJobs().getJob(ctx, jobId);
   if (!job) throw new ForbiddenError();
+  assertJobOpen(job);
   let request;
   try {
     request =

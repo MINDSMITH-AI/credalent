@@ -2,6 +2,7 @@
 // rubric starts a new version, and the approved one stays in force until the new one is approved.
 import type { ApplicationDays, ApplicationDaysInput } from './applications.ts';
 import { isRegionalHint, nameKey, type CatalogueVersion } from './catalogue.ts';
+import { ForbiddenError } from '@credalent/workspaces';
 
 /** Must list exactly the `job_stage_check` values (infrastructure/schema.ts); changing it needs a new migration. */
 export const JOB_STAGES = ['defining_rubric', 'collecting_evidence', 'round_1', 'decision', 'closed'] as const;
@@ -148,6 +149,26 @@ const MESSAGES = {
 } as const;
 
 export type JobErrorCode = keyof typeof MESSAGES;
+
+/**
+ * Refused because the job is closed (AIV-P1-478): nothing is added to it or sent from it until a person reopens it.
+ * A `ForbiddenError`, so every caller that maps a refusal to HTTP 403 maps this one too.
+ */
+export class JobClosedError extends ForbiddenError {
+  constructor() {
+    super();
+    this.name = 'JobClosedError';
+    this.message = 'This job is closed. Reopen it to make changes.';
+  }
+}
+
+/**
+ * Throws `JobClosedError` for a closed job (AIV-P1-478). Every command that adds to a job or contacts someone about it
+ * calls it with the stored job; viewing, exporting, recording a decision and revoking a link do not.
+ */
+export function assertJobOpen(job: { stage: JobStage } | null | undefined): void {
+  if (job?.stage === 'closed') throw new JobClosedError();
+}
 
 /** A refused jobs operation. */
 export class JobError extends Error {

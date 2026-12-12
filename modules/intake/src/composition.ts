@@ -5,7 +5,7 @@ import type { Handler } from '@credalent/db/consumer';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import type { Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import type { JobsContract } from '@credalent/jobs';
+import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { applicationUseCases, type InterviewPorts, type Ports, type RemovalPorts } from './application/applications.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
@@ -52,6 +52,7 @@ export function createIntake(
     const job = await jobs.getJob(ctx, jobId);
     return job && { jobId: job.id, clientId: job.clientId };
   };
+  const jobOpen = async (ctx: WorkspaceContext, jobId: string) => assertJobOpen(await jobs.getJob(ctx, jobId));
   const isSyntheticWorkspace = async (ctx: WorkspaceContext) =>
     (await workspaces.getWorkspace(ctx))?.synthetic === true;
   const authorize = (ctx: WorkspaceContext, action: Action, resource?: JobResource) =>
@@ -113,6 +114,7 @@ export function createIntake(
     clientNames: async (ctx) => new Map((await workspaces.listClients(ctx)).map((c) => [c.id, c.name])),
     displayNames,
     jobResource,
+    jobOpen,
     isSyntheticWorkspace,
     newId: () => uuidv7(),
     now,
@@ -128,6 +130,7 @@ export function createIntake(
       }),
     authorize,
     jobResource,
+    jobOpen,
     receiveBatch: applications.receiveBatch,
     // Every address on the record, typed or read from a CV: an applicant from a CV upload has no email identifier.
     emailsOnJob: async (ctx, jobId) => {
@@ -144,6 +147,7 @@ export function createIntake(
     storeFor: uploadLinkStore,
     authorize,
     jobResource,
+    jobOpen,
     newId: () => uuidv7(),
     now,
   });

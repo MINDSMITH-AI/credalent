@@ -141,6 +141,13 @@ export function JobHeader({
           </div>
         }
       />
+      {/* AIV-P1-478: every tab says the job is closed; "Reopen job" is the header's own action, for admins and recruiters. */}
+      {view.closed && (
+        <output className="mb-4 flex flex-wrap items-center gap-2 rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
+          <StatusBadge status="informational" label={t('jobHeader.closed')} />
+          {t('jobHeader.closedBanner')}
+        </output>
+      )}
       <nav aria-label={t('jobHeader.stagesLabel')}>
         {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): each step is a short line, not the artboards' card with a status line. */}
         {/* Every step is numbered and says Done, Current or Not started in words beside its icon (AIV-P1-337); the bar

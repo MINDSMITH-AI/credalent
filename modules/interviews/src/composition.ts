@@ -23,7 +23,7 @@ import type { Handler, Scheduler } from '@credalent/db/consumer';
 import { enqueue, newEnvelope, type EventDefinition } from '@credalent/db/outbox';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
+import { assertJobOpen, type ApprovedRubricReads, type JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
 import { eq, sql } from 'drizzle-orm';
@@ -187,6 +187,7 @@ export function createInterviews(
       return grantsCover(grants, job);
     },
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
+    jobOpen: async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
     ...(decisions?.interviewGaps && { interviewGaps: decisions.interviewGaps }),
     ...(decisions?.auditMeetingLink && { auditMeetingLink: decisions.auditMeetingLink }),
     ...(decisions?.auditPanel && { auditPanel: decisions.auditPanel }),

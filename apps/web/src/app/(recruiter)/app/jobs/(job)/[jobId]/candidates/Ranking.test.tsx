@@ -725,7 +725,12 @@ describe('Scenario: A likely duplicate needs a person (AIV-P1-018)', () => {
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'Same CV');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
-    expect(fake.merge).toHaveBeenCalledExactlyOnceWith({ survivorId: OMAR_1, mergedId: OMAR_2, reason: 'Same CV' });
+    expect(fake.merge).toHaveBeenCalledExactlyOnceWith({
+      jobId: JOB,
+      survivorId: OMAR_1,
+      mergedId: OMAR_2,
+      reason: 'Same CV',
+    });
   });
 
   it('rows without duplicates, and viewers who get none, show no prompt', () => {
@@ -766,7 +771,12 @@ describe('Scenario: Merge preview', () => {
     expect(fake.merge).not.toHaveBeenCalled();
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'Same CV');
     await userEvent.click(confirm);
-    expect(fake.merge).toHaveBeenCalledExactlyOnceWith({ survivorId: OMAR_1, mergedId: OMAR_2, reason: 'Same CV' });
+    expect(fake.merge).toHaveBeenCalledExactlyOnceWith({
+      jobId: JOB,
+      survivorId: OMAR_1,
+      mergedId: OMAR_2,
+      reason: 'Same CV',
+    });
     expect(fake.refresh).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Merged. Both records are now one candidate.')).toBeTruthy();

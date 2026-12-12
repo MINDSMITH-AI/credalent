@@ -219,6 +219,12 @@ export interface DecisionsContract {
    */
   revokeShare(ctx: WorkspaceContext, shareId: string): Promise<void>;
   /**
+   * "Issue a new link" (AIV-P1-477): a live link's token is replaced and the new one returned once; the old link opens
+   * nothing. Access as `sharePack` (refused on a closed job); audited `pack.link_reissued` last. Throws `PackError`
+   * `share_not_found`, `share_ended` (revoked, expired, or a racing second reissue).
+   */
+  reissueShareLink(ctx: WorkspaceContext, shareId: string): Promise<{ token: string; expiresAt: Date }>;
+  /**
    * "Undo send" (AIV-P1-268): within `UNDO_MS` of a send, revokes every link of it on the pack, takes back its emails
    * through `cancel` (the notifications contract's `cancelQueued`), and audits `pack.share_undone` per link, last. Access
    * as `sharePack`. Throws `PackError` `pack_not_found`, `undo_expired` (past the window, or an email already left).

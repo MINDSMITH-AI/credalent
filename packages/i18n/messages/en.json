@@ -911,7 +911,8 @@
       "pastTime": "This interview’s time has passed. Set a new time first.",
       "changed": "This interview has changed since the preview. Ask me to prepare it again.",
       "alreadySent": "The invitation for this time was already sent."
-    }
+    },
+    "jobClosed": "This job is closed. Reopen it in Credalent to make changes."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -1433,7 +1434,8 @@
     "clientFilter": "Client",
     "allClients": "All clients",
     "ourTeam": "Our team",
-    "topScore": "Highest {score}"
+    "topScore": "Highest {score}",
+    "reopen": "Reopen job"
   },
   "ops": {
     "title": "Credalent operations",
@@ -2851,7 +2853,7 @@
       "defaultReason": "Closed {job}",
       "defaultReasonHired": "Closed {job} after the hire",
       "required": "Say why the job is closing.",
-      "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down.",
+      "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down. Open evidence requests are closed, so no reminders go out. Client links stop working. Interviews not yet held stay on the calendar until you cancel them.",
       "pending": "Closing…"
     },
     "reopen": {
@@ -2918,7 +2920,8 @@
     "notFoundTitle": "Job not found",
     "notFound": "This job does not exist or you do not have access.",
     "error": "We could not load this job. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "closedBanner": "This job is closed. Reopen it to make changes."
   },
   "calibrate": {
     "title": "Calibrate",

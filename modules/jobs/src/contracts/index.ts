@@ -111,6 +111,8 @@ export {
   DEADLINE_KINDS,
   JOB_STAGES,
   JobError,
+  JobClosedError,
+  assertJobOpen,
   PUBLIC_DESCRIPTOR_MAX,
   rebalanceWeights,
   RETURN_NOTE_MAX,

@@ -23,6 +23,7 @@ import {
   describeChanges,
   editsInPlace,
   JobError,
+  assertJobOpen,
   nextAction,
   rebalanceWeights,
   toPublicListing,
@@ -571,6 +572,7 @@ export function jobsUseCases({
      */
     async updateJobDetails(ctx: WorkspaceContext, jobId: string, input: JobDetails): Promise<void> {
       const job = await visibleJob(ctx, jobId, 'job.edit_details', true);
+      assertJobOpen(job);
       const title = input.title.trim();
       if (!title) throw new JobError('title');
       const days = changedDays(job, input);

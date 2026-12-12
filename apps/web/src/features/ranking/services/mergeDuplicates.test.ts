@@ -10,6 +10,9 @@ const MERGED = '0190d4a2-0000-7000-8000-0000000000a2';
 const MERGE = '0190d4a2-0000-7000-8000-0000000000b1';
 const candidates = { mergePeople: vi.fn(), unmergePeople: vi.fn() };
 vi.mock('@/server/people', () => ({ getCandidates: () => candidates }));
+const JOB = '0190d4a2-0000-7000-8000-0000000000c1';
+let stage = 'decision';
+vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ id: JOB, stage }) }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
 }));
@@ -23,7 +26,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const merge = () => mergeDuplicate({ survivorId: SURVIVOR, mergedId: MERGED, reason: 'Same CV' });
+const merge = () => mergeDuplicate({ jobId: JOB, survivorId: SURVIVOR, mergedId: MERGED, reason: 'Same CV' });
 const undo = () => undoMerge({ mergeId: MERGE, reason: 'Two different people' });
 
 beforeEach(() => vi.clearAllMocks());
@@ -44,6 +47,14 @@ describe('the merge and undo actions', () => {
     await expect(undo()).rejects.toThrow('403');
   });
 
+  // SAFETY: mutation check: removed assertJobOpen from mergeDuplicate -> this test failed (the merge ran)
+  it('Scenario: a merge on a closed job is refused on the server, and nothing is merged (AIV-P1-478)', async () => {
+    stage = 'closed';
+    await expect(merge()).rejects.toThrow('403');
+    expect(candidates.mergePeople).not.toHaveBeenCalled();
+    stage = 'decision';
+  });
+
   it('a merge the module refuses (already merged, the undo window passed) comes back as refused', async () => {
     candidates.mergePeople.mockRejectedValueOnce(new CandidateError('merge_people'));
     expect(await merge()).toEqual({ ok: false, error: 'refused' });
@@ -52,7 +63,7 @@ describe('the merge and undo actions', () => {
   });
 
   it('a malformed request or an empty reason is refused before the module is called', async () => {
-    expect(await mergeDuplicate({ survivorId: 'x', mergedId: MERGED, reason: 'Same CV' })).toEqual({
+    expect(await mergeDuplicate({ jobId: JOB, survivorId: 'x', mergedId: MERGED, reason: 'Same CV' })).toEqual({
       ok: false,
       error: 'invalid',
     });
