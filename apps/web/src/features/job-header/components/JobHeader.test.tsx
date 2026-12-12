@@ -281,3 +281,32 @@ describe('JobHeader: Add CVs on every step', () => {
     expect(screen.queryByRole('button', { name: 'Add CVs' })).toBeNull();
   });
 });
+
+const closedView = (stage: 'closed' | 'decision') =>
+  jobHeaderView(
+    { ...qa, job: { ...qa.job, stage } },
+    null,
+    null,
+    null,
+    { imported: 0, assessed: 0, round: null, packReady: false, decided: false },
+    null,
+    new Date('2026-12-13T12:00:00+04:00'),
+  );
+
+describe('JobHeader: a closed job (AIV-P1-478)', () => {
+  it('Scenario: Every tab says the job is closed', () => {
+    render(
+      <IntlProvider {...intl}>
+        <JobHeader view={closedView('closed')} current="candidates" />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('status').textContent).toBe('This job is closed. Reopen it to make changes.');
+    cleanup();
+    render(
+      <IntlProvider {...intl}>
+        <JobHeader view={closedView('decision')} current="candidates" />
+      </IntlProvider>,
+    );
+    expect(screen.queryByText('This job is closed. Reopen it to make changes.')).toBeNull();
+  });
+});

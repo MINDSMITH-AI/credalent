@@ -57,7 +57,13 @@ async function open(value = links()) {
     </IntlProvider>,
   );
   await userEvent.click(screen.getByRole('button', { name: 'Share pack' }));
-  return screen.getByRole('dialog', { name: 'Preview: share the pack' });
+  const dialog = screen.getByRole('dialog', { name: 'Preview: share the pack' });
+  // AIV-P1-517: the share's reason, its audit note; Confirm waits for it.
+  await userEvent.type(
+    within(dialog).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
+    'Client review',
+  );
+  return dialog;
 }
 const row = (dialog: HTMLElement, name: string) => within(dialog).getByRole('group', { name });
 
@@ -93,6 +99,7 @@ describe('Scenario: Several recipients each get their own link, after a preview'
         { name: 'CPO, Payments', email: 'cpo.payments@example.com' },
         { name: 'Panel lead', email: 'panel.lead@example.com' },
       ],
+      reason: 'Client review',
     });
   });
 });

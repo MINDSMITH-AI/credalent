@@ -377,6 +377,16 @@ describe("Scenario: Only this job's entries, oldest first", () => {
         { action: 'job.stage_changed', subject: { type: 'job', id: jobId }, after: { stage: 'decision' } },
         { action: 'job.closed', subject: { type: 'job', id: jobId }, after: { stage: 'closed' } },
         { action: 'job.reopened', subject: { type: 'job', id: jobId }, after: { stage: 'decision' } },
+        // AIV-P1-476: the job's requests, packs, shares, invitations and bookings, by `after.jobId`.
+        { action: 'evidence_request.sent', subject: { type: 'evidence_request', id: id(523) }, after: { jobId } },
+        { action: 'pack.member_added', subject: DANIEL, after: { packId: id(524), jobId } },
+        { action: 'pack.shared', subject: { type: 'pack', id: id(524) }, after: { jobId, shareId: id(525) } },
+        {
+          action: 'member.invited',
+          subject: { type: 'invitation', id: id(526) },
+          after: { role: 'interviewer', jobId },
+        },
+        { action: 'interview.scheduled', subject: { type: 'interview', id: id(527) }, after: { jobId } },
         // On the job, but not in its trail.
         { action: 'rubric.saved', subject: { type: 'rubric_version', id: id(521) }, after: { jobId, version: 3 } },
         { action: 'job.details_updated', subject: { type: 'job', id: jobId } },
@@ -395,6 +405,7 @@ describe("Scenario: Only this job's entries, oldest first", () => {
   });
 
   // SAFETY: mutation check: dropped the job filter (the `or`) from listForJob -> this test failed (the other job's entries too)
+  // SAFETY: mutation check: dropped 'evidence_request.sent' from JOB_TRAIL_ACTIONS -> this test failed (no request row)
   it("lists the job's approval, score change, stage changes, decision and hire in time order, and no other job's", async () => {
     const entries = await withWorkspace(app, W1, (tx) => audit.listForJob(W1, job, { tx }));
     expect(entries.map((e) => e.action)).toEqual([
@@ -406,6 +417,11 @@ describe("Scenario: Only this job's entries, oldest first", () => {
       'job.stage_changed',
       'job.closed',
       'job.reopened',
+      'evidence_request.sent',
+      'pack.member_added',
+      'pack.shared',
+      'member.invited',
+      'interview.scheduled',
     ]);
     expect(
       entries.every((e) =>
@@ -420,13 +436,13 @@ describe("Scenario: Only this job's entries, oldest first", () => {
     expect(none).toEqual([]);
   });
 
-  // SAFETY: mutation check: removed listForJob's workspace filter -> still blocked by row-level security; disabled row-level security on audit.entry as well -> this test failed (W1's 8 entries)
+  // SAFETY: mutation check: removed listForJob's workspace filter -> still blocked by row-level security; disabled row-level security on audit.entry as well -> this test failed (W1's 13 entries)
   it("another workspace asking for the job's trail by its id gets nothing", async () => {
     expect(await withWorkspace(app, W2, (tx) => audit.listForJob(W2, job, { tx }))).toEqual([]);
   });
 
   // The repository filter names W1 here, so row-level security on the W2 transaction is the only layer left.
-  // SAFETY: mutation check: disabled row-level security on audit.entry -> this test failed (W1's 8 entries)
+  // SAFETY: mutation check: disabled row-level security on audit.entry -> this test failed (W1's 13 entries)
   it('row-level security alone blocks the read when the workspace filter does not', async () => {
     expect(await withWorkspace(app, W2, (tx) => audit.listForJob(W1, job, { tx }))).toEqual([]);
   });

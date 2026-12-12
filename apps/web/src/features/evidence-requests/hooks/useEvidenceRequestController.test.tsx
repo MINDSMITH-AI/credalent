@@ -105,6 +105,7 @@ describe('useEvidenceRequestController', () => {
     expect(send).toHaveBeenCalledWith({
       requests: ['r-sara', 'r-arjun', 'r-huda'].map((requestId) => expect.objectContaining({ requestId })),
       followUp: true,
+      reason: '',
     });
 
     const none = setup(async () => ({ status: 'nothing' }));
@@ -157,10 +158,13 @@ describe('useEvidenceRequestController', () => {
     await act(() => result.current.onOpen(SARA));
     act(() => result.current.onMessageChange('r1', 'Hi Sara, the dashboard please.'));
     act(() => result.current.onFollowUpChange(false));
+    // AIV-P1-517: the reason goes with the send, as the audit note.
+    act(() => result.current.onReasonChange('Missing backlog evidence'));
     await act(() => result.current.onSend());
     expect(send).toHaveBeenCalledWith({
       requests: [{ requestId: 'r1', message: 'Hi Sara, the dashboard please.' }],
       followUp: false,
+      reason: 'Missing backlog evidence',
     });
     expect(result.current.status).toBe('sent');
     // AIV-P1-210: the listed-profile item, kept unless the person leaves it out, and then sent without it.
@@ -172,6 +176,7 @@ describe('useEvidenceRequestController', () => {
     expect(listed.send).toHaveBeenCalledWith({
       requests: [expect.objectContaining({ requestId: 'r1', withoutListedProfile: true })],
       followUp: true,
+      reason: '',
     });
     const refused = setup(
       async () => ready(),

@@ -618,9 +618,9 @@ test('Scenario: Readers outside the job see no status line, CV fact or listed pr
 
 // AIV-P1-257 "The counts and the score do not change": Kristine has CV claims only, on competencies 1 and 3 of 8.
 // SAFETY: mutation check: `row.inspected === false` -> `false` in AgainstNeed.tsx -> this test failed (her rows read
-// "3 short, claimed" and "3 short")
+// "Claim only" and "Below target")
 for (const theme of themes) {
-  test(`Scenario: A claims-only candidate's rows read "Not inspected yet", never "short" (${theme})`, async ({
+  test(`Scenario: A claims-only candidate's rows read "Not inspected yet", never "Below target" or "Claim only" (${theme})`, async ({
     page,
     context,
     baseURL,
@@ -639,7 +639,7 @@ for (const theme of themes) {
     await expect(rows).toHaveCount(8);
     await expect(rows.getByText('Not inspected yet · claimed', { exact: true })).toHaveCount(2);
     await expect(rows.getByText('Not inspected yet', { exact: true })).toHaveCount(6);
-    await expect(needs.getByText(/short/)).toHaveCount(0);
+    await expect(needs.getByText(/Below target|Claim only/)).toHaveCount(0);
     // Status is never colour alone: each chip carries its icon and words.
     await expect(rows.locator('svg[aria-hidden="true"]')).toHaveCount(8);
     // The score is untouched: a claim counts 0 (AGENTS.md 1.6).

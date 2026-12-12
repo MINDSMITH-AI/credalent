@@ -291,7 +291,10 @@ export function RankingTable({
             remove,
           ),
         }),
-      ...(column.id === 'actions' && ready && { cell: actionsCell(retry, ready.onPanelChange, remove) }),
+      ...(column.id === 'actions' &&
+        ready && {
+          cell: actionsCell(retry, ready.onPanelChange, remove, pack && ((row) => openPreview('pack', [row.id]))),
+        }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
       ...(column.id === 'score' && { cell: scoreCell(retry) }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
@@ -726,13 +729,20 @@ const nextCell = (jobId: string, onInvite: RowAct, onRequest: RowAct, remove?: R
     />
   );
 const actionsCell =
-  (retry: CvRetryView | undefined, onShow: (personId: string) => void, remove?: RemoveRowView) =>
+  (
+    retry: CvRetryView | undefined,
+    onShow: (personId: string) => void,
+    remove?: RemoveRowView,
+    onAddToPack?: (row: CandidateRow) => void,
+  ) =>
   (row: CandidateRow) => (
     <RowMenu
       row={row}
       retry={retry}
       onShow={() => onShow(row.personId)}
       onRemove={remove && removable(row) ? () => remove.onRemove(row) : undefined}
+      // A pack holds assessed people only (AIV-P2-010), so an unscored row is not offered it.
+      onAddToPack={onAddToPack && row.score && !row.removal ? () => onAddToPack(row) : undefined}
     />
   );
 
