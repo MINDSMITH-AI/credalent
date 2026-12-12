@@ -507,8 +507,10 @@ describe('A level one scorecard sets is never "proven" (AIV-P1-472)', () => {
 describe("An interviewer's note is sent as the interviewer's, never as a claim (AIV-P1-473)", () => {
   // SAFETY: mutation check: kindOf tested provenance 'claim' before the interview kind -> this test failed ('cv')
   it('a Not shown finding, stored Claim only, is an interview source', () => {
-    expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim' })).toBe('interview');
-    expect(kindOf({ sourceKind: 'interview_note', provenance: 'submitted' })).toBe('interview');
-    expect(kindOf({ sourceKind: 'document', provenance: 'claim' })).toBe('cv');
+    expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', strength: 'claim' })).toBe('interview');
+    expect(kindOf({ sourceKind: 'interview_note', provenance: 'submitted', strength: 'medium' })).toBe('interview');
+    expect(kindOf({ sourceKind: 'document', provenance: 'claim', strength: 'supporting' })).toBe('cv');
+    // A claim the mapping read from interview notes (the seed's "Round 1 notes") stays the candidate's claim.
+    expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', strength: 'supporting' })).toBe('cv');
   });
 });

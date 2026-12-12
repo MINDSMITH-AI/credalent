@@ -46,6 +46,17 @@ export const isCandidatesWord = (item: {
   item.source.kind !== 'interview_note' &&
   (item.source.kind === 'cv' || UNPROVEN.includes(item.provenance) || item.strength === 'claim');
 
+/**
+ * An interviewer's "Not shown" (AIV-P1-473): a scorecard note stored Claim only, as a claim. It is the interviewer's
+ * finding, never the candidate's claim: no claim label, no claim limit, never asked for as an open claim. A mapped
+ * interview note the candidate's words were read from is a claim at Supporting, so it stays one.
+ */
+export const isInterviewFinding = (item: {
+  provenance: Provenance;
+  strength: Strength;
+  source: { kind: SourceKind };
+}): boolean => item.source.kind === 'interview_note' && item.provenance === 'claim' && item.strength === 'claim';
+
 /** Where evidence came from: a link, a stored file, or neither (a reference call, interview notes). */
 export type EvidenceSource = {
   id: string;

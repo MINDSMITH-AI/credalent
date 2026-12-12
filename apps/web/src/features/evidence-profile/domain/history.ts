@@ -28,6 +28,8 @@ export type HistoryView = (
     }
   | {
       kind: 'interview';
+      /** The interview's opaque id: a later rating of the same interview replaces its own. */
+      interviewId: string;
       at: string;
       actor: Actor;
       /** Null for an interview the member may not open (an interviewer sees only their own). */
@@ -59,17 +61,25 @@ export const aboveRange = (step: InterviewStep) =>
 /** An interviewer's "Not shown" (AIV-P1-473): their finding on a competency, never the candidate's claim. */
 export type Finding = { round: RoundRef | null; actor: Actor; note: string | null };
 
-/** Each competency's Not shown findings, newest first, from the interview steps of the history. */
+/**
+ * Each competency's Not shown findings, newest first, from the interview steps of the history. The latest rating per
+ * interview and competency stands (AIV-P1-117): a Not shown the same interview later rated again is no finding.
+ */
 export function findingsOf(history: HistoryView | null | undefined): ReadonlyMap<string, Finding[]> {
   const found = new Map<string, Finding[]>();
+  const rated = new Set<string>();
   for (const step of history ?? [])
     if (step.kind === 'interview')
-      for (const c of step.changes)
+      for (const c of step.changes) {
+        const key = `${step.interviewId}:${c.competencyId}`;
+        if (rated.has(key)) continue;
+        rated.add(key);
         if (c.rating === 'not_shown')
           found.set(c.competencyId, [
             ...(found.get(c.competencyId) ?? []),
             { round: step.round, actor: step.actor, note: c.note },
           ]);
+      }
   return found;
 }
 
@@ -101,6 +111,7 @@ export function historyView(
         }
       : {
           kind: 'interview',
+          interviewId: step.interviewId,
           at: step.at.toISOString(),
           actor: actor(step.actorId),
           round: lookups.rounds.get(step.interviewId) ?? null,

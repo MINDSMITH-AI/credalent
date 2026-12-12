@@ -162,7 +162,7 @@ describe('evidenceCards', () => {
   });
 
   // Tarek Mansour (synthetic): a Round 1 "Not shown" on a competency he never claimed.
-  // SAFETY: mutation check: dropped the `isFinding` filter from pick -> this test failed (the note read as a claim, claim only)
+  // SAFETY: mutation check: dropped the `isInterviewFinding` filter from pick -> this test failed (the note read as a claim, claim only)
   it("AIV-P1-473: an interviewer's Not shown is a finding, never an item, a claim or claim only", () => {
     const finding = item(
       'finding',
@@ -179,6 +179,19 @@ describe('evidenceCards', () => {
     );
     expect(alone).toMatchObject({ lead: null, items: [], claimOnly: false, limits: [], claims: false });
     expect(claimed).toMatchObject({ items: [{ id: 'cost' }], claimOnly: true, claims: true });
+    // A claim the mapping read from interview notes (Supporting) stays a visible claim.
+    const [notes] = evidenceCards(
+      [result('retrieval', 20, [], ['notes'])],
+      names,
+      [
+        item('notes', 'Said they ran the pricing review.', 'supporting', 'claim', {
+          kind: 'interview_note',
+          label: 'Round 1 notes',
+        }),
+      ],
+      true,
+    );
+    expect(notes).toMatchObject({ items: [{ id: 'notes' }], claimOnly: true });
   });
 
   it('AIV-P1-275: a card citing an item in an open contradiction is flagged "Contradiction: check"; one without is not', () => {

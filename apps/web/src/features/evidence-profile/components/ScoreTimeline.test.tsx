@@ -22,6 +22,7 @@ const show = (steps: HistoryView) =>
 
 const INTERVIEW: Extract<HistoryView[number], { kind: 'interview' }> = {
   kind: 'interview',
+  interviewId: 'i-1',
   at: '2026-11-14T09:00:00.000Z',
   actor: { kind: 'you' },
   round: { round: 1, roundName: null },

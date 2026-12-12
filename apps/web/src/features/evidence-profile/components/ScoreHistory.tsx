@@ -43,7 +43,9 @@ export function AboveRange({ step }: { step: InterviewStep }) {
             ...rose,
             round: step.round.roundName ?? tInterviews('roundNumber', { n: step.round.round }),
           })
-        : t('aboveRangeNoRound', rose)}
+        : t('aboveRangeNoRound', rose)}{' '}
+      {/* From 0 the range was claims alone; above 0 it held inspected work too (AGENTS.md 1.7). */}
+      {t(rose.from === 0 ? 'earlierClaims' : 'earlierOnFile', rose)}
     </span>
   );
 }

@@ -5,6 +5,7 @@ import { aboveRange, findingsOf, type HistoryView } from './history.ts';
 type Step = Extract<HistoryView[number], { kind: 'interview' }>;
 const step = (over: Partial<Step> = {}): Step => ({
   kind: 'interview',
+  interviewId: 'i-1',
   at: '2026-12-12T09:00:00.000Z',
   actor: { kind: 'member', name: 'Lina Haddad' },
   round: { round: 1, roundName: null },
@@ -55,6 +56,20 @@ describe('findingsOf (AIV-P1-473)', () => {
       ],
     ]);
     expect(findingsOf(null).size).toBe(0);
+  });
+
+  // SAFETY: mutation check: findingsOf kept every Not shown, not only the latest rating per interview -> this test failed
+  it("a Not shown the same interview later rated again is no finding; another interview's still is", () => {
+    const history: HistoryView = [
+      step({ changes: [change('c-pay', 'clearly_shown', 'Walked through the payout design.')] }),
+      step({ changes: [change('c-pay', 'not_shown', 'Could not describe the design.')] }),
+      step({ interviewId: 'i-2', changes: [change('c-pay', 'not_shown', 'Skipped the question.')] }),
+    ];
+    expect(
+      findingsOf(history)
+        .get('c-pay')
+        ?.map((f) => f.note),
+    ).toEqual(['Skipped the question.']);
   });
 });
 

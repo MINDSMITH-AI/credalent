@@ -446,7 +446,8 @@ describe('Scenario: A Not shown is a finding that narrows the range; any compete
     ]);
     // One entry per rating, by Lina, with the time, her note and "up to" before and after: the last writes (3.6).
     const logged = (await audit.listFor(w1, { type: 'candidate', id: d.candidateId })).slice(entries);
-    expect(logged.map((e) => [e.action, e.actor.id, e.note, e.before?.['upperBound'], e.after?.['rating']])).toEqual(
+    const by = (e: (typeof logged)[number]) => (e.actor.type === 'system' ? null : e.actor.id);
+    expect(logged.map((e) => [e.action, by(e), e.note, e.before?.['upperBound'], e.after?.['rating']])).toEqual(
       expect.arrayContaining([
         ['score.changed', LINA, NOTE, 75, 'clearly_shown'],
         ['score.changed', LINA, 'Could not say how the 71% was measured', 75, 'not_shown'],

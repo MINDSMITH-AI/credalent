@@ -2,7 +2,7 @@
 // follow-up policy. A person makes every first contact (AGENTS.md 1.5): only a user can send a draft; the system may
 // only record what happens after (opened, answered, gone quiet).
 import { CV_ROLE_LIMIT } from './cv.ts';
-import type { EvidenceItem } from './evidence.ts';
+import { isInterviewFinding, type EvidenceItem, type SourceKind } from './evidence.ts';
 
 export const REQUEST_STATUSES = ['draft', 'sent', 'opened', 'answered', 'quiet', 'closed'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
@@ -141,13 +141,15 @@ export type ListedProfileItem = { expansionId: string; login: string };
 // asked for again (evidence.draftRequest@4 gives it an ask); compare the stored limit if that case shows up in the pilot.
 export function openClaims(
   jobId: string,
-  items: readonly (Pick<EvidenceItem, 'id' | 'excerpt' | 'provenance' | 'limit'> & {
+  items: readonly (Pick<EvidenceItem, 'id' | 'excerpt' | 'provenance' | 'strength' | 'limit'> & {
+    source: { kind: SourceKind };
     competencies: readonly { jobId: string; competencyId: string }[];
   })[],
 ): OpenClaim[] {
   const byCompetency = new Map<string, OpenClaim>();
   for (const item of items)
-    if (OPEN_CLAIM.includes(item.provenance) && item.limit !== CV_ROLE_LIMIT)
+    // SAFETY: an interviewer's Not shown is their finding, never a claim to quote back to the candidate (AIV-P1-473).
+    if (OPEN_CLAIM.includes(item.provenance) && item.limit !== CV_ROLE_LIMIT && !isInterviewFinding(item))
       for (const link of item.competencies)
         if (link.jobId === jobId && !byCompetency.has(link.competencyId))
           byCompetency.set(link.competencyId, {

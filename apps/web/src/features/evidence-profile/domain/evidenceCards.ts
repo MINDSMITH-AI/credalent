@@ -1,5 +1,6 @@
 import { verification, type CompetencyResult } from '@credalent/assessment';
 import {
+  isInterviewFinding,
   STRENGTHS,
   type EvidenceItemView,
   type EvidenceSource,
@@ -115,12 +116,6 @@ export function sourceNotes(
     : views;
 }
 
-/**
- * An interviewer's Not shown, stored Claim only (AIV-P1-473): their finding, not the candidate's claim. It is shown from
- * the score history as "Interview finding · Not shown in Round N", never as an item of the card.
- */
-const isFinding = (i: EvidenceItemView) => i.source.kind === 'interview_note' && i.provenance === 'claim';
-
 const stronger = (a: EvidenceItemView, b: EvidenceItemView) =>
   STRENGTHS.indexOf(a.strength) - STRENGTHS.indexOf(b.strength);
 
@@ -179,7 +174,10 @@ export function evidenceCards(
 ): EvidenceCard[] {
   const byId = new Map(evidence.map((item) => [item.id, item]));
   // SAFETY: a finding never reads as a claim or under the claim limit (AIV-P1-473).
-  const pick = (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []).filter((i) => !isFinding(i));
+  // An interviewer's Not shown (`isInterviewFinding`) shows from the score history as "Interview finding · Not shown in
+  // Round N", never as an item of the card.
+  const pick = (ids: readonly string[]) =>
+    ids.flatMap((id) => byId.get(id) ?? []).filter((i) => !isInterviewFinding(i));
   return results
     .toSorted((a, b) => b.weightPercent - a.weightPercent)
     .flatMap((result) => {

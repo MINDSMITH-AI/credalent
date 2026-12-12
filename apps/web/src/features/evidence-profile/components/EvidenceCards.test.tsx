@@ -331,7 +331,7 @@ describe("EvidenceCards: an interviewer's Not shown is a finding", () => {
     const pay = screen.getByRole('article', { name: 'Payments Settlement' });
     expect(within(pay).getByText('Interview finding · Not shown in Round 1')).toBeTruthy();
     expect(within(pay).getByText('“Asked about settlement services; could not describe the design.”')).toBeTruthy();
-    expect(within(pay).getByText('Lina Haddad’s note on the scorecard')).toBeTruthy();
+    expect(within(pay).getByText('Lina Haddad’s note')).toBeTruthy();
     expect(within(pay).queryByText(/Claim, not yet shown in work|A claim, not inspected work/)).toBeNull();
     expect(within(pay).queryByText(/no longer counts/)).toBeNull();
     const lead = screen.getByRole('article', { name: 'Team Leadership and Management' });

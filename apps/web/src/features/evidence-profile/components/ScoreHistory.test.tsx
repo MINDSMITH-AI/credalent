@@ -19,6 +19,7 @@ const wrap = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</I
 
 const INTERVIEW: Extract<HistoryView[number], { kind: 'interview' }> = {
   kind: 'interview',
+  interviewId: 'i-1',
   at: '2026-11-14T09:00:00.000Z',
   actor: { kind: 'member', name: 'Lina Haddad' },
   round: { round: 1, roundName: null },
@@ -85,6 +86,20 @@ describe('ScoreHistory', () => {
     expect(
       screen.getByText(
         'Backed rose from 0 to 51: the Round 1 interview added evidence. The earlier “up to 24” counted the CV’s claims only.',
+      ),
+    ).toBeTruthy();
+    cleanup();
+    // Above 0 the earlier range held inspected work too: never "claims only" (AGENTS.md 1.7).
+    wrap(
+      <ScoreHistory
+        steps={[{ ...INTERVIEW, from: 55, to: 100, fromUpper: 75 }]}
+        title="Interview history and score changes"
+        headingId="history"
+      />,
+    );
+    expect(
+      screen.getByText(
+        'Backed rose from 55 to 100: the Round 1 interview added evidence. The earlier “up to 75” counted only the evidence and claims on file before it.',
       ),
     ).toBeTruthy();
     cleanup();

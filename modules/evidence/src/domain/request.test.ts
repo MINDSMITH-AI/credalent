@@ -31,7 +31,9 @@ const item = (
   id,
   excerpt: `excerpt ${id}`,
   provenance,
+  strength: 'supporting' as const,
   limit,
+  source: { kind: 'cv' as const },
   competencies: [{ jobId, competencyId }],
 });
 
@@ -75,6 +77,17 @@ describe('Scenario: A draft names only open claims', () => {
       { competencyId: 'c-cost', itemId: 'cost', claim: 'excerpt cost' },
       { competencyId: 'c-arabic', itemId: 'arabic', claim: 'excerpt arabic' },
     ]);
+  });
+
+  // SAFETY: mutation check: dropped `!isInterviewFinding(item)` from openClaims -> this test failed (the note was asked for)
+  it("an interviewer's Not shown is their finding, never an open claim; a mapped interview-note claim still is (AIV-P1-473)", () => {
+    const finding = {
+      ...item('finding', 'claim', 'c-pay'),
+      strength: 'claim' as const,
+      source: { kind: 'interview_note' as const },
+    };
+    const mapped = { ...item('notes', 'claim', 'c-judgement'), source: { kind: 'interview_note' as const } };
+    expect(openClaims(JOB, [finding, mapped]).map((c) => c.itemId)).toEqual(['notes']);
   });
 
   it('one line per competency: a second claim on the same competency adds none', () => {
