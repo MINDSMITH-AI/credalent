@@ -3,7 +3,7 @@ import type { MemberSummary } from '@credalent/decisions';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { factsForm, type CardSummary, type FactsView, type NoteView, type PackPage } from '../domain/pack.ts';
 import { DecisionPack } from './DecisionPack.tsx';
 
@@ -306,6 +306,67 @@ describe('DecisionPack', () => {
     expect(container.textContent?.replace('Preview the client view', '')).not.toMatch(/client/i);
   });
 
+  // AIV-P1-515: the assistant strip opens Ask Credalent with its question; it asks, it decides nothing.
+  it('the assistant strip asks Ask Credalent its question, and is drawn only for a member who may ask', () => {
+    const onAsk = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <DecisionPack
+          view={{
+            status: 'ready',
+            pack: page([member('p1', 'Sara Al Qahtani', { status: 'preparing' })], 'Falcon Pay'),
+          }}
+          onAsk={onAsk}
+        />
+      </IntlProvider>,
+    );
+    screen.getByRole('button', { name: 'Draft the note to the client' }).click();
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith('Draft the note to the client');
+  });
+
+  // AIV-P1-515: the "N candidates" card counts recorded decisions only; a choice not yet recorded is nobody's decision.
+  // SAFETY: mutation check: counted `record.choices` beside `m.decision` in SummaryCards -> this test failed (1 advance)
+  it('the summary card counts recorded decisions, never a choice not yet recorded', () => {
+    const chosen = { choices: { p1: 'advance' }, ownerChose: {}, missing: [], reasons: {}, unreasoned: [] } as const;
+    const record = {
+      ...chosen,
+      onChoose: () => undefined,
+      onRecord: () => undefined,
+      previewing: false,
+      onReasonChange: () => undefined,
+      starting: '',
+      onStartingChange: () => undefined,
+      onCopy: () => undefined,
+      focusReason: null,
+      error: null,
+      recordedAt: null,
+      onConfirm: async () => true,
+      onCancel: () => undefined,
+    };
+    const members = [
+      member('p1', 'Sara Al Qahtani', { status: 'preparing' }),
+      member('p2', 'Arjun Menon', { status: 'preparing' }),
+    ];
+    render(
+      <IntlProvider {...intl}>
+        <DecisionPack view={{ status: 'ready', pack: page(members) }} record={record} />
+      </IntlProvider>,
+    );
+    const summary = screen.getByRole('list', { name: 'Pack summary' });
+    expect(summary.textContent).toContain('2 candidates');
+    expect(summary.textContent).toContain('No decisions recorded yet');
+    cleanup();
+    show(
+      page([
+        { ...member('p1', 'Sara Al Qahtani', { status: 'preparing' }), decision: 'advance' as const },
+        { ...member('p2', 'Arjun Menon', { status: 'preparing' }), decision: 'hold' as const },
+      ]),
+    );
+    expect(screen.getByRole('list', { name: 'Pack summary' }).textContent).toContain(
+      'Recorded: 1 advance · 1 hold · 0 do not advance',
+    );
+  });
+
   // SAFETY: mutation check: set hasFocus to 'no' in SummaryText -> this test failed (no focus)
   // AIV-P2-012 adds the hiring owner's choices: offered, read-only here (no controller), and none pre-selected.
   // AIV-P1-471: an AI suggestion is never labelled the recruiter's own recommendation (AGENTS.md 1.5).
@@ -313,8 +374,8 @@ describe('DecisionPack', () => {
     const huda = { ...sara, recommendation: { ...sara.recommendation, focus: 'Cost and reliability' } };
     show(page([member('p3', 'Huda Al Mansoori', { status: 'ready', summary: huda })]));
     const card = screen.getByRole('region', { name: 'Huda Al Mansoori' });
-    expect(within(card).getByText('Credalent’s suggestion:').textContent).toBe(
-      'Credalent’s suggestion: advance, and look into Cost and reliability next [1]',
+    expect(within(card).getByText('Credalent suggests').parentElement?.textContent).toBe(
+      'Credalent suggests advance, and look into Cost and reliability next [1]',
     );
     expect(within(card).getByText('Prepared with Credalent · A person decides.')).toBeTruthy();
     expect(card.textContent).not.toContain('Your recommendation');
@@ -327,7 +388,10 @@ describe('DecisionPack', () => {
     expect(
       document.querySelectorAll('[aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]'),
     ).toHaveLength(0);
-    expect(screen.queryByRole('button')).toBeNull();
+    // AIV-P1-515: only the "Why" toggle; no decision button, and no assistant strip for a member who may not ask.
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Show why for Huda Al Mansoori',
+    ]);
   });
 
   it('Scenario: Generated text without a valid citation is not shown: "Summary unavailable" with the raw strengths list', () => {
@@ -346,7 +410,7 @@ describe('DecisionPack', () => {
       'Python services',
     );
     expect(card.textContent).not.toContain('Cost and reliability');
-    expect(within(card).queryByText('Credalent’s suggestion:')).toBeNull();
+    expect(within(card).queryByText('Credalent suggests')).toBeNull();
   });
 
   it("Scenario: The AI summary sits beside the interviewer's view, both visible when they differ (AIV-P1-471)", () => {
@@ -360,7 +424,7 @@ describe('DecisionPack', () => {
     };
     show(page([fatima]));
     const card = screen.getByRole('region', { name: 'Fatima Al Hammadi' });
-    expect(within(card).getByText(/^Credalent’s suggestion:/).textContent).toContain('hold');
+    expect(within(card).getByText('Credalent suggests').parentElement?.textContent).toContain('hold');
     // One line per scorecard whose recommendation the reader may see.
     expect(
       within(card)

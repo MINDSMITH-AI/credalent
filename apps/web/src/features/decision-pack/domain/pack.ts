@@ -676,5 +676,11 @@ export type ClientChoicesView = {
   sentAt: Date | null;
   pending: boolean;
   error: 'already_sent' | 'decided' | 'gone' | 'limited' | 'failed' | null;
+  /** Checks the answers and shows them to confirm; sends nothing (AIV-P1-515). */
   onSend: () => void;
+  /** The answers are shown for confirming. */
+  confirming: boolean;
+  /** The only path that sends; settles once the send is answered. */
+  onConfirm: () => Promise<void>;
+  onCancel: () => void;
 };

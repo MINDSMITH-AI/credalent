@@ -480,8 +480,8 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   // AIV-P1-471: the AI summary is Credalent's suggestion, never "Your recommendation", and a person decides.
   // AIV-P1-270: work meets the need on 55% of the weight, but two mandatory competencies are short of it, so the card
   // recommends holding and names the mandatory evidence to look into: what would lift it, never a rejection.
-  await expect(sara.getByText('Credalent’s suggestion:')).toHaveText(
-    'Credalent’s suggestion: hold, and look into Cost and reliability next [1]',
+  await expect(sara.locator('p', { hasText: 'Credalent suggests' })).toHaveText(
+    'Credalent suggests hold, and look into Cost and reliability next [1]',
   );
   await expect(sara.getByText('Prepared with Credalent · A person decides.')).toBeVisible();
   await expect(sara).not.toContainText('Your recommendation');
@@ -502,7 +502,7 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   await expect(arjun.getByRole('list', { name: 'Strengths shown by evidence' }).getByRole('listitem')).toHaveText([
     /^Python service engineering/,
   ]);
-  await expect(arjun.getByText('Credalent’s suggestion:')).toHaveCount(0);
+  await expect(arjun.locator('p', { hasText: 'Credalent suggests' })).toHaveCount(0);
   // Each sentence links to the evidence item it rests on: by keyboard, to the item on Sara's profile.
   const source = sara.getByRole('link', { name: 'Source: rag-service' });
   // From her name, the stop before her card's sources. From the top of the page Tab crosses the sidebar, the job's
@@ -654,8 +654,8 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
     await expect(card.getByText('Source: rag-service')).toBeVisible();
     // AIV-P1-270, "A hiring owner sees the same recommendation": hold, naming the mandatory evidence to look into,
     // labelled Credalent's suggestion, never the workspace's own (AIV-P1-471).
-    await expect(card.getByText('Credalent’s suggestion:')).toHaveText(
-      'Credalent’s suggestion: hold, and look into Cost and reliability next [1]',
+    await expect(card.locator('p', { hasText: 'Credalent suggests' })).toHaveText(
+      'Credalent suggests hold, and look into Cost and reliability next [1]',
     );
     await expect(card).not.toContainText(`${workspaceName} recommends`);
     await expect(card.getByText('Prepared with Credalent · A person decides.')).toBeVisible();

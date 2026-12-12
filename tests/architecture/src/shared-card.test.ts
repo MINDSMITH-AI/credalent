@@ -35,11 +35,6 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
   ['connected-apps/components/ConnectedAppsSection.tsx', 1, 'an empty-state box'],
   ['decision-pack/components/ClientGlance.tsx', 1, 'a raised preview of the client page'],
   ['decision-pack/components/EmailResults.tsx', 1, 'a recipient row'],
-  [
-    'decision-pack/components/PackOverview.tsx',
-    1,
-    'an ink start edge; shortcut: the decision pack port (AIV-P1-515) replaces it',
-  ],
   ['decision-pack/components/PackPreview.tsx', 1, 'a preview frame on the page background'],
   ['decision-pack/components/PacksList.tsx', 1, 'an empty-state box'],
   ['decision-pack/components/RecipientFields.tsx', 1, 'a field group'],

@@ -17,7 +17,8 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 //   on its own ruled-off row at the foot of the member's card, not on the row of "Credalent's recommendation: …": the
 //   recommendation belongs to the cited summary, with its sources under it (AIV-P2-011), and the person's decision must
 //   never read as Credalent's (AGENTS.md 1.5), so the two are labelled and kept apart; a member still being summarised,
-//   or with no summary, has no recommendation row to share;
+//   or with no summary, has no recommendation row to share. AIV-P1-515 (R-Pack) moves the group beside the score, and
+//   the suggestion into the violet "Credalent suggests" note under "Why";
 // - the cards' padding is the shared Card's 16 px, not 24 px, as for the rest of the pack (AIV-P2-010);
 // - the recorded state says "4 decision emails are ready. Review and send them" (AIV-P2-073: one for each Advance and
 //   Do not advance, none for a Hold) to the job's Message candidates page, for the members who record (who send them),
@@ -75,7 +76,7 @@ export function DecisionChoice({
   const value = member.decision ?? record?.choices[member.candidateId];
   const ownerChose = record?.ownerChose[member.candidateId];
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-4">
+    <div className="flex flex-col gap-2">
       <SegmentedControl
         legend={t('legend', { name })}
         options={DECISIONS.map((decision) => ({

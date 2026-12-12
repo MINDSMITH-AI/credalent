@@ -58,6 +58,11 @@ import { SentShortlist } from './SentShortlist.tsx';
 //   "Recommended" on the client's page. The board draws no such choice: it marked the first card, which read the
 //   ranking's order as the recruiter's view (AGENTS.md 1.5).
 
+// AIV-P1-515 (R-Pack 6.3, which screens.md maps to this route): this page stays Simple mode's S.6 (DESIGN.md "Simple
+// mode", owner 5 Dec 2026) and takes R-Pack's "You record each decision. Credalent only suggests." under its title. R-Pack's
+// summary cards, assistant strip, per-person Ring, chips, decision segments and "Why" are on the pack's own page
+// (DecisionPack.tsx), where decisions are recorded: a decision needs a pack, and none exists here before "Send".
+
 // A button with a long label ('Send to Head of Engineering') wraps on a phone instead of widening the page (200% zoom).
 const WRAP_ON_PHONE = 'max-sm:h-auto max-sm:min-h-12 max-sm:whitespace-normal max-sm:py-2';
 
@@ -85,9 +90,12 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
       <DecisionState page={page} reason={reason} />
       {reason !== 'noGuide' && (
         <>
-          <h2 className="font-display text-title tracking-tight text-text">
-            {page.client ? t('title', { client: page.client }) : t('titleNoClient')}
-          </h2>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-display text-title tracking-tight text-text">
+              {page.client ? t('title', { client: page.client }) : t('titleNoClient')}
+            </h2>
+            <p className="text-body text-text-2">{tPack('youDecide')}</p>
+          </div>
           {view.undo === 'undone' && (
             <output className="block rounded-card border border-border bg-surface-subtle p-4 text-body text-text">
               {t('undone')}

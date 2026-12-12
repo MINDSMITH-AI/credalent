@@ -170,7 +170,7 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
         `<td class="e-accent" height="4" style="height:4px;line-height:4px;font-size:0;background-color:${teal}">`,
       );
       expect(html).toMatch(new RegExp(`<img class="e-logo" src="${LOGO}" alt="Gulf Talent Partners logo"`));
-      expect(html).toMatch(/font-weight:700;color:#1B1720">Gulf Talent Partners<\/td>/);
+      expect(html).toMatch(/font-weight:700;color:#142343">Gulf Talent Partners<\/td>/);
       expect(html).not.toContain('alt="Credalent"');
       // The button, where the email has one, on the accent; its dark shade in the dark block.
       if (html.includes('class="e-button"'))
@@ -229,7 +229,7 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
     const { html } = await render('rubric-approval', { name: 'Oasis Talent', accent: 'amber', logoUrl: null });
     expect(html).toContain('aria-label="Oasis Talent logo"');
     expect(html).toMatch(/color:#FFFFFF">OT<\/td>/);
-    expect(html).toMatch(/font-weight:700;color:#1B1720">Oasis Talent<\/td>/);
+    expect(html).toMatch(/font-weight:700;color:#142343">Oasis Talent<\/td>/);
   });
 });
 
