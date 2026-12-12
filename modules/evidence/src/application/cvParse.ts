@@ -391,7 +391,7 @@ export const parseOutcome = (outcome: ListedValue<'credalent.evidence.parse_outc
   annotateSpan({ 'credalent.evidence.parse_outcome': outcome });
 
 /**
- * Answers a redelivery cannot change: the source shows "Could not be read automatically" (or, for the content filter,
+ * Answers a redelivery cannot change: the source shows "This CV could not be read." (or, for the content filter,
  * that a person should read it) and the message completes.
  */
 // A CV over the source cap (AIV-P2-062) is one: never truncated, it is not read automatically.

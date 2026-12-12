@@ -67,6 +67,9 @@ const LUKAS_CV_LINE = 'Led a team of 4 engineers that built the checkout end-to-
 const LUKAS_DOC_LINE = 'The checkout end-to-end suite was built by a team of 9 engineers.';
 // A reference call on the same competency: an independent source, no number to compare.
 const LUKAS_REFERENCE = 'His manager confirmed he owned the checkout end-to-end suite';
+// AIV-P1-466 to AIV-P1-468: a CV line nothing in the rubric speaks to, and one the model rates above Supporting.
+const NOTHING_LINE = 'Enjoys long-distance running and chess.';
+const CAPPED_LINE = 'Ran the merchant assistant for every payments partner.';
 /** What Document Intelligence reads from the next uploaded file. */
 let docLine = EXPORT_LINE;
 
@@ -171,6 +174,21 @@ const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted'
     ],
     changes: [],
   });
+
+/** AIV-P1-467: the model rates a CV line Strong, which the guard stores at Supporting as a claim. */
+const cappedAnswer = JSON.stringify({
+  links: [
+    {
+      competencyId: LLM,
+      strength: 'strong',
+      label: 'claim',
+      level: 4,
+      limit: 'A CV line.',
+      citations: [{ sourceId: 'S1', quote: CAPPED_LINE }],
+    },
+  ],
+  changes: [],
+});
 
 /** Before she sends anything, or after it is deleted, the model sees her CV alone. */
 const cvAnswer = JSON.stringify({
@@ -385,6 +403,10 @@ beforeAll(async () => {
     audit,
     () => NOW,
     async (_ctx, _candidateId, jobId) => ({ jobId }),
+    undefined,
+    undefined,
+    // Competency asks name the approved rubric's competencies (AIV-P1-455, AIV-P1-466).
+    approvedRubric,
   );
   files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false, now: () => NOW });
   uploads = createPortalUploads({ db: app, blobs, malwareScanning: false, now: () => NOW });
@@ -430,6 +452,10 @@ beforeAll(async () => {
             { when: LUKAS_CV_LINE, completion: alone(COST, LUKAS_CV_LINE, 'claim', 3) },
             { when: LUKAS_DOC_LINE, completion: alone(COST, LUKAS_DOC_LINE, 'submitted', 2) },
             { when: LUKAS_REFERENCE, completion: alone(COST, LUKAS_REFERENCE, 'submitted', 2) },
+            // AIV-P1-468: a CV line that speaks to no competency, which the model links to nothing.
+            { when: NOTHING_LINE, completion: JSON.stringify({ links: [], changes: [] }) },
+            // AIV-P1-467: a CV line the model rates Strong; the guard stores it at Supporting, as a claim.
+            { when: CAPPED_LINE, completion: cappedAnswer },
           ],
         }),
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -1159,5 +1185,247 @@ describe('Feature: See what a candidate sent in answer to my evidence request (A
         values (${w1}, ${FAISAL}, 'hiring_owner', 'active')`),
     );
     await expect(answers(FAISAL, w1, candidateId)).rejects.toThrow(ForbiddenError);
+  });
+});
+
+/** A CV recorded as a parse records it: one unlinked claim per line, mapped and assessed by `pump`. */
+const cvOf = (candidateId: string, lines: string[]): RecordEvidenceInput => ({
+  ...claims(candidateId),
+  items: lines.map((excerpt) => ({
+    excerpt,
+    excerptSpan: null,
+    provenance: 'claim' as const,
+    strength: 'supporting' as const,
+    limit: 'A claim until a document or a second source supports it.',
+  })),
+});
+const applicant = (displayName: string, lines: string[]) =>
+  as(w1, async (ctx) => {
+    const { personId } = await candidates.findOrCreatePerson(ctx, {
+      displayName,
+      // Unique per call: a shared email would merge this applicant into an earlier one (AIV-P1-018).
+      identifiers: [
+        {
+          type: 'email',
+          value: `${displayName.toLowerCase().replaceAll(' ', '.')}.${crypto.randomUUID().slice(0, 8)}@example.com`,
+        },
+      ],
+      synthetic: true,
+    });
+    await evidence.recordEvidence(ctx, cvOf(personId, lines));
+    return personId;
+  });
+const lastAudit = async (subjectId: string) =>
+  (
+    await rows<{ action: string; after: Record<string, unknown> }>(
+      w1,
+      sql`select action, after from audit.entry where subject_id = ${subjectId} order by occurred_at desc, seq desc limit 1`,
+    )
+  )[0];
+const requestItems = (requestId: string) =>
+  rows<{ competency_id: string; kind: string; item_id: string | null; claim: string }>(
+    w1,
+    sql`select competency_id, kind, item_id, claim from evidence.request_item where request_id = ${requestId}
+      order by competency_id`,
+  );
+
+// AIV-P1-468: what the CV mapping stored reaches the ranking and the job's evidence, and a CV that gave nothing says so.
+describe('Feature: Stored CV claims reach the page, and an unread CV says so (AIV-P1-468)', () => {
+  it('Scenario: Links stored by the mapping appear as claims: 0 backed, up to N, and the CV covers above 0%', async () => {
+    const kristine = await applicant('Kristine Dela Cruz', [COST_CLAIM, ARABIC_CLAIM]);
+    await pump();
+    const ranking = await as(w1, (ctx) => assessment.listRanking(ctx, JOB));
+    const row = ranking.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === kristine) : undefined;
+    expect(row).toMatchObject({ notYetScored: false, backedScore: 0 });
+    expect(row?.upperBound).toBeGreaterThan(0);
+    // What the matrix and "CV covers" read: the claims on her latest result (assessment's cellStrength).
+    const latest = (await results(kristine)).at(-1);
+    expect(
+      latest?.competencies
+        .filter((c) => c.claimedLevel > 0)
+        .map((c) => c.competencyId)
+        .toSorted(),
+    ).toEqual([COST, ARABIC].toSorted());
+    const [status] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [kristine]));
+    expect(status?.nothingFound).toBe(false);
+  });
+
+  // SAFETY: mutation check: `withoutLinks` returned [] -> this test failed (nothingFound stayed false)
+  it('Scenario: A CV that was read but gave nothing says so: its newest mapping linked nothing', async () => {
+    const daniel = await applicant('Daniel Novak', [NOTHING_LINE]);
+    await pump();
+    const ranking = await as(w1, (ctx) => assessment.listRanking(ctx, JOB));
+    const row = ranking.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === daniel) : undefined;
+    expect(row?.notYetScored).toBe(true);
+    const [status] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [daniel]));
+    expect(status?.nothingFound).toBe(true);
+  });
+
+  // AIV-P1-467: a CV link the model rates above Supporting is stored, capped at Supporting, as a claim.
+  // SAFETY: mutation check: restored the `claim_above_supporting` discard in guardLinks -> this test failed (no link)
+  it('Scenario: A CV link the model rates above Supporting is capped, not dropped', async () => {
+    const hessa = await applicant('Hessa Al Mazrouei', [CAPPED_LINE]);
+    await pump();
+    const mapped = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, hessa, JOB));
+    const linked = mapped.filter((i) => i.competencies.some((c) => c.competencyId === LLM));
+    expect(linked.map((i) => [i.strength, i.provenance])).toEqual([['supporting', 'claim']]);
+    const ranking = await as(w1, (ctx) => assessment.listRanking(ctx, JOB));
+    const row = ranking.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === hessa) : undefined;
+    // A claim counts zero in the backed score and widens the upper bound (AGENTS.md 1.6).
+    expect(row?.backedScore).toBe(0);
+    expect(row?.upperBound).toBeGreaterThan(0);
+  });
+});
+
+// AIV-P1-466 and AIV-P1-455: a candidate with nothing on file is asked, per competency, for work that would show it.
+describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466, AIV-P1-455)', () => {
+  let anjali: string;
+  let draftId: string;
+  beforeAll(async () => {
+    anjali = await applicant('Anjali Iyer', [NOTHING_LINE]);
+    await pump();
+  });
+
+  // SAFETY: mutation check: competencyAsks returned [] (the old rule) -> this test failed (nothing_to_request)
+  it('Scenario: Request evidence drafts one competency ask per competency nothing on file speaks to, audited last', async () => {
+    const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: anjali, jobId: JOB }));
+    draftId = draft.id;
+    expect(draft.status).toBe('draft');
+    expect(draft.items.map((i) => [i.competencyId, i.itemId, i.claim])).toEqual(
+      [LLM, COST, ARABIC].map((id) => [id, null, 'Work someone can inspect.']),
+    );
+    expect(await requestItems(draft.id)).toHaveLength(3);
+    expect((await requestItems(draft.id)).every((i) => i.kind === 'ask' && i.item_id === null)).toBe(true);
+    // Counts only, never the ask's words (AGENTS.md 1.2).
+    expect(await lastAudit(draft.id)).toMatchObject({
+      action: 'evidence_request.created',
+      after: { asks: 3, items: 3 },
+    });
+    expect(JSON.stringify(await lastAudit(draft.id))).not.toContain('Work someone can inspect');
+  });
+
+  it('Scenario: The candidate answers an ask on the upload page; it is ingested against that competency, synthetic', async () => {
+    const { portalToken } = await as(w1, (ctx) =>
+      evidence.sendRequest(ctx, draftId, { message: 'Hi Anjali, a link please.', followUp: false }, async () => ({
+        messageId: crypto.randomUUID(),
+      })),
+    );
+    expect(await lastAudit(draftId)).toMatchObject({ action: 'evidence_request.sent' });
+    expect(
+      await portal.saveAnswers(
+        portalToken,
+        [
+          { competencyId: LLM, link: null, fileId: null, interview: false, note: NOTE },
+          { competencyId: COST, link: null, fileId: null, interview: true },
+          { competencyId: ARABIC, link: null, fileId: null, interview: true },
+        ],
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    // SAFETY: mutation check: `synthetic()` returned false when no request item rests on an item -> this test failed
+    const sources = await rows<{ synthetic: boolean }>(
+      w1,
+      sql`select synthetic from evidence.source where candidate_id = ${anjali} and kind = 'portal_submission'`,
+    );
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.every((s) => s.synthetic)).toBe(true);
+    // Read against the competency the ask named, and counted zero until someone can inspect it (AGENTS.md 1.6).
+    const asked = await rows<{ competency_id: string }>(
+      w1,
+      sql`select distinct competency_id from evidence.portal_submission where candidate_id = ${anjali}`,
+    );
+    expect(asked.map((a) => a.competency_id)).toEqual([LLM]);
+  });
+
+  it('Scenario: The ask joins the open draft; asking twice adds nothing; a sent request is not changed', async () => {
+    const karim = await applicant('Karim Nasser', [COST_CLAIM]);
+    await pump();
+    const first = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB }));
+    // A candidate with a claim is asked about the claim: no competency ask yet.
+    expect(first.items.every((i) => i.itemId !== null)).toBe(true);
+    const joined = await as(w1, (ctx) =>
+      evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB, competencyId: LLM }),
+    );
+    expect(joined.id).toBe(first.id);
+    expect(joined.items.filter((i) => i.itemId === null).map((i) => i.competencyId)).toEqual([LLM]);
+    expect(await lastAudit(first.id)).toMatchObject({ action: 'evidence_request.edited', after: { asks: 1 } });
+    const open = await rows<{ n: number }>(
+      w1,
+      sql`select count(*)::int as n from evidence.request where candidate_id = ${karim} and status <> 'closed'`,
+    );
+    expect(open).toEqual([{ n: 1 }]);
+    const audits = async () =>
+      (await rows<{ n: number }>(w1, sql`select count(*)::int as n from audit.entry where subject_id = ${first.id}`))[0]
+        ?.n;
+    const before = await audits();
+    await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB, competencyId: LLM }));
+    expect(await audits()).toBe(before);
+    await as(w1, (ctx) =>
+      evidence.sendRequest(ctx, first.id, { message: 'Hi Karim, a link please.', followUp: false }, async () => ({
+        messageId: crypto.randomUUID(),
+      })),
+    );
+    const unchanged = await as(w1, (ctx) =>
+      evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB, competencyId: ARABIC }),
+    );
+    expect(unchanged.status).toBe('sent');
+    expect((await requestItems(first.id)).map((i) => i.competency_id)).not.toContain(ARABIC);
+  });
+
+  // SAFETY: mutation check: removed the `asked === undefined` refusal in createDraftRequest -> this test failed
+  it('Scenario: A competency outside the approved rubric is refused, and nothing is drafted or audited', async () => {
+    const paolo = await applicant('Paolo Garcia', [NOTHING_LINE]);
+    await pump();
+    await expect(
+      as(w1, (ctx) =>
+        evidence.createDraftRequest(ctx, {
+          candidateId: paolo,
+          jobId: JOB,
+          competencyId: '0190d4a2-0000-7000-8000-0000000c0eff',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'not_on_rubric' });
+    expect(await rows(w1, sql`select id from evidence.request where candidate_id = ${paolo}`)).toEqual([]);
+  });
+
+  it('Scenario Outline: A hiring owner or an interviewer may not draft, and nothing is drafted', async () => {
+    const rana = await applicant('Rana Khoury', [NOTHING_LINE]);
+    await pump();
+    const LINA = '0190d4a2-0000-7000-8000-0000000048d3';
+    const HANA = '0190d4a2-0000-7000-8000-0000000048d4';
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active')`),
+    );
+    for (const userId of [LINA, HANA])
+      await expect(
+        workspaces.withWorkspace({ userId }, w1, (ctx) =>
+          evidence.createDraftRequest(ctx, { candidateId: rana, jobId: JOB, competencyId: LLM }),
+        ),
+      ).rejects.toThrow(ForbiddenError);
+    expect(await rows(w1, sql`select id from evidence.request where candidate_id = ${rana}`)).toEqual([]);
+  });
+
+  it('the database refuses a claim item with no evidence item, and an ask that names one', async () => {
+    const [item] = await rows<{ id: string }>(w1, sql`select id from evidence.item limit 1`);
+    for (const [kind, itemId] of [
+      ['claim', null],
+      ['ask', item?.id ?? null],
+    ] as const)
+      await expect(
+        withWorkspace(app, w1, (tx) =>
+          tx.execute(sql`insert into evidence.request_item (workspace_id, request_id, competency_id, kind, item_id, claim)
+            values (${w1}, ${draftId}, ${'0190d4a2-0000-7000-8000-0000000c0e09'}, ${kind}, ${itemId}, 'x')`),
+        ),
+      ).rejects.toThrow(/request_item_ask_check/);
+  });
+
+  // SAFETY: mutation check: ALTER POLICY request_item_tenant_isolation USING (true) -> this test failed (W2 read the asks)
+  it("with the repository filter removed, another workspace reads none of this workspace's competency asks", async () => {
+    expect(await rows(w2, sql`select competency_id from evidence.request_item where kind = 'ask'`)).toEqual([]);
+    expect(
+      (await rows(w1, sql`select competency_id from evidence.request_item where kind = 'ask'`)).length,
+    ).toBeGreaterThan(0);
   });
 });

@@ -133,6 +133,8 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
 
   // AIV-P1-467: a CV line is the candidate's own word, so a model rating above Supporting is capped, not dropped.
   // SAFETY: mutation check: let a capped CV link keep the model's strength (`strength: link.strength`) -> this test failed
+  // SAFETY: mutation check: dropped the over-rated link's level cap (`...(overRated ? ['supporting'] : [])`) -> this test
+  // failed (level 4)
   it('Scenario: A CV link the model rates above Supporting is capped, not dropped', () => {
     const quote = 'Built a document question-answering assistant for an insurance claims team';
     for (const strength of ['strong', 'medium'] as const) {
@@ -140,10 +142,15 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       expect(links).toMatchObject([
         { competencyId: LLM, strength: 'supporting', provenance: 'claim', limit: CLAIM_LIMIT },
       ]);
+      // Its level is held to Supporting's (2), not the model's 4: an instruction in a CV never widens "up to N" past it.
+      expect(links[0]?.level).toBe(2);
       expect(discarded).toEqual([]);
       expect(capped).toBe(1);
     }
-    expect(guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength: 'supporting' })]).capped).toBe(0);
+    // A CV claim the model rated as the prompt says keeps the level it claims.
+    const kept = guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength: 'supporting' })]);
+    expect(kept.capped).toBe(0);
+    expect(kept.links[0]?.level).toBe(4);
   });
 
   // SAFETY: mutation check: skipped the competency membership check -> "Competencies from another job are refused" failed

@@ -21,7 +21,7 @@ export type AddCvsView = {
   assessed: number;
   /** Assessed of received, never 100 while a CV is still being assessed. */
   percentDone: number;
-  /** Could not be read automatically, or failed: a person handles them; they are in no bucket. */
+  /** This CV could not be read, or failed: a person handles them; they are in no bucket. */
   needLook: number;
   /** The latest assessed first, by their match (the backed score only). */
   justScored: { id: string; name: string | null; match: number }[];

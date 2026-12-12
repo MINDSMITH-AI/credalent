@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
@@ -120,7 +121,17 @@ test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async
   const paolo = personRow(page, 'Paolo Garcia');
   await expect(paolo).toContainText('0 of 3must-haves backed');
   await expect(paolo).toContainText('CV only. Every must-have rests on a claim.');
-  await expect(paolo.getByRole('link', { name: 'Request evidence' })).toBeVisible();
+  // AIV-P1-466: the row's "Request evidence" opens the request preview here, without leaving the Inbox; Cancel sends nothing.
+  const preview = page.getByRole('region', { name: 'Preview: evidence request to Paolo Garcia' });
+  await expect(async () => {
+    if ((await preview.count()) === 0)
+      await paolo.getByRole('button', { name: 'Request evidence from Paolo Garcia' }).click({ timeout: 1000 });
+    await expect(preview).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await expect(page).toHaveURL(/\/app\/inbox\?view=needsEvidence$/);
+  await expectAccessibleInBothThemes(page);
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+  await expect(preview).toHaveCount(0);
 });
 
 test('Scenario: Empty inbox', async ({ page }) => {

@@ -13,7 +13,7 @@ export type JobProgress = {
   beingRead: number;
   /** Of those being read, "Waiting for tomorrow's AI allowance". */
   waiting: number;
-  /** "Could not be read automatically": a person reads it. */
+  /** "This CV could not be read.": a person reads it. */
   unreadable: number;
   /** The parse or the mapping failed: a person retries it in Credalent. */
   failed: number;

@@ -612,13 +612,13 @@ describe('Scenario: No transaction is open while Document Intelligence and the m
 });
 
 describe('Scenario: An unreadable CV is reported, not guessed', () => {
-  it('a scanned image with no readable text is marked "Could not be read automatically", with no item', async () => {
+  it('a scanned image with no readable text is marked "This CV could not be read.", with no item', async () => {
     spans.reset();
     const { view, items } = await parse('Sneha Iyer', [[''], ['']], answer({}));
     // Counted for the CV parse failure rate (AIV-P1-125).
     expect(parseOutcomes()).toContain('unreadable');
     expect(view).toEqual({ status: 'unreadable', notes: [] });
-    expect(en.evidence.cvStatus[view?.status ?? '']).toBe('Could not be read automatically');
+    expect(en.evidence.cvStatus[view?.status ?? '']).toBe('This CV could not be read.');
     expect(items).toEqual([]);
   });
 
@@ -1389,7 +1389,7 @@ describe('Feature: Spent AI budget delays CV parsing instead of failing it (AIV-
       }),
     ],
   ])(
-    'Scenario: %s is a permanent rejection: "Could not be read automatically", complete, no redelivery',
+    'Scenario: %s is a permanent rejection: "This CV could not be read.", complete, no redelivery',
     async (_, completion) => {
       const { settled, view, items } = await parse(
         'Tariq Nasser',
@@ -1398,7 +1398,7 @@ describe('Feature: Spent AI budget delays CV parsing instead of failing it (AIV-
       );
       expect(new Set(settled)).toEqual(new Set(['complete']));
       expect(view?.status).toBe('unreadable');
-      expect(en.evidence.cvStatus['unreadable']).toBe('Could not be read automatically');
+      expect(en.evidence.cvStatus['unreadable']).toBe('This CV could not be read.');
       expect(items).toEqual([]);
     },
   );
@@ -1465,5 +1465,25 @@ describe('Feature: Applicants carry their real name, and the model never sees it
     expect(await withWorkspace(app, w2, (tx) => nameUnnamedPerson(tx, w2, candidateId, 'Mallory Name'))).toBe(false);
     expect(await withWorkspace(app, w2, (tx) => nameUnnamedPerson(tx, w1, candidateId, 'Mallory Name'))).toBe(false);
     expect(await nameOf(candidateId)).toBe(UNNAMED_APPLICANT);
+  });
+});
+
+// AIV-P1-468 (QA B9): a CV that parses but yields no claim statement is still mapped against the job's competencies, so
+// it is never left "Not yet scored" with no result at all.
+describe('Scenario: A parsed CV with no claim statement is still read against the competencies (AIV-P1-468)', () => {
+  // SAFETY: mutation check: restored `if (items.length)` around publishRecorded in parseCv -> this test failed (no event)
+  it('records no claim, and its EvidenceRecorded event is written so the mapping runs', async () => {
+    const parsed = await parse(
+      'Daniel Novak',
+      [['Daniel Novak', 'Enjoys long-distance running and chess.']],
+      answer({}),
+    );
+    expect(parsed.view?.status).toBe('parsed');
+    expect(parsed.items).toEqual([]);
+    const [recorded] = await withWorkspace(app, w1, async (tx) => [
+      ...(await tx.execute(sql`select payload from evidence.outbox where type = 'EvidenceRecorded.v1'
+        and payload->>'sourceId' = ${parsed.sourceId}`)),
+    ]);
+    expect(recorded).toMatchObject({ payload: { candidateId: parsed.candidateId, itemIds: [] } });
   });
 });

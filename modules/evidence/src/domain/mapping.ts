@@ -245,7 +245,9 @@ export function guardLinks(input: {
       }
       const cv = source.kind === 'cv';
       // SAFETY: a CV line is the candidate's own word (AIV-P1-467): one the model rates above Supporting is still a claim,
-      // stored at Supporting by the claim ceiling below (so it counts zero, AGENTS.md 1.6), never dropped, and counted.
+      // stored at Supporting by the claim ceiling below (so it counts zero, AGENTS.md 1.6), never dropped, and counted. The
+      // model broke the prompt's CV rule on it, maybe obeying the CV, so its level is held to Supporting's too: an
+      // instruction in a CV never widens "up to N if claims hold" past what a Supporting line can.
       const overRated = cv && RANK[link.strength] > RANK.supporting;
       // SAFETY: a scan line saying a skill was not found (or could not be checked) is not evidence of anything: quoted
       // for any competency, even one with no grade of its own, it is dropped, never stored as a claim that widens
@@ -312,7 +314,12 @@ export function guardLinks(input: {
         provenance: claim ? 'claim' : 'submitted',
         // A claim's level is what it claims and counts only toward "up to N if claims hold": source caps bound it, not
         // the claim cap. Any other link's level is bounded by the strength it is stored at.
-        level: Math.min(link.level, LEVEL_CAP[claim ? lowest(...caps) : lowest(link.strength, ceiling)]),
+        level: Math.min(
+          link.level,
+          LEVEL_CAP[
+            claim ? lowest(...caps, ...(overRated ? (['supporting'] as const) : [])) : lowest(link.strength, ceiling)
+          ],
+        ),
         limit: claim ? CLAIM_LIMIT : link.limit,
         ceiling,
       };
