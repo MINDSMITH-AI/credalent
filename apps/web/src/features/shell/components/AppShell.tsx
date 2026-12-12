@@ -76,7 +76,7 @@ export type AppShellProps = {
 
 const navLink =
   'flex h-10 items-center gap-2.5 rounded-control px-2.5 font-medium text-text-2 pointer-coarse:min-h-11 ' +
-  'transition-colors duration-120 ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
+  'transition-colors duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
   'aria-[current=page]:bg-action aria-[current=page]:font-semibold aria-[current=page]:text-on-action';
 
 const avatar =

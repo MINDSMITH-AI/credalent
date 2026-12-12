@@ -7,7 +7,7 @@ export type ButtonSize = 'compact' | 'standard' | 'touch' | 'large' | 'iconOnly'
 // DESIGN.md (Credalent Blue): 36 compact (dense tables), 44 standard and touch, 52 large (website and sign-in pages). One primary per view.
 const base =
   'inline-flex items-center justify-center gap-2 rounded-control border font-semibold ' +
-  'pointer-coarse:min-h-11 cursor-pointer transition-colors duration-120 ease-case motion-reduce:transition-none ' +
+  'pointer-coarse:min-h-11 cursor-pointer transition-colors duration-motion ease-case motion-reduce:transition-none ' +
   'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-subtle disabled:text-text-3';
 
 const variants: Record<ButtonVariant, string> = {

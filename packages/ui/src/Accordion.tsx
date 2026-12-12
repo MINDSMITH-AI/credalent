@@ -41,7 +41,7 @@ export function Accordion({ title, children, open, defaultOpen = false, onOpenCh
           aria-hidden="true"
           viewBox="0 0 16 16"
           className={cx(
-            'size-4 shrink-0 transition-transform duration-120 ease-case motion-reduce:transition-none',
+            'size-4 shrink-0 transition-transform duration-motion ease-case motion-reduce:transition-none',
             shown && 'rotate-180',
           )}
           fill="none"

@@ -1,7 +1,10 @@
 # Expandable
 
-A task or record row that shows its summary first and its detail on click. `.cr-x` holds a `.cr-x__head` (Tile, title and meta, one action, the `.cr-x__toggle`) and, when open, a `.cr-x__body` on `surface-subtle`.
+Summary first, detail on click: a row shows one visual and one line; the chevron opens the detail underneath.
 
-- The toggle is a 44px button with `aria-expanded` and an `aria-label`; the chevron turns when open.
-- One action per row, a Button or a Link. The body holds the evidence behind the summary: a Ring, a Highlight, a Chain, a Note.
-- You provide the summary, the action and the body. Open one at a time.
+Markup: `cr-x` wraps a `cr-x__head` row (the summary), which ends in a `cr-x__toggle` button with `aria-expanded`, and a `cr-x__body` (the detail, on `surface-subtle`). The row itself is not a button, so it can hold its own action button. You provide the summary (icon or avatar, title, one visual, at most one action) and the detail.
+
+- A screen shows the collapsed state by default. Nothing a person needs in order to decide may live only in the detail.
+- One row open at a time. Opening a row never moves the page header.
+- The detail holds evidence, sources and secondary actions, and the name of the agent tool that does the same thing.
+- Use it for lists of decisions, competencies, candidates and settings. Do not nest expandables.

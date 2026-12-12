@@ -25,7 +25,7 @@ const SAMPLE = [
 ] as const;
 const PRINCIPLES = ['needs', 'work', 'person'] as const;
 
-// The hero rises in 120 ms steps and the highlighter sweeps over the promise (marketing.css, off under reduced motion).
+// The hero rises in 150 ms steps and the highlighter sweeps over the promise (marketing.css, off under reduced motion).
 const step = (n: number) => ({ '--mk-step': n }) as CSSProperties;
 const mark = (chunks: ReactNode) => (
   <mark className="mk-sweep rounded-tag bg-hl px-2 text-hl-text box-decoration-clone">{chunks}</mark>

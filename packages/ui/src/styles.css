@@ -81,14 +81,16 @@
   --font-display: var(--font-sans);
   --font-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
 
+  /* Inter ships two weights only, Regular 400 and Bold 700 (credalent-blue.md "Type"): every font-medium and
+     font-semibold in feature code renders as one of them from here. */
+  --font-weight-medium: 400;
+  --font-weight-semibold: 700;
+
   /* The Credalent Blue type scale: title once per page, section = heading, card = card-title, metric = a Kpi's number. */
   --text-metric: 38px;
   --text-metric--line-height: 1.2;
   --text-metric--font-weight: 700;
   --text-metric--letter-spacing: -1.45px;
-  --text-title: 34px;
-  --text-title--line-height: 1.2;
-  --text-title--font-weight: 700;
   --text-section: 20px;
   --text-section--line-height: 1.3;
   --text-section--font-weight: 700;
@@ -111,6 +113,16 @@
   --text-eyebrow--letter-spacing: 1.5px;
 
   --ease-case: var(--motion-ease);
+  /* duration-motion: every hover and state transition reads the one token (150ms), off under reduced motion. */
+  --transition-duration-motion: var(--motion-duration);
+}
+
+/* The page title is not inlined, so text-title reads var(--text-title) and drops to 26px below 768px
+   (credalent-blue/surfaces.md "Mobile"); tracking-tight is in em, so it tightens with it. */
+@theme {
+  --text-title: 34px;
+  --text-title--line-height: 1.2;
+  --text-title--font-weight: 700;
 }
 
 @layer base {
@@ -129,6 +141,11 @@
   :focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
+  }
+  @media (width < 48rem) {
+    :root {
+      --text-title: 26px;
+    }
   }
   /* AIV-P0-920: from lg up the open assistant drawer sits beside the page, so nothing on the page is under it.
      64rem matches AssistantDrawer's modal query; 24rem is its max-w-sm. */

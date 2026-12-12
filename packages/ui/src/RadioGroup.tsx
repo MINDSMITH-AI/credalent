@@ -57,7 +57,7 @@ const segmented: Look = {
   list: 'inline-flex flex-wrap gap-1 rounded-control bg-surface-subtle',
   option:
     'inline-flex min-h-11 cursor-pointer items-center rounded-control border border-transparent px-3 text-meta ' +
-    'font-semibold text-text-2 transition-colors duration-120 ease-case motion-reduce:transition-none ' +
+    'font-semibold text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
     'pointer-coarse:min-h-11 hover:text-text has-checked:bg-action has-checked:text-on-action ' +
     'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3 ' +
@@ -71,7 +71,7 @@ const icons: Look = {
   list: 'flex gap-1.5',
   option:
     `${iconOnly} cursor-pointer rounded-control border border-border-strong bg-surface text-text transition-colors ` +
-    'duration-120 ease-case motion-reduce:transition-none hover:bg-surface-subtle has-checked:border-action ' +
+    'duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle has-checked:border-action ' +
     'has-checked:bg-action has-checked:text-on-action has-focus-visible:outline-3 has-focus-visible:outline-offset-2 ' +
     'has-focus-visible:outline-focus has-disabled:cursor-not-allowed has-disabled:text-text-3',
   input: 'sr-only',
