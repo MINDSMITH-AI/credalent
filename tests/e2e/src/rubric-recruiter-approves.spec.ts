@@ -28,7 +28,7 @@ async function addJob(page: Page, title: string, withOwner = false) {
     page.getByText('Next: approve the scoring guide on its page. Candidates are assessed only after that.'),
   ).toBeVisible();
   // A job with no approved rubric links straight to its scoring guide page (jobsList.ts jobHref).
-  await page.goto('/app/jobs');
+  await page.goto('/app/jobs?filter=drafts');
   return (await page.getByRole('link', { name: title }).getAttribute('href')) ?? '';
 }
 

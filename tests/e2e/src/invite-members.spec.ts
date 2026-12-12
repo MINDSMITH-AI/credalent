@@ -303,7 +303,7 @@ test('removing a member asks first, then takes them off the list and out of the 
   await expect(lina.getByRole('banner').getByText('Harbour Talent', { exact: true })).toBeVisible();
   await expect(lina.getByRole('button', { name: /^Switch workspace/ })).toHaveCount(0);
   await expect(
-    lina.getByRole('row').filter({ hasText: 'Senior Product Manager, Payments' }).filter({ hasText: 'Falcon Pay' }),
+    lina.getByRole('article').filter({ hasText: 'Senior Product Manager, Payments' }).filter({ hasText: 'Falcon Pay' }),
   ).toHaveCount(1);
 
   await openMembers(page);

@@ -27,7 +27,7 @@ const SAVED =
   'Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep ' +
   'their own scoring guides.';
 const jobsRow = (page: Page, title: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
+  page.getByRole('article').filter({ has: page.getByRole('link', { name: title }) });
 
 for (const theme of themes) {
   test(`Scenario: Save with weights totalling 100, after editing a level and type, from the keyboard (${theme})`, async ({
@@ -65,7 +65,7 @@ for (const theme of themes) {
 
     // Scenario: Nothing is assessed from a draft.
     await page.getByRole('link', { name: 'Back to Jobs' }).click();
-    await expect(page).toHaveURL(/\/app\/jobs$/);
+    await expect(page).toHaveURL(/\/app\/jobs\?filter=drafts$/);
     await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
   });
 }
@@ -92,9 +92,12 @@ test('Scenario: Validation: a competency with no name blocks saving and nothing 
   await expect(page.getByText(SAVED)).toHaveCount(0);
   await expectAccessible(page);
 
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Nameless AI Engineer')).toHaveCount(0);
+  // A saved job would be a draft: look in Drafts, and in Active too.
+  for (const tab of ['drafts', 'active']) {
+    await page.goto(`/app/jobs?filter=${tab}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(page.getByText('Nameless AI Engineer')).toHaveCount(0);
+  }
 });
 
 test('Scenario: Save fails: the edits stay and nothing is half-saved', async ({ page }) => {
@@ -108,9 +111,11 @@ test('Scenario: Save fails: the edits stay and nothing is half-saved', async ({ 
   await expect(page.getByLabel('Job title')).toHaveValue('Refused AI Engineer');
   await expect(page.getByRole('table', { name: 'Suggested competencies' })).toContainText('Arabic and bilingual NLP');
 
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Refused AI Engineer')).toHaveCount(0);
+  for (const tab of ['drafts', 'active']) {
+    await page.goto(`/app/jobs?filter=${tab}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(page.getByText('Refused AI Engineer')).toHaveCount(0);
+  }
 });
 
 test('Scenario: Discard draft', async ({ page }) => {

@@ -80,7 +80,9 @@ describe('Jobs list filters', () => {
     expect(filterJobs(rows, 'drafts').map((r) => r.title)).toEqual(['Platform Engineer', 'Senior Product Designer']);
   });
 
-  it('an unknown filter in the URL reads as "Active"', () => {
+  it('the retired filter values open Drafts, an unknown one reads as "Active"', () => {
+    expect(parseFilter('rubricNotApproved')).toBe('drafts');
+    expect(parseFilter('needsAction')).toBe('drafts');
     expect(parseFilter('drafts')).toBe('drafts');
     expect(parseFilter('anything')).toBe('active');
     expect(parseFilter(null)).toBe('active');
@@ -89,7 +91,7 @@ describe('Jobs list filters', () => {
 
 describe('AIV-P1-507: the card', () => {
   const ok = { approved: true, latest: 'approved' } as const;
-  // SAFETY: mutation check: counted claim-only people as backed -> the percentage test failed
+  // SAFETY: mutation check: divided the assessed by the assessed (every claim-only person counted as backed) -> this test failed
   it('"backed by evidence" counts only backed people, and is absent before approval or with no one assessed', () => {
     expect(backedPercent({ rubric: ok, assessed: 11, backed: 3 })).toBe(27);
     expect(backedPercent({ rubric: ok, assessed: 11, backed: 0 })).toBe(0);

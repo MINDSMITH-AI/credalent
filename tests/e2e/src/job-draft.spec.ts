@@ -217,17 +217,19 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await page.getByRole('button', { name: 'Remove Bug Reporting' }).click();
   // Nothing was saved by drafting or removing: another tab's Jobs list has no such job.
   const jobs = await context.newPage();
-  await jobs.goto('/app/jobs');
-  await expect(jobs.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(jobs.getByText(title)).toHaveCount(0);
+  for (const tab of ['drafts', 'active']) {
+    await jobs.goto(`/app/jobs?filter=${tab}`);
+    await expect(jobs.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(jobs.getByText(title)).toHaveCount(0);
+  }
 
   await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByText(/Job saved\. These competencies are now version 1/)).toBeVisible();
 
   // Version 1, a draft, with exactly the rows she kept (the drafted ones; the two suggestions were left unticked,
   // AIV-P1-289) and weights totalling 100.
-  await jobs.reload();
-  await expect(jobs.getByRole('row').filter({ has: jobs.getByRole('link', { name: title }) })).toContainText(
+  await jobs.goto('/app/jobs?filter=drafts');
+  await expect(jobs.getByRole('article').filter({ has: jobs.getByRole('link', { name: title }) })).toContainText(
     'Draft, needs approval',
   );
   await jobs.getByRole('link', { name: title }).click();
@@ -303,7 +305,11 @@ test('Scenario: Nothing is saved by drafting', async ({ page }) => {
   await page.getByLabel('Job title').press('Enter');
   await expect(page).toHaveURL(/\/app\/jobs\/new$/);
   await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Unsaved Draft Engineer')).toHaveCount(0);
+  // The page's save button sits before the form in the page: it must not be the form's default button.
+  await expect(page.getByRole('heading', { level: 1, name: 'Job saved' })).toHaveCount(0);
+  for (const tab of ['drafts', 'active']) {
+    await page.goto(`/app/jobs?filter=${tab}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(page.getByText('Unsaved Draft Engineer')).toHaveCount(0);
+  }
 });

@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { notFound } from 'next/navigation';
 import { loadDesk, needsYouFor } from '@/features/desk';
 import { loadJobFacts } from '@/features/job-header/server.ts';
-import { jobProgress, toJobRow } from '@/features/jobs-list/domain/jobsList.ts';
+import { filterJobs, jobProgress, toJobRow } from '@/features/jobs-list/domain/jobsList.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
@@ -77,7 +77,7 @@ export default async function JobsPage() {
     <>
       <JobsHeader
         title={t('shell.nav.jobs')}
-        intro={t('jobsList.intro')}
+        intro={t('jobsList.introCount', { count: filterJobs(rows, 'active').length })}
         hints={jobsHints(t)}
         add={canAdd ? t('jobsList.add') : null}
       />

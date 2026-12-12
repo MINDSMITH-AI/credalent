@@ -1,8 +1,10 @@
 // Deviations from the R-Jobs artboard (AIV-P1-507):
 // - The whole card is not one link: its pipeline cells link to each stage, and a link cannot hold links, so the job's title
 //   is the card's link (to its ranking, or its scoring guide before approval, `jobHref`).
-// - The pipeline's Interview and Decision cells show a dash: the job header's facts hold the round and the pack's state,
-//   not a count of people per stage, so nothing is invented (AGENTS.md 1.7); add per-stage counts to the facts later.
+// - The pipeline's Interview and Decision cells show a dash read as "Not yet available": the job header's facts hold the
+//   round and the pack's state, not a count of people per stage, so nothing is invented (AGENTS.md 1.7); add per-stage
+//   counts to the facts later. "Applied" opens Add CVs for those who may import, else the ranking.
+// - "On pace" reads "Nothing waiting on you" in a neutral chip: it says what is known, not a target met.
 // - The pace chip is derived from facts the page holds (scoring guide approved, items waiting on the member, any
 //   application), not from elapsed time; the artboard's "On pace" implies a target the app does not hold yet.
 // - The ring's percentage is the assessed people with a competency backed by evidence; claims count zero, so it has no
@@ -26,7 +28,7 @@ import { Briefcase, Check, Info, TriangleAlert, Upload } from 'lucide-react';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { jobPageHref, type JobPage } from '@/features/job-header/domain/jobHeader.ts';
+import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { formatScore } from '@/features/ranking/domain/score.ts';
 import {
   backedPercent,
@@ -34,6 +36,7 @@ import {
   paceOf,
   pipelineCurrent,
   rowButton,
+  rubricLabel,
   type JobRow,
   type Pace,
 } from '../domain/jobsList.ts';
@@ -42,24 +45,29 @@ const PACE: Record<Pace, { tone: ChipTone; icon: typeof Check }> = {
   rubricFirst: { tone: 'warn', icon: TriangleAlert },
   needsYou: { tone: 'warn', icon: TriangleAlert },
   justOpened: { tone: 'info', icon: Info },
-  onPace: { tone: 'ok', icon: Check },
+  onPace: { tone: 'neutral', icon: Check },
 };
 
 // The pipeline's four stages and the job page each links to.
-const STAGES = [
-  ['applied', 'import'],
-  ['evidence', 'evidence'],
-  ['interview', 'interviews'],
-  ['decision', 'pack'],
-] as const satisfies readonly (readonly [string, JobPage])[];
+const STAGES = [['applied'], ['evidence'], ['interview'], ['decision']] as const;
 
 /** One job as its card: where people are, how much is backed by evidence, and what waits on the member. */
-export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean }) {
+export function JobCard({
+  row,
+  canImport,
+  agency,
+}: {
+  row: JobRow;
+  canImport: boolean;
+  /** An agency's workspace: a job with no client is "Our team". */
+  agency: boolean;
+}) {
   const t = useTranslations('jobsList');
   const pace = paceOf(row);
   const PaceIcon = PACE[pace].icon;
   const percent = backedPercent(row);
   const counts = [String(row.imported), String(row.assessed), '—', '—'];
+  const places = [canImport ? 'import' : 'candidates', 'evidence', 'interviews', 'pack'] as const;
   return (
     <Card as="article" contentClassName="flex flex-col gap-4">
       <div className="flex items-center gap-3">
@@ -74,17 +82,19 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
             </Link>
           </h3>
           <span className="block text-meta text-text-2">
-            {[row.client ?? row.team, row.location].filter(Boolean).join(' · ')}
+            {[row.client ?? (agency ? t('ourTeam') : row.team), row.location].filter(Boolean).join(' · ')}
           </span>
         </div>
       </div>
       <Pipeline
         mini
         current={pipelineCurrent(row.step)}
-        stages={STAGES.map(([stage, page], i) => ({
+        stages={STAGES.map(([stage], i) => ({
           label: t(`pipeline.${stage}`),
           count: counts[i] ?? '—',
-          href: jobPageHref(row.id, page),
+          // The two stages with no count read "Not yet available".
+          ...(i >= 2 && { countLabel: t('notYetAvailableStage') }),
+          href: jobPageHref(row.id, places[i] ?? 'candidates'),
         }))}
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -94,13 +104,13 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
           <Ring
             size="inline"
             value={percent}
-            percentSign="%"
+            percentSign={t('percentSign')}
             label={t('backedLabel', { percent, backed: row.backed, assessed: row.assessed })}
             unavailableLabel={t('notYetAvailable')}
           />
         )}
         <span className="min-w-0 flex-1 text-meta text-text-2">{t('backedByEvidence')}</span>
-        <ValueBasis basis="observed" label={t('observed')} />
+        {percent !== null && <ValueBasis basis="observed" label={t('observed')} />}
         <Chip tone={PACE[pace].tone} icon={<PaceIcon aria-hidden="true" className="size-3.5" />}>
           {t(`pace.${pace}`)}
         </Chip>
@@ -119,6 +129,7 @@ function JobFacts({ row, canImport }: { row: JobRow; canImport: boolean }) {
       <Fact name={t('columns.stage')}>
         <Stage row={row} />
       </Fact>
+      <Fact name={t('columns.rubric')}>{t(`rubric.${rubricLabel(row.rubric)}`)}</Fact>
       <Fact name={t('columns.hiringOwner')}>{row.hiringOwner ?? t('noHiringOwner')}</Fact>
       {row.best !== undefined && <Fact name={t('columns.assessed')}>{top}</Fact>}
       <Fact name={t('columns.nextAction')}>

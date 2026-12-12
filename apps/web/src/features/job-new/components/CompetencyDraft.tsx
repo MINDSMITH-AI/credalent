@@ -168,7 +168,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         </h2>
         {hasKept && <Chip tone="info">{t('draftChip', { total })}</Chip>}
       </div>
-      {hasKept && (
+      {drafted && hasKept && (
         <Note tone="ai" lead={t('draftedLead')}>
           {t('draftedNote')}
         </Note>

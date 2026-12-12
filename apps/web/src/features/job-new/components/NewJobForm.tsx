@@ -6,14 +6,14 @@
 //   competencies lead; the artboard keeps the fields open (AIV-P1-165, #677 section 2).
 // AIV-P1-507 (R-JobNew): the shared Steps, the assistant strip and the two cards ("The job" beside the competencies).
 // Deviations from the R-JobNew artboard, besides those above:
-// - The steps read Job, Competencies, Approve rubric, Publish as the ticket names them; the artboard marks Job done while
+// - The steps read Job, Competencies, Approve scoring guide, Publish (the ticket's "Approve rubric", in the plain words); the artboard marks Job done while
 //   Competencies is current, here the current step follows the draft.
 // - "Save draft" is not a second button: the one save stores the job and its scoring guide as a draft and opens the next
 //   step, so "Continue to approval" (in the page header) is that save; "Discard" sits beside it.
 // - The "Drop the job description" zone is not drawn: reading a PDF or Word file is not built, so the description is
 //   pasted into the field below (add the drop zone with that ticket). The hiring owner field is kept; the artboard has none.
 // - The help before drafting sits above "Draft competencies", and "Discard" is drawn only once something was typed.
-// - "Save job and rubric" is drawn only once there is a draft to save; the artboard draws it from the start (#677).
+// - "Continue to approval" (the save) is drawn only once there is a draft to save; the artboard draws it from the start (#677).
 // - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
 import type { ReactNode } from 'react';
 import {
@@ -89,7 +89,7 @@ type NewJobFormProps = {
   state: NewJobState;
   /** What drafting does, above "Draft competencies" until there is a draft (AIV-P1-382). */
   draftHelp: string;
-  /** "Continue to approval", in the page header: saves the job with rubric version 1 as a draft (AIV-P1-010). */
+  /** "Continue to approval", in the page header: saves the job with scoring guide version 1 as a draft (AIV-P1-010). */
   action: (form: FormData) => void;
   /** The required fields to fix, from the last save or draft. */
   errors: NewJobState['errors'];
@@ -337,6 +337,12 @@ export function NewJobForm(props: NewJobFormProps) {
               >
                 {props.drafting ? labels.drafting : labels.submit}
               </Button>
+              {/* The save the page header's "Continue to approval" submits through; after Draft in the form, so Enter drafts. */}
+              {props.drafted && (
+                <Button type="submit" id={SAVE_ID} hidden tabIndex={-1}>
+                  {labels.save}
+                </Button>
+              )}
             </div>
           </form>
         </Card>

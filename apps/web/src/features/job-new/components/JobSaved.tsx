@@ -40,7 +40,7 @@ export function JobSaved({ status, pending, onSend, jobId, canSend, invite }: Pr
           {t(status)}
         </output>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Link href="/app/jobs" className={buttonClassName('primary')}>
+          <Link href="/app/jobs?filter=drafts" className={buttonClassName('primary')}>
             {t('goToJobs')}
           </Link>
         </div>
@@ -68,7 +68,7 @@ export function JobSaved({ status, pending, onSend, jobId, canSend, invite }: Pr
             {t('sendRubric')}
           </Button>
         )}
-        <Link href="/app/jobs" className={buttonClassName('secondary')}>
+        <Link href="/app/jobs?filter=drafts" className={buttonClassName('secondary')}>
           {t('backToJobs')}
         </Link>
       </div>

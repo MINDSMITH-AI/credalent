@@ -164,7 +164,9 @@ test('Scenario: No clear domain, and nothing changes until I save', async ({ pag
   await expect(page.getByRole('heading', { name: /^For a Healthcare job · \d suggestions?$/ })).toBeVisible();
 
   // Scenario: Nothing changes until I save.
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText(title)).toHaveCount(0);
+  for (const tab of ['drafts', 'active']) {
+    await page.goto(`/app/jobs?filter=${tab}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(page.getByText(title)).toHaveCount(0);
+  }
 });

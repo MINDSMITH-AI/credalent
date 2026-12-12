@@ -48,7 +48,7 @@ export function JobsList({ view, canImport = false }: { view: JobsListView; canI
     );
   if (view.status === 'error')
     return (
-      <div className="flex flex-col items-start gap-3">
+      <div role="alert" className="flex flex-col items-start gap-3">
         <Note tone="err" lead={t('errorLead')}>
           {t('error')}
         </Note>
@@ -56,7 +56,8 @@ export function JobsList({ view, canImport = false }: { view: JobsListView; canI
       </div>
     );
   const add = canImport && (
-    <Link href="/app/jobs/new" className={buttonClassName('primary')}>
+    // The header holds the page's one primary; the empty state's is its second way in.
+    <Link href="/app/jobs/new" className={buttonClassName('secondary')}>
       <Plus aria-hidden="true" className="size-4" />
       {t('add')}
     </Link>
@@ -118,7 +119,7 @@ export function JobsList({ view, canImport = false }: { view: JobsListView; canI
         <ul aria-label={t('caption')} className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
           {view.rows.map((row) => (
             <li key={row.id} className="flex flex-col *:flex-1">
-              <JobCard row={row} canImport={canImport} />
+              <JobCard row={row} canImport={canImport} agency={view.clients !== null} />
             </li>
           ))}
         </ul>

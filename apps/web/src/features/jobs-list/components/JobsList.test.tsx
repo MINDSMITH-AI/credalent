@@ -30,7 +30,7 @@ describe('Scenario: Loading and error', () => {
   it('a failed request says so and retries', async () => {
     const onRetry = vi.fn();
     show({ status: 'error', onRetry });
-    expect(screen.getByText('We could not load your jobs. Try again.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('We could not load your jobs. Try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -81,8 +81,8 @@ describe('AIV-P1-507 Scenario: The jobs list draws a card per job', () => {
     expect(c.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       '21 Applied',
       '11 Evidence',
-      '— Interview',
-      '— Decision',
+      '—Not yet available Interview',
+      '—Not yet available Decision',
     ]);
     expect(
       c.getByRole('img', { name: /^27% of the 11 assessed people have a competency backed by evidence/ }),
@@ -90,6 +90,7 @@ describe('AIV-P1-507 Scenario: The jobs list draws a card per job', () => {
     expect(c.getByText('backed by evidence')).toBeTruthy();
     expect(c.getByText('Observed')).toBeTruthy();
     expect(c.getByText('Needs your action')).toBeTruthy();
+    expect(c.getByText('Approved')).toBeTruthy();
     expect(c.getByText('Interviews')).toBeTruthy();
   });
 
@@ -98,6 +99,8 @@ describe('AIV-P1-507 Scenario: The jobs list draws a card per job', () => {
     show(ready([qa({ assessed: 0, backed: 0 })]));
     expect(screen.queryByRole('img')).toBeNull();
     expect(card('QA Automation Engineer').getAllByText('Not yet available').length).toBeGreaterThan(0);
+    // The basis marker goes with a number: never "Observed" beside "Not yet available".
+    expect(card('QA Automation Engineer').queryByText('Observed')).toBeNull();
     cleanup();
     show(ready([qa({ backed: 0 })]));
     expect(screen.getByRole('img', { name: /^0% of the 11/ })).toBeTruthy();
@@ -117,6 +120,24 @@ describe('AIV-P1-507 Scenario: The jobs list draws a card per job', () => {
   it('the tabs are Active, Drafts and Closed with their counts', () => {
     show(ready([qa({})], { counts: { active: 6, drafts: 2, closed: 9 } }));
     for (const name of ['Active 6', 'Drafts 2', 'Closed 9']) expect(screen.getByRole('radio', { name })).toBeTruthy();
+  });
+});
+
+describe('AIV-P1-507: where Applied leads', () => {
+  it('to Add CVs for those who may import, else to the ranking', () => {
+    show(ready([qa({ id: 'j9' })]), true);
+    expect(
+      card('QA Automation Engineer')
+        .getByRole('link', { name: /Applied/ })
+        .getAttribute('href'),
+    ).toBe('/app/jobs/j9/import');
+    cleanup();
+    show(ready([qa({ id: 'j9' })]), false);
+    expect(
+      card('QA Automation Engineer')
+        .getByRole('link', { name: /Applied/ })
+        .getAttribute('href'),
+    ).toBe('/app/jobs/j9/candidates');
   });
 });
 

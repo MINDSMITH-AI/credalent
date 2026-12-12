@@ -46,8 +46,8 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue to approval' }).click();
   await page.getByRole('link', { name: 'Back to Jobs' }).click();
-  const jobRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Staff Backend Engineer' }) });
-  await expect(jobRow.getByRole('cell').nth(1)).toHaveText('Dune Logistics');
+  const jobRow = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Staff Backend Engineer' }) });
+  await expect(jobRow).toContainText('Dune Logistics');
   await expect(jobRow).toContainText('Faisal Client');
 
   // The Client filter. AIV-P1-165 "The client filter survives reload": the URL carries the client's opaque id, never
@@ -55,7 +55,8 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   const filter = page.getByLabel('Client', { exact: true });
   await filter.selectOption({ label: 'Dune Logistics' });
   await expect(jobRow).toBeVisible();
-  await expect(page).toHaveURL(/\/app\/jobs\?client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
+  // The new job is a draft: Back to Jobs opened the Drafts tab, which the client filter keeps.
+  await expect(page).toHaveURL(/\/app\/jobs\?filter=drafts&client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
   expect(page.url()).not.toMatch(/dune/i);
   await page.reload();
   await expect(filter.locator('option:checked')).toHaveText('Dune Logistics');
@@ -73,7 +74,7 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/app\/jobs\?client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
   await expect(filter.locator('option:checked')).toHaveText('Falcon Pay');
-  await expect(page.getByText('No jobs match this filter.')).toBeVisible();
+  await expect(page.getByText('No jobs match this tab.')).toBeVisible();
   await expect(jobRow).toHaveCount(0);
 
   // Scenario: Archiving asks for confirmation, by keyboard: Escape cancels and returns focus to the button.
@@ -97,8 +98,8 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   // Scenario: Archived clients are not offered for new jobs, and their existing jobs still show them.
   await page.goto('/app/jobs/new');
   await expect(page.getByLabel('Team or client').locator('option')).toHaveText(['Our team', 'Falcon Pay']);
-  await page.goto('/app/jobs');
-  await expect(jobRow.getByRole('cell').nth(1)).toHaveText('Dune Logistics');
+  await page.goto('/app/jobs?filter=drafts');
+  await expect(jobRow).toContainText('Dune Logistics');
 });
 
 for (const theme of themes)

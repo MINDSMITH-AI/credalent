@@ -17,8 +17,8 @@ import { expectRefused, whileDemoted } from './refused.ts';
 // own project, apart from the candidate site's specs, which count the listed jobs (playwright.config.ts). What
 // the listing holds (the allow-list), the audit and the events are tests/integration jobs.test.ts.
 
-async function openRubric(page: Page, title: string) {
-  await page.goto('/app/jobs');
+async function openRubric(page: Page, title: string, draft = false) {
+  await page.goto(draft ? '/app/jobs?filter=drafts' : '/app/jobs');
   await page.getByRole('link', { name: title, exact: true }).click();
   await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
   await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
@@ -34,7 +34,7 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
   await signIn(page, { email: 'tariq@example.com' });
 
   // Scenario: A job without an approved scoring guide cannot be published.
-  await openRubric(page, 'Senior Product Designer');
+  await openRubric(page, 'Senior Product Designer', true);
   await expect(publishThis(page)).toBeDisabled();
   await expect(page.getByText('Publish after the scoring guide is approved.')).toBeVisible();
 

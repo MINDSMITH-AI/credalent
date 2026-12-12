@@ -97,7 +97,18 @@ export function NewJob({ defaultJobType, catalogue, canSend, earlierJobs, breadc
             {(job.dirty || drafted) && <Button onClick={job.onCancel}>{props.labels.cancel}</Button>}
             {/* Only once there is a draft to save (AIV-P1-165): until then "Draft competencies" is the one primary. */}
             {drafted && (
-              <Button type="submit" id={SAVE_ID} form={FORM_ID} variant="primary" disabled={job.pending}>
+              // Not a submit button: it precedes the form in the page, so as one it would be the form's default button and
+              // Enter in a field would save. It asks the form to submit through its own, later save button.
+              <Button
+                variant="primary"
+                disabled={job.pending}
+                onClick={() => {
+                  const formElement = document.getElementById(FORM_ID);
+                  const save = document.getElementById(SAVE_ID);
+                  if (formElement instanceof HTMLFormElement && save instanceof HTMLButtonElement)
+                    formElement.requestSubmit(save);
+                }}
+              >
                 {job.pending ? props.labels.submitting : props.labels.save}
               </Button>
             )}

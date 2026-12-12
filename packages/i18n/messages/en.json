@@ -1060,7 +1060,7 @@
     }
   },
   "jobDraft": {
-    "heading": "Competencies",
+    "heading": "Competencies and weights",
     "before": "Choose Draft competencies to draft them from the description for {title}.",
     "beforeUntitled": "Choose Draft competencies to draft them from this job’s description.",
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",
@@ -1400,14 +1400,11 @@
       "closed": "Closed"
     },
     "columns": {
-      "job": "Job",
-      "client": "Client",
       "hiringOwner": "Hiring owner",
       "stage": "Stage",
       "assessed": "Assessed",
-      "coverage": "Evidence found",
-      "rubric": "Scoring guide",
-      "nextAction": "Next action"
+      "nextAction": "Next action",
+      "rubric": "Scoring guide"
     },
     "stage": {
       "defining_rubric": "Writing the scoring guide",
@@ -1428,12 +1425,9 @@
       "decide_shortlist": "Decide on the Round 2 shortlist",
       "chase_evidence": "Chase {count, plural, one {# evidence request} other {# evidence requests}}"
     },
-    "count": "{count, number}",
-    "backedOf": "{backed, number} of {assessed, number}",
     "observed": "Observed",
     "notYetAvailable": "Not yet available",
     "noHiringOwner": "Not assigned",
-    "coverageAfterApproval": "Starts after scoring guide approval",
     "empty": "Add a job and Credalent drafts the competencies from its title.",
     "emptyFiltered": "No jobs match this tab.",
     "loading": "Loading jobs…",
@@ -1453,7 +1447,7 @@
       "rubricFirst": "Scoring guide not approved",
       "needsYou": "Needs your action",
       "justOpened": "Just opened",
-      "onPace": "On pace"
+      "onPace": "Nothing waiting on you"
     },
     "backedByEvidence": "backed by evidence",
     "backedLabel": "{percent}% of the {assessed, plural, one {# assessed person has} other {# assessed people have}} a competency backed by evidence ({backed, number} of {assessed, number})",
@@ -1464,7 +1458,10 @@
     "emptyTitle": "No jobs yet",
     "emptyFilteredTitle": "No jobs here",
     "errorLead": "Jobs did not load.",
-    "intro": "Each card shows where candidates are and how much is backed by evidence."
+    "intro": "Each card shows where candidates are and how much is backed by evidence.",
+    "introCount": "{count, plural, one {# active job} other {# active jobs}}. Each card shows where candidates are and how much is backed by evidence.",
+    "notYetAvailableStage": "Not yet available",
+    "percentSign": "%"
   },
   "ops": {
     "title": "Credalent operations",

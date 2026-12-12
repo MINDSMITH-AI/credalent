@@ -105,8 +105,8 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await r.getByRole('link', { name: 'Go to Jobs' }).click();
   // The client navigation lands when the list's server render returns: 5 to 6 s on a CI runner (trace of PR #1301, run
   // 48465426206, both attempts), longer than an assertion's 5 s. Wait for the navigation itself, then assert.
-  await r.waitForURL(/\/app\/jobs$/);
-  const row = r.getByRole('row').filter({ has: r.getByRole('link', { name: title }) });
+  await r.waitForURL(/\/app\/jobs\?filter=drafts$/);
+  const row = r.getByRole('article').filter({ has: r.getByRole('link', { name: title }) });
   await expect(row).toContainText('Scoring guide approval pending');
   await expectAccessibleInBothThemes(r);
   await row.getByRole('link', { name: title }).click();
