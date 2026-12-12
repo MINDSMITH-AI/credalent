@@ -21,17 +21,18 @@ const show = (state: RubricState) =>
   );
 
 describe('Scenario: Loading and error', () => {
-  it('a slow request shows a table skeleton', () => {
-    show({ status: 'loading' });
-    expect(screen.getByRole('table', { name: 'Competencies, levels and weights' }).getAttribute('aria-busy')).toBe(
-      'true',
-    );
+  it('a slow request shows a skeleton and announces it', () => {
+    const { container } = show({ status: 'loading' });
+    expect(screen.getByRole('status').textContent).toBe('Loading the scoring guide…');
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
   });
 
   it('the scoring guide request fails: "We could not load this scoring guide. Try again." and a retry', async () => {
     const onRetry = vi.fn();
     show({ status: 'error', onRetry });
-    expect(screen.getByRole('alert').textContent).toBe('We could not load this scoring guide. Try again.');
+    expect(screen.getByRole('alert').textContent).toBe('Not loaded. We could not load this scoring guide. Try again.');
+    // No half-drawn weights.
+    expect(screen.queryByText(/Weights total/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -83,8 +84,29 @@ describe('A rubric read on its page', () => {
 
   it('each level has its one-line meaning beside it', () => {
     show({ status: 'ready', rubric });
-    const cell = screen.getByRole('cell', { name: /Level 2 of 5/ });
-    expect(cell.textContent).toBe('Level 2 of 5Does routine tasks alone.');
+    expect(screen.getByText('Level 2 of 5')).toBeTruthy();
+    expect(screen.getByText('Does routine tasks alone.')).toBeTruthy();
+  });
+
+  // AIV-P1-508: the R-Rubric artboard's summary and "What the job needs" rows.
+  it('draws the summary and each competency with Mandatory, its weight, and its details behind a toggle', async () => {
+    show({ status: 'ready', rubric });
+    expect(screen.getByRole('heading', { name: '1 competency' })).toBeTruthy();
+    expect(screen.getByText('1 mandatory · weights total 100%')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Version 1' })).toBeTruthy();
+    expect(screen.getByText('Editing a weight creates version 1')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Hiring owner: not assigned' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'What the job needs' })).toBeTruthy();
+    expect(screen.getByText('Mandatory')).toBeTruthy();
+    expect(screen.getByText('100%')).toBeTruthy();
+    const toggle = screen.getByRole('button', { name: 'Show details for Cost and reliability' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    for (const text of ['Target level', 'Counts as evidence', 'Does not count'])
+      expect(screen.getByRole('heading', { name: text })).toBeTruthy();
+    expect(screen.getByText('Numbers on latency and cost')).toBeTruthy();
+    expect(screen.getByText('Years of experience, certificates alone, tool lists.')).toBeTruthy();
   });
 
   it('the scoring definitions are collapsed under "Show scoring definitions"', async () => {
@@ -109,7 +131,7 @@ const competency = (name: string) => ({
 
 // AIV-P1-389: "Rubric versions", "One heading".
 describe('Approved version line', () => {
-  it('names the date and the approver, and "Agreed competencies" appears once', () => {
+  it('names the date and the approver, and the list reads "Approved"', () => {
     const rubric = {
       shown: { version: 1, successStatement: '', competencies: [competency('Test automation design')] },
       history: [
@@ -129,8 +151,10 @@ describe('Approved version line', () => {
     };
     show({ status: 'ready', rubric });
     expect(screen.getByText('Version 1, approved 8 December 2026 by Head of Engineering')).toBeTruthy();
-    expect(screen.getAllByText('Agreed competencies')).toHaveLength(1);
-    expect(screen.queryByLabelText('Agreed competencies')).toBeNull();
+    expect(screen.getAllByText('What the job needs')).toHaveLength(1);
+    expect(screen.getByText('Approved')).toBeTruthy();
+    // Nothing is open, so an edit makes the next version.
+    expect(screen.getByText('Editing a weight creates version 2')).toBeTruthy();
   });
 });
 
@@ -162,7 +186,9 @@ describe('Code anchors on a rubric competency', () => {
     show({ status: 'ready', rubric });
     const [toggle, ...others] = screen.getAllByText('What each level looks like in code');
     expect(others).toEqual([]);
-    expect(toggle?.closest('tr')?.textContent).toContain('Test automation design');
+    expect(
+      screen.getByRole('button', { name: 'Show details for Test automation design' }).getAttribute('aria-controls'),
+    ).toBe(toggle?.closest('[id]')?.id);
     const details = toggle?.closest('details');
     expect(details?.open).toBe(false);
     await userEvent.click(toggle as HTMLElement);

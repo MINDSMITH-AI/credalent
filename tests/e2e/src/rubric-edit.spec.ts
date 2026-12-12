@@ -52,8 +52,11 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
     'Version 2, approved 12 November 2026 by Head of Engineering',
     'Version 1, replaced by a newer version · Product judgement raised from 10% to 15%; Arabic NLP changed to desirable.',
   ]);
-  // The table shows the version in force, still 15% for Cost and reliability.
-  await expect(page.getByRole('row').filter({ hasText: 'Cost and reliability' })).toContainText('15%');
+  // The list shows the version in force, still 15% for Cost and reliability, and says edits go into version 3.
+  await expect(
+    page.getByRole('button', { name: 'Show details for Cost and reliability', exact: true }).locator('xpath=..'),
+  ).toContainText('15%');
+  await expect(page.getByText('Edits go into version 3, not yet approved')).toBeVisible();
   await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
 
   // One open draft per job: editing again resumes version 3.

@@ -5,7 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
-import { RubricDecision } from './RubricDecision.tsx';
+import { RubricDecision, RubricDecisionActions } from './RubricDecision.tsx';
 
 afterEach(cleanup);
 
@@ -50,20 +50,25 @@ const decision = (more: Partial<RubricDecisionView> = {}): RubricDecisionView =>
   onSend: vi.fn(),
   ...more,
 });
-const show = (props: Partial<Parameters<typeof RubricDecision>[0]> = {}) =>
-  render(
+type Shown = Parameters<typeof RubricDecision>[0] & { canSend: boolean };
+// The panel and its head buttons, as RubricEditable places them (AIV-P1-508).
+const show = (more: Partial<Shown> = {}) => {
+  const props: Shown = {
+    review,
+    decision: decision(),
+    outdatedLink: false,
+    canReturn: true,
+    canSend: false,
+    withOwner: false,
+    ...more,
+  };
+  return render(
     <IntlProvider {...intl}>
-      <RubricDecision
-        review={review}
-        decision={decision()}
-        outdatedLink={false}
-        canReturn
-        canSend={false}
-        withOwner={false}
-        {...props}
-      />
+      <RubricDecisionActions {...props} />
+      <RubricDecision {...props} />
     </IntlProvider>,
   );
+};
 
 describe('Scenario: Approve (AIV-P1-014)', () => {
   // SAFETY: mutation check: called decision.onApprove when the preview opens -> this test failed (approved on open)
@@ -125,6 +130,8 @@ describe('Scenario: Return with a note', () => {
     show({ decision: d });
     expect(screen.getByRole('textbox', { name: 'Note for the recruiter' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Return version 2' }).hasAttribute('disabled')).toBe(false);
+    // One primary per view: the head's Approve steps aside while the note is written.
+    expect(screen.queryByRole('button', { name: 'Approve scoring guide' })).toBeNull();
   });
 });
 
@@ -136,7 +143,7 @@ describe('Scenario: Approving an outdated version is refused', () => {
 
   it('a decision on a copy that changed meanwhile is refused with a reload message', () => {
     show({ decision: decision({ status: 'stale' }) });
-    expect(screen.getByRole('alert').textContent).toBe(
+    expect(screen.getByRole('alert').textContent).toContain(
       'This version changed since you opened it. Reload to see the latest.',
     );
   });
@@ -146,7 +153,7 @@ describe('Scenario: Approving an outdated version is refused', () => {
     ['saveForbidden', 'You do not have access to do this.'],
   ] as const)('a decision that threw (%s) says "%s" and keeps the panel', (status, text) => {
     show({ decision: decision({ status }) });
-    expect(screen.getByRole('alert').textContent).toBe(text);
+    expect(screen.getByRole('alert').textContent).toContain(text);
     expect(screen.getByRole('button', { name: 'Approve scoring guide' })).toBeTruthy();
   });
 });

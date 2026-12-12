@@ -34,7 +34,7 @@ const pages = [
     title: 'Sara Al Qahtani',
     action: false,
   },
-  { name: 'Scoring guide', email: AP, path: (id: string) => `/app/jobs/${id}/rubric`, title: '', action: false },
+  // The scoring guide reads as a list of rows, not a table (R-Rubric, AIV-P1-508); only its edit mode is a table.
   { name: 'Settings members', email: AP, path: () => '/app/settings/members', title: '', action: true },
 ];
 

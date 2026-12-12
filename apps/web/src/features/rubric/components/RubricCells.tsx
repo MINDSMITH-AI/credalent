@@ -1,27 +1,16 @@
-import type { CodeAnchors, Competency } from '@credalent/jobs';
+import type { Competency } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import { Chip, IconButton, Input, Select, type DataTableColumn } from '@credalent/ui';
 import { Trash2 } from 'lucide-react';
-import { anchorLine, type RubricEditorView } from '../domain/rubric.ts';
+import type { RubricEditorView } from '../domain/rubric.ts';
 
-/**
- * A competency row; `editor` is set while the rubric is in edit mode (AIV-P1-013); `anchors` are its code anchors
- * (AIV-P1-190), null when it has none or while editing.
- */
-export type Row = Competency & {
-  id: string;
-  index: number;
-  editor: RubricEditorView | null;
-  anchors: CodeAnchors | null;
-};
-
-const ANCHOR_LEVELS = [1, 3, 5] as const;
+/** A competency row of edit mode (AIV-P1-013); read, the rubric is a list of CompetencyNeed rows (AIV-P1-508). */
+export type Row = Competency & { id: string; index: number; editor: RubricEditorView };
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
-const isLevel = (level: number): level is (typeof LEVELS)[number] => LEVELS.some((l) => l === level);
 const TYPES = ['mandatory', 'desirable'] as const;
 
-// Module-level cell renderers (stable across renders); the table adds the translated headers.
+// Module-level cell renderers (stable across renders) for edit mode; the table adds the translated headers.
 export const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'competency' | 'weight' | 'level' | 'type' })[] = [
   { id: 'competency', cell: (row) => <CompetencyCell row={row} /> },
   { id: 'weight', numeric: true, cell: (row) => <WeightCell row={row} /> },
@@ -35,7 +24,7 @@ function CompetencyCell({ row }: { row: Row }) {
   const t = useTranslations('rubric');
   const { editor } = row;
   // A competency added in edit mode is named here; one already agreed keeps its name and evidence.
-  const naming = editor && row.origin === 'added_by_recruiter';
+  const naming = row.origin === 'added_by_recruiter';
   return (
     <div className="flex min-w-60 items-start gap-2">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -58,47 +47,23 @@ function CompetencyCell({ row }: { row: Row }) {
           <>
             <div className="font-semibold">{row.name}</div>
             <div className="text-meta text-text-2">{row.evidenceExpected}</div>
-            {row.anchors && <CodeAnchorsDisclosure anchors={row.anchors} />}
           </>
         )}
         {row.origin === 'suggested_by_aivera' && <Chip className="mt-0.5">{t('suggestedAccepted')}</Chip>}
       </div>
-      {editor && (
-        <IconButton
-          variant="ghost"
-          label={t('edit.removeShort')}
-          aria-label={t('edit.remove', { name: label(row, t('edit.unnamed')) })}
-          icon={<Trash2 aria-hidden="true" className="size-4" />}
-          onClick={() => editor.onRemove(row.index)}
-        />
-      )}
+      <IconButton
+        variant="ghost"
+        label={t('edit.removeShort')}
+        aria-label={t('edit.remove', { name: label(row, t('edit.unnamed')) })}
+        icon={<Trash2 aria-hidden="true" className="size-4" />}
+        onClick={() => editor.onRemove(row.index)}
+      />
     </div>
-  );
-}
-
-function CodeAnchorsDisclosure({ anchors }: { anchors: CodeAnchors }) {
-  const t = useTranslations('rubric');
-  // A native disclosure: the summary takes focus and opens with Enter or Space, like "Show scoring definitions".
-  return (
-    <details className="mt-1">
-      <summary className="min-h-10 cursor-pointer py-2 text-meta font-semibold pointer-coarse:min-h-11">
-        {t('codeAnchors')}
-      </summary>
-      <dl className="flex flex-col gap-2">
-        {ANCHOR_LEVELS.map((level) => (
-          <div key={level} className="flex flex-col gap-0.5">
-            <dt className="text-meta font-semibold">{t('codeAnchorLevel', { level })}</dt>
-            <dd className="text-meta text-text-2">{anchorLine(anchors[level])}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
   );
 }
 
 function WeightCell({ row }: { row: Row }) {
   const t = useTranslations('rubric');
-  if (!row.editor) return t('weight', { weight: row.weightPercent });
   const { editor } = row;
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -121,16 +86,6 @@ function WeightCell({ row }: { row: Row }) {
 
 function LevelCell({ row }: { row: Row }) {
   const t = useTranslations('rubric');
-  // Read, each level says what it means in one line (AIV-P1-165); the edit select keeps the short "N of 5".
-  if (!row.editor)
-    return (
-      <div className="flex min-w-44 flex-col gap-0.5">
-        <span>{t('levelOf', { level: row.levelNeeded })}</span>
-        {isLevel(row.levelNeeded) && (
-          <span className="text-meta text-text-2">{t(`levelMeaning.${row.levelNeeded}`)}</span>
-        )}
-      </div>
-    );
   const { editor } = row;
   return (
     <Select
@@ -150,7 +105,6 @@ function LevelCell({ row }: { row: Row }) {
 
 function TypeCell({ row }: { row: Row }) {
   const t = useTranslations('rubric');
-  if (!row.editor) return t(`type.${row.type}`);
   const { editor } = row;
   return (
     <Select

@@ -2,8 +2,10 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { approvesAs } from '@credalent/jobs';
+import { Agent } from '@credalent/ui';
+import { askCredalent } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
-import { RubricDecision } from '@/features/rubric/components/RubricDecision.tsx';
+import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
 import { RubricPublish } from '@/features/rubric/components/RubricPublish.tsx';
 import { approverView, decisionPanel, type PublicationView, type RubricView } from '@/features/rubric/domain/rubric.ts';
 import { useRubricDecisionController } from '@/features/rubric/hooks/useRubricDecisionController.ts';
@@ -46,6 +48,7 @@ export function RubricEditable({
   const { review, canReturn, withOwner } = panel;
   const canSend = panel.canSend && outbound;
   const t = useTranslations('rubric.decide');
+  const tr = useTranslations('rubric');
   const decision = useRubricDecisionController(
     jobId,
     review,
@@ -62,16 +65,32 @@ export function RubricEditable({
       state={{ status: 'ready', rubric: approver && !canEdit ? view.rubric : rubric }}
       editor={canEdit ? (outbound ? editor : { ...editor, onSend: undefined }) : undefined}
       hiringOwner={hiringOwner}
+      // One primary button per view: the decision's buttons step aside while the admin edits the rubric.
+      actions={
+        approver && !editor.editing ? (
+          <RubricDecisionActions review={review} decision={decision} canReturn={canReturn} canSend={canSend} />
+        ) : undefined
+      }
+      // The assistant strip: editors are admins and recruiters, the members the assistant answers (assistant.ask).
+      agent={
+        canEdit && !editor.editing ? (
+          <Agent
+            prompt={tr('agent.prompt')}
+            suggestions={[{ id: 'compare', label: tr('agent.compare') }]}
+            onSelect={() => askCredalent(tr('agent.compare'))}
+            tool="get_job"
+          />
+        ) : undefined
+      }
       aside={
         <>
-          {/* One primary button per view: the approval panel steps aside while the admin edits the rubric. */}
+          {/* The approval panel steps aside while the admin edits the rubric, as its buttons do. */}
           {approver && !editor.editing && (review || decision.status !== 'idle') && (
             <RubricDecision
               review={review}
               decision={decision}
               outdatedLink={view.outdatedLink}
               canReturn={canReturn}
-              canSend={canSend}
               withOwner={withOwner}
             />
           )}

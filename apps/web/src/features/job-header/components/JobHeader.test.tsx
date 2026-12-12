@@ -235,7 +235,9 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
       </IntlProvider>,
     );
     expect(meta()).toBe(
-      'Engineering · DIFC, Dubai · Hiring owner: invited Huda Client, not yet accepted · 10 candidates assessed',
+      // The scoring guide step ends on what the page is for (R-Rubric artboard, AIV-P1-508).
+      'Engineering · DIFC, Dubai · Hiring owner: invited Huda Client, not yet accepted · 10 candidates assessed · ' +
+        'The scoring guide every candidate is scored against.',
     );
   });
 });

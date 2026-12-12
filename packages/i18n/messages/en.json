@@ -3181,7 +3181,8 @@
       "stale": "This version changed since you opened it. Reload to see the latest.",
       "failed": "That did not go through.",
       "newer": "A newer version is waiting for you",
-      "newerBody": "The link you opened was for an earlier copy of this scoring guide. Review version {version} below instead. Nothing from the earlier copy was approved."
+      "newerBody": "The link you opened was for an earlier copy of this scoring guide. Review version {version} below instead. Nothing from the earlier copy was approved.",
+      "problemLead": "Not done."
     },
     "publish": {
       "title": "Publish on Credalent jobs",
@@ -3206,7 +3207,35 @@
       "unpublished": "Unpublished. The listing is off the candidate site. Applications already received stay in your Inbox.",
       "descriptorError": "Describe the employer for candidates, without its name, in up to {max} characters.",
       "failed": "That did not go through."
-    }
+    },
+    "tagline": "The scoring guide every candidate is scored against.",
+    "needs": "What the job needs",
+    "state": {
+      "approved": "Approved",
+      "awaiting_approval": "Awaiting approval",
+      "draft": "Draft, needs approval",
+      "returned": "Returned, needs changes",
+      "superseded": "Replaced by a newer version"
+    },
+    "summary": {
+      "competencies": "{count, plural, =1 {1 competency} other {# competencies}}",
+      "mandatory": "{count} mandatory · weights total {total}%",
+      "version": "Version {version}",
+      "nextVersion": "Editing a weight creates version {version}",
+      "openVersion": "Edits go into version {version}, not yet approved",
+      "ownerReview": "Optional review before you approve"
+    },
+    "details": "Show details for {name}",
+    "target": "Target level",
+    "counts": "Counts as evidence",
+    "notCounted": "Does not count",
+    "notCountedList": "Years of experience, certificates alone, tool lists.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "compare": "Compare with our last scoring guide for a similar job"
+    },
+    "errorLead": "Not loaded.",
+    "noRubricBody": "The competencies every candidate is scored against appear here once the scoring guide is drafted."
   },
   "emails": {
     "layout": {

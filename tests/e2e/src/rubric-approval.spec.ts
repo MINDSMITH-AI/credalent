@@ -83,9 +83,6 @@ for (const theme of themes) {
     // The Head of Engineering opens the scoring guide and sees the approval panel.
     const owner = await asOwner(browser, theme, baseURL ?? '');
     await owner.goto(rubricUrl);
-    const panel = owner
-      .locator('section')
-      .filter({ has: owner.getByRole('heading', { name: /is waiting for your approval/ }) });
     await expect(owner.getByRole('heading', { name: 'Version 1 is waiting for your approval' })).toBeVisible();
     await expect(owner.getByRole('button', { name: 'Edit scoring guide' })).toHaveCount(0);
     await expectAccessible(owner);
@@ -115,7 +112,8 @@ for (const theme of themes) {
     await expect(owner.getByRole('listitem').filter({ hasText: /^Version 1/ })).toHaveText(
       /^Version 1, approved \d{1,2} \w+ \d{4} by .+$/,
     );
-    await expect(panel.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
+    // The head's Approve goes once nothing awaits a decision (AIV-P1-508).
+    await expect(owner.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
     await owner.context().close();
 
     // The recruiter sees Approved, and the desk item moves to done.
