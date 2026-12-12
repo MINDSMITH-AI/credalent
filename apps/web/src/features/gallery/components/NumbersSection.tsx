@@ -67,7 +67,7 @@ export function NumbersSection() {
       </State>
       <State title={n.pipeline}>
         <Pipeline stages={stages} current={1} />
-        <Card className="max-w-80">
+        <Card className="max-w-lg">
           <Pipeline stages={stages} current={1} mini />
         </Card>
       </State>

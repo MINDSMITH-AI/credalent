@@ -219,7 +219,7 @@ for (const theme of themes) {
       };
       const scrolled = () => card.evaluate((el) => el.scrollTop);
       await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
-      expect(await card.boundingBox()).toMatchObject({ y: 16, width: 768, height: 768 });
+      expect(await card.boundingBox()).toMatchObject({ y: 16, width: 550, height: 768 });
       expect(await scrolled()).toBe(0);
       await expectPinned();
       await expectAccessible(page);
