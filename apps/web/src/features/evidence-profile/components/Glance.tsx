@@ -3,7 +3,7 @@
 // ring, and the "Why" card, on AIV-P1-264's Simple mode rules (AIV-P1-263). Deviations, each for a rule or the data:
 // - AIV-P1-511 (Credalent Blue, layout unchanged): the band is the panel tokens (bg-panel, text-on-panel), the ring the
 //   shared Ring with value and upTo, the three figures the shared Kpi each with its basis, "Top pick" a shared Chip;
-//   the artboard's "Up to N" Stat is not added beside the ring: the caption under the headline already says it;
+//   the artboard's "Up to N / if the claims hold" is the shared Stat beside the ring;
 // - the ring and the "Top pick" word are not the highlighter: its exception list is frozen (AIV-P1-384, DESIGN.md);
 // - "Request evidence", "Invite to interview" and "Add to shortlist" sit under the band, not inside it: the shared
 //   buttons are drawn for a surface, and the board's "Plan Round 2" is the interview's own action in the header;
@@ -21,7 +21,7 @@
 //   waiting state.
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Chip, Kpi, ReviewBadge, Ring, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Button, Card, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -131,6 +131,13 @@ export function GlanceSummary({
             unit={t('evidenceProfile.simple.ofHundred')}
             unavailableLabel={t('score.unavailable')}
           />
+          {/* Only when open claims could raise it: the claim range counts zero in the backed score (AGENTS.md 1.6). */}
+          {score.upperBound > score.backedScore && (
+            <Stat
+              value={t('evidenceProfile.simple.upToStat', { upTo: score.upperBound })}
+              caption={t('evidenceProfile.simple.upToCaption')}
+            />
+          )}
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
             <p className="flex flex-wrap items-center gap-2">
               {top && (

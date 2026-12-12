@@ -106,11 +106,13 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     summary.getByText('Interview Priya Nair. Strongest match, and most of it is verified.');
     summary.getByText('72%');
     // Each figure is a Kpi: its label, then the figure with its "Observed" basis.
-    expect(summary.getByText('72%').closest('div')?.parentElement?.textContent).toBe(
-      'checked against real work72%Observed',
-    );
-    summary.getByText('skills at the need');
-    summary.getByText('7/11');
+    const kpi = (label: string) => summary.getByText(label).parentElement as HTMLElement;
+    expect(kpi('checked against real work').textContent).toBe('checked against real work72%Observed');
+    expect(kpi('skills at the need').textContent).toContain('7/11');
+    expect(kpi('for this job').textContent).toContain('#1 of 21');
+    // The Stat beside the ring: the claim range, never the backed score.
+    summary.getByText('Up to 90');
+    summary.getByText('if the claims hold');
   });
 
   it("another candidate's band names no top pick", () => {

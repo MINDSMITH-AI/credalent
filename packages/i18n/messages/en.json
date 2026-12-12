@@ -4762,6 +4762,8 @@
       "atNeedLabel": "skills at the need",
       "rankLabel": "for this job",
       "ofHundred": "of 100",
+      "upToStat": "Up to {upTo}",
+      "upToCaption": "if the claims hold",
       "topPick": "Top pick",
       "why": "Why",
       "strengthProven": "{name}, inspected",

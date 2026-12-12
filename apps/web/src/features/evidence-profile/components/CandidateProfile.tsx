@@ -23,6 +23,11 @@
 // plain words, "N of 100"), not the artboard's terms.
 // Deviation (AIV-P1-469): no artboard draws "Add a work link" (beside Archive) or the links members added (with the
 // listed profiles under "Full detail"); see AddWorkLink and ListedProfiles.
+// Deviations from R-Candidate (AIV-P1-511; the owner keeps this 5.2c layout, so these stay open on #1468): no Chain
+// (Claim in CV, Source, Verified) in the competency rows, no violet Note "Suggested question." with its two buttons (the
+// questions are the "Ask in the interview" card), and no Score-bar rows with a Strength meter inside one "Competencies"
+// card (EvidenceCards and AgainstNeed keep their own rows); the band keeps the ink panel in light mode (data-theme="dark")
+// where R-Candidate draws a white card header with the ring, and its tiles are Kpi cards, not the artboard's flat Stat pair.
 // Deviation (AIV-P2-140): no artboard draws Archive; the header carries the shared Archived chip (icon and word) and an
 // Archive or Restore button beside "Correct name", opening the shared preview-confirm card.
 
@@ -43,7 +48,6 @@ import {
   ValueBasis,
 } from '@credalent/ui';
 import type { Route } from 'next';
-import { useAskAssistant } from '@/features/assistant';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
@@ -162,6 +166,7 @@ export function CandidateProfile({
   glance = { row: null, rows: [] },
   onArchive,
   addLink,
+  ask = null,
 }: {
   view: CandidateProfileView;
   /** Simple mode's summary, the band and "Why" read the job's ranking (AIV-P1-264). */
@@ -178,6 +183,8 @@ export function CandidateProfile({
   onArchive?: (() => void) | undefined;
   /** "Add a work link" (AIV-P1-469), from the feature that owns it; for admins and recruiters, decided on the server. */
   addLink?: ReactNode;
+  /** Opens the assistant drawer with a question (the shell's `useAskAssistant`, read in the page); null: no strip is drawn. */
+  ask?: ((question: string) => void) | null | undefined;
   /** "Resolve" on an "Also submitted by another applicant" note (AIV-P1-133); the server shows notes only to those who may. */
   resolve?: DuplicateView | undefined;
   /** The element id the address's #fragment names: the competency that holds it is opened (AIV-P1-257). */
@@ -202,7 +209,6 @@ export function CandidateProfile({
   feedback?: ((target: FeedbackTarget) => FeedbackView) | undefined;
 }) {
   const t = useTranslations();
-  const ask = useAskAssistant();
   if (view.status !== 'ready')
     return (
       <>
@@ -230,6 +236,7 @@ export function CandidateProfile({
     );
   const name = view.fileName ?? view.name ?? t('ranking.unnamed');
   const score = glance.row?.score ?? null;
+  const hasLeft = Boolean(score || children || notes);
   return (
     // An empty success banner is a live region waiting for its words: taken out of the flow, it adds no gap above the
     // Fit card, as the artboard spaces it (AIV-P1-172), and is still in place to announce them.
@@ -335,8 +342,8 @@ export function CandidateProfile({
         />
         {view.needs.length > 0 && <AgainstNeed rows={view.needs} onRequest={actions?.requestCompetency} />}
         {history && history.length > 0 && <ScoreTimeline steps={history} headingId="history" />}
-        <div className={`grid items-start gap-6 ${score || children || notes ? 'lg:grid-cols-2' : ''}`}>
-          {(score || children || notes) && (
+        <div className={`grid items-start gap-6 ${hasLeft ? 'lg:grid-cols-2' : ''}`}>
+          {hasLeft && (
             <div className="flex min-w-0 flex-col gap-6">
               {score && <GlanceWhy skills={score.skills} />}
               {children}

@@ -176,25 +176,21 @@ export function AgainstNeed({
         {charted && (
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
             {heading}
-            {charted && (
-              <>
-                <Radar rows={rows} />
-                <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
-                  <li className="inline-flex items-center gap-2">
-                    <span aria-hidden="true" className="h-2.5 w-4.5 rounded-xs border-2 border-text bg-text/12" />
-                    {t('againstNeed.legendProven')}
-                  </li>
-                  <li className="inline-flex items-center gap-2">
-                    <span aria-hidden="true" className="w-4.5 border-t-2 border-dashed border-text-2" />
-                    {t('againstNeed.legendClaimed')}
-                  </li>
-                  <li className="inline-flex items-center gap-2">
-                    <span aria-hidden="true" className="w-4.5 border-t-3 border-text-3" />
-                    {t('againstNeed.legendNeeded')}
-                  </li>
-                </ul>
-              </>
-            )}
+            <Radar rows={rows} />
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="h-2.5 w-4.5 rounded-xs border-2 border-text bg-text/12" />
+                {t('againstNeed.legendProven')}
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="w-4.5 border-t-2 border-dashed border-text-2" />
+                {t('againstNeed.legendClaimed')}
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="w-4.5 border-t-3 border-text-3" />
+                {t('againstNeed.legendNeeded')}
+              </li>
+            </ul>
           </div>
         )}
         <div className="flex min-w-0 flex-[1.2_1_380px] flex-col">
