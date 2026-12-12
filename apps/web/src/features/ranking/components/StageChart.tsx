@@ -72,7 +72,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
           aria-label={t('stageChart.scroll')}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll area is a stop so it scrolls by keyboard
           tabIndex={0}
-          className="w-0 min-w-full overflow-x-auto px-3 pb-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="w-0 min-w-full overflow-x-auto px-3 pb-4 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus"
         >
           <svg
             viewBox={`0 0 ${CHART.width} ${CHART.height}`}
@@ -125,7 +125,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
                 aria-label={dot(p)}
                 // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a dot is a stop so a keyboard user hears who it is
                 tabIndex={0}
-                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus"
               >
                 {p.bound > p.backed && (
                   <>

@@ -148,7 +148,10 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
     const cards = within(screen.getByRole('dialog', { name: 'Preview as Huda Client' })).getAllByRole('article');
     expect(
-      cards.map((a) => `${a.querySelector('h2')?.textContent}: ${a.firstElementChild?.firstElementChild?.textContent}`),
+      cards.map(
+        (a) =>
+          `${a.querySelector('h2')?.textContent}: ${within(a).getByText(/^(?:Recommended|Option \d+)$/).textContent}`,
+      ),
     ).toEqual(['Daniel Novak: Recommended', 'Priya Nair: Option 2']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));

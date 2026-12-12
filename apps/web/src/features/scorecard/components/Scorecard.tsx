@@ -747,7 +747,7 @@ export function Competency({
             ))}
           </ul>
         )}
-        <div className="-mx-4 flex flex-col gap-2 border-t border-border px-4 pt-3.5">
+        <div className="-mx-6 flex flex-col gap-2 border-t border-border px-6 pt-3.5">
           <SegmentedControl
             legend={
               <>
