@@ -61,25 +61,36 @@ export const getInterviews = (): InterviewsContract =>
           },
         ),
       // A panel change (AIV-P1-281): the interviewer's user id (opaque) and the reason, never a name.
-      auditPanel: (ctx, { interviewId, interviewerUserId, added, note }) =>
+      auditPanel: (ctx, { interviewId, jobId, candidateId, interviewerUserId, added, note }) =>
         getAudit().record(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
           {
             action: added ? 'interview.interviewer_added' : 'interview.interviewer_withdrawn',
             subject: { type: 'interview', id: interviewId },
             ...(note && { note }),
-            after: { interviewerUserId },
+            after: { interviewerUserId, jobId, candidateId },
           },
         ),
       // A booked interview's new time (AIV-P1-310): both times in UTC, so the old one is never lost.
-      auditRescheduled: (ctx, { interviewId, from, to }) =>
+      auditRescheduled: (ctx, { interviewId, jobId, candidateId, from, to }) =>
         getAudit().record(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
           {
             action: 'interview.rescheduled',
             subject: { type: 'interview', id: interviewId },
             before: { scheduledAt: from.toISOString() },
-            after: { scheduledAt: to.toISOString() },
+            after: { scheduledAt: to.toISOString(), jobId, candidateId },
+          },
+        ),
+      // A booked interview (AIV-P1-476): its time in UTC and the interviewer's user id; the round's name is the note.
+      auditScheduled: (ctx, { interviewId, jobId, candidateId, interviewerUserId, scheduledAt, roundName }) =>
+        getAudit().record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          {
+            action: 'interview.scheduled',
+            subject: { type: 'interview', id: interviewId },
+            ...(roundName && { note: roundName }),
+            after: { scheduledAt: scheduledAt.toISOString(), interviewerUserId, jobId, candidateId },
           },
         ),
       // The times offered to a candidate (AIV-P1-312): the times and the link's end, never the link.

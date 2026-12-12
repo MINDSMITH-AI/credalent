@@ -55,3 +55,10 @@ export function zonedToUtc(date: string, time: string, timeZone: string): Date |
 
 /** An empty field reads the same everywhere; pair it with "Not recorded" where words are needed. */
 export const emptyValue = '—';
+
+/**
+ * "2026-12-12 02:24:50" in `timeZone` (AIV-P1-476): a local time that sorts as text, for a file's column or name beside
+ * its ISO UTC time; a page shows `formatDateTime` instead.
+ */
+export const sortableLocalTime = (value: Date, timeZone: string) =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'medium' }).format(value);

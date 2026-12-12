@@ -357,6 +357,33 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     await as(ZAID, w1, (ctx) =>
       decisions.recordHire(ctx, { packId, candidateId: sara, reason: 'Offer accepted after Round 2.' }),
     );
+
+    // AIV-P1-476: a request sent and closed, the shortlist shared with a client and a guest interviewer invited, each
+    // written by its own module.
+    await as(ZAID, w1, async (ctx) => {
+      const draft = await evidence.createDraftRequest(ctx, { candidateId: arjun, jobId });
+      await evidence.sendRequests(ctx, [
+        { requestId: draft.id, message: 'Please share your cost write-up.', followUp: false, channel: 'link' },
+      ]);
+      await evidence.closeRequest(ctx, draft.id);
+      await decisions.sharePack(ctx, {
+        packId,
+        recipients: [
+          {
+            name: 'Gulf Retail Group (synthetic)',
+            email: 'cpo@example.com',
+            view: { members: [{ candidateId: sara }] },
+          },
+        ],
+      });
+      await workspaces.inviteToJob(ctx, {
+        jobId,
+        role: 'interviewer',
+        email: 'rana.khoury@example.com',
+        name: 'Rana Khoury',
+        reason: 'Panel for Round 1',
+      });
+    });
   }, 120_000);
 
   // SAFETY: mutation check: wrote hire.recorded with actor { type: 'system' } instead of the recruiter -> this test failed (hire row not named)
@@ -419,8 +446,19 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
       sql`select id, action from audit.entry where workspace_id = ${w1} order by occurred_at, seq`,
     );
     const expected = stored.filter((r) => (JOB_TRAIL_ACTIONS as readonly string[]).includes(r.action));
-    // Each action really was written by its module, so none passes by being absent.
-    expect(new Set(expected.map((r) => r.action))).toEqual(new Set(JOB_TRAIL_ACTIONS));
+    // Each action really was written by its module, so none passes by being absent. Interview bookings and a link's
+    // revoke, undo or reissue are not driven here: interviews.test.ts and client-share.test.ts read their job ids.
+    const elsewhere = [
+      'interview.scheduled',
+      'interview.rescheduled',
+      'interview.interviewer_added',
+      'pack.share_revoked',
+      'pack.share_undone',
+      'pack.link_reissued',
+    ];
+    expect(new Set(expected.map((r) => r.action))).toEqual(
+      new Set(JOB_TRAIL_ACTIONS.filter((a) => !elsewhere.includes(a))),
+    );
     expect((await trail()).map((e) => e.id)).toEqual(expected.map((r) => r.id));
   });
 
@@ -520,5 +558,66 @@ describe('Scenario: The ranking export is job-scoped and audited (AIV-P1-209)', 
       sql`select 1 from audit.entry where workspace_id = ${other} and action = 'ranking.exported'`,
     );
     expect(none).toHaveLength(0);
+  });
+});
+
+/** A synthetic applicant by name, for the closed-job checks (AIV-P1-478). */
+const person = (name: string) => ({
+  displayName: name,
+  identifiers: [{ type: 'email' as const, value: `${name.toLowerCase().replaceAll(' ', '.')}@example.com` }],
+  synthetic: true,
+});
+
+// AIV-P1-478: on PostgreSQL, a closed job refuses what adds to it or contacts someone about it, in each module that
+// owns the command; viewing and the audit trail stay open, and reopening lifts the lock.
+describe('Scenario: A closed job is locked (AIV-P1-478)', () => {
+  const refused = expect.objectContaining({ name: 'JobClosedError' });
+
+  // SAFETY: mutation check: removed `await jobOpen(ctx, input.jobId)` from intake's receive -> this test failed (Rana's CV was taken)
+  it('refuses a CV, an upload link, a pack, a share and a details edit, writes nothing, and takes them again once reopened', async () => {
+    await as(ZAID, w1, (ctx) => jobs.closeJob(ctx, jobId, 'Synthetic: role filled.'));
+    const [pack] = await as(ZAID, w1, (ctx) => decisions.listPacks(ctx, jobId));
+    if (!pack) throw new Error('No pack on the job');
+    const before = await admin.execute(sql`select count(*)::int as n from audit.entry where workspace_id = ${w1}`);
+    await expect(
+      as(ZAID, w1, (ctx) =>
+        intake.receiveApplication(ctx, { jobId, person: person('Rana Khoury'), source: 'careers_page' }),
+      ),
+    ).rejects.toEqual(refused);
+    await expect(as(ZAID, w1, (ctx) => intake.issueUploadLink(ctx, jobId))).rejects.toEqual(refused);
+    await expect(
+      as(ZAID, w1, (ctx) =>
+        decisions.createPack(ctx, { reason: 'Second look', jobId, name: 'Again', members: [{ candidateId: sara }] }),
+      ),
+    ).rejects.toEqual(refused);
+    await expect(
+      as(ZAID, w1, (ctx) =>
+        decisions.sharePack(ctx, {
+          packId: pack.id,
+          recipients: [
+            {
+              name: 'Gulf Retail Group (synthetic)',
+              email: 'cfo@example.com',
+              view: { members: [{ candidateId: sara }] },
+            },
+          ],
+        }),
+      ),
+    ).rejects.toEqual(refused);
+    await expect(
+      as(ZAID, w1, (ctx) =>
+        jobs.updateJobDetails(ctx, jobId, { title: 'Renamed', description: 'Synthetic.', location: null }),
+      ),
+    ).rejects.toEqual(refused);
+    expect(await admin.execute(sql`select count(*)::int as n from audit.entry where workspace_id = ${w1}`)).toEqual(
+      before,
+    );
+    // Viewing and the trail stay open.
+    expect((await trail()).length).toBeGreaterThan(0);
+
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
+    await as(ZAID, w1, (ctx) =>
+      intake.receiveApplication(ctx, { jobId, person: person('Rana Khoury'), source: 'careers_page' }),
+    );
   });
 });

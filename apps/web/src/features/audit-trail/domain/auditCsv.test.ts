@@ -26,6 +26,7 @@ const csv = (entries: JobTrailEntry[], over: Partial<Trail> = {}) =>
   auditCsv(t, {
     jobId: JOB,
     exportedAt: AT,
+    timeZone: defaultTimeZone,
     exportedBy: 'ayesha',
     entries,
     members: new Map([['ayesha', 'Ayesha Perera']]),
@@ -42,11 +43,22 @@ const parse = (text: string) =>
     .map((row) => [...row.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map((m) => (m[1] ?? '').replaceAll('""', '"')));
 /** The entry rows: after the header and the line saying what the file is. */
 const rows = (entries: JobTrailEntry[], over?: Partial<Trail>) => parse(csv(entries, over)).slice(2);
-const reasonOf = (over: Partial<JobTrailEntry>) => rows([entry(over)])[0]?.[6];
-const madeBy = (actor: JobTrailEntry['actor']) => rows([entry({ actor })])[0]?.slice(2, 4);
+const reasonOf = (over: Partial<JobTrailEntry>) => rows([entry(over)])[0]?.[7];
+const madeBy = (actor: JobTrailEntry['actor']) => rows([entry({ actor })])[0]?.slice(3, 5);
 
-const HEADER = ['Time (UTC)', 'Action', 'Made by', 'Actor type', 'Kind', 'About', 'Reason', 'Change', 'Entry id'];
-const INTRO = `Audit trail for job ${JOB}, exported 2026-12-06 10:15:00 UTC by Ayesha Perera.`;
+const HEADER = [
+  'Time (UTC)',
+  'Time (Gulf time)',
+  'Action',
+  'Made by',
+  'Actor type',
+  'Kind',
+  'About',
+  'Reason',
+  'Change',
+  'Entry id',
+];
+const INTRO = `Audit trail for job ${JOB}, exported 6 December 2026, 14:15 (Gulf time) by Ayesha Perera.`;
 
 describe('auditCsv', () => {
   it.each<[Partial<JobTrailEntry>, string, string, string, string]>([
@@ -123,10 +135,21 @@ describe('auditCsv', () => {
       'Closed to Decision',
     ],
   ])('Scenario: Each audited action appears with who, when and why: %j', (over, words, about, note, change) => {
-    // Only a score change says what kind of change it is: a person’s here.
-    const kind = over.action === 'score.changed' ? 'Person decision' : '';
+    // Only a score change says what kind of change it is: a scorecard's here.
+    const kind = over.action === 'score.changed' ? 'Interview scorecard' : '';
     expect(rows([entry({ ...over, note })])).toEqual([
-      ['2026-11-18T09:30:00.000Z', words, 'Ayesha Perera', 'user', kind, about, note, change, ENTRY],
+      [
+        '2026-11-18T09:30:00.000Z',
+        '2026-11-18 13:30:00',
+        words,
+        'Ayesha Perera',
+        'user',
+        kind,
+        about,
+        note,
+        change,
+        ENTRY,
+      ],
     ]);
   });
 
@@ -146,16 +169,16 @@ describe('auditCsv', () => {
   it.each(['=HYPERLINK("https://x.example","open")', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1', '\n=1'])(
     'Scenario: A cell cannot run as a formula: %j',
     (text) => {
-      expect(rows([entry({ note: text })])[0]?.[6]).toBe(`'${text}`);
-      expect(rows([entry({})], { people: new Map([['arjun', text]]) })[0]?.[5]).toBe(`'${text}`);
+      expect(rows([entry({ note: text })])[0]?.[7]).toBe(`'${text}`);
+      expect(rows([entry({})], { people: new Map([['arjun', text]]) })[0]?.[6]).toBe(`'${text}`);
     },
   );
 
   it('commas, quotes and new lines in a reason stay one cell', () => {
     const note = 'Strong, "very" clear\r\nand tested\non two jobs';
-    expect(rows([entry({ note }), entry({})]).map((r) => [r.length, r[6]])).toEqual([
-      [9, note],
-      [9, 'Advance: strongest evidence on evaluation'],
+    expect(rows([entry({ note }), entry({})]).map((r) => [r.length, r[7]])).toEqual([
+      [10, note],
+      [10, 'Advance: strongest evidence on evaluation'],
     ]);
   });
 
@@ -168,7 +191,7 @@ describe('auditCsv', () => {
   });
 
   it('a first assessment has no score before it', () => {
-    expect(rows([entry({ action: 'score.changed', after: { resultId: 'r1', backedScore: 41 } })])[0]?.[7]).toBe(
+    expect(rows([entry({ action: 'score.changed', after: { resultId: 'r1', backedScore: 41 } })])[0]?.[8]).toBe(
       '41 of 100 backed by evidence, first assessment',
     );
   });
@@ -219,9 +242,17 @@ describe('auditCsv', () => {
       'a person confirming an interview rating',
       { type: 'user', id: 'ayesha' },
       { rating: 'clearly_shown' },
-      'Person decision',
+      'Interview scorecard',
       'Ayesha Perera',
       'From 41 to 55 of 100 backed by evidence. Interview rating: Clearly shown',
+    ],
+    [
+      'a person with no scorecard',
+      { type: 'user', id: 'ayesha' },
+      {},
+      'Person decision',
+      'Ayesha Perera',
+      'From 41 to 55 of 100 backed by evidence',
     ],
   ])(
     'Scenario: A score change from %s says whether a system or a person made it',
@@ -237,7 +268,7 @@ describe('auditCsv', () => {
             before: { resultId: 'r1', backedScore: 41 },
             after: { resultId: 'r2', backedScore: 55, ...extra },
           }),
-        ])[0]?.filter((_, i) => [2, 4, 7].includes(i)),
+        ])[0]?.filter((_, i) => [3, 5, 8].includes(i)),
       ).toEqual([by, kind, words]);
     },
   );
@@ -260,7 +291,7 @@ describe('auditCsv', () => {
         after: { resultId: 'r2', rubricVersionId: now, backedScore: 55, cause: 'evidence', causeId: 'm1' },
       }),
     ]);
-    expect(row?.[7]).toBe(`${words}. From 41 to 55 of 100 backed by evidence`);
+    expect(row?.[8]).toBe(`${words}. From 41 to 55 of 100 backed by evidence`);
   });
 
   // SAFETY: mutation check: dropped the `cause === 'evidence'` condition -> these three cases failed (the rescore, the
@@ -287,7 +318,7 @@ describe('auditCsv', () => {
         after: { resultId: 'r2', rubricVersionId: 'v2', backedScore: 55, ...cause },
       }),
     ]);
-    expect(row?.[7]).toBe(words);
+    expect(row?.[8]).toBe(words);
   });
 
   it('keeps the row of a candidate not on record and of a value the app has no word for', () => {
@@ -300,11 +331,75 @@ describe('auditCsv', () => {
         after: { stage: 'interview' },
       }),
     ]);
-    expect(gone?.[5]).toBe('Candidate not on record (c9)');
-    expect([old?.[5], old?.[7]]).toEqual(['Candidate not on record (a9)', 'screening to Chosen for interview']);
+    expect(gone?.[6]).toBe('Candidate not on record (c9)');
+    expect([old?.[6], old?.[8]]).toEqual(['Candidate not on record (a9)', 'screening to Chosen for interview']);
   });
 });
 
-it('the file name holds the job id and the UTC day only', () => {
-  expect(auditFileName(JOB, AT)).toBe(`audit-${JOB}-2026-12-06.csv`);
+// AIV-P1-476: every request, pack change, share, invitation and booking on the job, with who it is about.
+it.each<[Partial<JobTrailEntry>, string, string, string]>([
+  [
+    {
+      action: 'evidence_request.sent',
+      subject: { type: 'evidence_request', id: 'q1' },
+      after: { status: 'sent', jobId: JOB, candidateId: 'arjun', channel: 'email' },
+    },
+    'Evidence request sent',
+    'Arjun Menon',
+    '',
+  ],
+  [{ action: 'pack.member_added', after: { packId: 'p1', jobId: JOB } }, 'Added to decision pack', 'Arjun Menon', ''],
+  [
+    { action: 'pack.shared', subject: { type: 'pack', id: 'p1' }, after: { jobId: JOB, shareId: 's1' } },
+    'Shortlist shared with client',
+    'Decision pack',
+    '',
+  ],
+  [
+    {
+      action: 'member.invited',
+      subject: { type: 'invitation', id: 'i1' },
+      after: { role: 'interviewer', channel: 'email', jobId: JOB },
+    },
+    'Guest interviewer invited',
+    'Invited member',
+    '',
+  ],
+  [
+    {
+      action: 'interview.scheduled',
+      subject: { type: 'interview', id: 'v1' },
+      after: { scheduledAt: '2026-12-14T06:00:00.000Z', jobId: JOB, candidateId: 'arjun' },
+    },
+    'Interview scheduled',
+    'Arjun Menon',
+    'Booked for Mon 14 Dec, 10:00 Gulf time',
+  ],
+])('Scenario Outline: Each action appears in the job’s export: %j', (over, words, about, change) => {
+  const [row] = rows([entry({ ...over, note: 'Round 1' })]);
+  expect([row?.[2], row?.[3], row?.[6], row?.[7], row?.[8]]).toEqual([
+    words,
+    'Ayesha Perera',
+    about,
+    'Round 1',
+    change,
+  ]);
+});
+
+describe('Scenario: Dates use the workspace time zone', () => {
+  // 11 Dec 22:24 UTC is 12 Dec 02:24 in Gulf time.
+  const LATE = new Date('2026-12-11T22:24:50.000Z');
+
+  it('names the file by the workspace’s day', () => {
+    expect(auditFileName(JOB, LATE, defaultTimeZone)).toBe(`audit-${JOB}-2026-12-12.csv`);
+    expect(auditFileName(JOB, LATE, 'UTC')).toBe(`audit-${JOB}-2026-12-11.csv`);
+  });
+
+  it('says when it was exported in the workspace’s zone, and gives each row both times', () => {
+    const [, intro, row] = parse(csv([entry({ occurredAt: LATE })], { exportedAt: LATE }));
+    expect(intro?.[0]).toBe(
+      `Audit trail for job ${JOB}, exported 12 December 2026, 02:24 (Gulf time) by Ayesha Perera.`,
+    );
+    expect([row?.[0], row?.[1]]).toEqual(['2026-12-11T22:24:50.000Z', '2026-12-12 02:24:50']);
+  });
 });

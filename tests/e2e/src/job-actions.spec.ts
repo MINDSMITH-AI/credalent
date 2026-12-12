@@ -72,11 +72,24 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Close job' }).click();
   await expect(reason).toHaveValue('Closed Senior AI Engineer');
+  // AIV-P1-478: the dialog says what closing does to requests, client links and interviews.
+  await expect(dialog).toContainText(
+    'Open evidence requests are closed, so no reminders go out. Client links stop working. Interviews not yet held stay on the calendar until you cancel them.',
+  );
   await dialog.getByRole('button', { name: 'Close job' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Closed', { exact: true })).toBeVisible();
   // The closed job's pages stay readable.
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).toBeVisible();
+  // AIV-P1-478 "Every tab says the job is closed": the banner, and nothing that adds or contacts.
+  for (const tab of ['candidates', 'import', 'rubric']) {
+    await page.goto(`/app/jobs/${jobId}/${tab}`);
+    await expect(page.getByText('This job is closed. Reopen it to make changes.')).toBeVisible();
+    for (const name of ['Add CVs', 'Edit job details', 'Request evidence', 'Invite to interview'])
+      await expect(page.getByRole('button', { name })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reopen job' })).toBeVisible();
+  }
+  await expectAccessible(page);
 
   await page.goto('/app/jobs');
   await expect(page.getByRole('radio', { name: 'All 0' })).toBeChecked();
@@ -88,6 +101,9 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await expect(page).toHaveURL(/\?filter=closed$/);
   const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) });
   await expect(row).toContainText('Closed');
+  // AIV-P1-478: a closed job's next action is "Reopen job", never "Add CVs".
+  await expect(row.getByRole('link', { name: 'Reopen job' })).toBeVisible();
+  await expect(row).not.toContainText('Add CVs');
 
   await row.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await page.getByRole('button', { name: 'Reopen job' }).click();

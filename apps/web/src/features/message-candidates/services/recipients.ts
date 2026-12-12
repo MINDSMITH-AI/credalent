@@ -1,6 +1,7 @@
 import 'server-only';
 import { personLabel } from '@credalent/identity';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { assertJobOpen } from '@credalent/jobs';
 import type { TemplateData } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { packNextRound } from '@/features/decision-pack/domain/pack.ts';
@@ -78,6 +79,8 @@ export async function recipientsOf(ctx: WorkspaceContext, input: MessageInput) {
   const job = await getJobs().getJob(ctx, input.jobId);
   if (!job) throw new MessageRefused('recipients');
   await getWorkspaces().authorize(ctx, 'candidate.message', { jobId: job.id, clientId: job.clientId });
+  // Nobody is contacted about a closed job (AIV-P1-478): the send, the copy and the preview all start here.
+  assertJobOpen(job);
   const applicants = new Map((await getIntake().listApplicationsForJob(ctx, job.id)).map((a) => [a.applicationId, a]));
   const people = [...new Set(input.applicationIds)].map((id) => applicants.get(id));
   // SAFETY: someone with no application on this job refuses the whole send (AIV-P2-074).

@@ -1,5 +1,6 @@
 'use server';
 
+import { assertJobOpen } from '@credalent/jobs';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { WorkspaceError, type Invitation, type WorkspaceContext } from '@credalent/workspaces';
@@ -146,7 +147,10 @@ const inviteOwner = workspaceAction(
   'job.invite',
   async (ctx, input): Promise<InviteOwnerResult> => {
     // Row-level security hides another workspace's job, so a job read here is this workspace's.
-    if (!(await getJobs().getJob(ctx, input.jobId))) return { ok: false };
+    const job = await getJobs().getJob(ctx, input.jobId);
+    if (!job) return { ok: false };
+    // Nobody is invited to a closed job (AIV-P1-478).
+    assertJobOpen(job);
     const emailed = outboundOn();
     const { invitation, token } = await getWorkspaces().inviteToJob(
       ctx,

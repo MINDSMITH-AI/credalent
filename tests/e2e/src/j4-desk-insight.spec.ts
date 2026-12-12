@@ -328,6 +328,17 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
         name: 'Round 2 shortlist',
         members: [{ candidateId: sara }],
       });
+      // AIV-P1-476: the share is in the job's trail too.
+      await decisions.sharePack(ctx, {
+        packId,
+        recipients: [
+          {
+            name: 'Gulf Retail Group (synthetic)',
+            email: 'cpo@example.com',
+            view: { members: [{ candidateId: sara }] },
+          },
+        ],
+      });
       await decisions.recordDecisions(ctx, {
         packId,
         decisions: [{ candidateId: sara, decision: 'advance', note: reason }],
@@ -350,16 +361,23 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
     expect(download.suggestedFilename()).toMatch(new RegExp(`^audit-${jobId}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
     const file = await readFile(await download.path(), 'utf8');
     const [header, intro, ...rows] = file.trimEnd().split('\r\n');
-    expect(header).toBe('﻿"Time (UTC)","Action","Made by","Actor type","Kind","About","Reason","Change","Entry id"');
+    expect(header).toBe(
+      '﻿"Time (UTC)","Time (Gulf time)","Action","Made by","Actor type","Kind","About","Reason","Change","Entry id"',
+    );
     const zaidName = zaid.slice(0, zaid.indexOf('@'));
     expect(intro).toContain(`Audit trail for job ${jobId}, exported `);
-    expect(intro).toContain(` UTC by ${zaidName}.`);
+    expect(intro).toContain(` (Gulf time) by ${zaidName}.`);
     expect(rows.filter((r) => r.includes('"Decision recorded"'))).toEqual([
       expect.stringContaining(
         `,"Decision recorded","${zaidName}","user","","Sara Al Qahtani","${reason.replaceAll('"', '""')}","Advance",`,
       ),
     ]);
-    for (const action of ['Scoring guide approved', 'Score changed'])
+    for (const action of [
+      'Scoring guide approved',
+      'Score changed',
+      'Added to decision pack',
+      'Shortlist shared with client',
+    ])
       expect(rows.filter((r) => r.includes(`"${action}"`))).toHaveLength(1);
     expect(file).not.toContain('@');
     const audited = [{ actor_id: zaidId, subject_id: jobId, after: { rows: rows.length } }];

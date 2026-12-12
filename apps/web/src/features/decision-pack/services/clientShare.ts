@@ -66,12 +66,9 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
             }
           : undefined,
       );
-      return email
-        ? { status: 'sent' }
-        : {
-            status: 'linked',
-            links: links.map((l) => ({ client: l.clientName, url: `${env().AUTH_URL ?? ''}${sharePath(l.token)}` })),
-          };
+      // Each link once, to copy (AIV-P1-477); with sending off it is the only way the client gets it.
+      const copied = links.map((l) => ({ client: l.clientName, url: `${env().AUTH_URL ?? ''}${sharePath(l.token)}` }));
+      return { status: email ? 'sent' : 'linked', links: copied };
     });
   } catch (error) {
     unstable_rethrow(error);
@@ -113,4 +110,29 @@ export async function revokeClientLink(input: unknown): Promise<boolean> {
   if (!result) forbidden();
   revalidatePath(`/app/jobs/${jobId}/packs/${packId}`);
   return true;
+}
+
+/**
+ * "Issue a new link" (AIV-P1-477), from the person's confirm: the link gets a new token and the old one opens nothing,
+ * audited by the decisions module. The new link is returned once, to copy; never logged. Access as `revokeClientLink`;
+ * refused on a closed job. Null when it did not go through (the link ended meanwhile, or it failed).
+ */
+export async function reissueClientLink(input: unknown): Promise<string | null> {
+  const parsed = revokeInput.safeParse(input);
+  if (!parsed.success) return null;
+  const { jobId, packId, shareId } = parsed.data;
+  let result;
+  try {
+    result = await inActiveWorkspace((ctx) => getDecisions().reissueShareLink(ctx, shareId));
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof PackError && error.code === 'share_not_found') notFound();
+    if (!(error instanceof PackError)) failed('client link reissue failed', error);
+    return null;
+  }
+  if (!result) forbidden();
+  revalidatePath(`/app/jobs/${jobId}/packs/${packId}`);
+  revalidatePath(`/app/jobs/${jobId}/pack`);
+  return `${env().AUTH_URL ?? ''}${sharePath(result.value.token)}`;
 }

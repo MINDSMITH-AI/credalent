@@ -87,7 +87,9 @@ export function createDecisions(
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
     job: async (ctx, jobId) => {
       const job = await jobs.getJob(ctx, jobId);
-      return job && { jobId: job.id, clientId: job.clientId, hiringOwnerUserId: job.hiringOwnerUserId };
+      return (
+        job && { jobId: job.id, clientId: job.clientId, hiringOwnerUserId: job.hiringOwnerUserId, stage: job.stage }
+      );
     },
     ranking: async (ctx, jobId) => {
       const ranking = await assessment.listRanking(ctx, jobId);
@@ -177,6 +179,15 @@ export function createDecisions(
               // Whom the recruiter recommended to the client (AIV-P1-471), opaque ids, comma-separated (values are scalars).
               recommended: (share.view.recommended ?? []).join(','),
             },
+          },
+        ),
+      auditReissued: (ctx, pack, share) =>
+        audit.record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          {
+            action: 'pack.link_reissued',
+            subject: { type: 'pack', id: pack.id },
+            after: { jobId: pack.jobId, shareId: share.id },
           },
         ),
       auditRevoked: (ctx, pack, share) =>

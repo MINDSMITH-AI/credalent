@@ -96,6 +96,7 @@ export function requestStore(tx: Tx): RequestStore {
     openForJob: (workspaceId, jobId) =>
       tx
         .select({
+          id: request.id,
           candidateId: request.candidateId,
           status: request.status,
           sentAt: request.sentAt,
