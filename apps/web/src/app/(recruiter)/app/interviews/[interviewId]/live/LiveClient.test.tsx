@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
+import { AskAssistantProvider } from '@/features/assistant';
 import { LiveClient } from './LiveClient.tsx';
 
 // AIV-P1-196: the live interview page over the scorecard's own draft, the server action and the router faked. Daniel
@@ -177,8 +178,11 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
   it('"Ask this now" makes the next question the current one, and the score as you rate shows before and now', async () => {
     show();
     expect(screen.getByText('Next: Cost and reliability')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Ask this now' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask this now: Cost and reliability' }));
     expect(screen.getByText('Question 2 of 2 · Cost and reliability')).toBeTruthy();
+    // The button left with its row: the focus is on the new question's heading (WCAG 2.4.3).
+    // SAFETY: mutation check: removed the focus effect in LiveInterview -> this test failed
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: /^Cost and reliability/ }));
     expect(screen.getByRole('button', { name: 'Show the question on Retrieval and evaluation' })).toBeTruthy();
     await userEvent.click(
       within(screen.getByRole('region', { name: /^Cost and reliability/ })).getByRole('radio', {
@@ -186,16 +190,41 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
       }),
     );
     expect(
-      await screen.findByRole('img', { name: '67 of 100 backed by evidence now' }, { timeout: 3000 }),
+      await screen.findByRole('img', { name: '67 of 100 backed by evidence with these ratings' }, { timeout: 3000 }),
     ).toBeTruthy();
     expect(screen.getByRole('img', { name: '55 of 100 backed by evidence before' })).toBeTruthy();
     // AIV-P1-472: the marker the result carries once submitted.
     expect(screen.getByText('After: Observed')).toBeTruthy();
-    // The preview writes nothing: only the draft saves.
+    // The preview writes nothing: the draft save never carries the preview's ratings payload.
+    expect(fake.save.mock.calls.every(([arg]) => !('ratings' in (arg as object)))).toBe(true);
     expect(fake.preview).toHaveBeenCalledWith({
       interviewId: data().interviewId,
       ratings: [{ competencyId: competencies[1]?.competencyId, rating: 'clearly_shown' }],
     });
+  });
+
+  it("draws the assistant strip only inside the shell's AskAssistantProvider (AIV-P1-514)", () => {
+    const { unmount } = show();
+    expect(screen.queryByText('Ask Credalent, or let your agent do it')).toBeNull();
+    unmount();
+    render(
+      <IntlProvider {...intl}>
+        <AskAssistantProvider value={() => {}}>
+          <LiveClient data={data()} />
+        </AskAssistantProvider>
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Ask Credalent, or let your agent do it')).toBeTruthy();
+    expect(screen.getByText('get_interview_links')).toBeTruthy();
+  });
+
+  it('shows "Unassessed" with its icon on a row, and not again inside the opened card', async () => {
+    show();
+    const row = screen.getByRole('region', { name: 'The other questions' });
+    const chip = within(row).getByText('Unassessed');
+    expect(chip.querySelector('svg')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Show the question on Cost and reliability' }));
+    expect(within(row).getAllByText('Unassessed')).toHaveLength(1);
   });
 
   it('reads only, with a line saying why, for someone who may not fill it in', () => {

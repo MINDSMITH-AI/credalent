@@ -4,7 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Card, Ring, ValueBasis } from '@credalent/ui';
 import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 
-// AIV-P2-005: "Effect on the assessment", the Interview artboard's card at the top of the right column
+// AIV-P2-005: "Effect on the assessment" (now "Score if you submit now", AIV-P1-514), the Interview artboard's card at the top of the right column
 // (docs/01-design/artboards/Interview.dc.html): the empty line, a heading and a strength line per rating, the backed
 // score line and "Every change is logged with your name, the time and your note."
 // Deviations, each for the ticket, a rule, the data or another component:
@@ -109,7 +109,7 @@ export function ScoreEffect({ state, first, live = false }: { state: EffectState
         {state.status === 'ready' && (
           <div className="flex flex-wrap items-center justify-center gap-5">
             {ring(state.backedScore.from, t(live ? 'scorecard.effect.before' : 'scorecard.effect.now'))}
-            {ring(state.backedScore.to, t(live ? 'scorecard.effect.now' : 'scorecard.effect.after'))}
+            {ring(state.backedScore.to, t(live ? 'scorecard.effect.withRatings' : 'scorecard.effect.after'))}
           </div>
         )}
         {state.status === 'empty' && (

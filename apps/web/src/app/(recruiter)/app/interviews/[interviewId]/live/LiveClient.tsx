@@ -16,6 +16,8 @@ export function LiveClient({ data }: { data: ScorecardData }) {
   const scorecard = useScorecardController(data);
   const effect = useScoreEffectController(data, scorecard.draft);
   const [current, setCurrent] = useState(0);
+  // Null for members who may not ask: no assistant strip then.
+  const canAsk = useAskAssistant() !== null;
   const [first] = data.competencies;
   return (
     <LiveInterview
@@ -23,7 +25,7 @@ export function LiveClient({ data }: { data: ScorecardData }) {
       scorecardHref={`/app/interviews/${data.interviewId}`}
       current={current}
       onCurrent={setCurrent}
-      canAsk={useAskAssistant() !== null}
+      canAsk={canAsk}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} live />}
     />
   );

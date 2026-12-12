@@ -78,7 +78,7 @@ export type EffectPreview = Pick<ScorePreview, 'backedScore' | 'previewId'> & {
   changes: { competencyId: string; from: CompetencyState; to: CompetencyState }[];
 };
 
-/** One rated competency in "Effect on the assessment". */
+/** One rated competency in "Score if you submit now". */
 export type EffectLine = {
   competencyId: string;
   name: string;

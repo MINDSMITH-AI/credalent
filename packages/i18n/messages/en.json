@@ -5396,7 +5396,7 @@
         "findFor": "Find a time for {name}",
         "times": "Suggested times for {name}",
         "free": "No other interview in Credalent then.",
-        "noneFree": "No free time in the next four weeks. Choose another time.",
+        "noneFree": "No free time in the next four weeks. Pick another time.",
         "slot": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
         "offered": "{slot} · {client} offered this",
         "another": "Pick another time",
@@ -5679,13 +5679,13 @@
       "now": "now",
       "after": "after",
       "ring": "{score} of 100 backed by evidence {when}",
-      "before": "before"
+      "before": "before",
+      "withRatings": "with these ratings"
     },
     "startLive": "Start video interview",
     "live": {
       "pageTitle": "Live interview",
       "crumb": "Live",
-      "title": "{round} with {name}",
       "end": "End interview and review",
       "callEmpty": "No meeting link yet. Join the call from your calendar invitation and keep this page open beside it.",
       "callPrivacy": "Nothing is recorded here. Ratings and notes save as you go.",
@@ -5703,13 +5703,13 @@
       "next": "Next: {name}",
       "askNow": "Ask this now",
       "evidence": "Evidence so far",
-      "scoreTitle": "Score as you rate"
+      "scoreTitle": "Score as you rate",
+      "askNowFor": "Ask this now: {name}"
     },
     "linkSaved": "{tool} meeting link saved",
     "claimToTest": "Claim to test",
     "unassessed": "Unassessed",
-    "yourCall": "You record the outcome. Submitting is logged.",
-    "agent": "Ask Credalent, or let your agent do it"
+    "yourCall": "You record the outcome. Submitting is logged."
   },
   "interviewSummary": {
     "title": "Meeting summary",

@@ -22,13 +22,13 @@
 //   page must not say the interview exists.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Agent, Button, buttonClassName, Card, Chip, Note, PageHeader, Panel } from '@credalent/ui';
+import { Accordion, Agent, Button, buttonClassName, Card, Note, PageHeader, Panel } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ConsentLines, ConsentWording } from '@/features/interview-consent';
 import { liveCoverage, othersOf } from '../domain/scorecard.ts';
-import { Competency, CompetencyEvidence, RatingScale, type ScorecardView } from './Scorecard.tsx';
+import { Competency, CompetencyChip, CompetencyEvidence, RatingScale, type ScorecardView } from './Scorecard.tsx';
 
 type Ready = Extract<ScorecardView, { status: 'ready' }>;
 
@@ -58,6 +58,14 @@ export function LiveInterview({
   const coverage = liveCoverage(view.draft, othersOf(view.competencies));
   const shown = own[current] ?? own[0];
   const at = shown ? own.indexOf(shown) : -1;
+  // "Ask this now" leaves with its row, so the focus goes to the new question's heading (WCAG 2.4.3).
+  const moved = useRef(false);
+  const shownId = shown?.competencyId;
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    document.getElementById(`competency-${shownId}`)?.focus();
+  }, [shownId]);
   // scorecardHref builds the path from an opaque id, which typed routes cannot check.
   const scorecard = scorecardHref as Route;
   const end = view.canEdit ? (
@@ -121,7 +129,7 @@ export function LiveInterview({
           {t('scorecard.live.callPrivacy')}
         </Note>
         {canAsk && (
-          <Agent prompt={t('scorecard.agent')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+          <Agent prompt={t('interviews.agent.ask')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
         )}
         <div className="flex flex-col gap-1">
           {view.consent !== undefined && <ConsentLines consent={view.consent} scheduledAt={view.scheduledAt} />}
@@ -154,20 +162,22 @@ export function LiveInterview({
                       title={i === at + 1 ? t('scorecard.live.next', { name: competency.name }) : competency.name}
                       action={
                         <>
-                          {competency.evidence?.claimOnly ? (
-                            <Chip tone="warn">{t('scorecard.claimToTest')}</Chip>
-                          ) : (
-                            (!competency.evidence || competency.evidence.items.length === 0) && (
-                              <Chip>{t('scorecard.unassessed')}</Chip>
-                            )
-                          )}
-                          <Button size="compact" onClick={() => onCurrent(i)}>
+                          <CompetencyChip competency={competency} />
+                          <Button
+                            size="compact"
+                            aria-label={t('scorecard.live.askNowFor', { name: competency.name })}
+                            onClick={() => {
+                              // This button goes with its row: the focus moves to the new current question.
+                              moved.current = true;
+                              onCurrent(i);
+                            }}
+                          >
                             {t('scorecard.live.askNow')}
                           </Button>
                         </>
                       }
                     >
-                      <Competency competency={competency} view={view} withEvidence={false} />
+                      <Competency competency={competency} view={view} withEvidence={false} withChip={false} />
                     </Accordion>
                   ),
                 )}

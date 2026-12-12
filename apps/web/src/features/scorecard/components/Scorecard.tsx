@@ -75,8 +75,8 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 //   (AGENTS.md 1.6, the merged rule of AIV-P1-045 and AIV-P1-113);
 // - a source backed by an uploaded file is a link for admins and recruiters only; an interviewer or hiring owner reads
 //   its name (AGENTS.md 1.9);
-// - "Effect on the assessment" is a slot (`effect`) at the top of the right column: the live preview (AIV-P2-005) has
-//   its own controller and component, `ScoreEffect`;
+// - "Score if you submit now" (was "Effect on the assessment") is a slot (`effect`) at the top of the right column:
+//   the live preview (AIV-P2-005) has its own controller and component, `ScoreEffect`;
 // - the evidence states its limit once and a claim reads "Claim only" in neutral ink, as on the profile; the rounds
 //   read "Round 1", "Round 2" and "Round 3", the subtitle no longer says "structured screen", and the notes placeholder
 //   is "What the candidate said or did", where the artboard draws "Evidence, not impressions" (AIV-P1-165 §11, §12);
@@ -118,7 +118,8 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 //   evidence, not the ticket's Strong, as one interviewer's word is never a second source (AGENTS.md 1.6);
 // - the subtitle is the 14/20 px body size, not 15/22 px, and the card padding is the shared Card's 16 px, not 20 px:
 //   the tokens and @credalent/ui have neither;
-// - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's;
+// - the assistant strip (AIV-P1-514) only names the tool, for who may ask; the drawer, sidebar, search and top bar are
+//   the shell's;
 // - AIV-P1-288: one line per rating says what it does, from the assessment's rule (RATING_TARGET), now once in the
 //   scale card at the top, not under each competency (AIV-P1-387); a refused submit reads "Not submitted: N to fix" under the button with a list whose items take
 //   the focus to each note, and "Draft saved" beside it: the artboard draws neither. The ticket's "recorded on the
@@ -211,7 +212,7 @@ export function Scorecard({
   findings?: ReadonlyMap<string, readonly Finding[]>;
   /** The meeting-summary panel: the first field of the form (AIV-P1-387). */
   children?: ReactNode;
-  /** "Effect on the assessment" (AIV-P2-005), in the right column. */
+  /** "Score if you submit now" (AIV-P2-005, AIV-P1-514), in the right column. */
   effect?: ReactNode;
   /** What the submit's preview card shows: the evidence the ratings add. */
   confirmBody?: ReactNode;
@@ -308,7 +309,7 @@ export function Scorecard({
       <div className="flex flex-col gap-6">
         {/* The assistant strip, for who may ask (AIV-P1-514): it names the tool and suggests nothing. */}
         {canAsk && (
-          <Agent prompt={t('scorecard.agent')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+          <Agent prompt={t('interviews.agent.ask')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
         )}
         {!view.canEdit && (
           <p className="text-body text-text">
@@ -614,12 +615,15 @@ export function Competency({
   view,
   findings = new Map(),
   withEvidence = true,
+  withChip = true,
 }: {
   competency: ScorecardCompetency;
   view: Ready;
   findings?: ReadonlyMap<string, readonly Finding[]>;
   /** The live page shows the evidence beside the question, as "Evidence so far" (AIV-P1-514). */
   withEvidence?: boolean;
+  /** Off where the row above the card already shows the chip (the live page's other questions). */
+  withChip?: boolean;
 }) {
   const t = useTranslations();
   const { competencyId: id, name, evidence } = competency;
@@ -632,20 +636,14 @@ export function Competency({
     <Card>
       <section aria-labelledby={`competency-${id}`} className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 id={`competency-${id}`} className="flex-[1_1_220px] font-display text-section text-text">
+          {/* Focusable, so the live page can move the focus here when it changes question (AIV-P1-514). */}
+          <h2 id={`competency-${id}`} tabIndex={-1} className="flex-[1_1_220px] font-display text-section text-text">
             {name}{' '}
             <span className="font-sans text-meta font-normal text-text-2 tabular-nums">
               {t('candidateProfile.weight', { weight: competency.weightPercent })}
             </span>
           </h2>
-          {/* What the round tests: a claim with nothing behind it, or a competency with no evidence at all. */}
-          {evidence?.claimOnly ? (
-            <Chip tone="warn" icon={claimIcon}>
-              {t('scorecard.claimToTest')}
-            </Chip>
-          ) : (
-            (!evidence || evidence.items.length === 0) && <Chip icon={unassessedIcon}>{t('scorecard.unassessed')}</Chip>
-          )}
+          {withChip && <CompetencyChip competency={competency} />}
           {evidence?.lead && <Standing {...evidence.lead} />}
         </div>
         {withEvidence && (
@@ -792,6 +790,22 @@ export function Competency({
  * proven level rests on highlighted), the limit and the sources. On the scorecard's card, and the live page's "Evidence
  * so far" (AIV-P1-514).
  */
+/**
+ * What the round tests, as a chip with its icon and word (AIV-P1-514): "Claim to test" for a competency that rests on
+ * claims only, "Unassessed" for one with no evidence at all; nothing for one with evidence behind it.
+ */
+export function CompetencyChip({ competency: { evidence } }: { competency: Pick<ScorecardCompetency, 'evidence'> }) {
+  const t = useTranslations();
+  if (evidence?.claimOnly)
+    return (
+      <Chip tone="warn" icon={claimIcon}>
+        {t('scorecard.claimToTest')}
+      </Chip>
+    );
+  if (!evidence || evidence.items.length === 0) return <Chip icon={unassessedIcon}>{t('scorecard.unassessed')}</Chip>;
+  return null;
+}
+
 export function CompetencyEvidence({
   competency: { evidence },
   findings: found = [],

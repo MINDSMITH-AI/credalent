@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
+import { AskAssistantProvider } from '@/features/assistant';
 import { ScorecardClient } from './ScorecardClient.tsx';
 
 // AIV-P2-004: the scorecard form with its controller, the server action and the router faked. Daniel Novak’s Round 1
@@ -135,6 +136,23 @@ const show = (over: Partial<ScorecardData> = {}) =>
 
 const card = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
 const rating = (name: string) => within(card(name)).getByRole('radiogroup', { name: `Your assessment: ${name}` });
+
+describe('The assistant strip (AIV-P1-514)', () => {
+  it("shows inside the shell's AskAssistantProvider and draws nothing without it", () => {
+    const { unmount } = show();
+    expect(screen.queryByText('Ask Credalent, or let your agent do it')).toBeNull();
+    unmount();
+    render(
+      <IntlProvider {...intl}>
+        <AskAssistantProvider value={() => {}}>
+          <ScorecardClient data={data()} />
+        </AskAssistantProvider>
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Ask Credalent, or let your agent do it')).toBeTruthy();
+    expect(screen.getByText('get_interview_links')).toBeTruthy();
+  });
+});
 
 describe('Scenario: Scorecard shows what to test', () => {
   it('draws the header, the rounds and each competency with its evidence, source, questions, rating and note', () => {
