@@ -12,7 +12,15 @@ export const PAGE_SIZE = 25;
 
 /** A first pass as a row shows it, or why there is none yet. */
 export type RowFirstPass =
-  | { status: 'done'; backed: number; of: number; nextStep: NextStep; restsOn: RestsOn }
+  | {
+      status: 'done';
+      backed: number;
+      of: number;
+      /** Each shown must-have's status, in the first pass's order: backed counts, a claim counts zero (AGENTS.md 1.6). */
+      mustHaves: ('backed' | 'claim' | 'none')[];
+      nextStep: NextStep;
+      restsOn: RestsOn;
+    }
   | { status: 'awaiting_rubric' | 'pending' };
 
 export type InboxRow = {
@@ -90,6 +98,7 @@ const shown = (firstPasses: JobFirstPasses, candidateId: string): RowFirstPass =
         status: 'done',
         backed: found.backed,
         of: found.mustHaves.length,
+        mustHaves: found.mustHaves.map((m) => m.status),
         nextStep: found.nextStep,
         restsOn: found.restsOn,
       }

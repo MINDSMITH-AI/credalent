@@ -47,6 +47,14 @@ describe('Credalent Blue structure', () => {
     expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
   });
 
+  it('Agent shows every tool it is given', () => {
+    render(
+      <Agent prompt="Ask" suggestions={[]} onSelect={() => {}} tool={['add_cvs_from_chat', 'get_cv_upload_link']} />,
+    );
+    expect(screen.getByText('add_cvs_from_chat')).toBeTruthy();
+    expect(screen.getByText('get_cv_upload_link')).toBeTruthy();
+  });
+
   it('Empty shows heading, sentence and its action', () => {
     render(
       <Empty title="No jobs yet" action={<button type="button">Add job</button>}>

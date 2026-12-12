@@ -1,10 +1,14 @@
 'use client';
 
 import type { FollowUpPolicy } from '@credalent/evidence';
+import { useTranslations } from '@credalent/i18n/react';
+import { PageHeader } from '@credalent/ui';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { Inbox } from '@/features/inbox/components/Inbox.tsx';
+import { AssessAll } from '@/features/inbox/components/InboxBulk.tsx';
 import type { InboxData } from '@/features/inbox/domain/inbox.ts';
 import { useInboxBulkController } from '@/features/inbox/hooks/useInboxBulkController.ts';
 import { useFirstPassController } from '@/features/inbox/hooks/useFirstPassController.ts';
@@ -15,12 +19,19 @@ export function InboxClient({
   data,
   canSendEvidence,
   followUpPolicy,
+  actions,
+  onAsk,
 }: {
   data: InboxData;
   /** Whether sending is on here (OUTBOUND, AIV-P1-165): off, the request is created and its link copied. */
   canSendEvidence: boolean;
   followUpPolicy: FollowUpPolicy;
+  /** The page's links (Add CVs, Talent pool), made on the server. */
+  actions: ReactNode;
+  /** Opens Ask Credalent with a question; composed by the shell at integration, unwired until then. */
+  onAsk?: ((question: string) => void) | undefined;
 }) {
+  const t = useTranslations('inbox');
   const view = useInboxController(data);
   // AIV-P1-466: the row's "Request evidence" opens the shared preview here, for the row's person and job.
   const router = useRouter();
@@ -56,41 +67,55 @@ export function InboxClient({
         })),
     );
   };
+  const bulkView = {
+    ...bulk,
+    onPreview: (to: Parameters<typeof bulk.onPreview>[0], personIds: readonly string[]) => {
+      removal.onCancel();
+      bulk.onPreview(to, personIds);
+    },
+    onRemove,
+  };
   return (
-    <Inbox
-      view={{ ...view, onViewChange }}
-      bulk={{
-        ...bulk,
-        onPreview: (to, personIds) => {
-          removal.onCancel();
-          bulk.onPreview(to, personIds);
-        },
-        onRemove,
-      }}
-      firstPass={firstPass}
-      request={{
-        onOpen: (row) => {
-          bulk.onCancel();
-          removal.onCancel();
-          void request.onOpen([{ candidateId: row.personId, name: row.name }], {
-            jobId: row.jobId,
-            jobTitle: row.jobTitle,
-          });
-        },
-        preview: <EvidenceRequestPreview view={request} />,
-      }}
-      removePreview={
-        <RemoveFromJob
-          view={{
-            ...removal,
-            async onConfirm() {
-              await removal.onConfirm();
-              // Or the next bulk action would start from the people just removed (AGENTS.md 1.5).
-              bulk.clearSelection();
-            },
-          }}
-        />
-      }
-    />
+    <>
+      <PageHeader
+        title={t('title')}
+        description={t('description', { count: data.rows.length })}
+        actions={
+          <>
+            {actions}
+            <AssessAll rows={view.rows} bulk={bulkView} primary={firstPass.people.length === 0} />
+          </>
+        }
+      />
+      <Inbox
+        view={{ ...view, onViewChange }}
+        bulk={bulkView}
+        onAsk={onAsk}
+        firstPass={firstPass}
+        request={{
+          onOpen: (row) => {
+            bulk.onCancel();
+            removal.onCancel();
+            void request.onOpen([{ candidateId: row.personId, name: row.name }], {
+              jobId: row.jobId,
+              jobTitle: row.jobTitle,
+            });
+          },
+          preview: <EvidenceRequestPreview view={request} />,
+        }}
+        removePreview={
+          <RemoveFromJob
+            view={{
+              ...removal,
+              async onConfirm() {
+                await removal.onConfirm();
+                // Or the next bulk action would start from the people just removed (AGENTS.md 1.5).
+                bulk.clearSelection();
+              },
+            }}
+          />
+        }
+      />
+    </>
   );
 }

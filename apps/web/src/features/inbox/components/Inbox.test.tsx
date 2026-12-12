@@ -8,6 +8,7 @@ import type { InboxData, InboxRow } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
 import type { FirstPassView } from '../domain/firstPass.ts';
 import { Inbox, type InboxView } from './Inbox.tsx';
+import { AssessAll } from './InboxBulk.tsx';
 
 // AIV-P1-021: the states and lines the e2e spec does not reach on its seed (loading, error, a line on CV text alone,
 // a summary that could not be written, a job still awaiting its rubric). Synthetic cast only (personas.md).
@@ -37,7 +38,14 @@ const row = (personId: string, name: string, firstPass: InboxRow['firstPass']): 
   answered: false,
 });
 const done = (backed: number, restsOn: Extract<InboxRow['firstPass'], { status: 'done' }>['restsOn']) =>
-  ({ status: 'done', backed, of: 3, nextStep: backed >= 2 ? 'assess_fully' : 'request_evidence', restsOn }) as const;
+  ({
+    status: 'done',
+    backed,
+    of: 3,
+    mustHaves: Array.from({ length: 3 }, (_, i) => (i < backed ? 'backed' : 'claim')),
+    nextStep: backed >= 2 ? 'assess_fully' : 'request_evidence',
+    restsOn,
+  }) as const;
 
 const rows = [
   row(
@@ -78,7 +86,11 @@ const ready = (overrides: Partial<Extract<InboxView, { status: 'ready' }>> = {})
   onShowMore: vi.fn(),
   ...overrides,
 });
-const rowOf = (name: string) => screen.getByRole('row', { name: new RegExp(`^${name}`) });
+// A person's row is the list item whose name heads it (the bulk preview's own list is outside the list region).
+const rowOf = (name: string) =>
+  within(screen.getByRole('region', { name: 'New applications, strongest first pass first' }))
+    .getAllByRole('listitem')
+    .find((li) => li.querySelector('.font-semibold')?.textContent === name) as HTMLElement;
 
 describe('Inbox', () => {
   it('says it is loading', () => {
@@ -137,6 +149,29 @@ describe('Inbox', () => {
     expect(within(rowOf('Tarek Mansour')).getByText('Built the deploy pipeline.')).toBeTruthy();
   });
 
+  // Scenario: A first pass is a first pass.
+  it('draws the Mix with its counts, the must-haves in words and the first-pass-only note', () => {
+    show(<Inbox view={ready()} />);
+    const sneha = rowOf('Sneha Iyer');
+    expect(within(sneha).getByRole('img', { name: '2 backed, 1 claim, 0 unknown' })).toBeTruthy();
+    expect(within(sneha).getByText('Must-have 1 · backed')).toBeTruthy();
+    expect(within(sneha).getByText('Must-have 3 · claim')).toBeTruthy();
+    expect(within(sneha).getByText(/First pass only\. A full assessment collects evidence/)).toBeTruthy();
+    // The legend shows once, under the first row's bar.
+    expect(screen.getAllByText('Backed by evidence')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Show details for Sneha Iyer' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+  });
+
+  it("opens the Ask Credalent drawer with the strip's question, and says nothing changes until confirmed", async () => {
+    const onAsk = vi.fn();
+    show(<Inbox view={ready()} onAsk={onAsk} />);
+    expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Who should I assess first?' }));
+    expect(onAsk).toHaveBeenCalledWith('Who should I assess first?');
+  });
+
   it('says what a line rests on when there is no cited line', () => {
     show(<Inbox view={ready()} />);
     expect(within(rowOf('Paolo Garcia')).getByText('CV only. Every must-have rests on a claim.')).toBeTruthy();
@@ -160,7 +195,7 @@ describe('Inbox', () => {
     expect(within(rowOf('Paolo Garcia')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
   });
 
-  // AIV-P1-276. SAFETY: mutation check: ignored `answered` in NextStepCell -> this test failed (Request evidence shown)
+  // AIV-P1-276. SAFETY: mutation check: ignored `answered` in NextStep -> this test failed (Request evidence shown)
   it('Scenario: The Inbox follows the answer: "Answered your request: review the answer", never "Request evidence"', () => {
     const cvOnly = { source: 'cv_only' } as const;
     const answered = { ...row('p-lukas', 'Lukas Schmidt', done(0, cvOnly)), answered: true };
@@ -183,7 +218,7 @@ describe('Inbox', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
-  it('AIV-P1-022: flags several jobs and an earlier submission, each an icon whose words are its name', () => {
+  it('AIV-P1-022: flags several jobs and an earlier submission, each a chip with an icon and its words', () => {
     const tarek = { ...row('p-tarek', 'Tarek Mansour', done(3, null)), jobs: 2 };
     const anna = {
       ...row('p-anna', 'Anna Schmidt', { ...done(2, null), nextStep: 'check_before_acting' as const }),
@@ -191,9 +226,9 @@ describe('Inbox', () => {
     };
     show(<Inbox view={ready({ rows: [tarek, anna] })} />);
     expect(within(rowOf('Tarek Mansour')).getByText('2 jobs · best fit shown')).toBeTruthy();
-    const several = within(rowOf('Tarek Mansour')).getByRole('button', { name: 'Applied to 2 jobs' });
+    const several = within(rowOf('Tarek Mansour')).getByText('Applied to 2 jobs');
     expect(several.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    const submitted = within(rowOf('Anna Schmidt')).getByRole('button', { name: 'Already submitted, Tue 3 Nov' });
+    const submitted = within(rowOf('Anna Schmidt')).getByText('Already submitted, Tue 3 Nov');
     expect(submitted.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(within(rowOf('Anna Schmidt')).getByRole('link', { name: 'Check before acting' })).toBeTruthy();
     expect(within(rowOf('Anna Schmidt')).queryByText(/Applied to/)).toBeNull();
@@ -202,7 +237,7 @@ describe('Inbox', () => {
   it('AIV-P2-140: a person a new application brought back reads "Was archived on", with an icon', () => {
     const hala = { ...row('p-hala', 'Hala Saleh', done(2, null)), wasArchivedAt: new Date('2026-12-03T09:00:00.000Z') };
     show(<Inbox view={ready({ rows: [hala] })} />);
-    const flag = within(rowOf('Hala Saleh')).getByRole('button', { name: 'Was archived on 3 December 2026' });
+    const flag = within(rowOf('Hala Saleh')).getByText('Was archived on 3 December 2026');
     expect(flag.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });
@@ -261,6 +296,16 @@ describe('Inbox bulk actions', () => {
     show(<Inbox view={ready()} bulk={bulk()} />);
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Select Fatima Al Hammadi' })).toBeTruthy();
+  });
+
+  // Scenario: Bulk assess is previewed and confirmed. SAFETY: mutation check: made the button call onConfirm -> this test failed
+  it('Scenario: "Assess all 2" only opens the preview of everyone shown; nothing moves', async () => {
+    const onPreview = vi.fn();
+    const onConfirm = vi.fn(async () => undefined);
+    show(<AssessAll rows={rows.slice(0, 2)} bulk={bulk({ onPreview, onConfirm })} primary />);
+    await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
+    expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima', 'p-sneha']);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('Scenario: Never a rejection action: the bar offers Assess fully and Add to talent pool only', async () => {

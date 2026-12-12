@@ -1,8 +1,9 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { BulkActionBar, PreviewBanner, SuccessBanner } from '@credalent/ui';
+import { BulkActionBar, Button, PreviewBanner, SuccessBanner } from '@credalent/ui';
 import { MAX_MOVE, MOVES, type InboxBulkView, type Move } from '../domain/bulk.ts';
+import type { InboxRow } from '../domain/inbox.ts';
 
 // AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
 // AIV-P1-023: the Inbox artboard's bulk bar and its preview. Deviations, each for a ticket or a rule:
@@ -78,5 +79,37 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
         onPreview={({ to, ids }) => (to === 'remove' ? onRemove?.(ids) : bulk.onPreview(to, ids))}
       />
     </>
+  );
+}
+
+/**
+ * "Assess all N" (R-Inbox's header button): opens the bulk preview for the people the view shows, up to the bulk limit.
+ * It moves nobody: Confirm in the preview does, and everyone is listed first (AGENTS.md 1.5).
+ */
+export function AssessAll({
+  rows,
+  bulk,
+  primary,
+}: {
+  rows: readonly InboxRow[];
+  bulk: InboxBulkView;
+  primary: boolean;
+}) {
+  const t = useTranslations('inbox.bulk');
+  if (rows.length === 0) return null;
+  const tooMany = rows.length > MAX_MOVE;
+  return (
+    <Button
+      variant={primary ? 'primary' : 'secondary'}
+      disabled={tooMany}
+      onClick={() =>
+        bulk.onPreview(
+          'assessing',
+          rows.map((row) => row.personId),
+        )
+      }
+    >
+      {tooMany ? t('tooMany', { max: MAX_MOVE }) : t('assessAll', { count: rows.length })}
+    </Button>
   );
 }
