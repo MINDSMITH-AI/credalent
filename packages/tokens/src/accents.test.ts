@@ -26,6 +26,7 @@ describe('Workspace accents (ADR-016)', () => {
 
   for (const theme of ['light', 'dark'] as const) {
     const c: Record<string, string> = tokens.color[theme];
+    // SAFETY: mutation check: light accent-amber #8A4B08 -> #C77A1E -> "light: --on-accent on --accent-amber" failed
     it.each(ACCENTS)(`${theme}: --on-accent on --%s, and --%s as text on every surface, reach 4.5:1`, (accent) => {
       const value = c[accent] ?? '';
       expect(contrast(c['on-accent'] ?? '', value)).toBeGreaterThanOrEqual(4.5);

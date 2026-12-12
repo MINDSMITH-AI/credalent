@@ -25,6 +25,19 @@ describe('Scenario: The ring shows the backed score solid and the claim range do
     expect(container.textContent).toBe('72backed');
   });
 
+  // SAFETY: mutation check: claimDashes back to Math.max(1, …) from backed + CAP_CLEARANCE -> this test failed
+  it('a claim range shorter than the cap gap is never drawn past its top (72 up to 73, inline)', () => {
+    const { container } = render(<Ring value={72} upTo={73} size="inline" {...words} />);
+    const claim = part(container, 'claimed');
+    const c = 2 * Math.PI * Number(claim?.getAttribute('r'));
+    const steps = (claim?.getAttribute('stroke-dasharray') ?? '').split(' ').map(Number).slice(0, -2);
+    // Dashes and the gaps between them; the gap after the last dash draws nothing.
+    const drawn = steps.length > 2 ? steps.slice(0, -1).reduce((a, b) => a + b, 0) : (steps[0] ?? 0);
+    const end = -Number(claim?.getAttribute('stroke-dashoffset')) + drawn;
+    expect(end).toBeLessThanOrEqual(0.73 * c + 1e-9);
+    expect(-Number(claim?.getAttribute('stroke-dashoffset'))).toBeGreaterThanOrEqual(0.72 * c - 1e-9);
+  });
+
   it('has one accessible name with both numbers', () => {
     render(<Ring value={72} upTo={85} {...words} />);
     expect(screen.getByRole('img', { name: words.label })).toBeTruthy();
