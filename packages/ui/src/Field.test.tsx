@@ -36,6 +36,7 @@ describe('Input and Label', () => {
     const input = screen.getByRole('textbox', { name: 'Email' });
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.className).toContain('aria-invalid:border-err-text');
+    expect(input.className).toContain('aria-invalid:inset-ring-err-text');
   });
 
   it('a disabled input cannot be edited', async () => {

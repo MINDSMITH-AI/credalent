@@ -23,6 +23,7 @@ const sections = [
   'strength',
   'level',
   'score',
+  'numbers',
   'need',
   'evidence',
   'competency',

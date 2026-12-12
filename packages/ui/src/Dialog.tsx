@@ -94,7 +94,7 @@ export function Dialog({
     <DialogPrimitive.Root {...root}>
       {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-bg/80 transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-panel/40 transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none" />
         <div
           className={cx(
             'pointer-events-none fixed z-50 flex',
@@ -104,7 +104,7 @@ export function Dialog({
           <DialogPrimitive.Content
             className={cx(
               'pointer-events-auto relative flex max-h-full w-full flex-col overflow-y-auto border-border bg-surface-raised shadow-pop',
-              side ? 'max-w-md border-s' : 'max-w-3xl rounded-card border',
+              side ? 'max-w-md border-s' : 'max-w-137.5 rounded-dialog border',
               'pb-6 has-data-dialog-footer:pb-0',
               'transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none',
               className,

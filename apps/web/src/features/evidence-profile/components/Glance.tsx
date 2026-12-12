@@ -19,7 +19,7 @@
 //   waiting state.
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Card, MatchRing, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Button, Card, ReviewBadge, Ring, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -103,11 +103,11 @@ export function GlanceSummary({
       {score ? (
         // The ink band: the panel tokens are dark in both themes, so it reads in light and dark (AIV-P1-501).
         <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-panel p-6 text-on-panel">
-          <MatchRing
+          <Ring
             value={score.backedScore}
+            upTo={score.upperBound}
             label={caption}
             unit={t('evidenceProfile.simple.ofHundred')}
-            percentSign=""
             unavailableLabel={t('score.unavailable')}
           />
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">

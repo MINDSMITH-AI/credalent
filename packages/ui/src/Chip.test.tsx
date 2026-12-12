@@ -59,10 +59,29 @@ describe('StatusBadge tokens', () => {
     render(<Chip>Applied to 5 roles</Chip>);
     const classes = screen.getByText('Applied to 5 roles').className.split(' ');
     expect(classes).toEqual(
-      expect.arrayContaining(['bg-surface-subtle', 'text-text-2', 'rounded-full', 'min-h-6.5', 'max-w-full']),
+      expect.arrayContaining([
+        'bg-surface-subtle',
+        'text-text-2',
+        'rounded-tag',
+        'text-chip',
+        'min-h-6.5',
+        'max-w-full',
+      ]),
     );
     expect(
       contrast(resolveColour('text-text-2', theme) ?? '', resolveColour('bg-surface-subtle', theme) ?? ''),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('Chip ai tone', () => {
+  it.each<Theme>(['light', 'dark'])('uses the ai tokens with 4.5:1 text in %s', (theme) => {
+    render(<Chip tone="ai">Suggested</Chip>);
+    expect(screen.getByText('Suggested').className.split(' ')).toEqual(
+      expect.arrayContaining(['bg-ai-bg', 'text-ai-text', 'border-ai-border']),
+    );
+    expect(
+      contrast(resolveColour('text-ai-text', theme) ?? '', resolveColour('bg-ai-bg', theme) ?? ''),
     ).toBeGreaterThanOrEqual(4.5);
   });
 });

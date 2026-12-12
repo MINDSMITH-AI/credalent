@@ -30,10 +30,10 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 - **Description:** one line under the title in `text-body text-text-2`, `max-w-prose`: what the page is for (lists) or the record's tags (detail: status, type, Synthetic).
 - **Actions** on the right, wrapping under the title on narrow screens. At most one primary button per view (DESIGN.md); operator status changes are secondary buttons that open the preview-confirm card.
 
-## Stat tile (`StatTile`, `@credalent/ui`)
+## Stat tile (`Kpi`, `@credalent/ui`)
 
-- `rounded-card border bg-surface p-4 shadow-1`.
-- Label `text-meta font-semibold text-text-2`; figure `font-display text-section tabular-nums`; the `ValueBasis` marker beside it.
+- The Credalent Blue `.cr-kpi` card: `rounded-card border bg-surface p-6 shadow-1` (docs/01-design/credalent-blue/components/Kpi).
+- Label `text-label text-text-2`; figure `text-metric tabular-nums`; the `ValueBasis` marker beside it (required by type).
 - Optional detail line (`text-meta text-text-2`: what the figure rests on, "Oldest waiting 2 days") and one link at the foot ("View approvals").
 - No figure: "Not yet available" in words with its marker, never 0. Never coloured by good or bad.
 - Tiles sit in a responsive grid (`sm:grid-cols-2 xl:grid-cols-4`). They are not the page's structure: a dashboard leads with what needs an operator's decision (see Home), as the recruiter Value dashboard leads with "Needs a human decision".

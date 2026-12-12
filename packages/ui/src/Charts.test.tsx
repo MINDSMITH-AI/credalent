@@ -1,0 +1,79 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Mix, Pipeline, Vbar } from './Charts.tsx';
+
+afterEach(cleanup);
+const keyLabels = { backed: 'Backed by evidence', claim: 'Rests on a claim', unknown: 'Unknown' };
+const mix = { label: '96 backed, 54 claim, 34 unknown', unavailableLabel: 'Cannot be shown' };
+const seg = (c: Element, name: string) => c.querySelector<HTMLElement>(`[data-part="${name}"]`);
+
+describe('Scenario: The evidence mix keeps claims apart from backed scores', () => {
+  // SAFETY: mutation check: claim segment score-hatch -> score-solid -> this test failed
+  // SAFETY: mutation check: backed segment flex: backed -> flex: backed + claim -> this test failed
+  it('96 backed, 54 claim, 34 unknown: the claim is the hatch, sized by its own count', () => {
+    const { container } = render(<Mix backed={96} claim={54} unknown={34} {...mix} keyLabels={keyLabels} />);
+    expect(seg(container, 'backed')?.style.flexGrow).toBe('96');
+    expect(seg(container, 'claimed')?.style.flexGrow).toBe('54');
+    expect(seg(container, 'claimed')?.classList.contains('score-hatch')).toBe(true);
+    expect(seg(container, 'claimed')?.classList.contains('score-solid')).toBe(false);
+    expect(seg(container, 'unknown')?.style.flexGrow).toBe('34');
+    expect(screen.getByRole('img', { name: mix.label })).toBeTruthy();
+    expect(container.textContent).toBe('Backed by evidenceRests on a claimUnknown');
+  });
+
+  it('nothing counted reads as all unknown; the legend is left out when not given', () => {
+    const { container } = render(<Mix backed={0} claim={0} unknown={0} {...mix} />);
+    expect(seg(container, 'backed')).toBeNull();
+    expect(seg(container, 'claimed')).toBeNull();
+    expect(seg(container, 'unknown')).not.toBeNull();
+    expect(container.textContent).toBe('');
+  });
+
+  it('refuses a negative or fractional count', () => {
+    expect(() => render(<Mix backed={-1} claim={0} unknown={0} {...mix} />)).toThrow('Mix: values out of range');
+    vi.stubEnv('NODE_ENV', 'production');
+    const { container } = render(<Mix backed={1.5} claim={0} unknown={0} {...mix} />);
+    vi.unstubAllEnvs();
+    expect(container.textContent).toBe('Cannot be shown');
+  });
+});
+
+describe('Vbar', () => {
+  const bars = [
+    { label: 'M', value: 52, text: '52' },
+    { label: 'S', value: 88, text: '88', tone: 'on' as const },
+  ];
+
+  it('every bar prints its number and label, at its share of the height', () => {
+    const { container } = render(<Vbar bars={bars} unavailableLabel="x" />);
+    const items = [...container.querySelectorAll('li')];
+    expect(items.map((li) => li.textContent)).toEqual(['52M', '88S']);
+    const fills = items.map((li) => li.querySelector<HTMLElement>('[aria-hidden="true"]'));
+    expect(fills.map((f) => f?.style.height)).toEqual(['52%', '88%']);
+    expect(fills[1]?.classList.contains('score-solid')).toBe(true);
+  });
+
+  it('scales to max and refuses a bar over it', () => {
+    const { container } = render(<Vbar bars={[{ label: 'W1', value: 5, text: '5' }]} max={20} unavailableLabel="x" />);
+    expect(container.querySelector<HTMLElement>('[aria-hidden="true"]')?.style.height).toBe('25%');
+    expect(() =>
+      render(<Vbar bars={[{ label: 'W1', value: 21, text: '21' }]} max={20} unavailableLabel="x" />),
+    ).toThrow('Vbar: values out of range');
+  });
+});
+
+describe('Pipeline', () => {
+  it('links each stage with its count, and marks the current one', () => {
+    render(
+      <Pipeline
+        current={1}
+        stages={[
+          { label: 'Applied', count: '184', href: '#applied' },
+          { label: 'Evidence checked', count: '96', href: '#evidence' },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('link', { name: '184 Applied' }).getAttribute('aria-current')).toBeNull();
+    expect(screen.getByRole('link', { name: '96 Evidence checked' }).getAttribute('aria-current')).toBe('step');
+  });
+});

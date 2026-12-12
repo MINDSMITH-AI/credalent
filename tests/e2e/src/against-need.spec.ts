@@ -16,7 +16,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-172, group 6: "Against what the job needs" on Sara Al Qahtani's profile, in a workspace of its own whose
 // scores the assessment computed: the radar's axis labels give their full names to the keyboard, the badge matches the
-// striped bar ("3 short, partly claimed"), and no empty band sits above the Fit card. Synthetic cast only.
+// striped bar ("Claim only"), and no empty band sits above the Fit card. Synthetic cast only.
 const NEEDS = [
   // [name, needed, proven, claimed]
   ['LLM system deployment and reliability', 4, 1, 3],
@@ -139,7 +139,7 @@ const section = (page: Page) => page.getByRole('region', { name: 'Against what t
 const radar = (page: Page) => section(page).getByRole('group', { name: /^Radar of 4 competencies/ });
 
 // SAFETY: mutation check: `counts` in modules/assessment/src/domain/assess.ts made a claim count in the backed score ->
-// this test failed (the partly claimed row read "1 short" against a claimed level counted as proven)
+// this test failed (the partly claimed row read "Below target" against a claimed level counted as proven)
 for (const theme of themes) {
   test(`Scenarios: Axis labels give the full name, The badge matches the striped bar, axe clean (${theme})`, async ({
     page,
@@ -151,10 +151,10 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     // Scenario Outline: The badge matches the striped bar.
     for (const [name, badge] of [
-      ['LLM system deployment and reliability', '3 short, partly claimed'],
-      ['Cloud infrastructure management', '3 short, claimed'],
-      ['Retrieval and search', 'At the needed level'],
-      ['Python service engineering', '2 short'],
+      ['LLM system deployment and reliability', 'Claim only'],
+      ['Cloud infrastructure management', 'Claim only'],
+      ['Retrieval and search', 'Meets target'],
+      ['Python service engineering', 'Below target'],
     ] as const) {
       const row = section(page).getByRole('listitem').filter({ hasText: name });
       await expect(row.getByText(badge, { exact: true })).toBeVisible();

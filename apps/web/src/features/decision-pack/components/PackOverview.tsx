@@ -1,7 +1,7 @@
 'use client';
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Card, NeedLevelBar, StatTile, Tooltip, ValueBasis } from '@credalent/ui';
+import { Card, NeedLevelBar, Kpi, Tooltip, ValueBasis } from '@credalent/ui';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import { metCompetencies, overviewLine } from '../domain/overview.ts';
 import type { PackPreview } from '../domain/pack.ts';
@@ -11,8 +11,8 @@ import type { PackPreview } from '../domain/pack.ts';
 // note", four tiles and "Side by side, competency by competency", then the line under the table.
 // Deviations, each for a rule or the shared components:
 // - the note's start rule is ink, not the workspace accent: ADR-016 keeps the accent on the tile and the header band;
-// - the tiles are the shared StatTile (16 px padding, 20 px figure); "How this shortlist was formed" is a Card in the
-//   same frame, as StatTile has no list. Every tile carries its value-basis marker (AGENTS.md 1.7);
+// - the tiles are the shared Kpi (24 px padding, 38 px metric figure); "How this shortlist was formed" is a Card in the
+//   same frame, as Kpi has no list. Every tile carries its value-basis marker (AGENTS.md 1.7);
 // - the numbers of every bar are visible text ("1 / 3"), and the sentence opens on hover, focus and tap and is the
 //   bar's accessible name: the design's hover-only detail would hide them from keyboard, touch and screen readers;
 // - the table scrolls inside its own frame when it is wider than the page (many members, 200% zoom); at phone width
@@ -76,7 +76,7 @@ function Tiles({ preview }: { preview: PackPreview }) {
     <section aria-label={t('decisionPack.overview.tiles')}>
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4">
         <li className="flex">
-          <StatTile
+          <Kpi
             {...basis}
             label={t('decisionPack.overview.top')}
             value={top ? String(top.backedScore) : null}
@@ -89,7 +89,7 @@ function Tiles({ preview }: { preview: PackPreview }) {
           />
         </li>
         <li className="flex">
-          <StatTile
+          <Kpi
             {...basis}
             label={t('decisionPack.overview.met')}
             value={
@@ -101,7 +101,7 @@ function Tiles({ preview }: { preview: PackPreview }) {
           />
         </li>
         <li className="flex">
-          <StatTile
+          <Kpi
             {...basis}
             label={t('decisionPack.overview.assessed')}
             value={

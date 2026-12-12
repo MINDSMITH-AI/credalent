@@ -262,33 +262,13 @@ for (const theme of themes) {
       await expect(section.getByText(legend, { exact: true })).toBeVisible();
     // Heaviest first, as "Competency by competency" orders them: [competency, line, verdict, the bar's text].
     const rows = [
-      [
-        'LLM systems in production',
-        'Backed 5 of 5 · job needs 4',
-        'Above the needed level',
-        'backed 5, claimed 5, job needs 4',
-      ],
-      [
-        'Retrieval and evaluation',
-        'Backed 5 of 5 · job needs 4',
-        'Above the needed level',
-        'backed 5, claimed 5, job needs 4',
-      ],
-      [
-        'Python service engineering',
-        'Backed 3 of 5 · job needs 3',
-        'At the needed level',
-        'backed 3, claimed 3, job needs 3',
-      ],
-      [
-        'Cost and reliability',
-        'Backed 2 of 5 · job needs 2',
-        'At the needed level',
-        'backed 2, claimed 2, job needs 2',
-      ],
+      ['LLM systems in production', 'Backed 5 of 5 · job needs 4', 'Meets target', 'backed 5, claimed 5, job needs 4'],
+      ['Retrieval and evaluation', 'Backed 5 of 5 · job needs 4', 'Meets target', 'backed 5, claimed 5, job needs 4'],
+      ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'Meets target', 'backed 3, claimed 3, job needs 3'],
+      ['Cost and reliability', 'Backed 2 of 5 · job needs 2', 'Meets target', 'backed 2, claimed 2, job needs 2'],
       // Shown by her submitted repository alone, with no claim beyond it.
-      ['Product judgement', 'Backed 2 of 5 · job needs 3', '1 short', 'backed 2, claimed 2, job needs 3'],
-      // AIV-P1-257: only her word from the Round 1 notes is cited, so nothing was inspected: no "2 short, claimed".
+      ['Product judgement', 'Backed 2 of 5 · job needs 3', 'Below target', 'backed 2, claimed 2, job needs 3'],
+      // AIV-P1-257: only her word from the Round 1 notes is cited, so nothing was inspected: no "Claim only".
       [
         'Arabic and bilingual NLP',
         'Backed 0 of 5 · job needs 2',
@@ -313,10 +293,11 @@ for (const theme of themes) {
       section.getByRole('listitem').filter({ hasText: 'job needs' }).locator('svg[aria-hidden="true"]'),
     ).toHaveCount(6);
     await expect(section.getByText('1 of the 2 gaps would close if their claims hold.')).toBeVisible();
-    // AIV-P1-257: "Not inspected yet" is the neutral chip; a shortfall in inspected work keeps the warning tone.
+    // AIV-P1-257: "Not inspected yet" and "Below target" are both neutral now (credalent-blue CompetencyRow: only a
+    // claim is amber), so they differ by word and icon shape, never by colour alone.
     const chip = (text: string) => section.getByText(text, { exact: true });
-    expect(await css(chip('Not inspected yet · claimed'), 'background-color')).not.toBe(
-      await css(chip('1 short'), 'background-color'),
+    expect(await chip('Not inspected yet · claimed').locator('svg').innerHTML()).not.toBe(
+      await chip('Below target').locator('svg').innerHTML(),
     );
     // The highlighter marks cited evidence only: none of it here.
     await expect(section.locator('mark')).toHaveCount(0);
