@@ -67,6 +67,7 @@ const view = (over: Partial<EvidenceMatrixView> = {}): EvidenceMatrixView => ({
   columns,
   rows: scored,
   requests: true,
+  read: { count: 4, total: 4, unread: 0, all: 'yes' },
   stats: evidenceStats(scored),
   filter: 'all',
   counts: { all: 4, notAsked: 2, waiting: 2, replied: 0 },
@@ -194,12 +195,38 @@ describe('EvidenceMatrix', () => {
   it('a row’s mail button opens that candidate’s draft, and only while no request is sent', async () => {
     const onRequestRow = vi.fn();
     show(view(), ask, undefined, onRequestRow);
-    // Arjun (none, two claims) is asked for; Priya (draft) has no claim, so no button; Sara and Omar were sent one.
+    // Arjun (none, two claims) and Priya (draft, nothing on file for Arabic, AIV-P1-466) are asked for; Sara and Omar
+    // were sent one.
     expect(
       screen.getAllByRole('button', { name: /^Request evidence from / }).map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Request evidence from Arjun Menon']);
+    ).toEqual(['Request evidence from Arjun Menon', 'Request evidence from Priya Nair']);
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from Arjun Menon' }));
     expect(onRequestRow).toHaveBeenCalledWith(expect.objectContaining({ personId: 'arjun' }));
+  });
+
+  // SAFETY: mutation check: restored the old `row.toVerify > 0` condition -> this test failed (Hala had no button)
+  it('Scenario: The Evidence page offers a request on every row that needs one, and none where all is backed (AIV-P1-466)', () => {
+    const rows = byBiggestGap(columns, [
+      {
+        personId: 'hala',
+        name: 'Hala Saleh',
+        cells: {},
+        nothingBacked: true,
+        needsMet: false,
+        request: { status: 'none' },
+      },
+      {
+        personId: 'noor',
+        name: 'Noor Haddad',
+        cells: Object.fromEntries(columns.map((c) => [c.competencyId, 'medium' as const])),
+        nothingBacked: false,
+        needsMet: true,
+        request: { status: 'none' },
+      },
+    ]);
+    show(view({ rows }), ask, undefined, vi.fn());
+    expect(screen.getByRole('button', { name: 'Request evidence from Hala Saleh' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Request evidence from Noor Haddad' })).toBeNull();
   });
 
   it('offers no request button to a member who may not send requests (a hiring owner)', () => {

@@ -26,6 +26,7 @@ const page = {
       names: ['Cost and reliability'],
       claim: 'I cut cost per request by 40%.',
       listedProfile: false,
+      ask: false,
     },
   ],
   answers: [],
@@ -97,8 +98,16 @@ describe('Scenario: The candidate gives a repository link in its own slot', () =
         names: ['Arabic NLP'],
         claim: 'I built a Gulf Arabic evaluation set.',
         listedProfile: false,
+        ask: false,
       },
-      { competencyId: E1, itemId: E1, names: [], claim: 'maria-santos-credalent-example', listedProfile: true },
+      {
+        competencyId: E1,
+        itemId: E1,
+        names: [],
+        claim: 'maria-santos-credalent-example',
+        listedProfile: true,
+        ask: false,
+      },
     ],
   };
   const items = Object.fromEntries(withProfile.items.map((i) => [i.competencyId, item()]));
@@ -281,5 +290,30 @@ describe('Feature: Branded candidate pages', () => {
     branded(brand('amber'), model({ preview: true }));
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.getByText('powered by Credalent').className).toContain('text-accent-amber');
+  });
+});
+
+// AIV-P1-455, AIV-P1-466: a competency ask is the job's own words, never the candidate's: stated plainly, unmarked.
+describe('the portal page: a competency ask', () => {
+  it('lists the ask by its competency and rubric line, under "What would show it:", with no "in your words" mark', () => {
+    const ask = {
+      competencyId: C1,
+      itemId: C1,
+      names: ['Retrieval and evaluation'],
+      claim: 'Eval sets and retrieval metrics, and how they changed decisions',
+      listedProfile: false,
+      ask: true,
+    };
+    const asked = { ...page, candidateName: 'Maria Santos', items: [ask] };
+    show(model({ items: { [C1]: item() } }), asked);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Maria, show us work for one thing the role needs',
+    );
+    const slot = screen.getByRole('region', { name: '1. Retrieval and evaluation' });
+    expect(slot.textContent).toContain(
+      'What would show it: Eval sets and retrieval metrics, and how they changed decisions',
+    );
+    expect(slot.textContent).not.toContain('What you told us:');
+    expect(slot.querySelector('mark')).toBeNull();
   });
 });

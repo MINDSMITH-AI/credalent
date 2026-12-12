@@ -15,8 +15,11 @@ import {
 import * as clipboard from '../services/clipboard.ts';
 import * as actions from '../services/evidenceRequest.ts';
 
-/** Who a request is for: the candidate's person id and display name. */
-export type Candidate = { candidateId: string; name: Addressee['name'] };
+/**
+ * Who a request is for: the candidate's person id and display name, and the one competency it asks about when opened
+ * from that competency (AIV-P1-455).
+ */
+export type Candidate = { candidateId: string; name: Addressee['name']; competencyId?: string };
 
 /**
  * "Request evidence" for one candidate, or for several selected on the ranking (AIV-P1-036), on one job (AIV-P1-038):
@@ -46,7 +49,10 @@ export function useEvidenceRequestController(
     'openEvidenceRequest' | 'saveEvidenceRequestMessage' | 'sendEvidenceRequests' | 'reissueEvidenceRequestLink'
   > &
     typeof clipboard = { ...actions, ...clipboard },
-): RequestPreviewView & { onOpen: (candidates: Candidate[]) => Promise<void> } {
+): RequestPreviewView & {
+  /** `job`: the job of this opening, where a page lists several jobs (the Inbox, AIV-P1-466); else the hook's. */
+  onOpen: (candidates: Candidate[], job?: { jobId: string; jobTitle: string }) => Promise<void>;
+} {
   const t = useTranslations('evidenceRequests.message');
   const format = useFormatter();
   const [status, setStatus] = useState<RequestPreviewView['status']>('idle');
@@ -59,6 +65,8 @@ export function useEvidenceRequestController(
   const [refusedName, setRefusedName] = useState<string | null>(null);
   const [link, setLink] = useState<RequestPreviewView['link']>(null);
   const [copied, setCopied] = useState<RequestPreviewView['copied']>(null);
+  const [opening, setOpening] = useState<{ jobId: string; jobTitle: string } | null>(null);
+  const job = opening ?? { jobId, jobTitle };
   // One candidate with no email on file (AIV-P1-286): the preview offers the copied link, as the send then makes.
   const [noEmail, setNoEmail] = useState(false);
   // The copied-link request "Make a new link" replaces.
@@ -70,8 +78,13 @@ export function useEvidenceRequestController(
   // A ref, not state: two presses in one tick both see the state from before, and would race for the same draft.
   const drafting = useRef(false);
   const text: MessageText = (key, values) => t(key, values);
-  const toPerson = (draft: DraftPreview, name: string | null): PreviewPerson => {
-    const message = composeMessage(text, (items, type) => format.list(items, { type }), { name, jobTitle }, draft);
+  const toPerson = (draft: DraftPreview, name: string | null, title = job.jobTitle): PreviewPerson => {
+    const message = composeMessage(
+      text,
+      (items, type) => format.list(items, { type }),
+      { name, jobTitle: title },
+      draft,
+    );
     kept.current.set(draft.requestId, message);
     return {
       requestId: draft.requestId,
@@ -80,10 +93,11 @@ export function useEvidenceRequestController(
       source: draft.saved !== null ? 'saved' : draft.drafted ? 'model' : 'template',
       competencies: draft.claims.length,
       claims: draft.claims,
+      asks: draft.asks,
       listedProfile: draft.listedProfile || null,
       confirmLogin: draft.confirmLogin,
       // As the server checks it: a saved edit may still hold the template's ask (only its greeting changed).
-      templateAsk: draft.drafted ? null : templateAsk(text, jobTitle, draft.claims),
+      templateAsk: draft.drafted ? null : templateAsk(text, title, draft.claims),
     };
   };
   const showLink = ({ path, message, reason }: Omit<Linked, 'status'>) => {
@@ -93,7 +107,7 @@ export function useEvidenceRequestController(
   };
 
   return {
-    jobId,
+    jobId: job.jobId,
     status,
     people,
     skipped,
@@ -106,9 +120,11 @@ export function useEvidenceRequestController(
     refusedName,
     link,
     copied,
-    async onOpen(candidates) {
+    async onOpen(candidates, forJob) {
       if (drafting.current) return;
       drafting.current = true;
+      const { jobId: openJobId, jobTitle: openTitle } = forJob ?? { jobId, jobTitle };
+      setOpening(forJob ?? null);
       setStatus('drafting');
       setSaved(null);
       setFollowUp(true);
@@ -123,8 +139,10 @@ export function useEvidenceRequestController(
       // maybe waiting on the model; the ranking caps a bulk request at MAX_REQUEST. Move to one batch action, or a
       // worker, if recruiters need more at a time.
       const outcomes = await Promise.all(
-        candidates.map(({ candidateId }) =>
-          services.openEvidenceRequest({ candidateId, jobId }).catch((): OpenOutcome => ({ status: 'failed' })),
+        candidates.map(({ candidateId, competencyId }) =>
+          services
+            .openEvidenceRequest({ candidateId, jobId: openJobId, ...(competencyId && { competencyId }) })
+            .catch((): OpenOutcome => ({ status: 'failed' })),
         ),
       ).finally(() => {
         // Only the current opening releases the guard: one cancelled earlier must not free a newer one still drafting.
@@ -136,7 +154,7 @@ export function useEvidenceRequestController(
       if (candidates.length > 1) {
         // Several: the preview holds each ready draft; anyone else is left out, and the preview names them and why.
         const ready = outcomes.flatMap((o, i) =>
-          o.status === 'ready' ? [toPerson(o.draft, candidates[i]?.name ?? null)] : [],
+          o.status === 'ready' ? [toPerson(o.draft, candidates[i]?.name ?? null, openTitle)] : [],
         );
         if (ready.length === 0) return setStatus(outcomes.some((o) => o.status === 'failed') ? 'failed' : 'nothing');
         setSkipped(
@@ -159,6 +177,7 @@ export function useEvidenceRequestController(
             source: 'saved',
             competencies: 0,
             claims: [],
+            asks: [],
             listedProfile: null,
             // A waiting link request: only its new link is shown, so none of its items is listed.
             confirmLogin: false,
@@ -168,7 +187,7 @@ export function useEvidenceRequestController(
       }
       if (outcome.status !== 'ready') return setStatus(outcome.status);
       setNoEmail(outcome.draft.noEmail === true);
-      setPeople([toPerson(outcome.draft, name)]);
+      setPeople([toPerson(outcome.draft, name, openTitle)]);
       setStatus('ready');
     },
     onMessageChange: (requestId, message) =>

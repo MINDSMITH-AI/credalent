@@ -25,9 +25,17 @@ export type PortalView = {
    * rests on (a competency the rubric no longer has is left out). An answer is given against `competencyId`, the
    * claim's first competency, and saved for all of them. The listed-profile item (AIV-P1-210), last when the request
    * has one, is `listedProfile`: keyed (`competencyId` and `itemId`) by its expansion id, with no names, and its claim
-   * the GitHub login the CV lists.
+   * the GitHub login the CV lists. A competency ask (AIV-P1-455) is `ask`: keyed `itemId` by its competency id, its
+   * claim the rubric's "Evidence expected" line, never her words.
    */
-  items: { competencyId: string; itemId: string; names: string[]; claim: string; listedProfile: boolean }[];
+  items: {
+    competencyId: string;
+    itemId: string;
+    names: string[];
+    claim: string;
+    listedProfile: boolean;
+    ask: boolean;
+  }[];
   /** What the candidate saved so far. */
   answers: PortalAnswer[];
   /**
@@ -158,10 +166,11 @@ export function portalUseCases(p: PortalPorts) {
     const { jobTitle, candidateName, competencyNames } = await p.describe(tx, request);
     const items = claimGroups(request.items).map(({ competencyIds, itemId, claim }) => ({
       competencyId: competencyIds[0] as string,
-      itemId,
+      itemId: itemId ?? (competencyIds[0] as string),
       names: competencyIds.flatMap((id) => competencyNames.get(id) ?? []),
       claim,
       listedProfile: false,
+      ask: itemId === null,
     }));
     const listed = request.listedProfile;
     if (listed)
@@ -171,6 +180,7 @@ export function portalUseCases(p: PortalPorts) {
         names: [],
         claim: listed.login,
         listedProfile: true,
+        ask: false,
       });
     return {
       jobTitle,

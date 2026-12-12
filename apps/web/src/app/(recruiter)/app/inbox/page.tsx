@@ -7,6 +7,8 @@ import { screenMetadata } from '../Placeholder.tsx';
 import { InboxClient } from './InboxClient.tsx';
 import { notYetAssessed } from '@/features/inbox/domain/firstPass.ts';
 import { loadInbox } from '@/features/inbox/services/loadInbox.ts';
+import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
+import { outboundOn } from '@/server/notifications';
 
 export const generateMetadata = screenMetadata('inbox');
 
@@ -40,7 +42,7 @@ export default async function InboxPage() {
           </>
         }
       />
-      <InboxClient data={data} />
+      <InboxClient data={data} canSendEvidence={outboundOn()} followUpPolicy={await loadFollowUpPolicy()} />
     </>
   );
 }

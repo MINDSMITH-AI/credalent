@@ -15,12 +15,13 @@
 //   hold", not the board's sentence: one notation everywhere (AIV-P1-328, AGENTS.md 1.6);
 // - "Why" lists inspected strengths, CV-only strengths (neutral ink, "not yet checked") and the gap, by Simple mode's rules.
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, MatchRing, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { compareHref } from '@/features/compare/domain/compare.ts';
+import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
 import { gap, scored, strengths, suggestion, topPick, verifiedPercent } from '@/features/ranking/domain/simple.ts';
@@ -57,12 +58,16 @@ export function CompareLink({ rows, personId, jobId }: { rows: CandidateRow[]; p
   );
 }
 
+/** The summary lines that tell the person to request evidence: a request already waiting replaces them (AIV-P1-466). */
+const ASKS_FOR_EVIDENCE: readonly string[] = ['verifyFirst', 'moreEvidence'];
+
 export function GlanceSummary({
   row,
   rows,
   name,
   cvFacts,
   actions,
+  requestedAt = null,
 }: {
   /** The candidate's ranking row; null or unscored while the assessment is not ready. */
   row: CandidateRow | null;
@@ -71,8 +76,18 @@ export function GlanceSummary({
   cvFacts: Facts | null;
   /** "Invite to interview", "Add to shortlist" and "Request evidence", as the page offers them. */
   actions: ReactNode;
+  /** A request sent and still waiting for the candidate (AIV-P1-466), ISO: the summary says so instead of asking again. */
+  requestedAt?: string | null | undefined;
 }) {
   const t = useTranslations();
+  const format = useFormatter();
+  // "Evidence requested 12 Dec. Waiting for Fatima.", in the viewer's time zone (AGENTS.md 3.9).
+  const waiting =
+    requestedAt &&
+    t('evidenceProfile.simple.waiting', {
+      date: format.dateTime(new Date(requestedAt), { day: 'numeric', month: 'short' }),
+      firstName: firstNameOf(name) ?? name,
+    });
   const score = row?.score ?? null;
   const percent = score && verifiedPercent(score);
   const top = score !== null && topPick(rows) === row?.personId;
@@ -104,7 +119,9 @@ export function GlanceSummary({
               <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
             </p>
             <p className="font-display text-title font-bold">
-              {t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
+              {waiting && ASKS_FOR_EVIDENCE.includes(suggestionLine(score, top))
+                ? waiting
+                : t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
             <p aria-hidden="true" className="text-body opacity-80">
@@ -139,7 +156,7 @@ export function GlanceSummary({
               // AIV-P1-325: assessed, nothing cited: no match, and the suggestion the Ranking gives it.
               <>
                 <ReviewBadge review="moreEvidence" label={t('ranking.suggestion.moreEvidence')} />
-                {t('ranking.noEvidence')}
+                {waiting || t('ranking.noEvidence')}
               </>
             ) : (
               <>

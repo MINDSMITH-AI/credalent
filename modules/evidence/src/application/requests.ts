@@ -7,6 +7,8 @@ import {
   canMove,
   DEFAULT_FOLLOW_UP,
   claimGroups,
+  competencyAsk,
+  competencyAsks,
   openClaims,
   PORTAL_TOKEN_DAYS,
   REISSUABLE,
@@ -20,6 +22,7 @@ import {
 import type { EvidenceStore } from './evidence.ts';
 import type { MappingStore } from './mapping.ts';
 import { listedProfileClaims, type ProfileExpansionStore } from './profileExpansion.ts';
+import type { ApprovedRubricPort } from './repositoryRead.ts';
 
 export type EvidenceRequest = {
   id: string;
@@ -110,6 +113,8 @@ export type RequestOutcome = 'opened' | 'answered' | 'quiet';
 export type RequestStore = {
   /** `expansionId`: the listed-profile item's expansion (AIV-P1-210), or null for none. */
   insert(request: EvidenceRequest, items: OpenClaim[], expansionId: string | null): Promise<void>;
+  /** Adds items to a request (a competency ask joining a draft, AIV-P1-455); the caller checks it is still a draft. */
+  addItems(workspaceId: string, requestId: string, items: OpenClaim[]): Promise<void>;
   /** Removes a draft's listed-profile item (AIV-P1-210). */
   removeListedProfile(workspaceId: string, requestId: string): Promise<void>;
   /** `forUpdate` locks the row to the transaction's end (the portal's writes, AIV-P1-041). */
@@ -202,6 +207,11 @@ export type RequestPorts = {
   mappingStoreFor(tx: Tx): Pick<MappingStore, 'newest'>;
   profileStoreFor(tx: Tx): Pick<ProfileExpansionStore, 'listForCandidate'>;
   /**
+   * The job's approved rubric (the jobs module's read), for competency asks (AIV-P1-455, AIV-P1-466). Absent, no ask is
+   * drafted and a request for one competency is refused: fails closed.
+   */
+  approvedRubric?: ApprovedRubricPort;
+  /**
    * The `evidence.draftRequest` call through `@credalent/ai`, with the candidate's identifiers redacted; absent when the
    * app has no AI, and the template is used. Reads the identifiers in `ctx.tx`, then returns the call, which uses no
    * transaction (AIV-P1-169). The call throws on anything but a checked answer.
@@ -218,7 +228,7 @@ const expiry = (from: Date) => new Date(from.getTime() + PORTAL_TOKEN_DAYS * DAY
 // and interviewers reach them through an application's job once the inbox screens use them (AIV-P1-021).
 export function requestUseCases(ports: RequestPorts) {
   const { storeFor, requestStoreFor, authorize, audit, publishRequestEvent, newToken, newId, now } = ports;
-  const { mappingStoreFor, profileStoreFor, draftAsks, logDraftFailed, followUpSettings } = ports;
+  const { mappingStoreFor, profileStoreFor, draftAsks, logDraftFailed, followUpSettings, approvedRubric } = ports;
 
   const loadDraft = async (ctx: WorkspaceContext, requestId: string) => {
     const found = await load(ctx, requestId);
@@ -291,20 +301,48 @@ export function requestUseCases(ports: RequestPorts) {
 
   return {
     /**
-     * A draft naming only the candidate's open claims for the job and, when the CV lists a GitHub profile Credalent
-     * could not read, one listed-profile item (AIV-P1-210), with the default follow-up policy. Throws
-     * `EvidenceError('nothing_to_request')` "Nothing rests on a claim for this job" and creates nothing when there are
-     * none, and `open_request` when the candidate already has an open request for the job.
+     * A draft naming the candidate's open claims for the job or, with none, a competency ask for each competency of the
+     * approved rubric nothing on file speaks to (AIV-P1-466); when their CV lists a GitHub profile Credalent could not
+     * read, one listed-profile item (AIV-P1-210); with the default follow-up policy. With `competencyId` (a matrix cell,
+     * AIV-P1-455) it asks for that competency unless an open claim already does, and joins the candidate's open draft
+     * for the job (audited `evidence_request.edited`; nothing changes, nor is audited, when it already asks about it); a
+     * request already sent is returned unchanged. Throws `EvidenceError('not_on_rubric')` for a competency not on the
+     * approved rubric, `nothing_to_request` "Nothing rests on a claim for this job" and creates nothing when there is
+     * nothing to ask, and `open_request` when the candidate already has an open request for the job.
      */
     async createDraftRequest(
       ctx: WorkspaceContext,
-      input: { candidateId: string; jobId: string },
+      input: { candidateId: string; jobId: string; competencyId?: string },
     ): Promise<EvidenceRequestView> {
       await authorize(ctx, 'candidate.create');
-      const items = openClaims(
-        input.jobId,
-        await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId: input.candidateId }, input.jobId),
-      );
+      const rubric = (await approvedRubric?.(ctx.tx, ctx.workspaceId, input.jobId)) ?? null;
+      // SAFETY: the ask text is the approved rubric's line for a competency on it, never anything the client sent.
+      const asked =
+        input.competencyId === undefined ? null : rubric?.competencies.find((c) => c.id === input.competencyId);
+      if (asked === undefined) throw new EvidenceError('not_on_rubric');
+      const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId: input.candidateId }, input.jobId);
+      const claims = openClaims(input.jobId, stored);
+      const asks = asked
+        ? claims.some((c) => c.competencyId === asked.id)
+          ? []
+          : [competencyAsk(asked)]
+        : competencyAsks(input.jobId, rubric?.competencies ?? [], stored, claims);
+      if (asked) {
+        const open = await requestStoreFor(ctx.tx).getOpen(ctx.workspaceId, input.candidateId, input.jobId);
+        if (open) {
+          const added = asks.filter((a) => !open.items.some((i) => i.competencyId === a.competencyId));
+          if (open.status !== 'draft' || added.length === 0) return open;
+          await requestStoreFor(ctx.tx).addItems(ctx.workspaceId, open.id, added);
+          await audit(ctx, {
+            action: 'evidence_request.edited',
+            subject: { type: 'evidence_request', id: open.id },
+            // Counts only, never the ask's text (AGENTS.md 1.2).
+            after: { status: 'draft', asks: added.length },
+          });
+          return { ...open, items: [...open.items, ...added] };
+        }
+      }
+      const items = [...claims, ...asks];
       // At most one per request (the table's key): the first by login.
       const [listed] = listedProfileClaims(
         await profileStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, input.candidateId),
@@ -338,6 +376,7 @@ export function requestUseCases(ports: RequestPorts) {
           candidateId: request.candidateId,
           jobId: request.jobId,
           items: items.length,
+          ...(asks.length > 0 && { asks: asks.length }),
           ...(listedProfile && { listedProfile: true }),
           // That it asks, never the login (AGENTS.md 1.2).
           ...(loginSourceId && { confirmLogin: true }),
@@ -473,19 +512,20 @@ export function requestUseCases(ports: RequestPorts) {
       const { request, sources, ask } = await inWorkspace(async (ctx) => {
         await authorize(ctx, 'candidate.create');
         const found = await loadDraft(ctx, requestId);
+        // A competency ask is phrased by the template, never the model (AIV-P1-455): only claims reach it.
+        const claimed = found.items.filter((i) => i.itemId !== null);
         // A request asking only for the listed profile has no claim to phrase: its template asks for the repository.
-        if (found.message !== null || !draftAsks || found.items.length === 0)
+        if (found.message !== null || !draftAsks || claimed.length === 0)
           return { request: found, sources: [], ask: null };
         const mapping = await mappingStoreFor(ctx.tx).newest(ctx.workspaceId, found.candidateId, found.jobId);
         // One source per claim sentence (AIV-P1-172): a claim on two competencies is asked once.
-        const read = claimGroups(found.items).map((group) => {
-          const shows = group.competencyIds.flatMap(
+        const read = claimGroups(claimed).flatMap(({ itemId, claim, competencyIds }) => {
+          const shows = competencyIds.flatMap(
             (id) => mapping?.changes.find((c) => c.competencyId === id && c.text)?.text ?? [],
           );
-          return {
-            itemId: group.itemId,
-            text: [group.claim, ...shows.map((text) => `Evidence that would show it: ${text}`)].join('\n'),
-          };
+          return itemId === null
+            ? []
+            : [{ itemId, text: [claim, ...shows.map((text) => `Evidence that would show it: ${text}`)].join('\n') }];
         });
         return { request: found, sources: read, ask: await draftAsks(ctx, found.candidateId) };
       });

@@ -844,6 +844,7 @@ const drafted = ({ candidateId }: { candidateId: string }) =>
       requestId: `r-${candidateId}`,
       saved: null,
       claims: ['Cut the cost per request by 40%.'],
+      asks: [],
       drafted: { phrases: ['the cost-per-request reduction'], examples: ['a dashboard export'] },
       listedProfile: false,
     },
@@ -1284,7 +1285,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     const lines = within(notAssessed()).getAllByRole('listitem');
     expect(lines.map((item) => item.lastElementChild?.textContent)).toEqual([
       'Reading the CV…',
-      'Could not be read automatically',
+      'This CV could not be read.',
       'We could not read this CV. Try again.Try again',
       'Waiting for tomorrow’s AI allowance',
       'Assessing the evidence…',
@@ -1611,8 +1612,9 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
         />
       </IntlProvider>,
     );
+    // AIV-P1-468: the rubric's count while nobody's CV is read yet, and never "All read".
     expect(screen.getByRole('region', { name: 'At a glance' }).textContent).toContain(
-      'All read against the 7 competencies',
+      'of 5 read against the 7 competencies',
     );
   });
 

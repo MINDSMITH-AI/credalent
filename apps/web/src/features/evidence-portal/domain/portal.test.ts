@@ -16,6 +16,7 @@ const page = {
       names: ['Arabic and bilingual NLP'],
       claim: 'I built a Gulf Arabic evaluation set.',
       listedProfile: false,
+      ask: false,
     },
     {
       competencyId: C2,
@@ -23,6 +24,7 @@ const page = {
       names: ['Cost and reliability'],
       claim: 'I cut cost per request by 40%.',
       listedProfile: false,
+      ask: false,
     },
   ],
   answers: [

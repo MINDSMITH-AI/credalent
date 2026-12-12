@@ -23,6 +23,7 @@ const person = (name: string, message: string, over: Partial<PreviewPerson> = {}
   source: 'model',
   competencies: 2,
   claims: ['Cut the cost per request by 40%.', 'States they built a Gulf Arabic evaluation set.'],
+  asks: [],
   listedProfile: null,
   templateAsk: null,
   ...over,
@@ -58,6 +59,28 @@ const show = (v: RequestPreviewView) =>
       <EvidenceRequestPreview view={v} />
     </IntlProvider>,
   );
+
+// AIV-P1-466: a candidate with nothing on file is asked, per competency, for work that would show it.
+describe('Feature: Ask a candidate with nothing on file for evidence', () => {
+  it('Scenario: the draft lists one line per competency, "Nothing is on file for …", and says what it covers', () => {
+    const asks = [
+      { name: 'Lead and grow product organization', expected: 'Teams the candidate built or led.' },
+      { name: 'Own product outcomes', expected: 'Metrics the candidate owned.' },
+    ];
+    show(view([person('Anjali Iyer', 'Hi Anjali,', { claims: [], competencies: 0, asks })]));
+    const items = screen.getByRole('region', { name: 'What it asks for' });
+    expect(
+      within(items)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'Nothing is on file for Lead and grow product organization yet: Teams the candidate built or led.',
+      'Nothing is on file for Own product outcomes yet: Metrics the candidate owned.',
+    ]);
+    expect(document.body.textContent).toContain('Asks for work on the 2 competencies with nothing on file.');
+    expect(document.body.textContent).not.toContain('public repository');
+  });
+});
 
 // AIV-P1-210: a GitHub profile the CV lists that Credalent could not read is its own item.
 describe('Feature: Ask for a public repository when the GitHub profile on a CV cannot be read', () => {

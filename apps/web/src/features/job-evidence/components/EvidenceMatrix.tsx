@@ -51,6 +51,7 @@ import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import {
   FILTERS,
+  needsRequest,
   noRequestKey,
   requestGroup,
   skillState,
@@ -143,9 +144,8 @@ function evidenceColumns(
       header: t('actions'),
       cell: (row) => (
         <span className="flex gap-1.5">
-          {/* shortcut: a row with no claim has nothing for a draft to ask about, so it gets no button; offer it once the
-              evidence module drafts a request for a skill nothing cites (AIV-P1-455, #1280). */}
-          {onRequestRow && requestGroup(row) === 'notAsked' && row.toVerify > 0 && (
+          {/* Every row with a claim or a competency nothing on file speaks to (AIV-P1-466): the draft asks about it. */}
+          {onRequestRow && requestGroup(row) === 'notAsked' && needsRequest(ready?.columns ?? [], row) && (
             <IconButton
               label={t('requestRow')}
               aria-label={t('requestRowName', { name: nameOf(row) })}
@@ -277,6 +277,7 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
 /** Four tiles, each with its basis: observed from the CVs and requests, or "not yet available" with no candidates. */
 function Stats({ ready }: { ready: EvidenceMatrixView }) {
   const t = useTranslations('jobEvidence');
+  const read = useTranslations('ranking.simple');
   const { stats } = ready;
   const basis = {
     basis: 'observed',
@@ -286,7 +287,13 @@ function Stats({ ready }: { ready: EvidenceMatrixView }) {
   const percent = (value: number | null) => (value === null ? null : t('percentAverage', { value }));
   return (
     <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      <StatTile {...basis} label={t('stat.covers')} value={percent(stats.covers)} />
+      <StatTile
+        {...basis}
+        label={t('stat.covers')}
+        value={percent(stats.covers)}
+        // The job never says every CV was read when one gave nothing (AIV-P1-468).
+        detail={read('analysedDetail', { skills: ready.columns.length, ...ready.read })}
+      />
       <StatTile {...basis} label={t('stat.backed')} value={percent(stats.backed)} />
       {ready.requests && (
         <>

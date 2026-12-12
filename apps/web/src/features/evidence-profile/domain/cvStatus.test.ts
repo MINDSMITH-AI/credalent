@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cvView, IN_PROGRESS } from './cvStatus.ts';
+import { cvView, IN_PROGRESS, readTally } from './cvStatus.ts';
 
 // AIV-P1-167: a mapping the content filter refused has its own state and never a retry.
 const JOB = { jobId: 'job-1', rubricApproved: true };
@@ -12,7 +12,11 @@ describe('cvView: a refused mapping', () => {
     'is notAssessedRefused with no retry, whether or not the member may retry (%s)',
     (mayRetry) => {
       expect(
-        cvView({ candidateId: 'p1', cv: parsed, mappingFailed: 'refused', cvReceived: false }, JOB, mayRetry),
+        cvView(
+          { candidateId: 'p1', cv: parsed, mappingFailed: 'refused', nothingFound: false, cvReceived: false },
+          JOB,
+          mayRetry,
+        ),
       ).toEqual({
         state: 'notAssessedRefused',
         retry: null,
@@ -21,18 +25,32 @@ describe('cvView: a refused mapping', () => {
   );
 
   it('wins over the parse status, as a failed mapping does', () => {
-    expect(cvView({ candidateId: 'p1', cv: null, mappingFailed: 'refused', cvReceived: false }, JOB, true).state).toBe(
-      'notAssessedRefused',
-    );
+    expect(
+      cvView(
+        { candidateId: 'p1', cv: null, mappingFailed: 'refused', nothingFound: false, cvReceived: false },
+        JOB,
+        true,
+      ).state,
+    ).toBe('notAssessedRefused');
   });
 
   it('leaves a failed mapping "could not assess", with its retry for a member who may retry', () => {
-    expect(cvView({ candidateId: 'p1', cv: parsed, mappingFailed: 'failed', cvReceived: false }, JOB, true)).toEqual({
+    expect(
+      cvView(
+        { candidateId: 'p1', cv: parsed, mappingFailed: 'failed', nothingFound: false, cvReceived: false },
+        JOB,
+        true,
+      ),
+    ).toEqual({
       state: 'couldNotAssess',
       retry: { kind: 'mapping', candidateId: 'p1', jobId: 'job-1' },
     });
     expect(
-      cvView({ candidateId: 'p1', cv: parsed, mappingFailed: 'failed', cvReceived: false }, JOB, false).retry,
+      cvView(
+        { candidateId: 'p1', cv: parsed, mappingFailed: 'failed', nothingFound: false, cvReceived: false },
+        JOB,
+        false,
+      ).retry,
     ).toBeNull();
   });
 });
@@ -40,7 +58,9 @@ describe('cvView: a refused mapping', () => {
 describe('cvView: a CV that arrived (AIV-P1-317)', () => {
   // SAFETY: mutation check: dropped the `cvReceived` branch -> "reads received" failed; `received` made to offer the mapping retry -> same test failed
   it('reads received, with no retry, when the arrival carried a file and no CV source exists yet', () => {
-    expect(cvView({ candidateId: 'p1', cv: null, mappingFailed: null, cvReceived: true }, JOB, true)).toEqual({
+    expect(
+      cvView({ candidateId: 'p1', cv: null, mappingFailed: null, nothingFound: false, cvReceived: true }, JOB, true),
+    ).toEqual({
       state: 'received',
       retry: null,
     });
@@ -49,16 +69,19 @@ describe('cvView: a CV that arrived (AIV-P1-317)', () => {
 
   // SAFETY: mutation check: `received` for every no-CV row -> "still reads noCv when no file arrived" failed
   it('still reads noCv when no file arrived', () => {
-    expect(cvView({ candidateId: 'p1', cv: null, mappingFailed: null, cvReceived: false }, JOB, true).state).toBe(
-      'noCv',
-    );
+    expect(
+      cvView({ candidateId: 'p1', cv: null, mappingFailed: null, nothingFound: false, cvReceived: false }, JOB, true)
+        .state,
+    ).toBe('noCv');
   });
 
   it.each([
     ['failed', 'couldNotAssess'],
     ['refused', 'notAssessedRefused'],
   ] as const)('lets a %s mapping win over received', (mappingFailed, state) => {
-    expect(cvView({ candidateId: 'p1', cv: null, mappingFailed, cvReceived: true }, JOB, true).state).toBe(state);
+    expect(
+      cvView({ candidateId: 'p1', cv: null, mappingFailed, nothingFound: false, cvReceived: true }, JOB, true).state,
+    ).toBe(state);
   });
 
   it.each([
@@ -70,10 +93,70 @@ describe('cvView: a CV that arrived (AIV-P1-317)', () => {
   ] as const)('follows the CV source once it exists: %s reads %s, not received', (status, state) => {
     expect(
       cvView(
-        { candidateId: 'p1', cv: { sourceId: 's1', fileId: null, status }, mappingFailed: null, cvReceived: true },
+        {
+          candidateId: 'p1',
+          cv: { sourceId: 's1', fileId: null, status },
+          mappingFailed: null,
+          nothingFound: false,
+          cvReceived: true,
+        },
         JOB,
         true,
       ).state,
     ).toBe(state);
+  });
+});
+
+const view = (status: 'parsed' | 'unreadable', nothingFound: boolean, mayRetry = true) =>
+  cvView(
+    { candidateId: 'p1', cv: { ...parsed, status }, mappingFailed: null, nothingFound, cvReceived: true },
+    JOB,
+    mayRetry,
+  );
+
+// AIV-P1-468: a CV read with nothing found, or one with no text, says so and offers "Re-assess"; the job's read line
+// counts only CVs with a result.
+describe('Feature: Stored CV claims reach the page, and an unread CV says so (AIV-P1-468)', () => {
+  // SAFETY: mutation check: dropped the `nothingFound ? 'nothingFound'` branch -> this test failed (it read "assessing")
+  it('Scenario: A CV that was read but gave nothing says so, with Re-assess', () => {
+    expect(view('parsed', true)).toEqual({
+      state: 'nothingFound',
+      retry: { kind: 'reassess', candidateId: 'p1', jobId: 'job-1' },
+    });
+    expect(view('parsed', false).state).toBe('assessing');
+    // A member who may not act sees the state with nothing to press.
+    expect(view('parsed', true, false)).toEqual({ state: 'nothingFound', retry: null });
+  });
+
+  it('Scenario: A CV that could not be read offers Re-assess', () => {
+    expect(view('unreadable', false)).toEqual({
+      state: 'unreadable',
+      retry: { kind: 'reassess', candidateId: 'p1', jobId: 'job-1' },
+    });
+  });
+
+  it('Scenario: The job does not claim every CV was read', () => {
+    expect(
+      readTally([
+        { read: true, cv: 'nothingFound' },
+        { read: true, cv: undefined },
+        { read: true, cv: null },
+        { read: false, cv: 'unreadable' },
+      ]),
+    ).toEqual({ count: 3, total: 4, unread: 1, all: 'no' });
+    // A CV still being read is neither read nor unread.
+    expect(
+      readTally([
+        { read: true, cv: null },
+        { read: false, cv: 'reading' },
+      ]),
+    ).toEqual({
+      count: 1,
+      total: 2,
+      unread: 0,
+      all: 'no',
+    });
+    expect(readTally([{ read: true, cv: null }]).all).toBe('yes');
+    expect(readTally([]).all).toBe('no');
   });
 });

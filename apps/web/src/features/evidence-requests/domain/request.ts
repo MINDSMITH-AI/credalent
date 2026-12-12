@@ -1,9 +1,27 @@
-import type { FollowUpPolicy } from '@credalent/evidence';
+import { claimGroups, type FollowUpPolicy, type OpenClaim } from '@credalent/evidence';
 import { z } from 'zod';
 
 // AIV-P1-038: an evidence request's message, drafted for one person and one role and shown as a preview. Pure.
 
-export const openInput = z.object({ candidateId: z.uuid(), jobId: z.uuid() });
+/** `competencyId` asks for that competency (AIV-P1-455): an id only, never the ask's words, which the server reads. */
+export const openInput = z.object({ candidateId: z.uuid(), jobId: z.uuid(), competencyId: z.uuid().optional() });
+
+/**
+ * A competency ask (AIV-P1-455, AIV-P1-466): a competency nothing on file speaks to, named with the approved rubric's
+ * "Evidence expected" line. The workspace's own words, so the message states it plainly, never as the candidate's quote.
+ */
+export type CompetencyAsk = { name: string | null; expected: string };
+
+/**
+ * A request's items as the preview, the send's check and the assistant read them: the claim sentences the template
+ * quotes, and the competency asks named from the approved rubric (`names`; null for one no longer on it).
+ */
+export const requestItems = (items: readonly OpenClaim[], names: ReadonlyMap<string, string>) => ({
+  claims: claimGroups(items.filter((i) => i.itemId !== null)).map((group) => group.claim),
+  asks: items.flatMap((i) =>
+    i.itemId === null ? [{ name: names.get(i.competencyId) ?? null, expected: i.claim }] : [],
+  ),
+});
 
 export const MESSAGE_MAX = 5000;
 export const saveInput = z.object({ requestId: z.uuid(), message: z.string().trim().min(1).max(MESSAGE_MAX) });
@@ -15,6 +33,8 @@ export type DraftPreview = {
   saved: string | null;
   /** The open claims the request names, in the request's order. */
   claims: string[];
+  /** The competencies it asks about with nothing on file, in the request's order. */
+  asks: CompetencyAsk[];
   /** The model's phrase for each claim and its examples; null when the template stands in. */
   drafted: { phrases: string[]; examples: string[] } | null;
   /**
@@ -87,10 +107,12 @@ export type PreviewPerson = {
   message: string;
   /** Who wrote the message shown: the model, the template (the model did not), or a person's saved edit. */
   source: 'model' | 'template' | 'saved';
-  /** How many competencies the request covers: one open claim each. */
+  /** How many claim sentences the request asks about. */
   competencies: number;
   /** The open claims the request names, as recorded, in its order. */
   claims: string[];
+  /** The competencies it asks for work on, with nothing on file (AIV-P1-466). */
+  asks: CompetencyAsk[];
   /** The listed-profile item (AIV-P1-210): null when the request has none, false when the person left it out. */
   listedProfile: boolean | null;
   /** The request asks the candidate to confirm her GitHub login (AIV-P1-187). */
@@ -153,6 +175,8 @@ export type MessageKey =
   | 'askTemplate'
   | 'askListedProfile'
   | 'askLogin'
+  | 'askCompetencies'
+  | 'askCompetency'
   | 'numbered'
   | 'quoted'
   | 'close';
@@ -209,8 +233,21 @@ export function composeMessage(
         asks: list(numbered(draft.drafted.phrases), 'conjunction'),
         examples: list(draft.drafted.examples, 'disjunction'),
       })
-    : (templateAsk(t, jobTitle, draft.claims) ?? (draft.listedProfile ? t('askListedProfile', { jobTitle }) : null));
+    : (templateAsk(t, jobTitle, draft.claims) ??
+      (draft.listedProfile && draft.asks.length === 0 ? t('askListedProfile', { jobTitle }) : null));
+  // The competency asks, in the rubric's words: phrased by the template, never the model (AIV-P1-455).
+  const competencies = draft.asks.length
+    ? [
+        t('askCompetencies', { jobTitle, count: draft.asks.length, after: ask ? 'yes' : 'no' }),
+        ...draft.asks.map((a, i) =>
+          t('numbered', {
+            n: i + 1,
+            text: t('askCompetency', { name: a.name ?? '', named: a.name ? 'yes' : 'no', expected: a.expected }),
+          }),
+        ),
+      ].join('\n')
+    : null;
   // The login item's own line (AIV-P1-187): the upload page asks for it.
   const login = draft.confirmLogin ? t('askLogin') : null;
-  return [greeting, ask, login, t('close')].filter((part) => part !== null).join('\n\n');
+  return [greeting, ask, competencies, login, t('close')].filter((part) => part !== null).join('\n\n');
 }

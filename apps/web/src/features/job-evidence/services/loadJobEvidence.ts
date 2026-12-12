@@ -7,6 +7,7 @@ import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
+import { cvView, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { columnOrder, requestLine, type JobEvidenceData } from '../domain/jobEvidence.ts';
 
 /**
@@ -50,12 +51,29 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
     // if the Evidence page's load time matters.
     const ranking = await getAssessment().listRanking(ctx, jobId);
     const figures = new Map(ranking.status === 'ranked' ? ranking.rows.map((r) => [r.candidateId, r] as const) : []);
+    // The job's CVs as read (AIV-P1-468): someone removed is not one of them; read means an assessment result exists.
+    const onJob = applicants.filter((a) => a.stage !== 'removed');
+    const statuses = new Map(
+      (await getEvidence().listCvStatuses(ctx, jobId, [...new Set(onJob.map((a) => a.personId))])).map(
+        (s) => [s.candidateId, s] as const,
+      ),
+    );
+    const read = readTally(
+      onJob.map((a) => {
+        const status = statuses.get(a.personId);
+        return {
+          read: figures.has(a.personId),
+          cv: status && cvView({ ...status, cvReceived: a.cvReceived }, { jobId, rubricApproved: true }, false).state,
+        };
+      }),
+    );
     return {
       status: 'ready',
       jobId,
       jobTitle: job?.title ?? null,
       columns,
       requests,
+      read,
       rows: matrix.rows
         .filter((row) => !removed.has(row.candidateId))
         .map((row) => ({

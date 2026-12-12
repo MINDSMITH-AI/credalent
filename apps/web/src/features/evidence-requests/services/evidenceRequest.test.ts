@@ -56,7 +56,13 @@ vi.mock('@/server/workspace', () => ({
       });
     },
 }));
-vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }) }));
+vi.mock('@/server/jobs', () => ({
+  getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }),
+  // The approved rubric names a competency ask (AIV-P1-455).
+  getApprovedRubricReads: () => ({
+    approvedRubric: async () => ({ id: 'v1', competencies: [{ id: 'c2', name: 'Retrieval and evaluation' }] }),
+  }),
+}));
 const person = vi.hoisted(() => ({ value: { emails: ['sara.al.qahtani@example.com'] } as { emails: string[] } }));
 // AIV-P1-296: her own record holds no email; `person.value.emails` is what `contactEmails` finds on a record merged into
 // hers, so every send here reaches that address only through it.
@@ -124,6 +130,7 @@ describe('openEvidenceRequest', () => {
         requestId: REQUEST,
         saved: null,
         claims: ['Cut the cost per request by 40%.'],
+        asks: [],
         drafted: null,
         listedProfile: false,
         confirmLogin: false,
@@ -132,6 +139,41 @@ describe('openEvidenceRequest', () => {
     });
     expect(evidence.createDraftRequest).toHaveBeenCalledWith(ctx, { candidateId: CANDIDATE, jobId: JOB });
     expect(evidence.sendRequests).not.toHaveBeenCalled();
+  });
+
+  it('AIV-P1-466: a competency ask is listed by its rubric name and line, never quoted as a claim', async () => {
+    const ask = { competencyId: 'c2', itemId: null, claim: 'Eval sets and retrieval metrics' };
+    const asking = { ...draft, items: [...items, ask] };
+    evidence.getOpenRequest.mockResolvedValue(null);
+    evidence.createDraftRequest.mockResolvedValue(asking);
+    evidence.draftRequestMessage.mockResolvedValue({ request: asking, drafted: null });
+    expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).toMatchObject({
+      status: 'ready',
+      draft: {
+        claims: ['Cut the cost per request by 40%.'],
+        asks: [{ name: 'Retrieval and evaluation', expected: 'Eval sets and retrieval metrics' }],
+      },
+    });
+  });
+
+  it('AIV-P1-455: one competency goes to the evidence module, which joins the open draft or starts one', async () => {
+    evidence.createDraftRequest.mockResolvedValue(draft);
+    const competencyId = '01900000-0000-7000-8000-00000000c0c2';
+    await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB, competencyId });
+    expect(evidence.createDraftRequest).toHaveBeenCalledWith(ctx, { candidateId: CANDIDATE, jobId: JOB, competencyId });
+    expect(evidence.getOpenRequest).not.toHaveBeenCalled();
+  });
+
+  it('AIV-P1-455: a competency id that is not a uuid is not found, and a competency off the rubric reads "failed"', async () => {
+    await expect(openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB, competencyId: 'c2' })).rejects.toThrow();
+    evidence.createDraftRequest.mockRejectedValue(new EvidenceError('not_on_rubric'));
+    expect(
+      await openEvidenceRequest({
+        candidateId: CANDIDATE,
+        jobId: JOB,
+        competencyId: '01900000-0000-7000-8000-00000000c0c3',
+      }),
+    ).toEqual({ status: 'failed' });
   });
 
   it('AIV-P1-286: a candidate with no email on file opens a preview that offers the copied link', async () => {
@@ -247,6 +289,25 @@ describe('sendEvidenceRequests', () => {
     });
     expect(evidence.sendRequests).not.toHaveBeenCalled();
     expect(queueEmail).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: built the send's template from every item, asks included (`claimGroups(request.items)`) -> this
+  // test failed (the claim's unedited template was sent)
+  it("AIV-P1-466: beside a competency ask, the claim's unedited template is still refused; asks alone need no rewrite", async () => {
+    const ask = { competencyId: 'c2', itemId: null, claim: 'Eval sets and retrieval metrics' };
+    evidence.getRequest.mockResolvedValue({ ...draft, items: [...items, ask] });
+    const template =
+      'Hi there,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows the work behind this point?\n(1) “Cut the cost per request by 40%.”\n\nThanks.';
+    expect(await sendEvidenceRequests(input({ requests: [{ requestId: REQUEST, message: template }] }))).toEqual({
+      status: 'unedited',
+    });
+    evidence.getRequest.mockResolvedValue({ ...draft, items: [ask] });
+    const asks =
+      'Hi there,\n\nTo complete your assessment for Senior AI Engineer, could you share work that shows this competency?\n(1) Retrieval and evaluation: Eval sets and retrieval metrics';
+    expect(await sendEvidenceRequests(input({ requests: [{ requestId: REQUEST, message: asks }] }))).toEqual({
+      status: 'sent',
+      count: 1,
+    });
   });
 
   it('Scenario: The listed profile left out (AIV-P1-210): the module is told to remove it before the send', async () => {

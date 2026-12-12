@@ -504,15 +504,18 @@ export interface EvidenceContract {
    */
   getLinkRead(ctx: WorkspaceContext, sourceId: string): Promise<LinkReadView | null>;
   /**
-   * A draft evidence request naming only the candidate's open claims for the job (items resting on "Claim awaiting
-   * validation" or "To check in interview") and, when the CV lists a GitHub profile Credalent could not read, one
-   * listed-profile item (AIV-P1-210), with the default follow-up policy (after 2 days, at most twice). Audited.
-   * Admins and recruiters. Throws `EvidenceError` (`nothing_to_request` "Nothing rests on a claim for this job",
-   * `open_request`) and creates nothing.
+   * A draft evidence request naming the candidate's open claims for the job (items resting on "Claim awaiting
+   * validation" or "To check in interview") or, with none, a competency ask for each competency of the approved rubric
+   * nothing on file speaks to (AIV-P1-466); and, when the CV lists a GitHub profile Credalent could not read, one
+   * listed-profile item (AIV-P1-210), with the default follow-up policy (after 2 days, at most twice). With
+   * `competencyId` (AIV-P1-455) it asks for that competency unless a claim already does, joining the open draft
+   * (audited `evidence_request.edited`) or returning a sent request unchanged. Audited. Admins and recruiters. Throws
+   * `EvidenceError` (`not_on_rubric`, `nothing_to_request` "Nothing rests on a claim for this job", `open_request`) and
+   * creates nothing.
    */
   createDraftRequest(
     ctx: WorkspaceContext,
-    input: { candidateId: string; jobId: string },
+    input: { candidateId: string; jobId: string; competencyId?: string },
   ): Promise<EvidenceRequestView>;
   /**
    * A person sends a draft with the message they confirmed (stored as sent) and their follow-up choice (`true`: the

@@ -266,6 +266,8 @@ export function createEvidence(
   drafting?: { ai: Pick<AiClient, 'generateStructured'>; readPerson: ReadPerson },
   /** Evidence by meaning (AIV-P1-162): search over `search.chunk` and the names to redact; without it, unavailable. */
   search?: EvidenceSearch,
+  /** The jobs module's approved rubric read, for competency asks (AIV-P1-455); without it none is drafted. */
+  approvedRubric?: ApprovedRubricPort,
 ): EvidenceContract {
   const ports: Ports = {
     storeFor: evidenceStore,
@@ -317,6 +319,7 @@ export function createEvidence(
       ...outcomePorts(now),
       mappingStoreFor: mappingStore,
       profileStoreFor: profileExpansionStore,
+      ...(approvedRubric && { approvedRubric }),
       followUpSettings: async (ctx) => followUpPolicy(await workspaces.getSettings(ctx)),
       ...(drafting && {
         draftAsks: async (ctx, candidateId) => {

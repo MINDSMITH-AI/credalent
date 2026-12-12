@@ -517,7 +517,14 @@ export type ApprovedRubricPort = (
   jobId: string,
 ) => Promise<{
   id: string;
-  competencies: { id: string; name: string; evidenceExpected: string; weightPercent: number }[];
+  competencies: {
+    id: string;
+    name: string;
+    evidenceExpected: string;
+    weightPercent: number;
+    /** Mandatory competencies are asked about first (AIV-P1-466). */
+    type?: 'mandatory' | 'desirable';
+  }[];
 } | null>;
 
 type Found = { read: RepositoryRead; source: EvidenceSource };

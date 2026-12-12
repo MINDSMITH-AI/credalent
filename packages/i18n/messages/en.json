@@ -505,7 +505,7 @@
     },
     "cvStatus": {
       "pending": "Reading the CV…",
-      "unreadable": "Could not be read automatically",
+      "unreadable": "This CV could not be read.",
       "refused": "Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.",
       "failed": "We could not read this CV. Try again.",
       "waiting": "Waiting for tomorrow’s AI allowance",
@@ -520,7 +520,12 @@
       "retryProblem": {
         "refused": "This CV is no longer waiting for a retry.",
         "failed": "That did not work. Try again in a moment."
-      }
+      },
+      "nothingFound": "We read this CV but found nothing that speaks to this job’s competencies.",
+      "reassess": "Re-assess",
+      "reassessFor": "Re-assess {name}",
+      "anotherCv": "Ask for another CV",
+      "anotherCvFor": "Ask {name} for another CV"
     },
     "linkStatus": {
       "pending": "Reading the link…",
@@ -568,7 +573,9 @@
     "summary": "At the needed level on {meets} of {count, plural, one {# competency} other {# competencies}}",
     "bar": "{name}: backed {proven}, claimed {claimed}, job needs {needed}",
     "gapsClose": "{gaps, plural, =1 {The one gap} =2 {The two gaps} other {The # gaps}} would close if their claims hold.",
-    "gapsCloseSome": "{closing} of the {gaps} gaps would close if their claims hold."
+    "gapsCloseSome": "{closing} of the {gaps} gaps would close if their claims hold.",
+    "request": "Request evidence",
+    "requestFor": "Request evidence for {name}"
   },
   "competency": {
     "weight": "Weight {weight}",
@@ -1330,7 +1337,8 @@
     "emptyView": "Nobody in this view.",
     "loading": "Loading your inbox…",
     "error": "We could not load your inbox. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "requestFor": "Request evidence from {name}"
   },
   "tableCards": {
     "sortLabel": "Sort by",
@@ -4481,7 +4489,7 @@
       "lead": "{count, plural, one {# CV read} other {# CVs read}}.",
       "counts": "At a glance",
       "analysed": "CVs analysed",
-      "analysedDetail": "{skills, plural, one {All read against the one competency} other {All read against the # competencies}}",
+      "analysedDetail": "{all, select, yes {{skills, plural, one {All read against the one competency} other {All read against the # competencies}}} other {{count} of {total} read against the {skills, plural, one {one competency} other {# competencies}}{unread, plural, =0 {} other { · # could not be read}}}}",
       "ready": "Ready to interview",
       "readyDetail": "Strong match, enough verified",
       "verifyFirst": "Verify first",
@@ -4729,7 +4737,8 @@
       "askIntro": "The two weakest areas against the job.",
       "askNote": "The questions are suggestions for the person who interviews: they change no score, stage or rank.",
       "proof": "The evidence behind it",
-      "detail": "Full detail"
+      "detail": "Full detail",
+      "waiting": "Evidence requested {date}. Waiting for {firstName}."
     }
   },
   "candidateProfile": {
@@ -5813,7 +5822,7 @@
     "messageTo": "Message to {name}",
     "skipped": "Not included: {people}.",
     "skippedPerson": "{name} ({outcome, select, nothing {nothing rests on a claim} alreadySent {asked already} linkSent {asked already, by a copied link} other {the request could not be drafted}})",
-    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {Asks for a public repository of the candidate’s own work.} one {Covers the competency that rests on a claim.} other {Covers the # competencies that rest on claims.}} The candidate sees only this message.",
+    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}The candidate sees only this message.",
     "consequenceMany": "{names} each get a message naming only their own gaps, with a two-minute upload page. {followUp, select, on {Reminders after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}} Replies go to you.",
     "followUp": "Follow up automatically after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}",
     "send": "{count, plural, one {Send request} other {Send # requests}}",
@@ -5823,12 +5832,14 @@
     "consequenceOff": "Sending is not switched on yet: nothing leaves Credalent.",
     "sendLink": "Create request and copy link",
     "sendingLink": "Creating the request…",
-    "consequenceLink": "Credalent does not email it: you copy the link to the upload page and send it with this message yourself. {count, plural, =0 {Asks for a public repository of the candidate’s own work.} one {Covers the competency that rests on a claim.} other {Covers the # competencies that rest on claims.}} The candidate sees only this message.",
+    "consequenceLink": "Credalent does not email it: you copy the link to the upload page and send it with this message yourself. {count, plural, =0 {} one {Covers the competency that rests on a claim. } other {Covers the # competencies that rest on claims. }}{asks, plural, =0 {} one {Asks for work on the competency with nothing on file. } other {Asks for work on the # competencies with nothing on file. }}{profileOnly, select, yes {Asks for a public repository of the candidate’s own work. } other {}}The candidate sees only this message.",
     "items": {
       "title": "What it asks for",
       "listedProfile": "A public repository of your own work",
       "leaveOut": "Untick the repository to leave it out. The claims are sent either way.",
-      "confirmLogin": "Confirm the GitHub login on your CV"
+      "confirmLogin": "Confirm the GitHub login on your CV",
+      "nothingOnFile": "Nothing is on file for {competency} yet: {expected}",
+      "thisCompetency": "this competency"
     },
     "link": {
       "title": "Evidence request to {name}",
@@ -5878,7 +5889,9 @@
       "quoted": "“{text}”",
       "close": "A link or file is fine. Please remove anything confidential to your employer.",
       "askListedProfile": "Your CV lists a GitHub profile we could not open. To complete your assessment for {jobTitle}, could you share a link to a public repository of your own work?",
-      "askLogin": "On the upload page, please also confirm the GitHub login your CV lists, so we can match your commits to you."
+      "askLogin": "On the upload page, please also confirm the GitHub login your CV lists, so we can match your commits to you.",
+      "askCompetencies": "{after, select, yes {We would also like to see work that shows {count, plural, one {this competency} other {these competencies}}:} other {To complete your assessment for {jobTitle}, could you share work that shows {count, plural, one {this competency} other {these competencies}}?}}",
+      "askCompetency": "{named, select, yes {{name}: {expected}} other {{expected}}}"
     },
     "notDelivered": {
       "status": "Not delivered",
@@ -5893,7 +5906,7 @@
   "portal": {
     "pageTitle": "Evidence request",
     "header": "Evidence request · {jobTitle}",
-    "heading": "{named, select, yes {{firstName}, show us} other {Show us}} the work behind {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} you told us",
+    "heading": "{named, select, yes {{firstName}, show us} other {Show us}} {told, select, yes {the work behind {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} you told us} other {work for {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} the role needs}}",
     "lead": "Anything you share is weighed as evidence for {jobTitle}. Sharing nothing does not remove you from consideration. Those points are simply discussed in the interview.",
     "item": "{n}. {name}",
     "itemUnnamed": "Item {n}",
@@ -5958,7 +5971,9 @@
       "wrong": "That code is not right. Check the email and try again.",
       "expired": "This code has expired or was tried too often. Your evidence has still gone to the hiring team.",
       "failed": "That did not go through. Try again in a moment."
-    }
+    },
+    "askedFor": "What would show it:",
+    "askGuidance": "Nothing you sent us shows this yet. A link to work that does, a sample of it, or a short note on how you did it."
   },
   "assistant": {
     "open": "Ask Credalent",

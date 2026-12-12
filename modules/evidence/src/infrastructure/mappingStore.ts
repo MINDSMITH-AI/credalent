@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { MappingStore } from '../application/mapping.ts';
 import { pairKey, type Resolution } from '../domain/corroboration.ts';
@@ -52,6 +52,48 @@ export function mappingStore(tx: Tx): MappingStore {
         )
         .returning({ candidateId: mappingFailure.candidateId });
       return deleted.length > 0;
+    },
+    async withoutLinks(workspaceId, jobId, candidateIds) {
+      if (!candidateIds.length) return [];
+      const runs = await tx
+        .selectDistinctOn([mapping.candidateId], { id: mapping.id, candidateId: mapping.candidateId })
+        .from(mapping)
+        .where(
+          and(
+            eq(mapping.workspaceId, workspaceId),
+            eq(mapping.jobId, jobId),
+            inArray(mapping.candidateId, candidateIds),
+          ),
+        )
+        .orderBy(mapping.candidateId, desc(mapping.createdAt), desc(mapping.id));
+      if (!runs.length) return [];
+      // What the evidence read counts for the job: unmapped items and the newest run's (repository.ts `list`).
+      const linked = await tx
+        .selectDistinct({ candidateId: item.candidateId })
+        .from(item)
+        .innerJoin(
+          competencyLink,
+          and(eq(competencyLink.workspaceId, item.workspaceId), eq(competencyLink.itemId, item.id)),
+        )
+        .where(
+          and(
+            eq(item.workspaceId, workspaceId),
+            eq(competencyLink.jobId, jobId),
+            inArray(
+              item.candidateId,
+              runs.map((r) => r.candidateId),
+            ),
+            or(
+              isNull(item.mappingId),
+              inArray(
+                item.mappingId,
+                runs.map((r) => r.id),
+              ),
+            ),
+          ),
+        );
+      const found = new Set(linked.map((l) => l.candidateId));
+      return runs.map((r) => r.candidateId).filter((id) => !found.has(id));
     },
     async failed(workspaceId, jobId, candidateIds) {
       if (!candidateIds.length) return [];

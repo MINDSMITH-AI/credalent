@@ -27,7 +27,13 @@ import { PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain/evidence.ts';
 import { DUPLICATE_RESOLUTIONS } from '../domain/fingerprint.ts';
 import { GAP_KINDS, MAPPING_FAILURE_REASONS, type RunSource, type StoredChange } from '../domain/mapping.ts';
 import { PROFILE_EXPANSION_STATUSES, REPOSITORY_READ_STATUSES, REPOSITORY_VIAS } from '../domain/repository.ts';
-import { DEFAULT_FOLLOW_UP, DELIVERY_FAILURES, REQUEST_CHANNELS, REQUEST_STATUSES } from '../domain/request.ts';
+import {
+  DEFAULT_FOLLOW_UP,
+  DELIVERY_FAILURES,
+  REQUEST_CHANNELS,
+  REQUEST_ITEM_KINDS,
+  REQUEST_STATUSES,
+} from '../domain/request.ts';
 import {
   type Citation,
   COVERAGE_GAPS,
@@ -484,11 +490,15 @@ export const requestItem = evidence
       workspaceId: uuid('workspace_id').notNull(),
       requestId: uuid('request_id').notNull(),
       competencyId: uuid('competency_id').notNull(),
-      itemId: uuid('item_id').notNull(),
+      // A claim item rests on an evidence item; a competency ask (AIV-P1-455) on none, and `claim` holds the approved
+      // rubric's "Evidence expected" line.
+      kind: text({ enum: REQUEST_ITEM_KINDS }).notNull().default('claim'),
+      itemId: uuid('item_id'),
       claim: text().notNull(),
     },
     (t) => [
       primaryKey({ name: 'request_item_pkey', columns: [t.workspaceId, t.requestId, t.competencyId] }),
+      check('request_item_ask_check', sql`(${t.kind} = 'ask') = (${t.itemId} is null)`),
       foreignKey({
         name: 'request_item_request_fk',
         columns: [t.workspaceId, t.requestId],

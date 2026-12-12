@@ -110,6 +110,8 @@ export type CvStatusView = {
   candidateId: string;
   cv: { sourceId: string; fileId: string | null; status: CvParseStatus } | null;
   mappingFailed: MappingFailureReason | null;
+  /** Mapped, and nothing links to the job's competencies (AIV-P1-468): read, but found nothing that speaks to them. */
+  nothingFound: boolean;
 };
 
 export type RequestCvParseInput = {
@@ -304,10 +306,12 @@ export function cvParseUseCases(
           ],
         ),
       );
+      const empty = new Set(await mappingStoreFor(ctx.tx).withoutLinks(ctx.workspaceId, jobId, candidateIds));
       return candidateIds.map((candidateId) => ({
         candidateId,
         cv: cvs.get(candidateId) ?? null,
         mappingFailed: failed.get(candidateId) ?? null,
+        nothingFound: empty.has(candidateId),
       }));
     },
 
@@ -521,12 +525,13 @@ export async function parseCv(
     // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
     for (const login of profileLogins(layout.content, [...instructions, ...hidden]))
       await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
-    if (items.length)
-      await publishRecorded(
-        tx,
-        source,
-        items.map((i) => i.id),
-      );
+    // A parsed CV is always mapped (AIV-P1-468): the mapping reads its text, so one that yields no claim statement is
+    // still read against each job's competencies, and is never left "Not yet scored" with no result at all.
+    await publishRecorded(
+      tx,
+      source,
+      items.map((i) => i.id),
+    );
     // The audit write is the last statement before commit (AGENTS.md 3.6).
     if (name && applicant.unnamed) await nameApplicant(tx, workspaceId, source.candidateId, name);
     return { status: 'parsed' as const, notes: notes.length, candidateId: source.candidateId };

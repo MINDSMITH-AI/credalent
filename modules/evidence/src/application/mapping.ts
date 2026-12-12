@@ -117,6 +117,11 @@ export type MappingStore = {
     jobId: string,
     reason?: MappingFailureReason,
   ): Promise<boolean>;
+  /**
+   * Of `candidateIds`, those whose newest mapping run for the job left nothing linked to it (AIV-P1-468): "We read this
+   * CV but found nothing that speaks to this job's competencies". A candidate never mapped is not one of them.
+   */
+  withoutLinks(workspaceId: string, jobId: string, candidateIds: string[]): Promise<string[]>;
   /** Of `candidateIds`, those whose mapping for the job failed for good, with why. */
   failed(
     workspaceId: string,

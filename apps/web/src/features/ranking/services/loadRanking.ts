@@ -15,7 +15,7 @@ import { getCandidates } from '@/server/people';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { cvView, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { cvView, IN_PROGRESS, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
 import { toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
@@ -190,8 +190,10 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       jobId,
       awaitingRubric: ranking.status === 'awaiting_rubric',
       rows: toCandidateRows(applicants, ranked, (id) => names.get(id), duplicates).map((row) => {
-        // A row with no evidence is assessed: its CV state would wrongly say it is still being read or assessed.
-        const cv = row.score || row.noEvidence ? undefined : cvs.get(row.personId);
+        // A row with no evidence is assessed: its CV state says why only when the CV gave nothing (AIV-P1-468), never
+        // that it is still being read or assessed.
+        const found = row.score ? undefined : cvs.get(row.personId);
+        const cv = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
         const reassess =
           row.score && mayReassess ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } } : {};
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };

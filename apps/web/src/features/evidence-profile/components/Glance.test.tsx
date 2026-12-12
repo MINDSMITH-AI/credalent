@@ -4,7 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
-import { CompareLink, GlanceSummary, GlanceWhy } from './Glance.tsx';
+import { CompareLink, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
 
 // Candidate profile redesign (board 5.2c) on AIV-P1-264: board S.4's "QA Automation Engineer" with its 21 assessed applicants (board S.3), as the component sees
 // them. Synthetic cast only (docs/00-product/personas.md; the board's one name outside it is renamed, as in S.3).
@@ -173,5 +173,27 @@ describe('"Compare with #2 and #3"', () => {
   it('with one other assessed candidate, compares with that one', () => {
     show(<CompareLink rows={rows.slice(0, 2)} personId="p-2" jobId="j-1" />);
     screen.getByRole('link', { name: 'Compare with #1' });
+  });
+});
+
+// AIV-P1-466 (QA C7): once a request was sent and waits for the candidate, At a glance says so and stops asking again.
+describe('Scenario: The profile shows a request is waiting', () => {
+  // SAFETY: mutation check: ignored `requestedAt` in the summary line -> this test failed ("Request evidence from" stayed)
+  it('"Evidence requested 12 Dec. Waiting for Fatima." and Request evidence is not the primary button', () => {
+    const cvOnly = row('Fatima Al Hammadi', 21, 0, null);
+    show(
+      <GlanceSummary
+        row={cvOnly}
+        rows={[...rows.slice(1), cvOnly]}
+        name="Fatima Al Hammadi"
+        cvFacts={null}
+        requestedAt="2026-12-12T06:00:00.000Z"
+        actions={<GlanceActions invite={null} shortlist={null} requestEvidence={() => {}} nothingBacked={false} />}
+      />,
+    );
+    const summary = within(screen.getByRole('region', { name: 'At a glance' }));
+    summary.getByText('Evidence requested 12 Dec. Waiting for Fatima.');
+    expect(summary.queryByText(/Request evidence from Fatima/)).toBeNull();
+    expect(summary.getByRole('button', { name: 'Request evidence' }).className).not.toContain('text-on-action');
   });
 });

@@ -2,6 +2,8 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, StatusBadge, type StatusBadgeStatus } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import type { CvRetryView, CvState, CvView } from '../domain/cvStatus.ts';
 
 // AIV-P1-165 §7 and AIV-P1-134: a not-yet-scored CV's state, with an icon and a word (never colour alone), and a
@@ -21,6 +23,7 @@ const WORDS = {
   noCv: 'noCv',
   received: 'received',
   afterApproval: 'afterApproval',
+  nothingFound: 'nothingFound',
 } as const satisfies Record<CvState, string>;
 
 const BADGE: Record<CvState, StatusBadgeStatus> = {
@@ -35,6 +38,7 @@ const BADGE: Record<CvState, StatusBadgeStatus> = {
   failed: 'needsValidation',
   couldNotAssess: 'needsValidation',
   notAssessedRefused: 'needsValidation',
+  nothingFound: 'needsValidation',
 };
 
 export function CvStatusLine({
@@ -58,11 +62,21 @@ export function CvStatusLine({
         <Button
           size="compact"
           disabled={retry.pending}
-          aria-label={t('retryFor', { name })}
+          aria-label={t(target.kind === 'reassess' ? 'reassessFor' : 'retryFor', { name })}
           onClick={() => retry.onRetry(target)}
         >
-          {t('retry')}
+          {t(target.kind === 'reassess' ? 'reassess' : 'retry')}
         </Button>
+      )}
+      {cv.anotherCv && (
+        // Opens the message to this candidate; nothing is sent until a person confirms there (AGENTS.md 1.5).
+        <Link
+          href={cv.anotherCv as Route}
+          aria-label={t('anotherCvFor', { name })}
+          className="text-meta font-semibold text-text underline underline-offset-2"
+        >
+          {t('anotherCv')}
+        </Link>
       )}
       {problem && <output className="text-meta text-text-2">{t(`retryProblem.${problem}`)}</output>}
     </span>

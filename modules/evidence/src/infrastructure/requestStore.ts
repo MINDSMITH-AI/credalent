@@ -39,6 +39,14 @@ export function requestStore(tx: Tx): RequestStore {
       .where(and(eq(requestProfileItem.workspaceId, row.workspaceId), eq(requestProfileItem.requestId, row.id)));
     return { ...row, items, listedProfile: listedProfile ?? null };
   };
+  const addItems: RequestStore['addItems'] = async (workspaceId, requestId, items) => {
+    if (items.length > 0)
+      await tx
+        .insert(requestItem)
+        .values(
+          items.map((i) => ({ ...i, kind: i.itemId === null ? 'ask' : 'claim', workspaceId, requestId }) as const),
+        );
+  };
   return {
     async insert(row, items, expansionId) {
       // The partial unique index keeps one open request per candidate and job, even when two drafts race.
@@ -50,13 +58,11 @@ export function requestStore(tx: Tx): RequestStore {
             throw new EvidenceError('open_request');
           throw error;
         });
-      if (items.length > 0)
-        await tx
-          .insert(requestItem)
-          .values(items.map((i) => ({ ...i, workspaceId: row.workspaceId, requestId: row.id })));
+      await addItems(row.workspaceId, row.id, items);
       if (expansionId !== null)
         await tx.insert(requestProfileItem).values({ workspaceId: row.workspaceId, requestId: row.id, expansionId });
     },
+    addItems,
     async removeListedProfile(workspaceId, requestId) {
       await tx
         .delete(requestProfileItem)
