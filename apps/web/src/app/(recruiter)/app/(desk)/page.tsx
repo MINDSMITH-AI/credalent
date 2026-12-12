@@ -22,7 +22,7 @@ export const generateMetadata = screenMetadata('desk');
 // - "Add CVs" opens the only open job's Add CVs page, or Jobs to choose one, as CVs are added to a job; it shows only to
 //   admins and recruiters, and a desk with no open job leads with the Empty state's "Add a job" instead;
 // - the assistant strip shows for admins and recruiters only (the ones who can ask); its questions open Ask Credalent
-//   once the composition passes `onAsk` (the integration step wires it);
+//   through the shared `useAskAssistant`;
 // - what waits on others has no artboard place: it sits under "Needs you" as "Moving on its own", collapsed;
 // - an empty desk points to the demo workspace under "No open jobs yet." (AIV-P1-295, the owner's decision on #1027).
 // Each card's own deviations are in its component's header.
@@ -64,7 +64,7 @@ export default async function DeskPage() {
         }
       />
       <div className="flex flex-col gap-6">
-        {desk.canAddJob && <DeskAgent />}
+        <DeskAgent />
         <DeskKpis
           needsYou={needsYou(desk)}
           oldest={you.length ? Math.max(...you) : null}
