@@ -230,7 +230,7 @@
     --action-text: var(--accent-amber);
   }
   [data-accent] {
-    /* Safe (ADR-016): mixing toward --text darkens under white on-accent in light and lightens under dark on-accent in dark, so hover contrast only rises over the tested accent pairs. */
-    --action-hover: color-mix(in srgb, var(--action) 85%, var(--text));
+    /* Hover keeps the tested accent pair (ADR-016): a colour-mix toward --text would darken under white on-accent in light and lighten under dark on-accent in dark, but the no-literals test forbids colour functions here; add a hover token to tokens.json if hover feedback is wanted. */
+    --action-hover: var(--action);
   }
 }
