@@ -22,7 +22,9 @@ import { bulkActionsFor } from '../domain/selection.ts';
 
 /**
  * The applicants' duplicates (AIV-P1-018), for admins and recruiters only: the merged count, the newest undoable merge
- * (admins), and the possible duplicate with the preview of what a merge combines. Keyed by person id.
+ * (admins), and every possible duplicate, contact matches first (AIV-P1-474), each with the preview of what a merge
+ * combines: both records' emails, phones and files (AIV-P1-475). Keyed by person id. Contact details and file names go
+ * to the page only, never to a log line (AGENTS.md 1.2).
  */
 async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
   const found = new Map<string, RowDuplicates>();
@@ -31,12 +33,21 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   let titles: Map<string, string> | undefined;
   /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
   const side = async (
-    { displayName, applications, evidenceSources }: PersonMergeSummary,
+    { displayName, emails, phones, applications, evidenceSources }: PersonMergeSummary,
     survivor?: PersonMergeSummary,
   ): Promise<MergeSide> => {
     titles ??= new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
+    const files = applications.flatMap((a) => a.files);
+    // With no storage account there is no file to name; the preview then lists the file without its name.
+    const store = files.length ? getFiles()?.files : undefined;
+    const names = store
+      ? await store.fileNames(ctx, [...new Set(files.map((f) => f.fileId))])
+      : new Map<string, string>();
     return {
       name: displayName,
+      emails,
+      phones,
+      files: files.map(({ fileId, receivedAt }) => ({ fileId, name: names.get(fileId) ?? null, receivedAt })),
       // Intake's stages and channels are its STAGES and SOURCES; the summary keeps them as plain strings across the
       // module boundary.
       applications: applications.map((a) => ({
@@ -50,29 +61,30 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
     };
   };
   for (const report of await candidates.detectDuplicates(ctx, personIds)) {
-    const [possible] = report.possible;
     const undoable = ctx.role === 'admin' ? report.merged.findLast((m) => m.undoable) : undefined;
-    if (!possible && report.merged.length === 0) continue;
-    const preview = possible && (await candidates.previewMerge(ctx, possible.personId, report.personId));
-    const survivor = preview && (await side(preview.survivor));
+    if (report.possible.length === 0 && report.merged.length === 0) continue;
+    const possible = [];
+    // shortcut: one preview (a few reads) per possible duplicate of each row; read them together if a ranking with
+    // many same-named people is slow on Azure dev.
+    for (const { personId, displayName, reasons } of report.possible) {
+      const preview = await candidates.previewMerge(ctx, personId, report.personId);
+      const survivor = await side(preview.survivor);
+      possible.push({
+        personId,
+        name: displayName,
+        reasons,
+        // Where the earlier record is (AIV-P1-284): its first other job this member can see, never this one.
+        from:
+          survivor.applications.find((a, i) => a.job && preview.survivor.applications[i]?.jobId !== jobId)?.job ?? null,
+        survivor,
+        merged: await side(preview.merged, preview.survivor),
+      });
+    }
     found.set(report.personId, {
       personId: report.personId,
       mergedCount: report.merged.length,
       undo: undoable ? { mergeId: undoable.mergeId, name: undoable.displayName } : null,
-      possible:
-        possible && preview && survivor
-          ? {
-              personId: possible.personId,
-              name: possible.displayName,
-              reason: possible.reason,
-              // Where the earlier record is (AIV-P1-284): its first other job this member can see, never this one.
-              from:
-                survivor.applications.find((a, i) => a.job && preview.survivor.applications[i]?.jobId !== jobId)?.job ??
-                null,
-              survivor,
-              merged: await side(preview.merged, preview.survivor),
-            }
-          : null,
+      possible,
     });
   }
   return found;

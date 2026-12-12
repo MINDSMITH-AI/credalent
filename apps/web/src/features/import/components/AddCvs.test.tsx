@@ -212,33 +212,32 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
 
   describe('AIV-P1-284: the newest save is summed up by the duplicate rule of the results page', () => {
     it('Scenario: The summary names possible matches in the workspace, with the way to the results page', () => {
-      show({ ...done, batch: { people: 20, merged: 0, matched: 3 } });
-      const line = screen.getByText(/^20 people · 0 merged in this batch/);
-      expect(line.textContent).toBe(
-        '20 people · 0 merged in this batch · 3 may be people already in this workspace: check on the results page',
+      show({ ...done, batch: { people: 20, merged: 2, matched: 3 } });
+      expect(screen.getByText(/^20 people/).textContent).toBe(
+        '20 people · 2 merged in this batch · 3 possible duplicates to check',
       );
-      expect(screen.getByRole('link', { name: 'check on the results page' }).getAttribute('href')).toBe(hrefs.results);
+      expect(screen.getByRole('link', { name: '3 possible duplicates to check' }).getAttribute('href')).toBe(
+        hrefs.results,
+      );
     });
 
-    it('with no possible match the line has no "may be" clause; merged CVs are counted', () => {
+    it('with no possible match the line has no duplicate clause; merged CVs are counted', () => {
       show({ ...reading, batch: { people: 1, merged: 2, matched: 0 } });
       expect(screen.getByText('1 person · 2 merged in this batch')).toBeTruthy();
-      expect(screen.queryByText(/may be people/)).toBeNull();
+      expect(screen.queryByText(/possible duplicate/)).toBeNull();
     });
 
-    it('one match reads "1 may be a person already in this workspace"', () => {
+    it('AIV-P1-474: one match and nothing merged reads "4 people · 1 possible duplicate to check"', () => {
       show({ ...done, batch: { people: 4, merged: 0, matched: 1 } });
-      expect(screen.getByText(/^4 people/).textContent).toBe(
-        '4 people · 0 merged in this batch · 1 may be a person already in this workspace: check on the results page',
-      );
+      expect(screen.getByText(/^4 people/).textContent).toBe('4 people · 1 possible duplicate to check');
     });
 
     it('no save yet, or no CV on the job: no line', () => {
       show(reading);
-      expect(screen.queryByText(/merged in this batch/)).toBeNull();
+      expect(screen.queryByText(/^\d+ (person|people)/)).toBeNull();
       cleanup();
       show({ ...base, batch: { people: 1, merged: 0, matched: 0 } });
-      expect(screen.queryByText(/merged in this batch/)).toBeNull();
+      expect(screen.queryByText(/^1 person/)).toBeNull();
     });
   });
 });

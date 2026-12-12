@@ -424,6 +424,8 @@ export const applicationRecords = {
         jobId: application.jobId,
         stage: application.stage,
         source: applicationSource.source,
+        fileIds: applicationSource.fileIds,
+        receivedAt: applicationSource.receivedAt,
       })
       .from(application)
       .innerJoin(
@@ -435,10 +437,15 @@ export const applicationRecords = {
       )
       .where(and(eq(application.workspaceId, workspaceId), eq(application.personId, personId)))
       .orderBy(asc(application.receivedAt), asc(application.id), asc(applicationSource.receivedAt));
-    const byApplication = new Map<string, { jobId: string; stage: Stage; sources: Source[] }>();
+    const byApplication = new Map<
+      string,
+      { jobId: string; stage: Stage; sources: Source[]; files: { fileId: string; receivedAt: Date }[] }
+    >();
     for (const r of rows) {
-      const entry = byApplication.get(r.applicationId) ?? { jobId: r.jobId, stage: r.stage, sources: [] };
+      const entry = byApplication.get(r.applicationId) ?? { jobId: r.jobId, stage: r.stage, sources: [], files: [] };
       if (!entry.sources.includes(r.source)) entry.sources.push(r.source);
+      // The files each arrival carried, so the merge preview can show and open each record's CV (AIV-P1-475).
+      entry.files.push(...r.fileIds.map((fileId) => ({ fileId, receivedAt: r.receivedAt })));
       byApplication.set(r.applicationId, entry);
     }
     return [...byApplication.values()];

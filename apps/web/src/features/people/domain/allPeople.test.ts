@@ -5,8 +5,8 @@ import { pageCount, toAllPeopleRows } from './allPeople.ts';
 // AIV-P2-139: where a person is, in words, for every stage, a closed job and no job. Synthetic cast.
 const at = (day: number) => new Date(`2026-11-${String(day).padStart(2, '0')}T08:00:00.000Z`);
 const jobs = [
-  { id: 'j-ai', title: 'Senior AI Engineer', closed: false },
-  { id: 'j-old', title: 'Data Engineer, Marketplace', closed: true },
+  { id: 'j-ai', title: 'Senior AI Engineer', closed: false, team: null, createdAt: at(1) },
+  { id: 'j-old', title: 'Data Engineer, Marketplace', closed: true, team: null, createdAt: at(1) },
 ];
 const one = { id: 'p-1', name: 'Sara Al Qahtani', createdAt: at(1) };
 const app = (jobId: string, stage: (typeof STAGES)[number], day = 10) => ({
@@ -38,6 +38,25 @@ describe('toAllPeopleRows', () => {
     expect(rows[0]).toMatchObject({ places: [], latestArrival: null, name: null });
     expect(rows[1]?.places.map((p) => p.jobId)).toEqual(['j-ai', 'j-old']);
     expect(rows[1]?.latestArrival).toEqual(at(12));
+  });
+
+  it('Scenario: Same-titled jobs are told apart: by team, or by creation date when the team does not', () => {
+    const qa = [
+      { id: 'j-qa-1', title: 'QA Automation Engineer', closed: false, team: 'Payments platform', createdAt: at(3) },
+      { id: 'j-qa-2', title: 'QA Automation Engineer', closed: false, team: 'Growth', createdAt: at(4) },
+      { id: 'j-qa-3', title: 'QA Automation Engineer', closed: false, team: 'Growth', createdAt: at(5) },
+    ];
+    const [row] = toAllPeopleRows(
+      [one],
+      [app('j-qa-1', 'new'), app('j-qa-2', 'new'), app('j-qa-3', 'new'), app('j-ai', 'new')],
+      [...jobs, ...qa],
+    );
+    expect(row?.places.map((p) => p.apart)).toEqual([
+      { team: 'Payments platform' },
+      { createdAt: at(4) },
+      { createdAt: at(5) },
+      undefined,
+    ]);
   });
 
   it('counts pages, at least one', () => {

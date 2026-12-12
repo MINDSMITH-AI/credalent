@@ -621,31 +621,55 @@ describe('Scenario: Empty, loading and error', () => {
 
 const OMAR_1 = '0190d4a2-0000-7000-8000-0000000000a1';
 const OMAR_2 = '0190d4a2-0000-7000-8000-0000000000a2';
+const OMAR_3 = '0190d4a2-0000-7000-8000-0000000000a3';
 const MERGE = '0190d4a2-0000-7000-8000-0000000000b1';
+const FILE_1 = '0190d4a2-0000-7000-8000-0000000000f1';
+const FILE_2 = '0190d4a2-0000-7000-8000-0000000000f2';
+const omarSurvivor = {
+  name: 'Omar Al Suwaidi',
+  emails: ['omar.alsuwaidi@example.com'],
+  phones: ['+971500000101'],
+  files: [{ fileId: FILE_1, name: 'omar-al-suwaidi.pdf', receivedAt: new Date('2026-11-03T08:00:00.000Z') }],
+  applications: [
+    { job: 'Staff Backend Engineer', stage: 'in_process' as const, sources: ['linkedin' as const], keepsStage: null },
+  ],
+  evidenceSources: 2,
+};
 const possibleOmar: RowDuplicates = {
   personId: OMAR_2,
   mergedCount: 0,
   undo: null,
-  possible: {
-    personId: OMAR_1,
-    name: 'Omar Al Suwaidi',
-    reason: 'same_name',
-    from: 'Staff Backend Engineer',
-    survivor: {
+  possible: [
+    {
+      personId: OMAR_1,
       name: 'Omar Al Suwaidi',
-      applications: [{ job: 'Staff Backend Engineer', stage: 'in_process', sources: ['linkedin'], keepsStage: null }],
-      evidenceSources: 2,
+      reasons: ['same_name'],
+      from: 'Staff Backend Engineer',
+      survivor: omarSurvivor,
+      merged: {
+        name: 'Omar Alsuwaidi',
+        emails: ['o.suwaidi@example.com'],
+        phones: [],
+        files: [{ fileId: FILE_2, name: null, receivedAt: new Date('2026-11-12T08:00:00.000Z') }],
+        applications: [
+          { job: 'Senior AI Engineer', stage: 'new', sources: ['email'], keepsStage: null },
+          { job: 'Staff Backend Engineer', stage: 'new', sources: ['whatsapp'], keepsStage: 'in_process' },
+        ],
+        evidenceSources: 1,
+      },
     },
-    merged: {
-      name: 'Omar Alsuwaidi',
-      applications: [
-        { job: 'Senior AI Engineer', stage: 'new', sources: ['email'], keepsStage: null },
-        { job: 'Staff Backend Engineer', stage: 'new', sources: ['whatsapp'], keepsStage: 'in_process' },
-      ],
-      evidenceSources: 1,
-    },
-  },
+  ],
 };
+const phoneOnly = (name: string, email: string) => ({
+  ...omarSurvivor,
+  name,
+  emails: [email],
+  phones: ['+447700900202'],
+  files: [],
+});
+/** The text a button's `aria-describedby` points at. */
+const description = (button: HTMLElement) =>
+  document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;
 const omarRow: CandidateRow = {
   id: 'a20',
   personId: OMAR_2,
@@ -656,19 +680,52 @@ const omarRow: CandidateRow = {
 };
 
 describe('Scenario: A likely duplicate needs a person (AIV-P1-018)', () => {
-  it('the row says where the match is from, "Possible duplicate of Omar Al Suwaidi from “Staff Backend Engineer”." with "Merge?", and nothing is sent (AIV-P1-284)', () => {
+  it('the row says where the match is from and why, "Possible duplicate of Omar Al Suwaidi from “Staff Backend Engineer”: same name." with "Merge?", and nothing is sent (AIV-P1-284, AIV-P1-475)', () => {
     showRanking([omarRow]);
     expect(notAssessed().textContent).toContain(
-      'Possible duplicate of Omar Al Suwaidi from “Staff Backend Engineer”.Merge?',
+      'Possible duplicate of Omar Al Suwaidi from “Staff Backend Engineer”: same name.Merge?',
     );
     expect(fake.merge).not.toHaveBeenCalled();
   });
 
   it('a match on no other job the viewer can see reads without "from"', () => {
-    const { possible } = possibleOmar;
+    const [possible] = possibleOmar.possible;
     if (!possible) throw new Error('possibleOmar has a possible duplicate');
-    showRanking([{ ...omarRow, duplicates: { ...possibleOmar, possible: { ...possible, from: null } } }]);
-    expect(notAssessed().textContent).toContain('Possible duplicate of Omar Al Suwaidi.Merge?');
+    showRanking([{ ...omarRow, duplicates: { ...possibleOmar, possible: [{ ...possible, from: null }] } }]);
+    expect(notAssessed().textContent).toContain('Possible duplicate of Omar Al Suwaidi: same name.Merge?');
+  });
+
+  // AIV-P1-474: every earlier record is named, the one sharing contact first, each with its own "Merge?".
+  it('Scenario: Every matching earlier record is named; merging the second folds into that one', async () => {
+    const [byName] = possibleOmar.possible;
+    if (!byName) throw new Error('possibleOmar has a possible duplicate');
+    const byContact = {
+      ...byName,
+      personId: OMAR_3,
+      reasons: ['same_email', 'same_phone', 'same_name'] as const,
+      from: 'VP of Product',
+    };
+    fake.merge.mockResolvedValue({ ok: true });
+    showRanking([
+      {
+        ...omarRow,
+        duplicates: { ...possibleOmar, possible: [{ ...byContact, reasons: [...byContact.reasons] }, byName] },
+      },
+    ]);
+    expect(notAssessed().textContent).toContain(
+      'Possible duplicate of Omar Al Suwaidi from “VP of Product”: same email and phone.Merge?' +
+        'Possible duplicate of Omar Al Suwaidi from “Staff Backend Engineer”: same name.Merge?',
+    );
+    const [first, second] = screen.getAllByRole('button', { name: 'Merge?' });
+    if (!first || !second) throw new Error('two Merge? buttons');
+    // Each "Merge?" is described by its own flag, so a screen reader can tell them apart.
+    expect(description(first)).toContain('from “VP of Product”: same email and phone');
+    expect(description(second)).toContain('from “Staff Backend Engineer”: same name');
+    await userEvent.click(second);
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'Same CV');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
+    expect(fake.merge).toHaveBeenCalledExactlyOnceWith({ survivorId: OMAR_1, mergedId: OMAR_2, reason: 'Same CV' });
   });
 
   it('rows without duplicates, and viewers who get none, show no prompt', () => {
@@ -685,13 +742,22 @@ describe('Scenario: Merge preview', () => {
     showRanking([omarRow]);
     await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
     const dialog = screen.getByRole('dialog', { name: 'Preview: merge Omar Alsuwaidi into Omar Al Suwaidi' });
-    expect(dialog.textContent).toContain('Same name on both records.');
+    expect(dialog.textContent).toContain('Same name');
+    // AIV-P1-475: each record's name, emails, phones and files, side by side; what does not match is marked.
     expect(dialog.textContent).toContain(
-      'Omar Al Suwaidi (stays)Staff Backend EngineerStage: In processLinkedIn2 evidence sources',
+      'Omar Al Suwaidi (stays)NameOmar Al SuwaidiEmailomar.alsuwaidi@example.comDifferentPhone+971500000101' +
+        'CV and filesomar-al-suwaidi.pdf (opens in a new tab) added 3 November 2026Staff Backend EngineerStage: In processLinkedIn2 evidence sources',
     );
+    expect(dialog.textContent).toContain(
+      'Omar Alsuwaidi (merged in)NameOmar AlsuwaidiEmailo.suwaidi@example.comDifferentPhoneNone on fileCV and filesFile (opens in a new tab) added 12 November 2026',
+    );
+    // The file opens through the 5-minute link route by its opaque id, in a new tab, never a URL holding the file.
+    const file = within(dialog).getByRole('link', { name: /^omar-al-suwaidi\.pdf\s*\(opens in a new tab\)$/ });
+    expect(file.getAttribute('href')).toBe(`/api/files/${FILE_1}/link`);
+    expect(file.getAttribute('target')).toBe('_blank');
     // A job both applied to keeps one application, at the stage of the one that stays.
     expect(dialog.textContent).toContain(
-      'Omar Alsuwaidi (merged in)Senior AI EngineerStage: NewEmailStaff Backend EngineerStage: New. Both applied to ' +
+      'File (opens in a new tab) added 12 November 2026Senior AI EngineerStage: NewEmailStaff Backend EngineerStage: New. Both applied to ' +
         'this job: the applications combine at the stage of the one that stays, In process.WhatsApp1 evidence source',
     );
     expect(dialog.textContent).toContain('Nothing is deleted.');
@@ -704,6 +770,42 @@ describe('Scenario: Merge preview', () => {
     expect(fake.refresh).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Merged. Both records are now one candidate.')).toBeTruthy();
+  });
+
+  it('Scenario: Differences are marked: Arjun Menon against Kristine Dela Cruz on a shared phone only', async () => {
+    const [omar] = possibleOmar.possible;
+    if (!omar) throw new Error('possibleOmar has a possible duplicate');
+    showRanking([
+      {
+        ...omarRow,
+        name: 'Arjun Menon',
+        duplicates: {
+          ...possibleOmar,
+          possible: [
+            {
+              ...omar,
+              name: 'Kristine Dela Cruz',
+              reasons: ['same_phone'],
+              survivor: phoneOnly('Kristine Dela Cruz', 'kristine.delacruz@example.com'),
+              merged: phoneOnly('Arjun Menon', 'arjun.menon@example.com'),
+            },
+          ],
+        },
+      },
+    ]);
+    expect(notAssessed().textContent).toContain(
+      'Possible duplicate of Kristine Dela Cruz from “Staff Backend Engineer”: same phone.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
+    const dialog = screen.getByRole('dialog', { name: 'Preview: merge Arjun Menon into Kristine Dela Cruz' });
+    expect(within(dialog).getByText('Same phone')).toBeTruthy();
+    expect(dialog.textContent).toContain(
+      'NameKristine Dela CruzDifferentEmailkristine.delacruz@example.comDifferentPhone+447700900202CV and filesNone on file',
+    );
+    expect(dialog.textContent).toContain(
+      'NameArjun MenonDifferentEmailarjun.menon@example.comDifferentPhone+447700900202CV',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Merge' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('a refused merge says nothing was changed and keeps the preview open', async () => {
@@ -723,7 +825,7 @@ const sneha = (undo: RowDuplicates['undo']): CandidateRow => ({
   name: 'Sneha Iyer',
   stage: 'new',
   score: null,
-  duplicates: { personId: OMAR_1, mergedCount: 2, undo, possible: null },
+  duplicates: { personId: OMAR_1, mergedCount: 2, undo, possible: [] },
 });
 
 describe('Scenario: Exact duplicates merged, and undo for admins', () => {

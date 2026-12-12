@@ -1,6 +1,7 @@
 'use server';
 
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
+import { log } from '@credalent/observability';
 import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
@@ -35,6 +36,8 @@ export const searchPeople = workspaceAction(
       id: j.id,
       title: j.title,
       closed: j.stage === 'closed',
+      team: j.team,
+      createdAt: j.createdAt,
     }));
     // Who archived them, by display name (AIV-P2-140), never their email. shortcut: one identity read per distinct member
     // named on the page (a handful in a pilot team); batch it through identity if a page names dozens.
@@ -51,6 +54,8 @@ export const searchPeople = workspaceAction(
           : null,
       wasArchivedAt: p.wasArchivedAt,
     }));
+    // The count only: the query is personal data (AIV-P1-475).
+    log.info({ area: 'people', 'people.count': people.length, 'people.total': total }, 'people searched');
     return { total, rows: toAllPeopleRows(named, applications, jobs) };
   },
   { input: searchPeopleSchema },

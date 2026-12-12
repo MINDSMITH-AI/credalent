@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db';
 import type { Action, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-import { likelyReason, type LikelyReason } from '../domain/duplicates.ts';
+import { likelyReasons, type LikelyReason } from '../domain/duplicates.ts';
 import { CandidateError, MERGE_REASON_MAX, type Person } from '../domain/person.ts';
 import type { CandidateStore } from './people.ts';
 
@@ -52,19 +52,34 @@ export type PersonRecords = {
   restore(tx: Tx, workspaceId: string, fromId: string, toId: string, moved: unknown, mergeId: string): Promise<void>;
 };
 
-/** What a merge combines, as the preview lists it. Stages and source channels are intake's (`new`, `linkedin`, ...). */
+/**
+ * What a merge combines, as the preview lists it, with what tells the two records apart (AIV-P1-475): every email and
+ * phone on the record and the files each application arrived with (opaque ids; the files module names them). Personal
+ * data for admins and recruiters only (`candidate.duplicates`): never logged. Stages and source channels are intake's
+ * (`new`, `linkedin`, ...).
+ */
 export type PersonMergeSummary = {
   personId: string;
   displayName: string;
-  applications: { jobId: string; stage: string; sources: string[] }[];
+  emails: string[];
+  phones: string[];
+  applications: {
+    jobId: string;
+    stage: string;
+    sources: string[];
+    files: { fileId: string; receivedAt: Date }[];
+  }[];
   evidenceSources: number;
 };
 export type MergePreview = { survivor: PersonMergeSummary; merged: PersonMergeSummary };
 
-/** A person's duplicates for the ranking row: possible ones (created earlier, so they would stay) and merges in. */
+/**
+ * A person's duplicates for the ranking row: possible ones (created earlier, so they would stay), those sharing an email
+ * or phone first, each with every reason, contact first (AIV-P1-474); and merges in.
+ */
 export type DuplicateReport = {
   personId: string;
-  possible: { personId: string; displayName: string; reason: LikelyReason }[];
+  possible: { personId: string; displayName: string; reasons: LikelyReason[] }[];
   merged: { mergeId: string; displayName: string; mergedAt: Date; automatic: boolean; undoable: boolean }[];
 };
 
@@ -159,6 +174,8 @@ export function mergeUseCases(ports: MergePorts) {
     return {
       personId: person.id,
       displayName: person.displayName,
+      emails: person.emails,
+      phones: person.phones,
       applications: await applications.list(ctx.tx, ctx.workspaceId, person.id),
       evidenceSources: await evidence.count(ctx.tx, ctx.workspaceId, person.id),
     };
@@ -184,9 +201,11 @@ export function mergeUseCases(ports: MergePorts) {
         const possible = people.flatMap((other) => {
           const earlier =
             other.createdAt < person.createdAt || (+other.createdAt === +person.createdAt && other.id < person.id);
-          const reason = other.id !== personId && earlier ? likelyReason(person, other) : null;
-          return reason ? [{ personId: other.id, displayName: other.displayName, reason }] : [];
+          const reasons = other.id !== personId && earlier ? likelyReasons(person, other) : [];
+          return reasons.length ? [{ personId: other.id, displayName: other.displayName, reasons }] : [];
         });
+        // A shared email or phone before a name alone (AIV-P1-474); oldest first within each, as listPeople reads them.
+        possible.sort((a, b) => Number(a.reasons[0] === 'same_name') - Number(b.reasons[0] === 'same_name'));
         const merged = merges
           .filter((m) => m.survivorId === personId)
           .map((m) => ({

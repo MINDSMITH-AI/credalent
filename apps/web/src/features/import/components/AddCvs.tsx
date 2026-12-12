@@ -24,8 +24,9 @@
 //   gone: the Jobs list and the job header choose the job;
 // - while a job's scoring guide is not approved, a note says scoring starts once it is, with a link to it;
 // - the prototype's "Skip ahead to the result" is not built; the shell (navigation, search, assistant) is the app's;
-// - AIV-P1-284: a line the board does not draw sums up the newest save, "20 people · 0 merged in this batch · 3 may be
-//   people already in this workspace: check on the results page", by the results page's duplicate rule.
+// - AIV-P1-284: a line the board does not draw sums up the newest save, "20 people · 2 merged in this batch · 3 possible
+//   duplicates to check" (AIV-P1-474: each clause only when not zero), by the results page's duplicate rule, the
+//   count a link to the results page.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, MatchRing, StatTile, UploadIcon, ValueBasis, buttonClassName } from '@credalent/ui';
@@ -140,7 +141,7 @@ export function AddCvs({ view, hrefs, onFiles, upload }: AddCvsProps) {
   );
 }
 
-/** The newest save's summary (AIV-P1-284), by the results page's duplicate rule; a "may be" count merges nothing. */
+/** The newest save's summary (AIV-P1-284), by the results page's duplicate rule; a possible duplicate merges nothing. */
 function Batch({ batch, results }: { batch: BatchSummary; results: Route }) {
   const t = useTranslations('importPage.simple');
   const link = (chunks: ReactNode) => (
@@ -150,7 +151,8 @@ function Batch({ batch, results }: { batch: BatchSummary; results: Route }) {
   );
   return (
     <p className="text-body text-text">
-      {t('batch', { people: batch.people, merged: batch.merged })}
+      {t('batch', { people: batch.people })}
+      {batch.merged > 0 && t('batchMerged', { merged: batch.merged })}
       {batch.matched > 0 && t.rich('batchMatched', { matched: batch.matched, results: link })}
     </p>
   );

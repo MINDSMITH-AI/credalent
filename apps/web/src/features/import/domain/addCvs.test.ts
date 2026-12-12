@@ -177,7 +177,7 @@ describe('took', () => {
 });
 
 describe('batchSummary (AIV-P1-284)', () => {
-  it('20 CVs, 20 people, 3 of them with a possible match: "0 merged in this batch · 3 may be"', () => {
+  it('20 CVs, 20 people, 3 of them with a possible match: "3 possible duplicates to check"', () => {
     const personIds = Array.from({ length: 20 }, (_, i) => `p${i}`);
     const reports = personIds.map((personId, i) => ({ personId, possible: i < 3 ? [{ personId: `old-${i}` }] : [] }));
     expect(batchSummary({ cvs: 20, personIds }, reports)).toEqual({ people: 20, merged: 0, matched: 3 });

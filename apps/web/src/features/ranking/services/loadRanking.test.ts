@@ -6,7 +6,8 @@ import { loadRanking } from './loadRanking.ts';
 // AIV-P1-034: the ranked table's read, with the workspace context, intake, assessment and the scoring guide read faked.
 // Synthetic cast and ids only.
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
-const applications = (...jobIds: string[]) => jobIds.map((jobId) => ({ jobId, stage: 'new', sources: ['email'] }));
+const applications = (...jobIds: string[]) =>
+  jobIds.map((jobId) => ({ jobId, stage: 'new', sources: ['email'], files: [] }));
 const VERSION = '0190d4a2-0000-7000-9000-000000000002';
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'recruiter', tx: {} };
 const fake = vi.hoisted(() => ({
@@ -251,53 +252,88 @@ describe('loadRanking', () => {
     expect(fake.list).not.toHaveBeenCalled();
   });
 
-  it('a recruiter gets each row’s duplicates: the merged count, and the possible duplicate with what a merge combines (AIV-P1-018)', async () => {
+  it('a recruiter gets each row’s duplicates: the merged count, and every possible duplicate with what a merge combines, emails, phones and files included (AIV-P1-018, AIV-P1-474, AIV-P1-475)', async () => {
+    const CV_P0 = '0190d4a2-0000-7000-9000-0000000000f0';
     fake.list.mockResolvedValue([sara]);
     fake.ranking.mockResolvedValue({ status: 'awaiting_rubric' });
     fake.detect.mockResolvedValueOnce([
       {
         personId: 'p1',
-        possible: [{ personId: 'p0', displayName: 'Sara Al-Qahtani', reason: 'same_name' }],
+        possible: [
+          { personId: 'p2', displayName: 'Sara Q.', reasons: ['same_email'] },
+          { personId: 'p0', displayName: 'Sara Al-Qahtani', reasons: ['same_name'] },
+        ],
         merged: [{ mergeId: 'm1', displayName: 'Sara Al Qahtani', mergedAt: at, automatic: true, undoable: true }],
       },
     ]);
-    const side = (personId: string, displayName: string, stage: string) => ({
+    const side = (
+      personId: string,
+      displayName: string,
+      stage: string,
+      files: { fileId: string; receivedAt: Date }[],
+    ) => ({
       personId,
       displayName,
-      applications: [{ jobId: JOB, stage, sources: ['linkedin'] }],
+      emails: [`${personId}@example.com`],
+      phones: [],
+      applications: [{ jobId: JOB, stage, sources: ['linkedin'], files }],
       evidenceSources: 1,
     });
-    fake.preview.mockResolvedValueOnce({
-      survivor: side('p0', 'Sara Al-Qahtani', 'in_process'),
-      merged: side('p1', 'Sara Al Qahtani', 'new'),
-    });
+    fake.preview.mockImplementation(async (_ctx: unknown, survivorId: string) => ({
+      survivor: side(survivorId, survivorId === 'p0' ? 'Sara Al-Qahtani' : 'Sara Q.', 'in_process', [
+        { fileId: CV_P0, receivedAt: at },
+      ]),
+      merged: side('p1', 'Sara Al Qahtani', 'new', []),
+    }));
+    fake.fileNames.mockResolvedValue(new Map([[CV_P0, 'sara-al-qahtani.pdf']]));
     fake.jobs.mockResolvedValueOnce([{ id: JOB, title: 'Senior AI Engineer' }]);
     const data = await loadRanking(JOB);
     expect(fake.detect).toHaveBeenCalledWith(ctx, ['p1']);
-    expect(fake.preview).toHaveBeenCalledWith(ctx, 'p0', 'p1');
+    expect(fake.preview.mock.calls.map(([, survivor, merged]) => [survivor, merged])).toEqual([
+      ['p2', 'p1'],
+      ['p0', 'p1'],
+    ]);
+    const survivor = (personId: string, name: string) => ({
+      name,
+      emails: [`${personId}@example.com`],
+      phones: [],
+      files: [{ fileId: CV_P0, name: 'sara-al-qahtani.pdf', receivedAt: at }],
+      applications: [{ job: 'Senior AI Engineer', stage: 'in_process', sources: ['linkedin'], keepsStage: null }],
+      evidenceSources: 1,
+    });
+    // Both applied to the job: the merged side says the survivor's stage remains.
+    const merged = {
+      name: 'Sara Al Qahtani',
+      emails: ['p1@example.com'],
+      phones: [],
+      files: [],
+      applications: [{ job: 'Senior AI Engineer', stage: 'new', sources: ['linkedin'], keepsStage: 'in_process' }],
+      evidenceSources: 1,
+    };
     expect(data !== 'notFound' && data?.rows[0]?.duplicates).toEqual({
       personId: 'p1',
       mergedCount: 1,
       // Undo is for admins; this viewer is a recruiter.
       undo: null,
-      possible: {
-        personId: 'p0',
-        name: 'Sara Al-Qahtani',
-        reason: 'same_name',
-        // The earlier record is on this job only: nothing to name (AIV-P1-284).
-        from: null,
-        survivor: {
+      // The contact match first, as detection orders them; the earlier records are on this job only: no "from".
+      possible: [
+        {
+          personId: 'p2',
+          name: 'Sara Q.',
+          reasons: ['same_email'],
+          from: null,
+          survivor: survivor('p2', 'Sara Q.'),
+          merged,
+        },
+        {
+          personId: 'p0',
           name: 'Sara Al-Qahtani',
-          applications: [{ job: 'Senior AI Engineer', stage: 'in_process', sources: ['linkedin'], keepsStage: null }],
-          evidenceSources: 1,
+          reasons: ['same_name'],
+          from: null,
+          survivor: survivor('p0', 'Sara Al-Qahtani'),
+          merged,
         },
-        // Both applied to the job: the merged side says the survivor's stage remains.
-        merged: {
-          name: 'Sara Al Qahtani',
-          applications: [{ job: 'Senior AI Engineer', stage: 'new', sources: ['linkedin'], keepsStage: 'in_process' }],
-          evidenceSources: 1,
-        },
-      },
+      ],
     });
   });
 
@@ -309,7 +345,7 @@ describe('loadRanking', () => {
     fake.detect.mockResolvedValueOnce([
       {
         personId: 'p1',
-        possible: [{ personId: 'p0', displayName: 'Sara Al-Qahtani', reason: 'same_name' }],
+        possible: [{ personId: 'p0', displayName: 'Sara Al-Qahtani', reasons: ['same_name'] }],
         merged: [],
       },
     ]);
@@ -318,17 +354,26 @@ describe('loadRanking', () => {
       survivor: {
         personId: 'p0',
         displayName: 'Sara Al-Qahtani',
+        emails: [],
+        phones: [],
         applications: applications(JOB, HIDDEN, QA),
         evidenceSources: 0,
       },
-      merged: { personId: 'p1', displayName: 'Sara Al Qahtani', applications: applications(JOB), evidenceSources: 0 },
+      merged: {
+        personId: 'p1',
+        displayName: 'Sara Al Qahtani',
+        emails: [],
+        phones: [],
+        applications: applications(JOB),
+        evidenceSources: 0,
+      },
     });
     fake.jobs.mockResolvedValueOnce([
       { id: JOB, title: 'Senior AI Engineer' },
       { id: QA, title: 'QA Automation Engineer' },
     ]);
     const data = await loadRanking(JOB);
-    expect(data !== 'notFound' && data?.rows[0]?.duplicates?.possible?.from).toBe('QA Automation Engineer');
+    expect(data !== 'notFound' && data?.rows[0]?.duplicates?.possible[0]?.from).toBe('QA Automation Engineer');
   });
 
   // SAFETY: mutation check: removed the role check from duplicatesOf -> this test failed (detectDuplicates called)

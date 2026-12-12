@@ -1194,6 +1194,8 @@
         "removed": "Removed from job"
       },
       "place": "{job} · {stage}",
+      "jobTeam": "{job} · {team}",
+      "jobCreated": "{job} · created {date, date, fullDate}",
       "pool": "Talent pool, from {job}",
       "closed": "{job} · Job closed",
       "unnamed": "Name not read yet",
@@ -3880,8 +3882,9 @@
       "observed": "Observed",
       "notYetAvailable": "Not yet available",
       "seeResults": "See the results",
-      "batch": "{people, plural, one {# person} other {# people}} · {merged} merged in this batch",
-      "batchMatched": " · {matched, plural, one {# may be a person} other {# may be people}} already in this workspace: <results>check on the results page</results>",
+      "batch": "{people, plural, one {# person} other {# people}}",
+      "batchMerged": " · {merged} merged in this batch",
+      "batchMatched": " · <results>{matched, plural, one {# possible duplicate} other {# possible duplicates}} to check</results>",
       "addMore": "Add more CVs",
       "loading": "Loading Add CVs…",
       "failed": "We could not load this page. Try again.",
@@ -4400,14 +4403,23 @@
   "ranking": {
     "duplicates": {
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
-      "possible": "Possible duplicate of {name}.",
-      "possibleFrom": "Possible duplicate of {name} from “{job}”.",
+      "possible": "Possible duplicate of {name}: {basis}.",
+      "possibleFrom": "Possible duplicate of {name} from “{job}”: {basis}.",
+      "flagBasis": "{basis, select, email {same email} phone {same phone} email_phone {same email and phone} other {same name}}",
+      "basis": "{basis, select, email {Same email} phone {Same phone} email_phone {Same email, same phone} email_name {Same email, same name} phone_name {Same phone, same name} email_phone_name {Same email, same phone, same name} other {Same name}}",
       "merge": "Merge?",
       "mergeTitle": "Preview: merge {merged} into {survivor}",
-      "why": {
-        "same_name": "Same name on both records.",
-        "same_contact": "The same email or phone on both records."
+      "fields": {
+        "name": "Name",
+        "emails": "Email",
+        "phones": "Phone",
+        "files": "CV and files"
       },
+      "different": "Different",
+      "noneOnFile": "None on file",
+      "file": "File",
+      "newTab": "(opens in a new tab)",
+      "received": "added {date, date, fullDate}",
       "stays": "{name} (stays)",
       "mergedIn": "{name} (merged in)",
       "noApplications": "No applications",
