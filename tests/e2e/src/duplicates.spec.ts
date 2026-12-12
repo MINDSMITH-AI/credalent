@@ -298,9 +298,13 @@ for (const theme of themes) {
     const rana = row(page.getByRole('table', { name: 'Ranked candidates' }), 'Rana Khoury');
     await expect(rana).toContainText('Possible duplicate of Rana Khoury from “VP of Product”: same email and phone.');
     const merge = rana.getByRole('button', { name: 'Merge?' });
-    await merge.focus();
-    await page.keyboard.press('Enter');
     const card = page.getByRole('dialog', { name: 'Preview: merge Rana Khoury into Rana Khoury' });
+    // An Enter before the page hydrates does nothing: press again until the preview opens.
+    await expect(async () => {
+      await merge.focus();
+      await page.keyboard.press('Enter');
+      await expect(card).toBeVisible({ timeout: 1500 });
+    }).toPass();
     await expect(card).toContainText('Same email, same phone, same name');
     await expect(card).toContainText(
       'Rana Khoury (stays)NameRana KhouryEmailrana.khoury@example.comPhone+447700900102',

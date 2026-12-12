@@ -579,8 +579,8 @@
     "aboveNeed": "Meets target",
     "meetsNeed": "Meets target",
     "short": "Below target",
-    "shortClaimed": "Claim only",
-    "shortPartlyClaimed": "Claim only",
+    "shortClaimed": "{short, plural, other {# short, claimed}}",
+    "shortPartlyClaimed": "{short, plural, other {# short, partly claimed}}",
     "notInspected": "Not inspected yet",
     "notInspectedClaimed": "Not inspected yet · claimed",
     "ofHundred": "{score} of 100"
@@ -6251,7 +6251,6 @@
     },
     "preview": {
       "suggestedBy": "Suggested by Credalent",
-      "nothingChanges": "Nothing changes until you confirm.",
       "moveTitle": "Preview: move {name} to Round {round}",
       "currentStage": "Current stage",
       "proposedStage": "Proposed stage",
