@@ -36,7 +36,7 @@ export type RadioGroupProps = {
 
 export type Look = { legend: string; list: string; option: string; input: string };
 
-const iconOnly = 'grid size-10 place-items-center pointer-coarse:size-11';
+const iconOnly = 'grid size-11 place-items-center';
 
 const visibleLegend = 'mb-2 text-meta font-semibold text-text';
 
@@ -44,7 +44,7 @@ const radio: Look = {
   legend: visibleLegend,
   list: 'flex flex-col',
   option:
-    'inline-flex min-h-10 cursor-pointer items-center gap-2 text-body text-text pointer-coarse:min-h-11 ' +
+    'inline-flex min-h-11 cursor-pointer items-center gap-2 text-body text-text ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3',
   input: 'size-4 shrink-0 cursor-pointer accent-action disabled:cursor-not-allowed',
 };
@@ -56,10 +56,10 @@ const segmented: Look = {
   legend: visibleLegend,
   list: 'inline-flex flex-wrap gap-1 rounded-control bg-surface-subtle',
   option:
-    'inline-flex min-h-10 cursor-pointer items-center rounded-control border border-transparent px-3 text-meta ' +
-    'font-semibold text-text-2 transition-colors duration-120 ease-case motion-reduce:transition-none ' +
+    'inline-flex min-h-11 cursor-pointer items-center rounded-control border border-transparent px-3 text-meta ' +
+    'font-semibold text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
     'pointer-coarse:min-h-11 hover:text-text has-checked:bg-action has-checked:text-on-action ' +
-    'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ' +
+    'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3 ' +
     'has-checked:has-disabled:border-border-strong has-checked:has-disabled:bg-surface has-checked:has-disabled:text-text',
   input: 'sr-only',
@@ -71,8 +71,8 @@ const icons: Look = {
   list: 'flex gap-1.5',
   option:
     `${iconOnly} cursor-pointer rounded-control border border-border-strong bg-surface text-text transition-colors ` +
-    'duration-120 ease-case motion-reduce:transition-none hover:bg-surface-subtle has-checked:border-action ' +
-    'has-checked:bg-action has-checked:text-on-action has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ' +
+    'duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle has-checked:border-action ' +
+    'has-checked:bg-action has-checked:text-on-action has-focus-visible:outline-3 has-focus-visible:outline-offset-2 ' +
     'has-focus-visible:outline-focus has-disabled:cursor-not-allowed has-disabled:text-text-3',
   input: 'sr-only',
 };

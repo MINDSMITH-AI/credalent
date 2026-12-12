@@ -7,18 +7,14 @@ import { readTheme } from '@/features/shell/services/request.ts';
 import { siteOrigin } from '@/server/seo';
 import './globals.css';
 
-// DESIGN.md typography: Bricolage Grotesque headings, Hanken Grotesk text, JetBrains Mono for evidence.
+// DESIGN.md typography (Credalent Blue): Inter for everything, JetBrains Mono for sources and citations.
 // Self-hosted, not next/font/google: Google Fonts serves differently instanced variable files from run to run, which
 // moved glyphs by a pixel and failed visual snapshots at random (AIV-P0-921). The files are the OFL variable fonts of
-// google/fonts@7af0d90 (ofl/<family>/*[wght].ttf), Bricolage first pinned with `fonttools varLib.instancer
-// opsz=96 wdth=100` (Google's own pin), each then converted with every glyph, feature and name kept (licence fields):
-// `pyftsubset <ttf> --unicodes='*' --layout-features='*' --name-IDs='*' --no-hinting --flavor=woff2`.
-const bricolage = localFont({
-  src: './fonts/bricolage-grotesque.woff2',
-  weight: '200 800',
-  variable: '--font-bricolage',
-});
-const hanken = localFont({ src: './fonts/hanken-grotesk.woff2', weight: '100 900', variable: '--font-hanken' });
+// google/fonts@7af0d90 (ofl/<family>/*[wght].ttf). Inter is pinned with `fonttools varLib.instancer opsz=14` and cut to
+// Latin and Latin Extended (Google's latin + latin-ext ranges; Arabic is IBM Plex Sans Arabic when RTL ships, AIV-P5-E02),
+// each then converted with every feature and name kept (licence fields):
+// `pyftsubset <ttf> --unicodes=<ranges> --layout-features='*' --name-IDs='*' --no-hinting --flavor=woff2`.
+const inter = localFont({ src: './fonts/inter.woff2', weight: '100 900', variable: '--font-inter' });
 const jetbrains = localFont({ src: './fonts/jetbrains-mono.woff2', weight: '100 800', variable: '--font-jetbrains' });
 
 // shortcut: every visitor gets the default locale, until a per-user language exists (sign-in, AIV-P1). The time zone is the
@@ -51,7 +47,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       dir={dir(locale)}
       // No cookie: no attribute, and the tokens follow prefers-color-scheme in CSS, so no script and no flash (AIV-P1-355).
       data-theme={theme === 'system' ? undefined : theme}
-      className={`${bricolage.variable} ${hanken.variable} ${jetbrains.variable}`}
+      className={`${inter.variable} ${jetbrains.variable}`}
     >
       <body>
         {/* On every page (AIV-P1-346); each page's main is `id="content"`. */}

@@ -37,8 +37,8 @@ const sections = [
 test('Scenario: The colour table matches the tokens', async ({ page }) => {
   await openGallery(page, 'light');
   const expected = {
-    'Light theme': { bg: '#F6F4F1', surface: '#FFFFFF', text: '#1B1720', hl: '#FFE873', focus: '#1B1720' },
-    'Dark theme': { bg: '#141118', surface: '#1D1922', text: '#F4F1F6', hl: '#4D4208', focus: '#FFE873' },
+    'Light theme': { bg: '#F4F7FC', surface: '#FFFFFF', text: '#142343', hl: '#D5F6EB', focus: '#274AC8' },
+    'Dark theme': { bg: '#0B1226', surface: '#141D36', text: '#F2F5FB', hl: '#0F4A40', focus: '#A9BEFF' },
   };
   for (const [name, rows] of Object.entries(expected)) {
     const table = page.getByRole('table', { name });
@@ -87,16 +87,16 @@ for (const theme of themes) {
     test('Scenario: Every component appears', async ({ page }) => {
       for (const id of sections) await expect(page.locator(`section#${id}`)).toBeVisible();
       if (theme === 'dark') {
-        await expect.poll(() => css(page.locator('body'), 'background-color')).toBe('rgb(20, 17, 24)'); // #141118
+        await expect.poll(() => css(page.locator('body'), 'background-color')).toBe('rgb(11, 18, 38)'); // #0B1226
         await expect
           .poll(() => css(page.locator('#competency > div').first(), 'background-color'))
           .toBe(
-            'rgb(29, 25, 34)', // #1D1922
+            'rgb(20, 29, 54)', // #141D36
           );
         await expect
           .poll(() => css(page.locator('#evidence mark').first(), 'background-color'))
           .toBe(
-            'rgb(77, 66, 8)', // #4D4208
+            'rgb(15, 74, 64)', // #0F4A40
           );
       }
     });
@@ -166,7 +166,7 @@ for (const theme of themes) {
       await page.getByRole('button', { name: 'Ask Credalent' }).click();
       const drawer = page.getByRole('dialog', { name: 'Credalent assistant' });
       await expect(drawer.getByRole('button', { name: 'Which claims are still open?' })).toBeVisible();
-      // Its 120 ms fade-in reads as low contrast to axe until it ends.
+      // Its 150 ms fade-in reads as low contrast to axe until it ends.
       await drawer.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       await expectAccessible(page);
       await expect(drawer).toHaveScreenshot(`assistant-open-${theme}.png`);

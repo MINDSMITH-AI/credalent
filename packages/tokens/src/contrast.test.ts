@@ -16,7 +16,7 @@ const contrast = (a: string, b: string) => {
 };
 
 const GROUNDS = ['bg', 'surface', 'surface-subtle', 'surface-raised', 'brand-subtle'] as const;
-const TEXT = ['text', 'text-2', 'text-3', 'brand-text'] as const;
+const TEXT = ['text', 'text-2', 'text-3', 'brand-text', 'action-text'] as const;
 const STATUS = ['ok', 'warn', 'err', 'info'] as const;
 const UI = ['focus', 'field-border'] as const;
 
@@ -33,10 +33,89 @@ describe.each(['light', 'dark'] as const)('%s theme contrast (WCAG 2.2 AA)', (th
   it.each(['action', 'action-hover'])('on-action on %s reaches 4.5:1', (bg) => {
     expect(ratio('on-action', bg)).toBeGreaterThanOrEqual(4.5);
   });
-  it('the highlighter text on the highlighter reaches 4.5:1', () => {
+  it('the highlight text on the highlight reaches 4.5:1', () => {
     expect(ratio('hl-text', 'hl')).toBeGreaterThanOrEqual(4.5);
   });
+  // Credalent Blue: the assistant's violet, the ink panel and white on the cobalt brand.
+  it.each([
+    ['ai-text', 'ai-bg'],
+    ['on-panel', 'panel'],
+    ['on-panel-2', 'panel'],
+    ['on-brand', 'brand'],
+    ['action-text', 'action-subtle'],
+  ] as const)('%s on %s reaches 4.5:1', (fg, bg) => {
+    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  // SAFETY: mutation check: dark field-border #7184AD -> #4A5A80 -> "field-border on surface reaches 3:1" (dark) failed
+  // SAFETY: mutation check: dark ai-text #C7B4FF -> #6740BD -> "ai-text on ai-bg reaches 4.5:1" (dark) failed
   it.each(UI.flatMap((fg) => ['bg', 'surface'].map((bg) => [fg, bg] as const)))('%s on %s reaches 3:1', (fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+// AIV-P1-501: Credalent Blue keeps every Case file token name and adds these, in both themes.
+const NAMES = [
+  // Case file names, kept.
+  'bg',
+  'surface',
+  'surface-subtle',
+  'surface-raised',
+  'border',
+  'border-strong',
+  'field-border',
+  'text',
+  'text-2',
+  'text-3',
+  'action',
+  'action-hover',
+  'on-action',
+  'brand',
+  'brand-hover',
+  'brand-subtle',
+  'brand-text',
+  'hl',
+  'hl-text',
+  'focus',
+  'ok-bg',
+  'ok-text',
+  'ok-border',
+  'warn-bg',
+  'warn-text',
+  'warn-border',
+  'err-bg',
+  'err-text',
+  'err-border',
+  'info-bg',
+  'info-text',
+  'info-border',
+  'accent-teal',
+  'accent-ink',
+  'accent-mulberry',
+  'accent-amber',
+  'on-accent',
+  // The 19 Credalent Blue additions.
+  'action-subtle',
+  'action-text',
+  'on-brand',
+  'brand-mint',
+  'panel',
+  'on-panel',
+  'on-panel-2',
+  'score-fill',
+  'score-track',
+  'claim-a',
+  'claim-b',
+  'ai-bg',
+  'ai-text',
+  'ai-border',
+  'data-blue',
+  'data-teal',
+  'data-violet',
+  'data-amber',
+  'data-muted',
+];
+describe.each(['light', 'dark'] as const)('%s theme token names', (theme) => {
+  it('keeps every Case file name and has the 19 Credalent Blue additions', () => {
+    expect(Object.keys(tokens.color[theme]).toSorted()).toEqual(NAMES.toSorted());
   });
 });

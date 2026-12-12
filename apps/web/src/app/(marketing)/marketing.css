@@ -1,11 +1,11 @@
-/* Website motion (Landing artboard, features/marketing-home). Every delay is a 120 ms step on the Case file ease; nothing moves under reduced
+/* Website motion (Landing artboard, features/marketing-home). Every delay is a 150 ms step (--motion-duration) on the Case file ease; nothing moves under reduced
    motion, and the server-rendered page is already in its final state, so no animation is needed to read it. */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Hero entrance: each element rises in its own 120 ms step (--mk-step). */
+  /* Hero entrance: each element rises in its own 150 ms step (--mk-step). */
   .mk-rise {
-    animation: mk-rise 960ms var(--motion-ease) both;
-    animation-delay: calc(var(--mk-step, 0) * 120ms);
+    animation: mk-rise 1200ms var(--motion-ease) both;
+    animation-delay: calc(var(--mk-step, 0) * var(--motion-duration));
   }
 
   /* The highlighter is laid down like a pen stroke over the cited words in the card (.mk-sweep is in globals.css). */
@@ -39,16 +39,16 @@
     background-size: 0 100%;
   }
   .mk-card[data-stage='play'] .mk-score .score-solid {
-    animation: mk-grow 1200ms var(--motion-ease) 720ms both;
+    animation: mk-grow 1500ms var(--motion-ease) 900ms both;
   }
   .mk-card[data-stage='play'] .mk-score [data-part='claimed'] {
-    animation: mk-wipe 720ms var(--motion-ease) 1680ms both;
+    animation: mk-wipe 900ms var(--motion-ease) 2100ms both;
   }
   [dir='rtl'] .mk-card[data-stage='play'] .mk-score [data-part='claimed'] {
     animation-name: mk-wipe-rtl;
   }
   .mk-card[data-stage='play'] mark {
-    animation: mk-sweep 840ms var(--motion-ease) 2040ms both;
+    animation: mk-sweep 1050ms var(--motion-ease) 2550ms both;
   }
 }
 
@@ -94,7 +94,7 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-reveal] {
     transition-property: transform;
-    transition-duration: 120ms;
+    transition-duration: var(--motion-duration);
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
   .mk-reveal[data-reveal='pending'] {

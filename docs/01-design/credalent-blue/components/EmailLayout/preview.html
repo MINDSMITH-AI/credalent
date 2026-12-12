@@ -1,0 +1,81 @@
+<!-- @dsCard group="Email" height=470 width=1100 -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        background: var(--bg);
+      }
+      .wrap {
+        padding: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cr wrap">
+      <div
+        style="
+          width: 600px;
+          margin: 0 auto;
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: var(--radius-card);
+          overflow: hidden;
+        "
+      >
+        <div
+          style="
+            padding: 24px 32px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 20px;
+            letter-spacing: -0.8px;
+          "
+        >
+          <svg viewBox="0 0 40 40" width="28" height="28" role="img" aria-label="Credalent">
+            <rect width="40" height="40" fill="#315AEB" rx="12" />
+            <path
+              d="M25 10a11.3 11.3 0 1 0 3.4 17.8"
+              fill="none"
+              stroke="#fff"
+              stroke-width="4"
+              stroke-linecap="round"
+            />
+            <path
+              d="m16 19 4.6 4.6L32 12"
+              fill="none"
+              stroke="#8EF1DF"
+              stroke-width="4"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            /></svg
+          >Credalent
+        </div>
+        <div style="padding: 32px">
+          <h2 style="font-size: 24px; letter-spacing: -0.9px">We need one thing from you, Hessa</h2>
+          <p style="margin-top: 12px; font-size: 16px; line-height: 1.6">
+            Northwind is reviewing your application for QA Automation Engineer. To back up your test automation
+            experience, please share <mark class="cr-mark">a link to a test suite you wrote</mark> by 18 December.
+          </p>
+          <p style="margin-top: 24px"><a class="cr-btn cr-btn--primary cr-btn--lg" href="#">Share your work</a></p>
+          <p class="cr-meta" style="margin-top: 20px">
+            This link is personal to you and expires on 18 December. Your score does not change if you choose not to
+            reply.
+          </p>
+        </div>
+        <div style="padding: 20px 32px; background: var(--surface-subtle)" class="cr-meta">
+          Sent by Credalent on behalf of Northwind · Dubai, UAE
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -156,8 +156,8 @@ describe('Scenario: The highlighter marks cited evidence only', () => {
     expect(classesOf(mark)).toEqual(expect.arrayContaining(['bg-hl', 'text-hl-text']));
     // SAFETY: mutation check: removed underline -> this test failed
     expect(classesOf(mark)).toEqual(expect.arrayContaining(['underline', 'decoration-hl-text'])); // WCAG 1.4.1
-    expect(resolveColour('bg-hl', 'light')).toBe('#FFE873');
-    expect(resolveColour('bg-hl', 'dark')).toBe('#4D4208');
+    expect(resolveColour('bg-hl', 'light')).toBe('#D5F6EB');
+    expect(resolveColour('bg-hl', 'dark')).toBe('#0F4A40');
   });
 
   it.each(themes)('%s: highlighted text keeps at least 4.5:1 on hl', (theme) => {

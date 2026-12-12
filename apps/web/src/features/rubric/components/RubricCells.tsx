@@ -37,7 +37,7 @@ function CompetencyCell({ row }: { row: Row }) {
   // A competency added in edit mode is named here; one already agreed keeps its name and evidence.
   const naming = editor && row.origin === 'added_by_recruiter';
   return (
-    <div className="flex min-w-60 items-start gap-2">
+    <div className="flex min-w-48 items-start gap-2">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {naming ? (
           <>

@@ -4,26 +4,25 @@ import { cx } from './cx.ts';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 export type ButtonSize = 'compact' | 'standard' | 'touch' | 'large' | 'iconOnly' | 'wrap';
 
-// DESIGN.md: 36 compact, 40 standard, 44 touch and on any coarse pointer, 48 large (website and sign-in pages). One primary per view.
+// DESIGN.md (Credalent Blue): 36 compact (dense tables), 44 standard and touch, 52 large (website and sign-in pages). One primary per view.
 const base =
   'inline-flex items-center justify-center gap-2 rounded-control border font-semibold ' +
-  'pointer-coarse:min-h-11 cursor-pointer transition-colors duration-120 ease-case motion-reduce:transition-none ' +
+  'pointer-coarse:min-h-11 cursor-pointer transition-colors duration-motion ease-case motion-reduce:transition-none ' +
   'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-subtle disabled:text-text-3';
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'border-action bg-action text-on-action hover:border-action-hover hover:bg-action-hover',
+  primary: 'border-action bg-action text-on-action shadow-action hover:border-action-hover hover:bg-action-hover',
   secondary: 'border-border-strong bg-surface text-text hover:bg-surface-subtle',
   ghost: 'border-transparent bg-transparent text-text-2 hover:bg-surface-subtle hover:text-text',
 };
 
 const sizes: Record<ButtonSize, string> = {
   compact: 'h-9 px-3 text-meta whitespace-nowrap',
-  standard: 'h-10 px-3.5 text-body whitespace-nowrap',
-  touch: 'h-11 px-4 text-body whitespace-nowrap',
-  // The artboards' 48 px buttons use 15 px text; 14 (body) keeps the product type scale (DESIGN.md).
-  large: 'h-12 px-5 text-body whitespace-nowrap',
+  standard: 'h-11 px-4 text-label whitespace-nowrap',
+  touch: 'h-11 px-4 text-label whitespace-nowrap',
+  large: 'h-13 px-6 text-body whitespace-nowrap',
   // Square, for an icon with an aria-label (close, more).
-  iconOnly: 'size-10 pointer-coarse:min-w-11 whitespace-nowrap',
+  iconOnly: 'size-11 whitespace-nowrap',
   // Text that may run to two lines (the assistant's suggested questions, AIV-P2-029): at least 44 px, start-aligned.
   // No `whitespace-nowrap` here: two classes for one property are ordered by Tailwind, not by the class list, and
   // `whitespace-nowrap` sorts after `whitespace-normal`, so a nowrap in the base kept this on one line (AIV-P1-458).

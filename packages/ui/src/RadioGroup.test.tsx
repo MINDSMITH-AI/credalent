@@ -49,10 +49,10 @@ const segmentClasses = (name: string) =>
   screen.getByRole('radio', { name }).closest('label')?.className.split(' ') ?? [];
 
 describe('SegmentedControl size and disabled state', () => {
-  // SAFETY: mutation check: min-h-10 -> h-8 -> failed
-  it('each segment is 40px and 44px on a coarse pointer (AGENTS.md §4)', () => {
+  // SAFETY: mutation check: min-h-11 -> h-8 -> failed
+  it('each segment is 44px at every pointer (AGENTS.md §4)', () => {
     render(<SegmentedControl legend="Shown in evidence" options={shown} />);
-    expect(segmentClasses('Not shown')).toEqual(expect.arrayContaining(['min-h-10', 'pointer-coarse:min-h-11']));
+    expect(segmentClasses('Not shown')).toEqual(expect.arrayContaining(['min-h-11']));
     expect(segmentClasses('Not shown').some((c) => /^h-\d/.test(c))).toBe(false);
   });
 
