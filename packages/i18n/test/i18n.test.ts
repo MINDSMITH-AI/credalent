@@ -133,7 +133,7 @@ describe('score and competency wording', () => {
     ['score.aboveNeed', {}, 'Meets target'],
     ['score.meetsNeed', {}, 'Meets target'],
     ['score.short', { short: 2 }, 'Below target'],
-    ['score.shortClaimed', { short: 1 }, 'Claim only'],
+    ['score.shortClaimed', { short: 1 }, '1 short, claimed'],
     ['competency.weight', { weight: formatPercent(0.1, 'en') }, 'Weight 10%'],
     ['competency.weightMandatory', { weight: formatPercent(0.2, 'en') }, 'Weight 20% · mandatory'],
     ['competency.sources', { count: 1 }, '1 source'],
