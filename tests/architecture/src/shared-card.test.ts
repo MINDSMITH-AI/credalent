@@ -60,11 +60,6 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
   ['import/components/AddCvs.tsx', 1, 'a dashed drop zone'],
   ['insights/components/ValueLegend.tsx', 1, 'a legend strip'],
   [
-    'interviews/components/SummaryCards.tsx',
-    1,
-    'the Interviews calendar cards; shortcut: the Interviews port (AIV-P1-514) deletes them',
-  ],
-  [
     'marketing-home/components/EvidenceCard.tsx',
     1,
     'the marketing evidence card (raised, own motion); the website port (AIV-P1-516) redraws it',

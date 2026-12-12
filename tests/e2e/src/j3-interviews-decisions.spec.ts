@@ -261,7 +261,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   // Rate "Retrieval and evaluation" Clearly shown: the preview moves the evidence score, and nothing is applied yet.
   const card = page.getByRole('region', { name: /^Retrieval and evaluation/ });
   const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
-  const effect = page.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).locator('xpath=..');
+  const effect = page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
   const clearly = ratings.getByRole('radio', { name: 'Clearly shown' });
   await expect(async () => {
     await clearly.focus();
@@ -273,6 +273,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   // AIV-P1-472: the marker the submitted result carries, never "Projection"; the scorecard's own limit.
   await expect(effect.getByText('After: Observed')).toBeVisible();
   await expect(effect.getByText('After: Projection')).toHaveCount(0);
+  await expect(effect.getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
   await expect(effect).toContainText('One interviewer saw this in the interview. Not checked by a second source.');
 
   // AIV-P1-473: every competency of the guide can be rated: the others, collapsed, with the same scale.
@@ -302,6 +303,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   }
 
   // Submit: the scorecard is logged and the ranking shows the new score.
+  await expect(page.getByText('You record the outcome. Submitting is logged.')).toBeVisible();
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   const confirmed = page.getByRole('status').filter({

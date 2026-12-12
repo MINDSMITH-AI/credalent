@@ -163,7 +163,7 @@ async function rankedRow(page: Page, theme: string) {
 }
 
 const effect = (page: Page) =>
-  page.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).locator('xpath=..');
+  page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
 const radio = (page: Page, name: string) =>
   page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ }).getByRole('radio', { name });
 /** The preview's server action carries the ratings; the draft's autosave carries a draft. */
@@ -216,8 +216,10 @@ for (const theme of themes) {
       'From 55 to 75 of 100 backed by evidence.',
     );
     await expect(effect(page).getByText('Before: Observed')).toBeVisible();
-    // AIV-P1-472: the marker the submitted result carries.
+    // AIV-P1-472: the marker the submitted result carries; AIV-P1-514's rings, "now" and "after".
     await expect(effect(page).getByText('After: Observed')).toBeVisible();
+    await expect(effect(page).getByRole('img', { name: '55 of 100 backed by evidence now' })).toBeVisible();
+    await expect(effect(page).getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
     await expectAccessible(page);
     // Strongly shown reads as Clearly shown, so wait for its own answer.
     const strongly = page.waitForResponse(
