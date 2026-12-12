@@ -25,6 +25,7 @@ import {
   dayPart,
   demoWorkspace,
   isShared,
+  unsentPacks,
   jobCard,
   notYetAssessedCount,
   proofItem,
@@ -136,7 +137,15 @@ async function jobItems(
   for (const job of open) {
     const client = (job.clientId && clients.get(job.clientId)) || null;
     const applications = await getIntake().listApplicationsForJob(ctx, job.id);
-    const jobPacks = packs.filter((p) => p.jobId === job.id);
+    const onJob = packs.filter((p) => p.jobId === job.id);
+    // Members are read only for a job with both a shared and an unshared ready pack, the one case they can change.
+    const jobPacks =
+      onJob.some(isShared) && onJob.some((p) => p.status === 'ready' && !isShared(p))
+        ? unsentPacks(
+            onJob,
+            new Map((await getDecisions().listPacks(ctx, job.id)).map((p) => [p.id, p.candidateIds] as const)),
+          )
+        : onJob;
     const { card, toInvite } = jobCard({ ...job, client }, applications, rankings[job.id], jobPacks, sends);
     jobs.push(card);
     if (!sends) continue;

@@ -1,4 +1,5 @@
 import { calendarDate, NOTE_MAX, RECIPIENTS_MAX, hasDuplicateEmail } from '@credalent/decisions';
+import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
 import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
 import {
@@ -48,6 +49,9 @@ export type ShortlistMember = {
   interview?: boolean;
 };
 
+/** Someone on the job with no score yet (AIV-P1-477): "Who goes in" lists them greyed, with why, and never sends them. */
+export type UnscoredRow = { candidateId: string; name: string | null; noEvidence: boolean };
+
 /** A ranked candidate as step 1 lists them, in rank order, with their suggestion. */
 export type ShortlistRow = ShortlistMember & { suggestion: Suggestion };
 
@@ -68,9 +72,16 @@ export const shortlistRows = (rows: readonly CandidateRow[]): ShortlistRow[] =>
 export const defaultTicks = (rows: readonly ShortlistRow[]) =>
   rows.filter((r) => r.suggestion === 'interview').map((r) => r.candidateId);
 
-/** Why there is nothing to send yet: no approved scoring guide, or no one at Interview. Null when there is. */
-export const sendReason = (guide: boolean, rows: readonly ShortlistRow[]): 'noGuide' | 'noInterview' | null =>
-  !guide ? 'noGuide' : defaultTicks(rows).length === 0 ? 'noInterview' : null;
+/**
+ * Why there is nothing ticked to send yet: no approved scoring guide; people already interviewed (`interviewed`, at
+ * "Chosen for interview" or later) to add to a decision pack (AIV-P1-477); or no one at Interview. Null when there is.
+ */
+export const sendReason = (
+  guide: boolean,
+  rows: readonly ShortlistRow[],
+  interviewed = 0,
+): 'noGuide' | 'interviewed' | 'noInterview' | null =>
+  !guide ? 'noGuide' : defaultTicks(rows).length > 0 ? null : interviewed > 0 ? 'interviewed' : 'noInterview';
 
 /**
  * Where the job's decision stands. `recorded`: the newest decided pack, who recorded it and when. `none`: the newest
@@ -148,6 +159,19 @@ export const simpleViewOf = (input: Omit<SimpleView, 'members'>, members: readon
   ),
 });
 
+/**
+ * The pack a send reuses (AIV-P1-477): the job's open pack holding exactly the ticked people with no link ever made,
+ * so sending never creates a second pack of the same people. Null: a new pack is made.
+ */
+export function reusablePackId(
+  packs: readonly { id: string; status: string; candidateIds: readonly string[]; shared: boolean }[],
+  candidateIds: readonly string[],
+): string | null {
+  const wanted = new Set(candidateIds);
+  const same = (ids: readonly string[]) => ids.length === wanted.size && ids.every((id) => wanted.has(id));
+  return packs.find((p) => p.status === 'ready' && !p.shared && same(p.candidateIds))?.id ?? null;
+}
+
 /** "Send to Huda": the ticked people, 1 to 10 recipients, the answer-by day, the reminder and the note. */
 export const sendShortlistSchema = z
   .strictObject({
@@ -163,13 +187,18 @@ export const sendShortlistSchema = z
     answerBy: z.iso.date(),
     remind: z.boolean(),
     note: z.string().trim().max(NOTE_MAX),
+    /** The person's reason, each link's audit note (AIV-P1-517). */
+    reason: auditReasonSchema,
   })
   .refine((input) => input.recommended.every((id) => input.candidateIds.includes(id)), 'recommended_not_ticked');
 export type SendShortlistInput = z.input<typeof sendShortlistSchema>;
 
-/** `sent`: the emails wait out "Undo send". `linked`: sending is off here, so each link is returned once to copy. */
+/**
+ * `sent`: the emails wait out "Undo send". `linked`: sending is off here. Either way each link is returned once to copy
+ * (AIV-P1-477), so the client can act when an email does not arrive; only its hash is stored.
+ */
 export type SendResult =
-  | { status: 'sent' }
+  | { status: 'sent'; links: { client: string; url: string }[] }
   | { status: 'linked'; links: { client: string; url: string }[] }
   | { status: 'error'; error: 'invalid' | 'rawData' | 'failed' };
 
@@ -205,7 +234,11 @@ export type SendPage = {
   applicants: number;
   /** On the job with no result yet: "3 not assessed yet" on the client's page (AIV-P1-471). */
   notAssessed: number;
+  /** People on the job at "Chosen for interview" or later (AIV-P1-477). */
+  interviewed: number;
   rows: ShortlistRow[];
+  /** Not scored yet, in rank order: listed in "Who goes in" with why, never ticked (AIV-P1-477). */
+  unscored: UnscoredRow[];
   /** Whether the job has an approved scoring guide; without one nothing is ranked or sent. */
   guide: boolean;
   decision: DecisionState;
@@ -214,6 +247,8 @@ export type SendPage = {
   answerBy: string[];
   /** Whether email leaves here (OUTBOUND); off, the links are shown once to copy and no reminder is offered. */
   outbound: boolean;
+  /** The workspace's `clientShareLinkDays`: how long a link made now works (AIV-P1-477). */
+  linkDays: number;
   /** For the preview: the workspace's name and the recruiter's. */
   workspace: string;
   sender: string;
@@ -222,6 +257,25 @@ export type SendPage = {
 };
 
 /** "Send the shortlist" as the page draws it; the controller below builds it. */
+/**
+ * What each recipient row is missing (AIV-P1-477), read as the person types: a name, a valid email, or an email given
+ * twice. "Send" stays off until every row is complete, and each field says what it lacks.
+ */
+export function recipientErrors(rows: readonly { name: string; email: string }[]): SendView['errors'] {
+  const seen = new Set<string>();
+  return rows.map(({ name, email }) => {
+    const parsed = recipientSchema.safeParse({ name, email });
+    const fields = new Set(parsed.success ? [] : parsed.error.issues.map((i) => i.path[0]));
+    const key = email.trim().toLowerCase();
+    const duplicate = !fields.has('email') && seen.has(key);
+    seen.add(key);
+    return {
+      ...(fields.has('name') && { name: true as const }),
+      ...(fields.has('email') ? { email: 'invalid' as const } : duplicate && { email: 'duplicate' as const }),
+    };
+  });
+}
+
 export type SendView = {
   /** True after a send (or with one on the page) until "Send another shortlist". */
   showSent: boolean;
@@ -249,12 +303,31 @@ export type SendView = {
   noteTooLong: boolean;
   previewing: boolean;
   onPreview: (open: boolean) => void;
-  /** Disabled until someone is ticked. */
+  /** Disabled until someone is ticked and every recipient has a name and a valid email (AIV-P1-477). */
   canSend: boolean;
   pending: boolean;
   error: 'failed' | 'rawData' | 'invalid' | null;
-  onSend: () => void;
+  /** The send's preview-confirm card (AIV-P1-477): "Send to {client}" opens it; only its Confirm shares. */
+  confirming: boolean;
+  onConfirming: (open: boolean) => void;
+  /** The card's Confirm: resolves once the send answered; rejects when it failed, and the card says so. */
+  onSend: () => Promise<void>;
+  /** "Reason, recorded in the audit log" for the send (AIV-P1-517): the card's Send waits for it. */
+  reason: string;
+  onReasonChange: (reason: string) => void;
+  /** Each link of the send (or a reissued one), shown once to copy; `emailed` when each also went by email. */
   linked: { client: string; url: string }[] | null;
+  emailed: boolean;
+  /** The link last copied, so its button says "Copied". */
+  copied: string | null;
+  onCopy: (url: string) => void;
+  /** "Issue a new link" (AIV-P1-477): the share whose confirm is open, and its Confirm. */
+  reissuing: string | null;
+  onReissuing: (shareId: string | null) => void;
+  /** The new link's reason, its audit note (AIV-P1-517). */
+  reissueReason: string;
+  onReissueReason: (reason: string) => void;
+  onReissue: (shareId: string, client: string) => Promise<void>;
   /** "Undo send" while its window lasts. */
   undoOpen: boolean;
   undoing: boolean;

@@ -95,7 +95,7 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     summary.getByRole('img', { name: '82 of 100 backed by evidence · up to 90 if claims hold' });
     summary.getByText('82 of 100 backed by evidence · up to 90 if claims hold', { selector: 'p' });
     // No highlighter anywhere in the band: the top pick is the band inverted, with its word.
-    expect(summary.getByText('Top pick').className).toContain('bg-on-action');
+    expect(summary.getByText('Top pick').className).toContain('bg-on-panel');
     expect(screen.getByRole('region', { name: 'At a glance' }).querySelectorAll('.bg-hl, .text-hl')).toHaveLength(0);
     summary.getByText('#1 of 21');
     summary.getByText('Interview');

@@ -152,6 +152,26 @@ export const sample = {
       { id: 'gaps', label: 'What is still missing?' },
     ],
     agentNote: 'Nothing changes until you confirm.',
+    tasks: [
+      {
+        id: 'decide',
+        title: 'Review Round 1 decision',
+        context: 'Karim Nasser · Senior Product Manager, Payments',
+        action: 'Review',
+      },
+      {
+        id: 'scorecards',
+        title: 'Complete 3 scorecards',
+        context: 'Two first rounds and one follow-up',
+        action: 'Open list',
+      },
+      {
+        id: 'bounced',
+        title: 'Check 2 undelivered requests',
+        context: 'Email delivery failed on one job',
+        action: 'Resolve',
+      },
+    ],
     emptyTitle: 'No jobs yet',
     emptyBody: 'Jobs you add appear here with their rankings.',
     emptyAction: 'Add a job',

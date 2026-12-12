@@ -19,6 +19,7 @@ import {
   type ClientChoice,
   type ShareSummary,
 } from '@credalent/decisions';
+import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
 import type { Accent, Branding } from '@/features/branding/domain/branding.ts';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
@@ -576,13 +577,16 @@ export const shareInputSchema = z.strictObject({
     .min(1)
     .max(RECIPIENTS_MAX)
     .refine((rows) => !hasDuplicateEmail(rows.map((r) => r.email)), 'duplicate_email'),
+  /** The person's reason, each link's audit note (AIV-P1-517). */
+  reason: auditReasonSchema,
 });
 
 export { RECIPIENTS_MAX };
+export { REASON_MAX } from '@credalent/audit';
 
 /** `sent`: the emails are queued. `linked`: sending is off here, so each link is returned once for the person to send. */
 export type ShareResult =
-  | { status: 'sent' }
+  | { status: 'sent'; links: { client: string; url: string }[] }
   | { status: 'linked'; links: { client: string; url: string }[] }
   | { status: 'error'; error: 'invalid' | 'rawData' | 'failed' };
 
@@ -617,6 +621,9 @@ export type ShareView = {
   errors: { name?: true; email?: 'invalid' | 'duplicate' }[];
   /** The pack carries a contact detail or a file link in a quote, so it cannot be shared. */
   rawData: boolean;
+  /** "Reason, recorded in the audit log" (AIV-P1-517): Confirm waits for it. */
+  reason: string;
+  onReasonChange: (reason: string) => void;
   /** Resolves false with a field error; rejects when nothing was sent. */
   onConfirm: () => Promise<boolean>;
   /** The links to copy once, one per person, when sending is off here. */

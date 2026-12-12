@@ -49,16 +49,18 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
   const { candidateId, jobId, competencyId } = parsed.data;
   try {
     const evidence = getEvidence();
-    const opened = await inActiveWorkspace(async (ctx) => ({
-      // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
-      // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
-      noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
-      // One competency's ask joins the open draft, or starts one; a sent request comes back unchanged (AIV-P1-455).
-      request: competencyId
-        ? await evidence.createDraftRequest(ctx, { candidateId, jobId, competencyId })
-        : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
-          (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
-    }));
+    const opened = await inActiveWorkspace(async (ctx) => {
+      return {
+        // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
+        // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
+        noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
+        // One competency's ask joins the open draft, or starts one; a sent request comes back unchanged (AIV-P1-455).
+        request: competencyId
+          ? await evidence.createDraftRequest(ctx, { candidateId, jobId, competencyId })
+          : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
+            (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
+      };
+    });
     if (!opened) forbidden();
     const { status, sentChannel, id: requestId } = opened.value.request;
     if (status !== 'draft')
@@ -131,7 +133,7 @@ class Refused extends Error {
 
 const send = workspaceAction(
   'candidate.create',
-  async (ctx, { requests, followUp }: SendInput): Promise<SendOutcome> => {
+  async (ctx, { requests, followUp, reason: note }: SendInput): Promise<SendOutcome> => {
     const email = getNotifications();
     // Sending is off here (OUTBOUND, AIV-P1-165): one request is created and its link returned for the person to send
     // themselves (AIV-P1-204); the bulk preview stays disabled, so a bulk send here is refused.
@@ -155,7 +157,7 @@ const send = workspaceAction(
       if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
         throw new Refused({ status: 'unedited' });
       if (!email) {
-        sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
+        sends.push({ requestId, message, followUp, reason: note, withoutListedProfile, channel: 'link' });
         continue;
       }
       // shortcut: the first email on record (hers, then a merged record's, AIV-P1-296); let the recruiter choose when a
@@ -164,7 +166,7 @@ const send = workspaceAction(
       // One request to a candidate with no email goes by a link to copy, saying why (AIV-P1-286); a bulk send cannot.
       if (!to && requests.length === 1) {
         reason = 'noEmail';
-        sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
+        sends.push({ requestId, message, followUp, reason: note, withoutListedProfile, channel: 'link' });
         continue;
       }
       if (!to) throw new Refused({ status: 'noEmail', requestId });
@@ -172,6 +174,7 @@ const send = workspaceAction(
         requestId,
         message,
         followUp,
+        reason: note,
         withoutListedProfile,
         channel: 'email',
         queueEmail: requestEmail(ctx, email, sender, {

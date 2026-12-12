@@ -117,6 +117,7 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   await expect(items.getByRole('checkbox', { name: 'A public repository of your own work' })).toBeChecked();
   await expect(card.getByRole('textbox', { name: 'Message' })).not.toHaveValue(/GitHub profile we could not open/);
   await card.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);
+  await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
   const confirm = card.getByRole('button', { name: 'Create request and copy link' });
   await confirm.focus();
   await page.keyboard.press('Enter');

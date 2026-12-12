@@ -77,15 +77,24 @@ const view = () => ({
 /** One recipient's link, as most scenarios need. */
 const share = (userId = ZAID, over: Partial<{ view: ClientView }> = {}) =>
   as(userId, w1, async (ctx) => {
-    const [link] = (await decisions.sharePack(ctx, { packId, recipients: [{ ...CPO, view: over.view ?? view() }] }))
-      .links;
+    const [link] = (
+      await decisions.sharePack(ctx, {
+        reason: 'Client review',
+        packId,
+        recipients: [{ ...CPO, view: over.view ?? view() }],
+      })
+    ).links;
     if (!link) throw new Error('No link was made');
     return link;
   });
 /** A share with several recipients, each with the same view (AIV-P1-218). */
 const shareWith = (recipients: { name: string; email: string }[], alongside?: () => Promise<void>) =>
   as(ZAID, w1, (ctx) =>
-    decisions.sharePack(ctx, { packId, recipients: recipients.map((r) => ({ ...r, view: view() })) }, alongside),
+    decisions.sharePack(
+      ctx,
+      { reason: 'Client review', packId, recipients: recipients.map((r) => ({ ...r, view: view() })) },
+      alongside,
+    ),
   );
 
 const shareRows = () => admin.execute<Record<string, unknown>>(sql`select * from decisions.pack_share`);
@@ -125,7 +134,7 @@ beforeAll(async () => {
   execFileSync(process.execPath, [dbCli, 'migrate'], {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
-  app = createDb(urlFor('aivera_app'), { max: 2 });
+  app = createDb(urlFor('aivera_app'), { max: 3 });
   audit = createAudit(app, now);
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, now);
@@ -243,8 +252,9 @@ describe('Share with a client', () => {
     expect(entry).toEqual({
       actor_type: 'user',
       actor_id: ZAID,
-      note: 'CPO, Payments',
-      after: { jobId, shareId, expiresAt: expiresAt.toISOString(), recommended: '' },
+      // AIV-P1-517: the person's reason is the note; with whom is a value.
+      note: 'Client review',
+      after: { client: 'CPO, Payments', jobId, shareId, expiresAt: expiresAt.toISOString(), recommended: '' },
     });
     await expect(shares.openShare(token)).resolves.toMatchObject({ status: 'open', shareId });
   });
@@ -289,9 +299,13 @@ describe('Share with a client', () => {
     const [rows, audits] = [(await shareRows()).length, (await packAudits('pack.shared')).length];
     await expect(
       as(ZAID, w1, (ctx) =>
-        decisions.sharePack(ctx, { packId, recipients: [{ ...CPO, view: view() }] }, async () => {
-          throw new Error('queue failed');
-        }),
+        decisions.sharePack(
+          ctx,
+          { reason: 'Client review', packId, recipients: [{ ...CPO, view: view() }] },
+          async () => {
+            throw new Error('queue failed');
+          },
+        ),
       ),
     ).rejects.toThrow('queue failed');
     expect([(await shareRows()).length, (await packAudits('pack.shared')).length]).toEqual([rows, audits]);
@@ -375,6 +389,45 @@ describe('The client opens the link', () => {
     ]);
     const listed = await as(ZAID, w1, (ctx) => decisions.listShares(ctx, packId));
     expect(listed.find((s) => s.id === shareId)?.state).toBe('revoked');
+  });
+
+  // AIV-P1-517 "The send waits for a reason and refuses contact details in it".
+  // SAFETY: mutation check: dropped the email refine from auditReasonSchema -> this test failed (a link was stored)
+  it('a share whose reason is empty or an email address is refused: no link and no audit entry', async () => {
+    const rows = (await shareRows()).length;
+    const audits = (await packAudits('pack.shared')).length;
+    for (const reason of ['', 'rana.khoury@example.com'])
+      await expect(
+        as(ZAID, w1, (ctx) => decisions.sharePack(ctx, { reason, packId, recipients: [{ ...CPO, view: view() }] })),
+      ).rejects.toThrow();
+    expect(await shareRows()).toHaveLength(rows);
+    expect(await packAudits('pack.shared')).toHaveLength(audits);
+  });
+
+  // AIV-P1-477: "Issue a new link" for a client whose email bounced.
+  // SAFETY: mutation check: stored the raw token instead of its hash in replaceToken -> this test failed (token_hash was the token)
+  it('Scenario: Copy the client link once, and issue a new one later: the old link stops, only the hash is stored, audited last', async () => {
+    const { shareId, token: old } = await share();
+    const before = (await packAudits('pack.link_reissued')).length;
+    const { token } = await as(ZAID, w1, (ctx) => decisions.reissueShareLink(ctx, shareId, 'Client lost the email'));
+    expect(token).not.toBe(old);
+    expect(await shares.openShare(old)).toEqual({ status: 'unknown' });
+    expect(await shares.openShare(token)).toMatchObject({ status: 'open', shareId });
+    const [row] = await admin.execute<{ token_hash: string }>(
+      sql`select token_hash from decisions.pack_share where id = ${shareId}`,
+    );
+    expect(row?.token_hash).toBe(hashOf(token));
+    expect(JSON.stringify(await shareRows())).not.toContain(token);
+    expect((await packAudits('pack.link_reissued')).slice(before)).toEqual([
+      { actor_type: 'user', actor_id: ZAID, note: 'Client lost the email', after: { jobId, shareId } },
+    ]);
+    // A revoked link is not reissued.
+    await as(ZAID, w1, (ctx) => decisions.revokeShare(ctx, shareId));
+    await expect(
+      as(ZAID, w1, (ctx) => decisions.reissueShareLink(ctx, shareId, 'Client lost the email')),
+    ).rejects.toMatchObject({
+      code: 'share_ended',
+    });
   });
 
   it('Scenario Outline: Invalid links (unknown): a malformed or unknown token opens nothing', async () => {
@@ -653,13 +706,17 @@ describe('Share the decided pack with several people', () => {
     { name: 'Panel lead', email: 'panel.lead@example.com' },
   ];
 
-  it('Scenario: Several recipients: three rows, three emails and three pack.shared entries with names as notes', async () => {
+  it('Scenario: Several recipients: three rows, three emails and three pack.shared entries with the reason and each name', async () => {
     const [rows, audits] = [(await shareRows()).length, (await packAudits('pack.shared')).length];
     const queued: string[] = [];
     const { links } = await as(ZAID, w1, (ctx) =>
-      decisions.sharePack(ctx, { packId, recipients: people.map((r) => ({ ...r, view: view() })) }, async (made) => {
-        queued.push(made.clientEmail);
-      }),
+      decisions.sharePack(
+        ctx,
+        { reason: 'Client review', packId, recipients: people.map((r) => ({ ...r, view: view() })) },
+        async (made) => {
+          queued.push(made.clientEmail);
+        },
+      ),
     );
     expect(links.map((l) => l.clientName)).toEqual(people.map((p) => p.name));
     expect(new Set(links.map((l) => l.token)).size).toBe(3);
@@ -668,7 +725,9 @@ describe('Share the decided pack with several people', () => {
     expect(await shareRows()).toHaveLength(rows + 3);
     const entries = (await packAudits('pack.shared')).slice(audits);
     // One entry per recipient, the same instant: compared in name order.
-    expect(entries.map((e) => [e.actor_id, e.note]).toSorted()).toEqual(people.map((p) => [ZAID, p.name]).toSorted());
+    expect(entries.map((e) => [e.actor_id, e.note, e.after['client']]).toSorted()).toEqual(
+      people.map((p) => [ZAID, 'Client review', p.name]).toSorted(),
+    );
     // No address in any audit note.
     expect(JSON.stringify(entries)).not.toMatch(/@example\.com/);
   });
@@ -705,7 +764,11 @@ describe('Share the decided pack with several people', () => {
     );
     const [link] = (
       await as(ZAID, w1, (ctx) =>
-        decisions.sharePack(ctx, { packId: decidedPack, recipients: [{ ...CPO, view: view() }] }),
+        decisions.sharePack(ctx, {
+          reason: 'Client review',
+          packId: decidedPack,
+          recipients: [{ ...CPO, view: view() }],
+        }),
       )
     ).links;
     if (!link) throw new Error('No link was made');
@@ -766,5 +829,149 @@ describe('AIV-P1-282: the hiring owner says they will join the interview', () =>
       raw(sql`insert into decisions.client_response (workspace_id, share_id, candidate_id, choice, will_join)
         values (${w1}, ${shareId}, ${LUKAS}, 'hold', true)`),
     ).rejects.toThrow(expect.objectContaining({ code: '23514', constraint: 'client_response_join_check' }));
+  });
+});
+
+// AIV-P1-478: closing a job closes its open evidence requests and revokes its live client links in the one
+// transaction, each audited by its module and the job's close last, as the job header's close action runs it
+// (apps/web features/job-header/services/closeJob.ts).
+describe('Scenario: Closing tells me and closes requests and client links', () => {
+  // SAFETY: mutation check: dropped the revoke loop from this close sequence -> this test failed (the link still opened)
+  it('both close, the link no longer works, the close is audited last, and reopening brings neither back', async () => {
+    const { token } = await share();
+    const requestId = await as(ZAID, w1, async (ctx) => {
+      // An open claim, so the request has something to ask.
+      const [competency] = await withWorkspace(
+        app,
+        w1,
+        async (tx) => (await createApprovedRubricReads().approvedRubric(tx, w1, jobId))?.competencies ?? [],
+      );
+      await evidence.recordEvidence(ctx, {
+        candidateId: sara,
+        source: {
+          kind: 'document',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: NOW,
+          checkMethod: 'Read from the CV',
+        },
+        items: [
+          {
+            excerpt: 'Claims cost control',
+            excerptSpan: 'page 1',
+            provenance: 'claim',
+            strength: 'supporting',
+            limit: 'A claim until a second source supports it.',
+            competencies: [{ jobId, competencyId: competency?.id ?? '', level: 4 }],
+          },
+        ],
+        synthetic: true,
+      });
+      const draft = await evidence.createDraftRequest(ctx, { candidateId: sara, jobId });
+      await evidence.sendRequests(ctx, [
+        {
+          requestId: draft.id,
+          message: 'Please share the write-up.',
+          reason: 'Synthetic: missing evidence',
+          followUp: false,
+          channel: 'link',
+        },
+      ]);
+      return draft.id;
+    });
+    const [{ n: before } = { n: 0 }] = await admin.execute<{ n: number }>(
+      sql`select coalesce(max(seq), 0)::int as n from audit.entry where workspace_id = ${w1}`,
+    );
+    await as(ZAID, w1, async (ctx) => {
+      for (const { id } of await evidence.listOpenRequests(ctx, jobId)) await evidence.closeRequest(ctx, id);
+      for (const pack of await decisions.listPacks(ctx, jobId))
+        for (const s of await decisions.listShares(ctx, pack.id))
+          if (s.state === 'active') await decisions.revokeShare(ctx, s.id);
+      await jobs.closeJob(ctx, jobId, 'Synthetic: role filled.');
+    });
+    expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('closed');
+    expect(await shares.openShare(token)).toEqual({ status: 'revoked' });
+    const written = await admin.execute<{ action: string }>(
+      sql`select action from audit.entry where workspace_id = ${w1} and seq > ${before} order by seq`,
+    );
+    const actions = written.map((r) => r.action);
+    expect(actions.at(-1)).toBe('job.closed');
+    expect(actions).toContain('evidence_request.closed');
+    expect(actions).toContain('pack.share_revoked');
+    expect(actions.lastIndexOf('evidence_request.closed')).toBeLessThan(actions.indexOf('pack.share_revoked'));
+
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
+    expect(await shares.openShare(token)).toEqual({ status: 'revoked' });
+    expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('closed');
+  });
+
+  // AIV-P1-517: one lock order. The close locks the job's row first; a share holds it FOR SHARE, so the close waits for
+  // the share to commit and then revokes its link.
+  // SAFETY: mutation check: dropped `holdOpen` from sharePack -> this test failed (the link committed after the close stayed live)
+  it('a share committing while the job closes leaves no live link', async () => {
+    let entered!: () => void;
+    let release!: () => void;
+    const inside = new Promise<void>((resolve) => (entered = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const sending = as(ZAID, w1, (ctx) =>
+      decisions.sharePack(
+        ctx,
+        { reason: 'Client review', packId, recipients: [{ ...CPO, view: view() }] },
+        async () => {
+          entered();
+          await gate;
+        },
+      ),
+    );
+    await inside;
+    const closing = as(ZAID, w1, (ctx) =>
+      jobs.closeJob(ctx, jobId, 'Synthetic: closed during a send.', async () => {
+        for (const pack of await decisions.listPacks(ctx, jobId))
+          for (const s of await decisions.listShares(ctx, pack.id))
+            if (s.state === 'active') await decisions.revokeShare(ctx, s.id);
+      }),
+    );
+    // The close is waiting on the share's hold; let the share commit.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    const [{ links }] = await Promise.all([sending, closing]);
+    const [link] = links;
+    expect(await shares.openShare(link?.token ?? '')).toEqual({ status: 'revoked' });
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
+  });
+
+  // AIV-P1-517: the other order. The close holds the job first; a share on a pack that already has a live link waits on
+  // the job, never holding the pack, so the close revokes that link and the share is refused, with no deadlock.
+  // SAFETY: mutation check: locked the pack before holdOpen in preparing -> this test failed (deadlock detected, 40P01)
+  it('a share started while the job closes is refused, and the live link is revoked, with no deadlock', async () => {
+    const { token: live } = await share();
+    const before = (await shareRows()).length;
+    let entered!: () => void;
+    let release!: () => void;
+    const inside = new Promise<void>((resolve) => (entered = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const closing = as(ZAID, w1, (ctx) =>
+      jobs.closeJob(ctx, jobId, 'Synthetic: closed before a send.', async () => {
+        entered();
+        await gate;
+        for (const pack of await decisions.listPacks(ctx, jobId))
+          for (const s of await decisions.listShares(ctx, pack.id))
+            if (s.state === 'active') await decisions.revokeShare(ctx, s.id);
+      }),
+    );
+    await inside;
+    const sending = as(ZAID, w1, (ctx) =>
+      decisions.sharePack(ctx, { reason: 'Client review', packId, recipients: [{ ...CPO, view: view() }] }),
+    );
+    // The share is waiting on the close's hold of the job; let the close finish.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await closing;
+    await expect(sending).rejects.toMatchObject({ name: 'JobClosedError' });
+    expect(await shareRows()).toHaveLength(before);
+    expect(await shares.openShare(live)).toEqual({ status: 'revoked' });
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
   });
 });

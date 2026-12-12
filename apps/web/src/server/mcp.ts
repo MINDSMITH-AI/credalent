@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Subject, Values } from '@credalent/audit';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { JobClosedError } from '@credalent/jobs';
 import { annotateSpan, log, withSpan, type ListedValue } from '@credalent/observability';
 import {
   ForbiddenError,
@@ -180,6 +181,11 @@ function toolCall<I extends z.ZodObject>(
         if (error instanceof WorkspacePausedError) {
           outcome = 'paused';
           return await refusal('mcp.firstRun.paused');
+        }
+        // A closed job takes nothing new (AIV-P1-478): say so, not that access is refused.
+        if (error instanceof JobClosedError) {
+          outcome = 'forbidden';
+          return await refusal('mcp.jobClosed');
         }
         if (error instanceof Unconfirmed) {
           outcome = 'unconfirmed';

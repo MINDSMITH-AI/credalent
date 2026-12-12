@@ -7,6 +7,7 @@ import {
   clientStrengths,
   decisionPackOf,
   defaultTicks,
+  reusablePackId,
   sendReason,
   shortlistRows,
   sendShortlistSchema,
@@ -130,6 +131,7 @@ describe('Feature: Send the shortlist to the client in Simple mode, its rules', 
       answerBy: '2026-12-08',
       remind: false,
       note: '',
+      reason: 'Client review',
     };
     expect(sendShortlistSchema.parse(input).recommended).toEqual([]);
     expect(sendShortlistSchema.safeParse({ ...input, recommended: [id(2)] }).success).toBe(true);
@@ -139,12 +141,40 @@ describe('Feature: Send the shortlist to the client in Simple mode, its rules', 
 
 const at = (suggestion: ShortlistRow['suggestion']) => ({ candidateId: 'c', suggestion }) as ShortlistRow;
 
+const packOf = (packId: string, candidateIds: string[], over: Partial<{ status: string; shared: boolean }> = {}) => ({
+  id: packId,
+  status: 'ready',
+  shared: false,
+  candidateIds,
+  ...over,
+});
+
+// AIV-P1-477 "Sending reuses the pack I built".
+// SAFETY: mutation check: dropped `!p.shared` from reusablePackId -> this test failed (the shared pack was reused)
+describe('reusablePackId', () => {
+  it('reuses the open, never-shared pack of exactly the ticked people, in any order', () => {
+    expect(reusablePackId([packOf('built', ['fatima', 'youssef'])], ['youssef', 'fatima'])).toBe('built');
+  });
+  it('makes a new pack for other people, a shared pack or a decided one', () => {
+    expect(reusablePackId([packOf('built', ['fatima'])], ['fatima', 'youssef'])).toBeNull();
+    expect(reusablePackId([packOf('sent', ['fatima'], { shared: true })], ['fatima'])).toBeNull();
+    expect(reusablePackId([packOf('done', ['fatima'], { status: 'decided' })], ['fatima'])).toBeNull();
+  });
+});
+
 describe('sendReason', () => {
   it('AIV-P1-329: no approved guide, then no one at Interview, else nothing in the way', () => {
     expect(sendReason(false, [at('interview')])).toBe('noGuide');
     expect(sendReason(true, [at('verifyFirst')])).toBe('noInterview');
     expect(sendReason(true, [])).toBe('noInterview');
     expect(sendReason(true, [at('interview')])).toBeNull();
+  });
+
+  // AIV-P1-477: Karim's Round 1 is done, so "No one is at Interview yet." would be untrue.
+  it('Scenario: The Decision panel counts interviewed people', () => {
+    expect(sendReason(true, [at('verifyFirst')], 1)).toBe('interviewed');
+    expect(sendReason(true, [], 0)).toBe('noInterview');
+    expect(sendReason(true, [at('interview')], 1)).toBeNull();
   });
 });
 

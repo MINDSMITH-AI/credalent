@@ -6,10 +6,10 @@ export type AgentSuggestion = { id: string; label: string };
 export type AgentProps = {
   /** "Ask about this page", from i18n. */
   prompt: ReactNode;
-  /** One or two questions in the person's words; the page answers or opens a preview (PreviewBanner / PreviewConfirmCard). */
+  /** Up to two questions in the person's words (more are not shown); the page answers or opens a preview (PreviewBanner / PreviewConfirmCard). */
   suggestions: readonly AgentSuggestion[];
   onSelect: (id: string) => void;
-  /** The tool (or tools) an agent would call for the same thing, each shown in mono. */
+  /** The real MCP tool name (or names) that do this screen's primary actions, each in mono; none yet shows prompts only. */
   tool?: string | readonly string[];
   /** "Nothing changes until you confirm." Shown whenever a suggestion can change something. */
   confirmNote?: string;
@@ -17,9 +17,10 @@ export type AgentProps = {
 };
 
 /**
- * Credalent Blue `.cr-agent`: the assistant strip under a page head, all in the violet ai tokens (the assistant only).
+ * The AgentBar (credalent-blue AgentBar, `.cr-agent`): the assistant strip under a page head, all in the violet ai tokens (the assistant only).
  * It never applies anything: a suggestion that changes data goes through the shared PreviewConfirm (AGENTS.md 1.5).
  */
+// Deviation from the AgentBar: its prompts are 44 px targets, not 32 px pills (AGENTS.md section 4 touch targets).
 export function Agent({ prompt, suggestions, onSelect, tool, confirmNote, className }: AgentProps) {
   return (
     <div
@@ -32,7 +33,7 @@ export function Agent({ prompt, suggestions, onSelect, tool, confirmNote, classN
         {prompt}
         {confirmNote && <span className="block text-meta font-normal">{confirmNote}</span>}
       </p>
-      {suggestions.map((s) => (
+      {suggestions.slice(0, 2).map((s) => (
         <button
           key={s.id}
           type="button"

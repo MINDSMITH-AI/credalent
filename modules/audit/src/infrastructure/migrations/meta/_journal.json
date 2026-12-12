@@ -561,6 +561,13 @@
       "when": 1797057387042,
       "tag": "0079_link_added_action",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797083389911,
+      "tag": "0080_job_trail_actions",
+      "breakpoints": true
     }
   ]
 }

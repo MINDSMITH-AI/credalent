@@ -21,6 +21,7 @@ function setUp(role = 'recruiter') {
       if (action === 'candidate.create' && role !== 'admin' && role !== 'recruiter') throw new ForbiddenError();
     },
     jobResource: async (_ctx, jobId) => (jobId === JOB ? { jobId, clientId: null } : null),
+    jobOpen: async () => undefined,
     newId: () => 'link-1',
     now: () => NOW,
   });

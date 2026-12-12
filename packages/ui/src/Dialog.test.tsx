@@ -65,7 +65,7 @@ describe('Dialog', () => {
       const classes = el.className.split(' ');
       if (classes.some((c) => c.startsWith('transition'))) expect(classes).toContain('motion-reduce:transition-none');
       if (classes.some((c) => c.startsWith('animate-'))) expect(classes).toContain('motion-reduce:animate-none');
-      expect(classes.filter((c) => c.startsWith('duration-'))).toEqual(['duration-120']);
+      expect(classes.filter((c) => c.startsWith('duration-'))).toEqual(['duration-motion']);
     }
   });
 

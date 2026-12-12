@@ -576,11 +576,11 @@
     "unavailable": "Score cannot be shown",
     "level": "Backed {proven} of {levels} · job needs {needed}",
     "levelBar": "Backed {proven} of {levels}, claimed {claimed}, the job needs {needed}",
-    "aboveNeed": "Above the needed level",
-    "meetsNeed": "At the needed level",
-    "short": "{short, plural, other {# short}}",
-    "shortClaimed": "{short, plural, other {# short, claimed}}",
-    "shortPartlyClaimed": "{short, plural, other {# short, partly claimed}}",
+    "aboveNeed": "Meets target",
+    "meetsNeed": "Meets target",
+    "short": "Below target",
+    "shortClaimed": "Claim only",
+    "shortPartlyClaimed": "Claim only",
     "notInspected": "Not inspected yet",
     "notInspectedClaimed": "Not inspected yet · claimed",
     "ofHundred": "{score} of 100"
@@ -860,7 +860,8 @@
       "nothing": "Nothing rests on a claim for {candidate} on this job, so there is nothing to request.",
       "alreadySent": "{candidate} already has a request sent for this job. Open it in Credalent: {link}",
       "unedited": "This message still quotes the candidate’s claims word for word, so Credalent will not send it as it stands. Write it in Credalent: {link}",
-      "quotes": "This message repeats the candidate’s own words, which Credalent does not show here. Read and send it in Credalent: {link}"
+      "quotes": "This message repeats the candidate’s own words, which Credalent does not show here. Read and send it in Credalent: {link}",
+      "auditReason": "Confirmed in {client}"
     },
     "interviews": {
       "toSchedule": "{candidate} · {round} · interview id {id}",
@@ -911,7 +912,8 @@
       "pastTime": "This interview’s time has passed. Set a new time first.",
       "changed": "This interview has changed since the preview. Ask me to prepare it again.",
       "alreadySent": "The invitation for this time was already sent."
-    }
+    },
+    "jobClosed": "This job is closed. Reopen it in Credalent to make changes."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -1433,7 +1435,8 @@
     "clientFilter": "Client",
     "allClients": "All clients",
     "ourTeam": "Our team",
-    "topScore": "Highest {score}"
+    "topScore": "Highest {score}",
+    "reopen": "Reopen job"
   },
   "ops": {
     "title": "Credalent operations",
@@ -2851,7 +2854,7 @@
       "defaultReason": "Closed {job}",
       "defaultReasonHired": "Closed {job} after the hire",
       "required": "Say why the job is closing.",
-      "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down.",
+      "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down. Open evidence requests are closed, so no reminders go out. Client links stop working. Interviews not yet held stay on the calendar until you cancel them.",
       "pending": "Closing…"
     },
     "reopen": {
@@ -2918,7 +2921,8 @@
     "notFoundTitle": "Job not found",
     "notFound": "This job does not exist or you do not have access.",
     "error": "We could not load this job. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "closedBanner": "This job is closed. Reopen it to make changes."
   },
   "calibrate": {
     "title": "Calibrate",
@@ -3008,6 +3012,7 @@
   "auditTrail": {
     "columns": {
       "time": "Time (UTC)",
+      "timeLocal": "Time ({zone})",
       "action": "Action",
       "madeBy": "Made by",
       "actorType": "Actor type",
@@ -3017,7 +3022,7 @@
       "change": "Change",
       "entryId": "Entry id"
     },
-    "intro": "Audit trail for job {jobId}, exported {time} UTC by {name}.",
+    "intro": "Audit trail for job {jobId}, exported {time} ({zone}) by {name}.",
     "actions": {
       "rubric": {
         "approved": "Scoring guide approved"
@@ -3038,6 +3043,25 @@
         "stage_changed": "Job stage changed",
         "closed": "Job closed",
         "reopened": "Job reopened"
+      },
+      "evidence_request": {
+        "sent": "Evidence request sent",
+        "closed": "Evidence request closed"
+      },
+      "pack": {
+        "member_added": "Added to decision pack",
+        "shared": "Shortlist shared with client",
+        "share_revoked": "Client link revoked",
+        "share_undone": "Shortlist send undone",
+        "link_reissued": "Client link replaced"
+      },
+      "member": {
+        "invited": "Member invited to the job"
+      },
+      "interview": {
+        "scheduled": "Interview scheduled",
+        "rescheduled": "Interview moved",
+        "interviewer_added": "Interviewer added to the round"
       }
     },
     "madeBy": {
@@ -3048,7 +3072,8 @@
     },
     "kind": {
       "user": "Person decision",
-      "system": "System assessment"
+      "system": "System assessment",
+      "scorecard": "Interview scorecard"
     },
     "cause": {
       "evidence": "New evidence",
@@ -3059,7 +3084,9 @@
     "about": {
       "job": "Job",
       "rubric": "Scoring guide v{version}",
-      "unknown": "Candidate not on record ({id})"
+      "unknown": "Candidate not on record ({id})",
+      "pack": "Decision pack",
+      "invitation": "Invited member"
     },
     "noReason": "No reason recorded",
     "noReasonApproval": "No reason recorded (approved before a reason was required)",
@@ -3075,7 +3102,13 @@
       "rated": "{score}. Interview rating: {rating}",
       "system": "{cause}. {score}",
       "hired": "Hired",
-      "stage": "{from} to {to}"
+      "stage": "{from} to {to}",
+      "booked": "Booked for {time}",
+      "moved": "From {from} to {to}"
+    },
+    "invited": {
+      "interviewer": "Guest interviewer invited",
+      "hiring_owner": "Hiring owner invited"
     }
   },
   "rubric": {
@@ -4397,8 +4430,32 @@
       "openPack": "Open decision pack",
       "packName": "Shortlist for {client}, {date, date, weekday} {date, date, dayMonth}",
       "reason": "Sent to the client as a shortlist",
-      "openPreview": "Open full preview"
-    }
+      "openPreview": "Open full preview",
+      "confirmTitle": "Preview: send the shortlist to {name}",
+      "confirmTitleNoName": "Preview: send the shortlist",
+      "confirmPeople": "{count, plural, one {# person} other {# people}}: {names}",
+      "confirmTo": "To: {emails}",
+      "confirmLink": "Each recipient gets their own link, working for {days, plural, one {# day} other {# days}}. Through it they read each person’s evidence summary and say whom to interview.",
+      "confirmEmailed": "Each recipient is emailed their link once “Undo send” ends, 30 seconds after you confirm. You also get each link to copy.",
+      "confirmLinked": "Sending email is off here: you get each link to copy and send yourself.",
+      "linkedEmailed": "Each link is shown only now. Copy one if its email does not arrive.",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "copyFor": "Copy the link for {client}",
+      "reissue": "Issue a new link",
+      "reissueFor": "Issue a new link for {client}",
+      "reissueTitle": "Preview: issue a new link for {client}",
+      "reissueConsequence": "The old link stops working at once. You get the new one to copy, and nothing is emailed.",
+      "reissuing": "Issuing…",
+      "reissueFailed": "The link was not replaced: it may have ended. The old link still works if it was live.",
+      "nothingChanges": "Nothing changes until you confirm.",
+      "interviewed": "{count, plural, one {# interviewed} other {# interviewed}}: add them to a decision pack.",
+      "toRanking": "Open the ranking",
+      "unscoredLabel": "Not scored yet",
+      "notAssessedYet": "Not assessed yet: request evidence or re-assess first",
+      "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first"
+    },
+    "reason": "Reason, recorded in the audit log"
   },
   "ranking": {
     "duplicates": {
@@ -4736,9 +4793,11 @@
     },
     "rowMenu": {
       "label": "More actions for {name}",
-      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}{remove, select, true {, Remove from job} other {}}",
+      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}{pack, select, true {, Add to decision pack} other {}}{remove, select, true {, Remove from job} other {}}",
       "show": "Show competencies",
-      "showFor": "Show {name}’s competencies"
+      "showFor": "Show {name}’s competencies",
+      "addToPack": "Add to decision pack",
+      "addToPackFor": "Add {name} to a decision pack"
     }
   },
   "evidenceProfile": {
@@ -5985,7 +6044,8 @@
     "confirmedLogin": {
       "status": "Candidate-confirmed",
       "line": "The candidate confirmed the GitHub login {login}. It is their own claim: the repository stays capped at Medium until a second source confirms it."
-    }
+    },
+    "reason": "Reason, recorded in the audit log"
   },
   "portal": {
     "pageTitle": "Evidence request",
@@ -6190,6 +6250,8 @@
       "other_workspace": "Credalent answers only from this workspace."
     },
     "preview": {
+      "suggestedBy": "Suggested by Credalent",
+      "nothingChanges": "Nothing changes until you confirm.",
       "moveTitle": "Preview: move {name} to Round {round}",
       "currentStage": "Current stage",
       "proposedStage": "Proposed stage",

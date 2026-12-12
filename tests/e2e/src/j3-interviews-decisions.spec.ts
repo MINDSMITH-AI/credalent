@@ -205,6 +205,7 @@ async function linkToLatestShare(): Promise<string> {
       if (!latest) throw new Error('Nothing was shared yet.');
       const [link] = (
         await decisions.sharePack(ctx, {
+          reason: 'Client review',
           packId,
           recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: latest.view }],
         })
@@ -383,6 +384,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   expect(none).toMatchObject({ decisions: 0, shared: 0, toCandidates: 0 });
   const first = await sharePack(page);
   expect((await stored()).shared).toBe(0);
+  await first.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await first.getByRole('button', { name: 'Send link' }).click();
   await expect(first).toHaveCount(0);
   await expect(page.getByText(/CPO, Payments · shared/)).toBeVisible();
@@ -452,6 +454,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   // Share again, now with the decisions: the client's link shows them, with no reply form, and contacts nobody.
   await page.reload();
   const second = await sharePack(page);
+  await second.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await second.getByRole('button', { name: 'Send link' }).click();
   await expect(second).toHaveCount(0);
   expect((await stored()).shared).toBe(2);

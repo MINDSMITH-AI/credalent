@@ -1,94 +1,109 @@
-<!-- @dsCard group="Feedback" height=184 -->
+<!-- @dsCard group="Feedback" height=260 width=1100 -->
 <!doctype html>
-<html lang="en">
+<html>
   <head>
     <meta charset="utf-8" />
-    <title>Note</title>
-
     <style>
-      html,
       body {
         margin: 0;
+        background: var(--bg);
       }
-      body {
-        padding: 16px;
-        background: var(--surface);
+      .wrap {
+        padding: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
       }
     </style>
   </head>
-  <body class="cr">
-    <div class="cr-col" style="max-width: 520px">
-      <div class="cr-note">
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 16v-4" />
-          <path d="M12 8h.01" /></svg
-        ><span>Nothing is sent until you confirm.</span>
-      </div>
-      <div class="cr-note cr-note--ok">
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20 6 9 17l-5-5" /></svg
-        ><span>Evidence requests are queued, not lost.</span>
-      </div>
-      <div class="cr-note cr-note--warn">
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="10"></circle>
-          <polyline points="12 6 12 12 16 14"></polyline></svg
-        ><span>2 privacy requests are due this week.</span>
-      </div>
-      <div class="cr-note cr-note--ai">
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path
-            d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"
-          />
-          <path d="M20 3v4" />
-          <path d="M22 5h-4" />
-          <path d="M4 17v2" />
-          <path d="M5 18H3" /></svg
-        ><span
-          ><b>Suggested question.</b> &ldquo;Tell me about a load test you designed. What did you change after the
-          results?&rdquo;</span
-        >
+  <body>
+    <div class="cr wrap">
+      <div style="display: flex; flex-direction: column; gap: 10px; width: 100%">
+        <div class="cr-note cr-note--ok">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m5 12.5 4.5 4.5L19 7.5" /></svg
+          ><span><b>Evidence request sent.</b> Hessa has until 18 Dec to reply.</span>
+        </div>
+        <div class="cr-note cr-note--warn">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" /></svg
+          ><span><b>One claim is still open.</b> The score could reach 60 if it holds in interview.</span>
+        </div>
+        <div class="cr-note cr-note--err">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3 21 12 12 21 3 12z" />
+            <path d="M12 8v4.5M12 16v.5" /></svg
+          ><span
+            ><b>The request bounced.</b> Check the email address. Delivery problems have no effect on the score.</span
+          >
+        </div>
+        <div class="cr-note cr-note--ai">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+            <path d="M19 15v4M17 17h4" /></svg
+          ><span
+            ><b>Suggested follow-up.</b> "Tell me about a pricing change you owned. What did you measure before and
+            after launch?"</span
+          >
+        </div>
+        <div class="cr-note">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v6M12 7.5v.5" /></svg
+          ><span>Illustrative data. This workspace is a demo role.</span>
+        </div>
       </div>
     </div>
   </body>

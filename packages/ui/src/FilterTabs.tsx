@@ -26,7 +26,7 @@ const tabsLook: Look = {
     'max-md:scroll-fade-end md:flex-wrap',
   option:
     '-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-label ' +
-    'font-bold text-text-2 transition-colors duration-120 ease-case motion-reduce:transition-none ' +
+    'font-bold text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
     'pointer-coarse:min-h-11 hover:text-text has-checked:border-brand has-checked:text-brand-text ' +
     'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
   input: 'sr-only',

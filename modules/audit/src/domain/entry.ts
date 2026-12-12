@@ -180,12 +180,21 @@ export const ACTIONS = [
   // AIV-P1-469: a member added a work link to a candidate's application: the application, job and source ids and where
   // the member says the link came from (candidate or found). Never the link itself.
   'evidence.link_added',
+  // AIV-P1-476: a recruiter gave an interview its time and interviewer; the job, candidate and interviewer ids and the
+  // time (UTC), the round's name as the note. Never the meeting link.
+  'interview.scheduled',
+  // AIV-P1-477: a recruiter replaced a client link; the old one opens nothing. The pack, job and share ids, never the token.
+  'pack.link_reissued',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /**
  * What a job's exported audit trail holds (AIV-P2-133): every approval, score change, decision, hire and stage change.
  * Closing and reopening a job are stage changes audited under their own names (AIV-P1-206), so they are in it too.
+ * AIV-P1-476: also every request, pack change, share, invitation and interview booking on the job; each of those
+ * entries carries the job's id in `after.jobId`, which is how the trail finds it.
+ * shortcut: requests and interview entries written before AIV-P1-476 carry no job id, so the trail leaves them out; the
+ * log is append-only, so they are not backfilled. The pilot tenant starts empty; add a job id column if history matters.
  */
 export const JOB_TRAIL_ACTIONS = [
   'rubric.approved',
@@ -196,6 +205,17 @@ export const JOB_TRAIL_ACTIONS = [
   'job.stage_changed',
   'job.closed',
   'job.reopened',
+  'evidence_request.sent',
+  'evidence_request.closed',
+  'pack.member_added',
+  'pack.shared',
+  'pack.share_revoked',
+  'pack.share_undone',
+  'pack.link_reissued',
+  'member.invited',
+  'interview.scheduled',
+  'interview.rescheduled',
+  'interview.interviewer_added',
 ] as const satisfies readonly Action[];
 export type JobTrailAction = (typeof JOB_TRAIL_ACTIONS)[number];
 
@@ -437,6 +457,21 @@ const day = z.iso.date().nullable();
  * starts and the last day of a complimentary Plus), checked by `day`, not the phone-like test.
  */
 const PLATFORM_DAY_KEYS: readonly string[] = ['effectiveFrom', 'subscriptionStartsOn', 'subscriptionEndsOn'];
+
+/** The longest reason a person gives for an audited action (AIV-P1-517). */
+export const REASON_MAX = 1000;
+
+/**
+ * A person's reason for an audited action, recorded as its note (AIV-P1-517): 1 to 1,000 characters, refused when it
+ * holds an email address or is a phone number (`looksPersonal`, as for values), so the reason cannot carry a
+ * candidate's or client's contact detail into the log (AGENTS.md 1.2).
+ */
+export const auditReasonSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(REASON_MAX)
+  .refine((reason) => !looksPersonal(reason), 'personal_data');
 
 /** Throws unless `entry` may be written: a known action, a note where required, no contact details in values. */
 export function assertValidEntry(entry: NewEntry): void {

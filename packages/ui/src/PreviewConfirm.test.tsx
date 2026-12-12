@@ -290,6 +290,22 @@ describe('PreviewBanner', () => {
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'See what they will see' }));
   });
 
+  it('an assistant proposal carries the violet "Suggested by Credalent" chip and ends with the confirm note', () => {
+    const { container } = render(
+      <Bulk suggestedLabel="Suggested by Credalent" confirmNote="Nothing changes until you confirm." />,
+    );
+    const chip = screen.getByText('Suggested by Credalent');
+    expect(chip.className).toContain('bg-ai-bg');
+    expect(chip.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    // The note is the region's last line, after the buttons.
+    expect(container.querySelector('section')?.lastElementChild?.textContent).toBe(
+      'Nothing changes until you confirm.',
+    );
+    cleanup();
+    render(<Bulk />);
+    expect(screen.queryByText('Suggested by Credalent')).toBeNull();
+  });
+
   it('its title is an h3, or an h2 when the page has no h2 above it', () => {
     render(<Bulk />);
     expect(screen.getByRole('heading', { level: 3, name: 'Preview: evidence request to 3 people' })).toBeTruthy();
