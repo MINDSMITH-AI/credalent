@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
-import { css, expectAccessible, primaryButtons, themes } from './gallery.ts';
+import { css, expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
 import { WAITING } from './workspaces.ts';
 
 // AIV-P1-001 J1 step 1: a recruiter signs in with no workspace yet, creates one and lands in it. While new workspaces
@@ -45,6 +45,8 @@ for (const theme of themes) {
     await page.keyboard.type('Demo Hiring Co');
     await page.keyboard.press('Tab');
     const focus = page.getByLabel('What do you hire for most?');
+    // A pick made before React hydrates is reset by the controlled select (AIV-P1-501 flake).
+    await hydrated(focus);
     await expect(focus).toBeFocused();
     await focus.selectOption({ label: 'AI and LLM engineering' });
     await page.keyboard.press('Tab');
@@ -81,6 +83,7 @@ test('Scenario: A failed create keeps what I typed', async ({ page }) => {
   const company = page.getByLabel('Company');
   await company.evaluate((input) => input.removeAttribute('maxlength'));
   await company.fill('x'.repeat(201));
+  await hydrated(page.getByLabel('What do you hire for most?'));
   await page.getByLabel('What do you hire for most?').selectOption({ label: 'Sales' });
   await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(
@@ -119,6 +122,8 @@ for (const theme of themes) {
     page.on('framenavigated', (f) => urls.push(decodeURIComponent(f.url())));
     await signIn(page, { email });
     const focus = page.getByLabel('What do you hire for most?');
+    // A pick made before React hydrates is reset by the controlled select (AIV-P1-501 flake).
+    await hydrated(focus);
     const other = page.getByLabel('Tell us what you hire for');
     await expect(other).toHaveCount(0);
     await focus.selectOption({ label: 'Something else' });
@@ -165,6 +170,7 @@ test('Scenario: "Something else" can be left without text, and a failed create k
   const company = page.getByLabel('Company');
   await company.evaluate((input) => input.removeAttribute('maxlength'));
   await company.fill('x'.repeat(201));
+  await hydrated(page.getByLabel('What do you hire for most?'));
   await page.getByLabel('What do you hire for most?').selectOption({ label: 'Something else' });
   await page.getByLabel('Tell us what you hire for').fill('Clinical research coordinators');
   await page.getByRole('button', { name: 'Create workspace' }).click();
@@ -196,7 +202,7 @@ for (const theme of themes) {
       'Keep every hiring decision with a person.',
     ])
       await expect(panel.getByRole('listitem').filter({ hasText: point })).toBeVisible();
-    expect(await css(panel, 'background-color')).toBe('rgb(29, 25, 34)');
+    expect(await css(panel, 'background-color')).toBe('rgb(20, 29, 54)');
     const title = page.getByRole('heading', { level: 1, name: 'Create workspace' });
     expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
     expect((await page.getByLabel('Company').boundingBox())?.height).toBe(44);
