@@ -6,6 +6,7 @@ import {
   claimGroups,
   competencyAsks,
   DEFAULT_FOLLOW_UP,
+  inAskOrder,
   followUpDueAt,
   followUpPolicy,
   followUpStep,
@@ -326,5 +327,25 @@ describe('submissionsOf (AIV-P1-042)', () => {
       { fileId: null, link: 'https://work.credalent.example/sara/cost', competencyIds: ['c-cost'] },
     ]);
     expect(deferred).toEqual(['c-arabic']);
+  });
+});
+
+const askOf = (competencyId: string) => ({ competencyId, itemId: null });
+const claimOf = (competencyId: string) => ({ competencyId, itemId: `i-${competencyId}` });
+
+// AIV-P1-466: the store returns items by competency id; the preview and the upload page show them as the rubric orders.
+describe('inAskOrder', () => {
+  // SAFETY: mutation check: returned the items as stored (no sort) -> this test failed
+  it('keeps the claims first, as stored, then the asks mandatory first, heaviest, in rubric order; an unknown ask last', () => {
+    const rubric = [
+      { id: 'c-a', type: 'desirable', weightPercent: 30 },
+      { id: 'c-b', type: 'mandatory', weightPercent: 20 },
+      { id: 'c-c', type: 'mandatory', weightPercent: 40 },
+    ];
+    expect(
+      inAskOrder([askOf('c-a'), claimOf('c-z'), askOf('c-b'), claimOf('c-y'), askOf('c-c'), askOf('c-x')], rubric).map(
+        (i) => i.competencyId,
+      ),
+    ).toEqual(['c-z', 'c-y', 'c-c', 'c-b', 'c-a', 'c-x']);
   });
 });

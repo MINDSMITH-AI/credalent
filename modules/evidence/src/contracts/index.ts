@@ -106,6 +106,7 @@ export type { LinkReadStatus } from '../domain/link.ts';
 export type { CvParseStatus, NoteReason } from '../domain/cv.ts';
 export {
   claimGroups,
+  inAskOrder,
   DEFAULT_FOLLOW_UP,
   followUpPolicy,
   NOTE_MAX,

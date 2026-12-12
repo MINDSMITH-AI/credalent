@@ -485,7 +485,11 @@ export function createEvidencePortal(config: {
   db: Db;
   readPerson: ReadPerson;
   readJobTitle: (tx: Tx, workspaceId: string, jobId: string) => Promise<string | null>;
-  readCompetencies: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ id: string; name: string }[]>;
+  readCompetencies: (
+    tx: Tx,
+    workspaceId: string,
+    jobId: string,
+  ) => Promise<{ id: string; name: string; type?: 'mandatory' | 'desirable'; weightPercent?: number }[]>;
   cleanPortalFile: PortalPorts['cleanPortalFile'];
   workspaceActive: PortalPorts['workspaceActive'];
   /** The files module's deletion of the request's own uploads (`createPortalUploads().deleteUploads`), AIV-P1-042. */
@@ -533,6 +537,7 @@ export function createEvidencePortal(config: {
         jobTitle: jobTitle ?? '',
         candidateName: person && !person.unnamed ? person.displayName : null,
         competencyNames: new Map(competencies.map((c) => [c.id, c.name])),
+        competencies,
       };
     },
     now,

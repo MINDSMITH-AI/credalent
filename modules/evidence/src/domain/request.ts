@@ -158,6 +158,33 @@ export function openClaims(
   return [...byCompetency.values()];
 }
 
+/**
+ * A request's items in the order a reader sees them (AIV-P1-466): the claims as stored, then the competency asks,
+ * mandatory first, then heaviest, then in the rubric's order; an ask off the rubric (a re-approval since) comes last.
+ * The store returns items by competency id, which says nothing to the recruiter or the candidate.
+ */
+export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId'>>(
+  items: readonly T[],
+  rubric: readonly { id: string; type?: string; weightPercent?: number }[],
+): T[] {
+  const order = rubric
+    .map((c, i) => ({ ...c, i }))
+    .toSorted(
+      (a, b) =>
+        Number(a.type === 'desirable') - Number(b.type === 'desirable') ||
+        (b.weightPercent ?? 0) - (a.weightPercent ?? 0) ||
+        a.i - b.i,
+    );
+  const rank = (id: string) => {
+    const at = order.findIndex((c) => c.id === id);
+    return at === -1 ? order.length : at;
+  };
+  return [
+    ...items.filter((i) => i.itemId !== null),
+    ...items.filter((i) => i.itemId === null).toSorted((a, b) => rank(a.competencyId) - rank(b.competencyId)),
+  ];
+}
+
 /** One ask of a request: a claim sentence, once, with every competency it rests on (AIV-P1-172); `itemId` null: an ask. */
 export type ClaimGroup = { itemId: string | null; claim: string; competencyIds: string[] };
 

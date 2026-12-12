@@ -1,13 +1,6 @@
 import { getTranslations } from '@credalent/i18n';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  composeMessage,
-  requestItems,
-  sendsTemplateUnedited,
-  templateAsk,
-  type DraftPreview,
-  type MessageText,
-} from './request.ts';
+import { composeMessage, sendsTemplateUnedited, templateAsk, type DraftPreview, type MessageText } from './request.ts';
 
 // AIV-P1-038: the message around the model's phrases, or the template. Synthetic cast only.
 let text: MessageText;
@@ -123,31 +116,5 @@ describe('Confirm the GitHub login on your CV (AIV-P1-187)', () => {
     expect(only).toBe(
       ['Hi Sara,', ask, 'A link or file is fine. Please remove anything confidential to your employer.'].join('\n\n'),
     );
-  });
-});
-
-const ask = (competencyId: string) => ({ competencyId, itemId: null, claim: `Expected for ${competencyId}` });
-
-// AIV-P1-466: the store returns items by competency id; the preview orders asks as the rubric does, mandatory first.
-describe('requestItems', () => {
-  // SAFETY: mutation check: left the asks in the store's order (dropped the sort) -> this test failed
-  it('orders the asks mandatory first, then heaviest, then in the rubric order; claims once each, in order', () => {
-    const rubric = [
-      { id: 'c-a', name: 'Board communication', type: 'desirable', weightPercent: 30 },
-      { id: 'c-b', name: 'Own product outcomes', type: 'mandatory', weightPercent: 20 },
-      { id: 'c-c', name: 'Lead and grow product organization', type: 'mandatory', weightPercent: 40 },
-    ];
-    const claim = { competencyId: 'c-z', itemId: 'i1', claim: 'Cut cost by 40%.' };
-    const read = requestItems(
-      [ask('c-a'), claim, ask('c-b'), { ...claim, competencyId: 'c-y' }, ask('c-c'), ask('c-x')],
-      rubric,
-    );
-    expect(read.claims).toEqual(['Cut cost by 40%.']);
-    expect(read.asks.map((a) => a.name)).toEqual([
-      'Lead and grow product organization',
-      'Own product outcomes',
-      'Board communication',
-      null,
-    ]);
   });
 });

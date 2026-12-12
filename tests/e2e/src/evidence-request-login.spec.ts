@@ -26,6 +26,12 @@ import { approvedWorkspace } from './workspaces.ts';
 test.describe.configure({ mode: 'serial' });
 
 const MARIA = 'Maria Santos';
+// AIV-P1-466: nothing is linked to either competency, so the request asks for each first; the login is item 3.
+const INTERVIEW = 'I cannot share this. I would rather walk through it in the interview.';
+/** Answers each competency ask with "walk through it in the interview", so only the login decides the send. */
+const answerAsks = async (page: Page) => {
+  for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await box.check();
+};
 let creator: string;
 let workspaceId: string;
 let jobId: string;
@@ -171,7 +177,10 @@ for (const theme of themes)
     await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
     await page.goto(`/r/${token}`);
     const field = page.getByRole('textbox', { name: 'GitHub login' });
-    await expect(page.getByRole('heading', { level: 2, name: '1. Your GitHub login' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: '1. Test automation' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: '2. Performance testing' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: '3. Your GitHub login' })).toBeVisible();
+    await answerAsks(page);
     await field.focus();
     await page.keyboard.type('-maria');
     await page.getByRole('button', { name: 'Send to the hiring team' }).focus();
@@ -189,6 +198,7 @@ test('Scenario: The login she confirms is recorded as hers, and the authorship c
 }) => {
   await page.goto(`/r/${token}`);
   const field = page.getByRole('textbox', { name: 'GitHub login' });
+  await answerAsks(page);
   await field.focus();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Maria-Credalent-Example');

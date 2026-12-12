@@ -1,6 +1,6 @@
 'use server';
 
-import { EvidenceError, portalPath, REISSUABLE, type RequestSend } from '@credalent/evidence';
+import { EvidenceError, inAskOrder, portalPath, REISSUABLE, type RequestSend } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
@@ -73,7 +73,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
       ? ((await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))
           ?.value?.competencies ?? [])
       : [];
-    const { claims, asks } = requestItems(request.items, rubric);
+    const { claims, asks } = requestItems(inAskOrder(request.items, rubric), rubric);
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
     return {
