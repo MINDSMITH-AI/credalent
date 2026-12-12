@@ -295,7 +295,12 @@ export function createEvidence(
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
     ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
-    ...listedProfileUseCases({ ...ports, profileStoreFor: profileExpansionStore, readStoreFor: repositoryReadStore }),
+    ...listedProfileUseCases({
+      ...ports,
+      profileStoreFor: profileExpansionStore,
+      readStoreFor: repositoryReadStore,
+      linkStoreFor: linkReadStore,
+    }),
     ...cvParseUseCases({
       ...ports,
       cvStoreFor: cvParseStore,

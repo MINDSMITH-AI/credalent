@@ -3,7 +3,7 @@ import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
-import type { ListedProfile } from '../application/profileExpansion.ts';
+import type { ListedProfile, WorkLinkRead } from '../application/profileExpansion.ts';
 import type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
 import type { LinkReadView, RequestLinkReadInput } from '../application/linkRead.ts';
 import type {
@@ -95,7 +95,7 @@ export type {
   UndeliveredRequest,
 } from '../application/requests.ts';
 export type { CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
-export type { ListedProfile, ListedProfileClaim } from '../application/profileExpansion.ts';
+export type { ListedProfile, ListedProfileClaim, WorkLinkRead } from '../application/profileExpansion.ts';
 export { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 export type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
 export { DOCUMENT_READ_STATUSES } from '../domain/document.ts';
@@ -629,6 +629,12 @@ export interface EvidenceContract {
     candidateId: string,
     jobId: string,
   ): Promise<{ sourceId: string; url: string }[]>;
+  /**
+   * Every repository and link read of the candidate (AIV-P1-469), repositories first, each with its own status: what
+   * the profile says beside a link a member added ("Reading…"). A read status, never a score input. The URL is candidate
+   * personal data, for the profile page only. Every role with a grant on the job.
+   */
+  listWorkLinks(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<WorkLinkRead[]>;
   /**
    * My desk's "answered your evidence request" items (AIV-P1-042): the member's own requests the candidate answered,
    * once the worker has turned the answers into evidence and read every file and link (none still pending), newest

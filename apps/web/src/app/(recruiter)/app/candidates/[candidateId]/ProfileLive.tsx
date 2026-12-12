@@ -12,6 +12,8 @@ import type { HistoryView, RolesView } from '@/features/evidence-profile/domain/
 import { CandidateProfile } from '@/features/evidence-profile/components/CandidateProfile.tsx';
 import type { interviewAction, neighbours, offers } from '@/features/evidence-profile/domain/actions.ts';
 import { IN_PROGRESS } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { AddWorkLink } from '@/features/evidence/components/AddWorkLink.tsx';
+import { useAddWorkLinkController } from '@/features/evidence/hooks/useAddWorkLinkController.ts';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { ConfirmedLogin } from '@/features/evidence-requests/components/ConfirmedLogin.tsx';
 import { NotDelivered } from '@/features/evidence-requests/components/NotDelivered.tsx';
@@ -118,6 +120,7 @@ export function ProfileLive({
   // The action's revalidatePath brings the new page, badge and all (AIV-P2-140).
   const archive = useArchiveController(nothing);
   const removal = useRemoveFromJobController();
+  const addLink = useAddWorkLinkController(profile.applicationId);
   const { row, interview } = next;
   // AIV-P1-465: this candidate's application on the job, as Remove and Restore act on it.
   const removalTarget = row && {
@@ -147,6 +150,7 @@ export function ProfileLive({
               ])
           : undefined
       }
+      addLink={profile.canAddLink && <AddWorkLink view={addLink} name={profile.name ?? t('unnamed')} />}
       resolve={resolve}
       target={target}
       onTargetClosed={clearHashTarget}

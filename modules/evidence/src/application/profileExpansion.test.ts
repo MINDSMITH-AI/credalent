@@ -66,7 +66,8 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
           if (refuse) throw new ForbiddenError();
         },
         candidateJob: async () => resource,
-        readStoreFor: () => ({ listReaderAppUnavailable: async () => [] }),
+        readStoreFor: () => ({ listReaderAppUnavailable: async () => [] }) as never,
+        linkStoreFor: () => ({}) as never,
         profileStoreFor: () =>
           ({
             listForCandidate: async () => (calls.push('read'), [expansion('not_expandable', 'c-credalent-example')]),
@@ -90,11 +91,48 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
           if (refuse) throw new ForbiddenError();
         },
         candidateJob: async () => resource,
-        readStoreFor: () => ({ listReaderAppUnavailable: async () => (calls.push('read'), []) }),
+        readStoreFor: () => ({ listReaderAppUnavailable: async () => (calls.push('read'), []) }) as never,
+        linkStoreFor: () => ({}) as never,
         profileStoreFor: () => ({}) as never,
       }).listUnavailableRepositoryReads({ workspaceId: W, tx: {} as Tx } as WorkspaceContext, MARIA, JOB);
     await read(false);
     expect(calls).toEqual([['candidate.view', resource], 'read']);
+    calls.length = 0;
+    await expect(read(true)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(calls).toEqual([['candidate.view', resource]]);
+  });
+
+  // SAFETY: mutation check: removed the authorize call from listWorkLinks -> this test failed
+  it('listWorkLinks checks candidate.view on the job before reading any row, and lists repositories then links', async () => {
+    const calls: unknown[] = [];
+    const resource = { jobId: JOB };
+    const read = (refuse: boolean) =>
+      listedProfileUseCases({
+        authorize: async (_ctx, action, on) => {
+          calls.push([action, on]);
+          if (refuse) throw new ForbiddenError();
+        },
+        candidateJob: async () => resource,
+        readStoreFor: () =>
+          ({
+            listForCandidate: async () => (
+              calls.push('repositories'),
+              [{ sourceId: 's1', url: 'https://github.com/example-org/platform-sre', status: 'pending' }]
+            ),
+          }) as never,
+        linkStoreFor: () => ({
+          listForCandidate: async () => (
+            calls.push('links'),
+            [{ sourceId: 's2', url: 'https://portfolio.credalent.example/maria', status: 'read' as const }]
+          ),
+        }),
+        profileStoreFor: () => ({}) as never,
+      }).listWorkLinks({ workspaceId: W, tx: {} as Tx } as WorkspaceContext, MARIA, JOB);
+    expect((await read(false)).map((r) => [r.kind, r.status])).toEqual([
+      ['repository', 'pending'],
+      ['link', 'read'],
+    ]);
+    expect(calls).toEqual([['candidate.view', resource], 'repositories', 'links']);
     calls.length = 0;
     await expect(read(true)).rejects.toBeInstanceOf(ForbiddenError);
     expect(calls).toEqual([['candidate.view', resource]]);

@@ -45,6 +45,11 @@ export type LinkReadStore = {
     title?: string | null,
   ): Promise<boolean>;
   setFingerprint(workspaceId: string, sourceId: string, textFingerprint: string | null): Promise<void>;
+  /** Every link read of the candidate, oldest source first, with its status (AIV-P1-469). */
+  listForCandidate(
+    workspaceId: string,
+    candidateId: string,
+  ): Promise<{ sourceId: string; url: string; status: LinkReadStatus }[]>;
 };
 
 export type RequestLinkReadInput = {

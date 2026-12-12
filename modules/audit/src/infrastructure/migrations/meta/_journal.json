@@ -554,6 +554,13 @@
       "when": 1796999749756,
       "tag": "0078_subscription_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797057387042,
+      "tag": "0079_link_added_action",
+      "breakpoints": true
     }
   ]
 }

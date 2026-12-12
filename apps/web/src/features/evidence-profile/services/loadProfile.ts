@@ -1,12 +1,14 @@
 import 'server-only';
 import { onJobRanking } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
-import type { EvidenceItemView } from '@credalent/evidence';
+import { parseRepositoryUrl, type EvidenceItemView } from '@credalent/evidence';
+import { personLabel } from '@credalent/identity';
 import { log } from '@credalent/observability';
 import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
+import { getIdentity } from '@/server/auth';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
@@ -22,6 +24,7 @@ import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { needRows } from '../domain/needs.ts';
 import type { Fit, ProfileData } from '../domain/profile.ts';
+import { addedLinkState, type AddedLink } from '../domain/workLinks.ts';
 
 const notInProgress = (cv: CvView | null) => (cv && !IN_PROGRESS.includes(cv.state) ? cv : null);
 
@@ -68,6 +71,46 @@ async function duplicatesOf(
   return duplicateNotes(candidateId, jobId, flags, described, names, new Set(applied.keys()));
 }
 
+/** The same work: a GitHub repository by owner and name, whatever the spelling; any other link as stored. */
+const sameWork = (a: string, b: string) => {
+  const x = parseRepositoryUrl(a);
+  const y = parseRepositoryUrl(b);
+  return x && y ? x.owner === y.owner && x.name === y.name : a === b;
+};
+
+/**
+ * The links members added to the application (AIV-P1-469), each with who added it ("you" for the viewer) and its
+ * read's state. Intake and evidence authorise the job again; a job-scoped member gets no link, only that one was added.
+ */
+async function addedLinksOf(
+  ctx: WorkspaceContext,
+  applicationId: string,
+  candidateId: string,
+  jobId: string,
+  seesLinks: boolean,
+): Promise<AddedLink[]> {
+  const added = await getIntake().listAddedLinks(ctx, applicationId);
+  if (!added.length) return [];
+  const reads = await getEvidence().listWorkLinks(ctx, candidateId, jobId);
+  // shortcut: one identity read per member who added a link, as loadNotes does; a batch read once lists grow.
+  const names = new Map(
+    await Promise.all(
+      [...new Set(added.map((a) => a.addedBy))].map(async (id) => {
+        const user = await getIdentity().getUser(id, ctx);
+        return [id, user ? personLabel(user) : null] as const;
+      }),
+    ),
+  );
+  return added.map((link) => ({
+    sourceId: link.sourceId,
+    url: seesLinks ? link.url : null,
+    by: names.get(link.addedBy) ?? null,
+    mine: link.addedBy === ctx.userId,
+    at: link.addedAt.toISOString(),
+    state: addedLinkState(reads.find((read) => sameWork(read.url, link.url))),
+  }));
+}
+
 /**
  * A candidate's evidence profile for one job (AIV-P1-043, AIV-P1-044, AIV-P1-045): who they are, where the application stands, the
  * fit, why they rank there, and what each competency's score rests on. 'forbidden' when a job-scoped member (hiring
@@ -109,6 +152,7 @@ export async function loadProfile(
     const uncitedLinkCount = (await getEvidence().getEvidenceMapping(ctx, candidateId, job))?.uncitedLinkCount ?? 0;
     const listedProfiles = await getEvidence().listListedProfiles(ctx, candidateId, job);
     const unavailableRepositories = await getEvidence().listUnavailableRepositoryReads(ctx, candidateId, job);
+    const addedLinks = await addedLinksOf(ctx, applicant.applicationId, candidateId, job, seesFiles);
     const base = {
       jobId: job,
       jobTitle: found.title,
@@ -130,6 +174,10 @@ export async function loadProfile(
         sourceId,
         url: seesFiles ? url : null,
       })),
+      applicationId: applicant.applicationId,
+      // As `application.add_link` allows: admins and recruiters; intake checks it again (AIV-P1-469).
+      canAddLink: seesFiles,
+      addedLinks,
     };
     const none = { resultId: null, explanation: null, competencies: [], needs: [], notes: [], cvFacts: null };
     const cv = (rubricApproved: boolean) => {

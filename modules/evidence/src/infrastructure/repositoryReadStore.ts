@@ -136,6 +136,12 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
           ),
         )
         .orderBy(asc(repositoryRead.url)),
+    listForCandidate: (workspaceId, candidateId) =>
+      tx
+        .select({ sourceId: repositoryRead.sourceId, url: repositoryRead.url, status: repositoryRead.status })
+        .from(repositoryRead)
+        .where(and(eq(repositoryRead.workspaceId, workspaceId), eq(repositoryRead.candidateId, candidateId)))
+        .orderBy(asc(repositoryRead.url)),
     async saveSkillSignals(read, signals) {
       const { workspaceId, sourceId, filesInspected, coverageGap, skillSignalsVersion } = read;
       const updated = await tx

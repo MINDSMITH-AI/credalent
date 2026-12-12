@@ -534,6 +534,28 @@
     "unusualContent": {
       "title": "Unusual content in this source",
       "hidden_text": "This text is hidden in the file"
+    },
+    "addLink": {
+      "open": "Add a work link",
+      "title": "Add a work link",
+      "url": "Work link",
+      "placeholder": "https://",
+      "origin": "Where did this link come from?",
+      "origins": {
+        "candidate": "From the candidate",
+        "found": "Found by me"
+      },
+      "note": "Credalent reads the work at this link. Adding it says where the work is, not who wrote it.",
+      "confirm": "Add link",
+      "adding": "Adding…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "errors": {
+        "invalidUrl": "Enter a link that starts with https://",
+        "exists": "This link is already on {name}’s evidence.",
+        "notReadable": "Add {name}’s CV again to confirm it before adding a link.",
+        "failed": "That did not go through. Try again."
+      }
     }
   },
   "money": {
@@ -4916,6 +4938,17 @@
       "cancelLabel": "Cancel the email scheduled for {at, date, dayMonth}, {at, time, clock} {zone}",
       "cancelFailed": "It could not be cancelled: it may have gone already. Reload the page to see where it stands.",
       "cancelled": "Cancelled. It will not be sent."
+    },
+    "addedLink": {
+      "title": "Work link",
+      "line": "Linked by {mine, select, true {you} other {{name}}} on {at, date, dayMonth} · {state}",
+      "someone": "a former member",
+      "state": {
+        "reading": "Reading…",
+        "read": "Read",
+        "fork": "A fork, not counted",
+        "notRead": "Could not be read"
+      }
     }
   },
   "aiFeedback": {

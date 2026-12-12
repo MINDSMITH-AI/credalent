@@ -48,6 +48,7 @@ const ready = (
       | 'uncitedLinkCount'
       | 'listedProfiles'
       | 'unavailableRepositories'
+      | 'addedLinks'
       | 'cvFacts'
     >
   > = {},
@@ -74,6 +75,9 @@ const ready = (
   uncitedLinkCount: 0,
   listedProfiles: [],
   unavailableRepositories: [],
+  applicationId: '0190d4a2-0000-7000-9000-0000000000a1',
+  canAddLink: false,
+  addedLinks: [],
   cvFacts: null,
   ...more,
 });
@@ -361,6 +365,38 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     // A job-scoped member gets no URL (AGENTS.md 1.9), but the same reason.
     expect(within(repositories[1] as HTMLElement).queryByText(/github\.com/)).toBeNull();
     within(repositories[1] as HTMLElement).getByText(reason);
+  });
+
+  // AIV-P1-469: a link a member added says who added it, when, and that it is being read; never "verified".
+  it('an added link reads "Linked by you on 12 Dec · Reading…", and another member\'s by their name', () => {
+    show(
+      ready(scored, null, {
+        addedLinks: [
+          {
+            sourceId: 'l1',
+            url: 'https://github.com/example-org/platform-sre',
+            by: 'Aisha Patel',
+            mine: true,
+            at: '2026-12-12T09:00:00.000Z',
+            state: 'reading',
+          },
+          {
+            sourceId: 'l2',
+            url: null,
+            by: 'Aisha Patel',
+            mine: false,
+            at: '2026-12-10T09:00:00.000Z',
+            state: 'notRead',
+          },
+        ],
+      }),
+    );
+    const links = screen.getAllByRole('article', { name: 'Work link' });
+    within(links[0] as HTMLElement).getByText('https://github.com/example-org/platform-sre');
+    within(links[0] as HTMLElement).getByText('Linked by you on 12 Dec · Reading…');
+    within(links[1] as HTMLElement).getByText('Linked by Aisha Patel on 10 Dec · Could not be read');
+    expect(within(links[1] as HTMLElement).queryByText(/https:/)).toBeNull();
+    expect(links.map((l) => l.textContent).join(' ')).not.toMatch(/verified/i);
   });
 
   it('a member who may not request evidence sees the claim with no button; no claim, no card', () => {

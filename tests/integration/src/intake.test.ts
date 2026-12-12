@@ -639,7 +639,12 @@ describe('AIV-P1-104: confirm once per imported batch', () => {
       intake.receiveBatch(ctx, batchOf(jobId, [[410, 'Sara Al Qahtani']])),
     );
     const { sourceId } = await as(ALEX, w1, (ctx) =>
-      intake.addLink(ctx, applications[0]?.applicationId ?? '', 'https://portfolio.credalent.example/sara'),
+      intake.addLink(
+        ctx,
+        applications[0]?.applicationId ?? '',
+        'https://portfolio.credalent.example/sara',
+        'candidate',
+      ),
     );
     const [row] = await admin.execute(sql`select batch_id from intake.application_source where id = ${sourceId}`);
     expect(row).toEqual({ batch_id: batchId });

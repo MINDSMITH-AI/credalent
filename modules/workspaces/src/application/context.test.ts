@@ -110,7 +110,8 @@ const MATRIX: Record<Action, [string, string, string, string]> = {
   // SAFETY: mutation check: added hiring_owner to insights.view -> this matrix failed (AIV-P2-024)
   'insights.view': ['YYY', 'YYY', '---', '---'],
   'insights.baseline': ['YYY', 'YYY', '---', '---'],
-  'application.add_link': ['YYY', 'YYY', 'Y--', 'Y--'],
+  // SAFETY: mutation check: re-added hiring_owner and interviewer to application.add_link -> this matrix failed (AIV-P1-469)
+  'application.add_link': ['YYY', 'YYY', '---', '---'],
   'file.upload': ['YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: re-added hiring_owner and interviewer to file.download -> this matrix failed (AIV-P1-091)
   'file.download': ['YYY', 'YYY', '---', '---'],

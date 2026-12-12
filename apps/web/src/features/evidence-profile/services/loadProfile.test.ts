@@ -23,6 +23,9 @@ const fake = vi.hoisted(() => ({
   mapping: vi.fn(),
   listed: vi.fn(),
   unavailable: vi.fn(),
+  added: vi.fn(),
+  workLinks: vi.fn(),
+  user: vi.fn(),
   fileNames: vi.fn(),
   flags: vi.fn(),
   describe: vi.fn(),
@@ -60,6 +63,7 @@ vi.mock('@/server/evidence', () => ({
     getEvidenceMapping: fake.mapping,
     listListedProfiles: fake.listed,
     listUnavailableRepositoryReads: fake.unavailable,
+    listWorkLinks: fake.workLinks,
     listDuplicateFlags: fake.flags,
     describeSources: fake.describe,
   }),
@@ -67,7 +71,10 @@ vi.mock('@/server/evidence', () => ({
 vi.mock('@/features/application-state', () => ({ currentInterviewsOf: fake.interviews }));
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: fake.person }) }));
 vi.mock('@/server/files', () => ({ getFiles: () => (fake.storage ? { files: { fileNames: fake.fileNames } } : null) }));
-vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({ listApplicationsForJob: fake.list, listAddedLinks: fake.added }),
+}));
+vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ listRanking: fake.ranking, getLatestAssessment: fake.latest, explainRanking: fake.explain }),
 }));
@@ -154,6 +161,8 @@ beforeEach(() => {
   fake.mapping.mockResolvedValue(null);
   fake.listed.mockResolvedValue([]);
   fake.unavailable.mockResolvedValue([]);
+  fake.added.mockResolvedValue([]);
+  fake.workLinks.mockResolvedValue([]);
   fake.fileNames.mockResolvedValue(new Map());
   fake.flags.mockResolvedValue([]);
 });
@@ -280,6 +289,40 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
     expect(fake.unavailable).toHaveBeenCalledWith(ctx, SARA, JOB);
   });
 
+  // AIV-P1-469: "Linked by you on 12 Dec · Reading…" until the read is done, matched to the read by the same work.
+  it.each([
+    ['recruiter', 'https://github.com/example-org/platform-sre', true],
+    ['hiring_owner', null, false],
+  ])('a %s sees the added link (URL %s) with who added it and its read state', async (role, url, canAddLink) => {
+    unscored();
+    ctx.role = role;
+    const at = new Date('2026-12-12T09:00:00.000Z');
+    fake.added.mockResolvedValue([
+      { sourceId: 'l1', url: 'https://github.com/Example-Org/platform-sre/', addedBy: 'u1', addedAt: at },
+      { sourceId: 'l2', url: 'https://portfolio.credalent.example/tarek', addedBy: 'u2', addedAt: at },
+    ]);
+    fake.workLinks.mockResolvedValue([
+      { sourceId: 'r1', url: 'https://github.com/example-org/platform-sre', kind: 'repository', status: 'pending' },
+      { sourceId: 'r2', url: 'https://portfolio.credalent.example/tarek', kind: 'link', status: 'not_reachable' },
+    ]);
+    fake.user.mockImplementation(async (id: string) => (id === 'u2' ? { displayName: 'Aisha Patel' } : null));
+    const profile = await loadProfile(SARA, JOB);
+    expect(profile).toMatchObject({
+      canAddLink,
+      addedLinks: [
+        {
+          sourceId: 'l1',
+          url: url && 'https://github.com/Example-Org/platform-sre/',
+          mine: true,
+          at: at.toISOString(),
+          state: 'reading',
+        },
+        { sourceId: 'l2', by: 'Aisha Patel', mine: false, state: 'notRead' },
+      ],
+    });
+    expect(fake.added).toHaveBeenCalledWith(ctx, 'a1');
+  });
+
   // SAFETY: mutation check: passed the claims through unchanged for every role -> both rows failed (the login reached them)
   it.each(['hiring_owner', 'interviewer'])(
     'a %s sees the listed-profile claim without its login (AGENTS.md 1.9)',
@@ -345,6 +388,9 @@ describe('loadProfile', () => {
       uncitedLinkCount: 0,
       listedProfiles: [],
       unavailableRepositories: [],
+      applicationId: 'a1',
+      canAddLink: true,
+      addedLinks: [],
       // AIV-P1-256: the one cited CV line is scored, and the CV stores no position: no CV fact.
       cvFacts: null,
     });

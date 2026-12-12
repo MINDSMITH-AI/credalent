@@ -177,6 +177,9 @@ export const ACTIONS = [
   // AIV-P5-026: an operator decided a flagged job listing in moderation (no_problem, fix_asked or removed), with whether
   // it stays published; the reason shown to the owner is the note. Never the message or the listing's text.
   'listing.moderated',
+  // AIV-P1-469: a member added a work link to a candidate's application: the application, job and source ids and where
+  // the member says the link came from (candidate or found). Never the link itself.
+  'evidence.link_added',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

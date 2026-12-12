@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { LinkReadStore } from '../application/linkRead.ts';
 import { linkRead, source } from './schema.ts';
 
@@ -51,6 +51,12 @@ export function linkReadStore(tx: Tx): LinkReadStore {
         .returning({ sourceId: linkRead.sourceId });
       return updated.length > 0;
     },
+    listForCandidate: (workspaceId, candidateId) =>
+      tx
+        .select({ sourceId: linkRead.sourceId, url: linkRead.url, status: linkRead.status })
+        .from(linkRead)
+        .where(and(eq(linkRead.workspaceId, workspaceId), eq(linkRead.candidateId, candidateId)))
+        .orderBy(asc(linkRead.sourceId)),
     async setFingerprint(workspaceId, sourceId, textFingerprint) {
       await tx
         .update(source)

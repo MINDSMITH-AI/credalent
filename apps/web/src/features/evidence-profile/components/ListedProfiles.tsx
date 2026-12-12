@@ -15,16 +15,22 @@ import { icon } from './icon.tsx';
 // AIV-P1-256 (owner, 4 Dec 2026): a profile not read yet (`pending`) is drawn in the same card, titled "GitHub profile
 // listed, not read yet", so a read that never ran is not silent. It has no "Request evidence" button: the read is
 // still due, and a request asks only for a profile that could not be read.
+// AIV-P1-469: a link a member added is drawn in the same card, "Linked by you on 12 Dec · Reading…", until its read
+// is done. Adding it says where the work is, never who wrote it: what it backs shows on the evidence cards with its
+// own authorship limit.
 // AIV-P1-259: when Credalent's GitHub reader app is unavailable, a pending profile and each pending repository say so
 // in the same card (icon and words), and state that it says nothing about the candidate's work. No new layout.
 
 export function ListedProfiles({
   claims,
   unavailableRepositories,
+  addedLinks = [],
   onRequestEvidence,
 }: {
   claims: ProfileData['listedProfiles'];
   unavailableRepositories: ProfileData['unavailableRepositories'];
+  /** Links members added by hand (AIV-P1-469): who added each, when, and where its read stands. */
+  addedLinks?: ProfileData['addedLinks'];
   /** "Request evidence", for the members the server allows it; absent, no button is drawn. */
   onRequestEvidence: (() => void) | null;
 }) {
@@ -74,6 +80,24 @@ export function ListedProfiles({
               </h3>
               {repository.url && <p className="font-mono text-meta text-text-2">{repository.url}</p>}
               <AppUnavailableLine />
+            </article>
+          </li>
+        ))}
+        {addedLinks.map((link) => (
+          <li key={link.sourceId}>
+            <article aria-labelledby={`added-${link.sourceId}`} className="flex flex-col gap-2.5">
+              <h3 id={`added-${link.sourceId}`} className="text-card text-text">
+                {t('candidateProfile.addedLink.title')}
+              </h3>
+              {link.url && <p className="font-mono text-meta break-all text-text-2">{link.url}</p>}
+              <p className="text-meta text-text-2">
+                {t('candidateProfile.addedLink.line', {
+                  mine: String(link.mine),
+                  name: link.by ?? t('candidateProfile.addedLink.someone'),
+                  at: new Date(link.at),
+                  state: t(`candidateProfile.addedLink.state.${link.state}`),
+                })}
+              </p>
             </article>
           </li>
         ))}

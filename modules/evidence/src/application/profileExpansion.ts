@@ -4,8 +4,11 @@ import {
   chooseProfileRepositories,
   PROFILE_REPOSITORY_CAP,
   type ProfileExpansionStatus,
+  type RepositoryReadStatus,
 } from '../domain/repository.ts';
 import type { Ports } from './evidence.ts';
+import type { LinkReadStatus } from '../domain/link.ts';
+import type { LinkReadStore } from './linkRead.ts';
 import type { GitHubPort, RepositoryReadStore, RequestRepositoryReadInput } from './repositoryRead.ts';
 
 /**
@@ -157,10 +160,19 @@ export const listedProfiles = (expansions: readonly ProfileExpansion[]): ListedP
       : [{ id, login, status, readerAppUnavailable: status === 'pending' && readerAppUnavailable }],
   );
 
+/**
+ * A link Credalent reads or read for the candidate (AIV-P1-469): a GitHub repository by its commits, any other link by
+ * the guarded link reader, with the read's own status. The URL is candidate personal data, for the profile page only.
+ */
+export type WorkLinkRead = { sourceId: string; url: string } & (
+  { kind: 'repository'; status: RepositoryReadStatus } | { kind: 'link'; status: LinkReadStatus }
+);
+
 export function listedProfileUseCases(
   ports: Pick<ExpansionQueuePorts, 'profileStoreFor'> &
     Pick<Ports, 'authorize' | 'candidateJob'> & {
-      readStoreFor(tx: Tx): Pick<RepositoryReadStore, 'listReaderAppUnavailable'>;
+      readStoreFor(tx: Tx): Pick<RepositoryReadStore, 'listReaderAppUnavailable' | 'listForCandidate'>;
+      linkStoreFor(tx: Tx): Pick<LinkReadStore, 'listForCandidate'>;
     },
 ) {
   return {
@@ -173,6 +185,17 @@ export function listedProfileUseCases(
     async listUnavailableRepositoryReads(ctx: WorkspaceContext, candidateId: string, jobId: string) {
       await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
       return ports.readStoreFor(ctx.tx).listReaderAppUnavailable(ctx.workspaceId, candidateId);
+    },
+
+    /** Every repository and link read of the candidate (AIV-P1-469), repositories first; never a score input. */
+    async listWorkLinks(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<WorkLinkRead[]> {
+      await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const repositories = await ports.readStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId);
+      const links = await ports.linkStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId);
+      return [
+        ...repositories.map((r) => ({ ...r, kind: 'repository' as const })),
+        ...links.map((l) => ({ ...l, kind: 'link' as const })),
+      ];
     },
   };
 }

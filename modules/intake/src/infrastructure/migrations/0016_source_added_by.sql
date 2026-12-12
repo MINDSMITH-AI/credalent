@@ -1,0 +1,1 @@
+ALTER TABLE "intake"."application_source" ADD COLUMN "added_by" uuid;
