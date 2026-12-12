@@ -50,6 +50,7 @@ export const INTERVIEW_SUMMARY_LIMIT = "The interviewer's summary of the intervi
 /** A scorecard's Not shown (AIV-P1-473): the interviewer's finding, never the candidate's claim. */
 export const SCORECARD_FINDING_LIMIT =
   "The interviewer's finding: not shown in the interview. It adds nothing to what is backed by evidence.";
+// Rewording a limit below: append the old text here too, or findings already stored read as claims again.
 /**
  * The limits only the interviewer's own write-up is stored with (`recordInterviewSummary`): a meeting summary's, a
  * scorecard's Not shown, and a scorecard note's before 12 Dec 2026, so dev data stored then still reads as a finding.
