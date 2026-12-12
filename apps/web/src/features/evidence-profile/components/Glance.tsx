@@ -1,8 +1,10 @@
 'use client';
 // Candidate profile redesign, board 5.2c (docs/01-design/artboards/CandidateNew.dc.html): the ink band with the score
 // ring, and the "Why" card, on AIV-P1-264's Simple mode rules (AIV-P1-263). Deviations, each for a rule or the data:
-// - the ring and the "Top pick" word are in the band's own colours, not the highlighter: its exception list is frozen
-//   (AIV-P1-384, DESIGN.md), and the figures sit on surface tiles, not translucent ones, so the shared ValueBasis marker reads;
+// - AIV-P1-511 (Credalent Blue, layout unchanged): the band is the panel tokens (bg-panel, text-on-panel), the ring the
+//   shared Ring with value and upTo, the three figures the shared Kpi each with its basis, "Top pick" a shared Chip;
+//   the artboard's "Up to N / if the claims hold" is the shared Stat beside the ring;
+// - the ring and the "Top pick" word are not the highlighter: its exception list is frozen (AIV-P1-384, DESIGN.md);
 // - "Request evidence", "Invite to interview" and "Add to shortlist" sit under the band, not inside it: the shared
 //   buttons are drawn for a surface, and the board's "Plan Round 2" is the interview's own action in the header;
 // - the board's fourth figure repeats the score the ring shows, so the tiles are the rank, the skills at the need and the
@@ -19,7 +21,7 @@
 //   waiting state.
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Card, ReviewBadge, Ring, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Button, Card, Chip, Kpi, ReviewBadge, Ring, Stat, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -94,6 +96,22 @@ export function GlanceSummary({
   const score = row?.score ?? null;
   const percent = score && verifiedPercent(score);
   const top = score !== null && topPick(rows) === row?.personId;
+  const figures: (readonly [string, string | null])[] = score
+    ? [
+        [
+          t('evidenceProfile.simple.rankLabel'),
+          t('evidenceProfile.simple.rankOf', { rank: score.rank, total: scored(rows).length }),
+        ],
+        [
+          t('evidenceProfile.simple.atNeedLabel'),
+          t('evidenceProfile.simple.atNeed', { meets: score.meetsNeed, count: score.competencyCount }),
+        ],
+        [
+          t('evidenceProfile.simple.verifiedLabel'),
+          percent === null ? null : t('ranking.simple.percent', { value: percent }),
+        ],
+      ]
+    : [];
   const caption = score ? formatScore(t, scoreOf(score)).caption : '';
   return (
     <section aria-labelledby="glance" className="flex flex-col gap-4">
@@ -101,8 +119,11 @@ export function GlanceSummary({
         {t('evidenceProfile.simple.summary')}
       </h2>
       {score ? (
-        // The ink band: the panel tokens are dark in both themes, so it reads in light and dark (AIV-P1-501).
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-panel p-6 text-on-panel">
+        // The band always uses the dark tokens (as AuthPage's ink panel): the light Ring arc on the panel is only 2.81:1, below 3:1.
+        <div
+          data-theme="dark"
+          className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-panel p-6 text-on-panel"
+        >
           <Ring
             value={score.backedScore}
             upTo={score.upperBound}
@@ -110,13 +131,18 @@ export function GlanceSummary({
             unit={t('evidenceProfile.simple.ofHundred')}
             unavailableLabel={t('score.unavailable')}
           />
+          {/* Only when open claims could raise it: the claim range counts zero in the backed score (AGENTS.md 1.6). */}
+          {score.upperBound > score.backedScore && (
+            <Stat
+              value={t('evidenceProfile.simple.upToStat', { upTo: score.upperBound })}
+              caption={t('evidenceProfile.simple.upToCaption')}
+            />
+          )}
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
             <p className="flex flex-wrap items-center gap-2">
               {top && (
-                // The top pick is the band inverted, with its word: the highlighter exception list is frozen (AIV-P1-384).
-                <span className="rounded-full bg-on-action px-2.5 py-0.5 text-meta font-semibold text-text">
-                  {t('evidenceProfile.simple.topPick')}
-                </span>
+                // The top pick is a Chip with its word: the highlighter exception list is frozen (AIV-P1-384).
+                <Chip>{t('evidenceProfile.simple.topPick')}</Chip>
               )}
               {/* SAFETY: a suggestion orders attention; it rejects, contacts and hides no one (AGENTS.md 1.5). */}
               <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
@@ -127,29 +153,22 @@ export function GlanceSummary({
                 : t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
-            <p aria-hidden="true" className="text-body opacity-80">
+            <p aria-hidden="true" className="text-body text-on-panel-2">
               {caption}
             </p>
           </div>
-          <div className="flex flex-[0_1_420px] flex-wrap gap-2.5 text-text">
-            <Figure
-              value={t('evidenceProfile.simple.rankOf', { rank: score.rank, total: scored(rows).length })}
-              label={t('evidenceProfile.simple.rankLabel')}
-            />
-            <Figure
-              value={t('evidenceProfile.simple.atNeed', { meets: score.meetsNeed, count: score.competencyCount })}
-              label={t('evidenceProfile.simple.atNeedLabel')}
-            />
-            <Figure
-              value={
-                percent === null ? (
-                  <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
-                ) : (
-                  t('ranking.simple.percent', { value: percent })
-                )
-              }
-              label={t('evidenceProfile.simple.verifiedLabel')}
-            />
+          <div className="flex flex-[0_1_420px] flex-wrap gap-2.5">
+            {figures.map(([label, value]) => (
+              <div key={label} className="min-w-30 flex-[1_1_120px]">
+                <Kpi
+                  label={label}
+                  value={value}
+                  basis="observed"
+                  basisLabel={t('ranking.observed')}
+                  notAvailableLabel={t('ranking.notYetAvailable')}
+                />
+              </div>
+            ))}
           </div>
         </div>
       ) : (
@@ -178,15 +197,6 @@ export function GlanceSummary({
       )}
       <div className="flex flex-wrap gap-2.5">{actions}</div>
     </section>
-  );
-}
-
-function Figure({ value, label }: { value: ReactNode; label: string }) {
-  return (
-    <p className="flex min-w-30 flex-[1_1_120px] flex-col rounded-card bg-surface px-3.5 py-3">
-      <span className="font-display text-section font-bold text-text tabular-nums">{value}</span>{' '}
-      <span className="text-meta text-text-2">{label}</span>
-    </p>
   );
 }
 

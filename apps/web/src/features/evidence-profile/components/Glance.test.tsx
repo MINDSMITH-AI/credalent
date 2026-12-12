@@ -94,15 +94,35 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     // One notation (AIV-P1-328): the backed score with its claim range, never "82%" (AGENTS.md 1.6).
     summary.getByRole('img', { name: '82 of 100 backed by evidence · up to 90 if claims hold' });
     summary.getByText('82 of 100 backed by evidence · up to 90 if claims hold', { selector: 'p' });
-    // No highlighter anywhere in the band: the top pick is the band inverted, with its word.
-    expect(summary.getByText('Top pick').className).toContain('bg-on-action');
+    // No highlighter anywhere in the band: the top pick is a Chip with its word.
+    expect(summary.getByText('Top pick').className).toContain('rounded-tag');
+    // The band pins the dark tokens: the light Ring arc on the panel is below 3:1.
+    expect(
+      screen.getByRole('region', { name: 'At a glance' }).querySelector('.bg-panel')?.getAttribute('data-theme'),
+    ).toBe('dark');
     expect(screen.getByRole('region', { name: 'At a glance' }).querySelectorAll('.bg-hl, .text-hl')).toHaveLength(0);
     summary.getByText('#1 of 21');
     summary.getByText('Interview');
     summary.getByText('Interview Priya Nair. Strongest match, and most of it is verified.');
     summary.getByText('72%');
-    expect(summary.getByText('72%').parentElement?.textContent).toBe('72% checked against real work');
-    expect(summary.getByText('7/11').parentElement?.textContent).toBe('7/11 skills at the need');
+    // Each figure is a Kpi: its label, then the figure with its "Observed" basis.
+    const kpi = (label: string) => summary.getByText(label).parentElement as HTMLElement;
+    expect(kpi('checked against real work').textContent).toBe('checked against real work72%Observed');
+    expect(kpi('skills at the need').textContent).toContain('7/11');
+    expect(kpi('for this job').textContent).toContain('#1 of 21');
+    // The Stat beside the ring: the claim range, never the backed score (the ring and caption carry the 82).
+    summary.getByText('Up to 90');
+    summary.getByText('if the claims hold');
+    expect(summary.queryByText(/^Up to 82/)).toBeNull();
+  });
+
+  // SAFETY: mutation check: the `upperBound > backedScore` guard removed -> this test failed ("Up to 82" was drawn).
+  it('nothing rests on a claim: no "Up to N" Stat', () => {
+    const base = rows[0] as CandidateRow;
+    const settled = { ...base, score: { ...(base.score as NonNullable<CandidateRow['score']>), upperBound: 82 } };
+    show(<GlanceSummary row={settled} rows={[settled]} name="Priya Nair" cvFacts={null} actions={null} />);
+    expect(screen.queryByText(/^Up to/)).toBeNull();
+    expect(screen.queryByText('if the claims hold')).toBeNull();
   });
 
   it("another candidate's band names no top pick", () => {
@@ -157,9 +177,8 @@ describe('Scenario Outline: Empty, loading, error and not-allowed states', () =>
     summary.getByRole('img', { name: /^0 of 100 backed by evidence/ });
     summary.getByText('Needs evidence');
     summary.getByText('Too little is inspected to tell yet. Request evidence from Priya Nair.');
-    expect(summary.getByText('Not yet available').closest('p')?.textContent).toBe(
-      'Not yet available checked against real work',
-    );
+    // The Kpi: its label, then "Not yet available" in place of a figure.
+    expect(summary.getByText('checked against real work').parentElement?.textContent).toContain('Not yet available');
   });
 });
 

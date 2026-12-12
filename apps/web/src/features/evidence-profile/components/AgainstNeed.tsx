@@ -164,34 +164,37 @@ export function AgainstNeed({
   const t = useTranslations();
   const { meets, gaps, closing } = needSummary(rows);
   const charted = rows.length >= 3;
+  // Without the radar there is no left column to hold the title: it leads the list instead of leaving half the card empty.
+  const heading = (
+    <h2 id="needs" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
+      {t('againstNeed.title')}
+    </h2>
+  );
   return (
     <Card>
       <section aria-labelledby="needs" className="flex flex-wrap items-center gap-x-10 gap-y-6">
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
-          <h2 id="needs" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
-            {t('againstNeed.title')}
-          </h2>
-          {charted && (
-            <>
-              <Radar rows={rows} />
-              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
-                <li className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="h-2.5 w-4.5 rounded-xs border-2 border-text bg-text/12" />
-                  {t('againstNeed.legendProven')}
-                </li>
-                <li className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="w-4.5 border-t-2 border-dashed border-text-2" />
-                  {t('againstNeed.legendClaimed')}
-                </li>
-                <li className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="w-4.5 border-t-3 border-text-3" />
-                  {t('againstNeed.legendNeeded')}
-                </li>
-              </ul>
-            </>
-          )}
-        </div>
+        {charted && (
+          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
+            {heading}
+            <Radar rows={rows} />
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="h-2.5 w-4.5 rounded-xs border-2 border-text bg-text/12" />
+                {t('againstNeed.legendProven')}
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="w-4.5 border-t-2 border-dashed border-text-2" />
+                {t('againstNeed.legendClaimed')}
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="w-4.5 border-t-3 border-text-3" />
+                {t('againstNeed.legendNeeded')}
+              </li>
+            </ul>
+          </div>
+        )}
         <div className="flex min-w-0 flex-[1.2_1_380px] flex-col">
+          {!charted && heading}
           <h3 className="pb-2.5 text-card text-text">{t('againstNeed.summary', { meets, count: rows.length })}</h3>
           <ul>
             {rows.map((row) => (

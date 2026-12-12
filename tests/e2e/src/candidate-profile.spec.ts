@@ -756,8 +756,8 @@ for (const theme of themes) {
     await expect(
       summary.getByText('Interview Sara Al Qahtani. Strongest match, and most of it is verified.'),
     ).toBeVisible();
-    await expect(summary).toContainText(`${score.verifiedPercent}% checked against real work`);
-    await expect(summary).toContainText(`${score.meets}/${score.count} skills at the need`);
+    await expect(summary).toContainText(`checked against real work${score.verifiedPercent}%`);
+    await expect(summary).toContainText(`skills at the need${score.meets}/${score.count}`);
 
     const why = page.getByRole('region', { name: 'Why' });
     await expect(why.getByRole('listitem')).toHaveText([
