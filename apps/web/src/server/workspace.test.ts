@@ -6,6 +6,7 @@ import {
   type Member,
   type WorkspaceContext,
 } from '@credalent/workspaces';
+import { JobClosedError } from '@credalent/jobs';
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
 import { currentMembership, freshSecondFactor, workspaceAction } from './workspace.ts';
@@ -30,6 +31,7 @@ const proof = vi.fn(async () => ({
 }));
 vi.mock('./auth', () => ({ getSessionUserId: () => session(), getIdentity: () => ({}), sessionProof: () => proof() }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
+vi.mock('./jobs', () => ({ getJobs: () => ({}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({ createWorkspaces: () => fake }));
 vi.mock('next/navigation', () => ({
@@ -89,6 +91,18 @@ describe('the second factor in the workspace context', () => {
     await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow(
       'NEXT_REDIRECT;/sign-in?next=%2Fapp%2Fsettings&error=mfa_required',
     );
+  });
+
+  // AIV-P1-517 "A stale tab on a closed job says the job is closed".
+  // SAFETY: mutation check: dropped the JobClosedError branch from refused -> this test failed (the 403 page instead)
+  it('a closed job sends the stale tab to the job, which says it is closed; any other refusal is the 403 page', async () => {
+    const JOB = '0190d4a2-0000-7000-8000-00000000000b';
+    fake.authorize.mockRejectedValueOnce(new JobClosedError(JOB));
+    await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow(`NEXT_REDIRECT;/app/jobs/${JOB}`);
+    fake.authorize.mockRejectedValueOnce(new JobClosedError());
+    await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    fake.authorize.mockRejectedValueOnce(new ForbiddenError());
+    await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 });
 
