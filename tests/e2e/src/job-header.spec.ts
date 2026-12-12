@@ -419,16 +419,21 @@ for (const theme of themes) {
         ),
     );
     expect(wide).toEqual([]);
-    // The page itself does not scroll sideways; on failure, every element past the window's edge (scroll containers
-    // included), so the cause is named whatever contains it.
+    // The page itself does not scroll sideways; on failure, every element past the window's edge by any fraction of a
+    // pixel, outside a scroll container, so the cause is named.
     const page200 = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       past: [...document.querySelectorAll('body *')]
-        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+        .filter((el) => {
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return false;
+          }
+          return el.getBoundingClientRect().right > window.innerWidth;
+        })
         .slice(0, 10)
         .map(
           (el) =>
-            `${el.tagName} .${String(el.className).slice(0, 50)} right=${Math.round(el.getBoundingClientRect().right)}`,
+            `${el.tagName} .${String(el.className).slice(0, 50)} right=${el.getBoundingClientRect().right.toFixed(2)}`,
         ),
     }));
     expect(page200.overflow, page200.past.join('\n')).toBeLessThanOrEqual(0);
