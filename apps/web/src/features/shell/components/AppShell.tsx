@@ -51,6 +51,8 @@ export type AppShellProps = {
   counts: Partial<Record<ScreenId, number>>;
   /** Of the Interviews count, the scorecards due: the badge's accessible name reads "3 interviews, 1 scorecard due". */
   interviewsDue?: number | undefined;
+  /** An admin's session has no second factor: the entries marked `lock: 'secondFactor'` show a lock (AIV-P1-480). */
+  secondFactorMissing?: boolean | undefined;
   /** An agency's clients, each a link to its jobs (AIV-P1-165); null or absent for an in-house team: no Clients entry. */
   clients?: readonly { id: string; name: string }[] | null;
   /** The member's workspaces for the top bar's switcher (AIV-P1-055); null with one: only its name shows. */
@@ -141,6 +143,7 @@ const sectionIcons: Record<Exclude<ScreenId, 'account'>, ReactNode> = {
 export function AppShell({
   member,
   screens,
+  secondFactorMissing = false,
   counts,
   interviewsDue,
   clients,
@@ -432,18 +435,30 @@ export function AppShell({
               </p>
             </div>
           )}
-          {foot.map(({ id, path }) => (
-            <Link
-              key={id}
-              href={path}
-              onClick={onCloseNav}
-              aria-current={id === activeId ? 'page' : undefined}
-              className={navLink}
-            >
-              <svg {...navIcon}>{sectionIcons[id]}</svg>
-              {t(`nav.${id}`)}
-            </Link>
-          ))}
+          {foot.map((screen) => {
+            const { id, path } = screen;
+            const locked = secondFactorMissing && 'lock' in screen;
+            return (
+              <Link
+                key={id}
+                href={path}
+                onClick={onCloseNav}
+                aria-current={id === activeId ? 'page' : undefined}
+                // Status travels with an icon and a word: the lock, and the name that says why (AIV-P1-480).
+                {...(locked && { 'aria-label': t('nav.settingsLocked'), title: t('nav.settingsLocked') })}
+                className={navLink}
+              >
+                <svg {...navIcon}>{sectionIcons[id]}</svg>
+                {t(`nav.${id}`)}
+                {locked && (
+                  <svg {...navIcon} className="ms-auto size-4 shrink-0">
+                    <rect x="5" y="11" width="14" height="9" rx="2" />
+                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                  </svg>
+                )}
+              </Link>
+            );
+          })}
           <form action={signOutAction}>
             <button type="submit" className={`${navLink} w-full cursor-pointer`}>
               <svg {...navIcon}>

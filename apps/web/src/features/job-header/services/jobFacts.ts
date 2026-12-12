@@ -41,7 +41,8 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
       imported: await getIntake().countApplications(ctx, id),
       round: latestRound(ofJob),
       packReady: jobPacks.some((p) => p.status === 'ready'),
-      decided: jobPacks.some((p) => p.status === 'decided'),
+      // Every shared pack has its decisions (a pack records them for all its people at once, AIV-P2-011).
+      decided: jobPacks.some((p) => p.status === 'decided') && !jobPacks.some((p) => p.status === 'ready'),
     });
   }
   return facts;

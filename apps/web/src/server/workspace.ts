@@ -13,9 +13,12 @@ import {
 import { annotateSpan, withSpan } from '@credalent/observability';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { revalidatePath } from 'next/cache';
+import type { Route } from 'next';
+import { headers } from 'next/headers';
 import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { cache } from 'react';
 import { z } from 'zod';
+import { secondFactorHref } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from './auth';
 import { getDb } from './db';
 import { getJobs } from './jobs';
@@ -31,9 +34,6 @@ export const getWorkspaces = (): WorkspacesContract =>
     assertJobOpen(await getJobs().getJob(ctx, jobId)),
   ));
 
-// AIV-P1-396: where an admin goes for a second factor; signing in again meets the tenant's MFA policy, then settings open.
-const SECOND_FACTOR = '/sign-in?next=%2Fapp%2Fsettings&error=mfa_required';
-
 // A second factor counts for admin actions for 12 hours after it was proven (AIV-P1-396), however long the session.
 const SECOND_FACTOR_HOURS = 12;
 
@@ -46,9 +46,15 @@ const proofFresh = async () => freshSecondFactor((await sessionProof())?.mfaAt, 
 /** The request's session for the workspace context: who, and whether a fresh second factor is proven (AIV-P1-396). */
 const sessionOf = async (userId: string) => ({ userId, secondFactor: await proofFresh() });
 
+/** The path of the page a server action was posted from (its referer), or undefined; the path only, never a query. */
+async function postedFrom(): Promise<string | undefined> {
+  const referer = (await headers()).get('referer');
+  return (referer && URL.parse(referer)?.pathname) || undefined;
+}
+
 /** A refusal from the context: an admin-only action without a second factor signs in again, anything else is 403. */
-function refused(error: unknown): void {
-  if (error instanceof SecondFactorRequiredError) redirect(SECOND_FACTOR);
+async function refused(error: unknown): Promise<void> {
+  if (error instanceof SecondFactorRequiredError) redirect(secondFactorHref(await postedFrom()) as Route);
   // A stale tab on a closed job (AIV-P1-517): back to the job, whose every page says "This job is closed. Reopen it to
   // make changes.", not the generic 403. The transaction has rolled back; the path holds the opaque id only.
   if (error instanceof JobClosedError && z.uuid().safeParse(error.jobId).success) {
@@ -60,12 +66,12 @@ function refused(error: unknown): void {
   if (error instanceof ForbiddenError) forbidden();
 }
 
-// shortcut: refusals land on settings whatever page refused; carry the page's path when an admin action off settings
-// needs it.
-/** Admins open settings only with a second factor in the session (AIV-P1-396); others pass, the page checks the rest. */
-export async function requireAdminSecondFactor(): Promise<void> {
-  if ((await currentMembership())?.role !== 'admin') return;
-  if (!(await proofFresh())) redirect(SECOND_FACTOR);
+/**
+ * Settings is locked for an admin whose session has no fresh second factor (AIV-P1-396); the sidebar shows the lock and
+ * the settings pages say why (AIV-P1-480). Others pass: the page checks the rest.
+ */
+export async function settingsLocked(): Promise<boolean> {
+  return (await currentMembership())?.role === 'admin' && !(await proofFresh());
 }
 
 /**
@@ -102,7 +108,7 @@ export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promis
   try {
     return { value: await getWorkspaces().withWorkspace(await sessionOf(userId), workspaceId, fn) };
   } catch (error) {
-    refused(error);
+    await refused(error);
     throw error;
   }
 }
@@ -124,7 +130,7 @@ export function workspaceSteps(workspaceId?: string): InWorkspace {
     try {
       return await getWorkspaces().withWorkspace(await sessionOf(userId), pinned, work);
     } catch (error) {
-      refused(error);
+      await refused(error);
       throw error;
     }
   };

@@ -26,8 +26,8 @@ export const parseJobPage = (segment: string | null): JobPage | null =>
   SEGMENT_STAGE.get(segment) ?? JOB_PAGES.find((page) => page === segment) ?? null;
 
 /** The steps whose label carries a count ("Add CVs · 11"). */
-export const hasCount = (page: JobPage): page is 'import' | 'evidence' | 'interviews' =>
-  page === 'import' || page === 'evidence' || page === 'interviews';
+export const hasCount = (page: JobPage): page is 'import' | 'evidence' | 'candidates' | 'interviews' =>
+  page === 'import' || page === 'evidence' || page === 'candidates' || page === 'interviews';
 
 export const jobPageHref = (jobId: string, page: JobPage) => `/app/jobs/${jobId}/${page}`;
 
@@ -40,8 +40,11 @@ export const evidenceFound = (rows: readonly { skills: readonly { proven: number
   backed: rows.filter((r) => r.skills.some((s) => s.proven > 0)).length,
 });
 
-/** Where a step stands (AIV-P1-279). */
-export type StepState = 'done' | 'current' | 'notStarted';
+/**
+ * Where a step stands (AIV-P1-279, AIV-P1-479): `current` is the one step the job is at ("Now"); `locked` cannot work
+ * before the scoring guide is approved; `open` can be used before approval (Add CVs, Interviews).
+ */
+export type StepState = 'done' | 'current' | 'notStarted' | 'locked' | 'open';
 
 /** The job's facts its steps are derived from: counts and states only, never a candidate value (AIV-P1-279). */
 export type JobFacts = {
@@ -50,6 +53,8 @@ export type JobFacts = {
   /** The job's applications from every source, intake's count (AIV-P1-101). */
   imported: number;
   assessed: number;
+  /** Of those assessed, the people with a competency proven at level 1 or above (`evidenceFound`). */
+  backed: number;
   /**
    * The latest round the job's interviews are in: its number, its name from the plan (null for one planned before
    * plans existed), how many of its scorecards are submitted (interviews `completed`, AIV-P1-172) and whether all are.
@@ -58,42 +63,56 @@ export type JobFacts = {
   round: { n: number; name: string | null; submitted: number; done: boolean } | null;
   /** The job has an undecided decision pack (AIV-P2-011): "Shortlist ready". */
   packReady: boolean;
-  /** Decisions are recorded on a pack of the job. A decided pack stays decided, so Decision never goes back. */
+  /** Decisions are recorded on every shared pack of the job, and at least one is shared and decided. */
   decided: boolean;
 };
 
-/** A job's facts as read (`loadJobFacts`), with "Evidence found": the assessed candidates with a backed competency. */
-export type ReadFacts = Omit<JobFacts, 'approved'> & { backed: number };
+/** A job's facts as read (`loadJobFacts`). */
+export type ReadFacts = Omit<JobFacts, 'approved'>;
+
+/** The stages that cannot work before the scoring guide is approved; the others are open before approval. */
+const LOCKED_BEFORE_APPROVAL: readonly JobPage[] = ['evidence', 'candidates', 'calibrate', 'pack'];
 
 /**
- * Each step's state from the job's facts (AIV-P1-279). A step is done once its fact holds. A
- * step under way (a round with scorecards to come, a pack waiting for decisions) is current; with none under way, the
- * step after the furthest one done is, and before approval the scoring guide. A step skipped on the way (no interview
- * before a decided pack) stays Not started. Decision never goes back once a pack is decided; a newly planned round
- * makes Interviews current again, as the job moved on to it.
+ * Each step's state from the job's facts (AIV-P1-279, AIV-P1-479). Before approval the scoring guide is Now, Add CVs and
+ * Interviews are open and the rest locked. After it, a step is Done only when its work is: Evidence when every assessed
+ * person has a backed competency, Interviews when the round's scorecards are in, Decision when decisions are recorded.
+ * Ranking is a view and never Done (its label carries the count). Exactly one step is Now: the first required step not
+ * complete, where Ranking is complete once people are chosen for interview or a pack waits, and Evidence with it (the
+ * recruiter moved on); with the decision recorded and nothing in the way, none.
+ * shortcut: Evidence counts backed evidence only; an answered or closed evidence request does not complete it yet, add
+ * the job's request counts to `JobFacts` if recruiters close requests instead of backing the evidence.
  */
 export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
+  if (!f.approved)
+    return Object.fromEntries(
+      JOB_PAGES.map((page) => [
+        page,
+        page === 'rubric' ? 'current' : LOCKED_BEFORE_APPROVAL.includes(page) ? 'locked' : 'open',
+      ]),
+    ) as Record<JobPage, StepState>;
   const done: Record<JobPage, boolean> = {
-    rubric: f.approved,
+    rubric: true,
     import: f.imported > 0,
-    // People can be added before approval; nothing is assessed or ranked until then.
-    evidence: f.approved && f.assessed > 0,
-    candidates: f.approved && f.assessed > 0,
+    evidence: f.assessed > 0 && f.backed >= f.assessed,
+    candidates: false,
     calibrate: false,
     interviews: f.round?.done === true,
     pack: f.decided,
   };
-  // A round with scorecards to come, or a pack waiting for decisions.
-  const underWay = (page: JobPage) =>
-    !done[page] && ((page === 'interviews' && f.round !== null) || (page === 'pack' && f.packReady));
-  const anyUnderWay = REQUIRED_PAGES.some(underWay);
-  const furthest = Math.max(-1, ...REQUIRED_PAGES.map((page, i) => (done[page] || underWay(page) ? i : -1)));
-  const next = f.approved ? REQUIRED_PAGES.find((page, i) => i > furthest) : 'rubric';
-  const state = (page: JobPage): StepState => {
-    if (done[page]) return 'done';
-    return underWay(page) || (!anyUnderWay && page === next) ? 'current' : 'notStarted';
+  // Past Ranking and Evidence once people are chosen for interview or a shortlist is waiting: the recruiter moved on.
+  const moved = f.round !== null || f.packReady;
+  const passed = {
+    ...done,
+    evidence: done.evidence || moved,
+    candidates: moved,
+    interviews: done.interviews || (f.round === null && f.packReady),
   };
-  return Object.fromEntries(JOB_PAGES.map((page) => [page, state(page)])) as Record<JobPage, StepState>;
+  const finished = f.decided && f.round?.done !== false;
+  const now = finished ? null : REQUIRED_PAGES.find((page) => !passed[page]);
+  return Object.fromEntries(
+    JOB_PAGES.map((page) => [page, done[page] ? 'done' : page === now ? 'current' : 'notStarted']),
+  ) as Record<JobPage, StepState>;
 }
 
 /**
@@ -198,6 +217,8 @@ export function jobHeaderView(
   const counts: Partial<Record<JobPage, number>> = {
     import: f.imported,
     evidence: f.approved ? f.assessed : 0,
+    // Ranking is a view: its count is the people ranked, never a Done (AIV-P1-479).
+    candidates: f.approved ? f.assessed : 0,
     interviews: f.round?.submitted ?? 0,
   };
   return {

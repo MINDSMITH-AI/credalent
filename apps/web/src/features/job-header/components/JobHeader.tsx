@@ -7,15 +7,24 @@ import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
 import { hasCount, JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
 import { ApplicationsBadge } from './ApplicationsBadge.tsx';
 
-// The step bar scrolls on one row; the current step is centred in it when it mounts. Only the bar scrolls:
-// scrollIntoView also scrolled the window, so a page scrolled down before it hydrated jumped back up to the bar.
+// The step bar scrolls on one row; the tab being viewed is brought fully into it when it mounts, and nothing else moves,
+// so the first tab is never clipped on a page near the start (AIV-P1-479). Only the bar scrolls: scrollIntoView also
+// scrolled the window, so a page scrolled down before it hydrated jumped back up to the bar.
 const showInBar = (el: HTMLElement | null) => {
   const bar = el?.closest('ol');
   if (!el || !bar) return;
   const step = el.getBoundingClientRect();
   const box = bar.getBoundingClientRect();
-  bar.scrollLeft += step.left - box.left - (box.width - step.width) / 2;
+  if (step.right > box.right) bar.scrollLeft += step.right - box.right;
+  if (step.left < box.left) bar.scrollLeft -= box.left - step.left;
 };
+
+const lock = (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
 
 const check = (
   <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -26,6 +35,15 @@ const check = (
 // "Add CVs" in the header's actions (AIV-P1-101, AIV-P1-165): the Rubric artboard's "Import candidates" and the
 // Candidates artboard's "Add candidates", one name for the action. It opens the Add CVs dialog over the job page. It
 // stays on every step of the job but Add CVs itself, which is the same action as a page (AIV-P1-278).
+/** The word beside each state's icon (AIV-P1-479): status never rests on the icon or colour alone. */
+const STATUS_KEY = {
+  done: 'jobHeader.done',
+  current: 'jobHeader.status.current',
+  notStarted: 'jobHeader.status.notStarted',
+  locked: 'jobHeader.status.locked',
+  open: 'jobHeader.status.open',
+} as const;
+
 /** Pages that draw their own step heading, so the header draws none (AIV-P1-453). */
 const OWN_HEADING: readonly JobPage[] = ['import', 'calibrate', 'pack'];
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
@@ -152,10 +170,11 @@ export function JobHeader({
         {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): each step is a short line, not the artboards' card with a status line. */}
         {/* Every step is numbered and says Done, Current or Not started in words beside its icon (AIV-P1-337); the bar
             scrolls sideways on one row, so a phone never wraps it. */}
-        <ol className="flex gap-1.5 overflow-x-auto pb-1">
+        <ol className="scroll-cue flex gap-1.5 overflow-x-auto pb-1">
           {view.stages.map(({ page, count, state, round }, index) => {
             const isCurrent = page === marked;
             const done = state === 'done';
+            const locked = state === 'locked';
             const name = t(`jobHeader.stages.${page}`);
             const detail = round
               ? (round.name ?? t('interviews.roundNumber', { n: round.n }))
@@ -165,6 +184,8 @@ export function JobHeader({
                 <Link
                   href={jobPageHref(view.jobId, page) as Route}
                   aria-current={isCurrent ? 'page' : undefined}
+                  // The reason, once, as the tooltip; the page says it too (AIV-P1-479).
+                  title={locked ? t('jobHeader.lockedReason') : undefined}
                   ref={isCurrent ? showInBar : undefined}
                   className={`flex min-h-12 items-center gap-2 rounded-control border px-2.5 py-1 text-meta whitespace-nowrap text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-text bg-surface' : 'border-border'}`}
                 >
@@ -173,7 +194,11 @@ export function JobHeader({
                     data-state={state}
                     className={`grid size-5 flex-none place-items-center rounded-full ${done || state === 'current' ? 'bg-action text-on-action' : 'border-[1.5px] border-border-strong'}`}
                   >
-                    {done ? check : state === 'current' && <span className="size-2 rounded-full bg-on-action" />}
+                    {done
+                      ? check
+                      : locked
+                        ? lock
+                        : state === 'current' && <span className="size-2 rounded-full bg-on-action" />}
                   </span>
                   <span className="flex flex-col">
                     <span className={isCurrent ? 'font-semibold' : 'font-medium'}>
@@ -184,17 +209,11 @@ export function JobHeader({
                     </span>
                     {/* The state in words, so it never rests on the icon or colour alone. */}{' '}
                     <span className="text-text-2">
-                      {page === 'calibrate'
+                      {page === 'calibrate' && state !== 'locked'
                         ? view.calibration
                           ? t('jobHeader.calibrate.agreed', view.calibration)
                           : t('jobHeader.calibrate.optional')
-                        : t(
-                            done
-                              ? 'jobHeader.done'
-                              : state === 'current'
-                                ? 'jobHeader.status.current'
-                                : 'jobHeader.status.notStarted',
-                          )}
+                        : t(STATUS_KEY[state])}
                     </span>
                   </span>
                 </Link>

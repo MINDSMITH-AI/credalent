@@ -22,6 +22,7 @@ const header = (more: Partial<JobHeader>): JobHeader => ({
 const none: Omit<JobFacts, 'approved'> = {
   imported: 0,
   assessed: 0,
+  backed: 0,
   round: null,
   packReady: false,
   decided: false,
@@ -41,7 +42,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       'Head of Engineering',
       null,
       null,
-      { ...none, assessed: 64, imported: 212 },
+      { ...none, assessed: 64, backed: 64, imported: 212 },
       null,
       NOW,
     );
@@ -51,9 +52,10 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       ['rubric', 0, 'done'],
       ['import', 212, 'done'],
       ['evidence', 64, 'done'],
-      ['candidates', 0, 'done'],
+      // Ranking is a view: its count is the people ranked, and it is Now, never Done.
+      ['candidates', 64, 'current'],
       ['calibrate', 0, 'notStarted'],
-      ['interviews', 0, 'current'],
+      ['interviews', 0, 'notStarted'],
       ['pack', 0, 'notStarted'],
     ]);
   });
@@ -73,7 +75,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       rubric: 0,
       import: imported,
       evidence: assessed,
-      candidates: 0,
+      candidates: assessed,
       calibrate: 0,
       interviews: 0,
       pack: 0,
@@ -86,23 +88,15 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
     expect(view(h).rubric).toEqual({ approved: true, latest: 'awaiting_approval' });
   });
 
-  it('a draft rubric: the scoring guide is current, evidence and ranking start after approval', () => {
+  it('a draft rubric: the scoring guide is Now, Add CVs and Interviews are open, the rest locked', () => {
     const v = view(header({ latest: version(1, 'draft') }));
     expect(v.rubric).toEqual({ approved: false, latest: 'draft' });
-    expect(v.stages.map((s) => s.state)).toEqual([
-      'current',
-      'notStarted',
-      'notStarted',
-      'notStarted',
-      'notStarted',
-      'notStarted',
-      'notStarted',
-    ]);
+    expect(v.stages.map((s) => s.state)).toEqual(['current', 'open', 'locked', 'locked', 'locked', 'open', 'locked']);
   });
 
-  it('people assessed before the scoring guide lost its approval are not counted, nor tick Evidence or Ranking', () => {
+  it('people assessed before the scoring guide lost its approval are not counted, nor tick anything', () => {
     expect(steps(header({ latest: version(1, 'draft') }), 3, 3).evidence).toEqual(0);
-    expect(doneSteps(view(header({ latest: version(1, 'draft') }), { assessed: 3, imported: 3 }))).toEqual(['import']);
+    expect(doneSteps(view(header({ latest: version(1, 'draft') }), { assessed: 3, imported: 3 }))).toEqual([]);
   });
 
   it("the Interviews step is named after the latest round and counts that round's submitted scorecards", () => {
@@ -143,60 +137,109 @@ const facts = (more: Partial<JobFacts>): JobFacts => ({ ...none, approved: true,
 const round1 = (done: boolean) => ({ n: 1, name: 'Round 1', submitted: 1, done });
 const interview = (round: number, status: string) => ({ round, roundName: `Round ${round}`, status });
 
-// AIV-P1-279: "The stepper follows the job".
+// AIV-P1-279: "The stepper follows the job"; AIV-P1-479: locked before approval, Done only when done, one "Now".
+const states = (more: Partial<JobFacts>) => jobSteps(facts(more));
 describe('jobSteps', () => {
-  const assessed = { imported: 20, assessed: 20 };
-
+  const unbacked = { imported: 20, assessed: 20 };
+  const backed = { ...unbacked, backed: 20 };
+  const some = { ...unbacked, backed: 5 };
   it.each([
-    ['a draft rubric', { approved: false }, 'rubric', 'current'],
-    ['its rubric approved and no candidates', {}, 'rubric', 'done'],
-    ['its rubric approved and no candidates', {}, 'import', 'current'],
-    ['candidates in, none assessed', { imported: 20 }, 'evidence', 'current'],
-    ['20 candidates assessed', assessed, 'candidates', 'done'],
-    ['20 candidates assessed', assessed, 'interviews', 'current'],
-    ["Round 1's scorecard to come", { ...assessed, round: round1(false) }, 'interviews', 'current'],
-    // AIV-P1-287 moved this from submit-scorecard.spec.ts, whose job now has a pack.
-    ["Round 1's scorecard to come and no pack", { ...assessed, round: round1(false) }, 'pack', 'notStarted'],
-    ["Round 1's only scorecard submitted and no Round 2", { ...assessed, round: round1(true) }, 'interviews', 'done'],
-    ["Round 1's only scorecard submitted and no Round 2", { ...assessed, round: round1(true) }, 'pack', 'current'],
-    ['its pack shared and no decision recorded', { ...assessed, packReady: true }, 'pack', 'current'],
-    ['decisions recorded for every pack member', { ...assessed, decided: true }, 'pack', 'done'],
-    // Done never reverses: another decision on the pack, or a new pack, leaves it done.
-    ['a decided pack and a newer one ready', { ...assessed, decided: true, packReady: true }, 'pack', 'done'],
-  ] as const)('the job has %s: %s is %s', (_, more, step, state) => {
-    expect(jobSteps(facts(more))[step]).toBe(state);
+    ['a draft rubric', { approved: false }, ['current', 'open', 'locked', 'locked', 'locked', 'open', 'locked']],
+    // People assessed before the guide lost its approval change nothing.
+    [
+      'a draft rubric and 20 people in',
+      { approved: false, ...some },
+      ['current', 'open', 'locked', 'locked', 'locked', 'open', 'locked'],
+    ],
+    [
+      'its rubric approved and no candidates',
+      {},
+      ['done', 'current', 'notStarted', 'notStarted', 'notStarted', 'notStarted', 'notStarted'],
+    ],
+    [
+      'candidates in, none assessed',
+      { imported: 20 },
+      ['done', 'done', 'current', 'notStarted', 'notStarted', 'notStarted', 'notStarted'],
+    ],
+    // "Evidence is not Done while nothing is backed".
+    [
+      '20 assessed, none backed',
+      unbacked,
+      ['done', 'done', 'current', 'notStarted', 'notStarted', 'notStarted', 'notStarted'],
+    ],
+    [
+      '20 assessed, 5 backed',
+      some,
+      ['done', 'done', 'current', 'notStarted', 'notStarted', 'notStarted', 'notStarted'],
+    ],
+    // Ranking is a view: Now once the evidence is in, never Done.
+    ['20 assessed, all backed', backed, ['done', 'done', 'done', 'current', 'notStarted', 'notStarted', 'notStarted']],
+    [
+      "Round 1's scorecard to come",
+      { ...unbacked, round: round1(false) },
+      ['done', 'done', 'notStarted', 'notStarted', 'notStarted', 'current', 'notStarted'],
+    ],
+    [
+      "Round 1's scorecard to come and a pack shared",
+      { ...backed, round: round1(false), packReady: true },
+      ['done', 'done', 'done', 'notStarted', 'notStarted', 'current', 'notStarted'],
+    ],
+    [
+      "Round 1's only scorecard submitted",
+      { ...backed, round: round1(true) },
+      ['done', 'done', 'done', 'notStarted', 'notStarted', 'done', 'current'],
+    ],
+    [
+      'a pack shared and no interview',
+      { ...backed, packReady: true },
+      ['done', 'done', 'done', 'notStarted', 'notStarted', 'notStarted', 'current'],
+    ],
+    // "Decision is Done only when every shared candidate has a decision": `decided` is that fact (loadJobFacts).
+    [
+      'decisions recorded and no interview',
+      { ...backed, decided: true },
+      ['done', 'done', 'done', 'notStarted', 'notStarted', 'notStarted', 'done'],
+    ],
+    [
+      'decisions recorded after Round 1',
+      { ...backed, round: round1(true), decided: true },
+      ['done', 'done', 'done', 'notStarted', 'notStarted', 'done', 'done'],
+    ],
+    [
+      'Round 2 planned after a decision',
+      { ...backed, round: { ...round1(false), n: 2 }, decided: true },
+      ['done', 'done', 'done', 'notStarted', 'notStarted', 'current', 'done'],
+    ],
+  ] as const)('the job has %s', (_, more, expected) => {
+    expect(Object.values(states(more))).toEqual(expected);
   });
 
-  it('a pack waiting for decisions before any interview: Decision is current, Interviews not started', () => {
-    expect(jobSteps(facts({ ...assessed, packReady: true }))).toMatchObject({
-      interviews: 'notStarted',
-      pack: 'current',
-    });
+  // "Exactly one tab is Now" (none once everything is done) and "never Done" for Ranking, over every case above.
+  it.each([
+    [{ approved: false }],
+    [{}],
+    [unbacked],
+    [backed],
+    [{ ...backed, round: round1(false), packReady: true }],
+    [{ ...backed, round: round1(true), decided: true }],
+    [{ ...backed, decided: true }],
+  ] as const)('at most one step is Now, and Ranking is never Done: %j', (more) => {
+    const found = states(more);
+    expect(Object.values(found).filter((state) => state === 'current').length).toBeLessThanOrEqual(1);
+    expect(found.candidates).not.toBe('done');
+    expect(found.calibrate).not.toBe('done');
+    expect(found.calibrate).not.toBe('current');
   });
 
-  it('a decided pack with no interview: Interviews was skipped, Not started, and no step is current', () => {
-    const states = jobSteps(facts({ ...assessed, decided: true }));
-    expect(states).toMatchObject({ interviews: 'notStarted', pack: 'done' });
-    expect(Object.values(states)).not.toContain('current');
-  });
-
-  it('a draft scoring guide with candidates in: the scoring guide is current, not Evidence', () => {
-    expect(jobSteps(facts({ approved: false, imported: 3 }))).toMatchObject({
-      rubric: 'current',
-      evidence: 'notStarted',
-    });
-  });
-
-  it('Round 2 planned after Round 1: Interviews is current again, with Round 2 and none of its scorecards in', () => {
-    const round = { n: 2, name: 'Round 2', submitted: 0, done: false };
-    expect(jobSteps(facts({ ...assessed, round }))).toMatchObject({ interviews: 'current', pack: 'notStarted' });
+  it('a decided job with nothing in the way has no step Now', () => {
+    expect(Object.values(states({ ...backed, decided: true }))).not.toContain('current');
   });
 
   // AIV-P1-283: the Jobs list's stage.
-  it('currentStep: the first current step, null when none is', () => {
+  it('currentStep: the Now step, null when none is', () => {
     expect(currentStep(facts({}))).toBe('import');
-    expect(currentStep(facts({ ...assessed, round: round1(false), packReady: true }))).toBe('interviews');
-    expect(currentStep(facts({ ...assessed, round: round1(true), decided: true }))).toBeNull();
+    expect(currentStep(facts({ ...backed, round: round1(false), packReady: true }))).toBe('interviews');
+    expect(currentStep(facts({ ...backed, round: round1(true), decided: true }))).toBeNull();
   });
 });
 
@@ -238,8 +281,8 @@ describe('calibrationProgress', () => {
   });
 
   it('is never a step to do: Calibrate is not done, current or next, however far the job is', () => {
-    const f = { ...facts({ imported: 3, assessed: 3 }) };
+    const f = { ...facts({ imported: 3, assessed: 3, backed: 3 }) };
     expect(jobSteps(f).calibrate).toBe('notStarted');
-    expect(currentStep(f)).toBe('interviews');
+    expect(currentStep(f)).toBe('candidates');
   });
 });

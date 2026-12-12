@@ -43,15 +43,54 @@ for (const button of ['Continue with email', 'Continue with Google'])
     expect(JSON.stringify(session)).not.toMatch(/mfa|google|operator/i);
   });
 
+const SETTINGS_COPY =
+  'Settings needs a second factor. Sign in with Google or with your password and a second factor to continue.';
+
+// AIV-P1-480: no redirect; Settings says why, in the app, and the sign-in carries the section back.
 for (const path of ['/app/settings', '/app/settings/members'])
   test(`Scenario Outline: Admin actions need a fresh second factor (${path})`, async ({ page }) => {
     await signIn(page, { email: 'alex@example.com', mfa: false });
     await expect(page).toHaveURL(/\/app$/);
+    // The sidebar shows the lock before anything is clicked, and names it.
+    await expect(page.getByRole('link', { name: 'Settings: needs a second factor' })).toBeVisible();
     await page.goto(path);
-    await expectStepUp(page, '/app/settings');
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings needs a second factor' })).toBeVisible();
+    await expectAccessibleInBothThemes(page);
+    await page.getByRole('link', { name: 'Sign in with a second factor' }).click();
+    await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(path)}&error=mfa_required`);
+    await expect(page.getByRole('alert').filter({ hasText: SETTINGS_COPY })).toBeVisible();
     await signIn(page, { email: 'alex@example.com' });
-    await expect(page).toHaveURL(/\/app\/settings$/);
+    await expect(page).toHaveURL(path);
+    // With a second factor there is no lock.
+    await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Settings: needs a second factor' })).toHaveCount(0);
   });
+
+test('Scenario: Choosing Settings explains instead of throwing me out, and Stay here keeps me in the app', async ({
+  page,
+}) => {
+  await signIn(page, { email: 'alex@example.com', mfa: false });
+  await page.getByRole('link', { name: 'Settings: needs a second factor' }).click();
+  await expect(page).toHaveURL(/\/app\/settings$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings needs a second factor' })).toBeVisible();
+  // Keyboard path: both choices are real links, reached by Tab.
+  const signInLink = page.getByRole('link', { name: 'Sign in with a second factor' });
+  await signInLink.focus();
+  await expect(signInLink).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Stay here' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/app$/);
+});
+
+// SAFETY: mutation check: accepted any `next` on the step-up (no safeSettingsNext) -> this test failed (landed on /app)
+test('Scenario: next cannot leave Settings', async ({ page }) => {
+  await page.goto('/sign-in?next=https%3A%2F%2Fevil.example&error=mfa_required');
+  await expect(page.getByRole('alert').filter({ hasText: SETTINGS_COPY })).toBeVisible();
+  await signIn(page, { email: 'alex@example.com' });
+  await expect(page).toHaveURL(/\/app\/settings$/);
+});
 
 // ADR-012 point 10, amended 9 Dec 2026: a Google sign-in counts as the second factor for admin settings too.
 // The invite goes through the admin-only `member.invite` action, whose audit row tests/integration workspaces.test.ts
