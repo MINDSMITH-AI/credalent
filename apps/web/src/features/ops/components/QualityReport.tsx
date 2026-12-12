@@ -2,7 +2,7 @@
 
 import type { Messages } from '@credalent/i18n';
 import { emptyValue, useTranslations } from '@credalent/i18n/react';
-import { DataTable, StatTile, ValueBasis, type DataTableColumn } from '@credalent/ui';
+import { DataTable, Kpi, ValueBasis, type DataTableColumn } from '@credalent/ui';
 import type { QualityView, Rate, VersionRow, WorkspaceRow } from '../domain/quality.ts';
 
 // AIV-P1-127: "Scoring quality" at /ops/quality, from the AQuality artboard (docs/01-design/artboards/AQuality.dc.html):
@@ -24,7 +24,7 @@ import type { QualityView, Rate, VersionRow, WorkspaceRow } from '../domain/qual
 export function QualityReport({ view }: { view: QualityView }) {
   const t = useTranslations('ops.quality');
   const tile = (label: string, detail: string, rate: Rate) => (
-    <StatTile
+    <Kpi
       label={label}
       // "Too few to show" is a figure withheld, not a missing one: it reads in words, and "Not yet available" stays for none.
       value={rate.kind === 'percent' ? t('percent', { value: rate.value }) : rate.kind === 'few' ? t('tooFew') : null}

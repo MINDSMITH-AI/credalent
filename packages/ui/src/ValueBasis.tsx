@@ -3,12 +3,12 @@ import { cx } from './cx.ts';
 /** AGENTS.md 1.7: every number states its basis. Metric components take `basis: ValueBasisKind` as a required prop. */
 export type ValueBasisKind = 'observed' | 'baseline' | 'projection' | 'not-available';
 
-// Foundations artboard .mk-*: solid square, outlined square, dashed square, rule.
+// Credalent Blue .cr-basis: solid square, outlined square, dashed square, rule (10 px; the 1.5 px lines round to 2 px).
 const markers: Record<ValueBasisKind, string> = {
-  observed: 'size-2.25 rounded-xs bg-text',
-  baseline: 'size-2.25 rounded-xs border-2 border-text-2',
-  projection: 'size-2.25 rounded-xs border-2 border-dashed border-text',
-  'not-available': 'h-0 w-2.25 border-t-2 border-text-3',
+  observed: 'size-2.5 rounded-xs bg-text',
+  baseline: 'size-2.5 rounded-xs border-2 border-text-2',
+  projection: 'size-2.5 rounded-xs border-2 border-dashed border-brand-text',
+  'not-available': 'h-0 w-2.5 border-t-2 border-text-3',
 };
 
 export type ValueBasisProps = {
@@ -19,7 +19,8 @@ export type ValueBasisProps = {
 
 export function ValueBasis({ basis, label }: ValueBasisProps) {
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-tag border border-border bg-surface-subtle px-2 text-meta font-medium whitespace-nowrap text-text-2">
+    // A neutral .cr-chip holding the marker.
+    <span className="inline-flex items-center gap-1.5 rounded-tag border border-border bg-surface-subtle px-2.25 py-1.25 text-chip whitespace-nowrap text-text-2">
       <span aria-hidden="true" className={cx('inline-block flex-none', markers[basis])} />
       {label}
     </span>

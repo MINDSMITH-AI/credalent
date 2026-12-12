@@ -31,6 +31,7 @@ import { AccordionSection } from './AccordionSection.tsx';
 import { StructureSection } from './StructureSection.tsx';
 import { BrandSection } from './BrandSection.tsx';
 import { NavMenuSection } from './NavMenuSection.tsx';
+import { NumbersSection } from './NumbersSection.tsx';
 import { PageHeaderSection } from './PageHeaderSection.tsx';
 import { PhoneControlsSection } from './PhoneControlsSection.tsx';
 import { PublicShellSection } from './PublicShellSection.tsx';
@@ -253,6 +254,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         </Section>
 
         <EvidenceSections />
+        <NumbersSection />
         <WorkflowSections {...workflow} />
         <UploadSection />
         <BrandSection />

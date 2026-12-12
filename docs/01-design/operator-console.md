@@ -30,7 +30,7 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 - **Description:** one line under the title in `text-body text-text-2`, `max-w-prose`: what the page is for (lists) or the record's tags (detail: status, type, Synthetic).
 - **Actions** on the right, wrapping under the title on narrow screens. At most one primary button per view (DESIGN.md); operator status changes are secondary buttons that open the preview-confirm card.
 
-## Stat tile (`StatTile`, `@credalent/ui`)
+## Stat tile (`Kpi`, `@credalent/ui`)
 
 - `rounded-card border bg-surface p-4 shadow-1`.
 - Label `text-meta font-semibold text-text-2`; figure `font-display text-section tabular-nums`; the `ValueBasis` marker beside it.

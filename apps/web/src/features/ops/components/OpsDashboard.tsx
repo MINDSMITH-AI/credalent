@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { StatTile } from '@credalent/ui';
+import { Kpi } from '@credalent/ui';
 import Link from 'next/link';
 import { AI_SORTED_HREF, STATUS_TILES, statusHref, type DashboardView } from '../domain/dashboard.ts';
 
@@ -36,7 +36,7 @@ export function OpsDashboard({ statuses, oldestWaitingDays, ai, catalogue }: Das
         {STATUS_TILES.map((status) => {
           const count = statuses?.find((s) => s.status === status)?.count ?? 0;
           return (
-            <StatTile
+            <Kpi
               key={status}
               label={t(`workspaces.status.${status}`)}
               value={t('home.count', { count })}
@@ -59,7 +59,7 @@ export function OpsDashboard({ statuses, oldestWaitingDays, ai, catalogue }: Das
             />
           );
         })}
-        <StatTile
+        <Kpi
           label={t('home.ai.label')}
           value={ai && ai.tokens !== null ? t('home.count', { count: ai.tokens }) : null}
           {...basis}
@@ -75,7 +75,7 @@ export function OpsDashboard({ statuses, oldestWaitingDays, ai, catalogue }: Das
             )
           }
         />
-        <StatTile
+        <Kpi
           label={t('home.catalogue.label')}
           value={catalogue && t('home.count', { count: catalogue.version })}
           {...basis}
