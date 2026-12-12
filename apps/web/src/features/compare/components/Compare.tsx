@@ -270,7 +270,7 @@ function Lines({
   return (
     <section aria-label={t('compare.simple.recommendations')} className="grid gap-4 md:grid-cols-2">
       {safest && (
-        <div className="flex items-start gap-3.5 rounded-card border border-text bg-text p-5 text-on-action shadow-1">
+        <div className="flex items-start gap-3.5 rounded-card border border-panel bg-panel p-5 text-on-panel shadow-1">
           <Icon path="m5 12.5 4.5 4.5L19 7.5" />
           <div>
             <p className="font-display text-card font-bold">

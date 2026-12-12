@@ -44,7 +44,7 @@ test('under reduced motion the hero is shown at once, highlighter included', asy
   // Read once, not retried: a retrying opacity check would simply wait out the 1.4 s entrance and pass.
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   await expect(hero.locator('mark')).toHaveText('what you have done');
-  await expect(hero.locator('mark')).toHaveCSS('background-color', 'rgb(255, 232, 115)'); // --hl #FFE873
+  await expect(hero.locator('mark')).toHaveCSS('background-color', 'rgb(213, 246, 235)'); // --hl #D5F6EB
 });
 
 for (const theme of themes) {

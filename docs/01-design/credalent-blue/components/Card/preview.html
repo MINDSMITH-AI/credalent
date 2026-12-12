@@ -1,0 +1,90 @@
+<!-- @dsCard group="Surfaces" height=230 width=1100 -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        background: var(--bg);
+      }
+      .wrap {
+        padding: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cr wrap">
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: 100%">
+        <div class="cr-card cr-kpi">
+          <div class="cr-kpi__label">
+            Evidence score
+            <span class="cr-tile" style="width: 34px; height: 34px"
+              ><svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 20v-6M12 20V4M18 20v-9" /></svg
+            ></span>
+          </div>
+          <div class="cr-kpi__value">51 <small>/ 100</small></div>
+          <span class="cr-meta">Up to 60 if the claim holds</span>
+        </div>
+        <div class="cr-card cr-kpi">
+          <div class="cr-kpi__label">
+            At target
+            <span class="cr-tile cr-tile--ok" style="width: 34px; height: 34px"
+              ><svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12.5 4.5 4.5L19 7.5" /></svg
+            ></span>
+          </div>
+          <div class="cr-kpi__value">3 of 8</div>
+          <span class="cr-meta">Based on interview evidence</span>
+        </div>
+        <div class="cr-card cr-kpi">
+          <div class="cr-kpi__label">
+            Open claims
+            <span class="cr-tile cr-tile--warn" style="width: 34px; height: 34px"
+              ><svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" /></svg
+            ></span>
+          </div>
+          <div class="cr-kpi__value">1</div>
+          <span class="cr-meta">Pricing and packaging</span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

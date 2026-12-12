@@ -12,7 +12,6 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
  */
 export const ALLOWED: readonly (readonly [RegExp, string])[] = [
   [/^packages\/ui\/src\/(?:styles\.css|EvidenceHighlight\.tsx)$/, 'the token itself, selection and cited evidence'],
-  [/^packages\/ui\/src\/Logo\.tsx$/, 'the logo tick'],
   [/^apps\/web\/src\/app\/globals\.css$/, 'the pen-stroke sweep and the print rules for cited evidence'],
   [
     /^apps\/web\/src\/app\/\(marketing\)\/(?:page\.tsx|marketing\.css)$/,

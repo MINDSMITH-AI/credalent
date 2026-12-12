@@ -174,7 +174,7 @@ export function EvidenceSections() {
         <State title={sample.scoreStates.ring}>
           <div className="flex flex-wrap gap-4">
             {[false, true].map((ink) => (
-              <span key={String(ink)} className={ink ? 'rounded-card bg-text p-3 text-on-action' : 'p-3 text-text'}>
+              <span key={String(ink)} className={ink ? 'rounded-card bg-panel p-3 text-on-panel' : 'p-3 text-text'}>
                 <MatchRing
                   value={68}
                   label={t('score.backedUpToCompact', { backed: 68, upTo: 84 })}

@@ -166,7 +166,7 @@ export function JobHeader({
                   href={jobPageHref(view.jobId, page) as Route}
                   aria-current={isCurrent ? 'page' : undefined}
                   ref={isCurrent ? showInBar : undefined}
-                  className={`flex min-h-12 items-center gap-2 rounded-control border px-2.5 py-1 text-meta whitespace-nowrap text-text transition-colors duration-120 ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-text bg-surface' : 'border-border'}`}
+                  className={`flex min-h-12 items-center gap-2 rounded-control border px-2.5 py-1 text-meta whitespace-nowrap text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-text bg-surface' : 'border-border'}`}
                 >
                   <span
                     aria-hidden="true"

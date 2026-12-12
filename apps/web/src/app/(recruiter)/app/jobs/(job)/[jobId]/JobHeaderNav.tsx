@@ -84,7 +84,7 @@ export function JobHeaderNav({
             <CloseJob view={close} reopen={view.closed} />
             {/* Deviation (AIV-P2-133): no artboard draws it; it is the pilot gate's evidence (#148). Not a Next Link: a
                 prefetch would write an export to the audit log. */}
-            <a href={`/app/jobs/${view.jobId}/audit/export`} className={buttonClassName()}>
+            <a href={`/app/jobs/${view.jobId}/audit/export`} className={buttonClassName('secondary', 'wrap')}>
               {t('exportAudit')}
             </a>
           </>

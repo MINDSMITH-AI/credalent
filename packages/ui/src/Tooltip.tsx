@@ -58,7 +58,7 @@ export function Tooltip({ content, children, side = 'top', openOnTap = false }: 
           onEscapeKeyDown={() => {
             escaped.current = true;
           }}
-          className="z-50 max-w-xs rounded-control bg-action px-2 py-1 text-meta text-on-action shadow-pop transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none"
+          className="z-50 max-w-xs rounded-control bg-action px-2 py-1 text-meta text-on-action shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none"
         >
           {content}
         </TooltipPrimitive.Content>

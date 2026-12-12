@@ -1,7 +1,7 @@
-// AIV-P1-334: the one Credalent logo (Logo artboard): ink tile, white C, highlighter tick, then the wordmark in Bricolage
-// Bold. The tile is drawn with the light tokens in either theme (an ink tile on a dark page keeps its ring), so it is
-// the same mark everywhere; the tick is the highlighter's one fixed exception (DESIGN.md).
-// shortcut: one size (32 px tile, 18 px wordmark: the artboard sets it at 72% of the tile, 23 px, but the type scale has no 23); add sizes when a page needs the 96 or 48 px mark.
+// AIV-P1-334, AIV-P1-501: the one Credalent logo (Credalent Blue credalent-mark.svg): cobalt tile, white C, mint tick,
+// then the wordmark in Inter Bold. Brand, on-brand and brand-mint are the same in both themes, so the mark is fixed in
+// every theme and workspace (docs/01-design/credalent-blue.md, Logo).
+// shortcut: one size (32 px tile, 20 px wordmark); add sizes when a page needs the 96 or 48 px mark.
 
 export type LogoProps = {
   /** The product name, from i18n. */
@@ -15,17 +15,16 @@ export function Logo({ wordmark, suffix }: LogoProps) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg
-        data-theme="light"
         aria-hidden="true"
-        viewBox="0 0 512 512"
-        className="size-8 flex-none rounded-control ring-1 ring-border-strong"
+        viewBox="0 0 40 40"
+        className="size-8 flex-none"
         fill="none"
+        strokeWidth="4"
         strokeLinecap="round"
-        strokeLinejoin="round"
       >
-        <rect width="512" height="512" rx="128" className="fill-text" />
-        <path d="M329 162A119 119 0 1 0 329 350" strokeWidth="48" className="stroke-surface" />
-        <path d="M198 256l50 48 118-97" strokeWidth="46" className="stroke-hl" />
+        <rect width="40" height="40" rx="12" className="fill-brand" />
+        <path d="M25 10a11.3 11.3 0 1 0 3.4 17.8" className="stroke-on-brand" />
+        <path d="m16 19 4.6 4.6L32 12" strokeLinejoin="round" className="stroke-brand-mint" />
       </svg>
       <span className="font-display text-section font-bold tracking-tight text-text">{wordmark}</span>
       {/* A space so the link's name reads "Credalent for candidates". */}

@@ -10,9 +10,9 @@ import { SegmentedControl } from './RadioGroup.tsx';
 // jsdom cannot paint :focus-visible, so this proves the keyboard path and that every stop gets the ring:
 // the global rule in styles.css, no control switching it off, and the segment drawing it for its hidden radio.
 // The painted ring is checked in a browser in light and dark (PR notes).
-// SAFETY: mutation check: outline-offset 2px -> 1px in styles.css -> failed; dropped has-focus-visible:outline-2 -> failed
+// SAFETY: mutation check: outline-offset 2px -> 1px in styles.css -> failed; dropped has-focus-visible:outline-3 -> failed
 describe('Scenario: Every control shows the focus ring', () => {
-  it('Tab visits Button, Input, Select, Checkbox and SegmentedControl, each with the 2px --focus ring offset 2px', async () => {
+  it('Tab visits Button, Input, Select, Checkbox and SegmentedControl, each with the 3px --focus ring offset 2px', async () => {
     render(
       <form>
         <Button>Save draft</Button>
@@ -45,19 +45,19 @@ describe('Scenario: Every control shows the focus ring', () => {
       expect(stop.className).not.toMatch(/outline-(none|hidden|0)\b/);
     }
 
-    expect(stylesCss).toMatch(/:focus-visible\s*{\s*outline:\s*2px solid var\(--focus\);\s*outline-offset:\s*2px;/);
+    expect(stylesCss).toMatch(/:focus-visible\s*{\s*outline:\s*3px solid var\(--focus\);\s*outline-offset:\s*2px;/);
     const segment = stops[4]?.closest('label')?.className.split(' ');
     expect(segment).toEqual(
       expect.arrayContaining([
-        'has-focus-visible:outline-2',
+        'has-focus-visible:outline-3',
         'has-focus-visible:outline-offset-2',
         'has-focus-visible:outline-focus',
       ]),
     );
   });
 
-  it('in dark theme the ring uses #FFE873', () => {
-    expect(tokens.color.dark['focus']).toBe('#FFE873');
-    expect(resolveColour('outline-focus', 'dark')).toBe('#FFE873');
+  it('in dark theme the ring uses #A9BEFF', () => {
+    expect(tokens.color.dark['focus']).toBe('#A9BEFF');
+    expect(resolveColour('outline-focus', 'dark')).toBe('#A9BEFF');
   });
 });

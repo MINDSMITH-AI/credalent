@@ -307,11 +307,11 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   return (
     <section
       aria-labelledby={id}
-      className="flex items-start gap-4.5 rounded-card border border-border bg-surface p-5.5 shadow-1 max-sm:flex-col max-sm:gap-3 max-sm:p-4"
+      className="flex items-start gap-4.5 rounded-card border border-border bg-surface p-5.5 shadow-1 max-sm:flex-col max-sm:gap-3 max-sm:p-3"
     >
       <span
         aria-hidden="true"
-        className="grid size-8.5 shrink-0 place-items-center rounded-full bg-text font-mono font-bold text-on-action"
+        className="grid size-8.5 shrink-0 place-items-center rounded-full bg-panel font-mono font-bold text-on-panel"
       >
         {n}
       </span>
@@ -344,9 +344,9 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
     <>
       <ul className="flex flex-col gap-2">
         {listed.map((r) => (
-          <li key={r.candidateId} className="rounded-card border border-border px-3.5 py-1">
+          <li key={r.candidateId} className="rounded-card border border-border px-3.5 py-1 max-sm:px-2.5">
             <Checkbox
-              className="w-full gap-3.5"
+              className="w-full gap-3.5 max-sm:gap-2"
               checked={view.ticked.has(r.candidateId)}
               onChange={(event) => view.onTick(r.candidateId, event.target.checked)}
               label={

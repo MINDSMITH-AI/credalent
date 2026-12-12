@@ -36,7 +36,7 @@ export function CompetencyRow(p: CompetencyRowProps) {
       <ProvenanceTag provenance={p.provenance} label={p.provenanceLabel} />
       <a
         href={p.sourcesHref}
-        className="inline-flex min-h-10 items-center font-medium text-text underline underline-offset-2 pointer-coarse:min-h-11"
+        className="inline-flex min-h-11 items-center font-medium text-text underline underline-offset-2"
       >
         {p.sourcesLabel}
       </a>

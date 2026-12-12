@@ -312,7 +312,7 @@ export function DataTable<Row>({
                           type="button"
                           onClick={() => onSortChange(nextSort(column))}
                           className={cx(
-                            'inline-flex min-h-10 cursor-pointer items-center gap-1 font-semibold pointer-coarse:min-h-11',
+                            'inline-flex min-h-11 cursor-pointer items-center gap-1 font-semibold',
                             'hover:text-text',
                             active && 'text-text',
                           )}

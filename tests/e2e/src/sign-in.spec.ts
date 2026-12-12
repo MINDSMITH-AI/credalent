@@ -295,7 +295,8 @@ for (const theme of themes) {
   });
 }
 
-// AIV-P1-068: the SignIn artboard's sizes: 32/40 title, 16/24 lead, 44 px field, 48 px buttons, a 440 px column, and
+// AIV-P1-068: the SignIn artboard's sizes: 32/40 title, 16/24 lead, 44 px field, 52 px large buttons (Credalent Blue,
+// AIV-P1-501), a 440 px column, and
 // the ink panel dark in either theme.
 for (const theme of themes) {
   test(`the sign-in page has the artboard's sizes and ink panel (${theme})`, async ({ page, context, baseURL }) => {
@@ -307,9 +308,9 @@ for (const theme of themes) {
     const lead = page.getByText('Use your work email.');
     expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['16px', '24px']);
     for (const name of ['Continue with email', 'Continue with Google'])
-      expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(48);
+      expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(52);
     expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
-    expect(await css(page.getByRole('complementary'), 'background-color')).toBe('rgb(29, 25, 34)');
+    expect(await css(page.getByRole('complementary'), 'background-color')).toBe('rgb(20, 29, 54)'); // dark --surface #141D36
   });
 }
 

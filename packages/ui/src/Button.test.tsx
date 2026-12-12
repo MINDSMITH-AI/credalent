@@ -23,8 +23,8 @@ describe('Button', () => {
   // SAFETY: mutation check: primary text-on-action -> text-bg, and --color-on-action -> var(--bg) -> both themes failed
   describe('Scenario Outline: Controls use the token values, not literals', () => {
     it.each<[Theme, string, string]>([
-      ['light', '#1B1720', '#FFFFFF'],
-      ['dark', '#F4F1F6', '#1B1720'],
+      ['light', '#315AEB', '#FFFFFF'],
+      ['dark', '#315AEB', '#FFFFFF'],
     ])('%s: a primary background is action %s and its text is on-action %s', (theme, action, onAction) => {
       render(<Button variant="primary">Confirm move</Button>);
       const classes = classesOf(screen.getByRole('button'));
@@ -49,16 +49,16 @@ describe('Button', () => {
   describe('Scenario Outline: Control heights follow the size scale', () => {
     it.each<[ButtonSize, number]>([
       ['compact', 36],
-      ['standard', 40],
+      ['standard', 44],
       ['touch', 44],
-    ])('%s is %ipx high with an 8px radius', (size, px) => {
+    ])('%s is %ipx high with a 10px radius', (size, px) => {
       render(<Button size={size}>Move</Button>);
       const classes = classesOf(screen.getByRole('button'));
       expect(classes).toContain(`h-${px / 4}`); // Tailwind spacing is 4px per step
       expect(tokens.control[size]).toBe(`${px}px`);
       expect(classes).toContain('rounded-control');
       expect(stylesCss).toMatch(/--radius-control:\s*var\(--radius-control\);/);
-      expect(tokens.radius['control']).toBe('8px');
+      expect(tokens.radius['control']).toBe('10px');
     });
 
     it('grows to 44px on a coarse pointer at every size', () => {
@@ -95,14 +95,14 @@ describe('Button', () => {
     });
   });
 
-  it('iconOnly is a 40px square (44px wide on a coarse pointer) for an icon with an aria-label', () => {
+  it('iconOnly is a 44px square for an icon with an aria-label', () => {
     render(
       <Button size="iconOnly" aria-label="Close">
         x
       </Button>,
     );
     const classes = classesOf(screen.getByRole('button', { name: 'Close' }));
-    expect(classes).toEqual(expect.arrayContaining(['size-10', 'pointer-coarse:min-w-11', 'pointer-coarse:min-h-11']));
+    expect(classes).toContain('size-11');
     expect(classes.some((c) => /^p[xy]?-/.test(c))).toBe(false);
   });
 

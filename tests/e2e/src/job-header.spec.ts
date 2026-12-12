@@ -401,7 +401,42 @@ for (const theme of themes) {
     await expect(current).toContainText('Decision');
     // 200 percent zoom (a 195 px wide window): nothing is cut off the page sideways.
     await page.setViewportSize({ width: 195, height: 400 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Names what sticks out, so a failure says which element is too wide.
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('body *')]
+        // Skip only what sits inside a scroll container (the step bar scrolls sideways on purpose); anything else that
+        // sticks out widens the page, and is named here so a failure says which element.
+        .filter((el) => {
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return false;
+          }
+          return el.getBoundingClientRect().right > window.innerWidth + 1;
+        })
+        .slice(0, 5)
+        .map(
+          (el) =>
+            `${el.tagName} "${(el.textContent ?? '').slice(0, 40)}" right=${Math.round(el.getBoundingClientRect().right)}`,
+        ),
+    );
+    expect(wide).toEqual([]);
+    // The page itself does not scroll sideways; on failure, every element past the window's edge by any fraction of a
+    // pixel, outside a scroll container, so the cause is named.
+    const page200 = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      past: [...document.querySelectorAll('body *')]
+        .filter((el) => {
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return false;
+          }
+          return el.getBoundingClientRect().right > window.innerWidth;
+        })
+        .slice(0, 10)
+        .map(
+          (el) =>
+            `${el.tagName} .${String(el.className).slice(0, 50)} right=${el.getBoundingClientRect().right.toFixed(2)}`,
+        ),
+    }));
+    expect(page200.overflow, page200.past.join('\n')).toBeLessThanOrEqual(0);
     await expectAccessible(page);
   });
 }

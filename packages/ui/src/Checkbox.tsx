@@ -11,7 +11,7 @@ export function Checkbox({ label, className, ...props }: CheckboxProps) {
   return (
     <label
       className={cx(
-        'inline-flex min-h-10 cursor-pointer items-center gap-2 text-body text-text pointer-coarse:min-h-11',
+        'inline-flex min-h-11 cursor-pointer items-center gap-2 text-body text-text',
         'has-disabled:cursor-not-allowed has-disabled:text-text-3',
         className,
       )}

@@ -156,7 +156,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
                 >
                   <span
                     className={`mb-1 grid size-10 place-items-center rounded-full ring-2 ring-text ${
-                      i === at ? 'bg-text text-on-action' : 'bg-surface'
+                      i === at ? 'bg-panel text-on-panel' : 'bg-surface'
                     }`}
                   >
                     {step.kind === 'interview' ? chat : step.from === null && step.to === 0 ? doc : link}

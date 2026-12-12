@@ -101,8 +101,8 @@ export function GlanceSummary({
         {t('evidenceProfile.simple.summary')}
       </h2>
       {score ? (
-        // The ink band: the page's ink is its background and the on-ink colour its text, so it reads in light and dark.
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-text p-6 text-on-action">
+        // The ink band: the panel tokens are dark in both themes, so it reads in light and dark (AIV-P1-501).
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-panel p-6 text-on-panel">
           <MatchRing
             value={score.backedScore}
             label={caption}
@@ -114,7 +114,7 @@ export function GlanceSummary({
             <p className="flex flex-wrap items-center gap-2">
               {top && (
                 // The top pick is the band inverted, with its word: the highlighter exception list is frozen (AIV-P1-384).
-                <span className="rounded-full bg-on-action px-2.5 py-0.5 text-meta font-semibold text-text">
+                <span className="rounded-full bg-on-panel px-2.5 py-0.5 text-meta font-semibold text-panel">
                   {t('evidenceProfile.simple.topPick')}
                 </span>
               )}

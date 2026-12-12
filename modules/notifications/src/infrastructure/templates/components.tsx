@@ -39,7 +39,7 @@ export const color = {
     border: '#322C3B',
     logoBorder: '#4A4355',
     subtle: '#262130',
-    onAccent: '#1B1720',
+    onAccent: '#0B1226',
     highlight: '#4D4208',
     onHighlight: '#FFF3B0',
     ok: '#8FE0A8',
@@ -48,8 +48,8 @@ export const color = {
 };
 /** The four workspace accents (ADR-016 point 1), light and dark: `--accent-<name>` in tokens.json. */
 export const accentColor: Record<'light' | 'dark', Record<Accent, string>> = {
-  light: { teal: '#0B3D5C', ink: '#1B1720', mulberry: '#7A2A5E', amber: '#8A4B08' },
-  dark: { teal: '#8CC8EA', ink: '#F4F1F6', mulberry: '#E7A6D3', amber: '#F2B56B' },
+  light: { teal: '#0B3D5C', ink: '#142343', mulberry: '#7A2A5E', amber: '#8A4B08' },
+  dark: { teal: '#8CC8EA', ink: '#F2F5FB', mulberry: '#E7A6D3', amber: '#F2B56B' },
 };
 const c = color.light;
 const font = "'Hanken Grotesk', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";

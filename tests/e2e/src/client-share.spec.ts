@@ -427,7 +427,7 @@ test('Scenario: Accessible and usable on a phone: no horizontal scroll at 375 px
 }) => {
   const token = await linkMadeAt(new Date());
   for (const width of [1280, 375]) {
-    // Reduced motion: the segments' 120 ms colour transition would otherwise be mid-way when the theme flips for axe.
+    // Reduced motion: the segments' 150 ms colour transition would otherwise be mid-way when the theme flips for axe.
     const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     await page.goto(shareUrl(token));

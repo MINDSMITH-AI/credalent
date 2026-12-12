@@ -171,7 +171,7 @@ function PreviewItem({
             <div className="text-meta text-text-2">{t('currentStage')}</div>
             <div className="font-semibold">{t('roundComplete', { round: preview.fromRound })}</div>
           </div>
-          <div className="rounded-control p-3 ring-[1.5px] ring-action ring-inset">
+          <div className="rounded-control p-3 ring-[1.5px] ring-focus ring-inset">
             <div className="text-meta text-text-2">{t('proposedStage')}</div>
             <div className="font-semibold">{t('roundInterview', { round: preview.toRound })}</div>
           </div>

@@ -25,10 +25,10 @@ const tabsLook: Look = {
     'relative flex gap-1 border-b border-border max-md:overflow-x-auto max-md:p-1 max-md:pe-8 ' +
     'max-md:scroll-fade-end md:flex-wrap',
   option:
-    '-mb-px inline-flex min-h-10 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-body ' +
-    'font-semibold text-text-2 transition-colors duration-120 ease-case motion-reduce:transition-none ' +
+    '-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-body ' +
+    'font-semibold text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
     'pointer-coarse:min-h-11 hover:text-text has-checked:border-action has-checked:text-text ' +
-    'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
+    'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
   input: 'sr-only',
 };
 

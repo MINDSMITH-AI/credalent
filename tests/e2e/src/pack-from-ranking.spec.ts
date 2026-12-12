@@ -723,7 +723,7 @@ for (const theme of themes) {
     await expect(shortlist(page).getByText('Shortlist · Senior AI Engineer', { exact: true })).toBeVisible();
     const title = shortlist(page).getByRole('heading', { level: 2 });
     await expect(title).toHaveText('Who should you interview?');
-    expect(await css(title, 'color')).toBe('rgb(27, 23, 32)');
+    expect(await css(title, 'color')).toBe('rgb(20, 35, 67)');
     await expect(shortlist(page).getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
     // The top summary and each card, with every citation and value-basis marker shown on screen.
     await expect(shortlist(page).getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();

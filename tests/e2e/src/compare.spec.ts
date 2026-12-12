@@ -253,7 +253,7 @@ for (const theme of themes) {
     await expect(page.getByRole('link', { name: 'Change selection' })).toBeHidden();
     // The page, the date prepared and "Confidential", in ink.
     const heading = page.getByRole('heading', { level: 1, name: 'Compare candidates' });
-    expect(await css(heading, 'color')).toBe('rgb(27, 23, 32)');
+    expect(await css(heading, 'color')).toBe('rgb(20, 35, 67)');
     await expect(page.getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
     // Every candidate, the lines, the trade-offs, and every citation and value-basis marker shown on screen.
     for (const name of TRIO)

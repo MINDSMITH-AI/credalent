@@ -14,10 +14,10 @@ const firstPaintTheme = async () =>
 
 describe('Scenario: Dark theme persists without a flash', () => {
   // SAFETY: mutation check: data-theme back to the literal "light" -> this test failed
-  it('the server-rendered <html> carries the theme from the cookie, so the first paint is dark on #141118', async () => {
+  it('the server-rendered <html> carries the theme from the cookie, so the first paint is dark on #0B1226', async () => {
     themeCookie = 'dark';
     expect(await firstPaintTheme()).toBe('dark');
-    expect(tokens.color.dark.bg).toBe('#141118');
+    expect(tokens.color.dark.bg).toBe('#0B1226');
   });
 
   // SAFETY: mutation check: a missing cookie rendered as "light" -> this test failed
