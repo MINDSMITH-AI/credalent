@@ -300,6 +300,9 @@ export function requestUseCases(ports: RequestPorts) {
           before: { status: found.status },
           after: {
             status: 'sent',
+            // The job's audit trail finds the request by its job (AIV-P1-476).
+            jobId: found.jobId,
+            candidateId: found.candidateId,
             followUpAfterDays: policy.afterDays,
             followUpMaxCount,
             channel,
@@ -510,7 +513,7 @@ export function requestUseCases(ports: RequestPorts) {
         action: 'evidence_request.closed',
         subject: { type: 'evidence_request', id: requestId },
         before: { status: found.status },
-        after: { status: 'closed' },
+        after: { status: 'closed', jobId: found.jobId, candidateId: found.candidateId },
       });
     },
 

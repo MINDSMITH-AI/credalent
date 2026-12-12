@@ -149,7 +149,10 @@ export function createInterviews(
   decisions?: DecisionPorts &
     Partial<
       Pick<SubmitPorts, 'suggestedQuestions'> &
-        Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'cancelReminder'> &
+        Pick<
+          Ports,
+          'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled' | 'cancelReminder'
+        > &
         Pick<OfferPorts, 'auditTimesOffered'> & {
           /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
           variants: {
@@ -188,6 +191,7 @@ export function createInterviews(
     ...(decisions?.auditMeetingLink && { auditMeetingLink: decisions.auditMeetingLink }),
     ...(decisions?.auditPanel && { auditPanel: decisions.auditPanel }),
     ...(decisions?.auditRescheduled && { auditRescheduled: decisions.auditRescheduled }),
+    ...(decisions?.auditScheduled && { auditScheduled: decisions.auditScheduled }),
     ...(decisions?.cancelReminder && { cancelReminder: decisions.cancelReminder }),
     ...(decisions?.auditTimesOffered && { auditTimesOffered: decisions.auditTimesOffered }),
     newToken,

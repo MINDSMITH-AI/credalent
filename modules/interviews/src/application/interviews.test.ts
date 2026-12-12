@@ -119,6 +119,22 @@ describe('scheduleInterview (AIV-P2-007)', () => {
     );
   });
 
+  // SAFETY: mutation check: dropped the auditScheduled call -> this test failed (no booking entry)
+  it('audits the booking last with its job and candidate, so the job’s audit trail finds it (AIV-P1-476)', async () => {
+    const auditScheduled = vi.fn(async () => undefined);
+    const { useCases, store } = setup({ auditScheduled }, [{ ...unscheduled, roundName: 'Round 1' }]);
+    store.list.mockResolvedValue([]);
+    await useCases.scheduleInterview(ctxAs('recruiter'), input());
+    expect(auditScheduled).toHaveBeenCalledWith(ctxAs('recruiter'), {
+      interviewId: unscheduled.id,
+      jobId: JOB.jobId,
+      candidateId: DANIEL,
+      interviewerUserId: LINA,
+      scheduledAt: at,
+      roundName: 'Round 1',
+    });
+  });
+
   // SAFETY: mutation check: dropped the `scheduledAt <= now()` check -> this test failed (a past time was stored)
   it('refuses a time that is not in the future, and writes nothing', async () => {
     const { useCases, store } = setup({}, [unscheduled]);
@@ -207,10 +223,17 @@ describe('rescheduleInterview (AIV-P1-310)', () => {
 
   it('moves the others when one of the round is "not taking part" (cancelled), who keeps the old time', async () => {
     const rows = [stored(), stored({ id: id(62), interviewerUserId: AYESHA, status: 'cancelled' })];
-    const { useCases, store } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
+    const { useCases, store, ports } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
     store.list.mockResolvedValue([]);
     expect(await useCases.rescheduleInterview(ctxAs('recruiter'), input)).toEqual({ status: 'scheduled' });
     expect(store.move.mock.calls).toEqual([['w1', id(60), from, to]]);
+    expect(ports.auditRescheduled).toHaveBeenCalledWith(ctxAs('recruiter'), {
+      interviewId: id(60),
+      jobId: JOB.jobId,
+      candidateId: DANIEL,
+      from,
+      to,
+    });
   });
 
   // SAFETY: mutation check: removed authorize from rescheduleInterview -> this test failed (the interview moved)

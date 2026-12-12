@@ -357,6 +357,33 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     await as(ZAID, w1, (ctx) =>
       decisions.recordHire(ctx, { packId, candidateId: sara, reason: 'Offer accepted after Round 2.' }),
     );
+
+    // AIV-P1-476: a request sent and closed, the shortlist shared with a client and a guest interviewer invited, each
+    // written by its own module.
+    await as(ZAID, w1, async (ctx) => {
+      const draft = await evidence.createDraftRequest(ctx, { candidateId: arjun, jobId });
+      await evidence.sendRequests(ctx, [
+        { requestId: draft.id, message: 'Please share your cost write-up.', followUp: false, channel: 'link' },
+      ]);
+      await evidence.closeRequest(ctx, draft.id);
+      await decisions.sharePack(ctx, {
+        packId,
+        recipients: [
+          {
+            name: 'Gulf Retail Group (synthetic)',
+            email: 'cpo@example.com',
+            view: { members: [{ candidateId: sara }] },
+          },
+        ],
+      });
+      await workspaces.inviteToJob(ctx, {
+        jobId,
+        role: 'interviewer',
+        email: 'rana.khoury@example.com',
+        name: 'Rana Khoury',
+        reason: 'Panel for Round 1',
+      });
+    });
   }, 120_000);
 
   // SAFETY: mutation check: wrote hire.recorded with actor { type: 'system' } instead of the recruiter -> this test failed (hire row not named)
@@ -419,8 +446,19 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
       sql`select id, action from audit.entry where workspace_id = ${w1} order by occurred_at, seq`,
     );
     const expected = stored.filter((r) => (JOB_TRAIL_ACTIONS as readonly string[]).includes(r.action));
-    // Each action really was written by its module, so none passes by being absent.
-    expect(new Set(expected.map((r) => r.action))).toEqual(new Set(JOB_TRAIL_ACTIONS));
+    // Each action really was written by its module, so none passes by being absent. Interview bookings and a link's
+    // revoke, undo or reissue are not driven here: interviews.test.ts and client-share.test.ts read their job ids.
+    const elsewhere = [
+      'interview.scheduled',
+      'interview.rescheduled',
+      'interview.interviewer_added',
+      'pack.share_revoked',
+      'pack.share_undone',
+      'pack.link_reissued',
+    ];
+    expect(new Set(expected.map((r) => r.action))).toEqual(
+      new Set(JOB_TRAIL_ACTIONS.filter((a) => !elsewhere.includes(a))),
+    );
     expect((await trail()).map((e) => e.id)).toEqual(expected.map((r) => r.id));
   });
 

@@ -3008,6 +3008,7 @@
   "auditTrail": {
     "columns": {
       "time": "Time (UTC)",
+      "timeLocal": "Time ({zone})",
       "action": "Action",
       "madeBy": "Made by",
       "actorType": "Actor type",
@@ -3017,7 +3018,7 @@
       "change": "Change",
       "entryId": "Entry id"
     },
-    "intro": "Audit trail for job {jobId}, exported {time} UTC by {name}.",
+    "intro": "Audit trail for job {jobId}, exported {time} ({zone}) by {name}.",
     "actions": {
       "rubric": {
         "approved": "Scoring guide approved"
@@ -3038,6 +3039,25 @@
         "stage_changed": "Job stage changed",
         "closed": "Job closed",
         "reopened": "Job reopened"
+      },
+      "evidence_request": {
+        "sent": "Evidence request sent",
+        "closed": "Evidence request closed"
+      },
+      "pack": {
+        "member_added": "Added to decision pack",
+        "shared": "Shortlist shared with client",
+        "share_revoked": "Client link revoked",
+        "share_undone": "Shortlist send undone",
+        "link_reissued": "Client link replaced"
+      },
+      "member": {
+        "invited": "Member invited to the job"
+      },
+      "interview": {
+        "scheduled": "Interview scheduled",
+        "rescheduled": "Interview moved",
+        "interviewer_added": "Interviewer added to the panel"
       }
     },
     "madeBy": {
@@ -3048,7 +3068,8 @@
     },
     "kind": {
       "user": "Person decision",
-      "system": "System assessment"
+      "system": "System assessment",
+      "scorecard": "Interview scorecard"
     },
     "cause": {
       "evidence": "New evidence",
@@ -3059,7 +3080,9 @@
     "about": {
       "job": "Job",
       "rubric": "Scoring guide v{version}",
-      "unknown": "Candidate not on record ({id})"
+      "unknown": "Candidate not on record ({id})",
+      "pack": "Decision pack",
+      "invitation": "Invited member"
     },
     "noReason": "No reason recorded",
     "noReasonApproval": "No reason recorded (approved before a reason was required)",
@@ -3075,7 +3098,13 @@
       "rated": "{score}. Interview rating: {rating}",
       "system": "{cause}. {score}",
       "hired": "Hired",
-      "stage": "{from} to {to}"
+      "stage": "{from} to {to}",
+      "booked": "Booked for {time}",
+      "moved": "From {from} to {to}"
+    },
+    "invited": {
+      "interviewer": "Guest interviewer invited",
+      "hiring_owner": "Hiring owner invited"
     }
   },
   "rubric": {

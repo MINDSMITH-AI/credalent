@@ -252,7 +252,14 @@ describe('A request sent by a copied link (AIV-P1-204)', () => {
       action: 'evidence_request.sent',
       subject: { type: 'evidence_request', id: 'r1' },
       before: { status: 'draft' },
-      after: { status: 'sent', followUpAfterDays: 3, followUpMaxCount: 0, channel: 'link' },
+      after: {
+        status: 'sent',
+        jobId: 'job',
+        candidateId: 'sara',
+        followUpAfterDays: 3,
+        followUpMaxCount: 0,
+        channel: 'link',
+      },
     });
   });
 
