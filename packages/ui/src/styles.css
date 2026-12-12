@@ -206,3 +206,30 @@
 @utility scroll-fade-end {
   mask-image: linear-gradient(to right, var(--text) calc(100% - 2rem), transparent);
 }
+
+/* AIV-P1-512, ADR-016: on a candidate-facing page a workspace's accent sets the primary button and links (R-Portal
+   artboard). Scoped by `data-accent`, so the recruiter app keeps Credalent's action colour. */
+@layer base {
+  [data-accent] {
+    --on-action: var(--on-accent);
+  }
+  [data-accent='teal'] {
+    --action: var(--accent-teal);
+    --action-text: var(--accent-teal);
+  }
+  [data-accent='ink'] {
+    --action: var(--accent-ink);
+    --action-text: var(--accent-ink);
+  }
+  [data-accent='mulberry'] {
+    --action: var(--accent-mulberry);
+    --action-text: var(--accent-mulberry);
+  }
+  [data-accent='amber'] {
+    --action: var(--accent-amber);
+    --action-text: var(--accent-amber);
+  }
+  [data-accent] {
+    --action-hover: color-mix(in srgb, var(--action) 85%, var(--text));
+  }
+}

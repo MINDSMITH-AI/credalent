@@ -177,6 +177,7 @@ for (const theme of themes)
         new RegExp(`\\btext-accent-${accent}\\b`),
       );
       await expect(page.getByRole('main').locator('mark').filter({ hasText: CLAIM })).toHaveClass(/\bbg-hl\b/);
+      await expect(page.locator(`[data-accent="${accent}"]`)).toHaveCount(1); // the accent sets the primary button (ADR-016)
       await expect(accentOutsideHeader(page)).toHaveCount(0);
       await expectAccessible(page);
     }

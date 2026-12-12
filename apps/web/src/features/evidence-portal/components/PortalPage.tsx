@@ -1,16 +1,19 @@
 'use client';
 
-import { Card } from '@credalent/ui';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
+  BrandStrip,
   BrandTile,
   Button,
+  Card,
   Checkbox,
   EvidenceHighlight,
   FilePicker,
   Input,
   Label,
+  Note,
   SuccessBanner,
+  Tile,
   Textarea,
 } from '@credalent/ui';
 import Image from 'next/image';
@@ -22,8 +25,18 @@ import { initials } from '@/features/shell/domain/shell.ts';
 import type { PortalView as Page } from '@credalent/evidence';
 import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../domain/portal.ts';
 
-// AIV-P1-041: the candidate upload page, ported from the Portal artboard (docs/01-design/artboards/Portal.dc.html).
-// Deviations:
+// AIV-P1-041, AIV-P1-512: the candidate upload page, ported from the Credalent Blue artboard
+// (docs/01-design/artboards/R-Portal.dc.html). The workspace's accent sets the primary button and links through
+// `data-accent` (ADR-016, styles.css), and the header is its 4 px strip, tile and name. Deviations:
+// - "Powered by Credalent" is text (a link outside the preview), not the artboard's 20 px logo beside it;
+// - "I cannot share this" is each item's checkbox, not one page-level ghost button: declining is per item, and the page
+//   keeps "Save and finish later" as its ghost button;
+// - the note reads "as it is. The interviewer" (copy rule: no semicolons);
+// - the drop zone's limits read the app's real limit (files.limits.evidence), not the artboard's "PDF, ZIP or images, up
+//   to 25 MB";
+// - the item's icon tile is one generic document icon: the request stores no competency icon;
+// - the trust line "Stored in the UAE" and the other two are the artboard's; "Only the hiring team sees it" is the
+//   page's existing promise (AGENTS.md 1.9);
 // - each item's heading is its rubric competency's name and its guidance one line for every item: the request stores
 //   the claim and its competency, not the artboard's per-item title ("Your Gulf Arabic evaluation set") or advice;
 // - the claim is shown as it was recorded on the request, so it can read as recruiter wording ("States they built…");
@@ -101,9 +114,11 @@ export function PortalFrame({
   );
   return (
     <div
+      data-accent={branding?.accent}
       className={`flex flex-col bg-bg text-text ${preview ? 'overflow-hidden rounded-card border border-border' : 'min-h-screen'}`}
     >
       <header className="border-b border-border bg-surface">
+        {branding && <BrandStrip accent={branding.accent} />}
         {branding ? (
           <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
             <span className="flex items-center gap-3">
@@ -113,7 +128,7 @@ export function PortalFrame({
                 logoSrc={branding.logoSrc}
                 accent={branding.accent}
               />
-              <span className="text-card font-bold">{branding.name}</span>
+              <b className="text-section font-bold">{branding.name}</b>
             </span>
             <span className="flex flex-col gap-0.5 text-meta text-text-2 sm:items-end">
               {header && <span>{header}</span>}
@@ -185,11 +200,7 @@ export function PortalPage({
       account={model.account}
       branding={branding}
     >
-      {model.preview && (
-        <p className="rounded-card border border-info-border bg-info-bg p-3 text-meta text-info-text">
-          {t('previewNote', { named, firstName })}
-        </p>
-      )}
+      {model.preview && <Note>{t('previewNote', { named, firstName })}</Note>}
       <div className="flex flex-col gap-2.5">
         <h1 className="font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
           {t('heading', {
@@ -215,10 +226,8 @@ export function PortalPage({
             return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
           })}
           {page.confirmLogin && <LoginItem n={page.items.length + 1} model={model} />}
-          <p className="flex items-start gap-2.5 rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
-            <InfoIcon />
-            <span>{t('confidential')}</span>
-          </p>
+          <Note>{t('confidential')}</Note>
+          <Note lead={t('noPenaltyLead')}>{t('noPenalty')}</Note>
           {model.linkConsent !== null && (
             <Checkbox
               className="min-h-11"
@@ -234,6 +243,7 @@ export function PortalPage({
       <SuccessBanner>{sent && t('done', { named, firstName, jobTitle: page.jobTitle })}</SuccessBanner>
       {sent && <p className="max-w-[62ch] text-text-2">{t('doneNext')}</p>}
       {sent && afterSent}
+      {!sent && <Trust />}
     </PortalFrame>
   );
 }
@@ -327,14 +337,19 @@ function Item({
   const claim = item.listedProfile ? t('portal.listedProfile.claim', { login: item.claim }) : item.claim;
   return (
     <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
-      <h2 id={`${id}-title`} className="font-display text-section text-text">
-        {/* A claim on two competencies is one item naming both (AIV-P1-172). */}
-        {item.listedProfile
-          ? t('portal.listedProfile.title', { n })
-          : item.names.length
-            ? t('portal.item', { n, name: format.list(item.names, { type: 'conjunction' }) })
-            : t('portal.itemUnnamed', { n })}
-      </h2>
+      <div className="flex items-center gap-3">
+        <Tile>
+          <DocIcon />
+        </Tile>
+        <h2 id={`${id}-title`} className="font-display text-section text-text">
+          {/* A claim on two competencies is one item naming both (AIV-P1-172). */}
+          {item.listedProfile
+            ? t('portal.listedProfile.title', { n })
+            : item.names.length
+              ? t('portal.item', { n, name: format.list(item.names, { type: 'conjunction' }) })
+              : t('portal.itemUnnamed', { n })}
+        </h2>
+      </div>
       {item.ask ? (
         // A competency ask (AIV-P1-455) is the job's own words, never hers: stated plainly, with no "in your words" mark.
         <p>
@@ -389,6 +404,7 @@ function Item({
         <FilePicker
           label={t('files.upload')}
           hint={t('files.limits.evidence')}
+          dropText={t('portal.drop')}
           accept={model.accept}
           disabled={disabled || upload.phase === 'uploading' || upload.phase === 'checking'}
           progress={upload.phase === 'uploading' ? upload.percent : null}
@@ -471,6 +487,56 @@ function Actions({ model }: { model: PortalModel }) {
         )}
       </output>
     </div>
+  );
+}
+
+const icon = {
+  'aria-hidden': true,
+  viewBox: '0 0 24 24',
+  className: 'size-4.5',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const;
+
+function DocIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+    </svg>
+  );
+}
+
+/** The artboard's three reassurances under the form. */
+function Trust() {
+  const t = useTranslations('portal.trust');
+  const paths = [
+    <>
+      <rect x="3" y="10" width="18" height="12" rx="2" />
+      <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+    </>,
+    <>
+      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+      <path d="m9 12 2 2 4-4" />
+    </>,
+    <>
+      <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+    </>,
+  ];
+  return (
+    <ul className="grid gap-4 sm:grid-cols-3">
+      {(['private', 'region', 'delete'] as const).map((key, i) => (
+        <li key={key} className="flex items-center gap-3 text-meta text-text-2">
+          <Tile>
+            <svg {...icon}>{paths[i]}</svg>
+          </Tile>
+          {t(key)}
+        </li>
+      ))}
+    </ul>
   );
 }
 

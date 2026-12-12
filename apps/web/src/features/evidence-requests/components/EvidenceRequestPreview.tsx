@@ -4,9 +4,11 @@ import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
   Button,
   buttonClassName,
+  Card as UiCard,
   Checkbox,
   Input,
   Label,
+  Note,
   PreviewBanner,
   StatusBadge,
   SuccessBanner,
@@ -23,6 +25,15 @@ import {
   type RequestPreviewView,
 } from '../domain/request.ts';
 
+// AIV-P1-512 (Credalent Blue, docs/01-design/artboards/R-EvidenceRequest.dc.html): the preview is the shared
+// PreviewBanner and it stays inline on the five pages that open it, so the artboard's page is not drawn as one. Not
+// ported, with reasons: the page head and "Ask Credalent" strip (the host page has its own head and assistant); the
+// "Now / If all three answer" Kpis and the "What the candidate gets" and "Open requests" cards (no projection or request
+// counts are loaded here; AGENTS.md 1.7 forbids inventing them); the per-person avatar row with an expandable quoted ask
+// (each person's whole message is shown and editable instead, so a recruiter reads what is sent); the highlight on the
+// ask (it marks cited evidence only, AGENTS.md 4). Ported: "Not sent yet" chip, the artboard's "Two minutes for the
+// candidate. Declining costs nothing." and "Nothing is sent until you confirm. A reminder after 2 days, at most twice."
+// line (Note), and the link panel as a Card.
 // AIV-P1-038: the evidence request preview, the shared inline PreviewBanner where the Candidate artboard
 // (docs/01-design/artboards/Candidate.dc.html) draws it under the profile's header; with several people it is the
 // Candidates and Evidence artboards' bulk preview. Deviations:
@@ -172,6 +183,12 @@ function Card({ view }: { view: RequestPreviewView }) {
         ))}
       </ul>
       {one && <Items person={one} view={view} />}
+      <Note className="mt-3">
+        {view.canSend
+          ? t('nothingSent', { followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off', ...reminders })
+          : t('nothingSentLink')}{' '}
+        {t('twoMinutes')}
+      </Note>
       {view.skipped.length > 0 && (
         <p className="mt-3 text-meta text-text-2">
           {t('skipped', {
@@ -291,7 +308,7 @@ function LinkPanel({ view }: { view: RequestPreviewView }) {
   const name = view.people[0]?.name ?? t('unnamed');
   if (!view.link) return null;
   return (
-    <section aria-labelledby={`${linkId}-title`} className="flex flex-col gap-3 rounded-md border border-border p-4">
+    <UiCard as="section" aria-labelledby={`${linkId}-title`} contentClassName="flex flex-col gap-3">
       <h2 id={`${linkId}-title`} className="text-h3">
         {t('link.title', { name })}
       </h2>
@@ -320,6 +337,6 @@ function LinkPanel({ view }: { view: RequestPreviewView }) {
       <Button className="self-start" onClick={view.onCancel}>
         {t('link.close')}
       </Button>
-    </section>
+    </UiCard>
   );
 }
