@@ -248,6 +248,37 @@ test('Scenario Outline: Who may record: an admin not named as hiring owner gets 
   for (const name of NAMES) await expect(group(page, name).getByRole('radio').first()).toBeEnabled();
 });
 
+// AIV-P1-515: the pack draws R-Pack: the line that the person decides, the assistant strip, the three summary cards,
+// and per candidate a Ring, the decision segments with nothing chosen, and "Why" with the violet "Credalent suggests".
+test('Scenario: The decision pack draws the artboard, and Credalent suggests while the recruiter decides', async ({
+  page,
+}) => {
+  await openPack(page, recruiter);
+  await expect(page.getByText('You record each decision. Credalent only suggests.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Draft the note to the / })).toBeVisible();
+  const summary = page.getByRole('list', { name: 'Pack summary' });
+  await expect(summary.getByRole('heading', { level: 3 })).toHaveText([
+    'What the job needs',
+    `${NAMES.length} candidates`,
+    /sees scores and evidence$/,
+  ]);
+  await expect(summary.getByRole('link', { name: 'Preview the client view' })).toBeVisible();
+  for (const name of NAMES) {
+    const card = page.getByRole('region', { name });
+    await expect(
+      card.getByRole('img', { name: /^\d+ of 100 backed by evidence · up to \d+ if claims hold$/ }),
+    ).toBeVisible();
+    for (const radio of await group(page, name).getByRole('radio').all()) await expect(radio).not.toBeChecked();
+    await expect(card.getByRole('button', { name: `Show why for ${name}` })).toHaveAttribute('aria-expanded', 'true');
+  }
+  for (const theme of themes) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset['theme'] = value;
+    }, theme);
+    await expectAccessible(page);
+  }
+});
+
 // AIV-P1-174: the recruiter's note for the hiring owner and what she knows about Sara, before anyone decides.
 test('Scenarios: The recruiter saves a note and records what she knows about one candidate, by keyboard; reloaded, both stay', async ({
   page,
