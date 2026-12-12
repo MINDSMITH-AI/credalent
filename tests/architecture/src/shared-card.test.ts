@@ -19,7 +19,6 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
   ['candidate-applications/components/MyApplications.tsx', 1, 'outlined in ink (Card has no variant yet)'],
   ['candidate-home/components/CandidateHome.tsx', 1, 'the raised hero card (Card has no variant yet)'],
   ['candidate-shell/components/AccountMenu.tsx', 1, 'a popover menu'],
-  ['compare/components/Compare.tsx', 1, 'the ink-filled callout (Card has no variant yet)'],
   ['connected-apps/components/ConnectedAppsSection.tsx', 1, 'an empty-state box'],
   ['decision-pack/components/ClientGlance.tsx', 1, 'a raised preview of the client page'],
   ['decision-pack/components/EmailResults.tsx', 1, 'a recipient row'],

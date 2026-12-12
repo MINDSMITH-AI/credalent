@@ -34,6 +34,8 @@ export async function loadCalibrate(jobId: string): Promise<CalibrateData | 'not
       return calibrateData(jobId, summary, { userId: ctx.userId, name: '' }, new Map(), new Map(), () => undefined);
     // Read only after assessment authorised the job; names from another version are never shown against its ranking.
     const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+    // "Rubric version" (AIV-P1-513): the job's own read, scoped to the member like `getJob`.
+    const approved = await getJobs().getApprovedRubric(ctx, jobId);
     const competencies = new Map(
       rubric?.id === summary.rubricVersionId ? rubric.competencies.map((c) => [c.id, c.name] as const) : [],
     );
@@ -64,6 +66,7 @@ export async function loadCalibrate(jobId: string): Promise<CalibrateData | 'not
       members,
       (id) => competencies.get(id),
       canPropose,
+      approved?.id === summary.rubricVersionId ? { version: approved.version, approvedAt: approved.approvedAt } : null,
     );
   });
   if (!result) return null;

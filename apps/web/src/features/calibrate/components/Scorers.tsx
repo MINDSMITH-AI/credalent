@@ -1,0 +1,117 @@
+import { useTranslations } from '@credalent/i18n/react';
+import { Card, Chip, Empty, Kpi, StatusBadge } from '@credalent/ui';
+import { Score } from '@/features/ranking';
+import { agreementOf, scorersAgree, type CalibrateData, type View } from '../domain/calibrate.ts';
+
+type Ready = Extract<CalibrateData, { status: 'ready' }>;
+
+/**
+ * R-Calibrate's three Kpis and "Where scorers differ" (AIV-P1-513), from the views people recorded on the six. Every
+ * figure is observed and says so; with nobody double-scored, "Scorers agree" has no figure and the table is an Empty
+ * state saying what will appear (AGENTS.md 1.7).
+ */
+export function Scorers({ data }: { data: Ready }) {
+  const t = useTranslations('calibrate');
+  const { double, percent, gap } = scorersAgree(data.cards);
+  const words = {
+    basis: 'observed' as const,
+    basisLabel: t('scorers.observed'),
+    notAvailableLabel: t('scorers.notAvailable'),
+  };
+  const view = (v: View) => t(`views.${v}`);
+  return (
+    <>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Kpi
+          {...words}
+          label={t('scorers.agree')}
+          value={percent === null ? null : String(percent)}
+          unit={t('scorers.percentSign')}
+          detail={percent === null ? t('scorers.agreeNone') : t('scorers.agreeDetail', { count: double })}
+        />
+        <Kpi
+          {...words}
+          label={t('scorers.gap')}
+          value={double === 0 ? null : gap ? (gap.card.name ?? t('unnamed')) : t('scorers.noGap')}
+          detail={gap ? gap.views.map(view).join(' · ') : double > 0 ? t('scorers.noGapDetail') : undefined}
+        />
+        <Kpi
+          {...words}
+          label={t('scorers.version')}
+          value={data.rubric ? String(data.rubric.version) : null}
+          detail={data.rubric?.approvedAt ? t('scorers.versionDetail', { at: data.rubric.approvedAt }) : undefined}
+        />
+      </div>
+      <Card as="section" flush aria-labelledby="calibrate-differ">
+        <h2 id="calibrate-differ" className="px-5 pt-5 pb-3 font-display text-section text-text">
+          {t('scorers.title')}
+        </h2>
+        {double === 0 ? (
+          <Empty title={t('scorers.emptyTitle')}>{t('scorers.emptyBody')}</Empty>
+        ) : (
+          <div className="overflow-x-auto">
+            <table aria-labelledby="calibrate-differ" className="w-full min-w-190 border-collapse text-start text-body">
+              <thead>
+                <tr className="text-meta text-text-2">
+                  <th scope="col" className="px-5 py-2.5 text-start font-semibold">
+                    {t('scorers.candidate')}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-start font-semibold">
+                    {t('scorers.you')}
+                  </th>
+                  {data.others.map((o) => (
+                    <th
+                      key={`${o.name}-${data.others.indexOf(o)}`}
+                      scope="col"
+                      className="px-3 py-2.5 text-start font-semibold"
+                    >
+                      {o.name}
+                    </th>
+                  ))}
+                  <th scope="col" className="px-3 py-2.5 text-start font-semibold">
+                    {t('scorers.credalent')}
+                  </th>
+                  <th scope="col" className="px-5 py-2.5 text-start font-semibold">
+                    {t('scorers.agreement')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.cards.map((card) => {
+                  const state = agreementOf(card);
+                  return (
+                    <tr key={card.candidateId} className="border-t border-border">
+                      <th scope="row" className="px-5 py-3 text-start font-semibold text-text">
+                        {card.name ?? t('unnamed')}
+                      </th>
+                      {[card.view, ...card.others].map((v, i) => (
+                        // oxlint-disable-next-line react/no-array-index-key -- one column per person, in a fixed order
+                        <td key={i} className="px-3 py-3 text-text">
+                          {v ? view(v) : <span className="text-text-2">{t('scorers.noView')}</span>}
+                        </td>
+                      ))}
+                      <td className="px-3 py-3">
+                        <Score compact score={{ backed: card.backedScore, upTo: card.backedScore }} />
+                      </td>
+                      <td className="px-5 py-3">
+                        {state === 'agree' || state === 'discuss' ? (
+                          // Status colour with its icon and word (DESIGN.md).
+                          <StatusBadge
+                            status={state === 'agree' ? 'supported' : 'needsValidation'}
+                            label={t(`scorers.states.${state}`)}
+                          />
+                        ) : (
+                          <Chip>{t(`scorers.states.${state}`)}</Chip>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}

@@ -150,6 +150,30 @@ export function recommendations(candidates: readonly CandidateRow[], rows: reado
 }
 
 /**
+ * One strength and one gap in words (R-Compare's cards, AIV-P1-513), from proven levels only, so a claim never makes a
+ * strength (AGENTS.md 1.6). Strength: the heaviest skill they alone lead (★), else the heaviest whose need they meet.
+ * Gap: the heaviest skill below its need or not assessed, said as needing evidence, never as a rejection. Both
+ * null for someone not scored yet.
+ */
+export function strengthAndGap(
+  row: CandidateRow,
+  rows: readonly CompareRow[],
+  strongest: Recommendations['strongest'],
+): { strength: { skill: string; won: boolean } | null; gap: string | null } {
+  if (!row.score) return { strength: null, gap: null };
+  const skills = row.score.skills;
+  const heaviest = rows.toSorted((a, b) => b.weightPercent - a.weightPercent);
+  const meets = (name: string) => skills.some((s) => s.name === name && s.proven >= s.levelNeeded);
+  const won = heaviest.find((r) => strongest.get(r.name) === row.personId);
+  const met = won ? undefined : heaviest.find((r) => meets(r.name));
+  const gap = heaviest.find((r) => !meets(r.name));
+  return {
+    strength: won ? { skill: won.name, won: true } : met ? { skill: met.name, won: false } : null,
+    gap: gap?.name ?? null,
+  };
+}
+
+/**
  * A skill's name inside a sentence: "Risk-based testing" reads "risk-based testing", while an initialism such as
  * "API and SQL" or "CI test runs" keeps its capitals.
  */

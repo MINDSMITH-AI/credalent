@@ -152,30 +152,46 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     expect(lines.textContent).toContain('Pick Hessa Al Mazrouei if CI test runs matters most');
   });
 
-  it('shows each candidate’s skills won and verified share in the overall row', () => {
+  it('gives each candidate a card: one strength and one gap in words, skills won and the verified share', () => {
     show(ready(TRIO));
-    expect(cells('Overall').map((c) => c.textContent)).toEqual([
+    const cards = within(screen.getByRole('region', { name: 'What the figures say' })).getAllByRole('article');
+    expect(cards.map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Priya Nair',
+      'Daniel Novak',
+      'Hessa Al Mazrouei',
+    ]);
+    expect(cards[1]?.textContent).toContain('Strongest on Risk-based testing');
+    expect(cards.map((c) => c.textContent?.match(/Strongest on \d competency\d+% verified/)?.[0])).toEqual([
       'Strongest on 1 competency72% verified',
       'Strongest on 1 competency56% verified',
       'Strongest on 1 competency52% verified',
     ]);
+    expect(screen.getAllByText(/: needs evidence$/).length).toBeGreaterThan(0);
+  });
+
+  it('marks the safest pick "Top pick" with a ★ and its word; the others read "Meets N of M"', () => {
+    show(ready(TRIO));
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers[1]?.textContent).toContain('★Top pick');
+    expect(headers[2]?.textContent).toMatch(/Meets \d+ of \d+/);
+    // The Ring is the backed score, named with both numbers (AGENTS.md 1.6).
+    expect(within(headers[1] as HTMLElement).getByRole('img', { name: /^82 of 100 backed by evidence/ })).toBeTruthy();
   });
 
   it('gives the table row and column headers, the name linking to the profile', () => {
     show(ready(TRIO));
     const headers = screen.getAllByRole('columnheader');
     expect(headers).toHaveLength(4);
-    expect(headers[0]?.textContent).toBe('Competency');
+    expect(headers[0]?.textContent).toBe('CompetencyBacked by evidenceRests on a claimUnknown');
     expect(
       within(headers[1] as HTMLElement)
         .getByRole('link', { name: 'Priya Nair' })
         .getAttribute('href'),
     ).toBe(`/app/candidates/p1?job=${JOB}`);
     expect(headers[1]?.textContent).toContain('Interview');
-    expect(screen.getAllByRole('rowheader').map((h) => h.textContent?.split('weight')[0])).toEqual([
-      ...SKILLS.map((s) => s[0]),
-      'Overall',
-    ]);
+    expect(screen.getAllByRole('rowheader').map((h) => h.textContent?.split('weight')[0])).toEqual(
+      SKILLS.map((s) => s[0]),
+    );
   });
 });
 
@@ -191,7 +207,9 @@ describe('Scenario: No safest pick when the top match is tied or not an Intervie
 
   it('shows no lines at all when nobody leads anything and nobody is safest', () => {
     show(ready([daniel, { ...daniel, id: 'a-p4', personId: 'p4', name: 'Omar Al Suwaidi' }]));
-    expect(screen.queryByRole('region', { name: 'What the figures say' })).toBeNull();
+    const lines = screen.getByRole('region', { name: 'What the figures say' });
+    expect(lines.textContent).not.toMatch(/safest pick|^Pick /);
+    expect(lines.textContent).not.toContain('matters most');
   });
 });
 
@@ -199,10 +217,11 @@ describe('Scenario: Two to ten candidates', () => {
   it('keeps a candidate who is not scored yet in view, saying so, with no level and no ★', () => {
     show(ready([priya, { id: 'a9', personId: 'p9', name: null, stage: 'new', score: null }]));
     expect(screen.getAllByRole('columnheader')[2]?.textContent).toBe(
-      'Unnamed applicantNot yet scoredNot yet available',
+      'Not yet scoredNot yet availableUnnamed applicant',
     );
     expect(cells('Risk-based testing')[1]?.textContent).toBe('Not yet available');
-    expect(cells('Overall')[1]?.textContent).toBe('Strongest on 0 competenciesVerified share not yet available');
+    const card = within(screen.getByRole('region', { name: 'What the figures say' })).getAllByRole('article')[1];
+    expect(card?.textContent).toBe('Unnamed applicantStrongest on 0 competenciesVerified share not yet available');
   });
 
   it('scrolls the candidate columns while the skill column stays in view', () => {
@@ -212,13 +231,13 @@ describe('Scenario: Two to ten candidates', () => {
   });
 });
 
-const secondary = () => screen.getByRole('link', { name: 'Change selection' }).className;
+const secondary = () => screen.getByRole('link', { name: 'Change candidates' }).className;
 
 describe('Scenario: Sending opens the shortlist flow and sends nothing', () => {
-  it('offers "Send these 3 to Falcon Pay" as the one primary action, opening the preview for the three', async () => {
+  it('offers "Send shortlist to Falcon Pay" as the one primary action, opening the preview for the three', async () => {
     const onPreview = vi.fn();
     show(ready(TRIO, { client: 'Falcon Pay', packs: [] }), packView(onPreview));
-    const send = screen.getByRole('button', { name: 'Send these 3 to Falcon Pay' });
+    const send = screen.getByRole('button', { name: 'Send shortlist to Falcon Pay' });
     expect(send.className).not.toBe(secondary());
     await userEvent.click(send);
     expect(onPreview).toHaveBeenCalledWith(['a-p1', 'a-p2', 'a-p3']);
@@ -231,8 +250,25 @@ describe('Scenario: Sending opens the shortlist flow and sends nothing', () => {
 
   it('offers nothing to send to a member the server gave no pack action', () => {
     show(ready(TRIO, { client: 'Falcon Pay' }));
-    expect(screen.queryByRole('button', { name: /^Send these|^Add these/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Change selection' }).getAttribute('href')).toBe(base.selectionHref);
+    expect(screen.queryByRole('button', { name: /^Send shortlist|^Add these/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Change candidates' }).getAttribute('href')).toBe(base.selectionHref);
+  });
+});
+
+describe('The assistant strip (AIV-P1-513)', () => {
+  it('asks the page’s own question, names nobody, and is not shown without a way to ask', async () => {
+    const onAsk = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <Compare view={ready(TRIO)} onAsk={onAsk} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('get_ranking')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'What separates the first and second candidates?' }));
+    expect(onAsk).toHaveBeenCalledWith('What separates the first and second candidates?');
+    cleanup();
+    show(ready(TRIO));
+    expect(screen.queryByText('get_ranking')).toBeNull();
   });
 });
 
@@ -243,7 +279,7 @@ describe('Scenario: The print view is a clean, safe hand-off', () => {
     const prepared = screen.getByText('Prepared 28 November 2026 · Confidential');
     expect(prepared.className).toMatch(/\bhidden\b.*\bprint:block\b/);
     expect(screen.getByRole('navigation').className).toContain('print:hidden');
-    expect(screen.getByRole('link', { name: 'Change selection' }).parentElement?.className).toContain('print:hidden');
+    expect(screen.getByRole('link', { name: 'Change candidates' }).parentElement?.className).toContain('print:hidden');
     expect(container.querySelector('.overflow-x-auto')?.className).toContain('print:overflow-visible');
   });
 });
@@ -252,12 +288,12 @@ const sara: CompareColumn = { candidateId: 'p1', name: 'Sara Al Qahtani', score:
 const huda: CompareColumn = { candidateId: 'p3', name: 'Huda Al Mansoori', score: { backed: 61, upTo: 82 } };
 
 describe('Scenario: One candidate', () => {
-  it('asks for 2 to 10 candidates and offers "Change selection", with no comparison', () => {
+  it('asks for 2 to 10 candidates and offers "Change candidates", with no comparison', () => {
     show({ ...base, status: 'tooFew' });
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain('Jobs');
     expect(screen.getByText('Choose 2 to 10 candidates to compare')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Change selection' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Change candidates' })).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });
 });

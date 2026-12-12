@@ -25,6 +25,7 @@ const card = (candidateId: string, rank: number, name: string, backedScore: numb
   reason: { competency: 'Product judgement', level: 3, claim: false },
   view: null,
   text: '',
+  others: [null],
 });
 const ready = (more: Partial<Extract<CalibrateData, { status: 'ready' }>> = {}): CalibrateData => ({
   status: 'ready',
@@ -36,6 +37,7 @@ const ready = (more: Partial<Extract<CalibrateData, { status: 'ready' }>> = {}):
   movedTogether: [{ name: 'Rana Malik', view: 'higher', rank: 19 }],
   reasons: 2,
   canPropose: true,
+  rubric: { version: 2, approvedAt: new Date('2026-12-08T08:00:00.000Z') },
   ...more,
 });
 
@@ -88,7 +90,12 @@ describe('Calibrate', () => {
   it('Scenario: the page: title, optional intro, cards in rank order, "Skip to Interviews" beside the title', () => {
     show(ready());
     expect(screen.getByRole('heading', { name: 'Calibrate' })).toBeTruthy();
-    expect(screen.getByText(/^Optional\. Check six candidates/).textContent).not.toContain('let Credalent draft');
+    expect(
+      screen.getByText(/^Check that everyone reads the scoring guide the same way\. Optional\./).textContent,
+    ).not.toContain('let Credalent draft');
+    expect(screen.getByRole('link', { name: 'Open the scoring guide' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/rubric`,
+    );
     expect(screen.getByRole('link', { name: 'Skip to Interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,
     );
@@ -234,5 +241,61 @@ describe('Calibrate', () => {
     expect(draft.onReason).toHaveBeenCalledWith('rana', 'L');
     await userEvent.click(within(preview).getByRole('radio', { name: 'Should be lower' }));
     expect(draft.onChoose).toHaveBeenCalledWith('rana', 'lower');
+  });
+});
+
+describe('Scenario: Calibrate shows agreement with its basis (AIV-P1-513)', () => {
+  it('shows "Scorers agree" observed on the double-scored, the biggest gap, the version, and Agree or Discuss in words', () => {
+    const both = ready({
+      cards: [
+        { ...card('sara', 1, 'Sara Al Qahtani', 68), view: 'agree', others: ['agree'] },
+        { ...card('rana', 19, 'Rana Malik', 29), view: 'higher', others: ['lower'] },
+      ],
+    });
+    show(both);
+    expect(screen.getByText('Scorers agree').parentElement?.textContent).toBe(
+      'Scorers agree50%ObservedOn 2 double-scored candidates',
+    );
+    expect(screen.getByText('Biggest gap').parentElement?.textContent).toBe(
+      'Biggest gapRana MalikObservedShould be higher · Should be lower',
+    );
+    expect(screen.getByText('Scoring guide version').parentElement?.textContent).toBe(
+      'Scoring guide version2ObservedApproved 8 Dec',
+    );
+    const table = screen.getByRole('table', { name: 'Where scorers differ' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Candidate', 'You', 'Head of Engineering', 'Credalent', 'Agreement']);
+    expect(within(table).getByRole('row', { name: /^Sara Al Qahtani/ }).textContent).toContain('Agree');
+    expect(within(table).getByRole('row', { name: /^Rana Malik/ }).textContent).toContain('Discuss');
+  });
+
+  it('with nobody double-scored: "Not yet available" and an Empty state saying what will appear', () => {
+    show(ready());
+    expect(screen.getByText('Scorers agree').parentElement?.textContent).toBe(
+      'Scorers agreeNot yet availableShows once two people give a view of the same candidate',
+    );
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Nobody has double-scored yet' })).toBeTruthy();
+  });
+
+  it('shows the assistant strip only with a way to ask, with the page’s own question', async () => {
+    const onAsk = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <Calibrate
+          data={ready()}
+          cards={cards()}
+          draft={drafts()}
+          canDraft={false}
+          suggestion={{ view: { status: 'none' }, pending: false, error: null, onPropose: vi.fn(), onKeep: vi.fn() }}
+          onAsk={onAsk}
+        />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Why is the last candidate ranked where they are?' }));
+    expect(onAsk).toHaveBeenCalledWith('Why is the last candidate ranked where they are?');
   });
 });

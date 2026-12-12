@@ -181,6 +181,13 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(skip).toHaveAttribute('href', `/app/jobs/${jobId}/interviews`);
   // AIV-P2-142: the page's one primary button, with its words (its flow is the test below).
   await expect(page.getByRole('button', { name: 'Calibrate with AI' })).toBeVisible();
+  // AIV-P1-513: the Credalent Blue head and Kpis. Nobody has double-scored yet: no figure, and an Empty state.
+  await expect(page.getByRole('link', { name: 'Open the scoring guide' })).toHaveAttribute(
+    'href',
+    `/app/jobs/${jobId}/rubric`,
+  );
+  await expect(page.getByText('Scorers agree', { exact: true }).locator('xpath=..')).toContainText('Not yet available');
+  await expect(page.getByRole('heading', { name: 'Nobody has double-scored yet' })).toBeVisible();
 
   // Scenario: the page for Senior AI Engineer: six cards in rank order.
   const six = cards(page);

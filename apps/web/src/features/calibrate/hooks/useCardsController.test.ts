@@ -20,6 +20,7 @@ const card = (candidateId: string, rank: number): CalibrateCard => ({
   reason: null,
   view: null,
   text: '',
+  others: [],
 });
 const setup = () => renderHook(() => useCardsController(CAL, [card(SARA, 1), card(RANA, 19)], { recordView }));
 
