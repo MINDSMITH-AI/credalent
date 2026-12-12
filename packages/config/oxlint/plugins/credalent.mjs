@@ -9,7 +9,7 @@ const nameOf = (node) =>
 
 /**
  * AGENTS.md 1.7, AIV-P2-024: a metric's figure is rendered only with its basis, through `formatMetric` and the
- * value-basis marker from `@credalent/ui` (`StatTile`, `ValueBasis`), so a number never shows without saying whether it
+ * value-basis marker from `@credalent/ui` (`Kpi`, `ValueBasis`), so a number never shows without saying whether it
  * was observed, a baseline or a projection. Reports `metric.value` (or `.actual.value`, `.baseline.value`,
  * `.projection.value`) read anywhere inside a JSX expression.
  */
