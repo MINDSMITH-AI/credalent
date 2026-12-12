@@ -1,11 +1,13 @@
 // Workspace settings (AIV-P1-108, AIV-P1-516), ported from R-Settings (docs/01-design/artboards/R-Settings.dc.html).
 // Six areas as Accordion rows, closed until opened; a link to a section (#members, the old /app/settings/members) opens
 // the area that holds it. Deviations:
+// - the people area reads "People and jobs", where the artboard says "People and roles" (the copy lint keeps "role"
+//   for members);
 // - Workspace holds Hiring defaults, the work week and the time zone: the artboard's "Workspace name" lives in Branding,
 //   and "Default location" is not held (each job has its own location);
 // - Branding: "Candidate page address" and "Custom domain" are not built (BrandingSection's own list); its four accents
 //   are the artboard's, drawn by BrandingSection with the preview and the logo upload;
-// - People and roles keeps the members table, "What each role can do", the invitation and sign-in timings, and Clients
+// - People and jobs keeps the members table, "What each role can do", the invitation and sign-in timings, and Clients
 //   (agencies only, AIV-P1-056); the artboard's two example members and "Invite people" are the real table and
 //   "Invite member"; only an admin lists members (`member.invite`), so anyone else sees the role guide and timings;
 // - Agents and MCP shows the artboard's sentence and the ChatGPT and Claude switch (AIV-P1-227); the artboard's MCP
@@ -13,7 +15,7 @@
 // - Data and privacy shows where data is hosted (UAE North); "Keep candidate data for" is not built, so it is not drawn;
 // - Plan and billing has nothing built (AIV-P5-013): the area says "Not yet available" and "See plans" is not drawn;
 // - each section inside an area keeps its own heading and its one primary button, as they are separate forms;
-// - the Agent strip's suggestion asks Ask Credalent once the page is given `onAsk`; no MCP tool name is drawn until the
+// - the Agent strip's suggestion asks Ask Credalent and is drawn only when the member may ask; no MCP tool name is drawn until the
 //   tool it names is confirmed;
 // - anyone but an admin reads every area, with "Only an admin can change these settings" under the intro and no save
 //   buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients.
@@ -22,7 +24,7 @@ import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/w
 import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
 import { loadMembers } from '@/features/members/services/loadMembers.ts';
-import { SettingsAreas, type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
+import { type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
 import { Chip, Note, PageHeader } from '@credalent/ui';
 import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 'lucide-react';
 import { requireScreen } from '@/features/shell/services/request.ts';
@@ -34,6 +36,7 @@ import { BrandingClient } from './BrandingClient.tsx';
 import { ClientsClient } from './ClientsClient.tsx';
 import { IntegrationsClient } from './IntegrationsClient.tsx';
 import { MembersClient } from './MembersClient.tsx';
+import { SettingsAreasClient } from './SettingsAreasClient.tsx';
 import { HiringDefaultsClient } from './SettingsClient.tsx';
 
 export const generateMetadata = screenMetadata('settings');
@@ -159,7 +162,7 @@ export default async function SettingsPage() {
           {t('settings.readOnly')}
         </p>
       )}
-      <SettingsAreas
+      <SettingsAreasClient
         areas={areas}
         agent={{ prompt: t('settings.agent.prompt'), suggestion: t('settings.agent.invite') }}
       />

@@ -29,8 +29,6 @@ const MEMBER_ROLE_KEYS = new Set([
   'settings.nav.members',
   'members.section.title',
   'members.roleGuide.title',
-  // The area that holds them, in the R-Settings artboard's words (AIV-P1-516).
-  'settings.areas.people.title',
   // The MCP tool whoami returns the member's own role (AIV-P1-226).
   'mcp.tools.whoami',
   // list_workspaces returns the member's role in each workspace (AIV-P1-229).
@@ -66,11 +64,7 @@ describe('the message catalogue', () => {
     'evidence score',
     'industry pack',
   ])('never says "%s"', (phrase) => {
-    // The Candidates table's column header is the R-People artboard's and the ticket's Gherkin (AIV-P1-516).
-    const allowed = phrase === 'evidence score' ? new Set(['people.columns.score']) : new Set<string>();
-    expect(
-      matching((text) => text.toLowerCase().includes(phrase.toLowerCase())).filter((k) => !allowed.has(k)),
-    ).toEqual([]);
+    expect(matching((text) => text.toLowerCase().includes(phrase.toLowerCase()))).toEqual([]);
   });
 
   it('says "job", "hiring owner" and "industry kit": never "role" for a job, "hiring manager" or "domain pack"', () => {
@@ -229,8 +223,7 @@ describe('the copy lint (AIV-P1-352)', () => {
     // Recruiter side: the buttons say "Create workspace"; the sign-in link and the branded page (AIV-P1-349) say "Create a workspace" and "Create your workspace".
     for (const key of ['home.nav.createWorkspace', 'access.noWorkspaceTitle', 'signup.submit'])
       expect(message(key), key).toBe('Create workspace');
-    // The website's call to action is the R-Website artboard's "Start a pilot" (AIV-P1-516).
-    expect(message('home.createWorkspace')).toBe('Start a pilot');
+    for (const key of ['home.createWorkspace']) expect(message(key), key).toBe('Create your workspace');
     expect(message('signIn.createWorkspace')).toBe('Create a workspace');
     // The candidate header says it too (AIV-P1-348: "Jobs", "Sign in" and "Create free account").
     for (const key of ['candidate.signup.create', 'candidate.signIn.createAccount', 'candidate.shell.createAccount'])

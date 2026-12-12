@@ -14,7 +14,7 @@ test('Scenario: The hero states the promise', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'See the work behind every score.' })).toBeVisible();
   await expect(page.getByText('Your team makes every hiring decision.')).toBeVisible();
   await expect(page.getByText('Evidence-based hiring')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Start a pilot' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create your workspace' }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'See the product' })).toBeVisible();
 });
 
@@ -73,7 +73,7 @@ test('Scenario: The demo person is labelled synthetic', async ({ page }) => {
 test('Scenario: Calls to action', async ({ page }) => {
   await page.goto('/');
   // Where sign-up leads is signup.spec.ts (AIV-P1-059).
-  const createLinks = page.getByRole('link', { name: 'Start a pilot' });
+  const createLinks = page.getByRole('link', { name: 'Create your workspace' });
   // The hero and the pilot band.
   await expect(createLinks).toHaveCount(2);
   for (const link of await createLinks.all()) await expect(link).toHaveAttribute('href', '/signup');

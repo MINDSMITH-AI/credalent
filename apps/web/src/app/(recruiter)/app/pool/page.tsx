@@ -1,9 +1,9 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { PageHeader } from '@credalent/ui';
-import { Pool } from '@/features/pool/components/Pool.tsx';
 import { loadPool } from '@/features/pool/services/loadPool.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
+import { PoolClient } from './PoolClient.tsx';
 
 export const generateMetadata = screenMetadata('pool');
 
@@ -16,7 +16,7 @@ export default async function PoolPage() {
   return (
     <>
       <PageHeader title={t('shell.nav.pool')} description={t('pool.description')} />
-      <Pool people={people} />
+      <PoolClient people={people} />
     </>
   );
 }

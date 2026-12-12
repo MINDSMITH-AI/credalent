@@ -41,15 +41,16 @@ import {
 // - the Pipeline counts where people stand now, not the artboard's running totals (a person is in one stage), and
 //   "Hired" is not a stage Credalent records, so it shows "—" and "not yet available" (AGENTS.md 1.7), linking to the
 //   decision packs;
-// - the artboard's header line counts people and jobs; "Evidence score" is the backed score with its "up to" range, as
+// - the column reads "Score backed by evidence", where the artboard says "Evidence score" (the copy lint's one notation);
+// - the artboard's header line counts people and jobs; "Score backed by evidence" is the backed score with its "up to" range, as
 //   on every page (AIV-P1-328);
 // - the stage is the current interview round ("Round 1 on 20 Nov") else the intake stage, as text (AIV-P2-007),
 //   not the artboard's chip; "At the needed level" is not drawn (the profile shows it per competency);
 // - "Next step" stays (AIV-P1-332): one rule names each person's real next action, a link to where it is done; the
 //   column is not drawn when no row has a step;
 // - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), as before;
-// - the Agent strip's suggested question asks Ask Credalent once the page is given `onAsk`; no MCP tool name is drawn
-//   until the tool it names is confirmed;
+// - the Agent strip's suggested question asks Ask Credalent and is drawn only when the member may ask (`onAsk`); no MCP
+//   tool name is drawn until the tool it names is confirmed;
 // - the "In a live process / All people" switch (AIV-P2-139) is the page's, above this table.
 
 export type PeopleView =
@@ -79,7 +80,7 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
 ];
 
 /** Everyone in a live process, one row per person, furthest along first. Ranking orders attention (AGENTS.md 1.5). */
-export function People({ view, onAsk }: { view: PeopleView; onAsk?: (question: string) => void }) {
+export function People({ view, onAsk }: { view: PeopleView; onAsk?: ((question: string) => void) | undefined }) {
   const t = useTranslations('people');
   const ready = view.status === 'ready' ? view : null;
   // No row with a step: the column is not drawn (AIV-P1-332).
@@ -115,11 +116,13 @@ export function People({ view, onAsk }: { view: PeopleView; onAsk?: (question: s
               </Select>
             </div>
           </div>
-          <Agent
-            prompt={t('agent.prompt')}
-            suggestions={[{ id: 'waiting', label: t('agent.waiting') }]}
-            onSelect={() => onAsk?.(t('agent.waiting'))}
-          />
+          {onAsk && (
+            <Agent
+              prompt={t('agent.prompt')}
+              suggestions={[{ id: 'waiting', label: t('agent.waiting') }]}
+              onSelect={() => onAsk(t('agent.waiting'))}
+            />
+          )}
           <PeoplePipeline view={ready} />
         </>
       )}

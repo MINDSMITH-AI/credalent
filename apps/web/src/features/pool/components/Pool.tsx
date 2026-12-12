@@ -15,20 +15,22 @@ import type { PoolPerson } from '../domain/pool.ts';
 //   against Senior Data Engineer"), its reason line ("Silver medallist", "open to offers") or "Invite": a pool person is
 //   not re-scored for a new job, and nothing here invites anyone (AGENTS.md 1.5);
 // - no "Match to a job" button and no avatar initials: not built, and @credalent/ui has no avatar;
-// - the Agent strip's question asks Ask Credalent once the page is given `onAsk`; no MCP tool name is drawn until the
+// - the Agent strip's question asks Ask Credalent and is drawn only when the member may ask (`onAsk`); no MCP tool name is drawn until the
 //   tool it names is confirmed;
 // - the people are not ranked: the pool is listed in the order the jobs list them.
 
-export function Pool({ people, onAsk }: { people: PoolPerson[]; onAsk?: (question: string) => void }) {
+export function Pool({ people, onAsk }: { people: PoolPerson[]; onAsk?: ((question: string) => void) | undefined }) {
   const t = useTranslations('pool');
   const question = t('agent.fit');
   return (
     <div className="flex flex-col gap-6">
-      <Agent
-        prompt={t('agent.prompt')}
-        suggestions={[{ id: 'fit', label: question }]}
-        onSelect={() => onAsk?.(question)}
-      />
+      {onAsk && (
+        <Agent
+          prompt={t('agent.prompt')}
+          suggestions={[{ id: 'fit', label: question }]}
+          onSelect={() => onAsk(question)}
+        />
+      )}
       <div className="grid gap-4 md:grid-cols-3">
         <Kpi
           label={t('kpi.inPool')}

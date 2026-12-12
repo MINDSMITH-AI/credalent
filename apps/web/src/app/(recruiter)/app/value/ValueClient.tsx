@@ -4,6 +4,7 @@ import type { FollowUpPolicy } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { Agent, Button } from '@credalent/ui';
 import { useRouter } from 'next/navigation';
+import { useAskAssistant } from '@/features/assistant';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { NorthStarPanel } from '@/features/insights/components/NorthStarPanel.tsx';
@@ -57,9 +58,7 @@ export function ValueClient({
   data,
   canSendEvidence,
   followUpPolicy,
-  onAsk,
 }: {
-  onAsk?: (question: string) => void;
   data: ValueDashboard;
   canSendEvidence: boolean;
   followUpPolicy: FollowUpPolicy;
@@ -67,16 +66,18 @@ export function ValueClient({
   const baseline = useBaselineController();
   const onRetry = useRetry();
   const t = useTranslations('value.agent');
+  const onAsk = useAskAssistant();
   const { metrics } = data;
   const ready = metrics.status === 'ready' ? metrics : null;
   return (
     <div className="flex flex-col gap-6">
-      {/* No onAsk is passed from the server page yet; the coordinator wires Ask Credalent at integration. */}
-      <Agent
-        prompt={t('prompt')}
-        suggestions={[{ id: 'measured', label: t('measured') }]}
-        onSelect={() => onAsk?.(t('measured'))}
-      />
+      {onAsk && (
+        <Agent
+          prompt={t('prompt')}
+          suggestions={[{ id: 'measured', label: t('measured') }]}
+          onSelect={() => onAsk(t('measured'))}
+        />
+      )}
       {ready && <NorthStarPanel reading={ready.northStar} />}
       <ValueLegend />
       <div className="grid items-stretch gap-6 lg:grid-cols-12">

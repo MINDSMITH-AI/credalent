@@ -33,7 +33,7 @@
     },
     "headline": "See the work behind <mark>every score.</mark>",
     "lead": "Compare a candidate’s work with the skills your team agreed on. See what is backed by evidence and what to ask in the interview.",
-    "createWorkspace": "Start a pilot",
+    "createWorkspace": "Create your workspace",
     "seeProduct": "See the product",
     "reassurance": "Your team makes every hiring decision.",
     "signIn": "Sign in",
@@ -1171,7 +1171,7 @@
     "columns": {
       "person": "Candidate",
       "job": "Jobs",
-      "score": "Evidence score",
+      "score": "Score backed by evidence",
       "stage": "Stage",
       "nextStep": "Next step",
       "open": "Open"
@@ -2753,7 +2753,7 @@
         "meta": "Logo and accent colour on candidate pages and client views"
       },
       "people": {
-        "title": "People and roles",
+        "title": "People and jobs",
         "meta": "Who can do what in this workspace"
       },
       "agents": {

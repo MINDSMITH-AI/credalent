@@ -17,10 +17,11 @@ beforeAll(async () => {
 });
 
 type ReadyView = Extract<PeopleView, { status: 'ready' }>;
+const asked = vi.fn();
 const show = (view: PeopleView) =>
   render(
     <IntlProvider {...intl}>
-      <People view={view} />
+      <People view={view} onAsk={asked} />
     </IntlProvider>,
   );
 
@@ -158,5 +159,18 @@ describe('People', () => {
     expect(within(pipeline).getByText('Applied').parentElement?.textContent).toContain('1');
     expect(within(pipeline).getByText('Hired · not yet available').parentElement?.textContent).toContain('—');
     expect(screen.getByRole('button', { name: 'Who has been waiting longest?' })).toBeTruthy();
+  });
+
+  it('draws no assistant strip for a member who may not ask, and asks the suggested question for one who may', async () => {
+    const { unmount } = render(
+      <IntlProvider {...intl}>
+        <People view={ready()} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Who has been waiting longest?' })).toBeNull();
+    unmount();
+    show(ready());
+    await userEvent.click(screen.getByRole('button', { name: 'Who has been waiting longest?' }));
+    expect(asked).toHaveBeenCalledWith('Who has been waiting longest?');
   });
 });

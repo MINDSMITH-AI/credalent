@@ -25,7 +25,7 @@ export function SettingsAreas({
 }: {
   areas: SettingsArea[];
   agent: { prompt: string; suggestion: string };
-  onAsk?: (question: string) => void;
+  onAsk?: ((question: string) => void) | undefined;
 }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -43,11 +43,13 @@ export function SettingsAreas({
   }, [areas]);
   return (
     <div className="flex flex-col gap-4">
-      <Agent
-        prompt={agent.prompt}
-        suggestions={[{ id: 'invite', label: agent.suggestion }]}
-        onSelect={() => onAsk?.(agent.suggestion)}
-      />
+      {onAsk && (
+        <Agent
+          prompt={agent.prompt}
+          suggestions={[{ id: 'invite', label: agent.suggestion }]}
+          onSelect={() => onAsk(agent.suggestion)}
+        />
+      )}
       <Card flush>
         {areas.map((area) => (
           <Accordion

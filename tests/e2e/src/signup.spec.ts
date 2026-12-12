@@ -22,7 +22,7 @@ for (const theme of themes) {
       if (request.isNavigationRequest()) urls.push(decodeURIComponent(request.url()));
     });
     await page.goto('/');
-    await page.getByRole('link', { name: 'Start a pilot' }).first().click();
+    await page.getByRole('link', { name: 'Create your workspace' }).first().click();
     // AIV-P1-349: the branded page, then its button starts the flow.
     await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
     await expectAccessible(page);
