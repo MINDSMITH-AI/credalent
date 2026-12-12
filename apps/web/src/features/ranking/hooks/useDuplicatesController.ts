@@ -11,7 +11,7 @@ import * as actions from '../services/mergeDuplicates.ts';
 
 /**
  * The ranking rows' duplicate actions (AIV-P1-018): one merge or undo preview open at a time, its reason, and Confirm,
- * the only thing that writes. A failed save keeps the dialog and reason so the person can try again.
+ * the only thing that writes. A merge folds the row into the earlier record whose preview is open (AIV-P1-474). A failed save keeps the dialog and reason so the person can try again.
  */
 export function useDuplicatesController(
   services: Pick<typeof actions, 'mergeDuplicate' | 'undoMerge'> = actions,
@@ -23,13 +23,14 @@ export function useDuplicatesController(
 
   const input = (dup: RowDuplicates, kind: 'merge' | 'undo') =>
     kind === 'merge'
-      ? { survivorId: dup.possible?.personId, mergedId: dup.personId, reason }
+      ? { survivorId: dialog?.survivorId, mergedId: dup.personId, reason }
       : { mergeId: dup.undo?.mergeId, reason };
 
   return {
-    isOpen: (rowId: string, kind: 'merge' | 'undo') => dialog?.rowId === rowId && dialog.kind === kind,
-    onOpenChange: (rowId: string, kind: 'merge' | 'undo', open: boolean) => {
-      setDialog(open ? { rowId, kind } : null);
+    isOpen: (rowId: string, kind: 'merge' | 'undo', survivorId?: string) =>
+      dialog?.rowId === rowId && dialog.kind === kind && dialog.survivorId === survivorId,
+    onOpenChange: (rowId: string, kind: 'merge' | 'undo', open: boolean, survivorId?: string) => {
+      setDialog(open ? { rowId, kind, survivorId } : null);
       if (open) {
         setReason('');
         setDone(null);

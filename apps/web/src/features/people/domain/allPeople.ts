@@ -19,7 +19,17 @@ export type SearchPeopleInput = z.infer<typeof searchPeopleSchema>;
  * Where a person stands on one job, in words: the talent pool (from that job), a closed job, or the application's stage.
  * Pool wins over closed: a person moved to the pool is still in the pool when the job closes.
  */
-export type Place = { jobId: string; jobTitle: string; kind: 'stage' | 'pool' | 'closed'; stage: Stage };
+export type Place = {
+  jobId: string;
+  jobTitle: string;
+  /**
+   * Set when another job has the same title (AIV-P1-475): its team when that tells them apart, otherwise when it was
+   * created.
+   */
+  apart?: { team: string } | { createdAt: Date };
+  kind: 'stage' | 'pool' | 'closed';
+  stage: Stage;
+};
 
 export type AllPeopleRow = {
   personId: string;
@@ -38,7 +48,16 @@ export type AllPeopleRow = {
 
 export type AllPeoplePage = { total: number; rows: AllPeopleRow[] };
 
-type Job = { id: string; title: string; closed: boolean };
+type Job = { id: string; title: string; closed: boolean; team: string | null; createdAt: Date };
+
+/** What tells a job apart from others of the same title: its team if no namesake shares it, else its creation date. */
+function apart(job: Job, jobs: Job[]): Place['apart'] {
+  const namesakes = jobs.filter((j) => j.title === job.title);
+  if (namesakes.length < 2) return undefined;
+  return job.team && namesakes.filter((j) => j.team === job.team).length === 1
+    ? { team: job.team }
+    : { createdAt: job.createdAt };
+}
 
 /** The page's people, in the order given (newest first), each with their applications as places. */
 export function toAllPeopleRows(
@@ -66,7 +85,8 @@ export function toAllPeopleRows(
       places: own.map(({ jobId, stage }) => {
         const job = byId.get(jobId) as Job;
         const kind = stage === 'in_pool' ? 'pool' : job.closed ? 'closed' : 'stage';
-        return { jobId, jobTitle: job.title, kind, stage };
+        const tell = apart(job, jobs);
+        return { jobId, jobTitle: job.title, ...(tell && { apart: tell }), kind, stage };
       }),
     };
   });

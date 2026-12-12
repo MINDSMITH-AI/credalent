@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import { CandidateError, type CandidatesContract } from '@credalent/candidates';
-import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createCandidates, createContactRecorder, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, createEvidenceRecords } from '@credalent/evidence/composition';
@@ -28,6 +28,7 @@ const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1'; // creates the workspaces: admin
 const MARIA = '0190d4a2-0000-7000-8000-0000000011cc'; // recruiter
 const LINA = '0190d4a2-0000-7000-8000-0000000011aa'; // interviewer
+const FAISAL = '0190d4a2-0000-7000-8000-0000000011ff'; // hiring owner, granted a job in AIV-P1-474's scenarios
 const NOW = new Date('2026-11-20T09:00:00.000Z');
 const DAY = 86_400_000;
 const cvHash = (n: number) => n.toString(16).padStart(64, '0');
@@ -70,6 +71,7 @@ const arrive = (
   hold?: () => Promise<void>,
 ) =>
   as(ALEX, workspaceId, async (ctx) => {
+    const fileIds = [crypto.randomUUID()];
     const result = await intake.receiveApplication(ctx, {
       jobId,
       person: {
@@ -81,10 +83,10 @@ const arrive = (
         synthetic: true,
       },
       source,
-      fileIds: [crypto.randomUUID()],
+      fileIds,
     });
     await hold?.();
-    return result;
+    return { ...result, fileIds };
   });
 
 // Waits until another connection is blocked on a row lock; gives up after 2 s, so a lock the code under test fails to
@@ -258,12 +260,152 @@ describe('Scenario: A likely duplicate needs a person', () => {
       { personId: first.personId, possible: [], merged: [] },
       {
         personId: second.personId,
-        possible: [{ personId: first.personId, displayName: 'Omar Al Suwaidi', reason: 'same_name' }],
+        possible: [{ personId: first.personId, displayName: 'Omar Al Suwaidi', reasons: ['same_name'] }],
         merged: [],
       },
     ]);
     const people = await as(ALEX, w1, (ctx) => candidates.listPeople(ctx));
     expect(people.map((p) => p.id)).toEqual(expect.arrayContaining([first.personId, second.personId]));
+  });
+});
+
+/** The files an arrival at NOW carried, as the merge preview lists them (AIV-P1-475). */
+const files = (arrival: { fileIds: string[] }) => arrival.fileIds.map((fileId) => ({ fileId, receivedAt: NOW }));
+
+/** What the worker's CV parse records (AIV-P1-025): the CV's contact on the record, never as an identifier. */
+const recordCvContact = (personId: string, contact: { emails: string[]; phones: string[] }) =>
+  withWorkspace(app, w1, (tx) => createContactRecorder()(tx, w1, personId, contact));
+
+// AIV-P1-474: a CV address never merges on its own (AIV-P1-025); the duplicate check reads it once parsed and flags the
+// arrival against every earlier record sharing it, contact matches first. AIV-P1-475: the preview shows each record's
+// contacts and files to admins and recruiters only.
+describe('Scenario: Same email and phone on another job is flagged against that record (AIV-P1-474)', () => {
+  const RANA = { emails: ['rana.khoury@example.com'], phones: ['+44 7700 900102'] };
+  let po: string;
+  let qaRana: string;
+  let vpRana: Awaited<ReturnType<typeof arrive>>;
+  let poRana: string;
+
+  beforeAll(async () => {
+    const qa = await newJob('QA Automation Engineer');
+    const vp = await newJob('VP of Product');
+    po = await newJob('Product Owner, Payments');
+    clock = new Date(NOW.getTime() + DAY);
+    // The oldest Rana shares her name only; the VP one her CV's email and phone too.
+    qaRana = (await arrive(qa, 'Rana Khoury', 'linkedin', { cv: 4741 })).personId;
+    await recordCvContact(qaRana, { emails: ['rana.k@example.com'], phones: [] });
+    clock = new Date(NOW.getTime() + 2 * DAY);
+    vpRana = await arrive(vp, 'Rana Khoury', 'email', { cv: 4742 });
+    await recordCvContact(vpRana.personId, RANA);
+    clock = new Date(NOW.getTime() + 3 * DAY);
+    // Add CVs on the second job: the CV hash only, then the parse records the same email and phone.
+    const batch = await as(MARIA, w1, (ctx) =>
+      intake.receiveBatch(ctx, {
+        jobId: po,
+        rightToProcessConfirmed: true,
+        wordingKey: 'import.rightToProcess.v1',
+        arrivals: [
+          {
+            person: {
+              displayName: 'Rana Khoury',
+              identifiers: [{ type: 'cv_hash', value: cvHash(4743) }],
+              synthetic: true,
+            },
+            source: 'email',
+            fileIds: [crypto.randomUUID()],
+          },
+        ],
+      }),
+    );
+    poRana = batch.applications[0]?.personId ?? '';
+    await recordCvContact(poRana, RANA);
+    clock = NOW;
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${w1}, ${FAISAL}, 'hiring_owner', 'active')`,
+      ),
+    );
+    await as(ALEX, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: FAISAL, jobId: po }));
+  });
+
+  // SAFETY: mutation check: dropped the contact-first sort from detectDuplicates -> this test failed (the name-only record came first)
+  it('her new record is flagged against the VP record first, with every reason, then the name-only one; nothing merged', async () => {
+    expect(new Set([qaRana, vpRana.personId, poRana]).size).toBe(3);
+    const [report] = await as(MARIA, w1, (ctx) => candidates.detectDuplicates(ctx, [poRana]));
+    expect(report?.possible).toEqual([
+      { personId: vpRana.personId, displayName: 'Rana Khoury', reasons: ['same_email', 'same_phone', 'same_name'] },
+      { personId: qaRana, displayName: 'Rana Khoury', reasons: ['same_name'] },
+    ]);
+    expect(report?.merged).toEqual([]);
+    expect(
+      await rows(sql`select id from candidates.merge where merged_id = ${poRana} or survivor_id = ${poRana}`),
+    ).toEqual([]);
+    // The Add CVs summary counts her once: "1 person · 1 possible duplicate to check".
+    expect(await possibleMatches(po)).toEqual({ cvs: 1, people: 1, matched: 1 });
+  });
+
+  it('Scenario: Nothing personal leaves the database: no event holds her email or phone', async () => {
+    for (const schema of ['candidates', 'intake'] as const) {
+      const payloads = await rows<{ payload: string }>(
+        sql`select payload::text as payload from ${sql.identifier(schema)}.outbox`,
+      );
+      expect(payloads.length).toBeGreaterThan(0);
+      expect(payloads.map((r) => r.payload).join('\n')).not.toMatch(/rana\.khoury@|\+447700900102/);
+    }
+  });
+
+  it('Scenario: Different names with nothing shared are not paired: Arjun Menon and Kristine Dela Cruz', async () => {
+    const job = await newJob('Engineering Manager');
+    const kristine = await arrive(job, 'Kristine Dela Cruz', 'linkedin', { cv: 4744 });
+    await recordCvContact(kristine.personId, {
+      emails: ['kristine.delacruz@example.com'],
+      phones: ['+44 7700 900301'],
+    });
+    const arjun = await arrive(job, 'Arjun Menon', 'email', { cv: 4745 });
+    await recordCvContact(arjun.personId, { emails: ['arjun.menon@example.com'], phones: ['+44 7700 900202'] });
+    const [report] = await as(MARIA, w1, (ctx) => candidates.detectDuplicates(ctx, [arjun.personId]));
+    expect(report?.possible.map((p) => p.personId)).not.toContain(kristine.personId);
+  });
+
+  it('the merge preview shows both records’ emails, phones and files to a recruiter and an admin', async () => {
+    for (const member of [MARIA, ALEX]) {
+      const preview = await as(member, w1, (ctx) => candidates.previewMerge(ctx, vpRana.personId, poRana));
+      expect(preview.survivor).toMatchObject({
+        emails: ['rana.khoury@example.com'],
+        phones: ['+447700900102'],
+        applications: [
+          { files: vpRana.fileIds.map((fileId) => ({ fileId, receivedAt: new Date(NOW.getTime() + 2 * DAY) })) },
+        ],
+      });
+      expect(preview.merged).toMatchObject({ emails: ['rana.khoury@example.com'], phones: ['+447700900102'] });
+    }
+  });
+
+  // SAFETY: mutation check: removed `await authorize(ctx, 'candidate.duplicates')` from previewMerge -> the interviewer and hiring owner cases failed (the preview with her contacts came back)
+  it.each([
+    ['the job’s hiring owner', FAISAL],
+    ['an interviewer', LINA],
+  ])(
+    'Scenario Outline: %s gets 403 from the merge preview and the merge, and nothing is merged',
+    async (_role, member) => {
+      await expect(as(member, w1, (ctx) => candidates.previewMerge(ctx, vpRana.personId, poRana))).rejects.toThrow(
+        ForbiddenError,
+      );
+      await expect(
+        as(member, w1, (ctx) => candidates.mergePeople(ctx, vpRana.personId, poRana, 'Same Rana')),
+      ).rejects.toThrow(ForbiddenError);
+      expect((await as(ALEX, w1, (ctx) => candidates.getPerson(ctx, poRana)))?.mergedIntoId).toBeNull();
+    },
+  );
+
+  // SAFETY: mutation check: ALTER POLICY person_tenant_isolation ON candidates.person USING (true) -> this test failed (W2 read her record)
+  it('row-level security hides her records and contact from another workspace, with no WHERE clause on the workspace', async () => {
+    const hers = sql`select id from candidates.person where 'rana.khoury@example.com' = any(emails)`;
+    expect(await rows(hers)).toHaveLength(2);
+    expect(await rows(hers, w2)).toEqual([]);
+    const identifiers = sql`select value from candidates.person_identifier where person_id = ${poRana}`;
+    expect(await rows(identifiers)).toHaveLength(1);
+    expect(await rows(identifiers, w2)).toEqual([]);
   });
 });
 
@@ -302,13 +444,17 @@ describe('Scenario: Merge preview, confirm and undo', () => {
       survivor: {
         personId: huda.personId,
         displayName: 'Huda Al Mansoori',
-        applications: [{ jobId: job, stage: 'new', sources: ['referral'] }],
+        emails: [],
+        phones: [],
+        applications: [{ jobId: job, stage: 'new', sources: ['referral'], files: files(huda) }],
         evidenceSources: 2,
       },
       merged: {
         personId: dup.personId,
         displayName: 'Huda Al  Mansoori',
-        applications: [{ jobId: other, stage: 'new', sources: ['whatsapp'] }],
+        emails: [],
+        phones: [],
+        applications: [{ jobId: other, stage: 'new', sources: ['whatsapp'], files: files(dup) }],
         evidenceSources: 2,
       },
     });

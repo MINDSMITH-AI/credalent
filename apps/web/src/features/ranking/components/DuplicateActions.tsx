@@ -3,7 +3,15 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
 import { useId } from 'react';
-import { MERGE_REASON_MAX, type DuplicatesView, type MergeSide, type RowDuplicates } from '../domain/duplicates.ts';
+import {
+  basisKey,
+  differences,
+  flagBasisKey,
+  MERGE_REASON_MAX,
+  type DuplicatesView,
+  type MergeSide,
+  type RowDuplicates,
+} from '../domain/duplicates.ts';
 
 // AIV-P1-018: duplicate applicants on the ranked table's candidate cell, from the Inbox artboard's flag chip
 // (docs/01-design/artboards/Inbox.dc.html) and the shared preview-confirm card. Deviations:
@@ -16,7 +24,12 @@ import { MERGE_REASON_MAX, type DuplicatesView, type MergeSide, type RowDuplicat
 // - the preview names each application's job, its stage and its sources as chips, and counts evidence sources; it
 //   does not list each evidence item (the evidence profile is AIV-P1-043);
 // - AIV-P1-284: the prompt names another job the earlier record applied to, "Possible duplicate of {name} from “{job}”.",
-//   which the artboard does not draw, so the recruiter sees where the match is; with none they can see, no "from".
+//   which the artboard does not draw, so the recruiter sees where the match is; with none they can see, no "from";
+// - AIV-P1-474, AIV-P1-475: every earlier record the row may duplicate is named, those sharing an email or phone first,
+//   each with its basis ("…: same email and phone.") and its own "Merge?"; the preview sets both records side by side
+//   with their emails, phones, files (each opens through the 5-minute file link, never a URL in the address bar) and
+//   jobs, a basis line ("Same email, same phone, same name"), and "Different" on what does not match. None of it is
+//   drawn on an artboard.
 
 /** The row's duplicate flags and actions; renders nothing for a row without duplicates or a viewer who cannot merge. */
 export function DuplicateActions({
@@ -31,7 +44,6 @@ export function DuplicateActions({
   const t = useTranslations('ranking.duplicates');
   const reasonId = useId();
   const { possible, undo } = duplicates;
-  const from = possible?.from;
   const reasonField = (
     <div className="mt-4 flex flex-col gap-1.5">
       <Label htmlFor={reasonId}>{t('reason')}</Label>
@@ -79,41 +91,96 @@ export function DuplicateActions({
           )}
         </span>
       )}
-      {possible && (
-        <span className="flex flex-wrap items-center gap-2 text-meta text-text-2">
-          {from ? t('possibleFrom', { name: possible.name, job: from }) : t('possible', { name: possible.name })}
-          <PreviewConfirmCard
-            {...card}
-            title={t('mergeTitle', { merged: possible.merged.name, survivor: possible.survivor.name })}
-            trigger={<Button size="compact">{t('merge')}</Button>}
-            open={view.isOpen(rowId, 'merge')}
-            onOpenChange={(open) => view.onOpenChange(rowId, 'merge', open)}
-            confirmLabel={t('confirm')}
-            pendingLabel={t('pending')}
-            confirmDisabled={!view.canConfirm(duplicates, 'merge')}
-            onConfirm={() => view.onConfirm(duplicates, 'merge')}
-          >
-            <p>{t(`why.${possible.reason}`)}</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Side heading={t('stays', { name: possible.survivor.name })} side={possible.survivor} />
-              <Side heading={t('mergedIn', { name: possible.merged.name })} side={possible.merged} />
-            </div>
-            <p className="mt-4 font-semibold">{t('nothingDeleted', { name: possible.survivor.name })}</p>
-            {reasonField}
-          </PreviewConfirmCard>
-        </span>
-      )}
+      {possible.map((p) => {
+        const basis = t('flagBasis', { basis: flagBasisKey(p.reasons) });
+        const different = differences(p);
+        return (
+          <span key={p.personId} className="flex flex-wrap items-center gap-2 text-meta text-text-2">
+            {p.from ? t('possibleFrom', { name: p.name, job: p.from, basis }) : t('possible', { name: p.name, basis })}
+            <PreviewConfirmCard
+              {...card}
+              title={t('mergeTitle', { merged: p.merged.name, survivor: p.survivor.name })}
+              trigger={<Button size="compact">{t('merge')}</Button>}
+              open={view.isOpen(rowId, 'merge', p.personId)}
+              onOpenChange={(open) => view.onOpenChange(rowId, 'merge', open, p.personId)}
+              confirmLabel={t('confirm')}
+              pendingLabel={t('pending')}
+              confirmDisabled={!view.canConfirm(duplicates, 'merge')}
+              onConfirm={() => view.onConfirm(duplicates, 'merge')}
+            >
+              <p className="font-semibold">{t('basis', { basis: basisKey(p.reasons) })}</p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Side heading={t('stays', { name: p.survivor.name })} side={p.survivor} different={different} />
+                <Side heading={t('mergedIn', { name: p.merged.name })} side={p.merged} different={different} />
+              </div>
+              <p className="mt-4 font-semibold">{t('nothingDeleted', { name: p.survivor.name })}</p>
+              {reasonField}
+            </PreviewConfirmCard>
+          </span>
+        );
+      })}
     </span>
   );
 }
 
-function Side({ heading, side }: { heading: string; side: MergeSide }) {
+function Side({
+  heading,
+  side,
+  different,
+}: {
+  heading: string;
+  side: MergeSide;
+  different: ReturnType<typeof differences>;
+}) {
   const t = useTranslations('ranking.duplicates');
   const tStage = useTranslations('ranking.stages');
   const tSource = useTranslations('addApplicants.sources');
+  const mark = (on: boolean) => on && <Chip>{t('different')}</Chip>;
+  const values = (list: string[]) =>
+    list.length === 0 ? <span className="text-text-2">{t('noneOnFile')}</span> : list.join(', ');
   return (
     <section className="flex flex-col gap-2 rounded-card border border-border p-3">
       <h3 className="text-body font-semibold text-text">{heading}</h3>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-meta">
+        <dt className="text-text-2">{t('fields.name')}</dt>
+        <dd className="flex flex-wrap items-center gap-1.5 break-words">
+          {side.name}
+          {mark(different.name)}
+        </dd>
+        <dt className="text-text-2">{t('fields.emails')}</dt>
+        <dd className="flex flex-wrap items-center gap-1.5 break-all">
+          {values(side.emails)}
+          {mark(different.emails)}
+        </dd>
+        <dt className="text-text-2">{t('fields.phones')}</dt>
+        <dd className="flex flex-wrap items-center gap-1.5">
+          {values(side.phones)}
+          {mark(different.phones)}
+        </dd>
+        <dt className="text-text-2">{t('fields.files')}</dt>
+        <dd>
+          {side.files.length === 0 ? (
+            <span className="text-text-2">{t('noneOnFile')}</span>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {side.files.map((file) => (
+                <li key={file.fileId}>
+                  {/* The opaque id only: the route redirects to a 5-minute link, kept out of the address bar. */}
+                  <a
+                    href={`/api/files/${file.fileId}/link`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all text-text underline underline-offset-3"
+                  >
+                    {file.name ?? t('file')}
+                  </a>{' '}
+                  <span className="text-text-2">{t('received', { date: file.receivedAt })}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
+      </dl>
       {side.applications.length === 0 ? (
         <p className="text-meta text-text-2">{t('noApplications')}</p>
       ) : (

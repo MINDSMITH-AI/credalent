@@ -50,19 +50,24 @@ export function exactReason(
 
 const shares = (x: string[], y: string[]) => x.some((v) => y.includes(v));
 
-/** Why two records may be one person: a recruiter decides. */
-export type LikelyReason = 'same_name' | 'same_contact';
+/** Why two records may be one person: a recruiter decides. In the order a recruiter weighs them: contact first. */
+export const LIKELY_REASONS = ['same_email', 'same_phone', 'same_name'] as const;
+export type LikelyReason = (typeof LIKELY_REASONS)[number];
 
 /**
- * Likely the same person: the same name, or an email or phone on both records. Two people never share an identifier
- * (they would be one person already), so a shared address means at least one came from a CV, which is unverified
- * (AIV-P1-025): a person confirms it, nothing merges on it.
+ * Every reason two records are likely the same person, contact first (AIV-P1-474): an email or a phone on both, and the
+ * same name; empty when they share none. Two people never share an identifier (they would be one person already), so
+ * a shared address means at least one came from a CV, which is unverified (AIV-P1-025): a person confirms it, nothing
+ * merges on it.
  */
-export function likelyReason(
+export function likelyReasons(
   a: Pick<Person, 'displayName' | 'emails' | 'phones'>,
   b: Pick<Person, 'displayName' | 'emails' | 'phones'>,
-): LikelyReason | null {
-  if (sameName(a.displayName, b.displayName)) return 'same_name';
-  if (shares(a.emails, b.emails) || shares(a.phones, b.phones)) return 'same_contact';
-  return null;
+): LikelyReason[] {
+  const found: Record<LikelyReason, boolean> = {
+    same_email: shares(a.emails, b.emails),
+    same_phone: shares(a.phones, b.phones),
+    same_name: sameName(a.displayName, b.displayName),
+  };
+  return LIKELY_REASONS.filter((reason) => found[reason]);
 }

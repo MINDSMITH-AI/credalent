@@ -12,9 +12,11 @@ const fake = vi.hoisted(() => ({
   applications: vi.fn(),
   listJobs: vi.fn(),
   getUser: vi.fn(),
+  logInfo: vi.fn(),
 }));
 const ctx = () => ({ userId: 'u1', workspaceId: W1, role: fake.role, status: 'active', tx: {} }) as WorkspaceContext;
 vi.mock('@credalent/observability', () => ({
+  log: { info: fake.logInfo, warn: vi.fn(), error: vi.fn() },
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),
 }));
@@ -85,6 +87,16 @@ describe('searchPeople', () => {
     // A name not read yet is null, so the page says "Name not read yet".
     // A closed job reads as closed.
     expect(page.rows[1]).toMatchObject({ personId: 'p-2', name: null, places: [{ kind: 'closed' }] });
+  });
+
+  // AIV-P1-475: the query is a name or email fragment, personal data (AGENTS.md 1.2).
+  it('logs the result count, never the query', async () => {
+    await searchPeople({ query: 'Fatima', page: 0, archived: false });
+    expect(fake.logInfo).toHaveBeenCalledWith(
+      { area: 'people', 'people.count': 2, 'people.total': 52 },
+      'people searched',
+    );
+    expect(JSON.stringify(fake.logInfo.mock.calls)).not.toContain('Fatima');
   });
 
   it('under "Archived", says who archived each person, by display name, when and why (AIV-P2-140)', async () => {

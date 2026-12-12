@@ -121,7 +121,7 @@ describe('loadAddCvs', () => {
     fake.duplicates.mockResolvedValue([
       {
         personId: 'p-lukas',
-        possible: [{ personId: 'p-lukas-0', displayName: 'Lukas Schmidt', reason: 'same_name' }],
+        possible: [{ personId: 'p-lukas-0', displayName: 'Lukas Schmidt', reasons: ['same_name'] }],
         merged: [],
       },
       { personId: 'p-hessa', possible: [], merged: [] },

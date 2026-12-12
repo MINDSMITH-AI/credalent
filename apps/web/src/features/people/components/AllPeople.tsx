@@ -35,6 +35,8 @@ import { ArchiveDialog } from './ArchiveDialog.tsx';
 // AIV-P2-140 adds, with no artboard: the "Active" / "Archived" filter beside the search, a tick per row with the shared
 // bulk bar (a page is 50, the most one confirm takes), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
 // and "Was archived on …" once a new application brought them back.
+// AIV-P1-475 adds, with no artboard: a job that shares its title with another reads with its team or creation date,
+// "QA Automation Engineer · Payments platform", so two same-named rows can be told apart.
 
 const cells: (Omit<DataTableColumn<AllPeopleRow>, 'header'> & {
   id: 'person' | 'where' | 'firstArrived' | 'latestArrival';
@@ -257,9 +259,15 @@ function WhereCell({ row }: { row: AllPeopleRow }) {
 
 function PlaceLine({ place }: { place: Place }) {
   const t = useTranslations('people.all');
-  if (place.kind === 'pool') return t('pool', { job: place.jobTitle });
-  if (place.kind === 'closed') return t('closed', { job: place.jobTitle });
-  return t('place', { job: place.jobTitle, stage: t(`stages.${place.stage}`) });
+  const { apart, jobTitle } = place;
+  const job = !apart
+    ? jobTitle
+    : 'team' in apart
+      ? t('jobTeam', { job: jobTitle, team: apart.team })
+      : t('jobCreated', { job: jobTitle, date: apart.createdAt });
+  if (place.kind === 'pool') return t('pool', { job });
+  if (place.kind === 'closed') return t('closed', { job });
+  return t('place', { job, stage: t(`stages.${place.stage}`) });
 }
 
 function DateCell({ at }: { at: Date | null }) {
