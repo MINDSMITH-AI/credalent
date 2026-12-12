@@ -91,6 +91,11 @@ const show = (value = view(), sent = { respondedAt: null as Date | null, respons
     </IntlProvider>,
   );
 const card = (name: string) => screen.getByRole('article', { name });
+/** Each card's name and badge, in page order (AIV-P1-471). */
+const badges = () =>
+  screen
+    .getAllByRole('article')
+    .map((a) => `${a.querySelector('h2')?.textContent}: ${a.firstElementChild?.textContent}`);
 const answer = (name: string, choice: string) =>
   within(screen.getByRole('radiogroup', { name: `Your answer for ${name}` })).getByRole('radio', { name: choice });
 
@@ -103,12 +108,12 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(header.textContent).toContain('Answer by Tue 8 Dec');
     expect(screen.getByText('QA Automation Engineer · Dubai')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      '3 people worth interviewing, from 21 applicants',
+      '3 people on this shortlist, from 21 applicants',
     );
     expect(screen.getByText('Layla Haddad, your recruiter')).toBeTruthy();
     expect(screen.getByText('Hi Huda, here are the 3 strongest of 21 for the QA role.')).toBeTruthy();
     const priya = card('Priya Nair');
-    expect(priya.textContent).toContain('Recommended');
+    expect(priya.textContent).toContain('Option 1');
     expect(within(priya).getByRole('img', { name: '82 of 100 backed by evidence' })).toBeTruthy();
     for (const text of ['72% verified', '7 of 11 competencies at your level', 'Automated test suites, inspected'])
       expect(priya.textContent).toContain(text);
@@ -220,12 +225,48 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
   it('Scenario: A link shared before answer-by dates shows no "Answer by" and every other section', () => {
     show(view(null));
     expect(document.body.textContent).not.toContain('Answer by');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 people worth interviewing');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 people on this shortlist');
     const side = screen.getByRole('heading', { name: 'Side by side' }).parentElement as HTMLElement;
     // AIV-P1-328: each row reads "82 of 100", never "82%".
     expect(side.textContent).toContain('82 of 100');
     expect(side.textContent).not.toMatch(/\d%/);
     expect(screen.getByRole('heading', { name: 'What the numbers mean' })).toBeTruthy();
     expect(card('Priya Nair').textContent).toContain('Verified share not yet available');
+  });
+});
+
+// AIV-P1-471: the client view says only what is true.
+describe('Feature: The client view says only what is true', () => {
+  // SAFETY: mutation check: restored `index === 0` for the badge in ClientPage -> this test failed (Priya "Recommended")
+  it('Scenario: Nobody is "Recommended" unless the recruiter says so', () => {
+    show();
+    expect(badges()).toEqual(['Priya Nair: Option 1', 'Daniel Novak: Option 2', 'Hessa Al Mazrouei: Option 3']);
+    expect(document.body.textContent).not.toContain('Recommended');
+  });
+
+  it('Scenario: "Recommended" follows the recruiter\'s choice, listed first', () => {
+    show({ ...view(), recommended: [id(2)] } as ClientView);
+    expect(badges()).toEqual(['Daniel Novak: Recommended', 'Priya Nair: Option 2', 'Hessa Al Mazrouei: Option 3']);
+  });
+
+  it('Scenario: A competency backed only by a scorecard is not called inspected', () => {
+    const interviewed = MEMBERS.map((m, i) =>
+      i === 0
+        ? { ...m, strengths: [{ name: 'Set product strategy', source: 'interview' as const }], interview: true }
+        : m,
+    );
+    show(view({ members: interviewed }));
+    expect(card('Priya Nair').textContent).toContain('Set product strategy, shown in interview');
+    expect(card('Priya Nair').textContent).not.toContain('inspected');
+    expect(document.body.textContent).toContain('counting work we could inspect and what interviewers saw');
+    expect(document.body.textContent).not.toContain('counting only work we could inspect');
+  });
+
+  it('Scenario: The headline does not judge people who were not assessed', () => {
+    show(view({ members: MEMBERS.slice(0, 1), applicants: 4, notAssessed: 3 }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      '1 person on this shortlist, from 4 applicants · 3 not assessed yet',
+    );
+    expect(document.body.textContent).not.toContain('worth interviewing');
   });
 });

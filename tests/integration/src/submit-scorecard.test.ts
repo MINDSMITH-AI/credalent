@@ -298,9 +298,11 @@ describe('Scenario: Submitting applies the change', () => {
 
     expect((await latest(d.candidateId))?.backedScore).toBe(75);
     const ranking = await as(AYESHA, w1, (ctx) => assessment.listRanking(ctx, sae));
-    expect(ranking.status === 'ranked' && ranking.rows.find((r) => r.candidateId === d.candidateId)?.backedScore).toBe(
-      75,
-    );
+    const row = ranking.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === d.candidateId) : undefined;
+    expect(row?.backedScore).toBe(75);
+    // AIV-P1-471: the interviewer's rating sets Retrieval's level, so the client reads it "shown in interview", never
+    // "inspected"; a competency the rating did not touch is not marked.
+    expect(row?.skills.filter((s) => s.interview).map((s) => s.competencyId)).toEqual([RETRIEVAL]);
     expect(await written(d.candidateId, d.interviewId)).toMatchObject({
       status: 'completed',
       results: 2,

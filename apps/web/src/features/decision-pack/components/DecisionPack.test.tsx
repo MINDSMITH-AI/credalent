@@ -308,15 +308,16 @@ describe('DecisionPack', () => {
 
   // SAFETY: mutation check: set hasFocus to 'no' in SummaryText -> this test failed (no focus)
   // AIV-P2-012 adds the hiring owner's choices: offered, read-only here (no controller), and none pre-selected.
-  it('Scenario: The recommendation reads as the recruiter\'s, marked "Prepared with Credalent", and no decision option is pre-selected', () => {
+  // AIV-P1-471: an AI suggestion is never labelled the recruiter's own recommendation (AGENTS.md 1.5).
+  it("Scenario: The AI summary is labelled as Credalent's suggestion, and no decision option is pre-selected", () => {
     const huda = { ...sara, recommendation: { ...sara.recommendation, focus: 'Cost and reliability' } };
     show(page([member('p3', 'Huda Al Mansoori', { status: 'ready', summary: huda })]));
     const card = screen.getByRole('region', { name: 'Huda Al Mansoori' });
-    expect(within(card).getByText('Your recommendation:').textContent).toBe(
-      'Your recommendation: advance, and look into Cost and reliability next [1]',
+    expect(within(card).getByText('Credalent’s suggestion:').textContent).toBe(
+      'Credalent’s suggestion: advance, and look into Cost and reliability next [1]',
     );
-    expect(within(card).getByText('Prepared with Credalent')).toBeTruthy();
-    expect(card.textContent).not.toContain("Credalent's recommendation");
+    expect(within(card).getByText('Prepared with Credalent · A person decides.')).toBeTruthy();
+    expect(card.textContent).not.toContain('Your recommendation');
     expect(
       within(card)
         .getAllByRole('radio')
@@ -345,7 +346,28 @@ describe('DecisionPack', () => {
       'Python services',
     );
     expect(card.textContent).not.toContain('Cost and reliability');
-    expect(within(card).queryByText('Your recommendation:')).toBeNull();
+    expect(within(card).queryByText('Credalent’s suggestion:')).toBeNull();
+  });
+
+  it("Scenario: The AI summary sits beside the interviewer's view, both visible when they differ (AIV-P1-471)", () => {
+    const hold = { ...sara, recommendation: { ...sara.recommendation, action: 'hold' as const } };
+    const fatima = {
+      ...member('p4', 'Fatima Al Hammadi', { status: 'ready', summary: hold }),
+      scorecards: [
+        { interviewId: 'i1', round: 1, roundName: null, by: 'Ayesha Perera', recommendation: 'shortlist' as const },
+        { interviewId: 'i2', round: 1, roundName: null, by: 'Rami Panel', recommendation: null },
+      ],
+    };
+    show(page([fatima]));
+    const card = screen.getByRole('region', { name: 'Fatima Al Hammadi' });
+    expect(within(card).getByText(/^Credalent’s suggestion:/).textContent).toContain('hold');
+    // One line per scorecard whose recommendation the reader may see.
+    expect(
+      within(card)
+        .getAllByText(/ interviewer: /)
+        .map((p) => p.textContent),
+    ).toEqual(['Round 1 interviewer: Recommend for the Round 2 shortlist']);
+    expect(card.textContent).not.toContain('Your recommendation');
   });
 
   it('Scenario: Loading and empty: "Preparing summary" with the scores shown; The empty pack teaches the next step', () => {

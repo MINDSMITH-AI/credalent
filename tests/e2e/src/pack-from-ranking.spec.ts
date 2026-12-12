@@ -477,13 +477,14 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
     /^\[1\]Claim, not yet shown in work ?Source: CV\[2\]Source: the assessment$/,
     '[1]Source: the assessment',
   ]);
-  // AIV-P1-165: the recommendation is the recruiter's, marked "Prepared with Credalent".
+  // AIV-P1-471: the AI summary is Credalent's suggestion, never "Your recommendation", and a person decides.
   // AIV-P1-270: work meets the need on 55% of the weight, but two mandatory competencies are short of it, so the card
   // recommends holding and names the mandatory evidence to look into: what would lift it, never a rejection.
-  await expect(sara.getByText('Your recommendation:')).toHaveText(
-    'Your recommendation: hold, and look into Cost and reliability next [1]',
+  await expect(sara.getByText('Credalent’s suggestion:')).toHaveText(
+    'Credalent’s suggestion: hold, and look into Cost and reliability next [1]',
   );
-  await expect(sara.getByText('Prepared with Credalent')).toBeVisible();
+  await expect(sara.getByText('Prepared with Credalent · A person decides.')).toBeVisible();
+  await expect(sara).not.toContainText('Your recommendation');
   // AIV-P1-165: the top summary, one line per person in the pack's order. Everyone here has 55 backed, so the line
   // says they are level (the order by evidence score is proven in pack.test.ts and loadPack.test.ts).
   const top = page.getByRole('region', { name: 'Summary' });
@@ -501,7 +502,7 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   await expect(arjun.getByRole('list', { name: 'Strengths shown by evidence' }).getByRole('listitem')).toHaveText([
     /^Python service engineering/,
   ]);
-  await expect(arjun.getByText('Your recommendation:')).toHaveCount(0);
+  await expect(arjun.getByText('Credalent’s suggestion:')).toHaveCount(0);
   // Each sentence links to the evidence item it rests on: by keyboard, to the item on Sara's profile.
   const source = sara.getByRole('link', { name: 'Source: rag-service' });
   // From her name, the stop before her card's sources. From the top of the page Tab crosses the sidebar, the job's
@@ -655,7 +656,7 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
     await expect(card.getByText(`${workspaceName} recommends:`)).toHaveText(
       `${workspaceName} recommends: hold, and look into Cost and reliability next [1]`,
     );
-    await expect(card.getByText('Prepared with Credalent')).toBeVisible();
+    await expect(card.getByText('Prepared with Credalent · A person decides.')).toBeVisible();
   }
   // Maria Santos is not in the pack.
   await expect(view.getByRole('region', { name: 'Maria Santos' })).toHaveCount(0);

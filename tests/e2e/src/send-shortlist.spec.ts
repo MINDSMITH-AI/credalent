@@ -173,7 +173,8 @@ async function sendAnother(page: Page) {
     await expect(page.getByRole('button', { name: /^Preview as / })).toBeVisible({ timeout: 2000 });
   }).toPass();
 }
-const box = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(name) });
+// A person's tick, never their "Recommend … to the client" box (AIV-P1-471).
+const box = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(`^(?!Recommend ).*${name}`) });
 
 test('Scenario: The three steps, ticked by the Interview suggestion, with no contact detail of any candidate', async ({
   page,
@@ -199,9 +200,16 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await openSend(page);
   const note = 'Hi Huda, here are the 3 strongest of 21 for the QA role. One click on each tells me who to book.';
   await page.getByRole('textbox', { name: 'Your note to the client' }).fill(note);
+  // AIV-P1-471: nobody is recommended until she says so; Daniel Novak, ticked "Recommend", leads the client's page.
+  const recommend = page.getByRole('checkbox', { name: 'Recommend Daniel Novak to the client' });
+  await expect(recommend).not.toBeChecked();
+  await recommend.check();
   await page.getByRole('button', { name: 'Preview as Huda Client' }).click();
   const dialog = page.getByRole('dialog', { name: 'Preview as Huda Client' });
   await expect(dialog).toContainText(note);
+  await expect(dialog.getByRole('article').first()).toContainText('Recommended');
+  await expect(dialog.getByRole('article').first()).toContainText('Daniel Novak');
+  await expect(dialog.getByRole('article').nth(1)).toContainText('Option 2');
   expect((await dialog.boundingBox())?.width).toBe(1180); // a whole page, so wider than other dialogs (AIV-P1-308)
   for (const [name] of PEOPLE.slice(0, 3)) await expect(dialog).toContainText(name);
   await expect(dialog).toContainText('% verified');
@@ -230,6 +238,16 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
       ),
     );
     expect(row).toEqual({ wait: 30, remind: true });
+    // The recommendation is stored on the share and audited with it, by opaque id.
+    const [audit] = await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute<{ recommended: string; view: string[] }>(
+        sql`select a.after->>'recommended' as recommended, s.view->'recommended' as view
+          from audit.entry a join decisions.pack_share s on s.id::text = a.after->>'shareId'
+          where a.action = 'pack.shared'`,
+      ),
+    );
+    expect(audit?.recommended).toMatch(/^[0-9a-f-]{36}$/);
+    expect(audit?.view).toEqual([audit?.recommended]);
   } finally {
     await db.$client.end();
   }
@@ -346,10 +364,14 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   await expect(header).toContainText('Falcon Pay');
   await expect(header).toContainText(/Answer by \w{3} \d{1,2} \w{3}/);
   await expect(page.getByText('QA Automation Engineer', { exact: false }).first()).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/people worth interviewing, from 4 applicants$/);
+  // AIV-P1-471: the headline judges nobody; the last send recommended nobody, so no card is "Recommended".
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    /people on this shortlist, from 4 applicants( · \d+ not assessed yet)?$/,
+  );
   await expect(page.getByText('One click on each tells me who to book.')).toBeVisible();
   const first = page.getByRole('article').first();
-  await expect(first).toContainText('Recommended');
+  await expect(first).toContainText('Option 1');
+  await expect(page.getByText('Recommended', { exact: true })).toHaveCount(0);
   await expect(first.getByRole('img', { name: /^\d+ of 100 backed by evidence$/ })).toBeVisible();
   await expect(first).toContainText('% verified');
   await expect(first).toContainText(/\d+ of 1 competenc(y|ies) at your level/);

@@ -16,7 +16,7 @@ import { cellStrength } from '../domain/matrix.ts';
 import { scoreHistory, type HistoryStep, type ScoreEntry } from '../domain/history.ts';
 import { selectGaps } from '../domain/questions.ts';
 import type { Outcome } from '../domain/outcome.ts';
-import { withInterviewChanges, type InterviewChange, type Rating } from '../domain/scoreChange.ts';
+import { provenByInterview, withInterviewChanges, type InterviewChange, type Rating } from '../domain/scoreChange.ts';
 import type { InterviewChangeRow } from './scoreChange.ts';
 
 export type StoredAssessment = Assessment & {
@@ -44,6 +44,8 @@ export type AssessmentStore = {
   byId(workspaceId: string, id: string): Promise<StoredAssessment | null>;
   /** The candidate's applied interview changes for the job, oldest first (AIV-P1-117). */
   interviewChanges(workspaceId: string, candidateId: string, jobId: string): Promise<InterviewChange[]>;
+  /** Every candidate's applied interview changes for the job, oldest first (AIV-P1-471: "shown in interview"). */
+  interviewChangesForJob(workspaceId: string, jobId: string): Promise<JobInterviewChange[]>;
   insertInterviewChanges(rows: InterviewChangeRow[]): Promise<void>;
   /** A scorecard's ratings against the snapshot before it (AIV-P1-127), one row per scorecard and competency. */
   insertOutcomes(rows: InterviewOutcomeRow[]): Promise<void>;
@@ -110,7 +112,12 @@ export type RankingSkill = {
   levelNeeded: number;
   proven: number;
   claimed: number;
+  /** An interviewer's rating sets the proven level (`provenByInterview`, AIV-P1-471): "shown in interview", never "inspected". */
+  interview?: true;
 };
+
+/** An applied interview change with the candidate it belongs to. */
+export type JobInterviewChange = InterviewChange & { candidateId: string };
 
 /** A job's ranking: nothing until a rubric version is approved (never ranked from a draft). */
 export type JobRanking =
@@ -340,9 +347,14 @@ export async function recordAssessment(
  * assessed first for the job. Candidates with a backed score of 0 come after, by tied band of
  * the upper bound (`claimsBand`, AIV-P1-244), then who was assessed first: an exact order between them claims more than
  * a second reading of the CV repeats. A result citing no evidence item comes after all of them, "Not yet scored"
- * (AIV-P1-325). A candidate with no result on `versionId` is not ranked yet.
+ * (AIV-P1-325). A candidate with no result on `versionId` is not ranked yet. With the job's interview `changes`, a
+ * skill whose proven level an interviewer's rating sets is marked `interview` (AIV-P1-471); the order never reads it.
  */
-export function rank(results: readonly StoredAssessment[], versionId: string): RankingRow[] {
+export function rank(
+  results: readonly StoredAssessment[],
+  versionId: string,
+  changes: readonly JobInterviewChange[] = [],
+): RankingRow[] {
   // shortcut: "earliest application" is read as the candidate's first assessment for the job, because intake's
   // application dates are not this module's; this also orders the claims-only bands. Take them through a port if the
   // pilot shows the two orders differ.
@@ -369,13 +381,18 @@ export function rank(results: readonly StoredAssessment[], versionId: string): R
         a.candidateId.localeCompare(b.candidateId),
     )
     .map((r, i): RankingRow => {
-      const skills = r.competencies.map((c) => ({
+      const shown = provenByInterview(
+        r.competencies,
+        changes.filter((c) => c.candidateId === r.candidateId),
+      );
+      const skills = r.competencies.map((c): RankingSkill => ({
         competencyId: c.competencyId,
         weightPercent: c.weightPercent,
         levelNeeded: c.levelNeeded,
         proven: c.proven.level,
         // The bar's "up to … from the CV" counts a CV line once (AIV-P1-285); the line stays cited on the profile.
         claimed: c.countedLevel ?? c.claimedLevel,
+        ...(shown.has(c.competencyId) && { interview: true }),
       }));
       const scored = cites(r);
       // SAFETY: with nothing cited no figure is shown: no match, meets-need count, band or reason (AIV-P1-325).
@@ -473,7 +490,12 @@ export function assessmentUseCases(ports: Ports) {
     async listRanking(ctx: WorkspaceContext, jobId: string): Promise<JobRanking> {
       const ranked = await rankedResults(ctx, jobId, 'candidate.view');
       if (!ranked) return { status: 'awaiting_rubric' };
-      return { status: 'ranked', rubricVersionId: ranked.versionId, rows: rank(ranked.results, ranked.versionId) };
+      const changes = await storeFor(ctx.tx).interviewChangesForJob(ctx.workspaceId, jobId);
+      return {
+        status: 'ranked',
+        rubricVersionId: ranked.versionId,
+        rows: rank(ranked.results, ranked.versionId, changes),
+      };
     },
 
     /**

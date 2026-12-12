@@ -110,19 +110,23 @@ export function Statements({
 
 /**
  * Strengths, risks, any `children` (the preview's questions) and the Round 1 finding (left out when the interview gave
- * none), side by side as the Pack artboard draws them, then the recommendation: the recruiter's to give, so
- * `labels.recommendation` says whose it is, marked "Prepared with Credalent". `labels.noStrengths` replaces the strengths
- * when there are none.
+ * none), side by side as the Pack artboard draws them, then the recommendation, `labels.recommendation` saying whose it
+ * is, marked "Prepared with Credalent · A person decides.", with each interviewer's own recommendation beside it
+ * (`interviewers`, AIV-P1-471): when they differ, both stay visible. `labels.noStrengths` replaces the strengths when
+ * there are none.
  */
 export function SummaryText({
   summary,
   labels,
   hrefFor,
+  interviewers = [],
   children,
 }: {
   summary: MemberSummary;
   labels: { strengths: string; risks: string; recommendation: string; noStrengths?: string };
   hrefFor: HrefFor;
+  /** "Round 1 interviewer: Recommend for the Round 2 shortlist", one line per submitted scorecard the reader may see. */
+  interviewers?: string[];
   children?: ReactNode;
 }) {
   const t = useTranslations('decisionPack.summary');
@@ -155,6 +159,11 @@ export function SummaryText({
           </strong>{' '}
           <span className="text-meta">{mark(numberedSources(recommendation.citations), recommendation.citations)}</span>
         </p>
+        {interviewers.map((line) => (
+          <p key={line} className="text-text">
+            {line}
+          </p>
+        ))}
         <p className="text-meta">{t('preparedWith')}</p>
         <Sources citations={recommendation.citations} hrefFor={hrefFor} />
       </div>

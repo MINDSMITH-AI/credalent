@@ -9,7 +9,6 @@ import { Score } from '@/features/ranking';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { emptyJoin, PAGE_CHOICES, type ClientPage as Page } from '../domain/client.ts';
 import type { ClientChoicesView } from '../domain/pack.ts';
-import type { ShortlistMember } from '../domain/send.ts';
 import { JoinFields } from './JoinFields.tsx';
 
 // AIV-P1-269: the client's shortlist page in Simple mode, from board S.7 (docs/01-design/artboards/SimpleClient.dc.html),
@@ -23,7 +22,11 @@ import { JoinFields } from './JoinFields.tsx';
 // - each card's verified share is words ("72% verified"), not the five-segment meter, so it is never the only signal;
 // - each card's score is the shared ScoreWithUncertainty, "68 of 100 backed by evidence", not the board's match ring
 //   (AIV-P1-328: one notation everywhere); the stored view keeps the backed score only, so no "up to" is drawn;
-//   strengths say "proven" or "from the CV" in words, with no icon colour;
+//   strengths say "inspected", "shown in interview" (an interviewer's rating sets the level, AIV-P1-471) or "from the CV"
+//   in words, with no icon colour;
+// - "Recommended" marks only the people the recruiter chose on send (AIV-P1-471), listed first; the board draws it on
+//   the first card, which read the ranking's order as the recruiter's view. The headline says "people on this
+//   shortlist" and how many are "not assessed yet", never "worth interviewing" of people nobody judged;
 // - "Side by side" bars are ink, not the accent, and each carries its figure;
 // - "What the numbers mean" says what owner decision 1 says (a CV's word without proof counts zero; verified is what a
 //   second, independent source confirmed); "Contact details and full CVs open after you choose Interview" becomes "are
@@ -105,6 +108,7 @@ export function ClientPage({
               {page.applicants === null
                 ? t('headingNoApplicants', { count })
                 : t('heading', { count, applicants: page.applicants })}
+              {page.notAssessed > 0 && t('notAssessed', { count: page.notAssessed })}
             </h1>
           </div>
           {page.note && (
@@ -153,7 +157,12 @@ export function ClientPage({
           </div>
           <div className="flex flex-col gap-2.5 text-body text-text-2">
             <h2 className="font-display text-section font-semibold text-text">{t('meaning')}</h2>
-            <p>{t.rich('match', { skills: page.members[0]?.atLevel.of ?? 0, b: term })}</p>
+            <p>
+              {t.rich(page.interviewed ? 'matchWithInterviews' : 'match', {
+                skills: page.members[0]?.atLevel.of ?? 0,
+                b: term,
+              })}
+            </p>
             <p>{t.rich('verified', { b: term })}</p>
             <p>{t('contact')}</p>
           </div>
@@ -212,7 +221,7 @@ function Card({
   readOnly,
   alertId,
 }: {
-  member: ShortlistMember;
+  member: Page['members'][number];
   index: number;
   choices: ClientChoicesView | null;
   readOnly: boolean;
@@ -229,12 +238,13 @@ function Card({
   return (
     <article
       aria-labelledby={`${id}-name`}
-      className={`flex w-full flex-col gap-4 rounded-card border border-border bg-surface p-5.5 ${index === 0 ? 'ring-2 ring-text' : ''}`}
+      className={`flex w-full flex-col gap-4 rounded-card border border-border bg-surface p-5.5 ${m.recommended ? 'ring-2 ring-text' : ''}`}
     >
+      {/* SAFETY: "Recommended" only from the recruiter's choice, never the first position (AIV-P1-471, AGENTS.md 1.5). */}
       <span
-        className={`self-start rounded-full px-2.5 py-0.5 font-mono text-meta font-bold ${index === 0 ? 'bg-text text-on-action' : 'bg-surface-subtle text-text'}`}
+        className={`self-start rounded-full px-2.5 py-0.5 font-mono text-meta font-bold ${m.recommended ? 'bg-text text-on-action' : 'bg-surface-subtle text-text'}`}
       >
-        {index === 0 ? t('recommended') : t('option', { n: index + 1 })}
+        {m.recommended ? t('recommended') : t('option', { n: index + 1 })}
       </span>
       <div className="flex flex-col gap-2">
         <div className="flex min-w-0 flex-col gap-1">
@@ -251,7 +261,11 @@ function Card({
       {(m.strengths.length > 0 || m.gap) && (
         <ul className="flex flex-col gap-2 text-body">
           {m.strengths.map((s) => (
-            <li key={s.name}>{t(s.source === 'proven' ? 'proven' : 'fromCv', { name: s.name })}</li>
+            <li key={s.name}>
+              {t(s.source === 'proven' ? 'proven' : s.source === 'interview' ? 'interview' : 'fromCv', {
+                name: s.name,
+              })}
+            </li>
           ))}
           {m.gap && <li>{t('gap', { name: m.gap })}</li>}
         </ul>

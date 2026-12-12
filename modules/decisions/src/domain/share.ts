@@ -36,9 +36,13 @@ export type ClientResponse = {
 
 /**
  * The client read model: what the client page shows, stored at share time. Opaque to this module but for its members'
- * ids, which are who the client must choose for (AIV-P2-014).
+ * ids, which are who the client must choose for (AIV-P2-014), and the ones the recruiter recommends (AIV-P1-471),
+ * audited with the share.
  */
-export type ClientView = Record<string, unknown> & { members: { candidateId: string }[] };
+export type ClientView = Record<string, unknown> & {
+  members: { candidateId: string }[];
+  recommended?: string[] | undefined;
+};
 
 export type PackShare = {
   id: string;

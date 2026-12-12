@@ -24,7 +24,7 @@ const failed = (message: string, error: unknown) =>
 /**
  * "Send to Huda" (AIV-P1-268), the only thing that shares: in one transaction, a pack of the ticked people (in rank
  * order, as the ranking has them now), the note, and one link per recipient whose view is the pack's preview with
- * Simple mode's figures, the answer-by day and the recruiter. Each email is queued not before the end of "Undo send";
+ * Simple mode's figures, the answer-by day, the recruiter and whom they recommend (none unless they ticked it). Each email is queued not before the end of "Undo send";
  * the decisions module audits `pack.shared` last. All or nothing. With sending off here (OUTBOUND) nothing is queued,
  * no reminder is kept, and each link is returned once to copy. Admins and recruiters on the job (`pack.prepare`);
  * anyone else gets the 403 page. The token reaches the browser only in that answer; never a log (AGENTS.md 1.2).
@@ -32,7 +32,7 @@ const failed = (message: string, error: unknown) =>
 export async function sendShortlist(input: unknown): Promise<SendResult> {
   const parsed = sendShortlistSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
-  const { jobId, candidateIds, recipients, answerBy, remind, note } = parsed.data;
+  const { jobId, candidateIds, recommended, recipients, answerBy, remind, note } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx): Promise<SendResult | 'notFound'> => {
@@ -42,7 +42,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       const header = await getJobs().getJobHeader(ctx, jobId);
       if (!header) return 'notFound';
       // The ranking now, so the order and the figures are the server's, never the browser's.
-      const { rows: ranked, applicants } = await shortlistIn(ctx, jobId);
+      const { rows: ranked, applicants, notAssessed } = await shortlistIn(ctx, jobId);
       const members = ranked.filter((r) => candidateIds.includes(r.candidateId));
       if (members.length !== new Set(candidateIds).size) return { status: 'error', error: 'invalid' };
       const t = await getTranslations(defaultLocale, timeZone);
@@ -67,6 +67,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
           // The display name only: an address would make the view unshareable (`raw_data_in_view`).
           recruiter: me?.displayName ?? '',
           applicants,
+          notAssessed,
           location: header.job.location,
         },
         members,
@@ -80,7 +81,8 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
           recipients: recipients.map(({ name, email: address }) => ({
             name,
             email: address,
-            view: { ...clientViewOf(preview, name, branding), simple },
+            // Only the people the recruiter chose read "Recommended" (AIV-P1-471); the module audits them with the share.
+            view: { ...clientViewOf(preview, name, branding), simple, recommended },
           })),
           answerBy,
           // A reminder follows its email: with sending off there is none to follow.

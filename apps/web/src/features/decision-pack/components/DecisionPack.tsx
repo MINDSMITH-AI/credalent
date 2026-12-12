@@ -64,8 +64,9 @@ import { TopSummary } from './TopSummary.tsx';
 // - the recommendation reads "advance" or "hold" (decided in code from the snapshot), then "and look into <focus> next"
 //   with the gap the model names ("Product judgement"), not "probe cost in Round 2"; "hold" is not on the artboard,
 //   which only shows advance (Credalent never recommends rejecting: AGENTS.md 1.6);
-// - "Credalent's recommendation" reads "Your recommendation:", marked "Prepared with Credalent" (AIV-P1-165): the pack
-//   is the recruiter's to hand over, and the recommendation theirs to stand behind;
+// - "Credalent's recommendation" reads "Credalent's suggestion:", marked "Prepared with Credalent · A person decides."
+//   (AIV-P1-471: an AI suggestion is never labelled the recruiter's own), with each submitted scorecard's recommendation
+//   beside it, "Round 1 interviewer: Recommend for the Round 2 shortlist", for a reader who may see that scorecard;
 // - the decision choices and "Record the decision" (AIV-P2-012) are in RecordDecisions.tsx, with their deviations, and
 //   "Record the hire" once decided (AIV-P2-032) in RecordHire.tsx;
 // - "Open comparison" shows for a pack of 2 to 10 candidates, what one comparison holds (AIV-P1-047);
@@ -312,8 +313,18 @@ function Member({
               labels={{
                 strengths: t('decisionPack.summary.strengths'),
                 risks: t('decisionPack.summary.risks'),
-                recommendation: t('decisionPack.summary.yourRecommendation'),
+                recommendation: t('decisionPack.summary.suggestion'),
               }}
+              interviewers={m.scorecards.flatMap((s) =>
+                s.recommendation
+                  ? [
+                      t('decisionPack.summary.interviewer', {
+                        round: s.roundName ?? t('interviews.roundNumber', { n: s.round }),
+                        recommendation: t(`scorecard.recommendations.${s.recommendation}`, { round: s.round }),
+                      }),
+                    ]
+                  : [],
+              )}
               // A source opens its evidence item on the profile, by opaque id; the assessment's facts open the profile.
               hrefFor={(itemId) => (itemId ? `${profile}#${evidenceAnchor(itemId)}` : profile)}
             />

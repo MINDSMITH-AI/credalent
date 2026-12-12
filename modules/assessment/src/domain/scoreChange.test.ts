@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assess, type EvidenceLink, type RubricInput } from './assess.ts';
 import {
   previewRatings,
+  provenByInterview,
   RATINGS,
   strengthOf,
   withInterviewChanges,
@@ -246,5 +247,32 @@ describe('Stored changes stand in later assessments', () => {
 
   it('is deterministic: the same input gives the same result', () => {
     expect(preview('c-retrieval', 'clearly_shown')).toEqual(preview('c-retrieval', 'clearly_shown'));
+  });
+});
+
+const change = (competencyId: string, rating: Rating, level: number): InterviewChange => ({
+  competencyId,
+  sourceId: 'interview-1',
+  rating,
+  level,
+  itemIds: [],
+});
+const shownBy = (links: EvidenceLink[], changes: InterviewChange[]) =>
+  [...provenByInterview(assess(RUBRIC, withInterviewChanges(links, changes)).competencies, changes)].toSorted();
+
+describe('provenByInterview: "shown in interview", never "inspected" (AIV-P1-471)', () => {
+  // SAFETY: mutation check: dropped the `change.level >= c.proven.level` condition -> the inspected repository case failed
+  it('marks a competency only the interviewer proved, not one inspected work proves higher', () => {
+    const changes = [change('c-retrieval', 'clearly_shown', 3), change('c-python', 'strongly_shown', 4)];
+    expect(shownBy([REPO, cvClaim(2)], changes)).toEqual(['c-retrieval']);
+  });
+
+  it('marks nothing when the same interview later rated it Partly shown', () => {
+    const changes = [change('c-retrieval', 'clearly_shown', 3), change('c-retrieval', 'partly_shown', 3)];
+    expect(shownBy([REPO, cvClaim(2)], changes)).toEqual([]);
+  });
+
+  it('marks nothing with no interview changes', () => {
+    expect(shownBy([REPO], [])).toEqual([]);
   });
 });

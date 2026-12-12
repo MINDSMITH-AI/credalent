@@ -4,10 +4,12 @@ import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import {
   answerByChoices,
   atLevel,
+  clientStrengths,
   decisionPackOf,
   defaultTicks,
   sendReason,
   shortlistRows,
+  sendShortlistSchema,
   simpleViewOf,
   type ShortlistRow,
 } from './send.ts';
@@ -101,10 +103,37 @@ describe('Feature: Send the shortlist to the client in Simple mode, its rules', 
             { name: 'CI test runs', source: 'proven' },
           ],
           gap: 'Test data',
+          interview: false,
         },
       ],
     });
     expect(carriesRawFileOrContact({ members: [], simple: view })).toBe(false);
+  });
+
+  // SAFETY: mutation check: returned `strengths(skills)` from clientStrengths -> this test failed ("proven" for the scorecard)
+  it('AIV-P1-471: a level an interviewer\'s rating sets reads "shown in interview", never "inspected"', () => {
+    const skills = [
+      { ...skill('Automated test suites', 40, 4), interview: true as const },
+      skill('CI test runs', 30, 3),
+    ];
+    expect(clientStrengths(skills)).toEqual([
+      { name: 'Automated test suites', source: 'interview' },
+      { name: 'CI test runs', source: 'proven' },
+    ]);
+  });
+
+  it('AIV-P1-471: only a ticked person can be recommended, and nobody is by default', () => {
+    const input = {
+      jobId: id(900),
+      candidateIds: [id(1), id(2)],
+      recipients: [{ name: 'Huda Al Mansoori', email: 'huda@example.com' }],
+      answerBy: '2026-12-08',
+      remind: false,
+      note: '',
+    };
+    expect(sendShortlistSchema.parse(input).recommended).toEqual([]);
+    expect(sendShortlistSchema.safeParse({ ...input, recommended: [id(2)] }).success).toBe(true);
+    expect(sendShortlistSchema.safeParse({ ...input, recommended: [id(3)] }).success).toBe(false);
   });
 });
 

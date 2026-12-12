@@ -284,6 +284,7 @@ describe('A candidate merged into another leaves the ranking and its count (AIV-
     storeFor: () =>
       ({
         listForJob: async () => results,
+        interviewChangesForJob: async () => [],
         assessedOnVersions: async () => new Map([[JOB, ['daniel', 'sara']]]),
       }) as never,
     authorize: async () => {},

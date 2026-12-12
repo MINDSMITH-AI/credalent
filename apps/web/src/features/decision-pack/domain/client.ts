@@ -48,13 +48,18 @@ export type ClientPage = {
   client: string | null;
   job: string;
   location: string | null;
-  /** Null on links shared before AIV-P1-268: "3 people worth interviewing" alone. */
+  /** Null on links shared before AIV-P1-268: "3 people on this shortlist" alone. */
   applicants: number | null;
+  /** "3 not assessed yet" (AIV-P1-471); 0 on links shared before it. */
+  notAssessed: number;
+  /** Some shown level rests on an interviewer's rating: the explanation says so (AIV-P1-471). */
+  interviewed: boolean;
   answerBy: string | null;
   /** "Layla Haddad, your recruiter"; null on links shared before AIV-P1-268. */
   recruiter: string | null;
   note: string | null;
-  members: ShortlistMember[];
+  /** Recommended first, each in pack order, then everyone else (AIV-P1-471). */
+  members: (ShortlistMember & { recommended: boolean })[];
 };
 
 /**
@@ -85,12 +90,25 @@ export function clientPageOf(view: ClientView): ClientPage {
     job: view.job,
     location: simple?.location ?? null,
     applicants: simple?.applicants ?? null,
+    notAssessed: simple?.notAssessed ?? 0,
+    interviewed: members.some((m) => m.interview),
     answerBy: simple?.answerBy ?? null,
     recruiter: simple?.recruiter || null,
     note: view.note,
-    members,
+    members: recommendedFirst(members, view.recommended ?? []),
   };
 }
+
+/**
+ * Each person marked as the recruiter recommends them, the recommended first, each group in pack order (AIV-P1-471).
+ * SAFETY: "Recommended" comes only from the recruiter's choice, never from the order (AGENTS.md 1.5).
+ */
+export const recommendedFirst = (members: readonly ShortlistMember[], recommended: Iterable<string>) => {
+  const chosen = new Set(recommended);
+  return members
+    .map((m) => ({ ...m, recommended: chosen.has(m.candidateId) }))
+    .toSorted((a, b) => Number(b.recommended) - Number(a.recommended));
+};
 
 /** Who still needs a Question's text: a question is sent with what the client asks. */
 export const needsText = (
