@@ -37,8 +37,8 @@ const sections = [
 test('Scenario: The colour table matches the tokens', async ({ page }) => {
   await openGallery(page, 'light');
   const expected = {
-    'Light theme': { bg: '#F6F4F1', surface: '#FFFFFF', text: '#1B1720', hl: '#FFE873', focus: '#1B1720' },
-    'Dark theme': { bg: '#141118', surface: '#1D1922', text: '#F4F1F6', hl: '#4D4208', focus: '#FFE873' },
+    'Light theme': { bg: '#F4F7FC', surface: '#FFFFFF', text: '#142343', hl: '#D5F6EB', focus: '#274AC8' },
+    'Dark theme': { bg: '#0B1226', surface: '#141D36', text: '#F2F5FB', hl: '#0F4A40', focus: '#A9BEFF' },
   };
   for (const [name, rows] of Object.entries(expected)) {
     const table = page.getByRole('table', { name });

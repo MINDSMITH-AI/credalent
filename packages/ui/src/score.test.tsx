@@ -259,7 +259,7 @@ describe('Scenario: Competency row', () => {
     }
     const link = screen.getByRole('link', { name: '2 sources' });
     expect(link.getAttribute('href')).toBe('#sources');
-    expect(classesOf(link)).toEqual(expect.arrayContaining(['min-h-10', 'pointer-coarse:min-h-11']));
+    expect(classesOf(link)).toEqual(expect.arrayContaining(['min-h-11']));
     expect(container.querySelectorAll('[aria-hidden="true"] > span')).toHaveLength(3); // the shared StrengthMeter
   });
 
@@ -284,12 +284,14 @@ describe('Scenario: Competency row', () => {
 
 /** The body of an `@utility` block in styles.css, nested media query included. */
 const utility = (name: string) => new RegExp(`@utility ${name} \\{([\\s\\S]*?)\\n\\}`).exec(stylesCss)?.[1] ?? '';
-const inkOf = (name: string, theme: Theme) => tokens.color[theme][/var\(--([\w-]+)\)/.exec(utility(name))?.[1] ?? ''];
+/** The last colour a utility names: the solid fill, or the hatch's darker claim-b stripe that carries it. */
+const inkOf = (name: string, theme: Theme) =>
+  tokens.color[theme][[...(utility(name).split('@media')[0] ?? '').matchAll(/var\(--([\w-]+)\)/g)].at(-1)?.[1] ?? ''];
 
 describe('Scenario: Hatching is visible in dark theme and in forced colours', () => {
   it('the claim range is a stripe pattern, not a colour, so it survives greyscale', () => {
     expect(utility('score-hatch')).toMatch(
-      /background: repeating-linear-gradient\(135deg, var\(--text\) 0 2px, transparent/,
+      /background: repeating-linear-gradient\(120deg, var\(--claim-a\) 0 3px, var\(--claim-b\) 3px 5px\)/,
     );
     expect(utility('score-solid')).not.toContain('gradient');
   });
@@ -312,9 +314,9 @@ describe('Scenario: Hatching is visible in dark theme and in forced colours', ()
     expect(container.querySelector('.score-track')).not.toBeNull();
   });
 
-  // SAFETY: mutation check: score-hatch var(--text) -> var(--border-strong) -> both rows failed
+  // SAFETY: mutation check: score-hatch var(--claim-b) -> var(--border-strong) -> both rows failed
   it.each(themes)('%s: solid, hatch stripes and need mark keep at least 3:1 on the track and the surface', (theme) => {
-    const track = resolveColour('bg-surface-subtle', theme) ?? '';
+    const track = resolveColour('bg-score-track', theme) ?? '';
     const surface = resolveColour('bg-surface', theme) ?? '';
     for (const ink of [inkOf('score-solid', theme), inkOf('score-hatch', theme)]) {
       expect(contrast(ink ?? '', track)).toBeGreaterThanOrEqual(3);

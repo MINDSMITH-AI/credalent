@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { Chip } from './Chip.tsx';
 import { cx } from './cx.ts';
 
-// Foundations and Candidate artboards .score/.hatch. Solid to the proven value, hatched over the range resting on
+// Credalent Blue .cr-score: score-fill backed, claim hatch, score-track unknown. Solid to the proven value, hatched over the range resting on
 // claims (AGENTS.md 1.6: claims count zero, so the hatched range is never the score). Values arrive as props; scoring
 // lives in @credalent/assessment, so nothing here computes a score.
 
@@ -16,7 +16,7 @@ function refuse(component: string, unavailableLabel: string) {
 /** Percentages of the track. The need mark is an upright tick; see styles.css for the forced-colours fallback. */
 function Track({ solid, upTo, mark }: { solid: number; upTo: number; mark?: number }) {
   return (
-    <span className="score-track relative block h-2.5 min-w-22 flex-1 rounded-full bg-surface-subtle inset-ring inset-ring-border">
+    <span className="score-track relative block h-2 min-w-22 flex-1 rounded-full bg-score-track">
       <span className="score-solid absolute inset-y-0 start-0 rounded-full" style={{ width: `${solid}%` }} />
       {upTo > solid && (
         <span

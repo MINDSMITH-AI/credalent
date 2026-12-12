@@ -116,7 +116,7 @@ test('Scenario: Opening /signup sets no sign-in cookie, says what happens next a
   await page.goto('/signup');
   expect(await context.cookies()).toEqual([]);
   await expect(page.getByText('Next, you’ll enter your password on our secure sign-in page.')).toBeVisible();
-  expect((await page.getByRole('link', { name: 'Continue with email' }).boundingBox())?.height).toBe(48);
+  expect((await page.getByRole('link', { name: 'Continue with email' }).boundingBox())?.height).toBe(52);
 });
 
 test('Scenario: At phone width the sign-up button is on the first screen, with no sideways scroll', async ({

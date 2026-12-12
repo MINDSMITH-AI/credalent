@@ -201,7 +201,7 @@ for (const theme of themes) {
     expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
     expect((await page.getByLabel('Company').boundingBox())?.height).toBe(44);
     expect((await page.getByLabel('What do you hire for most?').boundingBox())?.height).toBe(44);
-    expect((await page.getByRole('button', { name: 'Create workspace' }).boundingBox())?.height).toBe(48);
+    expect((await page.getByRole('button', { name: 'Create workspace' }).boundingBox())?.height).toBe(52);
 
     await page.setViewportSize({ width: 390, height: 800 });
     const [top, form] = [await panel.boundingBox(), await page.getByRole('main').boundingBox()];

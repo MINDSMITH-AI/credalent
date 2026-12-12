@@ -1,12 +1,12 @@
-/* @credalent/ui theme (DESIGN.md). The app imports Tailwind first, then this file. Utilities read the Case file tokens,
+/* @credalent/ui theme (DESIGN.md). The app imports Tailwind first, then this file. Utilities read the Credalent Blue tokens,
    so a theme switch (data-theme) changes every component without new classes. */
 @import '@credalent/tokens/tokens.css';
 
 @source './';
 
 @theme inline {
-  /* The artboards' heading tracking (h1 -0.02em); Tailwind's default tight is -0.025em. */
-  --tracking-tight: -0.02em;
+  /* Credalent Blue headings track tight (title -1.45px at 34px); Tailwind's default tight is -0.025em. */
+  --tracking-tight: -0.04em;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-subtle: var(--surface-subtle);
@@ -20,7 +20,29 @@
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
   --color-on-action: var(--on-action);
+  --color-action-subtle: var(--action-subtle);
+  --color-action-text: var(--action-text);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
   --color-brand-subtle: var(--brand-subtle);
+  --color-brand-text: var(--brand-text);
+  --color-brand-mint: var(--brand-mint);
+  --color-panel: var(--panel);
+  --color-on-panel: var(--on-panel);
+  --color-on-panel-2: var(--on-panel-2);
+  --color-score-fill: var(--score-fill);
+  --color-score-track: var(--score-track);
+  /* Violet is the assistant and nothing else (DESIGN.md). */
+  --color-ai-bg: var(--ai-bg);
+  --color-ai-text: var(--ai-text);
+  --color-ai-border: var(--ai-border);
+  /* Charts take these in order; amber and muted are low contrast, so always label them. */
+  --color-data-blue: var(--data-blue);
+  --color-data-teal: var(--data-teal);
+  --color-data-violet: var(--data-violet);
+  --color-data-amber: var(--data-amber);
+  --color-data-muted: var(--data-muted);
   --color-hl: var(--hl);
   --color-hl-text: var(--hl-text);
   --color-focus: var(--focus);
@@ -46,27 +68,47 @@
   --radius-tag: var(--radius-tag);
   --radius-control: var(--radius-control);
   --radius-card: var(--radius-card);
+  --radius-dialog: var(--radius-dialog);
 
   --shadow-1: var(--shadow-1);
   --shadow-pop: var(--shadow-pop);
+  --shadow-control: var(--shadow-control);
+  --shadow-action: var(--shadow-action);
+  --shadow-float: var(--shadow-float);
 
-  --font-sans: var(--font-hanken), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: var(--font-bricolage), var(--font-hanken), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* One family in Credalent Blue: headings are Inter bold, so font-display stays only as the heading role. */
+  --font-display: var(--font-sans);
   --font-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
 
-  --text-title: 28px;
-  --text-title--line-height: 36px;
+  /* The Credalent Blue type scale: title once per page, section = heading, card = card-title, metric = a Kpi's number. */
+  --text-metric: 38px;
+  --text-metric--line-height: 1.2;
+  --text-metric--font-weight: 700;
+  --text-metric--letter-spacing: -1.45px;
+  --text-title: 34px;
+  --text-title--line-height: 1.2;
   --text-title--font-weight: 700;
-  --text-section: 18px;
-  --text-section--line-height: 26px;
-  --text-section--font-weight: 600;
+  --text-section: 20px;
+  --text-section--line-height: 1.3;
+  --text-section--font-weight: 700;
   --text-card: 16px;
-  --text-card--line-height: 24px;
-  --text-card--font-weight: 600;
-  --text-body: 14px;
-  --text-body--line-height: 20px;
+  --text-card--line-height: 1.4;
+  --text-card--font-weight: 700;
+  --text-body: 15px;
+  --text-body--line-height: 1.46;
+  --text-label: 14px;
+  --text-label--line-height: 1.4;
+  --text-label--font-weight: 700;
   --text-meta: 13px;
-  --text-meta--line-height: 18px;
+  --text-meta--line-height: 1.4;
+  --text-chip: 12px;
+  --text-chip--line-height: 1.3;
+  --text-chip--font-weight: 700;
+  --text-eyebrow: 11px;
+  --text-eyebrow--line-height: 1.4;
+  --text-eyebrow--font-weight: 700;
+  --text-eyebrow--letter-spacing: 1.5px;
 
   --ease-case: var(--motion-ease);
 }
@@ -76,8 +118,8 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 15px;
+    line-height: 1.46;
     -webkit-font-smoothing: antialiased;
   }
   ::selection {
@@ -85,7 +127,7 @@
     color: var(--hl-text);
   }
   :focus-visible {
-    outline: 2px solid var(--focus);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
   /* AIV-P0-920: from lg up the open assistant drawer sits beside the page, so nothing on the page is under it.
@@ -97,7 +139,8 @@
   }
 }
 
-/* AIV-P0-023 score bar (Foundations artboard .score/.hatch). The claim range is a stripe pattern, not a colour, so it
+/* AIV-P0-023 score bar (Credalent Blue .cr-score: solid score-fill is backed, the claim-a/claim-b hatch rests on a claim,
+   the score-track is unknown). The claim range is a stripe pattern, not only a colour, so it
    stays distinct from the solid fill in greyscale and the dark theme. Forced colours drop author backgrounds,
    gradients and shadows, so both parts opt out and redraw in system colours, and the track gets a real outline so the
    empty part up to 100 stays visible. */
@@ -107,15 +150,14 @@
   }
 }
 @utility score-solid {
-  background: var(--text);
+  background: var(--score-fill);
   @media (forced-colors: active) {
     forced-color-adjust: none;
     background: CanvasText;
   }
 }
 @utility score-hatch {
-  background: repeating-linear-gradient(135deg, var(--text) 0 2px, transparent 2px 6px);
-  box-shadow: inset 0 0 0 1.5px var(--text);
+  background: repeating-linear-gradient(120deg, var(--claim-a) 0 3px, var(--claim-b) 3px 5px);
   @media (forced-colors: active) {
     forced-color-adjust: none;
     background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 6px);

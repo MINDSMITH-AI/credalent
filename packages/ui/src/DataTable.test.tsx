@@ -146,10 +146,10 @@ describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
     expect(screen.getByRole('status').textContent).toBe('1 selected');
   });
 
-  it('each checkbox is inside a 40px label target', () => {
+  it('each checkbox is inside a 44px label target', () => {
     render(<InboxHarness rows={inbox} onPreview={vi.fn()} />);
     const label = screen.getByRole('checkbox', { name: 'Select Youssef Aziz' }).closest('label');
-    expect(label?.className.split(' ')).toEqual(expect.arrayContaining(['min-h-10', 'pointer-coarse:min-h-11']));
+    expect(label?.className.split(' ')).toEqual(expect.arrayContaining(['min-h-11']));
   });
 });
 
@@ -236,12 +236,12 @@ describe('Scenario: Filter tabs show counts and work by keyboard', () => {
     expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Select all shown' }));
   });
 
-  it('draws the checked tab with the ink underline and keeps the 40px target', () => {
+  it('draws the checked tab with the action underline and keeps the 44px target', () => {
     render(<InboxHarness rows={five} onPreview={vi.fn()} />);
     const tab = screen.getByRole('radio', { name: 'All 5' });
     expect(tab.className).toContain('sr-only');
     expect(tab.closest('label')?.className.split(' ')).toEqual(
-      expect.arrayContaining(['has-checked:border-action', 'min-h-10', 'pointer-coarse:min-h-11']),
+      expect.arrayContaining(['has-checked:border-action', 'min-h-11']),
     );
   });
 });

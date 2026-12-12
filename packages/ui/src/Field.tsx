@@ -20,7 +20,7 @@ export function Label({ className, ...props }: LabelProps) {
 export type InputProps = ComponentProps<'input'>;
 
 export function Input({ className, type = 'text', ...props }: InputProps) {
-  return <input type={type} className={cx(field, 'h-10 pointer-coarse:min-h-11', className)} {...props} />;
+  return <input type={type} className={cx(field, 'h-11', className)} {...props} />;
 }
 
 export type TextareaProps = ComponentProps<'textarea'>;
@@ -35,10 +35,7 @@ export type SelectProps = ComponentProps<'select'> & { children: ReactNode };
 export function Select({ className, ...props }: SelectProps) {
   return (
     <span className="relative block">
-      <select
-        className={cx(field, 'h-10 cursor-pointer appearance-none pe-9 pointer-coarse:min-h-11', className)}
-        {...props}
-      />
+      <select className={cx(field, 'h-11 cursor-pointer appearance-none pe-9', className)} {...props} />
       <svg
         aria-hidden="true"
         viewBox="0 0 16 16"

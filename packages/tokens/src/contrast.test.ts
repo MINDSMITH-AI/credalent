@@ -33,8 +33,19 @@ describe.each(['light', 'dark'] as const)('%s theme contrast (WCAG 2.2 AA)', (th
   it.each(['action', 'action-hover'])('on-action on %s reaches 4.5:1', (bg) => {
     expect(ratio('on-action', bg)).toBeGreaterThanOrEqual(4.5);
   });
-  it('the highlighter text on the highlighter reaches 4.5:1', () => {
+  it('the highlight text on the highlight reaches 4.5:1', () => {
     expect(ratio('hl-text', 'hl')).toBeGreaterThanOrEqual(4.5);
+  });
+  // Credalent Blue: the assistant's violet, the ink panel and white on the cobalt brand.
+  it.each([
+    ['ai-text', 'ai-bg'],
+    ['on-panel', 'panel'],
+    ['on-panel-2', 'panel'],
+    ['on-brand', 'brand'],
+    ['action-text', 'surface'],
+    ['action-text', 'action-subtle'],
+  ] as const)('%s on %s reaches 4.5:1', (fg, bg) => {
+    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
   it.each(UI.flatMap((fg) => ['bg', 'surface'].map((bg) => [fg, bg] as const)))('%s on %s reaches 3:1', (fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(3);

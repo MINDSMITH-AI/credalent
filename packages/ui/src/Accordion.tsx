@@ -34,7 +34,7 @@ export function Accordion({ title, children, open, defaultOpen = false, onOpenCh
         aria-expanded={shown}
         aria-controls={panel}
         onClick={toggle}
-        className="flex min-h-10 w-full items-center justify-between gap-3 rounded-control py-2.5 text-start font-semibold text-text pointer-coarse:min-h-11"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control py-2.5 text-start font-semibold text-text"
       >
         {title}
         <svg

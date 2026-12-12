@@ -12,7 +12,7 @@ function UpperCaseInput() {
 }
 
 describe('Input and Label', () => {
-  it('is a real input named by its label, 40px and 44px on a coarse pointer', async () => {
+  it('is a real input named by its label, 44px at every pointer', async () => {
     render(
       <>
         <Label htmlFor="title">Job title</Label>
@@ -20,7 +20,7 @@ describe('Input and Label', () => {
       </>,
     );
     const input = screen.getByRole('textbox', { name: 'Job title' });
-    expect(input.className.split(' ')).toEqual(expect.arrayContaining(['h-10', 'pointer-coarse:min-h-11']));
+    expect(input.className.split(' ')).toEqual(expect.arrayContaining(['h-11']));
     await userEvent.type(input, 'Platform engineer');
     expect(input).toHaveProperty('value', 'Platform engineer');
   });
@@ -89,7 +89,7 @@ describe('Select', () => {
     const select = screen.getByRole('combobox', { name: 'Stage' });
     await userEvent.selectOptions(select, 'Round 2');
     expect(select).toHaveProperty('value', 'r2');
-    expect(select.className).toContain('pointer-coarse:min-h-11');
+    expect(select.className.split(' ')).toContain('h-11');
   });
 });
 
