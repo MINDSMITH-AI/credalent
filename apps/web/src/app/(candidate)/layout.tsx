@@ -6,6 +6,7 @@ import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite, pilotMode } from '@/server/flags';
 import { ThemeControl } from '../ThemeControl.tsx';
 import { CandidateSite } from './CandidateSite.tsx';
+import { clientMessages } from './clientMessages.ts';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -22,7 +23,7 @@ export default async function CandidateLayout({ children }: { children: ReactNod
   const signedIn = (await getCandidateSessionUserId()) !== null;
   return (
     <CandidateSite
-      intl={intl}
+      intl={{ ...intl, messages: clientMessages(intl.messages) }}
       signedIn={signedIn}
       signOutAction={candidateSignOut}
       // shortcut: the year is read from the system clock here; take it from the Clock port when the web app has one.
