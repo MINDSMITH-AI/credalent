@@ -252,10 +252,15 @@ export const createApplicationReads = (): ApplicationReads => ({
  */
 export const createCandidateJobResolver =
   (jobs: Pick<JobsContract, 'getJob'>) =>
-  async (ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<JobResource | null> => {
+  async (
+    ctx: WorkspaceContext,
+    candidateId: string,
+    jobId: string,
+  ): Promise<(JobResource & { stage: string }) | null> => {
     if (!(await jobsForCandidate(ctx.tx, ctx.workspaceId, candidateId)).includes(jobId)) return null;
     const job = await jobs.getJob(ctx, jobId);
-    return job && { jobId: job.id, clientId: job.clientId };
+    // The stage, so a command that adds or contacts can refuse a closed job (AIV-P1-478).
+    return job && { jobId: job.id, clientId: job.clientId, stage: job.stage };
   };
 
 /**

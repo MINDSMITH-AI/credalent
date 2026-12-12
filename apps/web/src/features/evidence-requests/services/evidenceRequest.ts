@@ -2,7 +2,6 @@
 
 import { EvidenceError, inAskOrder, portalPath, REISSUABLE, type RequestSend } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { assertJobOpen } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
@@ -51,8 +50,6 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => {
-      // A closed job sends nothing (AIV-P1-478): refused before anything is read or drafted.
-      assertJobOpen(await getJobs().getJob(ctx, jobId));
       return {
         // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
         // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
@@ -154,7 +151,6 @@ const send = workspaceAction(
       const job = await getJobs().getJob(ctx, request.jobId);
       const person = await getCandidates().getPerson(ctx, request.candidateId);
       if (!job || !person) throw new Refused({ status: 'failed' });
-      assertJobOpen(job);
       // SAFETY: the template quotes each claim as recorded (recruiter wording, maybe interview notes): never sent as it stands.
       // Claims only: a competency ask is the rubric's words, stated plainly (AIV-P1-455), as the preview built it.
       const { claims } = requestItems(request.items, []);

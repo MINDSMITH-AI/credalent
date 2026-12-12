@@ -4447,7 +4447,6 @@
       "reissueConsequence": "The old link stops working at once. You get the new one to copy, and nothing is emailed.",
       "reissuing": "Issuing…",
       "reissueFailed": "The link was not replaced: it may have ended. The old link still works if it was live.",
-      "reissued": "New link for {client}. The old one no longer works. It is shown only now.",
       "nothingChanges": "Nothing changes until you confirm.",
       "interviewed": "{count, plural, one {# interviewed} other {# interviewed}}: add them to a decision pack.",
       "toRanking": "Open the ranking",

@@ -55,6 +55,9 @@ import { SentShortlist } from './SentShortlist.tsx';
 // - the assistant panel and its "Write the note for me" are not drawn: the assistant has no note-writing action yet;
 // - after sending, the steps give way to the sent card, with "Send another shortlist" to start a new draft; the board
 //   keeps the steps above it. "Earlier shortlists" lists the job's packs, each opening its page to record decisions;
+// - AIV-P1-477: "Send to …" opens the shared preview-confirm card (people, addresses, how long the link works), so nothing
+//   reaches a client by one click; the board sends at once. "Who goes in" lists the unscored, greyed, with why, and the
+//   Decision block says "N interviewed" with a link to the ranking: no artboard draws either;
 // - AIV-P1-329: the step's own "Decision" heading and its state (none, or who recorded and when) head the page; "Record
 //   decision" opens the pack's page, where the preview-confirm card with each person's reason already is, as a decision
 //   is recorded on a pack (none exists before one is made from the ranking); with no one at Interview or no approved

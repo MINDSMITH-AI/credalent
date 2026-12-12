@@ -27,6 +27,9 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
       // Closing stops what still reaches people about the job (AIV-P1-478), in the same transaction: open evidence
       // requests close, so no reminder goes out, and live client links stop working. Each is audited by its module;
       // the job's own close is audited last. Reopening brings neither back. Interviews stay for a person to cancel.
+      // shortcut: the job row is locked only by closeJob, after these loops, so a send committing in between leaves one
+      // live link; take the job's lock first if pilots close jobs while sending. A candidate email held for "tomorrow"
+      // still leaves; the worker re-checks the application, not the job.
       const evidence = getEvidence();
       for (const { id } of await evidence.listOpenRequests(ctx, jobId)) await evidence.closeRequest(ctx, id);
       const decisions = getDecisions();

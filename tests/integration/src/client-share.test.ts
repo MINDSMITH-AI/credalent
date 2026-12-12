@@ -792,3 +792,73 @@ describe('AIV-P1-282: the hiring owner says they will join the interview', () =>
     ).rejects.toThrow(expect.objectContaining({ code: '23514', constraint: 'client_response_join_check' }));
   });
 });
+
+// AIV-P1-478: closing a job closes its open evidence requests and revokes its live client links in the one
+// transaction, each audited by its module and the job's close last, as the job header's close action runs it
+// (apps/web features/job-header/services/closeJob.ts).
+describe('Scenario: Closing tells me and closes requests and client links', () => {
+  // SAFETY: mutation check: dropped the revoke loop from this close sequence -> this test failed (the link still opened)
+  it('both close, the link no longer works, the close is audited last, and reopening brings neither back', async () => {
+    const { token } = await share();
+    const requestId = await as(ZAID, w1, async (ctx) => {
+      // An open claim, so the request has something to ask.
+      const [competency] = await withWorkspace(
+        app,
+        w1,
+        async (tx) => (await createApprovedRubricReads().approvedRubric(tx, w1, jobId))?.competencies ?? [],
+      );
+      await evidence.recordEvidence(ctx, {
+        candidateId: sara,
+        source: {
+          kind: 'document',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: NOW,
+          checkMethod: 'Read from the CV',
+        },
+        items: [
+          {
+            excerpt: 'Claims cost control',
+            excerptSpan: 'page 1',
+            provenance: 'claim',
+            strength: 'supporting',
+            limit: 'A claim until a second source supports it.',
+            competencies: [{ jobId, competencyId: competency?.id ?? '', level: 4 }],
+          },
+        ],
+        synthetic: true,
+      });
+      const draft = await evidence.createDraftRequest(ctx, { candidateId: sara, jobId });
+      await evidence.sendRequests(ctx, [
+        { requestId: draft.id, message: 'Please share the write-up.', followUp: false, channel: 'link' },
+      ]);
+      return draft.id;
+    });
+    const [{ n: before } = { n: 0 }] = await admin.execute<{ n: number }>(
+      sql`select coalesce(max(seq), 0)::int as n from audit.entry where workspace_id = ${w1}`,
+    );
+    await as(ZAID, w1, async (ctx) => {
+      for (const { id } of await evidence.listOpenRequests(ctx, jobId)) await evidence.closeRequest(ctx, id);
+      for (const pack of await decisions.listPacks(ctx, jobId))
+        for (const s of await decisions.listShares(ctx, pack.id))
+          if (s.state === 'active') await decisions.revokeShare(ctx, s.id);
+      await jobs.closeJob(ctx, jobId, 'Synthetic: role filled.');
+    });
+    expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('closed');
+    expect(await shares.openShare(token)).toEqual({ status: 'revoked' });
+    const written = await admin.execute<{ action: string }>(
+      sql`select action from audit.entry where workspace_id = ${w1} and seq > ${before} order by seq`,
+    );
+    const actions = written.map((r) => r.action);
+    expect(actions.at(-1)).toBe('job.closed');
+    expect(actions).toContain('evidence_request.closed');
+    expect(actions).toContain('pack.share_revoked');
+    expect(actions.lastIndexOf('evidence_request.closed')).toBeLessThan(actions.indexOf('pack.share_revoked'));
+
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
+    expect(await shares.openShare(token)).toEqual({ status: 'revoked' });
+    expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('closed');
+  });
+});

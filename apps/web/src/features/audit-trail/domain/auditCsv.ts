@@ -50,7 +50,11 @@ const CAUSES = ['evidence', 'contradiction', 'rubric'] as const;
 const causeOf = (value: unknown) => CAUSES.find((c) => c === value);
 
 function change(t: T, jobId: string, timeZone: string, { action, actor, note, before, after }: JobTrailEntry): string {
-  const at = (value: unknown) => formatDateTime(new Date(String(value)), 'en', timeZone);
+  // A booking stored without its time keeps its row: the file never fails on one entry.
+  const at = (value: unknown) => {
+    const when = new Date(String(value));
+    return Number.isNaN(when.getTime()) ? String(value) : formatDateTime(when, 'en', timeZone);
+  };
   switch (action) {
     case 'rubric.approved':
       return t('auditTrail.change.approved', { version: String(after?.['version']) });

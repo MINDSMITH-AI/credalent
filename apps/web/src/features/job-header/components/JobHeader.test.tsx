@@ -300,7 +300,7 @@ describe('JobHeader: a closed job (AIV-P1-478)', () => {
         <JobHeader view={closedView('closed')} current="candidates" />
       </IntlProvider>,
     );
-    expect(screen.getByRole('status').textContent).toBe('ClosedThis job is closed. Reopen it to make changes.');
+    expect(screen.getByRole('status').textContent).toBe('This job is closed. Reopen it to make changes.');
     cleanup();
     render(
       <IntlProvider {...intl}>

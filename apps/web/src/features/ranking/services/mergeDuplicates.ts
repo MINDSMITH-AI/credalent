@@ -6,6 +6,7 @@ import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
+import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
 import { inActiveWorkspace } from '@/server/workspace';
@@ -40,11 +41,12 @@ export async function mergeDuplicate(input: unknown): Promise<MergeResult> {
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { jobId, survivorId, mergedId, reason } = parsed.data;
   return run(async (ctx) => {
-    // shortcut: the job is the ranking the merge came from; a merge started elsewhere names its own job. A person's
-    // records on a closed job are merged from an open job's ranking, as before.
+    // The ranking the merge came from, and one of the two people must be on it: a request cannot name any open job.
     const job = await getJobs().getJob(ctx, jobId);
     if (!job) throw new ForbiddenError();
     assertJobOpen(job);
+    const onJob = await getIntake().listApplicationsOfPeople(ctx, [survivorId, mergedId]);
+    if (!onJob.some((a) => a.jobId === job.id)) throw new ForbiddenError();
     return getCandidates().mergePeople(ctx, survivorId, mergedId, reason);
   });
 }

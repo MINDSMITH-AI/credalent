@@ -222,6 +222,38 @@ describe('sendRequests (AIV-P1-039)', () => {
   });
 });
 
+// AIV-P1-478: a closed job asks nobody for anything; the module refuses, whoever calls it.
+describe('Scenario: The evidence request send for a closed job is refused', () => {
+  const closed = { candidateJob: async () => ({ jobId: 'job', clientId: null, stage: 'closed' }) };
+
+  // SAFETY: mutation check: removed assertJobOpen from sendAll -> this test failed (the request was sent)
+  it('sends nothing, writes nothing and audits nothing', async () => {
+    const setStatus = vi.fn(async () => true);
+    const audit = vi.fn();
+    await expect(
+      useCases({
+        ...closed,
+        audit,
+        requestStoreFor: () => ({ get: async () => draft, setStatus }) as never,
+      }).sendRequests(ctx, [{ requestId: 'r1', message: 'Hi Sara,', followUp: false, channel: 'link' }]),
+    ).rejects.toMatchObject({ name: 'JobClosedError' });
+    expect(setStatus).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed assertJobOpen from createDraftRequest -> this test failed (a draft was stored)
+  it('drafts nothing either', async () => {
+    const insert = vi.fn();
+    await expect(
+      useCases({ ...closed, requestStoreFor: () => ({ insert }) as never }).createDraftRequest(ctx, {
+        candidateId: 'sara',
+        jobId: 'job',
+      }),
+    ).rejects.toMatchObject({ name: 'JobClosedError' });
+    expect(insert).not.toHaveBeenCalled();
+  });
+});
+
 describe('A request sent by a copied link (AIV-P1-204)', () => {
   const at = new Date('2026-11-30T09:00:00.000Z');
   const ports = (store: object, audit = vi.fn()) => ({

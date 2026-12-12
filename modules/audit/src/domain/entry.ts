@@ -193,6 +193,8 @@ export type Action = (typeof ACTIONS)[number];
  * Closing and reopening a job are stage changes audited under their own names (AIV-P1-206), so they are in it too.
  * AIV-P1-476: also every request, pack change, share, invitation and interview booking on the job; each of those
  * entries carries the job's id in `after.jobId`, which is how the trail finds it.
+ * shortcut: requests and interview entries written before AIV-P1-476 carry no job id, so the trail leaves them out; the
+ * log is append-only, so they are not backfilled. The pilot tenant starts empty; add a job id column if history matters.
  */
 export const JOB_TRAIL_ACTIONS = [
   'rubric.approved',

@@ -92,8 +92,14 @@
           "tableFrom": "candidate_consents",
           "tableTo": "interview",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "interview_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -105,7 +111,9 @@
           "name": "candidate_consents_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"candidate_consents\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"candidate_consents\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -161,8 +169,14 @@
           "tableFrom": "guides",
           "tableTo": "interview",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "interview_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -174,7 +188,9 @@
           "name": "guides_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"guides\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"guides\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -225,7 +241,10 @@
       "compositePrimaryKeys": {
         "inbox_consumer_message_id_pk": {
           "name": "inbox_consumer_message_id_pk",
-          "columns": ["consumer", "message_id"]
+          "columns": [
+            "consumer",
+            "message_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -234,7 +253,9 @@
           "name": "inbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -385,7 +406,10 @@
         "interview_workspace_id_key": {
           "name": "interview_workspace_id_key",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "id"]
+          "columns": [
+            "workspace_id",
+            "id"
+          ]
         }
       },
       "policies": {
@@ -393,7 +417,9 @@
           "name": "interview_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"interview\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"interview\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -522,8 +548,14 @@
           "tableFrom": "meeting_summaries",
           "tableTo": "interview",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "interview_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -533,7 +565,10 @@
         "meeting_summaries_workspace_id_key": {
           "name": "meeting_summaries_workspace_id_key",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "id"]
+          "columns": [
+            "workspace_id",
+            "id"
+          ]
         }
       },
       "policies": {
@@ -541,7 +576,9 @@
           "name": "meeting_summaries_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"meeting_summaries\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"meeting_summaries\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -652,7 +689,10 @@
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "dedupe_key"]
+          "columns": [
+            "workspace_id",
+            "dedupe_key"
+          ]
         }
       },
       "policies": {
@@ -660,14 +700,18 @@
           "name": "outbox_relay_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["aivera_relay"],
+          "to": [
+            "aivera_relay"
+          ],
           "using": "true"
         },
         "outbox_relay_mark": {
           "name": "outbox_relay_mark",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["aivera_relay"],
+          "to": [
+            "aivera_relay"
+          ],
           "using": "true",
           "withCheck": "true"
         },
@@ -675,7 +719,9 @@
           "name": "outbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -731,7 +777,10 @@
         "round_plans_job_key": {
           "name": "round_plans_job_key",
           "nullsNotDistinct": true,
-          "columns": ["workspace_id", "job_id"]
+          "columns": [
+            "workspace_id",
+            "job_id"
+          ]
         }
       },
       "policies": {
@@ -739,7 +788,9 @@
           "name": "round_plans_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"round_plans\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"round_plans\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -800,8 +851,14 @@
           "tableFrom": "scorecard_drafts",
           "tableTo": "interview",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "interview_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -813,7 +870,9 @@
           "name": "scorecard_drafts_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"scorecard_drafts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"scorecard_drafts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -910,8 +969,14 @@
           "tableFrom": "summary_proposals",
           "tableTo": "meeting_summaries",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "summary_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "summary_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -919,7 +984,10 @@
       "compositePrimaryKeys": {
         "summary_proposals_summary_id_competency_id_pk": {
           "name": "summary_proposals_summary_id_competency_id_pk",
-          "columns": ["summary_id", "competency_id"]
+          "columns": [
+            "summary_id",
+            "competency_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -928,7 +996,9 @@
           "name": "summary_proposals_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"summary_proposals\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"summary_proposals\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -1041,8 +1111,14 @@
           "tableFrom": "time_offers",
           "tableTo": "interview",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "interview_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1052,12 +1128,16 @@
         "time_offers_id_key": {
           "name": "time_offers_id_key",
           "nullsNotDistinct": false,
-          "columns": ["id"]
+          "columns": [
+            "id"
+          ]
         },
         "time_offers_token_hash_key": {
           "name": "time_offers_token_hash_key",
           "nullsNotDistinct": false,
-          "columns": ["token_hash"]
+          "columns": [
+            "token_hash"
+          ]
         }
       },
       "policies": {
@@ -1065,7 +1145,9 @@
           "name": "time_offers_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"time_offers\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"time_offers\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         },
@@ -1073,7 +1155,9 @@
           "name": "time_offers_public_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "current_user = 'aivera_public' and \"interviews\".\"time_offers\".\"token_hash\" = nullif(current_setting('app.time_offer_token_hash', true), '')"
         }
       },
@@ -1147,8 +1231,14 @@
           "tableFrom": "transcript_lines",
           "tableTo": "transcripts",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "transcript_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "transcript_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1156,7 +1246,10 @@
       "compositePrimaryKeys": {
         "transcript_lines_transcript_id_sequence_pk": {
           "name": "transcript_lines_transcript_id_sequence_pk",
-          "columns": ["transcript_id", "sequence"]
+          "columns": [
+            "transcript_id",
+            "sequence"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1165,7 +1258,9 @@
           "name": "transcript_lines_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"transcript_lines\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"transcript_lines\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -1296,8 +1391,14 @@
           "tableFrom": "transcripts",
           "tableTo": "interview",
           "schemaTo": "interviews",
-          "columnsFrom": ["workspace_id", "interview_id"],
-          "columnsTo": ["workspace_id", "id"],
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1307,7 +1408,10 @@
         "transcripts_workspace_id_key": {
           "name": "transcripts_workspace_id_key",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "id"]
+          "columns": [
+            "workspace_id",
+            "id"
+          ]
         }
       },
       "policies": {
@@ -1315,7 +1419,9 @@
           "name": "transcripts_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"interviews\".\"transcripts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"interviews\".\"transcripts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }

@@ -516,6 +516,7 @@ export function applicationUseCases({
       if ((input.applicantConsented as unknown) !== true) throw new IntakeError('consent_required');
       await authorize(ctx, 'candidate.create');
       if (!(await jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+      await jobOpen(ctx, input.jobId);
       // The same form sent twice: the only thing "already applied" is ever raised on besides a verified person's own earlier
       // application, so it cannot be used to ask whether an email or CV is known (AIV-P3-008).
       if (await storeFor(ctx.tx).findSourceByApplyKey(ctx.workspaceId, input.applyKey))

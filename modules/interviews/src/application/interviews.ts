@@ -167,7 +167,7 @@ export type Ports = {
 };
 
 /** The ids an interview's audit entry carries, so the job's audit trail finds it (AIV-P1-476). */
-export type InterviewOnJob = { interviewId: string; jobId: string; candidateId: string };
+type InterviewOnJob = { interviewId: string; jobId: string; candidateId: string };
 const onJob = (interview: Interview): InterviewOnJob => ({
   interviewId: interview.id,
   jobId: interview.jobId,

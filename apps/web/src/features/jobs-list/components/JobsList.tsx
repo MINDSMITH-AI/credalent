@@ -2,6 +2,8 @@
 // Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: the job title heads the card, a link over the whole card, and the next action is its last, 44 px button.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
+// Deviation (AIV-P1-478): a closed job's next action is "Reopen job", opening the job where its header reopens it; no
+// artboard draws a closed row.
 // Deviations from the Roles artboard (AIV-P1-283), so the list agrees with the job header and My desk:
 // - Stage is the job header's current step ("Bring in candidates", "Round 1", "Decision"), not the artboard's
 //   "Collecting evidence" or "Round 1 interviews";

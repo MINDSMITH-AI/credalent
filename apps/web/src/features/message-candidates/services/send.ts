@@ -1,5 +1,4 @@
 import 'server-only';
-import { assertJobOpen } from '@credalent/jobs';
 import { tomorrowMorning } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { emailsByCause, getCopyableTexts, getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
@@ -23,8 +22,6 @@ import { MessageRefused, recipientsOf } from './recipients.ts';
  */
 export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { sendId: string; when?: When }) {
   const { job, cause, template, recipients, email } = await recipientsOf(ctx, input);
-  // Nobody is contacted about a closed job (AIV-P1-478).
-  assertJobOpen(job);
   const out = getNotifications();
   if (!out) throw new MessageRefused('emailOff');
   const sender = await senderFor(ctx);

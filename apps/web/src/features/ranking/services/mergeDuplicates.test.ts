@@ -13,6 +13,8 @@ vi.mock('@/server/people', () => ({ getCandidates: () => candidates }));
 const JOB = '0190d4a2-0000-7000-8000-0000000000c1';
 let stage = 'decision';
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ id: JOB, stage }) }) }));
+let applications = [{ jobId: JOB }];
+vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsOfPeople: async () => applications }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
 }));
@@ -53,6 +55,14 @@ describe('the merge and undo actions', () => {
     await expect(merge()).rejects.toThrow('403');
     expect(candidates.mergePeople).not.toHaveBeenCalled();
     stage = 'decision';
+  });
+
+  // SAFETY: mutation check: dropped the "one of them is on the job" check -> this test failed (the merge ran)
+  it('a merge naming a job neither person applied to is refused (403), and nothing is merged', async () => {
+    applications = [{ jobId: '0190d4a2-0000-7000-8000-0000000000c9' }];
+    await expect(merge()).rejects.toThrow('403');
+    expect(candidates.mergePeople).not.toHaveBeenCalled();
+    applications = [{ jobId: JOB }];
   });
 
   it('a merge the module refuses (already merged, the undo window passed) comes back as refused', async () => {

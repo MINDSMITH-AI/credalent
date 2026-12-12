@@ -893,6 +893,8 @@ export function jobsUseCases({
     async publishJob(ctx: WorkspaceContext, jobId: string, input: PublishJobInput): Promise<void> {
       // Locks the job row, so a concurrent approval or unpublish runs before or after, never between.
       const job = await visibleJob(ctx, jobId, 'job.publish', true);
+      // A closed job is not listed again until it is reopened (AIV-P1-478).
+      assertJobOpen(job);
       const publicDescriptor = validPublicDescriptor(input.publicDescriptor);
       // The descriptor is shown to anyone, so it must not name the client (AGENTS.md 1.9); listClients needs
       // client.manage, which the same roles hold as job.publish.

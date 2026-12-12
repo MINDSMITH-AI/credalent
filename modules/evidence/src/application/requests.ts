@@ -1,6 +1,7 @@
 import { recordFallback } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credalent/workspaces';
+import { assertJobOpen } from '@credalent/jobs';
 import type { NewEntry } from '@credalent/audit';
 import { EvidenceError } from '../domain/evidence.ts';
 import {
@@ -267,6 +268,8 @@ export function requestUseCases(ports: RequestPorts) {
     for (const send of sends) {
       const { requestId, message, followUp, channel } = send;
       let found = await load(ctx, requestId);
+      // A closed job sends nothing (AIV-P1-478): its drafts stay drafts.
+      assertJobOpen(await candidateJob(ctx, found.candidateId, found.jobId));
       const hadListedProfile = found.listedProfile !== null;
       if (!canMove(found.status, 'sent', 'user')) throw new EvidenceError('request_status');
       if (send.withoutListedProfile && found.listedProfile) {
@@ -335,6 +338,8 @@ export function requestUseCases(ports: RequestPorts) {
       // The candidate's application for the job (the intake resolver): a job-scoped member is checked on it.
       const job = await candidateJob(ctx, input.candidateId, input.jobId);
       await authorize(ctx, 'candidate.create', job ?? undefined);
+      // A closed job asks nobody for anything (AIV-P1-478).
+      assertJobOpen(job);
       const rubric = (await approvedRubric?.(ctx.tx, ctx.workspaceId, input.jobId)) ?? null;
       // SAFETY: the ask text is the approved rubric's line for a competency on it, never anything the client sent.
       const asked =

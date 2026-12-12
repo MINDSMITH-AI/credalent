@@ -266,7 +266,8 @@ export function shareUseCases(ports: SharePorts) {
      */
     async reissueShareLink(ctx: WorkspaceContext, shareId: string): Promise<{ token: string; expiresAt: Date }> {
       const store = shareStoreFor(ctx.tx);
-      const share = z.uuid().safeParse(shareId).success ? await store.find(ctx.workspaceId, shareId, true) : null;
+      // Read without a lock, so of two racing reissues the compare-and-set below lets only one through.
+      const share = z.uuid().safeParse(shareId).success ? await store.find(ctx.workspaceId, shareId) : null;
       if (!share) throw new PackError('share_not_found');
       const pack = await preparing(ctx, share.packId, true, true);
       if (shareState(share, now()) !== 'active') throw new PackError('share_ended');

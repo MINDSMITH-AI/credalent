@@ -7,6 +7,7 @@ import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 
 // AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
+// AIV-P1-477 deviation: nor "Add to decision pack", which opens the bulk bar's own preview for the one row.
 /**
  * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): the shared IconButton, its tooltip naming what it holds,
  * opens "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess", in the row itself, so the
