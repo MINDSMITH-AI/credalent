@@ -9,7 +9,7 @@
 //   board's match ring (AIV-P1-328: one notation everywhere).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, NeedLevelBar, buttonClassName } from '@credalent/ui';
+import { Button, NeedLevelBar, buttonClassName, Card } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
@@ -35,10 +35,7 @@ export function SkillPanel({
   const ranked = scored(rows);
   const row = ranked.find((r) => r.personId === personId);
   return (
-    <section
-      aria-labelledby="skill-panel"
-      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5 shadow-1"
-    >
+    <Card as="section" aria-labelledby="skill-panel" contentClassName="flex flex-col gap-4">
       <h2 id="skill-panel" className="text-meta font-semibold text-text-2">
         {t('ranking.simple.panel.title')}
       </h2>
@@ -47,7 +44,7 @@ export function SkillPanel({
       ) : (
         <Selected row={row} total={assessedRows(rows).length} jobId={jobId} onInvite={onInvite} />
       )}
-    </section>
+    </Card>
   );
 }
 

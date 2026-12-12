@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ElementType, ReactNode, Ref } from 'react';
 import { cx } from './cx.ts';
 
 export type SkeletonProps = {
@@ -19,7 +19,8 @@ export function Skeleton({ className }: SkeletonProps) {
   );
 }
 
-export type CardProps = Omit<ComponentProps<'div'>, 'title'> & {
+export type CardProps = Omit<ComponentProps<'div'>, 'title' | 'ref'> & {
+  ref?: Ref<HTMLElement>;
   title?: ReactNode;
   /** Heading level of the title; DESIGN.md card titles are h3. */
   level?: 2 | 3 | 4;
@@ -27,20 +28,44 @@ export type CardProps = Omit<ComponentProps<'div'>, 'title'> & {
   loading?: boolean;
   /** Announced while loading, e.g. "Loading evidence", from i18n. */
   loadingLabel?: string;
+  /** The element to render, so a card can be a list item, section or article and keep its semantics. */
+  as?: 'div' | 'section' | 'article' | 'li';
+  /** No padding, for a card whose content (a table, a list, an image) runs to its edges. */
+  flush?: boolean;
+  /** Layout for the body region (flex, gap) when the content is not a plain block. */
+  contentClassName?: string;
 };
 
 /** `className` is for layout (margin, width, grid placement), not for overriding padding or colour. */
-export function Card({ title, level = 3, loading = false, loadingLabel, className, children, ...props }: CardProps) {
+export function Card({
+  as = 'div',
+  flush = false,
+  contentClassName,
+  title,
+  level = 3,
+  loading = false,
+  loadingLabel,
+  className,
+  children,
+  ...props
+}: CardProps) {
   const Heading = `h${level}` as const;
+  const Tag: ElementType = as;
   return (
-    <div
-      className={cx('overflow-hidden rounded-card border border-border bg-surface p-6 shadow-1', className)}
-      {...props}
+    <Tag
+      className={cx(
+        'overflow-hidden rounded-card border border-border bg-surface shadow-1',
+        !flush && 'p-6',
+        className,
+      )}
+      {...(props as object)}
     >
       {title && <Heading className="mb-3 text-card text-text">{title}</Heading>}
       {/* The status stays mounted so a change of its text is announced; the busy region holds the content. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
-      <div aria-busy={loading || undefined}>{loading ? <Skeleton className="h-24" /> : children}</div>
-    </div>
+      <div aria-busy={loading || undefined} className={contentClassName}>
+        {loading ? <Skeleton className="h-24" /> : children}
+      </div>
+    </Tag>
   );
 }

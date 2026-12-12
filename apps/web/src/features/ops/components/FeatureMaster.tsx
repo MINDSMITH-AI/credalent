@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { DataTable, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
+import { Card, DataTable, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { featureTiles, type Feature } from '../domain/featureMaster.ts';
 
@@ -122,10 +122,7 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
         actions={add}
       />
       <div className="flex flex-col gap-4">
-        <section
-          aria-labelledby="features-flow"
-          className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-1"
-        >
+        <Card as="section" aria-labelledby="features-flow" contentClassName="flex flex-col gap-3">
           <h2 id="features-flow" className="text-card text-text">
             {t('flow.title')}
           </h2>
@@ -147,7 +144,7 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
               </li>
             ))}
           </ol>
-        </section>
+        </Card>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi
             label={t('tiles.features')}

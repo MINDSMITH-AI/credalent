@@ -147,10 +147,9 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(screen.queryByRole('checkbox', { name: 'Recommend Hessa Al Mazrouei to the client' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
     const cards = within(screen.getByRole('dialog', { name: 'Preview as Huda Client' })).getAllByRole('article');
-    expect(cards.map((a) => `${a.querySelector('h2')?.textContent}: ${a.firstElementChild?.textContent}`)).toEqual([
-      'Daniel Novak: Recommended',
-      'Priya Nair: Option 2',
-    ]);
+    expect(
+      cards.map((a) => `${a.querySelector('h2')?.textContent}: ${a.firstElementChild?.firstElementChild?.textContent}`),
+    ).toEqual(['Daniel Novak: Recommended', 'Priya Nair: Option 2']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
     expect(fake.send).toHaveBeenCalledExactlyOnceWith(
