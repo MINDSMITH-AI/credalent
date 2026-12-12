@@ -16,6 +16,7 @@
 // - the score axis and the dots read "68 of 100 backed by evidence", not "68% match" (AIV-P1-328: one notation), and
 //   the table under it gives each score as "68 of 100"; the verified share stays a percentage, as it is a share.
 
+import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
 import { scored, topThree, verifiedPercent } from '../domain/simple.ts';
@@ -52,10 +53,7 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
     t('simple.chart.dot', { name: p.name, match: p.match, verified: p.verified });
 
   return (
-    <section
-      aria-labelledby="match-chart"
-      className="flex min-w-0 flex-col gap-2.5 rounded-card border border-border bg-surface p-5 shadow-1"
-    >
+    <Card as="section" aria-labelledby="match-chart" className="min-w-0" contentClassName="flex flex-col gap-2.5">
       <h2 id="match-chart" className="font-display text-section text-text">
         {t('simple.chart.title')}
       </h2>
@@ -254,6 +252,6 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
           </table>
         </details>
       )}
-    </section>
+    </Card>
   );
 }

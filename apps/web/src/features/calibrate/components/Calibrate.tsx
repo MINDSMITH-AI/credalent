@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { ArrowRightIcon, Button, buttonClassName, SparkleIcon, Tooltip } from '@credalent/ui';
+import { ArrowRightIcon, Button, buttonClassName, SparkleIcon, Tooltip, Card } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
@@ -31,10 +31,7 @@ export function AgreementSummary({ data }: { data: Ready }) {
   const t = useTranslations('calibrate.agreement');
   const { mine, others, movedTogether } = data;
   return (
-    <section
-      aria-labelledby="calibrate-agreement"
-      className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-1"
-    >
+    <Card as="section" aria-labelledby="calibrate-agreement" contentClassName="flex flex-col gap-3">
       <h2 id="calibrate-agreement" className="font-display text-section text-text">
         {t('title')}
       </h2>
@@ -56,7 +53,7 @@ export function AgreementSummary({ data }: { data: Ready }) {
           {t('moved', { name: m.name ?? t('unnamed'), view: m.view, rank: m.rank })}
         </p>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -149,10 +146,7 @@ function ReadyBody({
   const six = data.cards.length === 6;
   return (
     <>
-      <section
-        aria-labelledby="calibrate-six"
-        className="min-w-0 flex-[7_1_35rem] rounded-card border border-border bg-surface shadow-1"
-      >
+      <Card as="section" flush aria-labelledby="calibrate-six" className="min-w-0 flex-[7_1_35rem]">
         <div className="flex flex-col gap-1 px-5 pt-5 pb-3">
           <h2 id="calibrate-six" className="font-display text-section text-text">
             {t('six')}
@@ -187,14 +181,11 @@ function ReadyBody({
             ))}
           </ol>
         )}
-      </section>
+      </Card>
       <div className="flex min-w-0 flex-[4_1_20rem] flex-col gap-6">
         <AgreementSummary data={data} />
         <SuggestedChange controller={suggestion} canPropose={data.canPropose} />
-        <section
-          aria-labelledby="calibrate-done"
-          className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-1"
-        >
+        <Card as="section" aria-labelledby="calibrate-done" contentClassName="flex flex-col gap-3">
           <h2 id="calibrate-done" className="font-display text-section text-text">
             {t('done.title')}
           </h2>
@@ -202,7 +193,7 @@ function ReadyBody({
           <div>
             <ToInterviews jobId={data.jobId} label={t('go')} />
           </div>
-        </section>
+        </Card>
       </div>
     </>
   );

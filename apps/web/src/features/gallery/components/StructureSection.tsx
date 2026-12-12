@@ -4,6 +4,7 @@ import {
   Accordion,
   Agent,
   Button,
+  Card,
   Chain,
   Empty,
   EvidenceHighlight,
@@ -52,7 +53,7 @@ export function StructureSection() {
         tool={['get_ranking', 'choose_for_interview']}
         confirmNote={x.agentNote}
       />
-      <div className="overflow-hidden rounded-card border border-border bg-surface">
+      <Card flush>
         <TaskList
           tasks={x.tasks.map((task) => ({
             id: task.id,
@@ -64,7 +65,7 @@ export function StructureSection() {
             onAction: () => undefined,
           }))}
         />
-      </div>
+      </Card>
       <Empty
         tile={<Tile>{x.tileLabel}</Tile>}
         title={x.emptyTitle}

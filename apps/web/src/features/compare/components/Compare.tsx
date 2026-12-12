@@ -288,10 +288,7 @@ function Lines({
         </div>
       )}
       {picks.map((p) => (
-        <div
-          key={p.row.id}
-          className="flex items-start gap-3.5 rounded-card border border-border bg-surface p-5 shadow-1"
-        >
+        <Card key={p.row.id} contentClassName="flex items-start gap-3.5">
           <Icon path="M12 11v6M12 7.5v.5" circle />
           <div>
             <p className="font-display text-card font-bold text-text">
@@ -306,7 +303,7 @@ function Lines({
                 : t('compare.simple.pickIfAlone', { suggestion: bucket(p.suggestion) })}
             </p>
           </div>
-        </div>
+        </Card>
       ))}
     </section>
   );

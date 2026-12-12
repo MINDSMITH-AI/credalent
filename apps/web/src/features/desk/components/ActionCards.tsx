@@ -23,7 +23,7 @@
 //   AIV-P1-458); JobCards and QueueRow do the same.
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, PreviewBanner, StatusBadge, SuccessBanner, buttonClassName } from '@credalent/ui';
+import { Button, PreviewBanner, StatusBadge, SuccessBanner, buttonClassName, Card } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -49,7 +49,7 @@ function ActionCard({
   action?: Action | undefined;
 }) {
   return (
-    <li className="flex flex-[1_1_260px] flex-col gap-1.5 rounded-card border border-border bg-surface p-5 shadow-1">
+    <Card as="li" className="flex flex-[1_1_260px] flex-col" contentClassName="flex flex-1 flex-col gap-1.5">
       <span className="text-section font-bold">{title}</span>
       <span className="text-text-2">{context}</span>
       {badge}
@@ -67,7 +67,7 @@ function ActionCard({
           )}
         </div>
       )}
-    </li>
+    </Card>
   );
 }
 
