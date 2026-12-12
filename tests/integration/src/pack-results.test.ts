@@ -235,7 +235,11 @@ describe('Scenario: Preview, confirm, send', () => {
     const rows = await admin.execute(sql`select m.*, o.payload from notifications.message m
       join notifications.outbox o on o.payload->>'messageId' = m.id::text where m.caused_by = ${sendId}`);
     expect(rows).toHaveLength(2);
-    expect(JSON.stringify([...rows, ...audited])).not.toMatch(/example\.com|Sara|backed by evidence/);
+    // The email itself is sealed (v1 ciphertext). Ciphertext is random base64, so it can hold "Sara" by chance: it is
+    // checked to be sealed, and everything else for clear text.
+    expect(rows.every((r) => typeof r['sealed'] === 'string' && r['sealed'].startsWith('v1.'))).toBe(true);
+    const readable = rows.map(({ sealed: _sealed, ...rest }) => rest);
+    expect(JSON.stringify([...readable, ...audited])).not.toMatch(/example\.com|Sara|backed by evidence/);
   });
 
   // SAFETY: mutation check: audited each recipient inside the queue loop -> this test failed (an audit before the last email)
