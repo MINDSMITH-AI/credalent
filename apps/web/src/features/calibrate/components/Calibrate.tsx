@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { ArrowRightIcon, Button, buttonClassName, SparkleIcon, Tooltip, Card } from '@credalent/ui';
+import { Agent, ArrowRightIcon, Button, buttonClassName, SparkleIcon, Tooltip, Card } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
@@ -7,6 +7,7 @@ import type { CalibrateData, CardsView } from '../domain/calibrate.ts';
 import type { DraftView } from '../domain/draft.ts';
 import type { SuggestionController } from '../domain/suggestion.ts';
 import { CalibrateCard } from './CalibrateCard.tsx';
+import { Scorers } from './Scorers.tsx';
 import { DraftPreview } from './DraftPreview.tsx';
 import { SuggestedChange } from './SuggestedChange.tsx';
 
@@ -14,6 +15,7 @@ type Ready = Extract<CalibrateData, { status: 'ready' }>;
 
 // The job pages are built from an opaque job id, which typed routes cannot check.
 const interviews = (jobId: string) => `/app/jobs/${jobId}/interviews` as Route;
+const guide = (jobId: string) => `/app/jobs/${jobId}/rubric` as Route;
 
 /** "Skip to Interviews" and "Go to Interviews": an arrow-right icon, the word in the tooltip and the `aria-label`. */
 function ToInterviews({ jobId, label }: { jobId: string; label: string }) {
@@ -58,6 +60,17 @@ export function AgreementSummary({ data }: { data: Ready }) {
 }
 
 /**
+ * AIV-P1-513, on its Credalent Blue artboard (R-Calibrate.dc.html): head with "Open the scoring guide", the assistant
+ * strip, Kpis "Scorers agree", "Biggest gap" and the version, and "Where scorers differ", above the six cards. Its
+ * deviations: "scoring guide" for "rubric" (one name per thing, DESIGN.md); the subtitle does not repeat the job, which
+ * the job header above names; the assistant strip shows only when the page is given a way to ask (`onAsk`, wired at
+ * integration) and asks the drawer's own question for this page, naming nobody (AssistantPanel); the six are given a
+ * view each (agree, higher, lower), not a level per competency, so "Where scorers differ" has a row per candidate, a
+ * column per person who recorded, the backed score as "Credalent" and Agree or Discuss (StatusBadge, icon and word), and
+ * "Biggest gap" names the candidate whose views lie furthest apart, not a competency and "2 levels apart"; the board's
+ * candidate chip over the table and its assistant note are left out (the suggested scoring guide change below is a
+ * person's proposal, not the assistant's).
+ *
  * The Calibrate page (Calibrate artboard, AIV-P2-071), optional and never a gate. Deviations, each from the owner's
  * word of 10 Dec 2026 unless noted: "Skip to Interviews" beside the title and "Go to Interviews" are icon-only with a
  * tooltip; the view radios are icon-only with a tooltip and the chosen view is also in words on the card; the title is
@@ -73,8 +86,11 @@ export function Calibrate({
   draft,
   canDraft,
   suggestion,
+  onAsk,
 }: {
   data: CalibrateData;
+  /** Asks Ask Credalent a question (the assistant strip); without it the strip is not shown, so it is never dead. */
+  onAsk?: ((question: string) => void) | undefined;
   cards: CardsView;
   draft: DraftView;
   /** Whether "Calibrate with AI" can run here: off, the button is not shown (no dead control). */
@@ -82,6 +98,8 @@ export function Calibrate({
   suggestion: SuggestionController;
 }) {
   const t = useTranslations('calibrate');
+  // The drawer's first question for this page (AssistantPanel), which names nobody.
+  const question = useTranslations('assistant.suggestions.calibrate')('0');
   // Discard, Escape and "Confirm all" close the preview, which replaced the button: focus returns to it (WCAG 2.4.3).
   const ai = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -110,14 +128,21 @@ export function Calibrate({
               {draft.status === 'drafting' ? t('aiPending') : t('ai')}
             </Button>
           )}
+          <Link href={guide(data.jobId)} className={buttonClassName('secondary')}>
+            {t('openGuide')}
+          </Link>
           <ToInterviews jobId={data.jobId} label={t('skip')} />
         </div>
       </div>
+      {onAsk && (
+        <Agent prompt={t('agent')} suggestions={[{ id: 'ask', label: question }]} onSelect={() => onAsk(question)} />
+      )}
       {draft.status === 'failed' && (
         <p role="alert" className="text-body text-err-text">
           {t('aiFailed')}
         </p>
       )}
+      {data.status === 'ready' && <Scorers data={data} />}
       {data.status === 'ready' ? (
         <div className="flex flex-wrap items-start gap-6">
           <ReadyBody data={data} cards={cards} draft={draft} suggestion={suggestion} />

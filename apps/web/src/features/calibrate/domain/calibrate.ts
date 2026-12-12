@@ -44,6 +44,8 @@ export type CalibrateCard = {
   reason: CardReason | null;
   view: View | null;
   text: string;
+  /** Each other person's view of this candidate, in `others`' order; null where they gave none (AIV-P1-513). */
+  others: (View | null)[];
 };
 
 export type CalibrateData =
@@ -63,6 +65,8 @@ export type CalibrateData =
       reasons: number;
       /** The member may propose a new scoring guide version or keep this one (`rubric.edit`, AIV-P2-072). */
       canPropose: boolean;
+      /** The scoring guide version the six were ranked on, and when it was approved; null if it is not the approved one. */
+      rubric: { version: number; approvedAt: Date | null } | null;
     };
 
 /**
@@ -77,6 +81,7 @@ export function calibrateData(
   members: ReadonlyMap<string, string>,
   competencyName: (id: string) => string | undefined,
   canPropose = false,
+  rubric: { version: number; approvedAt: Date | null } | null = null,
 ): CalibrateData {
   if (summary.status === 'awaiting_rubric') return { status: 'awaitingRubric', jobId };
   if (summary.status === 'not_started' || summary.rows.length === 0) return { status: 'nobody', jobId };
@@ -84,6 +89,7 @@ export function calibrateData(
   const mine = summary.views.filter((v) => v.userId === me.userId);
   const rows = summary.rows.toSorted((a, b) => a.rank - b.rank);
   const person = summary.people.find((p) => p.userId === me.userId);
+  const others = summary.people.filter((p) => p.userId !== me.userId && p.recorded > 0);
   return {
     status: 'ready',
     jobId,
@@ -100,6 +106,9 @@ export function calibrateData(
         reason: row.cited && competency ? { competency, level: row.cited.level, claim: row.cited.claim } : null,
         view: own?.view ?? null,
         text: own?.reason ?? '',
+        others: others.map(
+          (p) => summary.views.find((v) => v.userId === p.userId && v.candidateId === row.candidateId)?.view ?? null,
+        ),
       };
     }),
     mine: {
@@ -109,15 +118,51 @@ export function calibrateData(
       drafted: person?.drafted ?? 0,
       of,
     },
-    others: summary.people
-      .filter((p) => p.userId !== me.userId && p.recorded > 0)
-      .map((p) => ({ name: members.get(p.userId) ?? '', agreed: p.agreed, of })),
+    others: others.map((p) => ({ name: members.get(p.userId) ?? '', agreed: p.agreed, of })),
     movedTogether: summary.movedTogether.flatMap(({ candidateId, view }) => {
       const row = rows.find((r) => r.candidateId === candidateId);
       return row ? [{ name: names.get(candidateId) ?? null, view, rank: row.rank }] : [];
     }),
     reasons: summary.views.filter((v) => v.view !== 'agree').length,
     canPropose,
+    rubric,
+  };
+}
+
+/** Where people stand on one of the six: the same view, different views, or fewer than two views so far. */
+export type Agreement = 'agree' | 'discuss' | 'single' | 'none';
+
+const viewsOf = (card: Pick<CalibrateCard, 'view' | 'others'>) =>
+  [card.view, ...card.others].filter((v): v is View => v !== null);
+
+export function agreementOf(card: Pick<CalibrateCard, 'view' | 'others'>): Agreement {
+  const views = viewsOf(card);
+  if (views.length < 2) return views.length === 1 ? 'single' : 'none';
+  return views.every((v) => v === views[0]) ? 'agree' : 'discuss';
+}
+
+// How far apart two views are: "higher" and "lower" are two steps, either and "agree" one.
+const LEAN: Record<View, number> = { agree: 0, higher: 1, lower: -1 };
+
+/**
+ * "Scorers agree" (R-Calibrate, AIV-P1-513): of the six given a view by two or more people, the share where everyone
+ * gave the same view, observed; null with none double-scored, never 0. `gap` is the candidate whose views lie furthest
+ * apart, the higher-ranked on a tie, with the distinct views; null when everyone agrees.
+ */
+export function scorersAgree(cards: readonly CalibrateCard[]) {
+  const double = cards.filter((c) => viewsOf(c).length >= 2);
+  const agreed = double.filter((c) => agreementOf(c) === 'agree').length;
+  const spread = (c: CalibrateCard) => {
+    const leans = viewsOf(c).map((v) => LEAN[v]);
+    return Math.max(...leans) - Math.min(...leans);
+  };
+  const gap = double
+    .toSorted((a, b) => a.rank - b.rank)
+    .reduce<CalibrateCard | null>((best, c) => (spread(c) > (best ? spread(best) : 0) ? c : best), null);
+  return {
+    double: double.length,
+    percent: double.length > 0 ? Math.round((agreed / double.length) * 100) : null,
+    gap: gap && { card: gap, views: [...new Set(viewsOf(gap))] },
   };
 }
 

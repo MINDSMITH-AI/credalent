@@ -1,5 +1,6 @@
 'use client';
 
+import { useAskAssistant } from '@/features/assistant';
 import { Calibrate } from '@/features/calibrate/components/Calibrate.tsx';
 import type { CalibrateData } from '@/features/calibrate/domain/calibrate.ts';
 import { useCardsController } from '@/features/calibrate/hooks/useCardsController.ts';
@@ -15,5 +16,16 @@ export function CalibrateClient({ data, canDraft }: { data: CalibrateData; canDr
   const cards = useCardsController(ready?.calibrationId ?? '', ready?.cards ?? []);
   const draft = useDraftController(data.jobId, ready?.calibrationId ?? '', cards.onConfirmed);
   const suggestion = useSuggestionController(data.jobId, ready?.reasons ?? null);
-  return <Calibrate data={data} cards={cards} draft={draft} canDraft={canDraft} suggestion={suggestion} />;
+  // Null for members who may not ask: the page then draws no assistant strip.
+  const ask = useAskAssistant();
+  return (
+    <Calibrate
+      data={data}
+      cards={cards}
+      draft={draft}
+      canDraft={canDraft}
+      suggestion={suggestion}
+      onAsk={ask ?? undefined}
+    />
+  );
 }

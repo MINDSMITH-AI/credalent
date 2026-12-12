@@ -1,44 +1,49 @@
 'use client';
-// AIV-P1-265: the comparison in Simple mode, board S.5 (docs/01-design/artboards/SimpleCompare.dc.html): title, the
-// "Send these 3 to Falcon Pay" action, the computed recommendation lines, one row per skill with the strongest marked ★,
-// the overall row, then "How they differ" (the page's `children`, Tradeoffs.tsx, unchanged with its own deviations).
+// AIV-P1-513: the comparison on its Credalent Blue artboard (docs/01-design/artboards/R-Compare.dc.html), keeping every
+// Simple mode S.5 decision (AIV-P1-265, docs/01-design/artboards/SimpleCompare.dc.html): title and subtitle, "Change
+// candidates" and the one primary send, the assistant strip, one column per candidate (Ring, name, "Top pick" or "Meets
+// N of M") on the same skill rows, then a card per candidate with one strength and one gap in words, then "How they
+// differ" (the page's `children`, Tradeoffs.tsx, with its own deviations).
 // Deviations, each for an owner decision, a rule or a later ticket:
-// - the Overall row reads "Strongest on 4 skills" whole in the display face (AIV-P1-386), not a 28 px figure with a
-//   small word: the sentence's word order is the message's, so a translation can move the figure;
-// - the ★ follows the computed rule (strongestPerSkill: the one candidate strictly highest on the proven level; a tie
-//   marks nobody), not the board's illustrative stars, so the counts of skills won differ from the board's too;
-// - the highlighter marks the ★ alone, on an ink outline with the accessible name "Strongest" (DESIGN.md, Simple mode),
-//   not the whole cell's ground, and the subtitle says "★ marks", not "Yellow marks": never colour alone;
-// - each skill's bar is the shared NeedLevelBar: solid the proven level, striped what the CV claims beyond it, the tick
-//   the need, named in words; the figure beside it is the proven level. The board draws some bars striped at the level
-//   shown, which would show a claim as the level (AGENTS.md 1.6);
-// - "Send these 3 to Falcon Pay" ("Add these to a shortlist" when the job has no client, or for a member who may not
-//   see clients) opens today's add-to-pack preview (AIV-P1-165 §10) until the send-shortlist page lands (AIV-P1-268):
-//   nothing is sent from this page, and it is offered only to members the server lets add to a pack;
-// - "Change selection" stays beside it as the secondary action, which the board does not draw: it is the way back to
-//   the ranking with the same candidates ticked; "Open decision pack" is gone, as the sidebar reaches packs;
-// - the title stays "Compare candidates", not "Compare your top 3": the candidates are whoever was ticked, and the
-//   page's title names the page, never how many or who (the shared header and the browser tab read the same);
+// - the title stays "Compare candidates", not "Compare the top 3": the candidates are whoever was ticked, and the page's
+//   title names the page, never how many or who (the shared header and the browser tab read the same);
+// - the subtitle says "scoring guide", not "rubric": one name per thing (DESIGN.md, AIV-P1-337);
+// - "Send shortlist to Falcon Pay" names the job's client ("Add these to a shortlist" with none, or for a member who
+//   may not see clients) and opens today's add-to-pack preview-confirm (AIV-P1-165 §10) until the send-shortlist page
+//   lands (AIV-P1-268): nothing is sent from this page, and it is offered only to members the server lets add to a pack;
+// - the assistant strip shows only when the page is given a way to ask (`onAsk`, wired at integration); its question is
+//   the drawer's own for this page, naming nobody (AssistantPanel), not the board's "between Hessa and Sara";
+// - each skill row is the shared NeedLevelBar on the rubric's 0 to 5 levels (solid proven, striped claim, the need's
+//   tick, the proven level beside it) with Simple mode's ★, not the board's 0 to 100 bar: per-skill scores are levels
+//   here, and the ★ marks the one candidate strictly highest (a tie marks nobody), on an ink outline with the
+//   accessible name "Strongest" (DESIGN.md, Simple mode); each row names its weight and need under the skill;
+// - "Top pick" is the computed safest pick (strictly highest match, suggested Interview), so it may be nobody, not
+//   always the first column; it is a Chip with a ★ and its word, never colour alone; the review state (SuggestionBadge,
+//   "Needs more evidence" and the rest) stays under it, which the board does not draw;
+// - the Ring is the backed score only, its dotted arc the claims, named "68 of 100 backed by evidence · up to 84 if
+//   claims hold" (Simple mode's Match); a candidate not yet scored keeps their column, reading "Not yet scored", basis
+//   "Not yet available" (AGENTS.md 1.5, 1.7); a line under the table gives the figures' basis, "Observed";
+// - the cards under the table have no initials avatar (@credalent/ui has none yet); they keep Simple mode's computed
+//   lines (safest pick, "Pick … if … matters most"), skills won and the verified share, which the board does not draw;
+//   the strength and gap are computed from proven levels (strengthAndGap), never AI text;
 // - 2 to 10 candidates, in rank order (owner decision 26 Nov 2026): the board draws 3; with more, the candidate columns
-//   scroll sideways and the skill column stays in view. A candidate not yet scored keeps their column, reading "Not yet
-//   scored", basis "Not yet available" (AGENTS.md 1.5, 1.7);
-// - the "pick if" line names the safest pick by their whole name ("Stronger than Priya Nair there"), as the trade-offs
-//   do; with no safest pick it reads "The strongest of those compared there.";
-// - the score is the shared ScoreWithUncertainty under the name, "68 of 100 backed by evidence · up to 84 if claims
-//   hold", not the board's 72 px match ring (AIV-P1-328: one notation everywhere); the verified share's five squares are the shared LevelMeter, one square per 20%;
-// - a line under the table gives the figures' basis, "Observed" (AGENTS.md 1.7), which the board does not draw;
-// - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's;
-// - printed (AIV-P1-165), the breadcrumb and actions are left out and a line under the subtitle reads "Prepared <date> ·
-//   Confidential": a hand-off the browser prints, nothing sent or generated.
+//   scroll sideways and the skill column stays in view;
+// - printed (AIV-P1-165), the breadcrumb, actions and assistant strip are left out and a line under the subtitle reads
+//   "Prepared <date> · Confidential": a hand-off the browser prints, nothing sent or generated;
+// - the sidebar, search and top bar are the shell's.
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  Agent,
   Button,
   buttonClassName,
   Card,
+  Chip,
   LevelMeter,
   NeedLevelBar,
   PageHeader,
+  Ring,
+  ScoreKey,
   SuccessBanner,
   ValueBasis,
 } from '@credalent/ui';
@@ -47,10 +52,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
-import { AddToPack, Score, SuggestionBadge } from '@/features/ranking';
+import { AddToPack, SuggestionBadge } from '@/features/ranking';
 import { packHref, type PackView } from '@/features/ranking/domain/pack.ts';
 import { rowName, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
-import { scoreOf } from '@/features/ranking/domain/score.ts';
+import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import { verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import {
   MAX_COMPARE,
@@ -58,6 +63,7 @@ import {
   inSentence,
   recommendations,
   skillsWon,
+  strengthAndGap,
   type CompareData,
   type CompareRow,
   type Recommendations,
@@ -69,8 +75,11 @@ export function Compare({
   view,
   pack,
   children,
+  onAsk,
 }: {
   view: CompareView;
+  /** Asks Ask Credalent a question (the assistant strip); without it the strip is not shown, so it is never dead. */
+  onAsk?: ((question: string) => void) | undefined;
   /** "Send these…" and its preview-confirm, for a member the server lets add to a pack. */
   pack?: PackView | undefined;
   children?: ReactNode;
@@ -135,7 +144,6 @@ export function Compare({
       </>
     );
   const { candidates, rows } = view;
-  const count = candidates.length;
   const lines = recommendations(candidates, rows);
   const nameOf = (row: CandidateRow) => rowName(row, t('ranking.unnamed'), t('ranking.nameNotRead'));
   return (
@@ -145,7 +153,9 @@ export function Compare({
         title={title}
         description={
           <>
-            {rows.length === 0 && t('compare.awaitingRubric', { job: view.jobTitle })}
+            {rows.length === 0
+              ? t('compare.awaitingRubric', { job: view.jobTitle })
+              : t('compare.subtitle', { job: view.jobTitle })}
             <span className="hidden text-meta text-text-2 print:block">
               {t('decisionPack.preview.prepared', { date: view.preparedAt })}
             </span>
@@ -160,13 +170,14 @@ export function Compare({
                 variant={pack.preview ? 'secondary' : 'primary'}
                 onClick={() => pack.onPreview(candidates.map((row) => row.id))}
               >
-                {view.client ? t('compare.simple.send', { count, client: view.client }) : t('compare.simple.shortlist')}
+                {view.client ? t('compare.simple.send', { client: view.client }) : t('compare.simple.shortlist')}
               </Button>
             )}
           </div>
         }
       />
       <div className="flex flex-col gap-6">
+        {onAsk && <Ask onAsk={onAsk} />}
         {pack && (
           <div className="flex flex-col gap-4 print:hidden">
             <SuccessBanner>
@@ -183,23 +194,37 @@ export function Compare({
             <AddToPack view={pack} />
           </div>
         )}
-        <Lines lines={lines} skills={rows.length} nameOf={nameOf} />
         <Card className="min-w-0">
           {/* Every column's name is a link and every ★ a stop, so the keyboard reaches (and scrolls to) each one. */}
           <div className="-mx-6 overflow-x-auto print:overflow-visible">
             <table aria-label={t('compare.simple.tableLabel')} className="w-full border-collapse text-start text-body">
               <thead>
                 <tr>
-                  <th scope="col" className="sticky start-0 z-10 min-w-45 bg-surface px-4 pb-4">
+                  <th scope="col" className="sticky start-0 z-10 min-w-45 bg-surface px-4 pb-4 text-start align-bottom">
                     <span className="sr-only">{t('compare.simple.skill')}</span>
+                    <span className="font-normal">
+                      <ScoreKey
+                        labels={{
+                          backed: t('compare.simple.key.backed'),
+                          claim: t('compare.simple.key.claim'),
+                          unknown: t('compare.simple.key.unknown'),
+                        }}
+                        column
+                      />
+                    </span>
                   </th>
                   {candidates.map((c) => (
                     <th
                       key={c.id}
                       scope="col"
-                      className="min-w-64 px-3.5 pb-4 text-start align-top font-normal last:pe-4"
+                      className="min-w-64 px-3.5 pb-4 text-center align-top font-normal last:pe-4"
                     >
-                      <Head row={c} name={nameOf(c)} jobId={view.jobId} />
+                      <Head
+                        row={c}
+                        name={nameOf(c)}
+                        jobId={view.jobId}
+                        topPick={lines.safest?.row.personId === c.personId}
+                      />
                     </th>
                   ))}
                 </tr>
@@ -224,23 +249,6 @@ export function Compare({
                   </tr>
                 ))}
               </tbody>
-              {rows.length > 0 && (
-                <tfoot>
-                  <tr>
-                    <th
-                      scope="row"
-                      className="sticky start-0 z-10 border-t-2 border-text bg-surface px-4 py-3.5 text-start font-semibold text-text"
-                    >
-                      {t('compare.simple.overall')}
-                    </th>
-                    {candidates.map((c) => (
-                      <td key={c.id} className="border-t-2 border-text px-3.5 py-3.5 align-top last:pe-4">
-                        <Overall row={c} won={skillsWon(lines.strongest, c.personId)} />
-                      </td>
-                    ))}
-                  </tr>
-                </tfoot>
-              )}
             </table>
           </div>
           <p className="mt-3 flex flex-wrap items-center gap-2 text-meta text-text-2">
@@ -248,72 +256,177 @@ export function Compare({
             {t('ranking.basis')}
           </p>
         </Card>
+        <Cards candidates={candidates} rows={rows} lines={lines} nameOf={nameOf} />
         {children}
       </div>
     </>
   );
 }
 
-/** The safest pick and the "pick if" lines: computed from the figures on this page, never AI text. */
-function Lines({
-  lines: { safest, picks },
-  skills,
+/** The assistant strip: this page's own questions, asked in the Ask Credalent drawer; `get_ranking` for an agent. */
+function Ask({ onAsk }: { onAsk: (question: string) => void }) {
+  const t = useTranslations();
+  // The drawer's first question for this page (AssistantPanel), which names nobody.
+  const question = t('assistant.suggestions.compare.0');
+  return (
+    <Agent
+      className="print:hidden"
+      prompt={t('compare.agent')}
+      suggestions={[{ id: question, label: question }]}
+      onSelect={onAsk}
+      tool="get_ranking"
+    />
+  );
+}
+
+/** A column's header: the Ring (backed score, claims dotted), the name linking to the profile, and its one mark. */
+function Head({ row, name, jobId, topPick }: { row: CandidateRow; name: string; jobId: string; topPick: boolean }) {
+  const t = useTranslations();
+  const { score } = row;
+  const figures = scoreOf(score);
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      {figures ? (
+        <Ring
+          size="summary"
+          value={figures.backed}
+          upTo={Math.max(figures.backed, figures.upTo)}
+          label={formatScore(t, figures).caption}
+          unit={t('compare.simple.backedUnit')}
+          unavailableLabel={t('score.unavailable')}
+        />
+      ) : (
+        <span className="flex flex-wrap items-center justify-center gap-2 text-body text-text">
+          {t('ranking.notScored')}
+          <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
+        </span>
+      )}
+      {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
+      <Link
+        href={profileHref(row.personId, jobId) as Route}
+        className="text-card font-bold text-text underline-offset-2 hover:underline"
+      >
+        {name}
+      </Link>
+      {score && (
+        <span className="flex flex-wrap justify-center gap-1.5">
+          {topPick ? (
+            // SAFETY: the top pick is a ★ and its word on an outlined chip, never colour alone (DESIGN.md, Simple mode).
+            <Chip tone="info" icon={<span aria-hidden="true">{'★'}</span>}>
+              {t('compare.simple.topPick')}
+            </Chip>
+          ) : (
+            <Chip>
+              {t('compare.simple.meets', {
+                // SAFETY: counted from proven levels, as the rows show them, so a claim never meets a need (AGENTS.md 1.6).
+                meets: score.skills.filter((s) => s.proven >= s.levelNeeded).length,
+                count: score.competencyCount,
+              })}
+            </Chip>
+          )}
+          <SuggestionBadge score={score} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A card per candidate: one strength and one gap in words, the computed safest-pick or "pick if" line, skills won and
+ * the verified share. Computed from the figures on this page, never AI text.
+ */
+function Cards({
+  candidates,
+  rows,
+  lines,
   nameOf,
 }: {
+  candidates: readonly CandidateRow[];
+  rows: readonly CompareRow[];
   lines: Recommendations;
-  skills: number;
   nameOf: (row: CandidateRow) => string;
 }) {
   const t = useTranslations();
-  if (!safest && picks.length === 0) return null;
+  if (rows.length === 0) return null;
+  const { safest, picks } = lines;
   const bucket = (s: Recommendations['picks'][number]['suggestion']) => inSentence(t(`ranking.suggestion.${s}`));
   return (
-    <section aria-label={t('compare.simple.recommendations')} className="grid gap-4 md:grid-cols-2">
-      {safest && (
-        <div className="flex items-start gap-3.5 rounded-card border border-panel bg-panel p-5 text-on-panel shadow-1">
-          <Icon path="m5 12.5 4.5 4.5L19 7.5" />
-          <div>
-            <p className="font-display text-card font-bold">
-              {t('compare.simple.safest', { name: nameOf(safest.row) })}
-            </p>
-            <p className="mt-1 opacity-80">
-              {t('compare.simple.safestDetail', {
-                ahead: safest.ahead,
-                verified: safest.verified,
-                wins: safest.wins,
-                count: skills,
-              })}
-            </p>
-          </div>
-        </div>
-      )}
-      {picks.map((p) => (
-        <Card key={p.row.id} contentClassName="flex items-start gap-3.5">
-          <Icon path="M12 11v6M12 7.5v.5" circle />
-          <div>
-            <p className="font-display text-card font-bold text-text">
-              {t('compare.simple.pickIf', { name: nameOf(p.row), skill: p.skill })}
-            </p>
-            <p className="mt-1 text-meta text-text-2">
-              {safest
-                ? t(p.suggestion === 'interview' ? 'compare.simple.pickIfSame' : 'compare.simple.pickIfOther', {
-                    safest: nameOf(safest.row),
-                    suggestion: bucket(p.suggestion),
-                  })
-                : t('compare.simple.pickIfAlone', { suggestion: bucket(p.suggestion) })}
-            </p>
-          </div>
-        </Card>
-      ))}
+    <section aria-label={t('compare.simple.recommendations')} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {candidates.map((c) => {
+        const { strength, gap } = strengthAndGap(c, rows, lines.strongest);
+        const pick = picks.find((p) => p.row.personId === c.personId);
+        const percent = c.score ? verifiedPercent(c.score) : null;
+        return (
+          <Card key={c.id} as="article" contentClassName="flex flex-col gap-3">
+            <h3 className="text-card text-text">{nameOf(c)}</h3>
+            {(strength || gap) && (
+              <div className="flex flex-wrap gap-1.5">
+                {strength && (
+                  <Chip tone="ok" icon={<Glyph path="m5 12.5 4.5 4.5L19 7.5" />}>
+                    {t(strength.won ? 'compare.simple.strengthWon' : 'compare.simple.strengthMet', {
+                      skill: strength.skill,
+                    })}
+                  </Chip>
+                )}
+                {gap && (
+                  <Chip tone="warn" icon={<Glyph path="M12 8v5M12 16.5v.5" circle />}>
+                    {t('compare.simple.gap', { skill: gap })}
+                  </Chip>
+                )}
+              </div>
+            )}
+            {safest?.row.personId === c.personId && (
+              <p className="text-body text-text">
+                <b className="block font-bold">{t('compare.simple.safest', { name: nameOf(safest.row) })}</b>
+                <span className="text-meta text-text-2">
+                  {t('compare.simple.safestDetail', {
+                    ahead: safest.ahead,
+                    verified: safest.verified,
+                    wins: safest.wins,
+                    count: rows.length,
+                  })}
+                </span>
+              </p>
+            )}
+            {pick && (
+              <p className="text-body text-text">
+                <b className="block font-bold">
+                  {t('compare.simple.pickIf', { name: nameOf(pick.row), skill: pick.skill })}
+                </b>
+                <span className="text-meta text-text-2">
+                  {safest
+                    ? t(pick.suggestion === 'interview' ? 'compare.simple.pickIfSame' : 'compare.simple.pickIfOther', {
+                        safest: nameOf(safest.row),
+                        suggestion: bucket(pick.suggestion),
+                      })
+                    : t('compare.simple.pickIfAlone', { suggestion: bucket(pick.suggestion) })}
+                </span>
+              </p>
+            )}
+            <div className="mt-auto flex flex-col gap-1.5">
+              <p className="text-body font-semibold text-text">
+                {t('compare.simple.won', { count: skillsWon(lines.strongest, c.personId) })}
+              </p>
+              {percent === null ? (
+                <span className="text-meta text-text-2">{t('ranking.simple.verifiedUnavailable')}</span>
+              ) : (
+                <span className="text-meta">
+                  <LevelMeter level={Math.round(percent / 20)} label={t('compare.simple.verified', { percent })} />
+                </span>
+              )}
+            </div>
+          </Card>
+        );
+      })}
     </section>
   );
 }
 
-function Icon({ path, circle = false }: { path: string; circle?: boolean }) {
+function Glyph({ path, circle = false }: { path: string; circle?: boolean }) {
   return (
     <svg
-      width="20"
-      height="20"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -321,41 +434,11 @@ function Icon({ path, circle = false }: { path: string; circle?: boolean }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="mt-0.5 shrink-0"
+      className="shrink-0"
     >
       {circle && <circle cx="12" cy="12" r="9" />}
       <path d={path} />
     </svg>
-  );
-}
-
-/** A column's header: the name (a link to their profile), the suggestion and the score. */
-function Head({ row, name, jobId }: { row: CandidateRow; name: string; jobId: string }) {
-  const t = useTranslations();
-  const { score } = row;
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex min-w-0 flex-col items-start gap-1">
-        {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-        <Link
-          href={profileHref(row.personId, jobId) as Route}
-          className="text-card font-bold text-text underline-offset-2 hover:underline"
-        >
-          {name}
-        </Link>
-        {score ? (
-          <>
-            <SuggestionBadge score={score} />
-            <Score score={scoreOf(score)} />
-          </>
-        ) : (
-          <span className="flex flex-wrap items-center gap-2 text-body text-text">
-            {t('ranking.notScored')}
-            <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
-          </span>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -402,25 +485,5 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
         <span className="size-6 shrink-0" />
       )}
     </span>
-  );
-}
-
-/** "Strongest on 4 skills" and the verified share. */
-function Overall({ row, won }: { row: CandidateRow; won: number }) {
-  const t = useTranslations();
-  const percent = row.score ? verifiedPercent(row.score) : null;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <p>
-        <span className="font-display text-title font-bold">{t('compare.simple.won', { count: won })}</span>
-      </p>
-      {percent === null ? (
-        <span className="text-meta text-text-2">{t('ranking.simple.verifiedUnavailable')}</span>
-      ) : (
-        <span className="text-meta">
-          <LevelMeter level={Math.round(percent / 20)} label={t('compare.simple.verified', { percent })} />
-        </span>
-      )}
-    </div>
   );
 }

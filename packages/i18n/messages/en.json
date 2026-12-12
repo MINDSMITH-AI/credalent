@@ -2922,7 +2922,9 @@
   },
   "calibrate": {
     "title": "Calibrate",
-    "intro": "Optional. Check six candidates. Reasons never change a score silently.",
+    "intro": "Check that everyone reads the scoring guide the same way. Optional. Check six candidates. Reasons never change a score silently.",
+    "openGuide": "Open the scoring guide",
+    "agent": "Ask Credalent, or let your agent do it",
     "skip": "Skip to Interviews",
     "ai": "Calibrate with AI",
     "aiPending": "Drafting your views…",
@@ -3003,6 +3005,33 @@
       "stale": "The scoring guide changed since this suggestion. Reload the page to see it.",
       "failed": "Nothing was recorded. Try again.",
       "unnamed": "Unnamed applicant"
+    },
+    "scorers": {
+      "agree": "Scorers agree",
+      "agreeDetail": "On {count, plural, one {# double-scored candidate} other {# double-scored candidates}}",
+      "agreeNone": "Shows once two people give a view of the same candidate",
+      "percentSign": "%",
+      "gap": "Biggest gap",
+      "noGap": "None",
+      "noGapDetail": "Everyone gave the same view",
+      "version": "Scoring guide version",
+      "versionDetail": "Approved {at, date, dayMonth}",
+      "observed": "Observed",
+      "notAvailable": "Not yet available",
+      "title": "Where scorers differ",
+      "candidate": "Candidate",
+      "you": "You",
+      "credalent": "Credalent",
+      "agreement": "Agreement",
+      "states": {
+        "agree": "Agree",
+        "discuss": "Discuss",
+        "single": "One view so far",
+        "none": "No views yet"
+      },
+      "noView": "No view",
+      "emptyTitle": "Nobody has double-scored yet",
+      "emptyBody": "When two people give their view of the same candidate, where they agree and where they differ shows here."
     }
   },
   "auditTrail": {
@@ -5855,8 +5884,10 @@
   "compare": {
     "title": "Compare candidates",
     "crumb": "Compare",
+    "subtitle": "{job} · Same scoring guide, side by side.",
+    "agent": "Ask Credalent, or let your agent do it",
     "awaitingRubric": "{job}. Jobs without an approved scoring guide are not assessed, so there is nothing to compare yet.",
-    "changeSelection": "Change selection",
+    "changeSelection": "Change candidates",
     "tooFew": "Choose {min} to {max} candidates to compare",
     "loading": "Loading the comparison…",
     "error": "We could not load this comparison. Try again.",
@@ -5874,7 +5905,7 @@
       "couldChange": "If the open claims hold, they can change this order."
     },
     "simple": {
-      "send": "Send these {count} to {client}",
+      "send": "Send shortlist to {client}",
       "shortlist": "Add these to a shortlist",
       "recommendations": "What the figures say",
       "safest": "{name} is the safest pick",
@@ -5887,10 +5918,20 @@
       "skill": "Competency",
       "rowMeta": "weight {weight}% · needs {needed}",
       "strongest": "Strongest",
-      "overall": "Overall",
       "won": "Strongest on {count, plural, one {# competency} other {# competencies}}",
       "belowNeed": "{name}: {proven} of 5, below the need of {needed}",
-      "verified": "{percent}% verified"
+      "verified": "{percent}% verified",
+      "key": {
+        "backed": "Backed by evidence",
+        "claim": "Rests on a claim",
+        "unknown": "Unknown"
+      },
+      "backedUnit": "backed",
+      "topPick": "Top pick",
+      "meets": "Meets {meets} of {count}",
+      "strengthWon": "Strongest on {skill}",
+      "strengthMet": "Meets the need on {skill}",
+      "gap": "{skill}: needs evidence"
     }
   },
   "evidenceRequests": {

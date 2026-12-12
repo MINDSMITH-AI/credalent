@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Mix, Pipeline, Ring, Stat, Vbar } from '@credalent/ui';
+import { Card, Mix, Pipeline, Ring, ScoreKey, Stat, Vbar } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
@@ -51,6 +51,8 @@ export function NumbersSection() {
             unavailableLabel={t('score.unavailable')}
           />
         </div>
+        {/* AIV-P1-513: the key alone, stacked, as Compare's table corner draws it. */}
+        <ScoreKey labels={n.key} column />
       </State>
       <State title={n.vbar}>
         <div className="max-w-105">

@@ -55,7 +55,7 @@ test.beforeAll(async () => {
     const evidence = createEvidence(workspaces, audit, undefined, applied);
     const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
-      // AIV-P1-265: the client Compare's "Send these 3 to Falcon Pay" names.
+      // AIV-P1-265: the client Compare's "Send shortlist to Falcon Pay" names.
       await workspaces.setWorkspaceType(ctx, 'agency');
       const falcon = await workspaces.addClient(ctx, 'Falcon Pay');
       const job = await jobs.createJob(ctx, {
@@ -345,11 +345,12 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
   await expect(evaluation.getByRole('img', { name: 'Strongest' })).toHaveCount(0);
   // Sara alone has LLM systems in production proven above Arjun: hers is the only ★.
   await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(1);
-  await expect(
-    grid(page)
-      .getByRole('row', { name: /^Overall/ })
-      .getByRole('cell'),
-  ).toHaveText([/^Strongest on 1 competency/, /^Strongest on 0 competencies/, /^Strongest on 0 competencies/]);
+  // Each candidate's card (AIV-P1-513) counts the competencies they alone lead.
+  await expect(page.getByRole('region', { name: 'What the figures say' }).getByRole('article')).toContainText([
+    /Strongest on 1 competency/,
+    /Strongest on 0 competencies/,
+    /Strongest on 0 competencies/,
+  ]);
 });
 
 test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
@@ -412,13 +413,13 @@ test('Scenario: Sending opens the shortlist flow and sends nothing until a perso
   page,
 }) => {
   await compareTop(page);
-  // The one primary action names the job's client; "Change selection" is secondary.
-  const send = page.getByRole('button', { name: 'Send these 3 to Falcon Pay' });
-  const secondary = page.getByRole('link', { name: 'Change selection' });
+  // The one primary action names the job's client; "Change candidates" is secondary.
+  const send = page.getByRole('button', { name: 'Send shortlist to Falcon Pay' });
+  const secondary = page.getByRole('link', { name: 'Change candidates' });
   expect(await send.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
     await secondary.evaluate((el) => getComputedStyle(el).backgroundColor),
   );
-  // shortcut: until the send-shortlist page lands (AIV-P1-268), "Send these…" opens the add-to-pack preview.
+  // shortcut: until the send-shortlist page lands (AIV-P1-268), "Send shortlist…" opens the add-to-pack preview.
   const preview = page.getByRole('region', { name: /^Preview: / });
   await expect(async () => {
     await send.focus();

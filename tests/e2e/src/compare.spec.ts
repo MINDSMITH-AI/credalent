@@ -44,14 +44,24 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   await compare(page, TRIO);
   const [sara, arjun, huda] = await Promise.all([seededScore(TRIO[0]), seededScore(TRIO[1]), seededScore(TRIO[2])]);
   await expect(page).toHaveTitle('Compare candidates · Credalent');
-  // Each column: the name, the suggestion and the score in the one notation (AIV-P1-328). Sara's checked repository
-  // verifies most of her match.
+  // Each column (AIV-P1-513): the Ring of the backed score, named in the one notation (AIV-P1-328), the name, "Top pick"
+  // or "Meets N of M", and the suggestion. Sara's checked repository verifies most of her match.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
-    'Competency',
-    `Sara Al QahtaniInterview${scoreText(sara).caption}`,
-    `Arjun MenonNeeds evidence${scoreText(arjun).caption}`,
-    `Huda Al MansooriNeeds evidence${scoreText(huda).caption}`,
+    'CompetencyBacked by evidenceRests on a claimUnknown',
+    `${sara.backed}backedSara Al Qahtani★Top pickInterview`,
+    new RegExp(`^${arjun.backed}backedArjun MenonMeets \\d+ of 6Needs evidence$`),
+    new RegExp(`^${huda.backed}backedHuda Al MansooriMeets \\d+ of 6Needs evidence$`),
   ]);
+  for (const [name, score] of [
+    [TRIO[0], sara],
+    [TRIO[1], arjun],
+    [TRIO[2], huda],
+  ] as const)
+    await expect(
+      grid(page)
+        .getByRole('columnheader', { name: new RegExp(name) })
+        .getByRole('img', { name: scoreText(score).caption }),
+    ).toBeVisible();
   // Heaviest skill first, each with its weight and need.
   await expect(grid(page).getByRole('rowheader').first()).toHaveText('LLM systems in productionweight 25% · needs 4');
   const arabic = row(page, 'Arabic and bilingual NLP');
@@ -66,12 +76,13 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   ).toBeVisible();
   await expect(arabic.getByRole('img', { name: 'Strongest' })).toHaveCount(1);
   await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(5); // one competency’s best level is below the need: no ★ (AIV-P1-386)
-  // The overall row: competencies won and the verified share.
-  await expect(row(page, 'Overall').getByRole('cell')).toHaveText([
-    `Strongest on 3 competencies${sara.verifiedPercent}% verified`,
-    `Strongest on 1 competency${arjun.verifiedPercent}% verified`,
-    `Strongest on 1 competency${huda.verifiedPercent}% verified`,
-  ]);
+  // A card per candidate: one strength and one gap in words, competencies won and the verified share.
+  const cards = lines(page).getByRole('article');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toContainText(`Strongest on 3 competencies${sara.verifiedPercent}% verified`);
+  await expect(cards.nth(1)).toContainText(`Strongest on 1 competency${arjun.verifiedPercent}% verified`);
+  await expect(cards.nth(2)).toContainText(`Strongest on 1 competency${huda.verifiedPercent}% verified`);
+  await expect(cards.nth(2)).toContainText('Strongest on Arabic and bilingual NLP');
   // Sara alone is suggested Interview and strictly ahead: the safest pick; the other two ★ holders get a line each.
   await expect(lines(page)).toContainText('Sara Al Qahtani is the safest pick');
   await expect(lines(page)).toContainText(
@@ -80,8 +91,8 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
   await expect(lines(page)).toContainText('Pick Huda Al Mansoori if Arabic and bilingual NLP matters most');
   await expect(lines(page)).toContainText('Stronger than Sara Al Qahtani there. Suggestion: needs evidence.');
-  // "Change selection" goes back to the ranking with the same three still ticked.
-  await page.getByRole('link', { name: 'Change selection' }).click();
+  // "Change candidates" goes back to the ranking with the same three still ticked.
+  await page.getByRole('link', { name: 'Change candidates' }).click();
   await expect(page.getByRole('region', { name: 'Bulk actions' }).getByRole('status')).toHaveText('3 selected');
 });
 
@@ -122,7 +133,12 @@ test('Scenario: Keyboard: every column header, ★ and the send action, with a v
     if (name === 'Show how they differ') break;
     stops.push(name);
   }
-  expect(stops).toEqual([...TRIO, ...Array.from({ length: 5 }, () => 'Strongest')]);
+  // The assistant strip's question (AIV-P1-513) comes first: the recruiter may ask.
+  expect(stops).toEqual([
+    'What separates the first and second candidates?',
+    ...TRIO,
+    ...Array.from({ length: 5 }, () => 'Strongest'),
+  ]);
   const star = grid(page).getByRole('img', { name: 'Strongest' }).last();
   await star.focus();
   expect(await css(star, 'outline-style')).not.toBe('none');
@@ -199,7 +215,7 @@ test('Scenario: One candidate, and candidates from another job', async ({ page }
   const [sara] = (url.searchParams.get('ids') ?? '').split(',');
   await page.goto(`${url.pathname}?ids=${sara}`);
   await expect(page.getByText('Choose 2 to 10 candidates to compare')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Change selection' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Change candidates' })).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
   // An id that is no applicant of this job (another job's applicant takes the same path: the only test is this job's
   // applicant list): not found, and nothing about anyone.
@@ -250,7 +266,7 @@ for (const theme of themes) {
     await expect(app.getByRole('navigation')).toHaveCount(0);
     await expect(app.getByRole('banner')).toHaveCount(0);
     await expect(app.getByRole('button')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Change selection' })).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Change candidates' })).toBeHidden();
     // The page, the date prepared and "Confidential", in ink.
     const heading = page.getByRole('heading', { level: 1, name: 'Compare candidates' });
     expect(await css(heading, 'color')).toBe('rgb(20, 35, 67)');
