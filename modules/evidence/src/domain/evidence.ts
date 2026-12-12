@@ -46,16 +46,31 @@ export const isCandidatesWord = (item: {
   item.source.kind !== 'interview_note' &&
   (item.source.kind === 'cv' || UNPROVEN.includes(item.provenance) || item.strength === 'claim');
 
+export const INTERVIEW_SUMMARY_LIMIT = "The interviewer's summary of the interview: their word, not inspected work.";
+/** A scorecard's Not shown (AIV-P1-473): the interviewer's finding, never the candidate's claim. */
+export const SCORECARD_FINDING_LIMIT =
+  "The interviewer's finding: not shown in the interview. It adds nothing to what is backed by evidence.";
 /**
- * An interviewer's "Not shown" (AIV-P1-473): a scorecard note stored Claim only, as a claim. It is the interviewer's
- * finding, never the candidate's claim: no claim label, no claim limit, never asked for as an open claim. A mapped
- * interview note the candidate's words were read from is a claim at Supporting, so it stays one.
+ * The limits only the interviewer's own write-up is stored with (`recordInterviewSummary`): a meeting summary's, a
+ * scorecard's Not shown, and a scorecard note's before 12 Dec 2026, so dev data stored then still reads as a finding.
+ */
+export const INTERVIEW_FINDING_LIMITS: readonly string[] = [
+  SCORECARD_FINDING_LIMIT,
+  INTERVIEW_SUMMARY_LIMIT,
+  "The interviewer's note on their scorecard: their word, not inspected work.",
+];
+
+/**
+ * An interviewer's "Not shown" (AIV-P1-473): their write-up stored as a claim. It is the interviewer's finding, never
+ * the candidate's claim: no claim label, no claim limit, never asked for as an open claim. Told apart by who wrote it
+ * (its limit), never by its strength: a claim the mapping reads from an interview note is the candidate's and stays one.
  */
 export const isInterviewFinding = (item: {
   provenance: Provenance;
-  strength: Strength;
+  limit: string;
   source: { kind: SourceKind };
-}): boolean => item.source.kind === 'interview_note' && item.provenance === 'claim' && item.strength === 'claim';
+}): boolean =>
+  item.source.kind === 'interview_note' && item.provenance === 'claim' && INTERVIEW_FINDING_LIMITS.includes(item.limit);
 
 /** Where evidence came from: a link, a stored file, or neither (a reference call, interview notes). */
 export type EvidenceSource = {

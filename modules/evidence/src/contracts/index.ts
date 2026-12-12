@@ -39,6 +39,7 @@ import type { DuplicateFlag, DuplicateResolution } from '../domain/fingerprint.t
 export {
   EvidenceError,
   isCandidatesWord,
+  INTERVIEW_FINDING_LIMITS,
   isInterviewFinding,
   PERSONAL_DATA_FIELDS,
   PROVENANCES,

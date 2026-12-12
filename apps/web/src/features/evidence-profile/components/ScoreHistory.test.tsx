@@ -85,7 +85,7 @@ describe('ScoreHistory', () => {
     );
     expect(
       screen.getByText(
-        'Backed rose from 0 to 51: the Round 1 interview added evidence. The earlier “up to 24” counted the CV’s claims only.',
+        'Backed rose from 0 to 51: the Round 1 interview added evidence. The earlier “up to 24” counted claims only.',
       ),
     ).toBeTruthy();
     cleanup();

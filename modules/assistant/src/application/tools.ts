@@ -1,4 +1,5 @@
 import type { Source, SourceKind } from '@credalent/ai';
+import { isInterviewFinding } from '@credalent/evidence';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { ForbiddenError } from '@credalent/workspaces';
 import type { ContextLine, PageContext } from '../domain/context.ts';
@@ -104,10 +105,12 @@ const candidateHref = (candidateId: string, jobId: string) => `/app/candidates/$
 
 // A candidate-written source with nothing to inspect is a claim (AGENTS.md 1.6): sent as `cv`, so the citation
 // contract marks what rests on it alone a claim. Interview notes and references keep their own kinds.
-// SAFETY: an interviewer's note is never the candidate's claim, a Not shown finding (stored Claim only) included
-// (AIV-P1-473); a claim the mapping read from an interview note (Supporting) stays one (evidence's isInterviewFinding).
-export const kindOf = (item: Pick<EvidenceRead, 'sourceKind' | 'provenance' | 'strength'>): SourceKind =>
-  item.sourceKind === 'interview_note' && (item.provenance !== 'claim' || item.strength === 'claim')
+// SAFETY: an interviewer's note is never the candidate's claim, a Not shown finding included (AIV-P1-473); a claim
+// the mapping read from an interview note stays one. The finding rule is evidence's own (isInterviewFinding).
+export const kindOf = (item: Pick<EvidenceRead, 'sourceKind' | 'provenance' | 'limit'>): SourceKind =>
+  item.sourceKind === 'interview_note' &&
+  (item.provenance !== 'claim' ||
+    isInterviewFinding({ provenance: 'claim', limit: item.limit, source: { kind: 'interview_note' } }))
     ? 'interview'
     : item.provenance === 'claim'
       ? 'cv'

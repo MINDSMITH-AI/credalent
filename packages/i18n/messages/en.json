@@ -4894,7 +4894,7 @@
       "unknownCompetency": "A competency no longer in the scoring guide",
       "aboveRange": "Backed rose from {from} to {to}: the {round} interview added evidence.",
       "aboveRangeNoRound": "Backed rose from {from} to {to}: the interview added evidence.",
-      "earlierClaims": "The earlier “up to {upper}” counted the CV’s claims only.",
+      "earlierClaims": "The earlier “up to {upper}” counted claims only.",
       "earlierOnFile": "The earlier “up to {upper}” counted only the evidence and claims on file before it.",
       "cause": {
         "evidence": "Why: new evidence was mapped to the scoring guide.",

@@ -31,7 +31,6 @@ const item = (
   id,
   excerpt: `excerpt ${id}`,
   provenance,
-  strength: 'supporting' as const,
   limit,
   source: { kind: 'cv' as const },
   competencies: [{ jobId, competencyId }],
@@ -82,8 +81,13 @@ describe('Scenario: A draft names only open claims', () => {
   // SAFETY: mutation check: dropped `!isInterviewFinding(item)` from openClaims -> this test failed (the note was asked for)
   it("an interviewer's Not shown is their finding, never an open claim; a mapped interview-note claim still is (AIV-P1-473)", () => {
     const finding = {
-      ...item('finding', 'claim', 'c-pay'),
-      strength: 'claim' as const,
+      ...item(
+        'finding',
+        'claim',
+        'c-pay',
+        JOB,
+        "The interviewer's finding: not shown in the interview. It adds nothing to what is backed by evidence.",
+      ),
       source: { kind: 'interview_note' as const },
     };
     const mapped = { ...item('notes', 'claim', 'c-judgement'), source: { kind: 'interview_note' as const } };

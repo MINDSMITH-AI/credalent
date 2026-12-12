@@ -507,10 +507,16 @@ describe('A level one scorecard sets is never "proven" (AIV-P1-472)', () => {
 describe("An interviewer's note is sent as the interviewer's, never as a claim (AIV-P1-473)", () => {
   // SAFETY: mutation check: kindOf tested provenance 'claim' before the interview kind -> this test failed ('cv')
   it('a Not shown finding, stored Claim only, is an interview source', () => {
-    expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', strength: 'claim' })).toBe('interview');
-    expect(kindOf({ sourceKind: 'interview_note', provenance: 'submitted', strength: 'medium' })).toBe('interview');
-    expect(kindOf({ sourceKind: 'document', provenance: 'claim', strength: 'supporting' })).toBe('cv');
-    // A claim the mapping read from interview notes (the seed's "Round 1 notes") stays the candidate's claim.
-    expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', strength: 'supporting' })).toBe('cv');
+    const finding =
+      "The interviewer's finding: not shown in the interview. It adds nothing to what is backed by evidence.";
+    expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', limit: finding })).toBe('interview');
+    expect(kindOf({ sourceKind: 'interview_note', provenance: 'submitted', limit: 'One interviewer saw this.' })).toBe(
+      'interview',
+    );
+    expect(kindOf({ sourceKind: 'document', provenance: 'claim', limit: 'A claim.' })).toBe('cv');
+    // A claim the mapping read from interview notes (the seed's "Round 1 notes", or a first-person line the model
+    // labelled Claim only) stays the candidate's claim: told apart by who wrote it, never by its strength.
+    for (const limit of ['A claim until a document or a second source supports it.', 'Round 1 notes'])
+      expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', limit })).toBe('cv');
   });
 });

@@ -141,7 +141,7 @@ export type ListedProfileItem = { expansionId: string; login: string };
 // asked for again (evidence.draftRequest@4 gives it an ask); compare the stored limit if that case shows up in the pilot.
 export function openClaims(
   jobId: string,
-  items: readonly (Pick<EvidenceItem, 'id' | 'excerpt' | 'provenance' | 'strength' | 'limit'> & {
+  items: readonly (Pick<EvidenceItem, 'id' | 'excerpt' | 'provenance' | 'limit'> & {
     source: { kind: SourceKind };
     competencies: readonly { jobId: string; competencyId: string }[];
   })[],

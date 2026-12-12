@@ -163,6 +163,7 @@ describe('evidenceCards', () => {
 
   // Tarek Mansour (synthetic): a Round 1 "Not shown" on a competency he never claimed.
   // SAFETY: mutation check: dropped the `isInterviewFinding` filter from pick -> this test failed (the note read as a claim, claim only)
+  // SAFETY: mutation check: isInterviewFinding ignored the writer's limit -> this test failed (the mapped claims vanished)
   it("AIV-P1-473: an interviewer's Not shown is a finding, never an item, a claim or claim only", () => {
     const finding = item(
       'finding',
@@ -170,6 +171,8 @@ describe('evidenceCards', () => {
       'claim',
       'claim',
       { kind: 'interview_note', label: "Interviewer's scorecard, 26 Nov" },
+      null,
+      "The interviewer's finding: not shown in the interview. It adds nothing to what is backed by evidence.",
     );
     const [alone, claimed] = evidenceCards(
       [result('retrieval', 20, [], ['finding']), result('cost', 15, [], ['cost', 'finding'])],
@@ -179,19 +182,20 @@ describe('evidenceCards', () => {
     );
     expect(alone).toMatchObject({ lead: null, items: [], claimOnly: false, limits: [], claims: false });
     expect(claimed).toMatchObject({ items: [{ id: 'cost' }], claimOnly: true, claims: true });
-    // A claim the mapping read from interview notes (Supporting) stays a visible claim.
+    // A claim the mapping read from interview notes stays a visible claim, at Supporting or at Claim only (a
+    // first-person line): a finding is told apart by who wrote it, never by its strength.
+    const notesSource = { kind: 'interview_note' as const, label: 'Round 1 notes' };
     const [notes] = evidenceCards(
-      [result('retrieval', 20, [], ['notes'])],
+      [result('retrieval', 20, [], ['notes', 'said'])],
       names,
       [
-        item('notes', 'Said they ran the pricing review.', 'supporting', 'claim', {
-          kind: 'interview_note',
-          label: 'Round 1 notes',
-        }),
+        item('notes', 'Said they ran the pricing review.', 'supporting', 'claim', notesSource),
+        item('said', 'I evaluate every release.', 'claim', 'claim', notesSource),
       ],
       true,
     );
-    expect(notes).toMatchObject({ items: [{ id: 'notes' }], claimOnly: true });
+    expect(notes?.items.map((i) => i.id).toSorted()).toEqual(['notes', 'said']);
+    expect(notes?.claimOnly).toBe(true);
   });
 
   it('AIV-P1-275: a card citing an item in an open contradiction is flagged "Contradiction: check"; one without is not', () => {
