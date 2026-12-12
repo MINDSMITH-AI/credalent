@@ -123,7 +123,11 @@ const notifications = createNotifications({
 });
 const SARA_EMAIL = 'sara.al.qahtani@example.com';
 /** What a person confirmed in the preview (AIV-P1-039). */
-const SEND = { message: 'Hi, could you share a dashboard export?', followUp: true };
+const SEND = {
+  message: 'Hi, could you share a dashboard export?',
+  reason: 'Synthetic: missing evidence',
+  followUp: true,
+};
 const emailTo =
   (ctx: WorkspaceContext, to: string) =>
   ({ request, portalToken }: { request: { id: string }; portalToken: string }) =>
@@ -524,7 +528,12 @@ describe('Feature: Send evidence requests after the preview (AIV-P1-039)', () =>
     const id = await draftFor(ARJUN, 'reduced p95 latency by half');
     const message = 'Hi Arjun, could you share the latency dashboard?';
     await as(w1, (ctx) =>
-      evidence.sendRequest(ctx, id, { message, followUp: false }, emailTo(ctx, 'arjun@example.com')),
+      evidence.sendRequest(
+        ctx,
+        id,
+        { message, reason: 'Synthetic: missing evidence', followUp: false },
+        emailTo(ctx, 'arjun@example.com'),
+      ),
     );
     expect(await sentRow(id)).toEqual({ message, followUps: 0 });
     const [sent] = (await audit.listFor(w1, { type: 'evidence_request', id })).filter(
@@ -533,6 +542,8 @@ describe('Feature: Send evidence requests after the preview (AIV-P1-039)', () =>
     // Actor and change, never the message (AGENTS.md 1.2, 3.6).
     expect(sent).toMatchObject({
       actor: { type: 'user', id: ALEX },
+      // AIV-P1-517: the person's reason is the note.
+      note: 'Synthetic: missing evidence',
       before: { status: 'draft' },
       after: { status: 'sent', followUpMaxCount: 0 },
     });
@@ -592,6 +603,7 @@ describe('Feature: Send evidence requests after the preview (AIV-P1-039)', () =>
         ids.map((requestId, i) => ({
           requestId,
           message: `Hi, request ${i + 1}: could you share a dashboard export?`,
+          reason: 'Synthetic: missing evidence',
           followUp: true,
           channel: 'email' as const,
           queueEmail: emailTo(ctx, `candidate${i + 1}@example.com`),
@@ -629,6 +641,7 @@ describe('Feature: Send evidence requests after the preview (AIV-P1-039)', () =>
           ids.map((requestId, i) => ({
             requestId,
             message: `Hi, request ${i + 1}: could you share a dashboard export?`,
+            reason: 'Synthetic: missing evidence',
             followUp: true,
             channel: 'email' as const,
             queueEmail: emailTo(ctx, `applicant${i + 1}@example.com`),
@@ -741,7 +754,9 @@ const linkRow = async (id: string) =>
   )[0];
 const sendByLink = (id: string) =>
   as(w1, (ctx) =>
-    evidence.sendRequests(ctx, [{ requestId: id, message: SEND.message, followUp: true, channel: 'link' }]),
+    evidence.sendRequests(ctx, [
+      { requestId: id, message: SEND.message, reason: 'Synthetic: missing evidence', followUp: true, channel: 'link' },
+    ]),
   );
 
 describe('Feature: Send an evidence request yourself when email is off (AIV-P1-204)', () => {

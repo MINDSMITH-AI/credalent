@@ -901,6 +901,8 @@ export function applicationUseCases({
       const input = restoreToJobInputSchema.parse(raw);
       const store = storeFor(ctx.tx);
       const applications = await applicationsToTriage(ctx, input.applicationIds);
+      // A closed job takes nobody back until it is reopened (AIV-P1-517): refused before anything moves.
+      for (const jobId of new Set(applications.map((a) => a.jobId))) await jobOpen(ctx, jobId);
       const changes: StageChange[] = [];
       const skipped: string[] = [];
       for (const application of applications) {

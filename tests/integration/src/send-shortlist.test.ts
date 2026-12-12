@@ -77,6 +77,7 @@ async function send({ remind = true, email = true, packId }: { remind?: boolean;
     decisions.sharePack(
       ctx,
       {
+        reason: 'Client review',
         packId: pack,
         recipients: [{ ...HUDA, view: { members: [{ candidateId: priya, name: 'Priya Nair', match: 82 }] } }],
         answerBy: '2026-12-08',
@@ -272,6 +273,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     await expect(
       as(LAYLA, w1, (ctx) =>
         decisions.sharePack(ctx, {
+          reason: 'Client review',
           packId,
           recipients: [{ ...HUDA, view: { members: [{ candidateId: priya }] } }],
           remind: true,
@@ -362,7 +364,12 @@ describe('Scenario Outline: the send fails', () => {
         await decisions.setPackNote(ctx, packId, 'One click on each tells me who to book.');
         await decisions.sharePack(
           ctx,
-          { packId, recipients: [{ ...HUDA, view: { members: [{ candidateId: priya }] } }], answerBy: '2026-12-08' },
+          {
+            reason: 'Client review',
+            packId,
+            recipients: [{ ...HUDA, view: { members: [{ candidateId: priya }] } }],
+            answerBy: '2026-12-08',
+          },
           async () => {
             throw new Error('queue down');
           },

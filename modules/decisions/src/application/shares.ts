@@ -1,4 +1,5 @@
 import type { Tx } from '@credalent/db';
+import { auditReasonSchema } from '@credalent/audit';
 import { assertJobOpen } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -52,9 +53,12 @@ export type SharePorts = Pick<PackPorts, 'storeFor' | 'authorize' | 'job' | 'new
   /** A fresh random token and its SHA-256 hash. */
   newToken(): { token: string; hash: string };
   /** `pack.shared` (the pack; the client's name as the note), last. */
-  auditShared(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare): Promise<void>;
+  /** The person's reason is the note (AIV-P1-517); the client's name is a value. */
+  auditShared(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare, reason: string): Promise<void>;
+  /** The jobs contract's `holdOpen`: holds the job's row against a close and refuses a closed job (AIV-P1-517). */
+  holdOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /** `pack.link_reissued` (the pack, with the share), last (AIV-P1-477). */
-  auditReissued(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare): Promise<void>;
+  auditReissued(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare, reason: string): Promise<void>;
   /** `pack.share_revoked` (the pack), last. */
   auditRevoked(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare): Promise<void>;
   /** `pack.share_undone` (the pack, with the share), last (AIV-P1-268). */
@@ -99,6 +103,8 @@ export const shareInputSchema = z
     // remind each recipient once when it passes with no answer, which needs the day.
     answerBy: z.iso.date().optional(),
     remind: z.boolean().default(false),
+    /** The person's reason, each link's audit note (AIV-P1-517); never an email address. */
+    reason: auditReasonSchema,
   })
   .refine((input) => !input.remind || input.answerBy !== undefined, { path: ['remind'], message: 'no_answer_by' });
 export type ShareInput = z.input<typeof shareInputSchema>;
@@ -153,15 +159,22 @@ export function shareUseCases(ports: SharePorts) {
 
   /** The pack, locked until commit, when the context sees its job and may prepare packs on it (`pack.prepare`). */
   async function preparing(ctx: WorkspaceContext, packId: string, lock = true, sending = false) {
-    const pack = z.uuid().safeParse(packId).success
-      ? await storeFor(ctx.tx).findPack(ctx.workspaceId, packId, lock)
-      : null;
+    const valid = z.uuid().safeParse(packId).success;
+    // SAFETY: one lock order with a close (AIV-P1-517): job, then share, then pack. A send reads the pack unlocked,
+    // holds the job, and only then locks the pack, so it never holds the pack while waiting on a closing job.
+    const pack = valid ? await storeFor(ctx.tx).findPack(ctx.workspaceId, packId, lock && !sending) : null;
     const job = pack && (await ports.job(ctx, pack.jobId));
     if (!pack || !job) throw new PackError('pack_not_found');
     await authorize(ctx, 'pack.prepare', job);
-    // A closed job sends nothing new (AIV-P1-478); revoking or undoing a link still works.
-    if (sending) assertJobOpen(job);
-    return pack;
+    if (!sending) return pack;
+    // A closed job sends nothing new (AIV-P1-478), and a close cannot slip in before this commits (AIV-P1-517);
+    // revoking or undoing a link still works.
+    assertJobOpen(job);
+    await ports.holdOpen(ctx, job.jobId);
+    if (!lock) return pack;
+    const locked = await storeFor(ctx.tx).findPack(ctx.workspaceId, packId, true);
+    if (!locked) throw new PackError('pack_not_found');
+    return locked;
   }
 
   /** `preparing`, for what may leave with the decisions (AIV-P1-306): a decided pack, with no raw file or contact detail. */
@@ -214,7 +227,7 @@ export function shareUseCases(ports: SharePorts) {
         made.push({ share, token });
       }
       // The audit entries are the transaction's last writes (AGENTS.md 3.6).
-      for (const { share } of made) await ports.auditShared(ctx, pack, share);
+      for (const { share } of made) await ports.auditShared(ctx, pack, share, input.reason);
       return {
         links: made.map(({ share, token }) => ({ shareId: share.id, clientName: share.clientName, token, expiresAt })),
       };
@@ -264,7 +277,12 @@ export function shareUseCases(ports: SharePorts) {
      * hash is stored. Access as `sharePack`, refused on a closed job; audited `pack.link_reissued` last. Throws
      * `share_not_found`, and `share_ended` for a revoked or expired link or a racing second reissue.
      */
-    async reissueShareLink(ctx: WorkspaceContext, shareId: string): Promise<{ token: string; expiresAt: Date }> {
+    async reissueShareLink(
+      ctx: WorkspaceContext,
+      shareId: string,
+      rawReason: string,
+    ): Promise<{ token: string; expiresAt: Date }> {
+      const reason = auditReasonSchema.parse(rawReason);
       const store = shareStoreFor(ctx.tx);
       // Read without a lock, so of two racing reissues the compare-and-set below lets only one through.
       const share = z.uuid().safeParse(shareId).success ? await store.find(ctx.workspaceId, shareId) : null;
@@ -275,7 +293,7 @@ export function shareUseCases(ports: SharePorts) {
       // SAFETY: compare-and-set on the old hash: of two racing reissues only one replaces it.
       if (!(await store.replaceToken(ctx.workspaceId, share.id, share.tokenHash, hash)))
         throw new PackError('share_ended');
-      await ports.auditReissued(ctx, pack, { ...share, tokenHash: hash });
+      await ports.auditReissued(ctx, pack, { ...share, tokenHash: hash }, reason);
       return { token, expiresAt: share.expiresAt };
     },
 

@@ -7,12 +7,14 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { SendPage, SendView, SentShortlist as Sent } from '../domain/send.ts';
+import { ReasonField } from './ReasonField.tsx';
 
 // AIV-P1-268: board S.6's sent card: "Sent. We will tell you the moment Huda answers.", its four steps, and "Undo send"
 // for 30 seconds, then "Revoke link" per link. Deviations: each step's bar is ink once reached and its word says the
 // state too, so the bar is never the only signal; "Open decision pack" (record decisions and the hire) and "Send another
 // shortlist" are added below it; each link is shown once to copy, and "Issue a new link" replaces one (AIV-P1-477).
-// The S.6 artboard draws neither; they are what lets a client act when an email bounces.
+// The S.6 artboard draws neither; they are what lets a client act when an email bounces. "Issue a new link" asks for the
+// person's reason, its audit note (AIV-P1-517).
 
 export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent; view: SendView }) {
   const t = useTranslations('decisionPack.send');
@@ -82,9 +84,12 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
                 pendingLabel={t('reissuing')}
                 cancelLabel={tShare('cancel')}
                 errorMessage={t('reissueFailed')}
+                confirmDisabled={!view.reissueReason.trim()}
                 onConfirm={() => view.onReissue(l.shareId, l.client)}
                 onCancel={() => {}}
-              />
+              >
+                <ReasonField value={view.reissueReason} onChange={view.onReissueReason} />
+              </PreviewConfirmCard>
               <Button
                 size="compact"
                 disabled={view.revoking === l.shareId}

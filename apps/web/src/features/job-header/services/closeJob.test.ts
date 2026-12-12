@@ -20,7 +20,12 @@ const decisions = {
   revokeShare: vi.fn(async (_ctx: object, id: string) => void calls.push(`revoke ${id}`)),
 };
 const jobs = {
-  closeJob: vi.fn(async () => void calls.push('job closed')),
+  // As the jobs module runs it: the job's row is locked, then what the close ends, then the close itself (AIV-P1-517).
+  closeJob: vi.fn(async (_ctx: object, _id: string, _reason: string, alongside?: () => Promise<void>) => {
+    calls.push('job locked');
+    await alongside?.();
+    calls.push('job closed');
+  }),
   reopenJob: vi.fn(async () => void calls.push('job reopened')),
 };
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
@@ -41,7 +46,7 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
   // SAFETY: mutation check: dropped the revoke loop from closeJob -> this test failed (no "revoke s1")
   it('closes both requests and revokes the one active link, then closes the job last', async () => {
     expect(await closeJob({ jobId: JOB, reopen: false, reason: 'Role filled.' })).toEqual({ ok: true });
-    expect(calls).toEqual(['close q1', 'close q2', 'revoke s1', 'job closed']);
+    expect(calls).toEqual(['job locked', 'close q1', 'close q2', 'revoke s1', 'job closed']);
   });
 
   it('reopening brings neither back', async () => {

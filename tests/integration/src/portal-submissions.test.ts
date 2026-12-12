@@ -291,9 +291,14 @@ const claims = (candidateId: string): RecordEvidenceInput => ({
 async function sent(candidateId: string) {
   const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId: JOB }));
   const { portalToken } = await as(w1, (ctx) =>
-    evidence.sendRequest(ctx, draft.id, { message: 'Hi, a link please.', followUp: false }, async () => ({
-      messageId: crypto.randomUUID(),
-    })),
+    evidence.sendRequest(
+      ctx,
+      draft.id,
+      { message: 'Hi, a link please.', reason: 'Synthetic: missing evidence', followUp: false },
+      async () => ({
+        messageId: crypto.randomUUID(),
+      }),
+    ),
   );
   return { requestId: draft.id, token: portalToken };
 }
@@ -1319,9 +1324,14 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
 
   it('Scenario: The candidate answers an ask on the upload page; it is ingested against that competency, synthetic', async () => {
     const { portalToken } = await as(w1, (ctx) =>
-      evidence.sendRequest(ctx, draftId, { message: 'Hi Anjali, a link please.', followUp: false }, async () => ({
-        messageId: crypto.randomUUID(),
-      })),
+      evidence.sendRequest(
+        ctx,
+        draftId,
+        { message: 'Hi Anjali, a link please.', reason: 'Synthetic: missing evidence', followUp: false },
+        async () => ({
+          messageId: crypto.randomUUID(),
+        }),
+      ),
     );
     expect(await lastAudit(draftId)).toMatchObject({ action: 'evidence_request.sent' });
     expect(
@@ -1384,9 +1394,14 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB, competencyId: LLM }));
     expect(await audits()).toBe(before);
     await as(w1, (ctx) =>
-      evidence.sendRequest(ctx, first.id, { message: 'Hi Karim, a link please.', followUp: false }, async () => ({
-        messageId: crypto.randomUUID(),
-      })),
+      evidence.sendRequest(
+        ctx,
+        first.id,
+        { message: 'Hi Karim, a link please.', reason: 'Synthetic: missing evidence', followUp: false },
+        async () => ({
+          messageId: crypto.randomUUID(),
+        }),
+      ),
     );
     const unchanged = await as(w1, (ctx) =>
       evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB, competencyId: ARABIC }),
@@ -1441,9 +1456,14 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     for (const userId of [LINA, HANA])
       await expect(
         workspaces.withWorkspace({ userId }, w1, (ctx) =>
-          evidence.sendRequest(ctx, draft.id, { message: 'Hi Rana.', followUp: false }, async () => ({
-            messageId: crypto.randomUUID(),
-          })),
+          evidence.sendRequest(
+            ctx,
+            draft.id,
+            { message: 'Hi Rana.', reason: 'Synthetic: missing evidence', followUp: false },
+            async () => ({
+              messageId: crypto.randomUUID(),
+            }),
+          ),
         ),
       ).rejects.toThrow(ForbiddenError);
     expect(await rows(w1, sql`select status from evidence.request where id = ${draft.id}`)).toEqual([
@@ -1486,9 +1506,14 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     await admin.execute(sql`update candidates.person set synthetic = false where id = ${noor}`);
     const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: noor, jobId: JOB }));
     const { portalToken } = await as(w1, (ctx) =>
-      evidence.sendRequest(ctx, draft.id, { message: 'Hi Noor, a note please.', followUp: false }, async () => ({
-        messageId: crypto.randomUUID(),
-      })),
+      evidence.sendRequest(
+        ctx,
+        draft.id,
+        { message: 'Hi Noor, a note please.', reason: 'Synthetic: missing evidence', followUp: false },
+        async () => ({
+          messageId: crypto.randomUUID(),
+        }),
+      ),
     );
     const given = [LLM, COST, ARABIC].map((competencyId, i) =>
       i === 0

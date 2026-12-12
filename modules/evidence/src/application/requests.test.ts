@@ -198,6 +198,7 @@ describe('sendRequests (AIV-P1-039)', () => {
       ['r1', 'r2'].map((requestId) => ({
         requestId,
         message: 'Hi,',
+        reason: 'Synthetic: missing evidence',
         followUp: true,
         channel: 'email' as const,
         queueEmail: async () => {
@@ -235,7 +236,15 @@ describe('Scenario: The evidence request send for a closed job is refused', () =
         ...closed,
         audit,
         requestStoreFor: () => ({ get: async () => draft, setStatus }) as never,
-      }).sendRequests(ctx, [{ requestId: 'r1', message: 'Hi Sara,', followUp: false, channel: 'link' }]),
+      }).sendRequests(ctx, [
+        {
+          requestId: 'r1',
+          message: 'Hi Sara,',
+          reason: 'Synthetic: missing evidence',
+          followUp: false,
+          channel: 'link',
+        },
+      ]),
     ).rejects.toMatchObject({ name: 'JobClosedError' });
     expect(setStatus).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
@@ -269,7 +278,7 @@ describe('A request sent by a copied link (AIV-P1-204)', () => {
     const insertToken = vi.fn(async () => undefined);
     const audit = vi.fn();
     const [sent] = await useCases(ports({ get: async () => draft, setStatus, insertToken }, audit)).sendRequests(ctx, [
-      { requestId: 'r1', message: 'Hi Sara,', followUp: true, channel: 'link' },
+      { requestId: 'r1', message: 'Hi Sara,', reason: 'Synthetic: missing evidence', followUp: true, channel: 'link' },
     ]);
     expect(setStatus).toHaveBeenCalledWith('w1', 'r1', 'draft', 'sent', {
       sentAt: at,
@@ -283,6 +292,7 @@ describe('A request sent by a copied link (AIV-P1-204)', () => {
     expect(audit).toHaveBeenCalledWith(ctx, {
       action: 'evidence_request.sent',
       subject: { type: 'evidence_request', id: 'r1' },
+      note: 'Synthetic: missing evidence',
       before: { status: 'draft' },
       after: {
         status: 'sent',
@@ -303,7 +313,16 @@ describe('A request sent by a copied link (AIV-P1-204)', () => {
     const setEmailMessage = vi.fn(async () => undefined);
     await useCases(
       ports({ get: async () => draft, setStatus, insertToken: async () => undefined, setEmailMessage }, audit),
-    ).sendRequests(ctx, [{ requestId: 'r1', message: 'Hi Sara,', followUp: true, channel: 'email', queueEmail }]);
+    ).sendRequests(ctx, [
+      {
+        requestId: 'r1',
+        message: 'Hi Sara,',
+        reason: 'Synthetic: missing evidence',
+        followUp: true,
+        channel: 'email',
+        queueEmail,
+      },
+    ]);
     expect(setStatus).toHaveBeenCalledWith('w1', 'r1', 'draft', 'sent', {
       sentAt: at,
       message: 'Hi Sara,',
@@ -453,7 +472,13 @@ describe('A listed GitHub profile is its own request item (AIV-P1-210)', () => {
   });
 
   const withProfile = { ...draft, listedProfile: { expansionId: 'e1', login: 'maria-santos-credalent-example' } };
-  const send = { requestId: 'r1', message: 'Hi Maria,', followUp: false, channel: 'link' as const };
+  const send = {
+    requestId: 'r1',
+    message: 'Hi Maria,',
+    reason: 'Synthetic: missing evidence',
+    followUp: false,
+    channel: 'link' as const,
+  };
 
   it('left out, the item is removed before the send and the request keeps its claim items only', async () => {
     const { cases, removeListedProfile } = sendPorts(withProfile);
@@ -587,5 +612,20 @@ describe('Confirm the GitHub login on your CV (AIV-P1-187)', () => {
 
   it('with no such repository, no claim and no listed profile there is nothing to request', async () => {
     await expect(create([], [], null).run()).rejects.toMatchObject({ code: 'nothing_to_request' });
+  });
+});
+
+// AIV-P1-517: the person's reason is the request's audit note, and never carries an email address.
+describe('Scenario: The evidence request send records my reason', () => {
+  it('refuses a reason that is empty or holds an email address, sending and writing nothing', async () => {
+    const setStatus = vi.fn(async () => true);
+    const audit = vi.fn();
+    const cases = useCases({ audit, requestStoreFor: () => ({ get: async () => draft, setStatus }) as never });
+    for (const reason of ['  ', 'rana.khoury@example.com'])
+      await expect(
+        cases.sendRequests(ctx, [{ requestId: 'r1', message: 'Hi Sara,', followUp: false, reason, channel: 'link' }]),
+      ).rejects.toThrow();
+    expect(setStatus).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
   });
 });

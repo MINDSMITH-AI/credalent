@@ -40,6 +40,8 @@ export function useSendShortlistController(
   const [emailed, setEmailed] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reissueReason, setReissueReason] = useState('');
   const [reissuing, setReissuing] = useState<string | null>(null);
   const undoUntil = page.sent?.undoUntil?.getTime() ?? 0;
   // Re-rendered when the window ends; a refused late undo closes it at once.
@@ -109,6 +111,10 @@ export function useSendShortlistController(
     error,
     confirming,
     onConfirming: setConfirming,
+    reason,
+    onReasonChange: setReason,
+    reissueReason,
+    onReissueReason: setReissueReason,
     async onSend() {
       if (ticked.size === 0 || noteTooLong || !recipientsComplete) return;
       setPending(true);
@@ -127,11 +133,13 @@ export function useSendShortlistController(
         answerBy,
         remind,
         note,
+        reason,
       };
       try {
         const result: SendResult = await services.sendShortlist(input);
         setConfirming(false);
         if (result.status === 'error') return setError(result.error);
+        setReason('');
         // Each link once, to copy (AIV-P1-477), emailed or not.
         setLinked(result.links.length > 0 ? result.links : null);
         setEmailed(result.status === 'sent');
@@ -154,14 +162,19 @@ export function useSendShortlistController(
       );
     },
     reissuing,
-    onReissuing: setReissuing,
+    // Each link's card starts with no reason of its own (AIV-P1-517).
+    onReissuing: (shareId) => {
+      setReissuing(shareId);
+      setReissueReason('');
+    },
     async onReissue(shareId, client) {
       const packId = page.sent?.packId;
       if (!packId) return;
-      const url = await services.reissueClientLink({ jobId: page.jobId, packId, shareId });
+      const url = await services.reissueClientLink({ jobId: page.jobId, packId, shareId, reason: reissueReason });
       // The card says it did not go through; the old link still works.
       if (!url) throw new Error('reissue refused');
       setReissuing(null);
+      setReissueReason('');
       setLinked([{ client, url }]);
       setEmailed(false);
       setCopied(null);

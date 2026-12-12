@@ -34,6 +34,7 @@ import {
 import { ClientGlance } from './ClientGlance.tsx';
 import { ClientPage } from './ClientPage.tsx';
 import { PackList } from './PackList.tsx';
+import { ReasonField } from './ReasonField.tsx';
 import { SentShortlist } from './SentShortlist.tsx';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode, from board S.6 (docs/01-design/artboards/SimplePack.dc.html).
@@ -57,7 +58,8 @@ import { SentShortlist } from './SentShortlist.tsx';
 //   keeps the steps above it. "Earlier shortlists" lists the job's packs, each opening its page to record decisions;
 // - AIV-P1-477: "Send to …" opens the shared preview-confirm card (people, addresses, how long the link works), so nothing
 //   reaches a client by one click; the board sends at once. "Who goes in" lists the unscored, greyed, with why, and the
-//   Decision block says "N interviewed" with a link to the ranking: no artboard draws either;
+//   Decision block says "N interviewed" with a link to the ranking: no artboard draws either; the card's "Reason,
+//   recorded in the audit log" (AIV-P1-517) is the share's audit note, which no artboard draws;
 // - AIV-P1-329: the step's own "Decision" heading and its state (none, or who recorded and when) head the page; "Record
 //   decision" opens the pack's page, where the preview-confirm card with each person's reason already is, as a decision
 //   is recorded on a pack (none exists before one is made from the ranking); with no one at Interview or no approved
@@ -236,6 +238,7 @@ function ConfirmSend({
       pendingLabel={t('sending')}
       cancelLabel={tShare('cancel')}
       errorMessage={t('failed')}
+      confirmDisabled={!view.reason.trim()}
       onConfirm={view.onSend}
       onCancel={() => {}}
     >
@@ -245,6 +248,7 @@ function ConfirmSend({
         <li>{t('confirmTo', { emails: view.recipients.map((r) => r.email.trim()).join(', ') })}</li>
         <li>{t('confirmLink', { days: page.linkDays })}</li>
       </ul>
+      <ReasonField value={view.reason} onChange={view.onReasonChange} />
     </PreviewConfirmCard>
   );
 }

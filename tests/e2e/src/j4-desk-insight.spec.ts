@@ -330,6 +330,7 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
       });
       // AIV-P1-476: the share is in the job's trail too.
       await decisions.sharePack(ctx, {
+        reason: 'Client review',
         packId,
         recipients: [
           {
@@ -379,6 +380,8 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
       'Shortlist shared with client',
     ])
       expect(rows.filter((r) => r.includes(`"${action}"`))).toHaveLength(1);
+    // AIV-P1-517: the share's row carries the person's reason, not "No reason recorded".
+    expect(rows.find((r) => r.includes('"Shortlist shared with client"'))).toContain('"Client review"');
     expect(file).not.toContain('@');
     const audited = [{ actor_id: zaidId, subject_id: jobId, after: { rows: rows.length } }];
     expect(await exported()).toEqual(audited);

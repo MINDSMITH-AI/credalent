@@ -177,6 +177,7 @@ async function sendAnother(page: Page) {
 async function confirmSend(page: Page, name = 'Huda Client') {
   await page.getByRole('button', { name: `Send to ${name}` }).click();
   const card = page.getByRole('dialog', { name: `Preview: send the shortlist to ${name}` });
+  await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await card.getByRole('button', { name: `Send to ${name}` }).click();
   await expect(card).toBeHidden();
 }
@@ -227,9 +228,12 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await page.getByRole('button', { name: 'Send to Huda Client' }).click();
   const card = page.getByRole('dialog', { name: 'Preview: send the shortlist to Huda Client' });
   await expect(card).toContainText('Nothing changes until you confirm.');
+  // AIV-P1-517 "The send waits for a reason".
+  await expect(card.getByRole('button', { name: 'Send to Huda Client' })).toBeDisabled();
   await expect(card).toContainText(/To: huda\+send-\d+@example\.com/);
   await expectAccessible(page);
   expect(await stored()).toMatchObject({ links: 0, emails: 0, shared: 0 });
+  await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await card.getByRole('button', { name: 'Send to Huda Client' }).click();
   await expect(
     page.getByRole('heading', { name: 'Sent. We will tell you the moment Huda Client answers.' }),
@@ -330,6 +334,7 @@ test('Scenario: Keyboard: tick, add a recipient, pick a day, write the note, pre
   // The card opens on Cancel; its Send is the next stop.
   const card = page.getByRole('dialog', { name: 'Preview: send the shortlist to Huda Client' });
   await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await card.getByRole('button', { name: 'Send to Huda Client' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Undo send' })).toBeVisible();
@@ -343,6 +348,7 @@ test('Scenario: Keyboard: tick, add a recipient, pick a day, write the note, pre
   const old = await page.getByRole('textbox', { name: 'Link to send to Falcon Pay CTO' }).inputValue();
   await page.getByRole('button', { name: 'Issue a new link for Falcon Pay CTO' }).click();
   const reissue = page.getByRole('dialog', { name: 'Preview: issue a new link for Falcon Pay CTO' });
+  await reissue.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client lost the email');
   await reissue.getByRole('button', { name: 'Issue a new link' }).click();
   await expect(reissue).toBeHidden();
   const fresh = page.getByRole('textbox', { name: 'Link to send to Falcon Pay CTO' });
@@ -386,7 +392,8 @@ async function linkToLastSend(): Promise<string> {
       );
       if (!latest) throw new Error('Nothing was shared yet.');
       const recipients = [{ name: 'Falcon Pay', email: 'cpo.falcon@example.com', view: latest.view }];
-      const [link] = (await decisions.sharePack(ctx, { packId: latest.pack_id, recipients })).links;
+      const [link] = (await decisions.sharePack(ctx, { reason: 'Client review', packId: latest.pack_id, recipients }))
+        .links;
       if (!link) throw new Error('No link was made.');
       return link.token;
     });

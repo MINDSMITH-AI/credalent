@@ -355,6 +355,13 @@ it.each<[Partial<JobTrailEntry>, string, string, string]>([
     'Decision pack',
     '',
   ],
+  // AIV-P1-517: a reissued link's reason shows in the Reason column.
+  [
+    { action: 'pack.link_reissued', subject: { type: 'pack', id: 'p1' }, after: { jobId: JOB, shareId: 's1' } },
+    'Client link replaced',
+    'Decision pack',
+    '',
+  ],
   [
     {
       action: 'member.invited',

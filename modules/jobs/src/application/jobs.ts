@@ -61,7 +61,7 @@ import { slugFor } from '../domain/public-job.ts';
  */
 export type JobStore = {
   insertJob(job: Job): Promise<void>;
-  getJob(workspaceId: string, jobId: string, opts?: { lock: boolean }): Promise<Job | null>;
+  getJob(workspaceId: string, jobId: string, opts?: { lock: boolean | 'share' }): Promise<Job | null>;
   listJobs(workspaceId: string): Promise<Job[]>;
   /** Per job with any rubric version: whether one is approved, and the latest version's status. */
   rubricStates(workspaceId: string): Promise<{ jobId: string; approved: boolean; latest: RubricVersion['status'] }[]>;
@@ -261,7 +261,12 @@ export function jobsUseCases({
   now,
 }: Ports) {
   /** The job if the context may see it (row-level security and the repository hide the rest), else `not_found`. */
-  async function visibleJob(ctx: WorkspaceContext, jobId: string, action: Action, lock = false): Promise<Job> {
+  async function visibleJob(
+    ctx: WorkspaceContext,
+    jobId: string,
+    action: Action,
+    lock: boolean | 'share' = false,
+  ): Promise<Job> {
     const job = await storeFor(ctx.tx).getJob(ctx.workspaceId, jobId, { lock });
     if (!job) throw new JobError('not_found');
     await authorize(ctx, action, resourceOf(job));
@@ -533,10 +538,17 @@ export function jobsUseCases({
      * Closes the job (AIV-P1-206), keeping the stage it closes from for reopening; a published job leaves the candidate
      * site in the same transaction. No candidate is moved or contacted. Closing a closed job writes nothing.
      */
-    async closeJob(ctx: WorkspaceContext, jobId: string, reason: string): Promise<void> {
+    async closeJob(
+      ctx: WorkspaceContext,
+      jobId: string,
+      reason: string,
+      alongside?: () => Promise<void>,
+    ): Promise<void> {
+      // The job's row first (AIV-P1-517): a send holding it (`holdOpen`) finishes before, or waits and sees it closed.
       const job = await visibleJob(ctx, jobId, 'job.change_stage', true);
       const note = validReason(reason);
       if (job.stage === 'closed') return;
+      await alongside?.();
       await storeFor(ctx.tx).setStage(ctx.workspaceId, job.id, 'closed', now(), job.stage);
       if (job.published) await takeDown(ctx, job);
       await audit(ctx, {
@@ -546,6 +558,14 @@ export function jobsUseCases({
         before: { stage: job.stage },
         after: { stage: 'closed' },
       });
+    },
+
+    /**
+     * Holds the job until commit and refuses a closed one (AIV-P1-517): read `FOR SHARE`, so a close waits for this
+     * transaction, or this one waits for the close and then sees it closed. `job.view`. Throws `JobClosedError`.
+     */
+    async holdOpen(ctx: WorkspaceContext, jobId: string): Promise<void> {
+      assertJobOpen(await visibleJob(ctx, jobId, 'job.view', 'share'));
     },
 
     /** Returns a closed job to the stage it was closed from (AIV-P1-206). Reopening an open job writes nothing. */

@@ -860,7 +860,8 @@
       "nothing": "Nothing rests on a claim for {candidate} on this job, so there is nothing to request.",
       "alreadySent": "{candidate} already has a request sent for this job. Open it in Credalent: {link}",
       "unedited": "This message still quotes the candidate’s claims word for word, so Credalent will not send it as it stands. Write it in Credalent: {link}",
-      "quotes": "This message repeats the candidate’s own words, which Credalent does not show here. Read and send it in Credalent: {link}"
+      "quotes": "This message repeats the candidate’s own words, which Credalent does not show here. Read and send it in Credalent: {link}",
+      "auditReason": "Confirmed in {client}"
     },
     "interviews": {
       "toSchedule": "{candidate} · {round} · interview id {id}",
@@ -4453,7 +4454,8 @@
       "unscoredLabel": "Not scored yet",
       "notAssessedYet": "Not assessed yet: request evidence or re-assess first",
       "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first"
-    }
+    },
+    "reason": "Reason, recorded in the audit log"
   },
   "ranking": {
     "duplicates": {
@@ -6042,7 +6044,8 @@
     "confirmedLogin": {
       "status": "Candidate-confirmed",
       "line": "The candidate confirmed the GitHub login {login}. It is their own claim: the repository stays capped at Medium until a second source confirms it."
-    }
+    },
+    "reason": "Reason, recorded in the audit log"
   },
   "portal": {
     "pageTitle": "Evidence request",
