@@ -391,6 +391,8 @@ describe('loadProfile', () => {
       applicationId: 'a1',
       canAddLink: true,
       addedLinks: [],
+      cvLinks: [],
+      cvLinksNotRead: 0,
       // AIV-P1-256: the one cited CV line is scored, and the CV stores no position: no CV fact.
       cvFacts: null,
     });

@@ -1348,6 +1348,54 @@ describe('Feature: A repository link hidden in a CV is not read (AIV-P1-119)', (
   });
 });
 
+const linkReads = async (candidateId: string) => [
+  ...(await withWorkspace(app, w1, (tx) =>
+    tx.execute<{ url: string; via: string; status: string }>(
+      sql`select url, via, status from evidence.link_read where candidate_id = ${candidateId} order by source_id`,
+    ),
+  )),
+];
+const notRead = async (sourceId: string) =>
+  (
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ n: number }>(sql`select links_not_read as n from evidence.cv_parse where source_id = ${sourceId}`),
+    )
+  )[0]?.n;
+
+describe('Feature: Read the work links in a CV (AIV-P1-470)', () => {
+  it('Scenario: A portfolio link is queued for the link reader; social and mail links are not', async () => {
+    const karim = await parse(
+      'Karim Nasser',
+      [
+        [
+          'Karim Nasser',
+          'Case study: https://portfolio.credalent.example/karim/okr-case-study',
+          'Profile: https://www.linkedin.com/in/example and mailto:karim@example.com',
+        ],
+      ],
+      answer({}),
+    );
+    expect(karim.view?.status).toBe('parsed');
+    expect(await linkReads(karim.candidateId)).toEqual([
+      { url: 'https://portfolio.credalent.example/karim/okr-case-study', via: 'cv', status: 'pending' },
+    ]);
+    expect(await notRead(karim.sourceId)).toBe(0);
+  });
+
+  // SAFETY: mutation check: dropped `...hidden` from the cvWorkLinks call in parseCv -> this test failed (the hidden link was queued)
+  it('Scenario: At most five links per CV, in CV order; a hidden one is never read', async () => {
+    const links = Array.from({ length: 8 }, (_, i) => `https://work${i + 1}.credalent.example/case-study`);
+    const hidden = 'https://hidden.credalent.example/case-study';
+    const tarek = await parse(
+      'Tarek Mansour',
+      layoutOf([['Tarek Mansour', hidden, ...links]], { tiny: hidden }),
+      answer({}),
+    );
+    expect((await linkReads(tarek.candidateId)).map((r) => r.url)).toEqual(links.slice(0, 5));
+    expect(await notRead(tarek.sourceId)).toBe(3);
+  });
+});
+
 const WAITING = [['Rania Haddad', 'Built the claims triage model.']];
 
 describe('Feature: Spent AI budget delays CV parsing instead of failing it (AIV-P1-089)', () => {

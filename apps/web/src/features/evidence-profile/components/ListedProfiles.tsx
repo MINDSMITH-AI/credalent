@@ -15,6 +15,8 @@ import { icon } from './icon.tsx';
 // AIV-P1-256 (owner, 4 Dec 2026): a profile not read yet (`pending`) is drawn in the same card, titled "GitHub profile
 // listed, not read yet", so a read that never ran is not silent. It has no "Request evidence" button: the read is
 // still due, and a request asks only for a profile that could not be read.
+// AIV-P1-470: a work link the CV lists that could not be read is drawn like a listed profile, "Link listed, could not
+// be read: {reason}", a claim counting zero with its "Request evidence"; the links past the cap of 5 are one line.
 // AIV-P1-469: a link a member added is drawn in the same card, "Linked by you on 12 Dec · Reading…", until its read
 // is done. Adding it says where the work is, never who wrote it: what it backs shows on the evidence cards with its
 // own authorship limit.
@@ -25,12 +27,17 @@ export function ListedProfiles({
   claims,
   unavailableRepositories,
   addedLinks = [],
+  cvLinks = [],
+  cvLinksNotRead = 0,
   onRequestEvidence,
 }: {
   claims: ProfileData['listedProfiles'];
   unavailableRepositories: ProfileData['unavailableRepositories'];
   /** Links members added by hand (AIV-P1-469): who added each, when, and where its read stands. */
   addedLinks?: ProfileData['addedLinks'];
+  /** The CV's work links that could not be read, and how many past the cap were not read (AIV-P1-470). */
+  cvLinks?: ProfileData['cvLinks'];
+  cvLinksNotRead?: number;
   /** "Request evidence", for the members the server allows it; absent, no button is drawn. */
   onRequestEvidence: (() => void) | null;
 }) {
@@ -83,6 +90,34 @@ export function ListedProfiles({
             </article>
           </li>
         ))}
+        {cvLinks.map((link) => (
+          <li key={link.sourceId}>
+            <article aria-labelledby={`cv-link-${link.sourceId}`} className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <h3 id={`cv-link-${link.sourceId}`} className="flex-[1_1_200px] text-card text-text">
+                  {t('candidateProfile.cvLink.title', { reason: t(`candidateProfile.cvLink.reason.${link.reason}`) })}
+                </h3>
+                {/* SAFETY: nothing was read, so it is a claim and counts zero (AGENTS.md 1.6). */}
+                <ProvenanceTag provenance="claim" label={t('evidence.strength.claim')} />
+              </div>
+              {link.url && <p className="font-mono text-meta break-all text-text-2">{link.url}</p>}
+              <p className="max-w-[72ch] text-meta text-text-2">
+                <strong className="font-semibold text-text">{t('candidateProfile.limit')}</strong>{' '}
+                {t('candidateProfile.cvLink.limit')}
+              </p>
+              {onRequestEvidence && (
+                <div>
+                  <IconButton
+                    label={t('evidenceRequests.open')}
+                    aria-label={t('candidateProfile.cvLink.request')}
+                    icon={<MailQuestion aria-hidden="true" className="size-4" />}
+                    onClick={onRequestEvidence}
+                  />
+                </div>
+              )}
+            </article>
+          </li>
+        ))}
         {addedLinks.map((link) => (
           <li key={link.sourceId}>
             <article aria-labelledby={`added-${link.sourceId}`} className="flex flex-col gap-2.5">
@@ -102,6 +137,11 @@ export function ListedProfiles({
           </li>
         ))}
       </ul>
+      {cvLinksNotRead > 0 && (
+        <p className="mt-4.5 text-meta text-text-2">
+          {t('candidateProfile.cvLink.notRead', { count: cvLinksNotRead })}
+        </p>
+      )}
     </Card>
   );
 }

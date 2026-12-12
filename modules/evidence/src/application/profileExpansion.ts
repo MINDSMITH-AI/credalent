@@ -7,7 +7,7 @@ import {
   type RepositoryReadStatus,
 } from '../domain/repository.ts';
 import type { Ports } from './evidence.ts';
-import type { LinkReadStatus } from '../domain/link.ts';
+import type { LinkFailure, LinkReadStatus, LinkVia } from '../domain/link.ts';
 import type { LinkReadStore } from './linkRead.ts';
 import type { GitHubPort, RepositoryReadStore, RequestRepositoryReadInput } from './repositoryRead.ts';
 
@@ -162,10 +162,18 @@ export const listedProfiles = (expansions: readonly ProfileExpansion[]): ListedP
 
 /**
  * A link Credalent reads or read for the candidate (AIV-P1-469): a GitHub repository by its commits, any other link by
- * the guarded link reader, with the read's own status. The URL is candidate personal data, for the profile page only.
+ * the guarded link reader (a CV's own work links too, AIV-P1-470), with the read's own status. The URL is candidate personal data, for the profile page only.
  */
 export type WorkLinkRead = { sourceId: string; url: string } & (
-  { kind: 'repository'; status: RepositoryReadStatus } | { kind: 'link'; status: LinkReadStatus }
+  | { kind: 'repository'; status: RepositoryReadStatus }
+  | {
+      kind: 'link';
+      status: LinkReadStatus;
+      /** `cv`: a work link written in the CV (AIV-P1-470). */
+      via: LinkVia | null;
+      /** Why a `not_reachable` read could not be read: "Link listed, could not be read: {reason}". */
+      failure: LinkFailure | null;
+    }
 );
 
 export function listedProfileUseCases(

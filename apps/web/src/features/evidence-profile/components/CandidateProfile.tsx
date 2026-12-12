@@ -391,11 +391,15 @@ export function CandidateProfile({
           )}
           {(view.listedProfiles.length > 0 ||
             view.unavailableRepositories.length > 0 ||
-            view.addedLinks.length > 0) && (
+            view.addedLinks.length > 0 ||
+            view.cvLinks.length > 0 ||
+            view.cvLinksNotRead > 0) && (
             <ListedProfiles
               claims={view.listedProfiles}
               unavailableRepositories={view.unavailableRepositories}
               addedLinks={view.addedLinks}
+              cvLinks={view.cvLinks}
+              cvLinksNotRead={view.cvLinksNotRead}
               onRequestEvidence={actions?.requestEvidence ?? null}
             />
           )}

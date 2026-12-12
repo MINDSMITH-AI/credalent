@@ -49,6 +49,8 @@ const ready = (
       | 'listedProfiles'
       | 'unavailableRepositories'
       | 'addedLinks'
+      | 'cvLinks'
+      | 'cvLinksNotRead'
       | 'cvFacts'
     >
   > = {},
@@ -78,6 +80,8 @@ const ready = (
   applicationId: '0190d4a2-0000-7000-9000-0000000000a1',
   canAddLink: false,
   addedLinks: [],
+  cvLinks: [],
+  cvLinksNotRead: 0,
   cvFacts: null,
   ...more,
 });
@@ -365,6 +369,27 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     // A job-scoped member gets no URL (AGENTS.md 1.9), but the same reason.
     expect(within(repositories[1] as HTMLElement).queryByText(/github\.com/)).toBeNull();
     within(repositories[1] as HTMLElement).getByText(reason);
+  });
+
+  // AIV-P1-470: a CV link that could not be read is a claim counting zero, with its reason and "Request evidence".
+  it('an unread CV link reads "Link listed, could not be read: the page was not found", and the cap is one line', () => {
+    const onRequest = vi.fn();
+    show(
+      ready(scored, null, {
+        cvLinks: [{ sourceId: 'c1', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'not_found' }],
+        cvLinksNotRead: 3,
+      }),
+      false,
+      undefined,
+      { actions: actions({ requestEvidence: onRequest }) },
+    );
+    const link = screen.getByRole('article', { name: 'Link listed, could not be read: the page was not found' });
+    within(link).getByText('https://portfolio.credalent.example/tarek/gone');
+    within(link).getByText('Claim only');
+    expect(link.querySelector('mark')).toBeNull();
+    screen.getByText('3 more links in the CV were not read');
+    fireEvent.click(within(link).getByRole('button', { name: 'Request evidence for the link in the CV' }));
+    expect(onRequest).toHaveBeenCalledOnce();
   });
 
   // AIV-P1-469: a link a member added says who added it, when, and that it is being read; never "verified".

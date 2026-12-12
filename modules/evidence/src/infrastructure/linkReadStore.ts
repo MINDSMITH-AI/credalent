@@ -37,10 +37,10 @@ export function linkReadStore(tx: Tx): LinkReadStore {
         .where(and(eq(linkRead.workspaceId, workspaceId), eq(linkRead.sourceId, sourceId)));
       return row ?? null;
     },
-    async finish(workspaceId, sourceId, status, title = null) {
+    async finish(workspaceId, sourceId, status, { title = null, failure = null } = {}) {
       const updated = await tx
         .update(linkRead)
-        .set({ status, title })
+        .set({ status, title, failure })
         .where(
           and(
             eq(linkRead.workspaceId, workspaceId),
@@ -53,7 +53,13 @@ export function linkReadStore(tx: Tx): LinkReadStore {
     },
     listForCandidate: (workspaceId, candidateId) =>
       tx
-        .select({ sourceId: linkRead.sourceId, url: linkRead.url, status: linkRead.status })
+        .select({
+          sourceId: linkRead.sourceId,
+          url: linkRead.url,
+          status: linkRead.status,
+          via: linkRead.via,
+          failure: linkRead.failure,
+        })
         .from(linkRead)
         .where(and(eq(linkRead.workspaceId, workspaceId), eq(linkRead.candidateId, candidateId)))
         .orderBy(asc(linkRead.sourceId)),

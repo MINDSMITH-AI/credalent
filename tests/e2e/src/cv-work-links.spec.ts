@@ -1,0 +1,116 @@
+import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createDb } from '@credalent/db/client';
+import { createEvidence } from '@credalent/evidence/composition';
+import { createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
+import { createJobs } from '@credalent/jobs/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import type { Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
+import { receiveConfirmed } from '../confirmedBatch.ts';
+import { databaseUrl } from '../playwright.config.ts';
+import { signIn } from './auth.ts';
+import { expect, test } from './csp.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
+
+// AIV-P1-470, J2: the work links in Tarek Mansour's CV (synthetic) on his profile for Engineering Manager, Platform. No
+// worker runs here, so the state the worker leaves is seeded: one CV link the reader found missing (404) and three
+// past the cap of 5. The parse queueing them, the guarded fetch, the capped "Authorship unclear" source, RLS and the
+// log line are proven on PostgreSQL in tests/integration/src/cv-parse.test.ts and link-read.test.ts.
+// shortcut: a read link's cited source on an evidence card needs a mapping run against an approved rubric; this spec
+// covers the unread link only. Seed a mapped CV-link item here when the e2e harness gains a mapping fixture.
+let recruiter: string;
+let tarek: string;
+let jobId: string;
+const TAREK = 'Tarek Mansour';
+const GONE = 'https://portfolio.credalent.example/tarek/gone';
+
+test.beforeAll(async () => {
+  const stamp = Date.now();
+  recruiter = `ayesha+cv-links-${stamp}@example.com`;
+  const made = await approvedWorkspace(recruiter, `CV links ${stamp}`);
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+    const evidence = createEvidence(workspaces, audit, undefined, createCandidateJobResolver(jobs));
+    await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
+      jobId = (
+        await jobs.createJob(ctx, {
+          title: 'Engineering Manager, Platform',
+          jobType: 'ai_llm_engineering',
+          description: 'Engineering Manager, Platform, synthetic e2e job for CV work links.',
+          synthetic: true,
+        })
+      ).id;
+      const fileId = crypto.randomUUID();
+      tarek = (
+        await receiveConfirmed(intake, ctx, {
+          jobId,
+          person: {
+            displayName: TAREK,
+            identifiers: [{ type: 'cv_hash', value: `${stamp}`.padStart(64, '0') }],
+            synthetic: true,
+          },
+          source: 'linkedin',
+          fileIds: [fileId],
+        })
+      ).personId;
+      const cv = await evidence.requestCvParse(ctx, { candidateId: tarek, fileId, synthetic: true });
+      await ctx.tx.execute(
+        sql`update evidence.cv_parse set status = 'parsed', links_not_read = 3 where source_id = ${cv.sourceId}`,
+      );
+      const link = await evidence.requestLinkRead(ctx, {
+        candidateId: tarek,
+        url: GONE,
+        label: 'Linked work',
+        synthetic: true,
+      });
+      await ctx.tx.execute(
+        sql`update evidence.link_read set via = 'cv', status = 'not_reachable', failure = 'not_found'
+            where source_id = ${link.sourceId}`,
+      );
+    });
+  } finally {
+    await db.$client.end();
+  }
+});
+
+async function profile(page: Page) {
+  await signIn(page, { email: recruiter, name: 'Ayesha Perera' });
+  await page.goto(`/app/candidates/${tarek}?job=${jobId}`);
+  await expect(page.getByRole('heading', { level: 1, name: TAREK })).toBeVisible();
+}
+
+const unread = (page: Page) =>
+  page.getByRole('article', { name: 'Link listed, could not be read: the page was not found' });
+
+test('Scenario: An unreadable link counts zero and can be asked about, by keyboard', async ({ page }) => {
+  await profile(page);
+  const link = unread(page);
+  await expect(link).toContainText(GONE);
+  await expect(link).toContainText('Claim only');
+  await expect(link).not.toContainText(/verified/i);
+  await expect(page.getByText('3 more links in the CV were not read')).toBeVisible();
+  const ask = link.getByRole('button', { name: 'Request evidence for the link in the CV' });
+  await hydrated(ask);
+  await ask.focus();
+  await page.keyboard.press('Enter');
+  // The request's own preview opens; nothing is sent until a person confirms (AGENTS.md 1.5).
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+for (const theme of themes) {
+  test(`axe passes on the unread CV link (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await profile(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(unread(page)).toBeVisible();
+    await expectAccessible(page);
+  });
+}

@@ -3,10 +3,36 @@
 // pure: which URLs and addresses may be fetched at all (the SSRF guard), robots.txt, and the page's title and text.
 import { BlockList, isIP } from 'node:net';
 import type { UnusualContent } from '@credalent/ai';
+import { CV_LINK_LIMIT } from './cv.ts';
 import { documentLimit, maskNotes, type DocumentItem } from './document.ts';
 
 export const LINK_READ_STATUSES = ['pending', 'read', 'not_reachable', 'failed'] as const;
 export type LinkReadStatus = (typeof LINK_READ_STATUSES)[number];
+
+/** How a link read came about: `cv` for a work link written in the candidate's CV (AIV-P1-470); null otherwise. */
+export const LINK_VIAS = ['cv'] as const;
+export type LinkVia = (typeof LINK_VIAS)[number];
+
+/**
+ * Why a read ended `not_reachable` (AIV-P1-470), shown as "Link listed, could not be read: {reason}"; never the URL.
+ * `not_found` is a 404 or 410, `login_required` a 401 or 403, `status` any other error status, `empty` a page with no
+ * text left to read.
+ */
+export const LINK_FAILURES = [
+  'refused_url',
+  'refused_address',
+  'robots',
+  'redirects',
+  'too_large',
+  'not_html',
+  'not_found',
+  'login_required',
+  'status',
+  'timeout',
+  'network',
+  'empty',
+] as const;
+export type LinkFailure = (typeof LINK_FAILURES)[number];
 
 /** The label of a link that reached an application with no name of its own (AIV-P1-076's plain links). */
 export const LINK_LABEL = 'Linked work';
@@ -194,12 +220,19 @@ function dropElements(html: string): string {
 
 /**
  * The link's one item: the page text, cited by the source label alone (no page), "Candidate-submitted", at most Medium,
- * with the document limit. Text a note flags is cut out, so mapping reads the page as if it were not there.
+ * with the document limit (a link in the CV: CV_LINK_LIMIT). Text a note flags is cut out, so mapping reads the page as if it were not there.
  */
 // shortcut: one item holds the page's whole text (at most what 2 MB of HTML yields); split it into sections if mapping
 // prompts for long pages grow too large.
-export function linkItem(text: string, label: string, notes: readonly UnusualContent[]): DocumentItem | null {
+export function linkItem(
+  text: string,
+  label: string,
+  notes: readonly UnusualContent[],
+  via: LinkVia | null = null,
+): DocumentItem | null {
   const excerpt = maskNotes(text, notes).replaceAll('\0', '').trim();
   if (!excerpt) return null;
-  return { excerpt, excerptSpan: null, provenance: 'submitted', strength: 'medium', limit: documentLimit(label) };
+  // A link in the CV is capped as an apply link is; its limit says whose statement it is (AIV-P1-470).
+  const limit = via === 'cv' ? CV_LINK_LIMIT : documentLimit(label);
+  return { excerpt, excerptSpan: null, provenance: 'submitted', strength: 'medium', limit };
 }

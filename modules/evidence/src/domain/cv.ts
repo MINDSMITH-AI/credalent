@@ -553,3 +553,35 @@ export function profileLogins(text: string, excluded: readonly { start: number; 
     .filter((login) => isGitHubLogin(login) && !GITHUB_SITE_PATHS.has(login));
   return [...new Set(logins)].slice(0, MAX_PROFILE_LINKS);
 }
+
+/** The most other work links one CV has read (AIV-P1-470): its own few, never a list a CV could pad to spend reads. */
+export const MAX_CV_WORK_LINKS = 5;
+
+/** The limit on what a link in the CV backs: the candidate's own statement of where the work is (AIV-P1-470). */
+export const CV_LINK_LIMIT = 'Authorship unclear: a link in the CV is the candidate’s own statement.';
+
+// An https link up to whitespace or a bracket or quote around it; trailing sentence punctuation is cut below.
+const HTTPS_LINK = /https:\/\/[^\s<>"'()[\]{}]+/gi;
+// Profiles, not work: LinkedIn, X (and its old name) and Instagram, on any of their subdomains.
+const SOCIAL = /(^|\.)(linkedin\.com|x\.com|twitter\.com|instagram\.com)$/i;
+
+/**
+ * The CV's other https work links (AIV-P1-470): portfolio pages, case studies, published documents, GitLab or Bitbucket
+ * repositories, once each, CV order, at most MAX_CV_WORK_LINKS; `notRead` counts the ones past it. GitHub (read by
+ * `repositoryLinks` and `profileLogins`), social profiles, mail links and anything not https are not work links; a link
+ * inside text aimed at the AI or hidden in the file (`excluded`) is left out, as for `repositoryLinks`.
+ */
+export function cvWorkLinks(
+  text: string,
+  excluded: readonly { start: number; end: number }[],
+): { links: string[]; notRead: number } {
+  const all = [...text.matchAll(HTTPS_LINK)]
+    .filter((m) => !excluded.some((i) => overlaps(i, { start: m.index, end: m.index + m[0].length })))
+    .map((m) => m[0].replace(/[.,;:!?]+$/, ''))
+    .filter((link) => {
+      const host = URL.parse(link)?.hostname.toLowerCase();
+      return host !== undefined && !SOCIAL.test(host) && host !== 'github.com' && !host.endsWith('.github.com');
+    });
+  const links = [...new Set(all)];
+  return { links: links.slice(0, MAX_CV_WORK_LINKS), notRead: Math.max(0, links.length - MAX_CV_WORK_LINKS) };
+}

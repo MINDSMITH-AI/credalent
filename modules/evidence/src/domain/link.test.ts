@@ -186,4 +186,15 @@ describe('linkItem', () => {
   it('is nothing for a page without text', () => {
     expect(linkItem('  ', 'Write-up', [])).toBeNull();
   });
+
+  // SAFETY: mutation check: gave a CV link's item strength 'strong' in linkItem -> this test failed
+  it('a link in the CV stays capped at Medium, "Authorship unclear", and is never more than a submission (AIV-P1-470)', () => {
+    expect(linkItem(TEXT, 'Linked work', [], 'cv')).toEqual({
+      excerpt: TEXT,
+      excerptSpan: null,
+      provenance: 'submitted',
+      strength: 'medium',
+      limit: 'Authorship unclear: a link in the CV is the candidate’s own statement.',
+    });
+  });
 });

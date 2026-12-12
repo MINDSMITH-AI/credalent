@@ -123,7 +123,15 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
         linkStoreFor: () => ({
           listForCandidate: async () => (
             calls.push('links'),
-            [{ sourceId: 's2', url: 'https://portfolio.credalent.example/maria', status: 'read' as const }]
+            [
+              {
+                sourceId: 's2',
+                url: 'https://portfolio.credalent.example/maria',
+                status: 'read' as const,
+                via: null,
+                failure: null,
+              },
+            ]
           ),
         }),
         profileStoreFor: () => ({}) as never,

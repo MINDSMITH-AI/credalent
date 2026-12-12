@@ -1,7 +1,7 @@
 import 'server-only';
 import { onJobRanking } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
-import { parseRepositoryUrl, type EvidenceItemView } from '@credalent/evidence';
+import { parseRepositoryUrl, type EvidenceItemView, type WorkLinkRead } from '@credalent/evidence';
 import { personLabel } from '@credalent/identity';
 import { log } from '@credalent/observability';
 import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
@@ -24,7 +24,7 @@ import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { needRows } from '../domain/needs.ts';
 import type { Fit, ProfileData } from '../domain/profile.ts';
-import { addedLinkState, type AddedLink } from '../domain/workLinks.ts';
+import { addedLinkState, unreadCvLinks, type AddedLink } from '../domain/workLinks.ts';
 
 const notInProgress = (cv: CvView | null) => (cv && !IN_PROGRESS.includes(cv.state) ? cv : null);
 
@@ -80,18 +80,17 @@ const sameWork = (a: string, b: string) => {
 
 /**
  * The links members added to the application (AIV-P1-469), each with who added it ("you" for the viewer) and its
- * read's state. Intake and evidence authorise the job again; a job-scoped member gets no link, only that one was added.
+ * read's state, from the candidate's reads. Intake authorises the job again; a job-scoped member gets no link, only
+ * that one was added.
  */
 async function addedLinksOf(
   ctx: WorkspaceContext,
   applicationId: string,
-  candidateId: string,
-  jobId: string,
+  reads: readonly WorkLinkRead[],
   seesLinks: boolean,
 ): Promise<AddedLink[]> {
   const added = await getIntake().listAddedLinks(ctx, applicationId);
   if (!added.length) return [];
-  const reads = await getEvidence().listWorkLinks(ctx, candidateId, jobId);
   // shortcut: one identity read per member who added a link, as loadNotes does; a batch read once lists grow.
   const names = new Map(
     await Promise.all(
@@ -152,7 +151,8 @@ export async function loadProfile(
     const uncitedLinkCount = (await getEvidence().getEvidenceMapping(ctx, candidateId, job))?.uncitedLinkCount ?? 0;
     const listedProfiles = await getEvidence().listListedProfiles(ctx, candidateId, job);
     const unavailableRepositories = await getEvidence().listUnavailableRepositoryReads(ctx, candidateId, job);
-    const addedLinks = await addedLinksOf(ctx, applicant.applicationId, candidateId, job, seesFiles);
+    const workLinks = await getEvidence().listWorkLinks(ctx, candidateId, job);
+    const addedLinks = await addedLinksOf(ctx, applicant.applicationId, workLinks, seesFiles);
     const base = {
       jobId: job,
       jobTitle: found.title,
@@ -178,6 +178,8 @@ export async function loadProfile(
       // As `application.add_link` allows: admins and recruiters; intake checks it again (AIV-P1-469).
       canAddLink: seesFiles,
       addedLinks,
+      cvLinks: unreadCvLinks(workLinks, seesFiles),
+      cvLinksNotRead: status?.cv?.linksNotRead ?? 0,
     };
     const none = { resultId: null, explanation: null, competencies: [], needs: [], notes: [], cvFacts: null };
     const cv = (rubricApproved: boolean) => {
