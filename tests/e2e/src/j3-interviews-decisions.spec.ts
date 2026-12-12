@@ -407,6 +407,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await choose('Arjun Menon', 'Not now');
   await choose('Huda Al Mansoori', 'Interview');
   await clientPage.getByRole('button', { name: 'Send my answers to your recruiter' }).click();
+  await clientPage.getByRole('button', { name: 'Send my choices' }).click();
   await expect(clientPage.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();
   await expectAccessible(clientPage);
   await client.close();

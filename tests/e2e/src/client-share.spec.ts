@@ -383,6 +383,17 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await page.getByRole('textbox', { name: 'Your question about Arjun Menon' }).fill('Arjun: ask about on-call');
   await expect(page.getByText('3 of 3 decided')).toBeVisible();
   await send.click();
+  // AIV-P1-515: her answers are shown to confirm, and nothing is sent until "Send my choices".
+  const confirm = page.getByRole('region', { name: 'Your answers' });
+  await expect(confirm.getByRole('listitem')).toHaveText([
+    'Sara Al Qahtani: Interview',
+    'Arjun Menon: Question',
+    'Huda Al Mansoori: Interview',
+  ]);
+  await expect(confirm).toContainText('No candidate is contacted by sending them.');
+  expect((await stored()).responded).toBe(before.responded);
+  await expectAccessible(page);
+  await confirm.getByRole('button', { name: 'Send my choices' }).click();
   await expect(page.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();
   const after = await stored();
   // No message to any candidate; one email to the recruiter who shared the link (AIV-P2-015).

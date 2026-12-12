@@ -369,7 +369,9 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   await expect(page.getByText('QA Automation Engineer', { exact: false }).first()).toBeVisible();
   // AIV-P1-471: the headline judges nobody (all 4 applicants are assessed, so none is "not assessed yet"); the last
   // send recommended nobody, so no card is "Recommended".
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/people on this shortlist, from 4 applicants$/);
+  // AIV-P1-515: K-Shortlist's title; the count of applicants under it.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Your shortlist: \d+ candidates?$/);
+  await expect(page.getByText(/people on this shortlist, from 4 applicants$/)).toBeVisible();
   await expect(page.getByText('One click on each tells me who to book.')).toBeVisible();
   const first = page.getByRole('article').first();
   await expect(first).toContainText('Option 1');

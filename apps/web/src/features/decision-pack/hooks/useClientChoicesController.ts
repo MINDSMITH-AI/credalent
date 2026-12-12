@@ -7,8 +7,8 @@ import * as actions from '../services/clientDecisions.ts';
 
 /**
  * The client's answer per candidate on the shortlist (AIV-P2-014; AIV-P1-269: Interview, Not now or Question, a Question
- * with its text). "Send my answers" needs an answer for everyone and a Question's text, names who has none, and sends
- * once; after that the page is read-only. An answer changes nothing by itself: the recruiter acts on it.
+ * with its text). "Send my answers" needs an answer for everyone and a Question's text, names who has none, then shows
+ * the answers to confirm (AIV-P1-515), and sends once on confirm; after that the page is read-only. An answer changes nothing by itself: the recruiter acts on it.
  */
 export function useClientChoicesController(
   token: string,
@@ -32,6 +32,7 @@ export function useClientChoicesController(
   const [sentAt, setSentAt] = useState(sent.respondedAt);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ClientChoicesView['error']>(null);
+  const [confirming, setConfirming] = useState(false);
   const joinsToFix = () =>
     candidateIds.filter((id) => choices[id] === 'interview' && joinIncomplete(joins[id] ?? emptyJoin()));
   // Joining and its times go with Interview only (AIV-P1-282), as UTC ranges from the page's time zone.
@@ -43,6 +44,8 @@ export function useClientChoicesController(
   return {
     choices,
     feedback,
+    confirming: confirming && !sentAt,
+    onCancel: () => setConfirming(false),
     onChoose(candidateId, choice) {
       setChoices((c) => ({ ...c, [candidateId]: choice }));
       setMissing((m) => m.filter((id) => id !== candidateId));
@@ -67,6 +70,11 @@ export function useClientChoicesController(
       setError(null);
       if (unchosen.length > 0 || needsText(candidateIds, choices, feedback).length > 0 || joinsToFix().length > 0)
         return;
+      setConfirming(true);
+    },
+    // SAFETY: only the confirm sends; onSend only checks and shows the answers (AIV-P1-515).
+    onConfirm() {
+      if (pending || sentAt) return Promise.resolve();
       setPending(true);
       const responses = candidateIds.map((candidateId) => ({
         candidateId,
@@ -75,7 +83,7 @@ export function useClientChoicesController(
         ...(choices[candidateId] === 'question' && { feedback: feedback[candidateId] }),
         ...(choices[candidateId] === 'interview' && joining(candidateId)),
       }));
-      void services
+      return services
         .sendClientDecisions({ token, responses })
         .then(
           (result) => {
@@ -86,10 +94,16 @@ export function useClientChoicesController(
                   responses.map((r) => [r.candidateId, { willJoin: r.willJoin ?? false, times: r.times ?? [] }]),
                 ),
               );
-            } else if (result.status === 'incomplete') setMissing(result.missing);
-            else setError(result.status);
+            } else {
+              setConfirming(false);
+              if (result.status === 'incomplete') setMissing(result.missing);
+              else setError(result.status);
+            }
           },
-          () => setError('failed'),
+          () => {
+            setConfirming(false);
+            setError('failed');
+          },
         )
         .finally(() => setPending(false));
     },

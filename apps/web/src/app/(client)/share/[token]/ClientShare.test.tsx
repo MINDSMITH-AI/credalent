@@ -107,9 +107,12 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(header.textContent).toContain('Shortlist for Falcon Pay');
     expect(header.textContent).toContain('Answer by Tue 8 Dec');
     expect(screen.getByText('QA Automation Engineer · Dubai')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      '3 people on this shortlist, from 21 applicants',
-    );
+    // AIV-P1-515: K-Shortlist's title and line; the count of applicants under them.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your shortlist: 3 candidates');
+    expect(
+      screen.getByText('Each score shows what is backed by evidence. Choose Interview, Not now or Question.'),
+    ).toBeTruthy();
+    expect(screen.getByText('3 people on this shortlist, from 21 applicants')).toBeTruthy();
     expect(screen.getByText('Layla Haddad, your recruiter')).toBeTruthy();
     expect(screen.getByText('Hi Huda, here are the 3 strongest of 21 for the QA role.')).toBeTruthy();
     const priya = card('Priya Nair');
@@ -142,6 +145,17 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     );
     expect(document.body.textContent).toContain('3 of 3 decided');
     await userEvent.click(screen.getByRole('button', { name: 'Send my answers to Layla' }));
+    // AIV-P1-515: the answers are shown first; nothing is sent until "Send my choices".
+    // SAFETY: mutation check: the footer button called onConfirm, not onSend -> this test failed (sent before the confirm)
+    expect(fake.send).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('region', { name: 'Your answers' });
+    expect(
+      within(confirm)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Priya Nair: Interview', 'Daniel Novak: Not now', 'Hessa Al Mazrouei: Question']);
+    expect(confirm.textContent).toContain('No candidate is contacted by sending them.');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Send my choices' }));
     expect(fake.send).toHaveBeenCalledExactlyOnceWith({
       token: TOKEN,
       responses: [
@@ -181,6 +195,7 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'])
       await userEvent.click(answer(name, 'Interview'));
     await userEvent.click(screen.getByRole('button', { name: 'Send my answers to Layla' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send my choices' }));
     expect(screen.getByRole('alert').textContent).toContain('Too many tries from this link.');
   });
 
@@ -225,7 +240,7 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
   it('Scenario: A link shared before answer-by dates shows no "Answer by" and every other section', () => {
     show(view(null));
     expect(document.body.textContent).not.toContain('Answer by');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 people on this shortlist');
+    expect(screen.getByText('3 people on this shortlist')).toBeTruthy();
     const side = screen.getByRole('heading', { name: 'Side by side' }).parentElement as HTMLElement;
     // AIV-P1-328: each row reads "82 of 100", never "82%".
     expect(side.textContent).toContain('82 of 100');
@@ -264,9 +279,7 @@ describe('Feature: The client view says only what is true', () => {
 
   it('Scenario: The headline does not judge people who were not assessed', () => {
     show(view({ members: MEMBERS.slice(0, 1), applicants: 4, notAssessed: 3 }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      '1 person on this shortlist, from 4 applicants · 3 not assessed yet',
-    );
+    expect(screen.getByText('1 person on this shortlist, from 4 applicants · 3 not assessed yet')).toBeTruthy();
     expect(document.body.textContent).not.toContain('worth interviewing');
   });
 });

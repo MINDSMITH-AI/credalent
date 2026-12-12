@@ -6320,7 +6320,19 @@
       "send": "Send my answers to {name}",
       "sendNoName": "Send my answers to your recruiter",
       "sent": "Sent. Thank you, {name} will be in touch.",
-      "sentNoName": "Sent. Thank you, your recruiter will be in touch."
+      "sentNoName": "Sent. Thank you, your recruiter will be in touch.",
+      "title": "Your shortlist: {count, plural, one {# candidate} other {# candidates}}",
+      "lead": "Each score shows what is backed by evidence. Choose Interview, Not now or Question.",
+      "backed": "backed",
+      "evidence": "See the evidence",
+      "showEvidence": "Show the evidence for {name}",
+      "confirm": {
+        "title": "Your answers",
+        "line": "{name}: {choice}",
+        "consequence": "Your recruiter gets these answers. No candidate is contacted by sending them.",
+        "send": "Send my choices",
+        "back": "Change answers"
+      }
     },
     "notContacted": "Candidates are not contacted from this page."
   },
