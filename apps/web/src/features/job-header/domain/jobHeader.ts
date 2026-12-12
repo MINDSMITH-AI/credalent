@@ -42,9 +42,10 @@ export const evidenceFound = (rows: readonly { skills: readonly { proven: number
 
 /**
  * Where a step stands (AIV-P1-279, AIV-P1-479): `current` is the one step the job is at ("Now"); `locked` cannot work
- * before the scoring guide is approved; `open` can be used before approval (Add CVs, Interviews).
+ * before the scoring guide is approved; `open` can be used before approval (Add CVs, Interviews); `inProgress` has people assessed but is not
+ * the step the job is at (Evidence not fully backed, Ranking).
  */
-export type StepState = 'done' | 'current' | 'notStarted' | 'locked' | 'open';
+export type StepState = 'done' | 'current' | 'notStarted' | 'locked' | 'open' | 'inProgress';
 
 /** The job's facts its steps are derived from: counts and states only, never a candidate value (AIV-P1-279). */
 export type JobFacts = {
@@ -67,6 +68,13 @@ export type JobFacts = {
   decided: boolean;
 };
 
+/**
+ * Decision is Done (AIV-P1-479) when a pack is decided and none still waits: a pack records its decisions for every
+ * member at once, so a pack still `ready` means someone shared has none.
+ */
+export const allSharedDecided = (packs: readonly { status: string }[]) =>
+  packs.some((p) => p.status === 'decided') && !packs.some((p) => p.status === 'ready');
+
 /** A job's facts as read (`loadJobFacts`). */
 export type ReadFacts = Omit<JobFacts, 'approved'>;
 
@@ -77,9 +85,9 @@ const LOCKED_BEFORE_APPROVAL: readonly JobPage[] = ['evidence', 'candidates', 'c
  * Each step's state from the job's facts (AIV-P1-279, AIV-P1-479). Before approval the scoring guide is Now, Add CVs and
  * Interviews are open and the rest locked. After it, a step is Done only when its work is: Evidence when every assessed
  * person has a backed competency, Interviews when the round's scorecards are in, Decision when decisions are recorded.
- * Ranking is a view and never Done (its label carries the count). Exactly one step is Now: the first required step not
+ * Ranking is a view and never Done (its label carries the count). At most one step is Now: the first required step not
  * complete, where Ranking is complete once people are chosen for interview or a pack waits, and Evidence with it (the
- * recruiter moved on); with the decision recorded and nothing in the way, none.
+ * recruiter moved on); with the decision recorded and nothing in the way, none (a finished job).
  * shortcut: Evidence counts backed evidence only; an answered or closed evidence request does not complete it yet, add
  * the job's request counts to `JobFacts` if recruiters close requests instead of backing the evidence.
  */
@@ -111,13 +119,22 @@ export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
   const finished = f.decided && f.round?.done !== false;
   const now = finished ? null : REQUIRED_PAGES.find((page) => !passed[page]);
   return Object.fromEntries(
-    JOB_PAGES.map((page) => [page, done[page] ? 'done' : page === now ? 'current' : 'notStarted']),
+    JOB_PAGES.map((page) => [
+      page,
+      done[page]
+        ? 'done'
+        : page === now
+          ? 'current'
+          : f.assessed > 0 && (page === 'evidence' || page === 'candidates')
+            ? 'inProgress'
+            : 'notStarted',
+    ]),
   ) as Record<JobPage, StepState>;
 }
 
 /**
- * The job's current step, for the Jobs list's stage (AIV-P1-283); null when no step is current. With a round under way
- * and a pack waiting both current, the first (Interviews) names the stage.
+ * The job's Now step, for the Jobs list's stage (AIV-P1-283); null when none is. Only one step is ever Now: with a round
+ * under way and a pack waiting, Interviews is.
  */
 export const currentStep = (f: JobFacts): JobPage | null => {
   const steps = jobSteps(f);

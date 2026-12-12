@@ -1,6 +1,7 @@
 import type { Job, JobHeader, RubricVersion } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
 import {
+  allSharedDecided,
   calibrationProgress,
   currentStep,
   jobHeaderView,
@@ -165,50 +166,50 @@ describe('jobSteps', () => {
     [
       '20 assessed, none backed',
       unbacked,
-      ['done', 'done', 'current', 'notStarted', 'notStarted', 'notStarted', 'notStarted'],
+      ['done', 'done', 'current', 'inProgress', 'notStarted', 'notStarted', 'notStarted'],
     ],
     [
       '20 assessed, 5 backed',
       some,
-      ['done', 'done', 'current', 'notStarted', 'notStarted', 'notStarted', 'notStarted'],
+      ['done', 'done', 'current', 'inProgress', 'notStarted', 'notStarted', 'notStarted'],
     ],
     // Ranking is a view: Now once the evidence is in, never Done.
     ['20 assessed, all backed', backed, ['done', 'done', 'done', 'current', 'notStarted', 'notStarted', 'notStarted']],
     [
       "Round 1's scorecard to come",
       { ...unbacked, round: round1(false) },
-      ['done', 'done', 'notStarted', 'notStarted', 'notStarted', 'current', 'notStarted'],
+      ['done', 'done', 'inProgress', 'inProgress', 'notStarted', 'current', 'notStarted'],
     ],
     [
       "Round 1's scorecard to come and a pack shared",
       { ...backed, round: round1(false), packReady: true },
-      ['done', 'done', 'done', 'notStarted', 'notStarted', 'current', 'notStarted'],
+      ['done', 'done', 'done', 'inProgress', 'notStarted', 'current', 'notStarted'],
     ],
     [
       "Round 1's only scorecard submitted",
       { ...backed, round: round1(true) },
-      ['done', 'done', 'done', 'notStarted', 'notStarted', 'done', 'current'],
+      ['done', 'done', 'done', 'inProgress', 'notStarted', 'done', 'current'],
     ],
     [
       'a pack shared and no interview',
       { ...backed, packReady: true },
-      ['done', 'done', 'done', 'notStarted', 'notStarted', 'notStarted', 'current'],
+      ['done', 'done', 'done', 'inProgress', 'notStarted', 'notStarted', 'current'],
     ],
     // "Decision is Done only when every shared candidate has a decision": `decided` is that fact (loadJobFacts).
     [
       'decisions recorded and no interview',
       { ...backed, decided: true },
-      ['done', 'done', 'done', 'notStarted', 'notStarted', 'notStarted', 'done'],
+      ['done', 'done', 'done', 'inProgress', 'notStarted', 'notStarted', 'done'],
     ],
     [
       'decisions recorded after Round 1',
       { ...backed, round: round1(true), decided: true },
-      ['done', 'done', 'done', 'notStarted', 'notStarted', 'done', 'done'],
+      ['done', 'done', 'done', 'inProgress', 'notStarted', 'done', 'done'],
     ],
     [
       'Round 2 planned after a decision',
       { ...backed, round: { ...round1(false), n: 2 }, decided: true },
-      ['done', 'done', 'done', 'notStarted', 'notStarted', 'current', 'done'],
+      ['done', 'done', 'done', 'inProgress', 'notStarted', 'current', 'done'],
     ],
   ] as const)('the job has %s', (_, more, expected) => {
     expect(Object.values(states(more))).toEqual(expected);
@@ -240,6 +241,20 @@ describe('jobSteps', () => {
     expect(currentStep(facts({}))).toBe('import');
     expect(currentStep(facts({ ...backed, round: round1(false), packReady: true }))).toBe('interviews');
     expect(currentStep(facts({ ...backed, round: round1(true), decided: true }))).toBeNull();
+  });
+});
+
+// AIV-P1-479 "Decision is Done only when every shared candidate has a decision".
+describe('allSharedDecided', () => {
+  it.each([
+    [[], false],
+    [['draft'], false],
+    [['ready'], false],
+    [['decided'], true],
+    [['decided', 'ready'], false],
+    [['decided', 'draft'], true],
+  ] as const)('packs %j: %s', (statuses, expected) => {
+    expect(allSharedDecided(statuses.map((status) => ({ status })))).toBe(expected);
   });
 });
 

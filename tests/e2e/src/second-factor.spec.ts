@@ -47,21 +47,25 @@ const SETTINGS_COPY =
   'Settings needs a second factor. Sign in with Google or with your password and a second factor to continue.';
 
 // AIV-P1-480: no redirect; Settings says why, in the app, and the sign-in carries the section back.
-for (const path of ['/app/settings', '/app/settings/members'])
+// /app/settings/members redirects to the section's fragment, which is where the way back lands.
+for (const [path, landing] of [
+  ['/app/settings', '/app/settings'],
+  ['/app/settings/members', '/app/settings#members'],
+] as const)
   test(`Scenario Outline: Admin actions need a fresh second factor (${path})`, async ({ page }) => {
     await signIn(page, { email: 'alex@example.com', mfa: false });
     await expect(page).toHaveURL(/\/app$/);
     // The sidebar shows the lock before anything is clicked, and names it.
     await expect(page.getByRole('link', { name: 'Settings: needs a second factor' })).toBeVisible();
     await page.goto(path);
-    await expect(page).toHaveURL(path);
+    await expect(page).toHaveURL(landing);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings needs a second factor' })).toBeVisible();
     await expectAccessibleInBothThemes(page);
     await page.getByRole('link', { name: 'Sign in with a second factor' }).click();
-    await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(path)}&error=mfa_required`);
+    await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(landing)}&error=mfa_required`);
     await expect(page.getByRole('alert').filter({ hasText: SETTINGS_COPY })).toBeVisible();
     await signIn(page, { email: 'alex@example.com' });
-    await expect(page).toHaveURL(path);
+    await expect(page).toHaveURL(landing);
     // With a second factor there is no lock.
     await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Settings: needs a second factor' })).toHaveCount(0);
@@ -84,7 +88,7 @@ test('Scenario: Choosing Settings explains instead of throwing me out, and Stay 
   await expect(page).toHaveURL(/\/app$/);
 });
 
-// SAFETY: mutation check: accepted any `next` on the step-up (no safeSettingsNext) -> this test failed (landed on /app)
+// The sanitiser's own SAFETY mutation check is in signIn.test.ts (safeSettingsNext table).
 test('Scenario: next cannot leave Settings', async ({ page }) => {
   await page.goto('/sign-in?next=https%3A%2F%2Fevil.example&error=mfa_required');
   await expect(page.getByRole('alert').filter({ hasText: SETTINGS_COPY })).toBeVisible();

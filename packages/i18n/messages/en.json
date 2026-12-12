@@ -2925,7 +2925,8 @@
       "notStarted": "Not started",
       "current": "Now",
       "locked": "Locked",
-      "open": "Open before approval"
+      "open": "Open before approval",
+      "inProgress": "In progress"
     },
     "lockedReason": "Starts once the scoring guide is approved.",
     "descriptionPage": "Job description",

@@ -46,7 +46,7 @@ const proofFresh = async () => freshSecondFactor((await sessionProof())?.mfaAt, 
 /** The request's session for the workspace context: who, and whether a fresh second factor is proven (AIV-P1-396). */
 const sessionOf = async (userId: string) => ({ userId, secondFactor: await proofFresh() });
 
-/** The path of the page a server action was posted from (its referer), or undefined; the path only, never a query. */
+/** The path of the referring page (for a server action, the page it was posted from), or undefined; path only, never a query. */
 async function postedFrom(): Promise<string | undefined> {
   const referer = (await headers()).get('referer');
   return (referer && URL.parse(referer)?.pathname) || undefined;
