@@ -1286,11 +1286,14 @@
     "listTitle": "{view} · {count}",
     "showDetails": "Show details for {name}",
     "mustHaves": "Must-haves",
-    "mustHave": "Must-have {n} · {status}",
+    "mustHave": "{name} · {status}",
+    "mustHaveNumber": "Must-have {n}",
+    "metaLine": "{sources} · {job}{jobs, plural, one {} other { · # jobs · best fit shown}}",
+    "listSeparator": " · ",
     "mustHaveStatus": {
       "backed": "backed",
       "claim": "claim",
-      "none": "no evidence yet"
+      "none": "unknown"
     },
     "firstPassOnly": "First pass only. A full assessment collects evidence for every competency.",
     "mix": {
@@ -3883,7 +3886,7 @@
       "stepScore": "Score against scoring guide",
       "stepDone": "done",
       "cvsRead": "CVs read",
-      "people": "People",
+      "people": "People in the latest save",
       "duplicatesMerged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
       "evidenceLinks": "Evidence links found",
       "scoredSoFar": "Scored so far",
@@ -3909,6 +3912,8 @@
       "readyDetail": "Strong match, enough of it verified",
       "verifyFirst": "To verify first",
       "verifyFirstDetail": "Strong match, little of it verified",
+      "moreEvidence": "Needs evidence",
+      "moreEvidenceDetail": "{maybe, plural, =0 {No maybes.} one {# maybe.} other {# maybes.}} Everyone stays in the ranking.",
       "best": "Highest score",
       "noBest": "No single highest score yet",
       "observed": "Observed",

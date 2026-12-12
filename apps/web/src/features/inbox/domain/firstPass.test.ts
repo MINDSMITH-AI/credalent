@@ -7,7 +7,11 @@ const DONE: InboxRow['firstPass'] = {
   status: 'done',
   backed: 2,
   of: 3,
-  mustHaves: ['backed', 'backed', 'claim'],
+  mustHaves: [
+    { name: null, status: 'backed' },
+    { name: null, status: 'backed' },
+    { name: null, status: 'claim' },
+  ],
   nextStep: 'assess_fully',
   restsOn: null,
 };

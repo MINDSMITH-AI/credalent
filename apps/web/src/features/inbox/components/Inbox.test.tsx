@@ -42,7 +42,10 @@ const done = (backed: number, restsOn: Extract<InboxRow['firstPass'], { status: 
     status: 'done',
     backed,
     of: 3,
-    mustHaves: Array.from({ length: 3 }, (_, i) => (i < backed ? 'backed' : 'claim')),
+    mustHaves: Array.from({ length: 3 }, (_, i) => ({
+      name: i === 0 ? 'Test automation design' : null,
+      status: i < backed ? ('backed' as const) : ('claim' as const),
+    })),
     nextStep: backed >= 2 ? 'assess_fully' : 'request_evidence',
     restsOn,
   }) as const;
@@ -154,7 +157,7 @@ describe('Inbox', () => {
     show(<Inbox view={ready()} />);
     const sneha = rowOf('Sneha Iyer');
     expect(within(sneha).getByRole('img', { name: '2 backed, 1 claim, 0 unknown' })).toBeTruthy();
-    expect(within(sneha).getByText('Must-have 1 · backed')).toBeTruthy();
+    expect(within(sneha).getByText('Test automation design · backed')).toBeTruthy();
     expect(within(sneha).getByText('Must-have 3 · claim')).toBeTruthy();
     expect(within(sneha).getByText(/First pass only\. A full assessment collects evidence/)).toBeTruthy();
     // The legend shows once, under the first row's bar.
@@ -225,7 +228,7 @@ describe('Inbox', () => {
       submittedAt: new Date('2026-11-03T08:00:00.000Z'),
     };
     show(<Inbox view={ready({ rows: [tarek, anna] })} />);
-    expect(within(rowOf('Tarek Mansour')).getByText('2 jobs · best fit shown')).toBeTruthy();
+    expect(within(rowOf('Tarek Mansour')).getByText(/2 jobs · best fit shown/)).toBeTruthy();
     const several = within(rowOf('Tarek Mansour')).getByText('Applied to 2 jobs');
     expect(several.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     const submitted = within(rowOf('Anna Schmidt')).getByText('Already submitted, Tue 3 Nov');
@@ -252,7 +255,7 @@ const youssef = (jobs: number, restsOn: Parameters<typeof done>[1] = { source: '
 describe('AIV-P1-022: the same CV sent to several jobs', () => {
   it('Scenario: Same CV to five roles: "5 jobs · best fit shown" and the same-CV line', () => {
     show(<Inbox view={ready({ rows: [youssef(5)] })} />);
-    expect(within(rowOf('Youssef Aziz')).getByText('5 jobs · best fit shown')).toBeTruthy();
+    expect(within(rowOf('Youssef Aziz')).getByText(/5 jobs · best fit shown/)).toBeTruthy();
     expect(
       within(rowOf('Youssef Aziz')).getByText('The same CV sent to all five jobs. Nothing to inspect yet.'),
     ).toBeTruthy();
@@ -341,6 +344,11 @@ describe('Inbox bulk actions', () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText('Tarek Mansour', { selector: 'li' })).toBeTruthy();
+    // SAFETY: mutation check: removed the preview's `consequence` -> this assertion failed
+    const region = screen.getByRole('region', {
+      name: 'Assess 2 people fully for their best-fit job. Nothing is sent to them.',
+    });
+    expect(within(region).getByText('Nothing changes until you confirm.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalled();
   });

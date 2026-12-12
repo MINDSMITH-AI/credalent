@@ -13,8 +13,8 @@
 //   the hand-built bucket bar and legend are dropped: the Kpis state each count with its basis;
 // - "From your ATS", "Forward by email", "Use the 21 sample CVs" and "Keep it open" are not shown: no ATS connector, no
 //   inbound address and no sample set exist, and "Keep it open" waits for the owner to say what it means;
-// - the drop hint reads "PDF or Word, as many as you have.": the upload takes no zip or folder; the Add CVs dialog it
-//   opens states the limits (10 MB each, 200 per save);
+// - the drop card reads "PDF or Word, up to 200 at once." with "Up to 10 MB each." at the button: the upload takes no
+//   zip or folder; the Add CVs dialog it opens states the limits again;
 // - dropped or chosen files open the existing Add CVs dialog (AIV-P1-019, AIV-P1-102, AIV-P1-104): the source, the
 //   check before adding and the right-to-process confirmation stay, so nothing is added until the recruiter confirms;
 // - the upload icon sits on the subtle surface in ink, not on the highlighter, which marks cited evidence only
@@ -27,11 +27,12 @@
 //   has no tick icon; the share done is drawn with the shared Ring, its word "done" under the figure;
 // - applicants with no CV on record ten minutes after arriving (a sheet row without a CV link) do not keep the page on
 //   "Reading";
-// - the done summary's bucket bar uses the status tokens with a word and a count for each, and "Needs more evidence"
-//   for "Unlikely fit" (epic AIV-P1-E16); the three cards are the shared Kpi, each marked Observed (AGENTS.md
-//   1.7), and "To verify first" reads "Strong match, little of it verified" as on Results (AIV-P1-263);
-// - "From a CSV or Excel file" (AIV-P1-103) stays reachable under the drop zone; the job picker of the earlier page is
-//   gone: the Jobs list and the job header choose the job;
+// - the done summary's suggestions are four shared Kpis, each marked Observed (AGENTS.md 1.7): "Ready to interview",
+//   "To verify first" ("Strong match, little of it verified", as on Results, AIV-P1-263), the highest score, and
+//   "Needs evidence" with the maybes beside it, so the lower buckets stay visible (AGENTS.md 1.5, epic AIV-P1-E16);
+//   "People" counts the people of the latest save, not the job's, and says so;
+// - "From a CSV or Excel file" (AIV-P1-103) is the "Import an export" card beside the drop card; the job picker of the
+//   earlier page is gone: the Jobs list and the job header choose the job;
 // - while a job's scoring guide is not approved, a note says scoring starts once it is, with a link to it;
 // - the prototype's "Skip ahead to the result" is not built; the shell (navigation, search, assistant) is the app's;
 // - AIV-P1-284: a line the board does not draw sums up the newest save, "20 people · 2 merged in this batch · 3 possible
@@ -193,7 +194,7 @@ function Progress({ view, hrefs }: { view: AddCvsView; hrefs: AddCvsProps['hrefs
             label={t('percentDone', { percent: view.percentDone })}
             unit={t('doneUnit')}
             percentSign={t('percentSign')}
-            unavailableLabel={t('percentDone', { percent: view.percentDone })}
+            unavailableLabel={t('notYetAvailable')}
           />
         )}
         <div className="flex flex-[1_1_300px] flex-col gap-1.5">
@@ -270,6 +271,12 @@ function Suggestions({ done }: { done: NonNullable<AddCvsView['done']> }) {
         label={t('verifyFirst')}
         value={String(done.buckets.verifyFirst)}
         detail={t('verifyFirstDetail')}
+        {...tile}
+      />
+      <Kpi
+        label={t('moreEvidence')}
+        value={String(done.buckets.moreEvidence)}
+        detail={t('moreEvidenceDetail', { maybe: done.buckets.maybe })}
         {...tile}
       />
       <Kpi

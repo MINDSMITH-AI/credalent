@@ -157,8 +157,8 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     expect(steps.textContent).toContain('Score against scoring guide');
     expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain('Score against scoring guide');
     expect(kpi('CVs read').textContent).toContain('21');
-    expect(kpi('People').textContent).toContain('19');
-    expect(kpi('People').textContent).toContain('2 duplicates merged');
+    expect(kpi('People in the latest save').textContent).toContain('19');
+    expect(kpi('People in the latest save').textContent).toContain('2 duplicates merged');
     expect(kpi('Scored so far').textContent).toContain('13');
     // Nothing counts evidence links yet: it says so, never 0 (AGENTS.md 1.7).
     expect(kpi('Evidence links found').textContent).toContain('Not yet available');

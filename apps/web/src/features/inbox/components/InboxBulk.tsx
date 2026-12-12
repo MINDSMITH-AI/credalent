@@ -18,6 +18,7 @@ import type { InboxRow } from '../domain/inbox.ts';
 export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
   const t = useTranslations('inbox.bulk');
   const tRemove = useTranslations('removeFromJob');
+  const tConfirm = useTranslations('mcp.confirm');
   const { onRemove } = bulk;
   const { preview, done } = bulk;
   return (
@@ -37,6 +38,7 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
           key={bulk.opened}
           level={2}
           title={t(`preview.${preview.to}`, { count: preview.people.length })}
+          consequence={tConfirm('nothingChanges')}
           confirmLabel={t(`actions.${preview.to}`)}
           pendingLabel={t('preview.pending')}
           cancelLabel={t('preview.cancel')}

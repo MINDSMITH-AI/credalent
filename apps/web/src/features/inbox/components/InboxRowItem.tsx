@@ -23,7 +23,6 @@ import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
 
-const DOT = ' · ';
 const BADGE = { backed: 'supported', claim: 'needsValidation', none: 'informational' } as const;
 
 const initials = (name: string | null) =>
@@ -65,19 +64,19 @@ export function InboxRowItem({
               onChange={(event) => onSelect(event.currentTarget.checked)}
             />
           )}
-          <Tile>{initials(row.name)}</Tile>
+          <Tile>{row.name ? initials(row.name) : <PeopleIcon />}</Tile>
         </>
       }
       title={name}
       meta={
         <>
-          <span>{[...row.sources.map((source) => ts(source)), row.jobTitle].join(' · ')}</span>
-          {row.jobs > 1 && (
-            <>
-              <span>{DOT}</span>
-              <span>{t('jobsBestFit', { count: row.jobs })}</span>
-            </>
-          )}
+          <span>
+            {t('metaLine', {
+              sources: row.sources.map((source) => ts(source)).join(t('listSeparator')),
+              job: row.jobTitle,
+              jobs: row.jobs,
+            })}
+          </span>
           <span className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
             <Bar row={row} keyLabels={keyLabels} />
             <Flags row={row} />
@@ -95,7 +94,7 @@ function Bar({ row, keyLabels }: { row: InboxRow; keyLabels: MixProps['keyLabels
   const t = useTranslations('inbox');
   const { firstPass } = row;
   if (firstPass.status !== 'done') return <Chip>{t(`firstPass.${firstPass.status}`)}</Chip>;
-  const count = (status: string) => firstPass.mustHaves.filter((m) => m === status).length;
+  const count = (status: string) => firstPass.mustHaves.filter((m) => m.status === status).length;
   const [backed, claim, unknown] = [count('backed'), count('claim'), count('none')];
   return (
     <span className="w-40 max-w-full">
@@ -170,13 +169,15 @@ function Details({ row }: { row: InboxRow }) {
     <>
       <p className="text-eyebrow uppercase text-text-2">{t('inbox.mustHaves')}</p>
       <div className="flex flex-wrap gap-2">
-        {firstPass.mustHaves.map((status, i) => (
-          // The artboard names each competency; the first pass holds only their order, so they are numbered.
+        {firstPass.mustHaves.map(({ name, status }, i) => (
           // oxlint-disable-next-line react/no-array-index-key -- a fixed, ordered list of at most three
           <StatusBadge
             key={i}
             status={BADGE[status]}
-            label={t('inbox.mustHave', { n: i + 1, status: t(`inbox.mustHaveStatus.${status}`) })}
+            label={t('inbox.mustHave', {
+              name: name ?? t('inbox.mustHaveNumber', { n: i + 1 }),
+              status: t(`inbox.mustHaveStatus.${status}`),
+            })}
           />
         ))}
       </div>

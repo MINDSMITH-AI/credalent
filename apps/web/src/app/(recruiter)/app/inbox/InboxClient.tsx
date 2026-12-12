@@ -10,7 +10,7 @@ import { EvidenceRequestPreview } from '@/features/evidence-requests/components/
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { Inbox } from '@/features/inbox/components/Inbox.tsx';
 import { AssessAll } from '@/features/inbox/components/InboxBulk.tsx';
-import type { InboxData } from '@/features/inbox/domain/inbox.ts';
+import { rowsInView, type InboxData } from '@/features/inbox/domain/inbox.ts';
 import { useInboxBulkController } from '@/features/inbox/hooks/useInboxBulkController.ts';
 import { useFirstPassController } from '@/features/inbox/hooks/useFirstPassController.ts';
 import { useInboxController } from '@/features/inbox/hooks/useInboxController.ts';
@@ -83,7 +83,7 @@ export function InboxClient({
         actions={
           <>
             {actions}
-            <AssessAll rows={view.rows} bulk={bulkView} primary={firstPass.people.length === 0} />
+            <AssessAll rows={rowsInView(data, view.view)} bulk={bulkView} primary={firstPass.people.length === 0} />
           </>
         }
       />
