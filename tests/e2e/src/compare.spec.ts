@@ -133,7 +133,12 @@ test('Scenario: Keyboard: every column header, ★ and the send action, with a v
     if (name === 'Show how they differ') break;
     stops.push(name);
   }
-  expect(stops).toEqual([...TRIO, ...Array.from({ length: 5 }, () => 'Strongest')]);
+  // The assistant strip's question (AIV-P1-513) comes first: the recruiter may ask.
+  expect(stops).toEqual([
+    'What separates the first and second candidates?',
+    ...TRIO,
+    ...Array.from({ length: 5 }, () => 'Strongest'),
+  ]);
   const star = grid(page).getByRole('img', { name: 'Strongest' }).last();
   await star.focus();
   expect(await css(star, 'outline-style')).not.toBe('none');

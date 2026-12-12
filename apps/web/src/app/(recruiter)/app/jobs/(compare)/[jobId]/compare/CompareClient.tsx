@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { ReactNode } from 'react';
+import { useAskAssistant } from '@/features/assistant';
 import { Compare } from '@/features/compare/components/Compare.tsx';
 import type { CompareData } from '@/features/compare/domain/compare.ts';
 import { usePackController } from '@/features/ranking';
@@ -13,6 +14,8 @@ import { usePackController } from '@/features/ranking';
  */
 export function CompareClient({ view, children }: { view: CompareData; children?: ReactNode }) {
   const t = useTranslations('ranking');
+  // Null for members who may not ask: the page then draws no assistant strip.
+  const ask = useAskAssistant();
   const packs = view.status === 'ready' ? view.packs : null;
   const pack = usePackController(
     { jobId: view.jobId, rows: view.status === 'ready' ? view.candidates : [], packs: packs ?? [] },
@@ -22,7 +25,7 @@ export function CompareClient({ view, children }: { view: CompareData; children?
     () => {},
   );
   return (
-    <Compare view={view} pack={packs ? pack : undefined}>
+    <Compare view={view} pack={packs ? pack : undefined} onAsk={ask ?? undefined}>
       {children}
     </Compare>
   );

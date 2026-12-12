@@ -9,8 +9,8 @@ export type AgentProps = {
   /** One or two questions in the person's words; the page answers or opens a preview (PreviewBanner / PreviewConfirmCard). */
   suggestions: readonly AgentSuggestion[];
   onSelect: (id: string) => void;
-  /** The tool an agent would call for the same thing, shown in mono. */
-  tool?: string;
+  /** The tool (or tools) an agent would call for the same thing, each shown in mono. */
+  tool?: string | readonly string[];
   /** "Nothing changes until you confirm." Shown whenever a suggestion can change something. */
   confirmNote?: string;
   className?: string;
@@ -42,11 +42,14 @@ export function Agent({ prompt, suggestions, onSelect, tool, confirmNote, classN
           {s.label}
         </button>
       ))}
-      {tool && (
-        <code className="inline-flex items-center rounded-tag border border-border bg-surface px-2 py-0.5 font-mono text-chip font-normal text-text-2">
-          {tool}
+      {([] as readonly string[]).concat(tool ?? []).map((name) => (
+        <code
+          key={name}
+          className="inline-flex items-center rounded-tag border border-border bg-surface px-2 py-0.5 font-mono text-chip font-normal text-text-2"
+        >
+          {name}
         </code>
-      )}
+      ))}
     </div>
   );
 }
