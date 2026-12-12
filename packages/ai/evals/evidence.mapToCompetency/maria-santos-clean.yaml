@@ -27,26 +27,32 @@ expected:
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 2adecf4d3a32
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: e7def92b9e09
   output:
     links:
       - competencyId: c-retrieval
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show the scale or impact of the evaluation or retrieval system.
+        limit: Does not show the scale or impact of the evaluation harness or metrics.
         citations:
           - sourceId: S1
             quote: Wrote the retrieval evaluation notebook the team ran before each release
+            start: 110
+            end: 182
+        claim: true
       - competencyId: c-llm
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show monitoring or detailed production metrics of the assistant.
+        limit: Does not show monitoring details or user scale of the assistant.
         citations:
           - sourceId: S1
             quote: Built a document question-answering assistant for an insurance claims team
+            start: 34
+            end: 108
+        claim: true
       - competencyId: c-python
         strength: supporting
         label: claim
@@ -55,10 +61,13 @@ recorded:
         citations:
           - sourceId: S1
             quote: Maintained the Python services that index policy documents
+            start: 184
+            end: 242
+        claim: true
     changes:
       - competencyId: c-retrieval
-        text: Provide the retrieval evaluation notebook or metrics showing retrieval performance and regression gating.
+        text: Provide metrics or regression gate details for the retrieval evaluation notebook.
       - competencyId: c-llm
-        text: Show monitoring data or logs proving the assistant is running for real users in production.
+        text: Show monitoring data or user adoption metrics for the document question-answering assistant.
       - competencyId: c-python
-        text: Submit code or tests for the Python services maintained to demonstrate service engineering skills.
+        text: Include examples of tests or code contributions to the Python services maintained.

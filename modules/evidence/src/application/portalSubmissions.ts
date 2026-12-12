@@ -51,8 +51,11 @@ export type PortalSubmissionStore = {
   deleteSources(workspaceId: string, sourceIds: string[]): Promise<number>;
   /** Stamps the request as turned into evidence; false when it was already (a second delivery does nothing). */
   markIngested(workspaceId: string, requestId: string, at: Date): Promise<boolean>;
-  /** True when every claim the request asks about is synthetic, so its sources are marked synthetic too. */
-  synthetic(workspaceId: string, requestId: string): Promise<boolean>;
+  /**
+   * True when every claim the request asks about is synthetic, so its sources are marked synthetic too; null when no
+   * request item rests on an evidence item (competency asks only, AIV-P1-455): the candidate's own flag decides then.
+   */
+  synthetic(workspaceId: string, requestId: string): Promise<boolean | null>;
   /**
    * For mapping the candidate for the job: each portal source's requested competencies, and the competencies the
    * candidate chose to walk through in the interview on an answered (or since closed) request that was turned into evidence.
@@ -77,6 +80,8 @@ export type IngestPorts = Pick<Ports, 'storeFor' | 'publishMappingRequested' | '
     requestStoreFor(tx: Tx): Pick<RequestStore, 'get'>;
     answerStoreFor(tx: Tx): Pick<AnswerStore, 'list'>;
     submissionStoreFor(tx: Tx): PortalSubmissionStore;
+    /** The candidates module's flag on the person, for a request of competency asks only; absent, they read as synthetic. */
+    personSynthetic?: (tx: Tx, workspaceId: string, candidateId: string) => Promise<boolean | null>;
   };
 
 /**
@@ -108,7 +113,13 @@ export async function ingestAnswered(
   const { candidateId, jobId } = request;
   const answers = await ports.answerStoreFor(tx).list(workspaceId, requestId);
   const { sent, deferred } = submissionsOf(answers);
-  const base = { candidateId, label: PORTAL_SOURCE_LABEL, synthetic: await store.synthetic(workspaceId, requestId) };
+  // SAFETY: an asks-only request (AIV-P1-455) has no item to read the flag from: the person's own flag says whether her
+  // answers are synthetic, so a real candidate's are never marked synthetic; with no person read, synthetic, as before.
+  const synthetic =
+    (await store.synthetic(workspaceId, requestId)) ??
+    (await ports.personSynthetic?.(tx, workspaceId, candidateId)) ??
+    true;
+  const base = { candidateId, label: PORTAL_SOURCE_LABEL, synthetic };
   let sources = 0;
   for (const submission of sent) {
     const sourceId =

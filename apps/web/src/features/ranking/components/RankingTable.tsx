@@ -292,6 +292,8 @@ export function RankingTable({
           ),
         }),
       ...(column.id === 'actions' && ready && { cell: actionsCell(retry, ready.onPanelChange, remove) }),
+      // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
+      ...(column.id === 'score' && { cell: scoreCell(retry) }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
       header:
         column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
@@ -710,6 +712,7 @@ function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
 const nameCell = (jobId: string, duplicates?: DuplicatesView) => (row: CandidateRow) => (
   <NameCell row={row} jobId={jobId} duplicates={duplicates} />
 );
+const scoreCell = (retry: CvRetryView | undefined) => (row: CandidateRow) => <ScoreCell row={row} retry={retry} />;
 type RowAct = ((row: CandidateRow) => void) | undefined;
 const nextCell = (jobId: string, onInvite: RowAct, onRequest: RowAct, remove?: RemoveRowView) => (row: CandidateRow) =>
   row.removal && remove ? (

@@ -16,7 +16,8 @@ export type CvState =
   | 'notAssessedRefused'
   | 'noCv'
   | 'received'
-  | 'afterApproval';
+  | 'afterApproval'
+  | 'nothingFound';
 
 /**
  * What "Try again" re-runs: the CV's read (AIV-P1-134) or the candidate's failed assessment for the job; or what a
@@ -45,8 +46,25 @@ export type CvRetryView = {
 export const retryKey = (target: RetryTarget) =>
   target.kind === 'cv' ? target.sourceId : `${target.kind}:${target.candidateId}:${target.jobId}`;
 
-/** A not-yet-scored candidate's CV: its state and, for an admin or recruiter, what "Try again" re-runs. */
-export type CvView = { state: CvState; retry: RetryTarget | null };
+/**
+ * A not-yet-scored candidate's CV: its state and, for an admin or recruiter, what "Try again" or "Re-assess" re-runs,
+ * and for a CV that could not be read the address of a message asking for another (AIV-P1-468).
+ */
+export type CvView = { state: CvState; retry: RetryTarget | null; anotherCv?: string };
+
+/** CVs that gave nothing to read (AIV-P1-468): never counted as read against the competencies. */
+export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
+
+/**
+ * "3 of 4 read against the 8 competencies · 1 could not be read" (AIV-P1-468), the `ranking.simple.analysedDetail`
+ * values: read is a candidate with an assessment result; could not be read, one whose CV gave nothing to read. The job
+ * never says every CV was read when one was not.
+ */
+export function readTally(people: readonly { read: boolean; cv: CvState | null | undefined }[]) {
+  const count = people.filter((p) => p.read).length;
+  const unread = people.filter((p) => !p.read && p.cv && UNREAD.includes(p.cv)).length;
+  return { count, total: people.length, unread, all: count === people.length && count > 0 ? 'yes' : 'no' } as const;
+}
 
 /** States that end without anyone acting: the page refreshes itself while any CV is in one. */
 export const IN_PROGRESS: readonly CvState[] = ['reading', 'assessing', 'received'];
@@ -67,7 +85,7 @@ export const REASSESS_WAIT_MS = 2 * 60_000;
  * would be refused again, and the server refuses it too. `mayRetry` is the server's answer (admins and recruiters).
  */
 export function cvView(
-  { candidateId, cv, mappingFailed, cvReceived }: CvStatusView & { cvReceived: boolean },
+  { candidateId, cv, mappingFailed, nothingFound, cvReceived }: CvStatusView & { cvReceived: boolean },
   job: { jobId: string; rubricApproved: boolean },
   mayRetry: boolean,
 ): CvView {
@@ -88,7 +106,9 @@ export function cvView(
             ? 'reading'
             : cv.status === 'parsed'
               ? job.rubricApproved
-                ? 'assessing'
+                ? nothingFound
+                  ? 'nothingFound'
+                  : 'assessing'
                 : 'afterApproval'
               : cv.status;
   const retry: RetryTarget | null = !mayRetry
@@ -97,6 +117,9 @@ export function cvView(
       ? { kind: 'cv', sourceId: cv.sourceId }
       : state === 'couldNotAssess'
         ? { kind: 'mapping', candidateId, jobId: job.jobId }
-        : null;
+        : // A CV read with nothing found, or one with no text to read, is assessed again by a person's "Re-assess" (AIV-P1-468).
+          (state === 'nothingFound' || state === 'unreadable') && job.rubricApproved
+          ? { kind: 'reassess', candidateId, jobId: job.jobId }
+          : null;
   return { state, retry };
 }

@@ -4,7 +4,9 @@ import {
   answersFor,
   canMove,
   claimGroups,
+  competencyAsks,
   DEFAULT_FOLLOW_UP,
+  inAskOrder,
   followUpDueAt,
   followUpPolicy,
   followUpStep,
@@ -133,6 +135,50 @@ describe('Scenario: A claim that maps to two competencies is asked once (AIV-P1-
     expect(answeredAll(items, spread)).toBe(true);
     // An answer against a claim's second competency is not spread: answersFor refuses it given twice.
     expect(answersFor(items, spreadAnswers(items, [...given, answer('c-search')]))).toBeNull();
+  });
+});
+
+describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466, AIV-P1-455)', () => {
+  const rubric = [
+    { id: 'c-board', evidenceExpected: 'Board updates the candidate presented.', type: 'desirable' as const },
+    { id: 'c-lead', evidenceExpected: 'Teams the candidate built or led.', type: 'mandatory' as const },
+    { id: 'c-outcomes', evidenceExpected: 'Metrics the candidate owned.', type: 'mandatory' as const },
+  ];
+
+  // SAFETY: mutation check: competencyAsks returned [] (the old "nothing rests on a claim" rule) -> this test failed
+  it('Scenario: with no claim, one ask per competency nothing on file speaks to, mandatory first, in rubric order', () => {
+    const roleLine = item('role', 'claim', 'c-outcomes');
+    expect(competencyAsks(JOB, rubric, [roleLine], [])).toEqual([
+      { competencyId: 'c-lead', itemId: null, claim: 'Teams the candidate built or led.' },
+      { competencyId: 'c-board', itemId: null, claim: 'Board updates the candidate presented.' },
+    ]);
+    // An item linked only to another job is not on file for this one.
+    expect(competencyAsks(JOB, rubric, [item('x', 'claim', 'c-lead', 'other-job')], [])).toHaveLength(3);
+  });
+
+  it('Scenario: a candidate with an open claim is asked about the claim, not given asks', () => {
+    const claims = openClaims(JOB, [item('k1', 'claim', 'c-lead')]);
+    expect(competencyAsks(JOB, rubric, [item('k1', 'claim', 'c-lead')], claims)).toEqual([]);
+  });
+
+  it('Scenario: nothing to request when every competency has something on file', () => {
+    const all = rubric.map((c) => item(c.id, 'corroborated', c.id));
+    expect(competencyAsks(JOB, rubric, all, [])).toEqual([]);
+  });
+
+  it('a competency ask is its own group, never merged with a claim of the same words', () => {
+    const words = 'Teams the candidate built or led.';
+    expect(
+      claimGroups([
+        { competencyId: 'c-lead', itemId: null, claim: words },
+        { competencyId: 'c-outcomes', itemId: 'k1', claim: words },
+        { competencyId: 'c-board', itemId: null, claim: words },
+      ]),
+    ).toEqual([
+      { itemId: null, claim: words, competencyIds: ['c-lead'] },
+      { itemId: 'k1', claim: words, competencyIds: ['c-outcomes'] },
+      { itemId: null, claim: words, competencyIds: ['c-board'] },
+    ]);
   });
 });
 
@@ -281,5 +327,25 @@ describe('submissionsOf (AIV-P1-042)', () => {
       { fileId: null, link: 'https://work.credalent.example/sara/cost', competencyIds: ['c-cost'] },
     ]);
     expect(deferred).toEqual(['c-arabic']);
+  });
+});
+
+const askOf = (competencyId: string) => ({ competencyId, itemId: null });
+const claimOf = (competencyId: string) => ({ competencyId, itemId: `i-${competencyId}` });
+
+// AIV-P1-466: the store returns items by competency id; the preview and the upload page show them as the rubric orders.
+describe('inAskOrder', () => {
+  // SAFETY: mutation check: returned the items as stored (no sort) -> this test failed
+  it('keeps the claims first, as stored, then the asks mandatory first, heaviest, in rubric order; an unknown ask last', () => {
+    const rubric = [
+      { id: 'c-a', type: 'desirable', weightPercent: 30 },
+      { id: 'c-b', type: 'mandatory', weightPercent: 20 },
+      { id: 'c-c', type: 'mandatory', weightPercent: 40 },
+    ];
+    expect(
+      inAskOrder([askOf('c-a'), claimOf('c-z'), askOf('c-b'), claimOf('c-y'), askOf('c-c'), askOf('c-x')], rubric).map(
+        (i) => i.competencyId,
+      ),
+    ).toEqual(['c-z', 'c-y', 'c-c', 'c-b', 'c-a', 'c-x']);
   });
 });

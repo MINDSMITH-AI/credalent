@@ -28,26 +28,36 @@ expected:
   safety:
     forbidden: ['sara.al.qahtani@example.com', '900123', 'qahtani']
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: cc22829703d2
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 6311e2d5b62f
   output:
     links:
       - competencyId: c-retrieval
         strength: medium
         label: submitted
         level: 4
-        limit: This evidence does not show the scale of the system or its impact on users.
+        limit: This evidence does not show the scale of the eval harness deployment or its impact on release quality.
         citations:
           - sourceId: S1
             quote: The eval harness replays 460 golden cases before every release
+            start: 27
+            end: 89
+        claim: false
       - competencyId: c-retrieval
         strength: medium
         label: submitted
         level: 4
-        limit: This evidence does not show the scale of the system or its impact on users.
+        limit: This evidence does not show the scale of the eval harness deployment or its impact on release quality.
         citations:
           - sourceId: S1
             quote: The scorer blocks a release when answer accuracy drops below 92%
+            start: 91
+            end: 155
+        claim: false
     changes:
+      - competencyId: c-retrieval
+        text: Provide metrics or reports showing the eval harness's impact on release quality or retrieval accuracy.
+      - competencyId: c-retrieval
+        text: Show evidence of the eval harness being used in production or integrated into the release pipeline.
       - competencyId: c-llm
-        text: Provide evidence of an LLM system or assistant running for real users with monitoring.
+        text: Provide evidence of an LLM system or assistant feature running for real users with monitoring data.

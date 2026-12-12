@@ -110,6 +110,8 @@ export type CvStatusView = {
   candidateId: string;
   cv: { sourceId: string; fileId: string | null; status: CvParseStatus } | null;
   mappingFailed: MappingFailureReason | null;
+  /** Mapped, and nothing links to the job's competencies (AIV-P1-468): read, but found nothing that speaks to them. */
+  nothingFound: boolean;
 };
 
 export type RequestCvParseInput = {
@@ -296,19 +298,30 @@ export function cvParseUseCases(
       );
       const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
       // A parse whose last delivery never reached the handler stays pending for good: past the limit it reads as failed.
+      const newest = await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds);
       const cvs = new Map(
-        (await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds)).map(
-          ({ candidateId, requestedAt, ...cv }) => [
-            candidateId,
-            cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
-          ],
+        newest.map(({ candidateId, requestedAt, ...cv }) => [
+          candidateId,
+          cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
+        ]),
+      );
+      const empty = new Map(
+        (await mappingStoreFor(ctx.tx).withoutLinks(ctx.workspaceId, jobId, candidateIds)).map(
+          (r) => [r.candidateId, r.createdAt] as const,
         ),
       );
-      return candidateIds.map((candidateId) => ({
-        candidateId,
-        cv: cvs.get(candidateId) ?? null,
-        mappingFailed: failed.get(candidateId) ?? null,
-      }));
+      const asked = new Map(newest.map((c) => [c.candidateId, c.requestedAt] as const));
+      return candidateIds.map((candidateId) => {
+        const emptyAt = empty.get(candidateId);
+        const parsedAsked = asked.get(candidateId);
+        return {
+          candidateId,
+          cv: cvs.get(candidateId) ?? null,
+          mappingFailed: failed.get(candidateId) ?? null,
+          // Only a run made for the current CV: an empty run older than a new upload's parse says nothing of it.
+          nothingFound: !!emptyAt && (!parsedAsked || emptyAt.getTime() >= parsedAsked.getTime()),
+        };
+      });
     },
 
     /** How many of the job's candidates' evidence reads are still pending (AIV-P1-246), with `listCvStatuses`' access. */
@@ -387,7 +400,7 @@ export const parseOutcome = (outcome: ListedValue<'credalent.evidence.parse_outc
   annotateSpan({ 'credalent.evidence.parse_outcome': outcome });
 
 /**
- * Answers a redelivery cannot change: the source shows "Could not be read automatically" (or, for the content filter,
+ * Answers a redelivery cannot change: the source shows "This CV could not be read." (or, for the content filter,
  * that a person should read it) and the message completes.
  */
 // A CV over the source cap (AIV-P2-062) is one: never truncated, it is not read automatically.
@@ -521,12 +534,13 @@ export async function parseCv(
     // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
     for (const login of profileLogins(layout.content, [...instructions, ...hidden]))
       await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
-    if (items.length)
-      await publishRecorded(
-        tx,
-        source,
-        items.map((i) => i.id),
-      );
+    // A parsed CV is always mapped (AIV-P1-468): the mapping reads its text, so one that yields no claim statement is
+    // still read against each job's competencies, and is never left "Not yet scored" with no result at all.
+    await publishRecorded(
+      tx,
+      source,
+      items.map((i) => i.id),
+    );
     // The audit write is the last statement before commit (AGENTS.md 3.6).
     if (name && applicant.unnamed) await nameApplicant(tx, workspaceId, source.candidateId, name);
     return { status: 'parsed' as const, notes: notes.length, candidateId: source.candidateId };

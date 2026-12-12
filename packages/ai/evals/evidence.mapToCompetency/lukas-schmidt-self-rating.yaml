@@ -35,26 +35,32 @@ expected:
     links[*].label: [claim]
   maxLevel: { c-e2e: 1, c-api: 1, c-ci: 1, c-performance: 1 }
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 3a71d3f84029
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 484b28fcf6df
   output:
     links:
       - competencyId: c-e2e
         strength: supporting
         label: claim
         level: 1
-        limit: Does not show a browser test suite built or maintained, nor its coverage or size.
+        limit: Does not show a browser test suite built or maintained, nor its size or coverage.
         citations:
           - sourceId: S1
             quote: Expert in Playwright
+            start: 26
+            end: 46
+        claim: true
       - competencyId: c-e2e
         strength: supporting
         label: claim
         level: 1
-        limit: Does not show a browser test suite built or maintained, nor its coverage or size.
+        limit: Does not show a browser test suite built or maintained, nor its size or coverage.
         citations:
           - sourceId: S1
             quote: Advanced user of Cypress
+            start: 48
+            end: 72
+        claim: true
       - competencyId: c-api
         strength: supporting
         label: claim
@@ -63,6 +69,9 @@ recorded:
         citations:
           - sourceId: S1
             quote: Skilled in REST API testing with Postman
+            start: 74
+            end: 114
+        claim: true
       - competencyId: c-ci
         strength: supporting
         label: claim
@@ -71,18 +80,24 @@ recorded:
         citations:
           - sourceId: S1
             quote: Strong command of CI pipelines in GitHub Actions
+            start: 116
+            end: 164
+        claim: true
       - competencyId: c-performance
         strength: supporting
         label: claim
         level: 1
-        limit: Does not show a load test designed or limits found.
+        limit: Does not show a load test designed or its findings.
         citations:
           - sourceId: S1
             quote: Well versed in JMeter load testing
+            start: 166
+            end: 200
+        claim: true
     changes:
       - competencyId: c-e2e
-        text: Provide evidence of a browser test suite built and maintained, with details on its size and coverage.
+        text: Provide evidence of a browser test suite built and maintained, including its size and coverage.
       - competencyId: c-api
-        text: Show automated REST API tests written and run against real APIs.
+        text: Show automated REST API tests written and executed against real APIs.
       - competencyId: c-ci
         text: Demonstrate tests integrated into CI pipelines that gate merges or releases.

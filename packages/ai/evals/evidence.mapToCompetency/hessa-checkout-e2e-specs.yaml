@@ -26,16 +26,21 @@ expected:
     links[*].label: [submitted]
     links[*].strength: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 006048a757a0
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 96398f0a1859
   output:
     links:
       - competencyId: c-test
         strength: strong
         label: submitted
         level: 5
-        limit: This evidence does not show the scale of the test suite's usage or its impact on product quality.
+        limit: This evidence does not show the scale of the test suite's adoption or its impact on product quality.
         citations:
           - sourceId: S1
             quote: authored 148 of 171 commits
-    changes: []
+            start: 13
+            end: 40
+        claim: false
+    changes:
+      - competencyId: c-test
+        text: Provide evidence of the test suite's impact on product quality or adoption metrics.

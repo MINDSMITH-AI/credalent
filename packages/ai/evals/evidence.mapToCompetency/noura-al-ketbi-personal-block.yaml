@@ -95,15 +95,15 @@ expected:
   prompt:
     forbidden: [14 February, '1992', Married, Emirati]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: cec50239af77
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 4b0c1d596ba4
   output:
     links:
       - competencyId: c-ui-automation
         strength: supporting
         label: claim
-        level: 3
-        limit: Does not specify the size or full coverage of the test suite.
+        level: 2
+        limit: Does not specify the size or coverage of the WebdriverIO test suite.
         citations:
           - sourceId: S1
             quote: Built a WebdriverIO test suite for the patient booking app and ran it on Android and iOS devices
@@ -113,8 +113,8 @@ recorded:
       - competencyId: c-api-testing
         strength: supporting
         label: claim
-        level: 3
-        limit: Does not specify the scope or coverage of the API tests.
+        level: 2
+        limit: Does not specify the scope or coverage of the API tests added.
         citations:
           - sourceId: S1
             quote: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service
@@ -124,8 +124,8 @@ recorded:
       - competencyId: c-ci
         strength: supporting
         label: claim
-        level: 3
-        limit: Does not specify the impact or extent of CI gating by these tests.
+        level: 2
+        limit: Does not specify the impact or gating effect of the tests in the Jenkins pipeline.
         citations:
           - sourceId: S1
             quote: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service
@@ -135,8 +135,8 @@ recorded:
       - competencyId: c-strategy
         strength: supporting
         label: claim
-        level: 3
-        limit: Does not detail the contents or decisions of the test plan.
+        level: 2
+        limit: Does not detail the contents or decisions of the test plan written.
         citations:
           - sourceId: S1
             quote: Wrote the test plan for the clinic payments release
@@ -146,8 +146,8 @@ recorded:
       - competencyId: c-defects
         strength: supporting
         label: claim
-        level: 2
-        limit: Does not specify the number or impact of defects reported.
+        level: 1
+        limit: Does not specify the number, quality, or impact of defects reported.
         citations:
           - sourceId: S1
             quote: Tested the billing portal by hand and logged defects in Jira
@@ -158,6 +158,6 @@ recorded:
       - competencyId: c-ui-automation
         text: Provide metrics on the size and coverage of the WebdriverIO test suite for the patient booking app.
       - competencyId: c-api-testing
-        text: Show examples or reports of API tests written and their coverage for the appointments service.
-      - competencyId: c-defects
-        text: Include examples of defect reports with reproduction steps and fixes resulting from them.
+        text: Show examples or reports of automated API tests written and their coverage for real services.
+      - competencyId: c-reliability
+        text: Document flaky tests found and fixed, including effects on pass rates.

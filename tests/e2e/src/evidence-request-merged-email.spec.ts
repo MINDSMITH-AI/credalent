@@ -179,7 +179,7 @@ async function openPreview(page: Page, theme: 'light' | 'dark', baseURL = '') {
   await page.goto(`/app/candidates/${sara}?job=${jobId}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible();
-  await page.getByRole('button', { name: 'Request evidence' }).first().focus();
+  await page.getByRole('button', { name: 'Request evidence', exact: true }).first().focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('region', { name: `Preview: evidence request to ${SARA}` });
   await expect(card).toBeVisible();

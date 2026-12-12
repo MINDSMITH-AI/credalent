@@ -1,11 +1,12 @@
 import 'server-only';
-import { claimGroups, EvidenceError, followUpPolicy } from '@credalent/evidence';
+import { claimGroups, EvidenceError, followUpPolicy, inAskOrder } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import type { z } from 'zod';
 import { profileHref } from '@/features/evidence-profile/domain/profile';
 import {
   composeMessage,
+  requestItems,
   sendsTemplateUnedited,
   templateAsk,
   type MessageText,
@@ -70,8 +71,15 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
     throw error;
   }
   if (request.status !== 'draft') throw new McpRefusal('mcp.evidenceRequest.alreadySent', { candidate, link });
+  const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+  const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const));
+  // One per claim sentence, and one per competency ask (AIV-P1-466), each named in Credalent's words below.
   const groups = claimGroups(request.items);
-  const claims = groups.map((group) => group.claim);
+  // Claims quoted, competency asks named from the approved rubric, as the app's preview reads them (AIV-P1-466).
+  const { claims, asks } = requestItems(
+    inAskOrder(request.items, rubric?.competencies ?? []),
+    rubric?.competencies ?? [],
+  );
   const listedProfile = request.listedProfile !== null;
   const confirmLogin = !!request.loginSourceId;
   const text: MessageText = (key, values) => t(`evidenceRequests.message.${key}`, values);
@@ -86,6 +94,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
       requestId: request.id,
       saved: request.message,
       claims,
+      asks,
       drafted: drafted ? drafted.drafted : null,
       listedProfile,
       confirmLogin,
@@ -101,8 +110,6 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
     await getEvidence().saveRequestMessage(ctx, request.id, message, { client, tool: TOOL });
   const policy = followUpPolicy(await getWorkspaces().getSettings(ctx));
   // The items in Credalent's words: competency names and the source's citation; the claim itself stays in Credalent.
-  const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
-  const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const));
   const stored = await getEvidence().listEvidenceForCandidate(ctx, candidateId, jobId);
   const shownGroups = groups.map(({ itemId, competencyIds }) => {
     const item = stored.find((i) => i.id === itemId);

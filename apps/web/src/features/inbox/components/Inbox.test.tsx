@@ -146,6 +146,20 @@ describe('Inbox', () => {
     expect(within(rowOf('Youssef Aziz')).queryByRole('link')).toBeNull();
   });
 
+  // AIV-P1-466 (QA D14): the row's "Request evidence" opens the request preview without leaving the Inbox.
+  // SAFETY: mutation check: drew the step as the profile link again whatever `onRequest` -> this test failed
+  it('Scenario: The Inbox row action opens the request preview', async () => {
+    const onOpen = vi.fn();
+    show(<Inbox view={ready()} request={{ onOpen, preview: <p>Preview here</p> }} />);
+    await userEvent.click(
+      within(rowOf('Paolo Garcia')).getByRole('button', { name: 'Request evidence from Paolo Garcia' }),
+    );
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ personId: 'p-paolo' }));
+    expect(screen.getByText('Preview here')).toBeTruthy();
+    // Another step still links to the profile, where its action is.
+    expect(within(rowOf('Paolo Garcia')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
+  });
+
   // AIV-P1-276. SAFETY: mutation check: ignored `answered` in NextStepCell -> this test failed (Request evidence shown)
   it('Scenario: The Inbox follows the answer: "Answered your request: review the answer", never "Request evidence"', () => {
     const cvOnly = { source: 'cv_only' } as const;

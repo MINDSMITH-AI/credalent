@@ -50,32 +50,43 @@ expected:
     links[*].competencyId: [c-strategy, c-design]
     links[*].label: [submitted]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 16b754bdeafa
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 51be1fea94ba
   output:
     links:
       - competencyId: c-strategy
         strength: strong
         label: submitted
         level: 5
-        limit: 'This evidence does not show who reviewed the test plan or its impact on release quality.'
+        limit: This evidence does not show who reviewed the test plan or its impact on release quality.
         citations:
           - sourceId: S1
-            quote: "# Test plan: checkout\nRisks are ranked by money at stake and how quietly they fail"
+            quote: |-
+              # Test plan: checkout
+              Risks are ranked by money at stake and how quietly they fail
+            start: 297
+            end: 379
+        claim: false
       - competencyId: c-design
         strength: strong
         label: submitted
         level: 5
-        limit: 'This evidence does not show the scale of the test suite or its maintenance process.'
+        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
         citations:
           - sourceId: S1
-            quote: "test('rejects an order with an expired card and leaves stock unchanged'"
+            quote: test('rejects an order with an expired card and leaves stock unchanged'
+            start: 679
+            end: 750
+        claim: false
       - competencyId: c-design
         strength: strong
         label: submitted
         level: 5
-        limit: 'This evidence does not show the scale of the test suite or its maintenance process.'
+        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
         citations:
           - sourceId: S1
-            quote: "test('pays by card and shows the receipt'"
+            quote: test('pays by card and shows the receipt'
+            start: 1062
+            end: 1103
+        claim: false
     changes: []

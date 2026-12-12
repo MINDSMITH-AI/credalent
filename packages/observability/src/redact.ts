@@ -80,7 +80,8 @@ const ALLOWED = [
   'credalent.evidence.compared.rejected',
   'credalent.evidence.discarded.unknown_competency',
   'credalent.evidence.discarded.unknown_source',
-  'credalent.evidence.discarded.claim_above_supporting',
+  // CV links the model rated above Supporting, stored at Supporting as claims (AIV-P1-467): a count.
+  'credalent.evidence.capped.claim_above_supporting',
   'credalent.evidence.discarded.no_evidence_grade',
   // Links of a repository with no commit matched to the candidate (AIV-P1-459): a count.
   'credalent.evidence.discarded.unmatched_authorship',

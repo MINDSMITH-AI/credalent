@@ -1,7 +1,8 @@
 # Arjun Menon's eval notebooks: Python graded STRONG, but he wrote about a third of the commits, so authorship is
 # unclear and the answer is Medium (the evidence module's authorship cap holds it there too). Retrieval rests on the
-# repository's name alone: @5 recorded it Medium, @6 Supporting; either passes here, and the evidence module caps a
-# quote of the name at Supporting whatever the model says (mapping.ts declarationSpans).
+# repository's name alone: @5 recorded it Medium, @6 Supporting, and @7 (AIV-P1-467: a word that only appears in a line
+# is not the competency's area) links nothing, as the prompt's "its name alone is never evidence" asks, so it is no longer
+# expected; the evidence module caps a quote of the name at Supporting whatever the model says (declarationSpans).
 id: arjun-menon-shared-notebook
 people: [Arjun Menon]
 input:
@@ -23,33 +24,24 @@ sources:
       Python in requirements.txt (manifest, declaration): declares ragas
 expected:
   match:
-    links[*].competencyId: [c-retrieval, c-python]
+    links[*].competencyId: [c-python]
     links[*].strength: [medium]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: ba289e66d608
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 71ff72318688
   output:
     links:
       - competencyId: c-python
         strength: medium
         label: submitted
-        level: 4
-        limit: Does not show the scale or production impact of the Python services.
+        level: 3
+        limit: This evidence does not show the scale, impact, or maintenance of the Python services.
         citations:
           - sourceId: S1
-            quote: authored 140 of 410 commits
-      - competencyId: c-retrieval
-        strength: supporting
-        label: submitted
-        level: 2
-        limit: Does not show specific retrieval metrics or an evaluation harness built by the candidate.
-        citations:
-          - sourceId: S1
-            quote: rag-eval-notebooks
+            quote: 'Python in notebooks/eval_runner.py (path, code): Python source file'
+            start: 95
+            end: 162
+        claim: false
     changes:
       - competencyId: c-retrieval
-        text: Provide evidence of an evaluation harness or retrieval metrics built by the candidate.
-      - competencyId: c-python
-        text:
-          Provide evidence of Python services written and maintained by the candidate, including tests and production
-          deployment details.
+        text: Provide evidence of an evaluation harness, retrieval metrics, or a regression gate built by the candidate.

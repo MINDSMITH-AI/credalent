@@ -17,6 +17,7 @@ const draft = (over: Partial<DraftPreview> = {}): DraftPreview => ({
   confirmLogin: false,
   saved: null,
   claims,
+  asks: [],
   drafted: {
     phrases: ['the Gulf Arabic evaluation set you described', 'the cost-per-request reduction'],
     examples: ['a dashboard export', 'a document', 'a short write-up'],
@@ -69,6 +70,21 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
   it("a person's saved edit is shown as it is; an unnamed applicant is greeted without a name", () => {
     expect(composeMessage(text, list, sara, draft({ saved: 'Hi Sara, a short note.' }))).toBe('Hi Sara, a short note.');
     expect(composeMessage(text, list, { ...sara, name: null }, draft())).toMatch(/^Hello,\n\n/);
+  });
+});
+
+describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466)', () => {
+  const asks = [{ name: 'Own product outcomes', expected: 'Metrics the candidate owned.' }];
+  it('asks plainly for work per competency, after the claims, never quoting the rubric line as her words', () => {
+    const only = composeMessage(text, list, sara, draft({ claims: [], drafted: null, asks }));
+    expect(only).toBe(
+      'Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share work that shows this competency?\n(1) Own product outcomes: Metrics the candidate owned.\n\nA link or file is fine. Please remove anything confidential to your employer.',
+    );
+    // Asks alone hold no quoted claim: the message may be sent as it stands.
+    expect(sendsTemplateUnedited(only, templateAsk(text, sara.jobTitle, []))).toBe(false);
+    expect(composeMessage(text, list, sara, draft({ asks }))).toContain(
+      'We would also like to see work that shows this competency:\n(1) Own product outcomes: Metrics the candidate owned.',
+    );
   });
 });
 

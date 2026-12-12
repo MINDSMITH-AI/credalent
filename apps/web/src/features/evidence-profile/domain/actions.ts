@@ -68,6 +68,13 @@ export type ProfileActions = {
   requestEvidence: (() => void) | null;
   /** My desk's "Step in": the button takes focus on arrival; opening it stays the person's step. */
   focusRequestEvidence?: boolean;
+  /**
+   * When the candidate's request for the job was sent, while it waits for her (AIV-P1-466): At a glance says so, and
+   * "Request evidence" is not the primary button. ISO; absent or null with none waiting.
+   */
+  requestedAt?: string | null;
+  /** Per competency nothing backs (AIV-P1-455): its request preview, asking for that competency; absent when not offered. */
+  requestCompetency?: ((competencyId: string) => void) | null;
   previous: string | null;
   next: string | null;
 };

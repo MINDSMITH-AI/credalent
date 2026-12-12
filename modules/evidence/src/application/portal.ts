@@ -6,6 +6,7 @@ import {
   answeredAll,
   answersFor,
   claimGroups,
+  inAskOrder,
   portalOpen,
   splitProfileAnswer,
   spreadAnswers,
@@ -25,9 +26,17 @@ export type PortalView = {
    * rests on (a competency the rubric no longer has is left out). An answer is given against `competencyId`, the
    * claim's first competency, and saved for all of them. The listed-profile item (AIV-P1-210), last when the request
    * has one, is `listedProfile`: keyed (`competencyId` and `itemId`) by its expansion id, with no names, and its claim
-   * the GitHub login the CV lists.
+   * the GitHub login the CV lists. A competency ask (AIV-P1-455) is `ask`: keyed `itemId` by its competency id, its
+   * claim the rubric's "Evidence expected" line, never her words.
    */
-  items: { competencyId: string; itemId: string; names: string[]; claim: string; listedProfile: boolean }[];
+  items: {
+    competencyId: string;
+    itemId: string;
+    names: string[];
+    claim: string;
+    listedProfile: boolean;
+    ask: boolean;
+  }[];
   /** What the candidate saved so far. */
   answers: PortalAnswer[];
   /**
@@ -84,7 +93,13 @@ export type PortalPorts = OutcomePorts & {
   describe(
     tx: Tx,
     request: EvidenceRequestView,
-  ): Promise<{ jobTitle: string; candidateName: string | null; competencyNames: Map<string, string> }>;
+  ): Promise<{
+    jobTitle: string;
+    candidateName: string | null;
+    competencyNames: Map<string, string>;
+    /** The approved rubric's competencies in its order, with what orders the asks (AIV-P1-466). */
+    competencies: { id: string; type?: string; weightPercent?: number }[];
+  }>;
   /** Deletes the request's own `portal` uploads, blob and record, and returns how many there were (AIV-P1-042). */
   deletePortalFiles(tx: Tx, workspaceId: string, requestId: string): Promise<number>;
   submissionStoreFor(tx: Tx): Pick<PortalSubmissionStore, 'sourcesOf' | 'deleteSources'>;
@@ -155,13 +170,15 @@ export function portalUseCases(p: PortalPorts) {
     answers: PortalAnswer[],
     answered = false,
   ): Promise<PortalView> {
-    const { jobTitle, candidateName, competencyNames } = await p.describe(tx, request);
-    const items = claimGroups(request.items).map(({ competencyIds, itemId, claim }) => ({
+    const { jobTitle, candidateName, competencyNames, competencies } = await p.describe(tx, request);
+    // The asks in the order the recruiter's preview showed them (AIV-P1-466).
+    const items = claimGroups(inAskOrder(request.items, competencies)).map(({ competencyIds, itemId, claim }) => ({
       competencyId: competencyIds[0] as string,
-      itemId,
+      itemId: itemId ?? (competencyIds[0] as string),
       names: competencyIds.flatMap((id) => competencyNames.get(id) ?? []),
       claim,
       listedProfile: false,
+      ask: itemId === null,
     }));
     const listed = request.listedProfile;
     if (listed)
@@ -171,6 +188,7 @@ export function portalUseCases(p: PortalPorts) {
         names: [],
         claim: listed.login,
         listedProfile: true,
+        ask: false,
       });
     return {
       jobTitle,

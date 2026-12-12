@@ -300,6 +300,7 @@ export function CandidateProfile({
           rows={glance.rows}
           name={name}
           cvFacts={view.cvFacts}
+          requestedAt={actions?.requestedAt}
           actions={
             actions && (
               <GlanceActions
@@ -308,13 +309,14 @@ export function CandidateProfile({
                 requestEvidence={actions.requestEvidence}
                 focusRequestEvidence={actions.focusRequestEvidence}
                 removal={removal}
-                // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325).
-                nothingBacked={glance.row?.noEvidence === true || score?.backedScore === 0}
+                // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325),
+                // unless a request already waits for them (AIV-P1-466).
+                nothingBacked={!actions.requestedAt && (glance.row?.noEvidence === true || score?.backedScore === 0)}
               />
             )
           }
         />
-        {view.needs.length > 0 && <AgainstNeed rows={view.needs} />}
+        {view.needs.length > 0 && <AgainstNeed rows={view.needs} onRequest={actions?.requestCompetency} />}
         {history && history.length > 0 && <ScoreTimeline steps={history} headingId="history" />}
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-6">

@@ -153,6 +153,7 @@ const MESSAGES = {
   request_not_found: 'No such evidence request',
   request_status: 'This request cannot move to that status',
   open_request: 'This candidate already has an open request for this job',
+  not_on_rubric: "That competency is not on the job's approved rubric",
   reference_role: 'Choose the role of the person called from the list',
   called_on: 'Give the date of the call',
   resolution_note: 'Write a note on how the contradiction was resolved',

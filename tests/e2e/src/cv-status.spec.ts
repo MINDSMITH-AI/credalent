@@ -193,7 +193,7 @@ test('Scenario: Each row says its own status, the footer counts every row, a ban
 }) => {
   await openRanking(page);
   await expect(item(page, 'Reading the CV…')).toHaveCount(1);
-  await expect(item(page, 'Could not be read automatically')).toHaveCount(1);
+  await expect(item(page, 'This CV could not be read.')).toHaveCount(1);
   await expect(item(page, 'We could not read this CV. Try again.')).toHaveCount(1);
   await expect(item(page, 'Waiting for tomorrow’s AI allowance')).toHaveCount(1);
   await expect(item(page, 'We could not assess this CV. Try again.')).toHaveCount(1);

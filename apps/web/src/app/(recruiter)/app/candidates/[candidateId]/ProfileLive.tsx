@@ -88,7 +88,8 @@ export function ProfileLive({
    * The candidate's request: how its email was not delivered (AIV-P1-170), and the GitHub login she confirmed
    * (AIV-P1-187); absent for members who send no requests.
    */
-  requestStatus?: { notDelivered: DeliveryFailure | null; confirmedLogin: string | null } | undefined;
+  requestStatus?:
+    { notDelivered: DeliveryFailure | null; confirmedLogin: string | null; requestedAt: string | null } | undefined;
   children?: ReactNode;
 }) {
   const t = useTranslations('ranking');
@@ -175,6 +176,11 @@ export function ProfileLive({
           ? () => request.onOpen([{ candidateId, name: profile.name }])
           : null,
         focusRequestEvidence: openRequest,
+        requestedAt: requestStatus?.requestedAt ?? null,
+        // One competency's ask (AIV-P1-455): the same preview, asking for that competency.
+        requestCompetency: profile.canRequestEvidence
+          ? (competencyId) => request.onOpen([{ candidateId, name: profile.name, competencyId }])
+          : null,
       }}
       removal={
         next.canRemove &&

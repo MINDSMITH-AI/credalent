@@ -71,7 +71,7 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
       await page.reload();
     }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await page.getByRole('button', { name: 'Request evidence' }).focus();
+    await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(preview(page).getByRole('textbox', { name: 'Message' })).toBeFocused();
     // SAFETY: mutation check: dropped `|| unedited` from confirmDisabled in EvidenceRequestPreview.tsx -> this test failed

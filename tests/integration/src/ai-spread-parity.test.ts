@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 // The CV rule is checked by its effect on the bound, not against guardLinks, which the evidence module does not expose.
 
 type Link = { competencyId: string; level: number; strength: string; sources: string[] };
-/** One live answer: the links that count toward the bound, and those the CV rule drops (a CV citation above Supporting). */
-type Run = { kept: Link[]; dropped?: Link[] };
+/** One live answer: the links that count toward the bound (since AIV-P1-467 every CV link, capped at Supporting). */
+type Run = { kept: Link[] };
 
 const link = (competencyId: string, level: number, strength = 'supporting', sources = ['S1']): Link => ({
   competencyId,
@@ -17,18 +17,22 @@ const link = (competencyId: string, level: number, strength = 'supporting', sour
   strength,
   sources,
 });
-const output = ({ kept, dropped = [] }: Run) => ({
-  links: [...kept, ...dropped].map(({ sources, ...rest }) => ({
+const output = ({ kept }: Run) => ({
+  links: kept.map(({ sources, ...rest }) => ({
     ...rest,
     label: 'claim',
     citations: sources.map((sourceId) => ({ sourceId, quote: 'not read' })),
   })),
 });
+// As guardLinks stores them (AIV-P1-467): a link on the CV (S1) alone that the model rated above Supporting is held to
+// Supporting's level, 2.
+const stored = (l: Link) =>
+  l.sources.every((s) => s === 'S1') && l.strength !== 'supporting' ? Math.min(l.level, 2) : l.level;
 const claims = ({ kept }: Run): EvidenceLink[] =>
   kept.map((l, i) => ({
     itemId: `item-${i}`,
     competencyId: l.competencyId,
-    level: l.level,
+    level: stored(l),
     strength: 'claim',
     provenance: 'claim',
   }));
@@ -105,12 +109,15 @@ describe("the spread's bound is assess's upper bound (AIV-P1-160)", () => {
     expect(upper).toEqual([28, 13, 0]);
   });
 
-  it('a CV link above Supporting does not widen the bound; one that also cites a document does', () => {
+  // AIV-P1-467: guardLinks stores a CV link the model rates above Supporting at Supporting, as a claim held to level 2;
+  // one that also cites a document keeps its level there.
+  it('a CV link above Supporting widens the bound only to level 2; one that also cites a document keeps its level', () => {
     const weights = { 'c-api': 50, 'c-ci': 50 };
     const upper = expectParity(caseOf(weights), rubricOf(weights), [
-      { kept: [link('c-api', 2)], dropped: [link('c-api', 5, 'strong'), link('c-ci', 4, 'medium')] },
+      { kept: [link('c-api', 2), link('c-api', 5, 'strong'), link('c-ci', 4, 'medium')] },
       { kept: [link('c-ci', 4, 'medium', ['S1', 'S2'])] },
     ]);
-    expect(upper).toEqual([20, 40]);
+    // c-api: max(2, 5 held to 2) = 2 → 20; c-ci: medium on the CV alone, held to 2 → 20; then c-ci at 4 → 40.
+    expect(upper).toEqual([40, 40]);
   });
 });

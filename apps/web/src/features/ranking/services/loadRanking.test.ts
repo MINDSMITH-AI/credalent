@@ -106,7 +106,11 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     // Scored: the score speaks, no CV state.
     expect(byId.get('p1')?.cv).toBeUndefined();
     expect(byId.get('p2')).toMatchObject({ cv: { state: 'reading', retry: null }, fileName: FILE_NAME });
-    expect(byId.get('p3')?.cv).toEqual({ state: 'unreadable', retry: null });
+    // AIV-P1-468: a CV with no text to read is re-assessed by a person, never left with nothing to do.
+    expect(byId.get('p3')?.cv).toEqual({
+      state: 'unreadable',
+      retry: { kind: 'reassess', candidateId: 'p3', jobId: JOB },
+    });
     expect(byId.get('p4')?.cv).toEqual({ state: 'failed', retry: { kind: 'cv', sourceId: 's-failed' } });
     expect(byId.get('p5')?.cv).toEqual({ state: 'waiting', retry: null });
     expect(byId.get('p6')?.cv).toEqual({
@@ -406,5 +410,35 @@ describe('loadRanking', () => {
   it('any other failure reaches the error state', async () => {
     fake.list.mockRejectedValue(new Error('connection lost'));
     await expect(loadRanking(JOB)).rejects.toThrow('connection lost');
+  });
+});
+
+// AIV-P1-468: a row assessed with nothing cited says why when its CV gave nothing, and offers Re-assess beside the
+// row's "Request evidence"; one whose CV is still on its way says nothing more.
+describe('Scenario: A CV that was read but gave nothing says so (AIV-P1-468)', () => {
+  // SAFETY: mutation check: kept hiding the CV state of every no-evidence row (`row.score || row.noEvidence`) -> failed
+  it('his row reads "We read this CV but found nothing…" with Re-assess; one still assessing shows no CV state', async () => {
+    fake.list.mockResolvedValue([sara, unnamed(8), unnamed(9)]);
+    const nothing = (candidateId: string, rank: number) => ({ ...ranked, candidateId, rank, notYetScored: true });
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [ranked, nothing('p8', 2), nothing('p9', 3)],
+    });
+    fake.rubric.mockResolvedValue(rubric(VERSION));
+    fake.statuses.mockResolvedValue([
+      { candidateId: 'p1', cv: cv('parsed'), mappingFailed: null, nothingFound: false },
+      { candidateId: 'p8', cv: cv('parsed'), mappingFailed: null, nothingFound: true },
+      { candidateId: 'p9', cv: cv('parsed'), mappingFailed: null, nothingFound: false },
+    ]);
+    const data = await loadRanking(JOB);
+    if (!data || data === 'notFound') throw new Error('no ranking');
+    const byId = new Map(data.rows.map((row) => [row.personId, row]));
+    expect(byId.get('p8')).toMatchObject({
+      noEvidence: true,
+      cv: { state: 'nothingFound', retry: { kind: 'reassess', candidateId: 'p8', jobId: JOB } },
+    });
+    expect(byId.get('p9')?.noEvidence).toBe(true);
+    expect(byId.get('p9')?.cv).toBeUndefined();
   });
 });

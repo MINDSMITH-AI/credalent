@@ -100,9 +100,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         .from(requestItem)
         .innerJoin(item, and(eq(item.workspaceId, requestItem.workspaceId), eq(item.id, requestItem.itemId)))
         .where(and(eq(requestItem.workspaceId, workspaceId), eq(requestItem.requestId, requestId)));
-      // No claim left to read (a request for the listed profile only, AIV-P1-210, never reaches here: the ingest stops
-      // first): marked synthetic, so it is never taken for real data.
-      return row?.all ?? true;
+      // No claim item behind the request (competency asks only, AIV-P1-455): the caller asks the candidate's own flag.
+      return row?.all ?? null;
     },
     async scope(workspaceId, candidateId, jobId) {
       const requested = new Map<string, Set<string>>();

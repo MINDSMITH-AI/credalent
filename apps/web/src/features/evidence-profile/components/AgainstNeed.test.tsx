@@ -2,7 +2,8 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { radarShape, type NeedRow } from '../domain/needs.ts';
 import { AgainstNeed } from './AgainstNeed.tsx';
 
@@ -192,5 +193,30 @@ describe('Feature: Against what the job needs', () => {
     expect([...radar.querySelectorAll('circle')].map((c) => `${c.getAttribute('cx')},${c.getAttribute('cy')}`)).toEqual(
       [radarShape([3, 0, 0, 0, 0, 0]).split(' ')[0], radarShape([0, 0, 0, 0, 4, 0]).split(' ')[4]],
     );
+  });
+});
+
+// AIV-P1-455: a competency nothing was inspected for asks the candidate for that competency, from its own row.
+describe('Scenario: A competency with nothing inspected opens a request for that competency', () => {
+  // SAFETY: mutation check: offered the button on every row (dropped `row.inspected === false`) -> this test failed
+  it('"Request evidence for …" on the rows nothing was inspected for and below their need, and none elsewhere', async () => {
+    const onRequest = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <AgainstNeed rows={QA([false, false, true, true])} onRequest={onRequest} />
+      </IntlProvider>,
+    );
+    const buttons = screen.getAllByRole('button', { name: /^Request evidence for / });
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Request evidence for Test automation frameworks',
+      'Request evidence for API and contract testing',
+    ]);
+    await userEvent.click(buttons[1] as HTMLElement);
+    expect(onRequest).toHaveBeenCalledWith('API and contract testing');
+  });
+
+  it('offers none to a member who may not request evidence', () => {
+    show(QA([false, false, false, false]));
+    expect(screen.queryByRole('button', { name: /Request evidence/ })).toBeNull();
   });
 });

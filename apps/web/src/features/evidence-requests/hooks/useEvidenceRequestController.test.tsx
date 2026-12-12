@@ -21,6 +21,7 @@ const draft = (over: Partial<DraftPreview> = {}): DraftPreview => ({
   confirmLogin: false,
   saved: null,
   claims: ['Cut the cost per request by 40%.'],
+  asks: [],
   drafted: { phrases: ['the cost-per-request reduction'], examples: ['a dashboard export', 'a document'] },
   listedProfile: false,
   ...over,

@@ -145,15 +145,18 @@ export function spreadOf(task: string, golden: GoldenCase, outputs: unknown[]): 
   const rubric = rubricOf.safeParse(golden.input).data?.competencies;
   if (!rubric?.length || !outputs.length || outputs.some((output) => !linksOf.safeParse(output).success)) return null;
   const cv = new Set(golden.sources.filter((source) => source.kind === 'cv').map((source) => source.id));
-  // guardLinks' CV rule: a link stands on the citations it keeps, and a CV citation above Supporting is discarded.
-  // shortcut: a copy of guardLinks' rule (modules/evidence/src/domain/mapping.ts), not parity-tested because the evidence
-  // module does not expose the guard; test against it (or call it) if its contract ever does.
-  const kept = (link: z.infer<typeof linksOf>['links'][number]) =>
-    link.citations.some((c) => !cv.has(c.sourceId) || link.strength === 'claim' || link.strength === 'supporting');
+  // guardLinks' CV rule (AIV-P1-467): every CV link is kept as a claim, and one the model rated above Supporting on CV
+  // citations alone is held to Supporting's level (2); a link citing another source keeps its level there.
+  // shortcut: a copy of guardLinks' rule (modules/evidence/src/domain/mapping.ts), parity-tested only through its effect on
+  // the bound (tests/integration/src/ai-spread-parity.test.ts); call the guard if its contract ever exposes it.
+  const levelOf = (link: z.infer<typeof linksOf>['links'][number]) =>
+    link.citations.every((c) => cv.has(c.sourceId)) && link.strength !== 'claim' && link.strength !== 'supporting'
+      ? Math.min(link.level, 2)
+      : link.level;
   const levelsPerRun = outputs.map((output) => {
     const highest = new Map<string, number>();
-    for (const link of linksOf.parse(output).links.filter(kept))
-      highest.set(link.competencyId, Math.max(highest.get(link.competencyId) ?? 0, link.level));
+    for (const link of linksOf.parse(output).links)
+      highest.set(link.competencyId, Math.max(highest.get(link.competencyId) ?? 0, levelOf(link)));
     return highest;
   });
   // No golden case states weights yet, so every case weighs its competencies equally.

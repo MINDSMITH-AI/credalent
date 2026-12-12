@@ -15,6 +15,7 @@ const fake = vi.hoisted(() => ({
   rubric: vi.fn(),
   list: vi.fn(),
   requests: vi.fn(),
+  cvs: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
@@ -26,7 +27,9 @@ vi.mock('@/server/jobs', () => ({
 vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ evidenceByCompetency: fake.matrix, listRanking: fake.ranking }),
 }));
-vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ listOpenRequests: fake.requests }) }));
+vi.mock('@/server/evidence', () => ({
+  getEvidence: () => ({ listOpenRequests: fake.requests, listCvStatuses: fake.cvs }),
+}));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 
 const ready = () => {
@@ -62,7 +65,10 @@ const ready = () => {
   fake.requests.mockResolvedValue([
     { candidateId: 'sara', status: 'sent', sentAt: new Date('2026-11-18T06:00:00.000Z') },
   ]);
+  fake.cvs.mockResolvedValue([]);
 };
+
+const cv = (status: string) => ({ sourceId: 's', fileId: null, status });
 
 afterEach(() => {
   vi.resetAllMocks();
@@ -77,6 +83,7 @@ describe('loadJobEvidence', () => {
       jobId: JOB,
       jobTitle: 'Senior AI Engineer',
       requests: true,
+      read: { count: 1, total: 1, unread: 0, all: 'yes' },
       columns: [
         { competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 25 },
         { competencyId: 'arabic', name: 'Arabic and bilingual NLP', needed: 2, weightPercent: 10 },
@@ -92,6 +99,27 @@ describe('loadJobEvidence', () => {
         },
       ],
     });
+  });
+
+  // AIV-P1-468: the job never says every CV was read when one gave nothing to read.
+  it('Scenario: The job does not claim every CV was read: 3 of 4 read, 1 could not be read', async () => {
+    ready();
+    const people = ['sara', 'omar', 'arjun', 'hala'];
+    fake.list.mockResolvedValue(people.map((personId) => ({ personId, displayName: personId, cvReceived: true })));
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: ['sara', 'omar', 'arjun'].map((candidateId) => ({ candidateId, backedScore: 0, missingCritical: [] })),
+    });
+    fake.cvs.mockResolvedValue(
+      people.map((candidateId) => ({
+        candidateId,
+        cv: cv(candidateId === 'hala' ? 'unreadable' : 'parsed'),
+        mappingFailed: null,
+        nothingFound: false,
+      })),
+    );
+    expect(await loadJobEvidence(JOB)).toMatchObject({ read: { count: 3, total: 4, unread: 1, all: 'no' } });
   });
 
   it("leaves the request column out when evidence refuses the member's request read, and shows no columns from another rubric version", async () => {

@@ -1,5 +1,8 @@
 import type { OpenRequestStatus, Strength } from '@credalent/evidence';
+import type { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
+
+export type ReadTally = ReturnType<typeof readTally>;
 
 // A job's evidence by competency (AIV-P1-105): plain data for the page and the rules its footer states. Pure. Nothing
 // here reads or changes a score: the strength words come from assessment's `evidenceByCompetency`.
@@ -40,6 +43,8 @@ export type JobEvidenceData =
       columns: EvidenceColumn[];
       rows: EvidenceRow[];
       requests: boolean;
+      /** "3 of 4 read against the 8 competencies · 1 could not be read" (AIV-P1-468, `readTally`). */
+      read: ReadTally;
     };
 
 /** The page's filters over the request line: "Not asked yet", "Asked, waiting", "Replied". */
@@ -106,6 +111,16 @@ export const nothingBacked = (rows: readonly EvidenceRow[]) =>
   rows.filter(
     (row) => row.nothingBacked && (!row.request || row.request.status === 'none' || row.request.status === 'draft'),
   );
+
+/**
+ * Whether a request has something to ask (AIV-P1-466): a competency resting on a claim, or one nothing backs. The
+ * evidence module drafts by its items (`openClaims`, then `competencyAsks` for competencies with no item linked), so a
+ * row offering "Request evidence" gets a draft, except one whose only unbacked competency rests on an item the page
+ * does not count (a contradicted one, or a CV role line): its preview then says there is nothing to request, and the
+ * profile shows why. A row with every competency backed offers none.
+ */
+export const needsRequest = (columns: readonly EvidenceColumn[], row: Pick<EvidenceRow, 'cells'>) =>
+  columns.some((c) => skillState(row.cells[c.competencyId]) !== 'supported');
 
 /** "Ready for the next step" (Calibrate's line): ten or more ranked and every one with something backed. */
 export const readyForNext = (rows: readonly EvidenceRow[]) =>

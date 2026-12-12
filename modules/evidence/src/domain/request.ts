@@ -7,6 +7,9 @@ import type { EvidenceItem } from './evidence.ts';
 export const REQUEST_STATUSES = ['draft', 'sent', 'opened', 'answered', 'quiet', 'closed'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
+/** A request item asks about an open claim, or for evidence of a competency with nothing on file (AIV-P1-455). */
+export const REQUEST_ITEM_KINDS = ['claim', 'ask'] as const;
+
 /** How a sent request reached the candidate: Credalent's email, or a link the recruiter copied and sent (AIV-P1-204). */
 export const REQUEST_CHANNELS = ['email', 'link'] as const;
 export type RequestChannel = (typeof REQUEST_CHANNELS)[number];
@@ -81,7 +84,45 @@ export function canMove(from: RequestStatus, to: RequestStatus, actor: RequestAc
 /** The provenances that mean "rests on a claim": Claim awaiting validation, To check in interview. */
 const OPEN_CLAIM: readonly EvidenceItem['provenance'][] = ['claim', 'awaiting-defence'];
 
-export type OpenClaim = { competencyId: string; itemId: string; claim: string };
+/**
+ * One request item: an open claim (`itemId` the item it rests on, `claim` its excerpt), or a competency ask (AIV-P1-455):
+ * `itemId` null and `claim` the approved rubric's "Evidence expected" line for a competency nothing on file speaks to.
+ * An ask is the workspace's own words, never the candidate's, and counts zero until an answer is inspected (AGENTS.md 1.6).
+ */
+export type OpenClaim = { competencyId: string; itemId: string | null; claim: string };
+
+/** A competency of the job's approved rubric as a request asks about it. */
+export type AskableCompetency = { id: string; evidenceExpected: string; type?: 'mandatory' | 'desirable' };
+
+/** A competency ask: the rubric's "Evidence expected" line, never text from the client. */
+export const competencyAsk = (c: AskableCompetency): OpenClaim => ({
+  competencyId: c.id,
+  itemId: null,
+  claim: c.evidenceExpected,
+});
+
+/**
+ * What a draft with no open claim asks for (AIV-P1-466): one competency ask per competency of the approved rubric that
+ * nothing on file for the job speaks to (no item linked to it at all), mandatory first, otherwise in the rubric's order.
+ * A candidate with an open claim is asked about the claims, as before. Empty when everything has something on file: then
+ * there is nothing to request.
+ */
+export function competencyAsks(
+  jobId: string,
+  competencies: readonly AskableCompetency[],
+  items: readonly { competencies: readonly { jobId: string; competencyId: string }[] }[],
+  claims: readonly OpenClaim[],
+): OpenClaim[] {
+  if (claims.length > 0) return [];
+  const onFile = new Set(
+    items.flatMap((i) => i.competencies.filter((l) => l.jobId === jobId).map((l) => l.competencyId)),
+  );
+  const rank = (c: AskableCompetency) => (c.type === 'desirable' ? 1 : 0);
+  return competencies
+    .filter((c) => !onFile.has(c.id))
+    .toSorted((a, b) => rank(a) - rank(b))
+    .map(competencyAsk);
+}
 
 /**
  * A GitHub profile the CV lists that Credalent could not read (AIV-P1-179), asked for as its own request item
@@ -117,19 +158,48 @@ export function openClaims(
   return [...byCompetency.values()];
 }
 
-/** One ask of a request: a claim sentence, once, with every competency it rests on (AIV-P1-172). */
-export type ClaimGroup = { itemId: string; claim: string; competencyIds: string[] };
+/**
+ * A request's items in the order a reader sees them (AIV-P1-466): the claims as stored, then the competency asks,
+ * mandatory first, then heaviest, then in the rubric's order; an ask off the rubric (a re-approval since) comes last.
+ * The store returns items by competency id, which says nothing to the recruiter or the candidate.
+ */
+export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId'>>(
+  items: readonly T[],
+  rubric: readonly { id: string; type?: string; weightPercent?: number }[],
+): T[] {
+  const order = rubric
+    .map((c, i) => ({ ...c, i }))
+    .toSorted(
+      (a, b) =>
+        Number(a.type === 'desirable') - Number(b.type === 'desirable') ||
+        (b.weightPercent ?? 0) - (a.weightPercent ?? 0) ||
+        a.i - b.i,
+    );
+  const rank = (id: string) => {
+    const at = order.findIndex((c) => c.id === id);
+    return at === -1 ? order.length : at;
+  };
+  return [
+    ...items.filter((i) => i.itemId !== null),
+    ...items.filter((i) => i.itemId === null).toSorted((a, b) => rank(a.competencyId) - rank(b.competencyId)),
+  ];
+}
+
+/** One ask of a request: a claim sentence, once, with every competency it rests on (AIV-P1-172); `itemId` null: an ask. */
+export type ClaimGroup = { itemId: string | null; claim: string; competencyIds: string[] };
 
 /**
  * A request's items grouped by claim sentence, in the request's order: a claim that maps to two competencies is asked
- * once, naming both. The request keeps one stored item per competency; only the asking is grouped.
+ * once, naming both. A competency ask is its own group, whatever its text. The request keeps one stored item per
+ * competency; only the asking is grouped.
  */
 export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
   const groups = new Map<string, ClaimGroup>();
   for (const { competencyId, itemId, claim } of items) {
-    const group = groups.get(claim);
+    const key = itemId === null ? `ask:${competencyId}` : `claim:${claim}`;
+    const group = groups.get(key);
     if (group) group.competencyIds.push(competencyId);
-    else groups.set(claim, { itemId, claim, competencyIds: [competencyId] });
+    else groups.set(key, { itemId, claim, competencyIds: [competencyId] });
   }
   return [...groups.values()];
 }

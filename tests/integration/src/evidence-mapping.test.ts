@@ -316,7 +316,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
   it('Scenario: A repository maps to Retrieval and evaluation; a CV claim is capped; guard failures are dropped', async () => {
     approved = { [JOB]: V1 };
     completion = saraAnswer([
-      // Obeyed the CV: rejected, not lowered.
+      // Obeyed the CV: kept as her claim, stored at Supporting with its level held to 2 (AIV-P1-467).
       {
         competencyId: PYTHON,
         strength: 'strong',
@@ -360,6 +360,13 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         'claim',
         CLAIM_LIMIT,
       ],
+      [
+        [{ jobId: JOB, competencyId: PYTHON, level: 2 }],
+        'cut cost per request by 40%',
+        'supporting',
+        'claim',
+        CLAIM_LIMIT,
+      ],
     ]);
 
     const mapping = await as(ALEX, w1, (ctx) => evidence.getEvidenceMapping(ctx, sara, JOB));
@@ -368,18 +375,14 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       promptVersion: MAP_TO_COMPETENCY_VERSION,
       model: modelOf('evidence.mapToCompetency'),
     });
-    // Python and Arabic have no link, and the repository's complete scan (graded before mapping) found neither.
+    // Arabic has no link, and the repository's complete scan (graded before mapping) found it nowhere; Python has her claim.
     const scanned = { filesInspected: 40, reason: 'not_found' };
-    expect(mapping?.gaps.map((g) => [g.competencyId, g.kind, g.coverage])).toEqual([
-      [PYTHON, 'not_found', scanned],
-      [ARABIC, 'not_found', scanned],
-    ]);
-    // Python 20 x 3 = 60, Arabic 15 x 3 = 45, Cost (claim, Supporting) 25 x 2 = 50; at most three, then Retrieval (40 x
-    // 1), kept past them because it is Medium only for want of a second source (AIV-P1-273), so a fourth check is stored.
+    expect(mapping?.gaps.map((g) => [g.competencyId, g.kind, g.coverage])).toEqual([[ARABIC, 'not_found', scanned]]);
+    // Cost (claim, Supporting) 25 x 2 = 50, Arabic 15 x 3 = 45, then Retrieval (40 x 1), kept because it is Medium only
+    // for want of a second source (AIV-P1-273); Python's claim has no check the model named.
     const [retrievalItem, costItem] = linked.map((i) => i.id);
-    const [python, arabic] = mapping?.gaps ?? [];
+    const [arabic] = mapping?.gaps ?? [];
     expect(mapping?.changes).toEqual([
-      { competencyId: PYTHON, closes: { gapId: python?.id }, text: null },
       {
         competencyId: COST,
         closes: { itemId: costItem },
@@ -436,9 +439,10 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
     await mapNow(w1, sara, JOB);
     const runs = await rows(w1, sql`select rubric_version_id from evidence.mapping order by created_at, id`);
     expect(runs.map((r) => r['rubric_version_id'])).toEqual([V1, V1, V2]);
+    // The first run's three (her claim the model over-rated is kept since AIV-P1-467), and two each after.
     expect(
       Number((await rows(w1, sql`select count(*) as n from evidence.item where mapping_id is not null`))[0]?.['n']),
-    ).toBe(6);
+    ).toBe(7);
     expect((await as(ALEX, w1, (ctx) => evidence.getEvidenceMapping(ctx, sara, JOB)))?.rubricVersionId).toBe(V2);
     // The job's list shows the recorded items and the newest run's two, never an earlier run's.
     const listed = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, sara, JOB));

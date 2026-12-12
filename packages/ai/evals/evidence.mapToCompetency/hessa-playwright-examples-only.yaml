@@ -24,8 +24,8 @@ expected:
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: a167d5a6e5d2
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 0372c68fc0fb
   output:
     links:
       - competencyId: c-test
@@ -33,13 +33,18 @@ recorded:
         label: submitted
         level: 1
         limit:
-          This evidence does not show the candidate wrote or maintains an end-to-end or integration test suite, only a
-          declaration and one spec file.
+          This evidence does not show the candidate wrote or maintains a full end-to-end or integration test suite, only a
+          declaration and one spec file under examples.
         citations:
           - sourceId: S1
-            quote: 'Playwright in examples/tests/login.spec.ts (path, declaration): 1 spec file'
+            quote:
+              'Playwright in examples/tests/login.spec.ts (path, declaration): 1 spec file; Playwright is the only runner with
+              a config file'
+            start: 180
+            end: 305
+        claim: false
     changes:
       - competencyId: c-test
         text:
-          Provide evidence of writing and maintaining a full end-to-end or integration test suite using Playwright or
-          similar.
+          Provide evidence of the candidate authoring and maintaining a comprehensive end-to-end or integration test suite
+          using Playwright or similar.

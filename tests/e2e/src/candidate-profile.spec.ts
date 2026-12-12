@@ -640,25 +640,40 @@ for (const theme of themes)
       await page.keyboard.press('Tab');
     await expect(request).toBeFocused();
 
-    // AIV-P1-210 Scenario: The listed profile alone can be requested, after a preview. Her seeded claims are not open
-    // for this job, so the listed profile is her only gap.
+    // AIV-P1-210 Scenario: the listed profile is requested, after a preview. Her seeded claims are not open for this job
+    // and nothing on file speaks to its competencies, so since AIV-P1-466 the draft first asks, per competency, for work
+    // that would show it, in the rubric's own words.
     await page.keyboard.press('Enter');
     const card = page.getByRole('region', { name: 'Preview: evidence request to Maria Santos' });
     await expect(card).toBeVisible();
     const items = card.getByRole('region', { name: 'What it asks for' });
     // AIV-P1-187: her two repositories are held at Medium for want of a login (seed.ts), so she is asked to confirm it.
-    await expect(items.getByRole('listitem')).toHaveText([
-      'A public repository of your own work',
-      'Confirm the GitHub login on your CV',
-    ]);
-    // Neither item can be left out: the listed profile is her only claim-backed gap, and the login has no checkbox.
-    await expect(items.getByRole('checkbox')).toHaveCount(0);
+    // One ask per competency (their order, mandatory first then heaviest, is unit-tested), then the profile and the login.
+    await expect(items.getByRole('listitem')).toHaveCount(7);
+    const listed = await items.getByRole('listitem').allTextContents();
+    expect(
+      listed
+        .slice(0, 5)
+        .map((text) => text.replace(/ yet: .*$/, ''))
+        .toSorted(),
+    ).toEqual(
+      [
+        'Arabic and bilingual NLP',
+        'Cost and reliability',
+        'LLM systems in production',
+        'Product judgement',
+        'Python service engineering',
+      ].map((name) => `Nothing is on file for ${name}`),
+    );
+    expect(listed.slice(5)).toEqual(['A public repository of your own work', 'Confirm the GitHub login on your CV']);
+    // Beside the asks the listed profile may be left out; the login has no checkbox.
+    await expect(items.getByRole('checkbox')).toHaveCount(1);
     await expect(page.getByText('Nothing rests on a claim for this job, so there is nothing to request.')).toHaveCount(
       0,
     );
-    await expect(card).toContainText('Asks for a public repository of the candidate’s own work.');
+    await expect(card).toContainText('Asks for work on the 5 competencies with nothing on file.');
     await expect(card.getByRole('textbox', { name: 'Message' })).toHaveValue(
-      /could you share a link to a public repository of your own work\?/,
+      /could you share work that shows these competencies\?\n\(1\) /,
     );
     await expectAccessible(page);
     // Nothing is sent until AP sends it: Cancel leaves the draft, and no link exists.

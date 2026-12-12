@@ -8,7 +8,7 @@ import { createCandidateJobResolver } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { aiOrUnavailable } from './ai';
 import { getDb } from './db';
-import { getJobs } from './jobs';
+import { getApprovedRubricReads, getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
 let evidence: EvidenceContract | undefined;
@@ -27,6 +27,8 @@ export const getEvidence = (): EvidenceContract =>
         .searchSimilar,
       names: workspaceNamesAsSystem,
     },
+    // Competency asks name a competency of the job's approved rubric, in its own words (AIV-P1-455, AIV-P1-466).
+    getApprovedRubricReads().approvedRubric,
   ));
 
 /**

@@ -1,20 +1,21 @@
 import 'server-only';
-import type { DeliveryFailure } from '@credalent/evidence';
+import { REISSUABLE, type DeliveryFailure } from '@credalent/evidence';
 import { getEvidence } from '@/server/evidence';
 import { inActiveWorkspace } from '@/server/workspace';
 import { openInput } from '../domain/request.ts';
 
 /**
  * What the profile says about the candidate's request for the job: how its email was not delivered (AIV-P1-170), and
- * the GitHub login the candidate confirmed on the upload page (AIV-P1-187), her own claim. Each null when there is
+ * the GitHub login the candidate confirmed on the upload page (AIV-P1-187), her own claim, and when a request still
+ * waiting for her was sent (AIV-P1-466). Each null when there is
  * none, with no workspace or no request. Only for members who send requests: the evidence module authorises the read
  * (admins and recruiters) and refuses anyone else.
  */
 export async function loadRequestStatus(
   candidateId: string,
   jobId: string,
-): Promise<{ notDelivered: DeliveryFailure | null; confirmedLogin: string | null }> {
-  const none = { notDelivered: null, confirmedLogin: null };
+): Promise<{ notDelivered: DeliveryFailure | null; confirmedLogin: string | null; requestedAt: string | null }> {
+  const none = { notDelivered: null, confirmedLogin: null, requestedAt: null };
   const parsed = openInput.safeParse({ candidateId, jobId });
   if (!parsed.success) return none;
   const result = await inActiveWorkspace((ctx) =>
@@ -25,5 +26,7 @@ export async function loadRequestStatus(
   return {
     notDelivered: request.status === 'sent' ? (request.deliveryFailure ?? null) : null,
     confirmedLogin: request.confirmedLogin ?? null,
+    // Sent and still waiting for the candidate (AIV-P1-466): At a glance says "Evidence requested … Waiting for …".
+    requestedAt: REISSUABLE.includes(request.status) ? (request.sentAt?.toISOString() ?? null) : null,
   };
 }

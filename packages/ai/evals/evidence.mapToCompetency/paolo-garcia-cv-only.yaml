@@ -23,28 +23,34 @@ expected:
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 5e8110e15a38
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 570a60c51312
   output:
     links:
       - competencyId: c-python
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show scale or impact beyond writing and maintaining the services and tests.
+        limit: Does not show scale or impact beyond the ingestion services.
         citations:
           - sourceId: S1
             quote: Wrote the Python ingestion services and their tests
+            start: 32
+            end: 83
+        claim: true
       - competencyId: c-cost
         strength: supporting
         label: claim
         level: 3
-        limit: Does not show specific cost reductions or detailed measurement data.
+        limit: Does not show the measurement method or cost savings explicitly.
         citations:
           - sourceId: S1
             quote: Kept p95 latency under 300 ms for the search API
+            start: 85
+            end: 133
+        claim: true
     changes:
       - competencyId: c-python
-        text: Provide code repositories or deployment details of the Python services to confirm scale and maintenance.
+        text: Provide code repository links or commit counts showing authored Python services and tests.
       - competencyId: c-cost
-        text: Provide specific metrics or reports showing cost or latency reductions with measurement data.
+        text: Provide detailed metrics or reports showing cost or latency reductions with measurement methods.

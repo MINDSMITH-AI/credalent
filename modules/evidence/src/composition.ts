@@ -266,6 +266,8 @@ export function createEvidence(
   drafting?: { ai: Pick<AiClient, 'generateStructured'>; readPerson: ReadPerson },
   /** Evidence by meaning (AIV-P1-162): search over `search.chunk` and the names to redact; without it, unavailable. */
   search?: EvidenceSearch,
+  /** The jobs module's approved rubric read, for competency asks (AIV-P1-455); without it none is drafted. */
+  approvedRubric?: ApprovedRubricPort,
 ): EvidenceContract {
   const ports: Ports = {
     storeFor: evidenceStore,
@@ -317,6 +319,7 @@ export function createEvidence(
       ...outcomePorts(now),
       mappingStoreFor: mappingStore,
       profileStoreFor: profileExpansionStore,
+      ...(approvedRubric && { approvedRubric }),
       followUpSettings: async (ctx) => followUpPolicy(await workspaces.getSettings(ctx)),
       ...(drafting && {
         draftAsks: async (ctx, candidateId) => {
@@ -482,7 +485,11 @@ export function createEvidencePortal(config: {
   db: Db;
   readPerson: ReadPerson;
   readJobTitle: (tx: Tx, workspaceId: string, jobId: string) => Promise<string | null>;
-  readCompetencies: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ id: string; name: string }[]>;
+  readCompetencies: (
+    tx: Tx,
+    workspaceId: string,
+    jobId: string,
+  ) => Promise<{ id: string; name: string; type?: 'mandatory' | 'desirable'; weightPercent?: number }[]>;
   cleanPortalFile: PortalPorts['cleanPortalFile'];
   workspaceActive: PortalPorts['workspaceActive'];
   /** The files module's deletion of the request's own uploads (`createPortalUploads().deleteUploads`), AIV-P1-042. */
@@ -530,6 +537,7 @@ export function createEvidencePortal(config: {
         jobTitle: jobTitle ?? '',
         candidateName: person && !person.unnamed ? person.displayName : null,
         competencyNames: new Map(competencies.map((c) => [c.id, c.name])),
+        competencies,
       };
     },
     now,
@@ -541,7 +549,13 @@ export function createEvidencePortal(config: {
  * `portal_submission` sources and queues their reads, or maps the interview choices at once (`ingestAnswered`). It is
  * mapped only where the worker reads documents and links, so a file is never left with no reader.
  */
-export function createRequestAnsweredHandler(config: { now?: () => Date } = {}): Handler<{
+export function createRequestAnsweredHandler(
+  config: {
+    now?: () => Date;
+    /** The candidates module's person read: its `synthetic` flag marks the answers to a request of asks only. */
+    readPerson?: (tx: Tx, workspaceId: string, personId: string) => Promise<{ synthetic: boolean } | null>;
+  } = {},
+): Handler<{
   requestId: string;
   candidateId: string;
   jobId: string;
@@ -565,6 +579,10 @@ export function createRequestAnsweredHandler(config: { now?: () => Date } = {}):
           publishMappingRequested,
           newId: uuidv7,
           now,
+          ...(config.readPerson && {
+            personSynthetic: async (t: Tx, w: string, candidateId: string) =>
+              (await config.readPerson?.(t, w, candidateId))?.synthetic ?? null,
+          }),
         },
         tx,
         workspaceId,
@@ -983,7 +1001,7 @@ export function createEvidenceMappingHandlers(config: {
         dedupeKey: `mapped:${run.id}:${uuidv7()}`,
         occurredAt: run.createdAt,
       }),
-    logMapped: ({ discarded, compared, ...counts }) =>
+    logMapped: ({ discarded, compared, capped, ...counts }) =>
       log.info(
         {
           'credalent.evidence.mapping_id': counts.mappingId,
@@ -998,6 +1016,7 @@ export function createEvidenceMappingHandlers(config: {
           'credalent.evidence.compared.flagged': compared.flagged,
           'credalent.evidence.compared.rejected': compared.rejected,
           ...Object.fromEntries(Object.entries(discarded).map(([k, v]) => [`credalent.evidence.discarded.${k}`, v])),
+          'credalent.evidence.capped.claim_above_supporting': capped,
         },
         'evidence mapped',
       ),

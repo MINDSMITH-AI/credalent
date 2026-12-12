@@ -1,12 +1,12 @@
 'use server';
 
-import { claimGroups, EvidenceError, portalPath, REISSUABLE, type RequestSend } from '@credalent/evidence';
+import { EvidenceError, inAskOrder, portalPath, REISSUABLE, type RequestSend } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getEvidence } from '@/server/evidence';
-import { getJobs } from '@/server/jobs';
+import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { requestEmail } from '@/server/evidenceRequestEmail';
 import { getNotifications, senderFor } from '@/server/notifications';
 import { getCandidates } from '@/server/people';
@@ -14,6 +14,7 @@ import { inActiveWorkspace, workspaceAction, workspaceSteps } from '@/server/wor
 import {
   openInput,
   reissueInput,
+  requestItems,
   saveInput,
   sendInput,
   sendsTemplateUnedited,
@@ -45,16 +46,18 @@ const failed = (area: string, error: unknown) =>
 export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> {
   const parsed = openInput.safeParse(input);
   if (!parsed.success) notFound();
-  const { candidateId, jobId } = parsed.data;
+  const { candidateId, jobId, competencyId } = parsed.data;
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => ({
       // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
       // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
       noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
-      request:
-        (await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
-        (await evidence.createDraftRequest(ctx, { candidateId, jobId })),
+      // One competency's ask joins the open draft, or starts one; a sent request comes back unchanged (AIV-P1-455).
+      request: competencyId
+        ? await evidence.createDraftRequest(ctx, { candidateId, jobId, competencyId })
+        : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
+          (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
     }));
     if (!opened) forbidden();
     const { status, sentChannel, id: requestId } = opened.value.request;
@@ -64,7 +67,13 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         ? { status: 'linkSent', requestId }
         : { status: 'alreadySent' };
     const { request, drafted } = await evidence.draftRequestMessage(workspaceSteps(), requestId);
-    const claims = claimGroups(request.items).map((group) => group.claim);
+    // The asks' names and order (AIV-P1-455), from the approved rubric: read only now the evidence module has authorised
+    // the job.
+    const rubric = request.items.some((i) => i.itemId === null)
+      ? ((await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))
+          ?.value?.competencies ?? [])
+      : [];
+    const { claims, asks } = requestItems(inAskOrder(request.items, rubric), rubric);
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
     return {
@@ -73,6 +82,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         requestId: request.id,
         saved: request.message,
         claims,
+        asks,
         drafted,
         listedProfile,
         confirmLogin,
@@ -83,6 +93,9 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof EvidenceError && error.code === 'nothing_to_request') return { status: 'nothing' };
+    // A candidate not on this job for the member (another workspace's id, or a job not granted): the 403 page.
+    if (error instanceof EvidenceError && error.code === 'not_found') forbidden();
+    // A competency not on the job's approved rubric: "That did not go through. Nothing was sent." (AIV-P1-455).
     failed('evidence request draft failed', error);
     return { status: 'failed' };
   }
@@ -137,7 +150,8 @@ const send = workspaceAction(
       const person = await getCandidates().getPerson(ctx, request.candidateId);
       if (!job || !person) throw new Refused({ status: 'failed' });
       // SAFETY: the template quotes each claim as recorded (recruiter wording, maybe interview notes): never sent as it stands.
-      const claims = claimGroups(request.items).map((group) => group.claim);
+      // Claims only: a competency ask is the rubric's words, stated plainly (AIV-P1-455), as the preview built it.
+      const { claims } = requestItems(request.items, []);
       if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
         throw new Refused({ status: 'unedited' });
       if (!email) {

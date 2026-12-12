@@ -57,6 +57,8 @@ import {
 //   removed at the send, so "See what Maria will see" still shows its slot until then;
 // - and, last, "Confirm the GitHub login on your CV" (AIV-P1-187) when the authorship cap holds a CV-profile
 //   repository down: it cannot be left out, and the message gains one line asking for it.
+// - AIV-P1-455, AIV-P1-466: a competency ask lists as "Nothing is on file for {competency} yet: {evidence expected}",
+//   after the claims; the message asks for it in the rubric's words, unquoted, so a draft of asks alone needs no rewrite.
 
 /** Stable, so it runs once per opening (the card is keyed on `opened`): focus moves into the preview. */
 const focusOnOpen = (element: HTMLElement | null) => element?.focus();
@@ -123,7 +125,11 @@ function Card({ view }: { view: RequestPreviewView }) {
       title={one ? t('titleOne', { name: nameOf(one) }) : t('titleMany', { count: people.length })}
       consequence={
         one
-          ? t(view.canSend ? 'consequenceOne' : 'consequenceLink', { count: one.competencies })
+          ? t(view.canSend ? 'consequenceOne' : 'consequenceLink', {
+              count: one.competencies,
+              asks: one.asks.length,
+              profileOnly: one.competencies === 0 && one.asks.length === 0 ? 'yes' : 'no',
+            })
           : !view.canSend
             ? t('consequenceOff')
             : t('consequenceMany', {
@@ -232,11 +238,14 @@ function Message({
   );
 }
 
-/** What one request asks for: its claims as recorded, then the listed-profile item (AIV-P1-210). */
+/**
+ * What one request asks for: its claims as recorded, then the competencies with nothing on file and their rubric line
+ * (AIV-P1-455, AIV-P1-466), then the listed-profile item (AIV-P1-210).
+ */
 function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
   const id = useId();
-  const { claims, listedProfile, confirmLogin } = person;
+  const { claims, asks, listedProfile, confirmLogin } = person;
   return (
     <section aria-labelledby={id} className="mt-3 flex flex-col gap-1.5">
       <h3 id={id} className="text-meta font-semibold text-text">
@@ -246,10 +255,15 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
         {claims.map((text, i) => (
           <li key={i}>{t('message.quoted', { text })}</li>
         ))}
+        {asks.map((ask, i) => (
+          <li key={`ask-${i}`}>
+            {t('items.nothingOnFile', { competency: ask.name ?? t('items.thisCompetency'), expected: ask.expected })}
+          </li>
+        ))}
         {listedProfile !== null && (
           <li>
             {/* The only item cannot be left out: there would be nothing to send. */}
-            {claims.length === 0 ? (
+            {claims.length === 0 && asks.length === 0 ? (
               t('items.listedProfile')
             ) : (
               <Checkbox
@@ -262,7 +276,9 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
         )}
         {confirmLogin && <li>{t('items.confirmLogin')}</li>}
       </ol>
-      {listedProfile !== null && claims.length > 0 && <p className="text-meta text-text-2">{t('items.leaveOut')}</p>}
+      {listedProfile !== null && claims.length + asks.length > 0 && (
+        <p className="text-meta text-text-2">{t('items.leaveOut')}</p>
+      )}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, NeedVsProvenBar } from '@credalent/ui';
+import { Button, Card, NeedVsProvenBar } from '@credalent/ui';
 import {
   claimedLevels,
   needSummary,
@@ -44,7 +44,10 @@ import {
 //   yet · claimed" on the shared Chip's neutral tone, where the artboard draws a warning "N short" chip on every row
 //   below the need: with nothing looked at there is no shortfall to report (AGENTS.md 1.6). Every other verdict keeps
 //   the Chip's "ok" and "warn" tones as drawn (chip-ok, chip-warn), each with its icon and words; the bars and the
-//   radar are neutral ink.
+//   radar are neutral ink;
+// - AIV-P1-455: a row nothing was inspected for carries "Request evidence" for that competency, which the artboard does
+//   not draw. The evidence matrix's per-cell request it replaces is gone from the numeric Evidence page (its squares are
+//   13 px, under the 40 px target), so the per-competency ask lives on the candidate's own competency rows.
 
 function Radar({ rows }: { rows: readonly NeedRow[] }) {
   const t = useTranslations('againstNeed');
@@ -150,7 +153,14 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
   );
 }
 
-export function AgainstNeed({ rows }: { rows: readonly NeedRow[] }) {
+export function AgainstNeed({
+  rows,
+  onRequest,
+}: {
+  rows: readonly NeedRow[];
+  /** One competency's request preview (AIV-P1-455), for admins and recruiters; it sends nothing. */
+  onRequest?: ((competencyId: string) => void) | null | undefined;
+}) {
   const t = useTranslations();
   const { meets, gaps, closing } = needSummary(rows);
   const charted = rows.length >= 3;
@@ -205,6 +215,17 @@ export function AgainstNeed({ rows }: { rows: readonly NeedRow[] }) {
                   }
                   unavailableLabel={t('score.unavailable')}
                 />
+                {/* Nothing inspected for it yet: ask the candidate for work that shows it (AIV-P1-455). */}
+                {onRequest && row.inspected === false && row.proven < row.needed && (
+                  <Button
+                    size="compact"
+                    className="mb-2.5"
+                    aria-label={t('againstNeed.requestFor', { name: row.name })}
+                    onClick={() => onRequest(row.competencyId)}
+                  >
+                    {t('againstNeed.request')}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

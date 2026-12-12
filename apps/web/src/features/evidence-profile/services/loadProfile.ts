@@ -16,11 +16,14 @@ import { currentInterviewsOf } from '@/features/application-state';
 import { glanceStatus } from '@/features/ranking/domain/glance.ts';
 import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspace';
 import { cvFacts } from '../domain/cvFacts.ts';
-import { cvView } from '../domain/cvStatus.ts';
+import { messageHref } from '@/features/message-candidates/domain/message.ts';
+import { cvView, IN_PROGRESS, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { needRows } from '../domain/needs.ts';
 import type { Fit, ProfileData } from '../domain/profile.ts';
+
+const notInProgress = (cv: CvView | null) => (cv && !IN_PROGRESS.includes(cv.state) ? cv : null);
 
 const ids = z.object({ candidateId: z.uuid(), jobId: z.uuid() });
 
@@ -129,10 +132,14 @@ export async function loadProfile(
       })),
     };
     const none = { resultId: null, explanation: null, competencies: [], needs: [], notes: [], cvFacts: null };
-    const cv = (rubricApproved: boolean) =>
-      status
-        ? cvView({ ...status, cvReceived: applicant.cvReceived }, { jobId: job, rubricApproved }, seesFiles)
-        : null;
+    const cv = (rubricApproved: boolean) => {
+      if (!status) return null;
+      const view = cvView({ ...status, cvReceived: applicant.cvReceived }, { jobId: job, rubricApproved }, seesFiles);
+      // "Ask for another CV" (AIV-P1-468): the message to this applicant, for those who may write to candidates.
+      return view.state === 'unreadable' && seesFiles
+        ? { ...view, anotherCv: messageHref(job, { selected: [applicant.applicationId] }) }
+        : view;
+    };
     if (ranking.status === 'awaiting_rubric')
       return { ...base, fit: { status: 'awaiting_rubric' }, ...none, cv: cv(false) };
     // Ranks, totals and the status line are the job's without anyone removed (AIV-P1-465); a removed candidate's own
@@ -186,7 +193,8 @@ export async function loadProfile(
       notes: seesFiles ? await notesOf(ctx, evidence) : [],
       // From the evidence already read above; a job-scoped member gets the count, not the CV's lines (AGENTS.md 1.9).
       cvFacts: cvFacts(evidence, seesFiles),
-      cv: null,
+      // A result citing nothing says why when its CV gave nothing (AIV-P1-468); one still in progress says nothing more.
+      cv: row.notYetScored ? notInProgress(cv(true)) : null,
     };
   });
   if (!result) return null;

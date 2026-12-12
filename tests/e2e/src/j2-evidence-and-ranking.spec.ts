@@ -382,3 +382,151 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await expect(card.getByText('Sent by the candidate').first()).toBeVisible();
   await expectAccessibleInBothThemes(page);
 });
+
+// AIV-P1-466 and AIV-P1-468, in a workspace of their own. Anjali Iyer's CV was read and its mapping linked nothing;
+// Hala Saleh's CV could not be read; Omar Al Suwaidi has nothing on file. The harness runs no worker, so the CV states
+// are the rows the parse and the mapping would store.
+// shortcut: the CV states are written as rows, not produced by a parse; upgrade when e2e starts a worker.
+test('J2 nothing on file: an unread CV says so, and a candidate with nothing on file is asked per competency', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const creator = `ap+j2-nothing-${stamp}@example.com`;
+  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `J2 nothing ${stamp}`);
+  const { jobId, people } = await asCreator(
+    creatorUserId,
+    workspaceId,
+    async ({ jobs, intake, evidence, assessment }, ctx) => {
+      const job = await jobs.createJob(ctx, {
+        title: 'VP of Product',
+        jobType: 'ai_llm_engineering',
+        description: 'VP of Product, synthetic e2e job for the nothing-on-file journey.',
+        synthetic: true,
+      });
+      const saved = await jobs.saveRubric(ctx, job.id, {
+        successStatement: 'Grows a product organisation that ships.',
+        competencies: [competency('Lead and grow product organization', 60), competency('Own product outcomes', 40)],
+      });
+      const sent = await jobs.submitRubric(ctx, saved.id);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+      const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, job.id);
+      if (!rubric) throw new Error('The rubric was not approved.');
+      const ids: Record<string, string> = {};
+      for (const [i, name] of ['Anjali Iyer', 'Hala Saleh', 'Omar Al Suwaidi'].entries()) {
+        const { personId } = await receiveConfirmed(intake, ctx, {
+          jobId: job.id,
+          person: {
+            displayName: name,
+            identifiers: [{ type: 'cv_hash', value: `${stamp}9${i}`.padStart(64, '0') }],
+            synthetic: true,
+          },
+          source: 'linkedin',
+          fileIds: [crypto.randomUUID()],
+        });
+        ids[name] = personId;
+        await ctx.tx.execute(
+          sql`update candidates.person set emails = array[${`nothing${i + 1}.${stamp}@example.com`}] where id = ${personId}`,
+        );
+        // The CV source and its parse: Hala's gave no text; the others' were read.
+        const [cv] = await ctx.tx.execute<{
+          id: string;
+        }>(sql`insert into evidence.source (id, workspace_id, candidate_id,
+        kind, label, captured_at, synthetic, created_at) values (gen_random_uuid(), ${workspaceId}, ${personId}, 'cv',
+        'CV', now(), true, now()) returning id`);
+        await ctx.tx.execute(sql`insert into evidence.cv_parse (workspace_id, source_id, candidate_id, status)
+        values (${workspaceId}, ${cv?.id}, ${personId}, ${name === 'Hala Saleh' ? 'unreadable' : 'parsed'})`);
+        if (name === 'Hala Saleh') continue;
+        // A mapping run that linked nothing, and the result it leads to: assessed, nothing cited.
+        await ctx.tx
+          .execute(sql`insert into evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_version_id,
+        prompt_version, model, changes, created_at) values (gen_random_uuid(), ${workspaceId}, ${personId}, ${job.id},
+        ${rubric.id}, 'evidence.mapToCompetency@7', 'gpt-4.1-mini', '[]'::jsonb, now())`);
+        await assessment.assessCandidate(ctx, {
+          candidateId: personId,
+          jobId: job.id,
+          rubric: { versionId: rubric.id, competencies: rubric.competencies },
+          evidence: await evidence.listEvidenceForCandidate(ctx, personId, job.id),
+        });
+      }
+      return { jobId: job.id, people: ids };
+    },
+  );
+  await signIn(page, { email: creator });
+
+  // AIV-P1-468: the ranking row says the CV was read and gave nothing, with Re-assess and Request evidence.
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  const anjaliRow = table(page).getByRole('row').filter({ hasText: 'Anjali Iyer' });
+  await expect(anjaliRow).toContainText('We read this CV but found nothing that speaks to this job’s competencies.');
+  await expect(anjaliRow.getByRole('button', { name: 'Re-assess Anjali Iyer' })).toBeVisible();
+  await expect(anjaliRow.getByRole('button', { name: /Request evidence/ })).toBeVisible();
+  await expectAccessibleInBothThemes(page);
+
+  // The job does not claim every CV was read.
+  await page.goto(`/app/jobs/${jobId}/evidence`);
+  await expect(page.getByText('2 of 3 read against the 2 competencies · 1 could not be read')).toBeVisible();
+  // AIV-P1-466: every row with nothing on file offers "Request evidence".
+  await expect(page.getByRole('button', { name: 'Request evidence from Anjali Iyer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi' })).toBeVisible();
+  await expectAccessibleInBothThemes(page);
+
+  // Hala's profile: the CV could not be read, with Re-assess and Ask for another CV.
+  await page.goto(`/app/candidates/${people['Hala Saleh']}?job=${jobId}`);
+  await expect(page.getByText('This CV could not be read.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Re-assess Hala Saleh' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ask for another CV from Hala Saleh' })).toHaveAttribute(
+    'href',
+    new RegExp(`^/app/jobs/${jobId}/message\\?selected=`),
+  );
+  await expectAccessibleInBothThemes(page);
+
+  // AIV-P1-455: one competency's request, from its row on Omar's profile; Cancel sends nothing.
+  await page.goto(`/app/candidates/${people['Omar Al Suwaidi']}?job=${jobId}`);
+  const omarPreview = page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' });
+  await openPreview(page.getByRole('button', { name: 'Request evidence for Own product outcomes' }), omarPreview);
+  await expect(omarPreview.getByRole('region', { name: 'What it asks for' }).getByRole('listitem')).toHaveText([
+    'Nothing is on file for Own product outcomes yet: Evidence of own product outcomes',
+  ]);
+  await omarPreview.getByRole('button', { name: 'Cancel' }).click();
+  await expect(omarPreview).toHaveCount(0);
+
+  // Anjali's profile: Request evidence drafts one ask per competency, by keyboard; nothing is sent until Send.
+  await page.goto(`/app/candidates/${people['Anjali Iyer']}?job=${jobId}`);
+  const preview = page.getByRole('region', { name: 'Preview: evidence request to Anjali Iyer' });
+  const request = page.getByRole('button', { name: 'Request evidence', exact: true });
+  await expect(async () => {
+    if ((await preview.count()) === 0) {
+      await request.focus({ timeout: 1000 });
+      await page.keyboard.press('Enter');
+    }
+    await expect(preview).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await expect(preview).toContainText('Not sent yet');
+  await expect(preview.getByRole('region', { name: 'What it asks for' }).getByRole('listitem')).toHaveText([
+    'Nothing is on file for Lead and grow product organization yet: Evidence of lead and grow product organization',
+    'Nothing is on file for Own product outcomes yet: Evidence of own product outcomes',
+  ]);
+  await expect(preview).not.toContainText('Nothing rests on a claim');
+  await expectAccessibleInBothThemes(page);
+  await preview.getByRole('button', { name: 'Send request' }).click();
+  await expect(
+    page.getByText(
+      'Evidence request sent to Anjali Iyer. Their assessment updates when they reply. Nothing else changed.',
+    ),
+  ).toBeVisible();
+  const [audited] = await asCreator(creatorUserId, workspaceId, (_m, ctx) =>
+    ctx.tx.execute<{ action: string; actor_id: string; job: string }>(sql`select e.action, e.actor_id, r.job_id as job
+      from audit.entry e join evidence.request r on r.id = e.subject_id where r.candidate_id = ${people['Anjali Iyer']}
+      order by e.occurred_at desc, e.seq desc limit 1`),
+  );
+  expect(audited).toEqual({ action: 'evidence_request.sent', actor_id: creatorUserId, job: jobId });
+
+  // The profile shows the request is waiting, and Request evidence is no longer the primary button.
+  await page.reload();
+  const today = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Dubai' }).format(
+    new Date(),
+  );
+  await expect(page.getByText(`Evidence requested ${today}. Waiting for Anjali.`)).toBeVisible();
+  await expect(request).not.toHaveClass(/text-on-action/);
+  await expectAccessibleInBothThemes(page);
+});

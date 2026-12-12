@@ -34,6 +34,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, StatTile, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
 import {
@@ -104,7 +105,15 @@ export function SimpleSummary({
           label={t('simple.analysed')}
           // A CV with no evidence to score was analysed too (AIV-P1-325).
           value={String(assessedRows(rows).length)}
-          detail={t('simple.analysedDetail', { skills: competencies })}
+          detail={t('simple.analysedDetail', {
+            skills: competencies,
+            // Someone removed from the job is not one of its CVs (AIV-P1-465).
+            ...readTally(
+              rows
+                .filter((row) => !row.removal)
+                .map((row) => ({ read: row.score !== null || !!row.noEvidence, cv: row.cv?.state })),
+            ),
+          })}
           {...tile}
         />
         <StatTile

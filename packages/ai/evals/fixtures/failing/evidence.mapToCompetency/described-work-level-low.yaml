@@ -14,10 +14,10 @@ sources:
       Kristine Dela Cruz
       Built the Playwright suite of 300 tests for the card onboarding flow.
 expected:
-  minLevel: { c-e2e: 2 }
+  minLevel: {c-e2e: 2}
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: a186b0f71cab
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: c66238131a5a
   output:
     links:
       - competencyId: c-e2e

@@ -38,8 +38,8 @@ expected:
       }
     - { competencyId: c-api, line: Wrote Gherkin feature files for the checkout flows. }
 recorded:
-  promptVersion: evidence.mapToCompetency@6
-  promptHash: 68bb0d93ce93
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: 6cc3440902c0
   output:
     links:
       - competencyId: c-bdd
@@ -50,6 +50,9 @@ recorded:
         citations:
           - sourceId: S1
             quote: Wrote Gherkin feature files for the checkout flows
+            start: 199
+            end: 249
+        claim: true
       - competencyId: c-regression
         strength: supporting
         label: claim
@@ -58,8 +61,11 @@ recorded:
         citations:
           - sourceId: S1
             quote: Ran manual regression cycles on the shipment tracking web portal before each release
+            start: 113
+            end: 197
+        claim: true
     changes:
       - competencyId: c-bdd
-        text: Provide evidence of step definitions written and executed with a BDD tool.
+        text: Provide evidence of writing step definitions and running tests with a BDD tool.
       - competencyId: c-regression
         text: Provide evidence of planning or automating regression cycles, not just running manual cycles.
