@@ -87,6 +87,18 @@ export function parseNewJobForm(
   return { state: { errors, error: Object.keys(errors).length ? null : 'failed', saved: false, values } };
 }
 
+/**
+ * The required fields' errors as the recruiter fixes them (AIV-P1-482): shown from a submit on, each re-checked as its
+ * field changes, so it clears once the field is filled and comes back if it is emptied again.
+ */
+export const liveErrors = (
+  errors: NewJobState['errors'],
+  fields: { title: string; jobType: string },
+): NewJobState['errors'] => ({
+  ...(errors.title && !fields.title.trim() && { title: true }),
+  ...(errors.jobType && !fields.jobType && { jobType: true }),
+});
+
 /** "What this person must be able to do:" then the chosen job type's four starter competencies as a list. */
 export const descriptionPlaceholder = (intro: string, starters: readonly string[]): string =>
   [intro, ...starters.map((c) => `- ${c}`)].join('\n');
@@ -95,15 +107,26 @@ export const descriptionPlaceholder = (intro: string, starters: readonly string[
 export const defaultJobType = (hiringFocus: string, catalogue: CatalogueContent): string =>
   offeredJobTypes(catalogue).some((t) => t.key === hiringFocus) ? hiringFocus : '';
 
-// shortcut: title keywords for the job types of catalogue version 1, by key; a job type an operator adds later is never
-// guessed. Move the keywords into the catalogue when a new job type needs them (ADR-013).
+// shortcut: title keywords for the job types of catalogue version 1 and the leadership job types (AIV-P1-483), by key; a
+// job type an operator adds later is never guessed. Move the keywords into the catalogue when a new job type needs them
+// (ADR-013).
 const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
+  // Leadership first: "Engineering Manager, Platform" leads people before it runs a platform.
+  [
+    'product_technology_leadership',
+    /\b(cpo|cto|chief (product|technology) officer|(vp|svp|vice president) of (product|technology|engineering))\b/,
+  ],
+  [
+    'engineering_management',
+    /\b(engineering manager|head of engineering|director of engineering|engineering director)\b/,
+  ],
+  ['product_owner', /\bproduct owner\b/],
   ['qa_test_automation', /\b(qa|sdet|tester|testing|test|quality assurance)\b/],
   ['ai_llm_engineering', /\b(ai|llm|genai|nlp|prompt)\b/],
   ['forward_deployed_engineering', /\b(forward[- ]deployed|solutions? engineer)\b/],
   ['data_ml', /\b(data|machine learning|ml|analytics|scientist)\b/],
   ['devops_sre', /\b(devops|sre|site reliability|platform|infrastructure|cloud)\b/],
-  ['product_management', /\b(product (manager|owner|lead)|head of product)\b/],
+  ['product_management', /\b(product (manager|lead)|head of product)\b/],
   ['product_design', /\b(designer|ux)\b/],
   ['sales', /\b(sales|account (executive|manager)|business development)\b/],
   ['technical_writing_support', /\b(technical writer|documentation|support)\b/],

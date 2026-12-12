@@ -1,0 +1,69 @@
+import { useRouter } from 'next/navigation';
+import type { Route } from 'next';
+import { useEffect, useRef, useState } from 'react';
+import type { KeptDraft } from '../domain/draft.ts';
+import type { NewJobValues } from '../domain/jobNew.ts';
+import { clearDraft, readDraft, writeDraft } from '../services/draftStorage.ts';
+import { guardLeaving } from '../services/leaveGuard.ts';
+
+type Parts = {
+  /** Something was typed or drafted, and the job is not saved yet. */
+  unsaved: boolean;
+  values: NewJobValues;
+  kept: Omit<KeptDraft, 'values'>;
+  restoreValues: (values: NewJobValues) => void;
+  restoreRows: (kept: Omit<KeptDraft, 'values'>) => void;
+  /** Remounts Add a job empty, for "Start again". */
+  onReset: () => void;
+};
+
+/**
+ * Add a job's unsaved work (AIV-P1-481): kept in this tab through a refresh and restored with "We restored what you
+ * typed.", and guarded while unsaved: a reload or closed tab gets the browser's prompt, a link to another page "Leave
+ * without saving?" with Stay and Leave. Leave and "Start again" clear the kept draft; so do save and Discard
+ * (useNewJobController).
+ */
+export function useUnsavedJobController({ unsaved, values, kept, restoreValues, restoreRows, onReset }: Parts) {
+  const router = useRouter();
+  const [restored, setRestored] = useState(false);
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  // Set once the page is leaving or starting again, so nothing is kept after the clear.
+  const done = useRef(false);
+
+  // After the first render, so the server and browser renders match: sessionStorage exists only in the browser.
+  const read = useRef(false);
+  useEffect(() => {
+    if (read.current) return;
+    read.current = true;
+    const draft = readDraft();
+    if (!draft) return;
+    restoreValues(draft.values);
+    restoreRows(draft);
+    // oxlint-disable-next-line react/set-state-in-effect -- syncs from sessionStorage, which the server render cannot read
+    setRestored(true);
+  }, [restoreValues, restoreRows]);
+
+  const snapshot = JSON.stringify({ values, ...kept });
+  useEffect(() => {
+    if (unsaved && !done.current) writeDraft(JSON.parse(snapshot) as KeptDraft);
+  }, [unsaved, snapshot]);
+
+  useEffect(() => (unsaved ? guardLeaving(setLeavingTo) : undefined), [unsaved]);
+
+  return {
+    restored,
+    onStartAgain: () => {
+      done.current = true;
+      clearDraft();
+      onReset();
+    },
+    leaving: leavingTo !== null,
+    onStay: () => setLeavingTo(null),
+    onLeave: () => {
+      if (!leavingTo) return;
+      done.current = true;
+      clearDraft();
+      router.push(leavingTo as Route);
+    },
+  };
+}

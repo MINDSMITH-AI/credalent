@@ -3,7 +3,8 @@ import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-280, J1: Add a job, then "Invite a hiring owner" for it; the job header then reads the invitation. A fresh
+// AIV-P1-280, J1: Add a job, then invite a hiring owner for it from the job header of the scoring guide the save moves to
+// (AIV-P1-481); the header then reads the invitation. A fresh
 // workspace with no hiring owner, its creator the admin. This project has outbound email on, so the invitation is
 // emailed; the copy-link path with email off is InviteOwnerDialog.test.tsx, the server action memberActions.test.ts,
 // and the one-job grant, the interviewer's refusal and the audit entry tests/integration/src/workspaces.test.ts.
@@ -17,7 +18,7 @@ const DESCRIPTION =
 const INVITED = /Hiring owner: invited Huda Client, not yet accepted/;
 
 for (const theme of themes) {
-  test(`Scenario: Invite from Add a job, then from the job header, from the keyboard (${theme})`, async ({
+  test(`Scenario: Invite right after saving, then again from the job header, from the keyboard (${theme})`, async ({
     page,
     context,
     baseURL,
@@ -36,10 +37,10 @@ for (const theme of themes) {
     await page.getByRole('button', { name: 'Draft competencies' }).click();
     await expect(page.getByText('Weights total 100%')).toBeVisible();
     await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Job saved');
+    await expect(page.getByText(/^Job saved\./)).toBeFocused();
 
-    // Scenario: Invite from Add a job.
-    const open = page.getByRole('button', { name: 'Invite a hiring owner' });
+    // Scenario: Invite right after saving: the job header of its scoring guide offers it.
+    const open = page.getByRole('button', { name: 'Invite someone new' });
     await open.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Invite a hiring owner' });
@@ -61,7 +62,6 @@ for (const theme of themes) {
     expect(page.url()).not.toContain('huda');
 
     // The header reads the invitation, and the recruiter can still approve the scoring guide herself.
-    await page.getByRole('link', { name: 'Review and approve the scoring guide' }).click();
     await expect(page.getByText(INVITED)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve scoring guide' })).toBeVisible();
     // Emailed, so there is no link to copy again.

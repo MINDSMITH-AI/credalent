@@ -20,6 +20,13 @@ const labels = {
   stepList: ['1. Describe', '2. Draft', '3. Review', '4. Approve'],
   submit: 'Draft competencies',
   cancel: 'Discard',
+  close: 'Close',
+  restored: 'We restored what you typed.',
+  startAgain: 'Start again',
+  leaveTitle: 'Leave without saving?',
+  leaveBody: 'What you typed is not saved.',
+  stay: 'Stay',
+  leave: 'Leave',
   redraft: {},
   errors: {},
 } as unknown as ComponentProps<typeof NewJobForm>['labels'];
@@ -49,6 +56,11 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         jobType=""
         onJobTypeChange={vi.fn()}
         onInput={vi.fn()}
+        restored={false}
+        onStartAgain={vi.fn()}
+        leaving={false}
+        onStay={vi.fn()}
+        onLeave={vi.fn()}
         dirty={false}
         draftHelp="Choose Draft competencies. Credalent reads the description."
         onCancel={vi.fn()}
@@ -85,5 +97,25 @@ describe('Feature: Add a job is plain (AIV-P1-382)', () => {
     unmount();
     show({ dirty: true });
     expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+  });
+});
+
+describe('Feature: Add a job never loses my work (AIV-P1-481)', () => {
+  it('Scenario: A refresh restores the draft: the notice offers Start again', () => {
+    const onStartAgain = vi.fn();
+    show({ restored: true, onStartAgain });
+    expect(screen.getByRole('status').textContent).toContain('We restored what you typed.');
+    screen.getByRole('button', { name: 'Start again' }).click();
+    expect(onStartAgain).toHaveBeenCalledOnce();
+  });
+
+  it('Scenario: Leaving with unsaved work asks first, with the focus on Stay', () => {
+    const onStay = vi.fn();
+    show({ leaving: true, onStay });
+    const dialog = screen.getByRole('dialog', { name: 'Leave without saving?' });
+    expect(dialog.textContent).toContain('What you typed is not saved.');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Stay' }));
+    screen.getByRole('button', { name: 'Stay' }).click();
+    expect(onStay).toHaveBeenCalled();
   });
 });

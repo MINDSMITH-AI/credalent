@@ -100,6 +100,14 @@ export const WORKSPACE = {
 } as const;
 
 /** The signed-in recruiter of the design ("AP", a talent partner); the workspace's admin. */
+/** Publishes the seed's catalogue versions (AIV-P1-483), as an operator does in the console; never a workspace member. */
+export const OPERATOR: CastUser = {
+  key: 'pia-platform',
+  displayName: 'Pia Platform',
+  email: 'pia.platform@example.com',
+  synthetic: true,
+};
+
 export const RECRUITER: CastUser = {
   key: 'ap',
   displayName: 'Ayesha Perera',

@@ -889,6 +889,33 @@ describe('Feature: Save the job with rubric version 1 as a draft (AIV-P1-010)', 
     expect(await jobCount()).toBe(before);
   });
 
+  // AIV-P1-481 Scenario: A double click saves one job. The page posts one request id per save, and a retry repeats it.
+  // SAFETY: mutation check: createJobWithDraftRubric skipped the jobForRequest lookup -> this test failed (23505 on
+  // job_create_request_idx for the second save)
+  it('Scenario: A double click saves one job: the same request id, twice at once and once more, creates one job', async () => {
+    const before = await jobCount();
+    const requestId = '0190d4a2-0000-7000-8000-0000000c0481';
+    const save = () =>
+      as(RANA, w, (ctx) =>
+        jobs.createJobWithDraftRubric(ctx, { ...job('Double Click Engineer'), competencies: draft(), requestId }),
+      );
+    const [first, second] = await Promise.all([save(), save()]);
+    const again = await save();
+    expect([second.job.id, again.job.id]).toEqual([first.job.id, first.job.id]);
+    expect([second.rubricVersion.id, again.rubricVersion.id]).toEqual([first.rubricVersion.id, first.rubricVersion.id]);
+    expect(await jobCount()).toBe(before + 1);
+    expect(await audit.listFor(w, { type: 'job', id: first.job.id })).toHaveLength(1);
+    // Another save, with its own id, is another job.
+    const other = await as(RANA, w, (ctx) =>
+      jobs.createJobWithDraftRubric(ctx, {
+        ...job('Double Click Engineer'),
+        competencies: draft(),
+        requestId: '0190d4a2-0000-7000-8000-0000000c0482',
+      }),
+    );
+    expect(other.job.id).not.toBe(first.job.id);
+  });
+
   // Feature: Suggest an industry's competencies in Add a job (AIV-P1-064), Scenario: I decide what stays.
   let packVersionId = '';
   const insert = (origin: string, packKey: string | null, packVersion: number | null) =>

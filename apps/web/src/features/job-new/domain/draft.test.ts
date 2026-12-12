@@ -8,6 +8,8 @@ import {
   morePackCompetencies,
   packCompetencies,
   parseRubric,
+  balanceProposal,
+  rowError,
   rowErrors,
   rubricJson,
   starterCompetencies,
@@ -238,13 +240,15 @@ describe('Scenario: Wrong industry', () => {
   const drafted = row('d', { name: 'Card acquiring platform', origin: 'from_description' });
   const payments = ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering'));
 
-  it('a new pack replaces every row of the old one, kept or removed; no industry leaves the rest', () => {
-    const rows = [drafted, ...payments.map((r, i) => (i === 0 ? { ...r, removed: true } : r))];
+  // AIV-P1-482 "Switching industry keeps what I added".
+  it('a new pack replaces the old suggestions not added; one the recruiter added stays, and no industry keeps it', () => {
+    const [added, ...offered] = payments;
+    const rows = [drafted, ...(added ? [added] : []), ...offered.map((r) => ({ ...r, removed: true }))];
     const ecommerce = ids(packCompetencies(CATALOGUE_V1, 'ecommerce_marketplaces', 'software_engineering'));
     const swapped = withPack(rows, ecommerce);
-    expect(swapped[0]).toBe(drafted);
-    expect(swapped.slice(1)).toEqual(ecommerce);
-    expect(withPack(rows, [])).toEqual([drafted]);
+    expect(swapped.slice(0, 2)).toEqual([drafted, added]);
+    expect(swapped.slice(2)).toEqual(ecommerce);
+    expect(withPack(rows, [])).toEqual([drafted, added]);
   });
 });
 
@@ -345,5 +349,30 @@ describe('AIV-P1-289: the draft holds what the description asks for, with weight
       expect(weightsTotal(balanced(rows)), `${n} rows`).toBe(100);
       expect(weightsTotal(balanced(rows, ['r0'])), `${n} rows, one held`).toBe(100);
     }
+  });
+});
+
+describe('AIV-P1-482: a row passes Done, and Balance the others proposes before it applies', () => {
+  it.each([
+    ['', 10, { name: true }],
+    ['Board communication', 150, { weight: true }],
+    ['Board communication', 0, { weight: true }],
+    ['Board communication', 10, null],
+  ] as const)('rowError("%s", %i)', (name, weightPercent, error) => {
+    expect(rowError({ ...blankCompetency(), name, weightPercent })).toEqual(error);
+  });
+
+  it('holds the typed weight and lists only the rows it would change', () => {
+    const rows = [
+      row('a', { name: 'Own product outcomes', weightPercent: 20 }),
+      row('b', { name: 'Set product strategy', weightPercent: 14 }),
+      row('c', { name: 'Lead discovery', weightPercent: 68 }),
+    ];
+    const proposal = balanceProposal(rows, ['a']);
+    expect(weightsTotal(proposal.rows)).toBe(100);
+    expect(proposal.rows[0]?.weightPercent).toBe(20);
+    expect(proposal.changes.map((c) => c.name)).not.toContain('Own product outcomes');
+    expect(proposal.changes.every((c) => c.from !== c.to)).toBe(true);
+    expect(rows.map((r) => r.weightPercent)).toEqual([20, 14, 68]);
   });
 });

@@ -25,7 +25,7 @@ async function addJob(page: Page, title: string, withOwner = false) {
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
   await expect(page.getByText(/^Job saved\./)).toBeFocused();
   await expect(
-    page.getByText('Next: approve the scoring guide on its page. Candidates are assessed only after that.'),
+    page.getByText('Next: approve the scoring guide on this page. Candidates are assessed only after that.'),
   ).toBeVisible();
   // A job with no approved rubric links straight to its scoring guide page (jobsList.ts jobHref).
   await page.goto('/app/jobs');

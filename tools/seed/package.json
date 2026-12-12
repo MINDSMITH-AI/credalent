@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/seed.ts",
-    "./cast": "./src/cast.ts"
+    "./cast": "./src/cast.ts",
+    "./job-types": "./src/job-types.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings .",

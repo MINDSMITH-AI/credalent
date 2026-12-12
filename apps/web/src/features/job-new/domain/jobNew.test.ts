@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
-import { defaultJobType, descriptionPlaceholder, guessJobType, jobTypeOptions, parseNewJobForm } from './jobNew.ts';
+import {
+  defaultJobType,
+  descriptionPlaceholder,
+  guessJobType,
+  jobTypeOptions,
+  liveErrors,
+  parseNewJobForm,
+} from './jobNew.ts';
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -135,5 +142,55 @@ describe('guessJobType (AIV-P1-165): the job type is guessed from the title', ()
     };
     // The next match in order is offered instead.
     expect(guessJobType('Senior AI Engineer', retired)).toBe('software_engineering');
+  });
+});
+
+const leader = (key: string) => ({
+  key,
+  label: { en: key },
+  evidence: { en: 'References' },
+  starterCompetencies: ['A', 'B', 'C', 'D'],
+  codeAnchors: {},
+  retired: false,
+});
+
+describe('guessJobType (AIV-P1-483): the leadership job types, once the catalogue offers them', () => {
+  const catalogue = {
+    ...CATALOGUE_V1,
+    jobTypes: [
+      ...CATALOGUE_V1.jobTypes,
+      leader('engineering_management'),
+      leader('product_owner'),
+      leader('product_technology_leadership'),
+    ],
+  };
+  it.each([
+    ['Engineering Manager, Platform', 'engineering_management'],
+    ['Product Owner, Payments', 'product_owner'],
+    ['VP of Product', 'product_technology_leadership'],
+    ['CTO', 'product_technology_leadership'],
+    ['Product Manager', 'product_management'],
+  ])('%s -> %s', (title, expected) => {
+    expect(guessJobType(title, catalogue)).toBe(expected);
+  });
+
+  it('guesses none of them from catalogue version 1, which does not offer them', () => {
+    expect(guessJobType('Product Owner, Payments', CATALOGUE_V1)).toBeNull();
+  });
+});
+
+describe('liveErrors (AIV-P1-482): errors clear once the field is fixed', () => {
+  it.each([
+    [
+      { title: true, jobType: true },
+      { title: '', jobType: '' },
+      { title: true, jobType: true },
+    ],
+    [{ title: true, jobType: true }, { title: 'Head of Sales', jobType: '' }, { jobType: true }],
+    [{ title: true, jobType: true }, { title: 'Head of Sales', jobType: 'sales' }, {}],
+    // Not shown before a submit asked for it.
+    [{}, { title: '', jobType: '' }, {}],
+  ] as const)('%j with %j -> %j', (errors, fields, expected) => {
+    expect(liveErrors(errors, fields)).toEqual(expected);
   });
 });

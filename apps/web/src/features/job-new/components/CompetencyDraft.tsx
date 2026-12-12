@@ -1,12 +1,15 @@
 // Deviations from the RoleNew artboard (AIV-P1-165, #677 section 2):
 // - A suggestion's "Why:" sentence and the description lines it rests on sit behind "Why suggested?"; the artboard
 //   shows them open. The list of competencies leads.
-// - "Duplicate an earlier job or rubric" is not on the artboard: it copies an earlier job's competencies into the draft.
+// - "Copy competencies from an earlier job" is not on the artboard: it copies an earlier job's competencies into the
+//   draft, asking first when it would replace competencies already there (AIV-P1-482).
 // - AIV-P1-289: suggestions (Credalent's, a pack's) start unticked, with Add, where the artboard shows
 //   them kept with Remove; the drafted ones alone start in the scoring guide. An unticked suggestion shows no weight,
 //   level or type until added: they apply only once it is in the scoring guide.
-// - AIV-P1-289: weights rebalance to 100% at once on every tick and edit, so the artboard's "Weights rebalance when you
-//   save" is not shown; the total is stated instead.
+// - AIV-P1-289, AIV-P1-482: weights rebalance to 100% on a tick, a removal or a new row, holding the weights the
+//   recruiter typed; a typed weight changes only its row, and "Balance the others" proposes the rest. The artboard's
+//   "Weights rebalance when you save" is not shown: the total is stated, and Save waits for 100%.
+// - AIV-P1-482: switching industry keeps the competencies the recruiter added, says so and offers Undo.
 // - AIV-P1-289: the left-out note quotes the line it left out, which the artboard does not show.
 import type { ReactNode } from 'react';
 import { useTranslations } from '@credalent/i18n/react';
@@ -18,6 +21,7 @@ import {
   EvidenceHighlight,
   Input,
   Label,
+  PreviewConfirmCard,
   Select,
   Textarea,
   type DataTableColumn,
@@ -26,7 +30,6 @@ import { Check, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import {
   RUBRIC_MAX,
   isSuggestion,
-  weightsTotal,
   type Choice,
   type DraftCompetency,
   type DraftResult,
@@ -36,7 +39,8 @@ import {
 
 type RowHandlers = {
   onEdit: (id: string) => void;
-  onDone: () => void;
+  /** Closes the row only when it passes (AIV-P1-482); otherwise it stays open with its field errors. */
+  onDone: (id: string) => void;
   onChange: (id: string, change: Partial<DraftCompetency>) => void;
   onRemove: (id: string) => void;
   onRestore: (id: string) => void;
@@ -67,10 +71,26 @@ type CompetencyDraftProps = RowHandlers & {
   /** "Add industry skills" or "Not this industry" is open: the industries to choose from show. */
   industriesOpen: boolean;
   onToggleIndustries: () => void;
-  /** The earlier jobs whose rubric can be duplicated (AIV-P1-165); empty when the workspace has none. */
-  earlierJobs: readonly { value: string; label: string }[];
-  /** Copies that job's competencies into the draft; `from` is the job as the list names it. */
-  onDuplicate: (jobId: string, from: string) => void;
+  /** The earlier jobs whose rubric can be copied (AIV-P1-165), each named apart (AIV-P1-482); empty when none. */
+  earlierJobs: readonly { value: string; label: string; title: string }[];
+  /** Copies that job's competencies into the draft; `from` is the job as the list names it, `title` its title. */
+  onDuplicate: (jobId: string, from: string, title: string) => void;
+  /** A copy waiting for "Replace", with the job's title and how many competencies it would replace; null otherwise. */
+  copying: { title: string; count: number } | null;
+  onConfirmCopy: () => void;
+  onCancelCopy: () => void;
+  /** The kept weights' total. */
+  total: number;
+  /** A save was tried while the weights did not total 100. */
+  totalRefused: boolean;
+  /** "Balance the others": the rows whose weight would change, while its preview asks; null otherwise. */
+  balancing: readonly { name: string; from: number; to: number }[] | null;
+  onBalance: () => void;
+  onConfirmBalance: () => void;
+  onCancelBalance: () => void;
+  /** How many competencies the recruiter added an industry switch kept, with Undo; null when no notice shows. */
+  industryKept: number | null;
+  onUndoIndustry: () => void;
   onAddFromPack: (competency: DraftCompetency) => void;
   /** A save was tried with no competency kept. */
   emptyRubric: boolean;
@@ -127,13 +147,14 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       packLabel: packLabel(row.pack?.key),
     }));
   const suggested = rows.filter((row) => row.origin === 'suggested_by_aivera');
-  const own = rows.filter((row) => row.origin !== 'suggested_by_aivera' && row.origin !== 'domain_pack');
-  const fromPack = rows.filter((row) => row.pack);
+  // A competency kept from another industry's kit (AIV-P1-482) is listed with the recruiter's own.
+  const fromPack = rows.filter((row) => row.pack && row.pack.key === industry);
+  const own = rows.filter((row) => row.origin !== 'suggested_by_aivera' && !fromPack.includes(row));
   const kept = (origin: DraftRow['origin']) => rows.filter((row) => row.origin === origin && !row.removed).length;
   const industryLabel = industry && packLabel(industry);
   const detected = result.status === 'drafted' && result.industry?.key === industry ? result.industry : null;
   const drafted = result.status === 'drafted';
-  const total = weightsTotal(rows);
+  const { total } = props;
   const removed = rows.find((row) => row.id === props.removedId && row.removed);
   const notice = {
     // The help before drafting sits above "Draft competencies" (AIV-P1-382), in the form.
@@ -167,7 +188,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           {notice}
         </p>
       )}
-      {rows.length === 0 && props.earlierJobs.length > 0 && (
+      {props.earlierJobs.length > 0 && (
         // Its own form, beside step 1's: choosing a job here posts nothing of the job being added.
         <form
           className="flex flex-wrap items-end gap-2"
@@ -175,7 +196,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
             e.preventDefault();
             const jobId = String(new FormData(e.currentTarget).get('source') ?? '');
             const from = props.earlierJobs.find((job) => job.value === jobId);
-            if (from) props.onDuplicate(jobId, from.label);
+            if (from) props.onDuplicate(jobId, from.label, from.title);
           }}
         >
           <div className="flex flex-col gap-1">
@@ -253,6 +274,14 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           )}
           {!detected && industryLabel && (
             <p className="mt-3 text-body text-text">{t('industryChosen', { industry: industryLabel })}</p>
+          )}
+          {props.industryKept !== null && (
+            <output className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-body text-text">{t('industryKept', { count: props.industryKept })}</span>
+              <Button size="compact" onClick={props.onUndoIndustry}>
+                {t('undo')}
+              </Button>
+            </output>
           )}
           {/* A real button (AIV-P1-165). The list stays open after a choice, so focus stays on the pressed industry. */}
           <div>
@@ -332,8 +361,21 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           )}
         </>
       )}
-      {rows.some((row) => !row.removed) && (
-        <p className="text-meta font-semibold text-text">{t('weightsTotal', { total })}</p>
+      {rows.some((row) => !row.removed) &&
+        (total === 100 ? (
+          <p className="text-meta font-semibold text-text">{t('weightsTotal', { total })}</p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-meta font-semibold text-text">{t('weightsOff', { total })}</p>
+            <Button size="compact" onClick={props.onBalance}>
+              {t('balance')}
+            </Button>
+          </div>
+        ))}
+      {props.totalRefused && (
+        <p role="alert" className="text-meta font-semibold text-err-text">
+          {t('weightsMust')}
+        </p>
       )}
       {props.evidence && (
         <dl className="flex flex-wrap gap-x-2 text-meta">
@@ -353,6 +395,38 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         </p>
       )}
       {rows.length > 0 && <p className="text-meta text-text-2">{t('notSaved')}</p>}
+      <PreviewConfirmCard
+        open={props.balancing !== null}
+        onOpenChange={(open) => !open && props.onCancelBalance()}
+        title={t('balanceTitle')}
+        confirmLabel={t('balanceConfirm')}
+        pendingLabel={t('balanceConfirm')}
+        cancelLabel={t('balanceCancel')}
+        errorMessage={ta('saveFailed')}
+        closeLabel={tJob('close')}
+        onConfirm={props.onConfirmBalance}
+        onCancel={props.onCancelBalance}
+      >
+        <ul className="list-disc ps-5">
+          {props.balancing?.map((change, i) => (
+            <li key={i}>
+              {t('balanceRow', { name: change.name || t('newCompetency'), from: change.from, to: change.to })}
+            </li>
+          ))}
+        </ul>
+      </PreviewConfirmCard>
+      <PreviewConfirmCard
+        open={props.copying !== null}
+        onOpenChange={(open) => !open && props.onCancelCopy()}
+        title={t('replaceTitle', { count: props.copying?.count ?? 0, job: props.copying?.title ?? '' })}
+        confirmLabel={t('replace')}
+        pendingLabel={t('replace')}
+        cancelLabel={t('keepMine')}
+        errorMessage={ta('saveFailed')}
+        closeLabel={tJob('close')}
+        onConfirm={props.onConfirmCopy}
+        onCancel={props.onCancelCopy}
+      />
     </section>
   );
 }
@@ -533,7 +607,7 @@ function ActionsCell({ row }: { row: Row }) {
             )
           }
           aria-label={row.editing ? undefined : t('edit', { name })}
-          onClick={() => (row.editing ? row.on.onDone() : row.on.onEdit(row.id))}
+          onClick={() => (row.editing ? row.on.onDone(row.id) : row.on.onEdit(row.id))}
         />
       )}
       {/* One button for Remove and Restore (Add for a suggestion), in the same place, so focus stays on it. */}
