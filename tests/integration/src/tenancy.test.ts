@@ -554,9 +554,14 @@ async function seed(
     // An evidence request on that claim, sent, so its item and hashed portal token exist (evidence.request*, AIV-P1-037).
     const draft = await evidence.createDraftRequest(ctx, { candidateId: personId, jobId: job.id });
     // This suite checks tenancy of the rows only; the email itself: evidence-requests.test.ts.
-    await evidence.sendRequest(ctx, draft.id, { message: 'Hi, a link please.', followUp: true }, async () => ({
-      messageId: crypto.randomUUID(),
-    }));
+    await evidence.sendRequest(
+      ctx,
+      draft.id,
+      { message: 'Hi, a link please.', reason: 'Synthetic: missing evidence', followUp: true },
+      async () => ({
+        messageId: crypto.randomUUID(),
+      }),
+    );
     // The candidate's answer on the upload portal (evidence.request_answer, AIV-P1-041).
     await ctx.tx.execute(
       sql`insert into evidence.request_answer (workspace_id, request_id, competency_id, interview, updated_at)
@@ -681,6 +686,7 @@ async function seed(
     // The pack shared with a client by link (decisions.pack_share, AIV-P2-013).
     const [link] = (
       await decisions.sharePack(ctx, {
+        reason: 'Client review',
         packId,
         recipients: [
           { name: 'CPO, Payments', email: 'cpo.payments@example.com', view: { members: [{ candidateId: personId }] } },

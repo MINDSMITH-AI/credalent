@@ -15,6 +15,7 @@ import {
   proofItem,
   toApproveItems,
   undeliveredItems,
+  unsentPacks,
   type JobFacts,
   type YouItem,
 } from './desk.ts';
@@ -398,5 +399,32 @@ describe('Evidence coverage counts a claim as zero', () => {
   it('counts a competency as backed only when something was proven; a claim alone is a claim; neither is unknown', () => {
     const rows = [{ skills: [skill(2, 0), skill(1, 3), skill(0, 2), skill(0, 0)] }, { skills: [skill(0, 4)] }];
     expect(coverageOf(rows as never)).toEqual({ backed: 2, claim: 2, unknown: 1 });
+  });
+});
+
+const linksOf = (active: number) => ({ active, expired: 0, revoked: 0 });
+
+// AIV-P1-477: a ready pack whose people already went out in a shared pack of the job is not "to send".
+describe('unsentPacks', () => {
+  const packs = [
+    { id: 'built', status: 'ready', links: linksOf(0) },
+    { id: 'sent', status: 'ready', links: linksOf(1) },
+    { id: 'other', status: 'ready', links: linksOf(0) },
+  ];
+  it('drops the never-shared pack of the same people, and keeps one with new people', () => {
+    const members = new Map([
+      ['built', ['fatima', 'youssef']],
+      ['sent', ['fatima', 'youssef']],
+      ['other', ['priya']],
+    ]);
+    expect(unsentPacks(packs, members).map((p) => p.id)).toEqual(['sent', 'other']);
+  });
+  it('keeps every pack when nothing was shared', () => {
+    expect(
+      unsentPacks(
+        packs.filter((p) => p.id !== 'sent'),
+        new Map([['built', ['fatima']]]),
+      ).map((p) => p.id),
+    ).toEqual(['built', 'other']);
   });
 });

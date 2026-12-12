@@ -962,7 +962,7 @@ async function sendRequest(candidateId: string, jobId: string) {
     const { portalToken } = await evidence.sendRequest(
       ctx,
       draft.id,
-      { message: 'Hi, a link please.', followUp: false },
+      { message: 'Hi, a link please.', reason: 'Synthetic: missing evidence', followUp: false },
       async () => ({ messageId: crypto.randomUUID() }),
     );
     return { requestId: draft.id, token: portalToken, names: competencies.map((c) => c.name) };

@@ -42,7 +42,7 @@ export type ToastProps = {
 export function Toast({ title, description, closeLabel, ...root }: ToastProps) {
   return (
     <ToastPrimitive.Root
-      className="relative rounded-card border border-border bg-surface-raised p-4 pe-12 shadow-pop transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none"
+      className="relative rounded-card border border-border bg-surface-raised p-4 pe-12 shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none"
       {...root}
     >
       <ToastPrimitive.Title className="text-body font-bold text-text">{title}</ToastPrimitive.Title>
