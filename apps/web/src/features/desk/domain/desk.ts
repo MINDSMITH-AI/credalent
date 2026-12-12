@@ -1,5 +1,5 @@
 import type { JobRanking, RankingRow } from '@credalent/assessment';
-import { ageInDays, oldestFirst } from '@credalent/insights';
+import { ageInDays, oldestFirst, type MetricValue } from '@credalent/insights';
 import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RubricApproval, RubricToApprove } from '@credalent/jobs';
 import type { MyWorkspace } from '@credalent/workspaces';
@@ -129,8 +129,28 @@ export type JobCard = {
   /** The highest backed score among its applicants, with its claim range ("82 of 100", AIV-P1-328); null with nobody assessed. */
   best: ScoreFigures | null;
   counts: Record<Suggestion, number>;
+  /** Its assessed applicants' competency scores by what backs them (`coverageOf`). */
+  coverage: Coverage;
   next: NextStep;
 };
+
+/** Competency scores backed by evidence, resting on a claim only, or unknown: a claim counts zero (AGENTS.md 1.6). */
+export type Coverage = { backed: number; claim: number; unknown: number };
+
+/** Each competency of each row: backed when something was proven, else a claim when only claimed, else unknown. */
+export function coverageOf(rows: readonly Pick<RankingRow, 'skills'>[]): Coverage {
+  const total: Coverage = { backed: 0, claim: 0, unknown: 0 };
+  for (const { skills } of rows)
+    for (const s of skills) total[s.proven > 0 ? 'backed' : s.claimed > 0 ? 'claim' : 'unknown']++;
+  return total;
+}
+
+/**
+ * Interviews per completed hire for the desk's card, as insights hands the figures out: each carries its basis and notes,
+ * so the card never shows a bare number (AGENTS.md 1.7). Before is the baseline, Now the observed figure, Target the pass line.
+ */
+export type HireCard =
+  { status: 'ready'; before: MetricValue; now: MetricValue; target: MetricValue } | { status: 'error' };
 
 /** The demo workspace an empty workspace's My desk points to (AIV-P1-295). */
 export type DemoWorkspace = { workspaceId: string; name: string };
@@ -163,6 +183,8 @@ export type Desk = {
   jobs: JobCard[] | null;
   /** Admins and recruiters add jobs and CVs (`job.create`); the server refuses the rest. */
   canAddJob: boolean;
+  /** Admins and recruiters only (`insights.view`); null for the rest. */
+  hires: HireCard | null;
   /** Only with "Your jobs" empty (AIV-P1-295). */
   demo: DemoWorkspace | null;
 };
@@ -265,6 +287,7 @@ export function jobCard(
       assessed: rows.length,
       best: bestOf(rows),
       counts,
+      coverage: coverageOf(rows),
       next: nextAction({
         shortlistToSend: ready.find((p) => !isShared(p))?.id ?? null,
         round2: ready.find(isShared)?.id ?? null,

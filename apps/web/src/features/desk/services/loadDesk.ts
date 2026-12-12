@@ -1,8 +1,10 @@
 import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
+import { log } from '@credalent/observability';
 import type { UndeliveredRequest } from '@credalent/evidence';
 import type { Job } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';
+import { unstable_rethrow } from 'next/navigation';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
@@ -14,6 +16,7 @@ import { getIdentity, getSessionUserId } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
+import { getInsights } from '@/server/insights';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
@@ -34,6 +37,7 @@ import {
   type ClientLinkItem,
   type DemoWorkspace,
   type Desk,
+  type HireCard,
   type JobCard,
   type Owner,
   type OthersItem,
@@ -307,6 +311,28 @@ async function ownerNames(ctx: WorkspaceContext, ids: string[]): Promise<Map<str
 }
 
 /**
+ * Interviews per completed hire for admins and recruiters (`insights.view`, which insights enforces too); null for the
+ * other roles. A transaction of its own, so a failed read cannot abort the desk's (as the value dashboard's metrics) and
+ * leaves the other cards. shortcut: reads the whole dashboard for its north star and pass line; add a narrow insights
+ * read if the desk grows slow.
+ */
+async function hireCard(): Promise<HireCard | null> {
+  try {
+    const result = await inActiveWorkspace(async (ctx) =>
+      ctx.role === 'admin' || ctx.role === 'recruiter' ? await getInsights().getDashboard(ctx) : null,
+    );
+    const dashboard = result?.value;
+    if (!dashboard) return null;
+    const { northStar, passLine } = dashboard;
+    return { status: 'ready', before: northStar.baseline, now: northStar.actual, target: passLine };
+  } catch (error) {
+    unstable_rethrow(error);
+    log.error({ area: 'desk', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'hires card failed');
+    return { status: 'error' };
+  }
+}
+
+/**
  * The demo workspace for an empty desk (AIV-P1-295), from the session user's own memberships only (the named read
  * keyed on them, ADR-005 point 4): nothing else of it is read. After the desk's transaction, as `listMyWorkspaces` opens
  * each membership's scope.
@@ -327,7 +353,7 @@ async function demo(): Promise<DemoWorkspace | null> {
  */
 export async function loadDesk(): Promise<Desk | null> {
   const now = new Date();
-  const result = await inActiveWorkspace(async (ctx): Promise<Omit<Desk, 'demo'>> => {
+  const result = await inActiveWorkspace(async (ctx): Promise<Omit<Desk, 'demo' | 'hires'>> => {
     const timeZone = await workspaceTimeZone(ctx);
     const sends = ctx.role === 'admin' || ctx.role === 'recruiter';
     const open = (await getJobs().listJobs(ctx)).filter((j) => j.stage !== 'closed');
@@ -388,5 +414,9 @@ export async function loadDesk(): Promise<Desk | null> {
     };
   });
   if (!result) return null;
-  return { ...result.value, demo: result.value.jobs?.length === 0 ? await demo() : null };
+  return {
+    ...result.value,
+    hires: await hireCard(),
+    demo: result.value.jobs?.length === 0 ? await demo() : null,
+  };
 }
