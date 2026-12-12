@@ -4418,6 +4418,7 @@
       "different": "Different",
       "noneOnFile": "None on file",
       "file": "File",
+      "newTab": "(opens in a new tab)",
       "received": "added {date, date, fullDate}",
       "stays": "{name} (stays)",
       "mergedIn": "{name} (merged in)",

@@ -667,6 +667,9 @@ const phoneOnly = (name: string, email: string) => ({
   phones: ['+447700900202'],
   files: [],
 });
+/** The text a button's `aria-describedby` points at. */
+const description = (button: HTMLElement) =>
+  document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;
 const omarRow: CandidateRow = {
   id: 'a20',
   personId: OMAR_2,
@@ -713,8 +716,11 @@ describe('Scenario: A likely duplicate needs a person (AIV-P1-018)', () => {
       'Possible duplicate of Omar Al Suwaidi from “VP of Product”: same email and phone.Merge?' +
         'Possible duplicate of Omar Al Suwaidi from “Staff Backend Engineer”: same name.Merge?',
     );
-    const [, second] = screen.getAllByRole('button', { name: 'Merge?' });
-    if (!second) throw new Error('two Merge? buttons');
+    const [first, second] = screen.getAllByRole('button', { name: 'Merge?' });
+    if (!first || !second) throw new Error('two Merge? buttons');
+    // Each "Merge?" is described by its own flag, so a screen reader can tell them apart.
+    expect(description(first)).toContain('from “VP of Product”: same email and phone');
+    expect(description(second)).toContain('from “Staff Backend Engineer”: same name');
     await userEvent.click(second);
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'Same CV');
@@ -740,18 +746,18 @@ describe('Scenario: Merge preview', () => {
     // AIV-P1-475: each record's name, emails, phones and files, side by side; what does not match is marked.
     expect(dialog.textContent).toContain(
       'Omar Al Suwaidi (stays)NameOmar Al SuwaidiEmailomar.alsuwaidi@example.comDifferentPhone+971500000101' +
-        'CV and filesomar-al-suwaidi.pdf added 3 November 2026Staff Backend EngineerStage: In processLinkedIn2 evidence sources',
+        'CV and filesomar-al-suwaidi.pdf (opens in a new tab) added 3 November 2026Staff Backend EngineerStage: In processLinkedIn2 evidence sources',
     );
     expect(dialog.textContent).toContain(
-      'Omar Alsuwaidi (merged in)NameOmar AlsuwaidiEmailo.suwaidi@example.comDifferentPhoneNone on fileCV and filesFile added 12 November 2026',
+      'Omar Alsuwaidi (merged in)NameOmar AlsuwaidiEmailo.suwaidi@example.comDifferentPhoneNone on fileCV and filesFile (opens in a new tab) added 12 November 2026',
     );
     // The file opens through the 5-minute link route by its opaque id, in a new tab, never a URL holding the file.
-    const file = within(dialog).getByRole('link', { name: 'omar-al-suwaidi.pdf' });
+    const file = within(dialog).getByRole('link', { name: /^omar-al-suwaidi\.pdf\s*\(opens in a new tab\)$/ });
     expect(file.getAttribute('href')).toBe(`/api/files/${FILE_1}/link`);
     expect(file.getAttribute('target')).toBe('_blank');
     // A job both applied to keeps one application, at the stage of the one that stays.
     expect(dialog.textContent).toContain(
-      'File added 12 November 2026Senior AI EngineerStage: NewEmailStaff Backend EngineerStage: New. Both applied to ' +
+      'File (opens in a new tab) added 12 November 2026Senior AI EngineerStage: NewEmailStaff Backend EngineerStage: New. Both applied to ' +
         'this job: the applications combine at the stage of the one that stays, In process.WhatsApp1 evidence source',
     );
     expect(dialog.textContent).toContain('Nothing is deleted.');

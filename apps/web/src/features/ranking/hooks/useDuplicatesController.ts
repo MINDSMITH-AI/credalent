@@ -11,7 +11,8 @@ import * as actions from '../services/mergeDuplicates.ts';
 
 /**
  * The ranking rows' duplicate actions (AIV-P1-018): one merge or undo preview open at a time, its reason, and Confirm,
- * the only thing that writes. A merge folds the row into the earlier record whose preview is open (AIV-P1-474). A failed save keeps the dialog and reason so the person can try again.
+ * the only thing that writes. A merge folds the row into the earlier record whose preview is open (AIV-P1-474). A
+ * failed save keeps the dialog and reason so the person can try again.
  */
 export function useDuplicatesController(
   services: Pick<typeof actions, 'mergeDuplicate' | 'undoMerge'> = actions,

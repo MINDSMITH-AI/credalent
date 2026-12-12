@@ -90,6 +90,7 @@ describe('searchPeople', () => {
   });
 
   // AIV-P1-475: the query is a name or email fragment, personal data (AGENTS.md 1.2).
+  // SAFETY: mutation check: added `query` to the log line in searchPeople.ts -> this test failed
   it('logs the result count, never the query', async () => {
     await searchPeople({ query: 'Fatima', page: 0, archived: false });
     expect(fake.logInfo).toHaveBeenCalledWith(

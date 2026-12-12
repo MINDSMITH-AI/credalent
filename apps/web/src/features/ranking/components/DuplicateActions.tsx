@@ -96,11 +96,20 @@ export function DuplicateActions({
         const different = differences(p);
         return (
           <span key={p.personId} className="flex flex-wrap items-center gap-2 text-meta text-text-2">
-            {p.from ? t('possibleFrom', { name: p.name, job: p.from, basis }) : t('possible', { name: p.name, basis })}
+            {/* Several flags in a row: each "Merge?" is described by its own flag, so a screen reader tells them apart. */}
+            <span id={`${reasonId}-${p.personId}`}>
+              {p.from
+                ? t('possibleFrom', { name: p.name, job: p.from, basis })
+                : t('possible', { name: p.name, basis })}
+            </span>
             <PreviewConfirmCard
               {...card}
               title={t('mergeTitle', { merged: p.merged.name, survivor: p.survivor.name })}
-              trigger={<Button size="compact">{t('merge')}</Button>}
+              trigger={
+                <Button size="compact" aria-describedby={`${reasonId}-${p.personId}`}>
+                  {t('merge')}
+                </Button>
+              }
               open={view.isOpen(rowId, 'merge', p.personId)}
               onOpenChange={(open) => view.onOpenChange(rowId, 'merge', open, p.personId)}
               confirmLabel={t('confirm')}
@@ -173,6 +182,7 @@ function Side({
                     className="break-all text-text underline underline-offset-3"
                   >
                     {file.name ?? t('file')}
+                    <span className="sr-only"> {t('newTab')}</span>
                   </a>{' '}
                   <span className="text-text-2">{t('received', { date: file.receivedAt })}</span>
                 </li>

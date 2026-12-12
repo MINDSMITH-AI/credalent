@@ -51,7 +51,7 @@ export function exactReason(
 const shares = (x: string[], y: string[]) => x.some((v) => y.includes(v));
 
 /** Why two records may be one person: a recruiter decides. In the order a recruiter weighs them: contact first. */
-export const LIKELY_REASONS = ['same_email', 'same_phone', 'same_name'] as const;
+const LIKELY_REASONS = ['same_email', 'same_phone', 'same_name'] as const;
 export type LikelyReason = (typeof LIKELY_REASONS)[number];
 
 /**

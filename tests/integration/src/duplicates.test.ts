@@ -344,6 +344,8 @@ describe('Scenario: Same email and phone on another job is flagged against that 
     expect(await possibleMatches(po)).toEqual({ cvs: 1, people: 1, matched: 1 });
   });
 
+  // Regression guard: the event schemas are strict, so the protection is there (tried: added her emails to the
+  // PersonCreated.v1 payload -> ZodError before the outbox write); this checks no future event field carries them.
   it('Scenario: Nothing personal leaves the database: no event holds her email or phone', async () => {
     for (const schema of ['candidates', 'intake'] as const) {
       const payloads = await rows<{ payload: string }>(
