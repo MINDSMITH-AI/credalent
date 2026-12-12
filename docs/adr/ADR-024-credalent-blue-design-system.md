@@ -6,7 +6,7 @@
 
 ## Context
 
-The Case file system (ink on warm paper, a yellow highlighter, Bricolage and Hanken Grotesk) made every page read alike and left numbers hard to scan. The owner drew a new system, Credalent Blue, in a claude.ai design system artifact, and redrew the recruiter journey with it as the `R-*` artboards: cards, one number per Kpi card, and a fixed grammar for evidence (solid backed, hatched claim, empty unknown).
+The Case file system (ink on warm paper, a yellow highlighter, Bricolage and Hanken Grotesk) made every page read alike and left numbers hard to scan. The owner drew a new system, Credalent Blue, in a claude.ai design system artifact (corrected 12 Dec 2026 and named the only design source on 13 Dec 2026: [Credalent Design System](https://claude.ai/code/artifact/f2446cc7-bf21-401a-b3af-08b589b966d3)), and redrew the recruiter journey with it as the `R-*` artboards: cards, one number per Kpi card, and a fixed grammar for evidence (solid backed, hatched claim, empty unknown).
 
 Every Case file colour token has a Credalent Blue token of the same name, so the theme can change in `tokens.json` without touching feature code. Page layouts cannot change that way: each needs its own port.
 
