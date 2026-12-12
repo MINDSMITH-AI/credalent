@@ -419,7 +419,19 @@ for (const theme of themes) {
         ),
     );
     expect(wide).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // The page itself does not scroll sideways; on failure, every element past the window's edge (scroll containers
+    // included), so the cause is named whatever contains it.
+    const page200 = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      past: [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+        .slice(0, 10)
+        .map(
+          (el) =>
+            `${el.tagName} .${String(el.className).slice(0, 50)} right=${Math.round(el.getBoundingClientRect().right)}`,
+        ),
+    }));
+    expect(page200.overflow, page200.past.join('\n')).toBeLessThanOrEqual(0);
     await expectAccessible(page);
   });
 }
