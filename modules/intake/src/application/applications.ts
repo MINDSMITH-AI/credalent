@@ -203,6 +203,8 @@ export type Ports = {
   clientNames(ctx: WorkspaceContext): Promise<Map<string, string>>;
   /** The job and its client, or null when the context cannot see it (the jobs contract's `getJob`, under RLS). */
   jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
+  /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
+  jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   newId(): string;
   now(): Date;
@@ -369,6 +371,7 @@ export function applicationUseCases({
   clientNames,
   displayNames,
   jobResource,
+  jobOpen,
   isSyntheticWorkspace,
   newId,
   now,
@@ -444,6 +447,7 @@ export function applicationUseCases({
     await authorize(ctx, 'candidate.create');
     // Checked before the person is found or created, so a refused application writes nothing.
     if (!(await jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+    await jobOpen(ctx, input.jobId);
     const { personId } = await findOrCreatePerson(ctx, input.person);
     // Normalised as candidates normalises it, so two arrivals of one CV compare equal.
     const cvHash =
@@ -512,6 +516,7 @@ export function applicationUseCases({
       if ((input.applicantConsented as unknown) !== true) throw new IntakeError('consent_required');
       await authorize(ctx, 'candidate.create');
       if (!(await jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+      await jobOpen(ctx, input.jobId);
       // The same form sent twice: the only thing "already applied" is ever raised on besides a verified person's own earlier
       // application, so it cannot be used to ask whether an email or CV is known (AIV-P3-008).
       if (await storeFor(ctx.tx).findSourceByApplyKey(ctx.workspaceId, input.applyKey))
@@ -545,6 +550,7 @@ export function applicationUseCases({
       if (input.arrivals.length > MAX_BATCH_ARRIVALS) throw new IntakeError('batch_too_large');
       await authorize(ctx, 'candidate.create');
       if (!(await jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+      await jobOpen(ctx, input.jobId);
       const batch: ImportBatch = {
         id: input.batchId ?? newId(),
         workspaceId: ctx.workspaceId,
@@ -680,6 +686,7 @@ export function applicationUseCases({
       if (!job) throw new ForbiddenError();
       // SAFETY: admins and recruiters on the job only; hiring owners and interviewers are refused (AIV-P1-469).
       await authorize(ctx, 'application.add_link', job);
+      await jobOpen(ctx, job.jobId);
       // shortcut: two adds of the same link at the same instant both pass this check (evidence still reads it once, per
       // candidate and URL); add a unique (application, link) table if pilot recruiters double-submit.
       if (await store.hasLink(ctx.workspaceId, applicationId, url)) throw new IntakeError('link_exists');
@@ -735,6 +742,7 @@ export function applicationUseCases({
       if (!job) throw new IntakeError('job_not_found');
       // Admins and recruiters on the job; hiring owners and interviewers are refused (ForbiddenError, 403).
       await authorize(ctx, 'interview.schedule', job);
+      await jobOpen(ctx, job.jobId);
       const store = storeFor(ctx.tx);
       const applications: Application[] = [];
       for (const id of new Set(input.applicationIds)) {
@@ -893,6 +901,8 @@ export function applicationUseCases({
       const input = restoreToJobInputSchema.parse(raw);
       const store = storeFor(ctx.tx);
       const applications = await applicationsToTriage(ctx, input.applicationIds);
+      // A closed job takes nobody back until it is reopened (AIV-P1-517): refused before anything moves.
+      for (const jobId of new Set(applications.map((a) => a.jobId))) await jobOpen(ctx, jobId);
       const changes: StageChange[] = [];
       const skipped: string[] = [];
       for (const application of applications) {

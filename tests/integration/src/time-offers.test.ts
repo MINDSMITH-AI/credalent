@@ -793,7 +793,8 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
     await admin.execute(sql`update jobs.job set stage = 'closed', stage_before_close = stage where id = ${jobId}`);
     try {
       await closed(token);
-      await expect(tryOffer(AYESHA, huda, [WED])).rejects.toEqual(new InterviewError('not_interviewing'));
+      // AIV-P1-478: a closed job is refused before anything else is read.
+      await expect(tryOffer(AYESHA, huda, [WED])).rejects.toMatchObject({ name: 'JobClosedError' });
     } finally {
       await admin.execute(
         sql`update jobs.job set stage = ${job?.stage ?? ''}, stage_before_close = null where id = ${jobId}`,

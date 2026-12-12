@@ -222,6 +222,17 @@ export type PackFacts = { id: string; status: string; links: { active: number; e
 export const isShared = (p: PackFacts) => p.links.active + p.links.expired + p.links.revoked > 0;
 
 /**
+ * A job's packs without the ready, never-shared ones whose people already went out in a shared pack of the job
+ * (AIV-P1-477): those were sent another way, so they are no shortlist "to send". `members` are each pack's people.
+ */
+export function unsentPacks<P extends PackFacts>(packs: readonly P[], members: ReadonlyMap<string, readonly string[]>) {
+  const sent = new Set(packs.filter(isShared).flatMap((p) => members.get(p.id) ?? []));
+  return packs.filter(
+    (p) => p.status !== 'ready' || isShared(p) || !(members.get(p.id) ?? []).some((id) => sent.has(id)),
+  );
+}
+
+/**
  * The highest backed score and its row's claim range; ties go to the ranking's order. A row with no evidence to score
  * has no score (AIV-P1-325), so it is never the highest: with only those, no one is scored yet.
  */

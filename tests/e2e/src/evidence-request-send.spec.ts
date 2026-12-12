@@ -91,6 +91,9 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
   await followUp.focus();
   await page.keyboard.press('Space');
   await expect(followUp).not.toBeChecked();
+  await preview(page)
+    .getByRole('textbox', { name: 'Reason, recorded in the audit log' })
+    .fill('Missing backlog evidence');
   const send = preview(page).getByRole('button', { name: 'Send request' });
   await expect(send).toBeEnabled();
   await send.focus();

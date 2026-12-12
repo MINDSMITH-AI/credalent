@@ -61,7 +61,7 @@ export function NavMenu({ menuLabel, navLabel, children, className }: NavMenuPro
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden className="size-5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden className="size-4.5">
           <path d={open ? closeIcon : menuIcon} />
         </svg>
         {menuLabel}

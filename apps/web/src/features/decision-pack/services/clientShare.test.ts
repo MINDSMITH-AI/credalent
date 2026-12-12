@@ -54,7 +54,7 @@ vi.mock('next/navigation', () => ({
 
 const CPO = { name: 'CPO, Payments', email: 'cpo.payments@example.com' };
 const LEAD = { name: 'Panel lead', email: 'panel.lead@example.com' };
-const input = { jobId: JOB, packId: PACK, recipients: [CPO, LEAD] };
+const input = { jobId: JOB, packId: PACK, recipients: [CPO, LEAD], reason: 'Client review' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -74,11 +74,19 @@ beforeEach(() => {
 
 describe('shareWithClient', () => {
   it('Scenario: Several recipients: each gets the preview prepared for them, and one email with their own link', async () => {
-    expect(await shareWithClient(input)).toEqual({ status: 'sent' });
+    // Each link once, to copy, even when emailed (AIV-P1-477).
+    expect(await shareWithClient(input)).toEqual({
+      status: 'sent',
+      links: [
+        { client: CPO.name, url: `https://credalent.example/share/${TOKEN}` },
+        { client: LEAD.name, url: `https://credalent.example/share/${TOKEN2}` },
+      ],
+    });
     expect(fake.sharePack).toHaveBeenCalledWith(
       expect.anything(),
       {
         packId: PACK,
+        reason: 'Client review',
         recipients: [
           { ...CPO, view: { ...preview, preparedFor: CPO.name, accent: 'teal' } },
           { ...LEAD, view: { ...preview, preparedFor: LEAD.name, accent: 'teal' } },

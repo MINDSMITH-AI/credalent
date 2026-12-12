@@ -56,10 +56,10 @@ const read = () => ({
 
 describe('Feature: Against what the job needs', () => {
   it.each([
-    ['LLM systems in production', 'Backed 5 of 5 · job needs 4', 'Above the needed level'],
-    ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'At the needed level'],
-    ['Cost and reliability', 'Backed 1 of 5 · job needs 2', '1 short, claimed'],
-    ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs 2', '2 short, claimed'],
+    ['LLM systems in production', 'Backed 5 of 5 · job needs 4', 'Meets target'],
+    ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'Meets target'],
+    ['Cost and reliability', 'Backed 1 of 5 · job needs 2', 'Claim only'],
+    ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs 2', 'Claim only'],
   ])("Scenario Outline: Sara's competencies: %s shows %s and %s", (name, line, verdict) => {
     show(SARA);
     expect(rowOf(name).textContent).toBe(name + line + verdict);
@@ -98,9 +98,11 @@ describe('Feature: Against what the job needs', () => {
     expect(radar).toBe(`Radar of 6 competencies. ${bars.join('; ')}`);
   });
 
-  it('Scenario: A gap with no claim reads "2 short", and the footnote promises nothing', () => {
+  it('Scenario: A gap with no claim reads "Below target", and the footnote promises nothing', () => {
     show(rows([['Cost and reliability', 1, 1, 3]]));
-    expect(rowOf('Cost and reliability').textContent).toBe('Cost and reliabilityBacked 1 of 5 · job needs 32 short');
+    expect(rowOf('Cost and reliability').textContent).toBe(
+      'Cost and reliabilityBacked 1 of 5 · job needs 3Below target',
+    );
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('At the needed level on 0 of 1 competency');
     expect(screen.queryByText(/would close/)).toBeNull();
     // Fewer than three competencies enclose no shape: no radar, no legend, no "backed shape" sentence.
@@ -114,8 +116,8 @@ describe('Feature: Against what the job needs', () => {
   it.each([
     ['Test automation frameworks', 'Not inspected yet · claimed', 'text-text-2'],
     ['API and contract testing', 'Not inspected yet', 'text-text-2'],
-    ['CI pipeline ownership', '2 short', 'text-warn-text'],
-    ['Performance testing', '3 short, partly claimed', 'text-warn-text'],
+    ['CI pipeline ownership', 'Below target', 'text-text-2'],
+    ['Performance testing', 'Claim only', 'text-warn-text'],
   ])('Scenario Outline: %s reads "%s", with an icon and its tone', (name, verdict, tone) => {
     show(QA([false, false, true, true]));
     const chip = chipOf(name);

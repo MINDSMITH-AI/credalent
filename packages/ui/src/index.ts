@@ -124,6 +124,8 @@ export type { TileProps, TileTone } from './Tile.tsx';
 export { Note } from './Note.tsx';
 export type { NoteProps, NoteTone } from './Note.tsx';
 export { Agent } from './Agent.tsx';
+export { TaskList, TaskRow } from './TaskRow.tsx';
+export type { Task, TaskListProps, TaskRowProps } from './TaskRow.tsx';
 export type { AgentProps, AgentSuggestion } from './Agent.tsx';
 export { Empty } from './Empty.tsx';
 export type { EmptyProps } from './Empty.tsx';

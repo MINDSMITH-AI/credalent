@@ -8,7 +8,7 @@ import { packUseCases, type PackStore, type Ports } from './packs.ts';
 const id = (n: number) => `0190d4a2-0000-7000-9000-${String(n).padStart(12, '0')}`;
 const AYESHA = id(1); // recruiter
 const FAISAL = id(2); // the job's hiring owner
-const JOB = { jobId: id(10), clientId: null, hiringOwnerUserId: FAISAL };
+const JOB = { jobId: id(10), clientId: null, hiringOwnerUserId: FAISAL, stage: 'decision' as const };
 const V2 = id(11);
 const [SARA, ARJUN, HUDA] = [id(20), id(21), id(22)] as const;
 const PACK = id(30);

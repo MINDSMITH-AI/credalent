@@ -133,6 +133,7 @@ test.beforeAll(async () => {
       const shared = await decisions.createPack(ctx, { reason, jobId: job.id, name: 'Client shortlist', members });
       for (const client of ['CPO, Payments', 'CTO, Payments'])
         await decisions.sharePack(ctx, {
+          reason: 'Client review',
           packId: shared.packId,
           recipients: [{ name: client, email: 'client.payments@example.com', view: { members: members.slice(0, 1) } }],
         });

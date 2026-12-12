@@ -41,9 +41,14 @@ export function useRankingController({
   const router = useRouter();
   // Read once: useSearchParams does not follow the URL while a server refresh is in flight, so a tick read back from
   // it would not show, and the next tick would start from the stale selection (AIV-P1-149).
-  const [picked, setPicked] = useState(useSearchParams().get('selected'));
+  const params = useSearchParams();
+  const [picked, setPicked] = useState(params.get('selected'));
+  const stageParam = params.get('stage');
   const selectedIds = parseSelected(picked, liveRows(allRows));
-  const [filters, setFilters] = useState<RankingFilters>(NO_FILTERS);
+  // "?stage=interview" (AIV-P1-477): the Decision panel's link opens the ranking on the people chosen for interview.
+  const [filters, setFilters] = useState<RankingFilters>(() =>
+    stageParam === 'interview' ? { ...NO_FILTERS, stage: 'interview' } : NO_FILTERS,
+  );
   const [hidden, setHidden] = useState<HideableColumn[]>([...HIDDEN_BY_DEFAULT]);
   const [panelId, setPanelId] = useState<string | null>(null);
   // A removed application leaves the list, its counts and the chart until "Stage: Removed" shows it (AIV-P1-465); the

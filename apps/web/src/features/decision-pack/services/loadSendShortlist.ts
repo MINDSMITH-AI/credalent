@@ -1,6 +1,6 @@
 import 'server-only';
 import { calendarDate, undoable, UNDO_MS, PackError } from '@credalent/decisions';
-import { IntakeError } from '@credalent/intake';
+import { chosenOrDecided, IntakeError } from '@credalent/intake';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
+  type UnscoredRow,
   answerByChoices,
   decisionPackOf,
   shortlistRows,
@@ -33,11 +34,20 @@ import {
 export async function shortlistIn(
   ctx: WorkspaceContext,
   jobId: string,
-): Promise<{ rows: ShortlistRow[]; applicants: number; notAssessed: number }> {
+): Promise<{
+  rows: ShortlistRow[];
+  applicants: number;
+  notAssessed: number;
+  interviewed: number;
+  unscored: UnscoredRow[];
+}> {
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
+  // At "Chosen for interview" or later (AIV-P1-477), scored or not: the Decision panel counts them.
+  const interviewed = new Set(applicants.filter((a) => chosenOrDecided(a.stage)).map((a) => a.personId)).size;
   const ranking = await getAssessment().listRanking(ctx, jobId);
   const people = new Set(applicants.map((a) => a.personId)).size;
-  if (ranking.status !== 'ranked') return { rows: [], applicants: people, notAssessed: people };
+  if (ranking.status !== 'ranked')
+    return { rows: [], applicants: people, notAssessed: people, interviewed, unscored: [] };
   const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
   const names = new Map(
     rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => [c.id, c.name] as const) : [],
@@ -45,7 +55,16 @@ export async function shortlistIn(
   // A removed application (AIV-P1-465) is off the job: it is neither offered nor sent.
   const rows = liveRows(toCandidateRows(applicants, ranking.rows, (id) => names.get(id)));
   // "3 not assessed yet" (AIV-P1-471): on the job, with no result; a headline never judges them.
-  return { rows: shortlistRows(rows), applicants: people, notAssessed: rows.length - assessedRows(rows).length };
+  return {
+    rows: shortlistRows(rows),
+    applicants: people,
+    notAssessed: rows.length - assessedRows(rows).length,
+    interviewed,
+    // Listed, never sent: a pack holds scored people only (AIV-P1-477).
+    unscored: rows
+      .filter((r) => r.score === null)
+      .map((r) => ({ candidateId: r.personId, name: r.name, noEvidence: Boolean(r.noEvidence) })),
+  };
 }
 
 /**
@@ -106,7 +125,7 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
       const me = await getIdentity().getUser(ctx.userId, ctx);
       // Newest first; a decided pack is still an earlier shortlist, opened on its own page.
       const packs = await getDecisions().listPacks(ctx, jobId);
-      const { rows, applicants, notAssessed } = await shortlistIn(ctx, jobId);
+      const { rows, applicants, notAssessed, interviewed, unscored } = await shortlistIn(ctx, jobId);
       const guide = (await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)) !== null;
       const target = decisionPackOf(packs);
       const pack = target ? await getDecisions().getPack(ctx, target.id) : null;
@@ -124,12 +143,16 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
         location: header.job.location,
         applicants,
         notAssessed,
+        interviewed,
+        unscored,
         rows,
         guide,
         decision,
         recipient: owner ? { name: owner.displayName ?? owner.email, email: owner.email } : null,
         answerBy: answerByChoices(new Date(), timeZone),
         outbound: outboundOn(),
+        // How long a link made now works, which the send's confirm states (AIV-P1-477).
+        linkDays: (await getWorkspaces().getSettings(ctx)).clientShareLinkDays,
         workspace: (await getWorkspaces().getWorkspace(ctx))?.name ?? '',
         sender: me?.displayName ?? '',
         sent: await latestSend(

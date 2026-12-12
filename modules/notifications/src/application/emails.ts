@@ -296,6 +296,8 @@ export type RecheckReads = {
   stage(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<string | null>;
   /** Whether the candidate is still on file and has not asked for their data to be deleted (the candidates module). */
   person(tx: Tx, workspaceId: string, candidateId: string): Promise<boolean>;
+  /** The job's stage (the jobs module), or null when there is none: an email about a closed job is not sent (AIV-P1-517). */
+  jobStage(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
 };
 
 /** The decision each decision email announces (AIV-P2-073): it goes only while that is still the recorded decision. */
@@ -306,8 +308,9 @@ const ANNOUNCES: Partial<Record<TemplateName, string>> = {
 
 /**
  * Whether an email may still go when the worker sends it (AIV-P2-075): one about a candidate's application goes only
- * while the person is on file and has not asked for their data to be deleted, the application exists and is not withdrawn, and, for a decision email, its decision is
- * still the one recorded. An email about no application is always due.
+ * while the person is on file and has not asked for their data to be deleted, the application exists and is not withdrawn, its
+ * job is not closed (AIV-P1-517: one held for "tomorrow" stays unsent after a close), and, for a decision email, its decision
+ * is still the one recorded. An email about no application is always due.
  */
 // shortcut: a candidate merged into another after the email was queued is skipped (the application moved to the
 // survivor); follow the merge (candidates' survivingPersonAsSystem) if a pilot recruiter meets it.
@@ -317,6 +320,7 @@ export async function stillDue(reads: RecheckReads, tx: Tx, row: MessageRow): Pr
   if (!(await reads.person(tx, workspaceId, candidateId))) return false;
   const stage = await reads.stage(tx, workspaceId, candidateId, jobId);
   if (stage === null || stage === 'withdrawn') return false;
+  if ((await reads.jobStage(tx, workspaceId, jobId)) === 'closed') return false;
   // The column holds only TEMPLATES' names: queueEmail refuses any other before writing.
   const announced = ANNOUNCES[row.template as TemplateName];
   return !announced || (await reads.decision(tx, workspaceId, candidateId, jobId)) === announced;

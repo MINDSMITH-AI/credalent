@@ -32,6 +32,7 @@ function setup(authorize: Ports['authorize']) {
     clientNames: vi.fn(),
     displayNames,
     jobResource: async () => JOB,
+    jobOpen: async () => undefined,
     isSyntheticWorkspace: async () => false,
     newId: () => 'id',
     now: () => at,
@@ -117,6 +118,7 @@ describe('receiveBatch', () => {
       clientNames: vi.fn(),
       displayNames: vi.fn(),
       jobResource: async () => JOB,
+      jobOpen: async () => undefined,
       isSyntheticWorkspace: async () => false,
       newId: () => `id${calls.length}`,
       now: () => at,
@@ -210,6 +212,7 @@ describe('receiveCareersApplication', () => {
       clientNames: vi.fn(),
       displayNames: vi.fn(),
       jobResource: async () => JOB,
+      jobOpen: async () => undefined,
       isSyntheticWorkspace: async () => false,
       newId: () => 'id',
       now: () => at,
@@ -305,6 +308,7 @@ function setupChoose(
   authorize: Ports['authorize'] = async () => undefined,
   packed: string[] = [],
   openRequests: string[] = [],
+  jobOpen: Ports['jobOpen'] = async () => undefined,
 ) {
   const calls: string[] = [];
   const removal = {
@@ -346,6 +350,7 @@ function setupChoose(
     clientNames: vi.fn(),
     displayNames: vi.fn(),
     jobResource: async (_ctx, jobId) => (jobId === JOB.jobId ? JOB : null),
+    jobOpen,
     isSyntheticWorkspace: async () => false,
     newId: () => 'id',
     now: () => at,
@@ -692,6 +697,24 @@ describe('restoreToJob', () => {
     expect(calls).toEqual([`stage:${id(1)}`, `audit:${id(1)}`]);
   });
 
+  // SAFETY: mutation check: removed the jobOpen loop from restoreToJob -> this test failed (Rana's application moved)
+  it('Scenario: restoring to a closed job is refused, and nothing moves or is audited (AIV-P1-517)', async () => {
+    const closed = Object.assign(new Error('This job is closed. Reopen it to make changes.'), {
+      name: 'JobClosedError',
+    });
+    const { useCases, calls } = setupChoose(
+      [{ ...app(1, 'removed'), removedFromStage: 'assessing' }],
+      undefined,
+      [],
+      [],
+      async () => {
+        throw closed;
+      },
+    );
+    await expect(useCases.restoreToJob(recruiter, { applicationIds: [id(1)] })).rejects.toBe(closed);
+    expect(calls).toEqual([]);
+  });
+
   it('chooseForInterview skips a removed application until it is restored', async () => {
     const { useCases, createInterview } = setupChoose([{ ...app(1, 'removed'), removedFromStage: 'assessing' }]);
     const result = await useCases.chooseForInterview(recruiter, {
@@ -737,6 +760,7 @@ describe('checkBatch', () => {
       clientNames: async () => new Map([[CLIENT, 'Falcon Pay']]),
       displayNames: vi.fn(),
       jobResource: async () => job,
+      jobOpen: async () => undefined,
       isSyntheticWorkspace: async () => false,
       newId: () => 'id',
       now: () => at,
@@ -821,6 +845,7 @@ function setupLink(
     clientNames: vi.fn(),
     displayNames: vi.fn(),
     jobResource: async () => JOB,
+    jobOpen: async () => undefined,
     isSyntheticWorkspace: async () => false,
     newId: () => 's1',
     now: () => at,
