@@ -131,7 +131,7 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
               <li
                 key={step}
                 className={`relative flex flex-col gap-1 rounded-[14px] border p-4 xl:me-7 ${
-                  index === 0 ? 'border-text bg-text text-on-action' : 'border-border-strong bg-surface text-text'
+                  index === 0 ? 'border-panel bg-panel text-on-panel' : 'border-border-strong bg-surface text-text'
                 } ${index < STEPS.length - 1 ? ARROW : ''}`}
               >
                 <span aria-hidden="true" className="font-mono text-[11px] opacity-70">

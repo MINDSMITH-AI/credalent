@@ -247,7 +247,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
     <Card as="section" aria-labelledby={id} contentClassName="flex items-start gap-4.5 max-sm:flex-col max-sm:gap-3">
       <span
         aria-hidden="true"
-        className="grid size-8.5 shrink-0 place-items-center rounded-full bg-text font-mono font-bold text-on-action"
+        className="grid size-8.5 shrink-0 place-items-center rounded-full bg-panel font-mono font-bold text-on-panel"
       >
         {n}
       </span>

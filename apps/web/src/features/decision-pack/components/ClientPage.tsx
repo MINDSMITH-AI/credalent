@@ -302,7 +302,7 @@ function Card({
     >
       {/* SAFETY: "Recommended" only from the recruiter's choice, never the first position (AIV-P1-471, AGENTS.md 1.5). */}
       <span
-        className={`mx-6 mt-6 self-center rounded-full px-2.5 py-0.5 font-mono text-meta font-bold ${m.recommended ? 'bg-text text-on-action' : 'bg-surface-subtle text-text'}`}
+        className={`mx-6 mt-6 self-center rounded-full px-2.5 py-0.5 font-mono text-meta font-bold ${m.recommended ? 'bg-panel text-on-panel' : 'bg-surface-subtle text-text'}`}
       >
         {m.recommended ? t('recommended') : t('option', { n: index + 1 })}
       </span>
