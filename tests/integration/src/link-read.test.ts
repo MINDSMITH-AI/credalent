@@ -39,7 +39,9 @@ const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src
 const en = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', '..', '..', 'packages', 'i18n', 'messages', 'en.json'), 'utf8'),
 ) as {
+  candidateProfile: { cvLink: { reason: Record<string, string> } };
   evidence: {
+    sourceVia: Record<string, string>;
     provenance: Record<string, string>;
     linkStatus: Record<string, string>;
     unusualContent: Record<string, string>;
@@ -72,6 +74,10 @@ const ESSAY = [
   'against it before release. Recall at five rose from 0.61 to 0.83 after we split long policy pages into sections',
   'and added the merchant category to every chunk. Latency stayed under 300 ms at the 95th percentile.',
 ];
+const OKR = [
+  'OKR case study: one product strategy for three teams',
+  'Cut the roadmap to four bets and tied each to a quarterly key result; two shipped in the first quarter.',
+];
 const html = (body: string) => new HttpResponse(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
 /** Every request that left, as "<address connected to> <Host header><path>". */
@@ -99,6 +105,8 @@ const server = setupServer(
   }),
   http.get(`https://${PUBLIC}/huge`, () => html(`<p>${'x'.repeat(2 * 1024 * 1024 + 1)}</p>`)),
   http.get(`https://${PUBLIC}/case-study`, () => html(page('Case study', ['Private case study.']))),
+  http.get(`https://${PUBLIC}/karim/okr-case-study`, () => html(page('OKR case study', OKR))),
+  http.get(`https://${PUBLIC}/tarek/gone`, () => new HttpResponse('Not here', { status: 404 })),
   http.get(`https://${PUBLIC}/slow`, async () => {
     await delay(1_500);
     return html(page('Slow', ['Slow page.']));
@@ -107,6 +115,7 @@ const server = setupServer(
 
 const DNS: Record<string, string> = {
   [SHOP]: PUBLIC,
+  'portfolio.credalent.example': PUBLIC,
   'private.credalent.example': PUBLIC,
   'intranet.credalent.example': '10.0.4.12',
   'metadata.credalent.example': '169.254.169.254',
@@ -426,5 +435,74 @@ describe('The synthetic purge', () => {
     expect(Number(before?.['chunks'])).toBeGreaterThan(0);
     await as(w1, (ctx) => evidence.purgeSyntheticEvidence(ctx));
     expect([...(await count())]).toEqual([{ chunks: 0, reads: 0 }]);
+  });
+});
+
+// AIV-P1-470: a work link written in a CV. parseCv queues it with `via: 'cv'` (tests/integration/src/cv-parse.test.ts);
+// here the read is requested the same way and marked as the CV's, then the worker reads it.
+async function fromCv(name: string, url: string) {
+  const candidateId = await person(name);
+  const { sourceId } = await as(w1, (ctx) =>
+    evidence.requestLinkRead(ctx, { candidateId, url, label: 'Linked work', synthetic: true }),
+  );
+  await withWorkspace(app, w1, (tx) =>
+    tx.execute(sql`update evidence.link_read set via = 'cv' where source_id = ${sourceId}`),
+  );
+  sent.length = 0;
+  const settled = await relayAndConsume();
+  const links = await as(w1, (ctx) => evidence.listWorkLinks(ctx, candidateId, JOB));
+  return { candidateId, sourceId, settled, requests: [...sent], links, ...(await read(candidateId, sourceId)) };
+}
+
+describe('Feature: Read the work links in a CV (AIV-P1-470)', () => {
+  it('Scenario: A portfolio link in a CV is read and cited "from a link in the CV", capped, "Authorship unclear"', async () => {
+    const url = 'https://portfolio.credalent.example/karim/okr-case-study';
+    const karim = await fromCv('Karim Nasser', url);
+    expect(karim.settled).toEqual(['complete']);
+    expect(
+      karim.items.map(({ provenance, strength, limit, source }) => ({ provenance, strength, limit, via: source.via })),
+    ).toEqual([
+      {
+        provenance: 'submitted',
+        strength: 'medium',
+        limit: 'Authorship unclear: a link in the CV is the candidate’s own statement.',
+        via: 'cv',
+      },
+    ]);
+    expect(en.evidence.sourceVia['cv']).toBe('from a link in the CV');
+    expect(karim.links).toEqual([
+      { sourceId: karim.sourceId, url, kind: 'link', status: 'read', via: 'cv', failure: null },
+    ]);
+  });
+
+  it('Scenario: An unreadable link counts zero, with the reason "the page was not found"', async () => {
+    const tarek = await fromCv('Tarek Mansour', 'https://portfolio.credalent.example/tarek/gone');
+    expect(tarek.items).toEqual([]);
+    expect(tarek.links).toMatchObject([{ status: 'not_reachable', via: 'cv', failure: 'not_found' }]);
+    expect(en.candidateProfile.cvLink.reason['not_found']).toBe('the page was not found');
+  });
+
+  it('Scenario: The fetcher refuses internal addresses: nothing is fetched, "this address is not allowed"', async () => {
+    const doc = await fromCv('Karim Nasser', 'https://169.254.169.254/latest/meta-data');
+    expect(doc.requests).toEqual([]);
+    expect(doc.links).toMatchObject([{ status: 'not_reachable', failure: 'refused_address' }]);
+    expect(en.candidateProfile.cvLink.reason['refused_address']).toBe('this address is not allowed');
+  });
+
+  // SAFETY: mutation check: added the read's url to the "link read" log line -> this test failed
+  it('Scenario: Nothing from the link reaches the logs: the source id, outcome and byte count only', async () => {
+    const info = vi.spyOn(log, 'info');
+    try {
+      const doc = await fromCv('Fatima Al Hammadi', 'https://portfolio.credalent.example/karim/okr-case-study');
+      const line = info.mock.calls.find((call) => call[1] === 'link read');
+      expect(line?.[0]).toEqual({
+        'evidence.source_id': doc.sourceId,
+        'credalent.evidence.link_outcome': 'read',
+        'credalent.evidence.link_bytes': expect.any(Number),
+      });
+      expect(JSON.stringify(info.mock.calls)).not.toMatch(/credalent\.example|okr|karim|fatima/i);
+    } finally {
+      info.mockRestore();
+    }
   });
 });

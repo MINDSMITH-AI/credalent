@@ -15,6 +15,7 @@ import {
   type SourceDescription,
 } from '../domain/evidence.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
+import type { LinkVia } from '../domain/link.ts';
 import type { RepositoryVia } from '../domain/repository.ts';
 import {
   crossApplicantMatches,
@@ -29,10 +30,10 @@ import {
 
 /**
  * An item with its source and the links to the asked job's competencies. `via` is how a repository read came about
- * (AIV-P1-112): provenance for the source chip (AIV-P1-118), never read by assessment or ranking.
+ * (AIV-P1-112), or `cv` for a link written in the CV (AIV-P1-470): provenance for the source chip (AIV-P1-118), never read by assessment or ranking.
  */
 export type EvidenceItemView = EvidenceItem & {
-  source: EvidenceSource & { via: RepositoryVia | null };
+  source: EvidenceSource & { via: RepositoryVia | LinkVia | null };
   competencies: CompetencyLink[];
   /** A contradiction on the item no person has resolved yet: "Contradiction: check" (AIV-P1-275). Absent reads false. */
   openContradiction?: boolean;

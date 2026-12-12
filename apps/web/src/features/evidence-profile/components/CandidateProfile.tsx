@@ -21,6 +21,8 @@
 // Deviation (AIV-P1-202): "Correct name" sits after the job line in the shared header, not beside the name.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
+// Deviation (AIV-P1-469): no artboard draws "Add a work link" (beside Archive) or the links members added (with the
+// listed profiles under "Full detail"); see AddWorkLink and ListedProfiles.
 // Deviation (AIV-P2-140): no artboard draws Archive; the header carries the shared Archived chip (icon and word) and an
 // Archive or Restore button beside "Correct name", opening the shared preview-confirm card.
 
@@ -157,6 +159,7 @@ export function CandidateProfile({
   feedback,
   glance = { row: null, rows: [] },
   onArchive,
+  addLink,
 }: {
   view: CandidateProfileView;
   /** Simple mode's summary, the band and "Why" read the job's ranking (AIV-P1-264). */
@@ -171,6 +174,8 @@ export function CandidateProfile({
   rename?: NameView | undefined;
   /** "Archive" or "Restore" (AIV-P2-140), opening its preview; for admins and recruiters, decided on the server. */
   onArchive?: (() => void) | undefined;
+  /** "Add a work link" (AIV-P1-469), from the feature that owns it; for admins and recruiters, decided on the server. */
+  addLink?: ReactNode;
   /** "Resolve" on an "Also submitted by another applicant" note (AIV-P1-133); the server shows notes only to those who may. */
   resolve?: DuplicateView | undefined;
   /** The element id the address's #fragment names: the competency that holds it is opened (AIV-P1-257). */
@@ -263,6 +268,7 @@ export function CandidateProfile({
                 {t(view.archived ? 'people.archive.restore' : 'people.archive.archive')}
               </Button>
             )}
+            {addLink}
           </div>
         }
         actions={<HeaderActions actions={actions} compare={score ? glance : null} jobId={view.jobId} />}
@@ -383,10 +389,17 @@ export function CandidateProfile({
               {t('candidateProfile.uncited', { count: view.uncitedLinkCount })}
             </p>
           )}
-          {(view.listedProfiles.length > 0 || view.unavailableRepositories.length > 0) && (
+          {(view.listedProfiles.length > 0 ||
+            view.unavailableRepositories.length > 0 ||
+            view.addedLinks.length > 0 ||
+            view.cvLinks.length > 0 ||
+            view.cvLinksNotRead > 0) && (
             <ListedProfiles
               claims={view.listedProfiles}
               unavailableRepositories={view.unavailableRepositories}
+              addedLinks={view.addedLinks}
+              cvLinks={view.cvLinks}
+              cvLinksNotRead={view.cvLinksNotRead}
               onRequestEvidence={actions?.requestEvidence ?? null}
             />
           )}

@@ -467,11 +467,11 @@
     "repositoryStatus": {
       "pending": "Reading the commit history…",
       "not_accessible": "This repository is private or no longer exists.",
-      "fork": "This repository is a fork. Forked code is not counted as the candidate’s work.",
-      "plainLink": "Only public GitHub repository links can be read. This link is kept on the candidate as a plain link."
+      "fork": "This repository is a fork. Forked code is not counted as the candidate’s work."
     },
     "sourceVia": {
-      "cv_profile": "from the GitHub profile in the CV"
+      "cv_profile": "from the GitHub profile in the CV",
+      "cv": "from a link in the CV"
     },
     "request": {
       "send": "Send request"
@@ -534,6 +534,28 @@
     "unusualContent": {
       "title": "Unusual content in this source",
       "hidden_text": "This text is hidden in the file"
+    },
+    "addLink": {
+      "open": "Add a work link",
+      "title": "Add a work link",
+      "url": "Work link",
+      "placeholder": "https://",
+      "origin": "Where did this link come from?",
+      "origins": {
+        "candidate": "From the candidate",
+        "found": "Found by me"
+      },
+      "note": "Credalent reads the work at this link. Adding it says where the work is, not who wrote it.",
+      "confirm": "Add link",
+      "adding": "Adding…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "errors": {
+        "invalidUrl": "Enter a link that starts with https://",
+        "exists": "This link is already on {name}’s evidence.",
+        "notReadable": "Add {name}’s CV again to confirm it before adding a link.",
+        "failed": "That did not go through. Try again."
+      }
     }
   },
   "money": {
@@ -4916,6 +4938,38 @@
       "cancelLabel": "Cancel the email scheduled for {at, date, dayMonth}, {at, time, clock} {zone}",
       "cancelFailed": "It could not be cancelled: it may have gone already. Reload the page to see where it stands.",
       "cancelled": "Cancelled. It will not be sent."
+    },
+    "addedLink": {
+      "title": "Work link",
+      "line": "Linked by {mine, select, true {you} other {{name}}} on {at, date, dayMonth} · {state}",
+      "someone": "a former member",
+      "state": {
+        "reading": "Reading…",
+        "read": "Read",
+        "fork": "A fork, not counted",
+        "notRead": "Could not be read"
+      }
+    },
+    "cvLink": {
+      "title": "Link listed, could not be read: {reason}",
+      "limit": "Credalent could not read this page, so none of its work was inspected and it counts zero. The candidate can send it another way.",
+      "request": "Ask the candidate for this work another way",
+      "notRead": "{count, plural, one {# more link in the CV was not read} other {# more links in the CV were not read}}",
+      "reason": {
+        "refused_url": "only https links without a password can be read",
+        "refused_address": "this address is not allowed",
+        "robots": "the site does not allow reading",
+        "redirects": "the page redirects too many times",
+        "too_large": "the page is too large",
+        "not_html": "it is not a web page",
+        "not_found": "the page was not found",
+        "login_required": "the page needs a sign-in",
+        "status": "the site answered with an error",
+        "timeout": "the page took too long to answer",
+        "network": "the site could not be reached",
+        "empty": "the page has no text",
+        "unknown": "the page could not be opened"
+      }
     }
   },
   "aiFeedback": {

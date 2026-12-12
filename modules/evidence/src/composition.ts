@@ -38,7 +38,7 @@ import type { WorkspacesContract } from '@credalent/workspaces';
 import { documentReadUseCases, readDocument, type DocumentPorts, type ReadPorts } from './application/documentRead.ts';
 import { evidenceUseCases, type Ports } from './application/evidence.ts';
 import { followUpDue, startFollowUps, type FollowUpPorts } from './application/followUps.ts';
-import { linkReadUseCases, readLink, type FetchPage, type LinkPorts } from './application/linkRead.ts';
+import { linkReadUseCases, queueLinkRead, readLink, type FetchPage, type LinkPorts } from './application/linkRead.ts';
 import { MappingBusy, mapEvidence, mappingUseCases, type MappingPorts } from './application/mapping.ts';
 import {
   type ApprovedRubricPort,
@@ -295,7 +295,12 @@ export function createEvidence(
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
     ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
-    ...listedProfileUseCases({ ...ports, profileStoreFor: profileExpansionStore, readStoreFor: repositoryReadStore }),
+    ...listedProfileUseCases({
+      ...ports,
+      profileStoreFor: profileExpansionStore,
+      readStoreFor: repositoryReadStore,
+      linkStoreFor: linkReadStore,
+    }),
     ...cvParseUseCases({
       ...ports,
       cvStoreFor: cvParseStore,
@@ -1262,6 +1267,13 @@ export function createFileReadHandlers(config: {
         workspaceId,
         input,
       ),
+    queueLink: (tx, workspaceId, input) =>
+      queueLinkRead(
+        { linkStoreFor: linkReadStore, publishLinkReadRequested, newId: uuidv7, now },
+        tx,
+        workspaceId,
+        input,
+      ),
     queueProfile: (tx, workspaceId, input) =>
       queueProfileExpansion(
         { profileStoreFor: profileExpansionStore, publishExpandRequested, newId: uuidv7, now },
@@ -1397,8 +1409,18 @@ export function createLinkReadHandler(config: {
     handle: (tx, { sourceId }, { workspaceId }) =>
       withSpan('evidence link read', async () => {
         const result = await readLink(ports, tx, workspaceId, sourceId);
+        if (!result) return;
         // SAFETY: the count only, as for file reads (AGENTS.md 1.2).
-        if (result) annotateSpan({ 'credalent.evidence.unusual_count': result.notes });
+        annotateSpan({ 'credalent.evidence.unusual_count': result.notes });
+        // SAFETY: the source id, the outcome (a listed word) and the byte count only: never the link or the page.
+        log.info(
+          {
+            'evidence.source_id': sourceId,
+            'credalent.evidence.link_outcome': result.failure ?? 'read',
+            'credalent.evidence.link_bytes': result.bytes,
+          },
+          'link read',
+        );
       }),
   };
 }

@@ -21,7 +21,7 @@ import { receiveConfirmed } from './confirmedBatch.ts';
 import { createIntake, readApplicationSourceAsSystem } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
-import { ForbiddenError, type Role, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import { type Role, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,8 @@ const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src
 const AP = '0190d4a2-0000-7000-8000-00000000a1e1';
 const RAMI = '0190d4a2-0000-7000-8000-0000000000e1';
 const HEAD = '0190d4a2-0000-7000-8000-0000000000e2';
+const RECRUITER = '0190d4a2-0000-7000-8000-0000000000e3';
+const OTHER_RECRUITER = '0190d4a2-0000-7000-8000-0000000000e4';
 const NOW = new Date('2026-11-20T09:00:00.000Z');
 const SARA_REPO = 'https://github.com/sara-credalent-example/merchant-assistant';
 const READ_REQUESTED = 'RepositoryReadRequested.v1';
@@ -61,10 +63,10 @@ const urlFor = (role: string) =>
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId }, workspaceId, fn);
 
-const addMember = (userId: string, role: Role) =>
-  withWorkspace(app, demo, (tx) =>
+const addMember = (userId: string, role: Role, workspace = demo) =>
+  withWorkspace(app, workspace, (tx) =>
     tx.execute(
-      sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${demo}, ${userId}, ${role}, 'active')`,
+      sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${workspace}, ${userId}, ${role}, 'active')`,
     ),
   );
 
@@ -188,6 +190,8 @@ beforeAll(async () => {
   qa = await newJob('QA Automation Engineer');
   await addMember(RAMI, 'interviewer');
   await addMember(HEAD, 'hiring_owner');
+  await addMember(RECRUITER, 'recruiter');
+  await addMember(OTHER_RECRUITER, 'recruiter', other);
   for (const userId of [RAMI, HEAD]) await as(AP, demo, (ctx) => workspaces.grantJobAccess(ctx, { userId, jobId: qa }));
 });
 
@@ -236,7 +240,7 @@ describe('Scenario Outline: The same repository queues one read whatever the pat
     [
       'a link AP adds',
       async () => {
-        await as(AP, demo, (ctx) => intake.addLink(ctx, sara.applicationId, `${SARA_REPO}/?tab=readme`));
+        await as(AP, demo, (ctx) => intake.addLink(ctx, sara.applicationId, `${SARA_REPO}/?tab=readme`, 'candidate'));
         await relayAndConsume();
       },
     ],
@@ -346,7 +350,7 @@ describe('Scenario Outline: A link that is not a GitHub repository is refused an
     'https://github.com/omar-credalent-example',
   ])('%s: no read is queued and the link stays on the application', async (link) => {
     const omar = await receive(arrival(sae, 'Omar Al Suwaidi', []));
-    const { sourceId } = await as(AP, demo, (ctx) => intake.addLink(ctx, omar.applicationId, link));
+    const { sourceId } = await as(AP, demo, (ctx) => intake.addLink(ctx, omar.applicationId, link, 'candidate'));
     expect(await relayAndConsume()).toEqual(['complete']);
     expect(await reads(omar.personId)).toEqual([]);
     expect(await readRequests(omar.personId)).toEqual([]);
@@ -359,34 +363,61 @@ describe('Scenario Outline: A link that is not a GitHub repository is refused an
   });
 });
 
-describe('Scenario Outline: Only people who can reach the job can add a link', () => {
-  // SAFETY: mutation check: remove the job-scope check in addLink (the jobResource lookup and authorize) -> both rows failed (the link was stored and queued)
-  it.each([
-    ['Rami Panel', 'an interviewer', RAMI],
-    ['Head of Quality', 'a hiring owner', HEAD],
-  ])(
-    '%s, %s granted only "QA Automation Engineer", is refused with 403 and nothing is stored, queued or audited',
-    async (_, __, userId) => {
-      const tables = ['intake.application_source', 'intake.outbox', 'evidence.repository_read', 'audit.entry'];
-      const before = await Promise.all(tables.map(count));
-      await expect(as(userId, demo, (ctx) => intake.addLink(ctx, sara.applicationId, SARA_REPO))).rejects.toThrow(
-        ForbiddenError,
-      );
-      expect(await Promise.all(tables.map(count))).toEqual(before);
-    },
-  );
-
-  it('on a job they are granted, an interviewer can add a link', async () => {
-    const qaApplicant = await as(AP, demo, (ctx) =>
-      receiveConfirmed(intake, ctx, arrival(qa, 'Hessa Al Mazrouei', [])),
-    );
-    await expect(
-      as(RAMI, demo, (ctx) =>
-        intake.addLink(ctx, qaApplicant.applicationId, 'https://github.com/hessa-credalent-example/checkout-e2e'),
-      ),
-    ).resolves.toEqual({ sourceId: expect.any(String) });
+describe('Scenario Outline: Only admins and recruiters on the job may add a link (AIV-P1-469)', () => {
+  let tarek: { personId: string; applicationId: string };
+  const TAREK_REPO = 'https://github.com/example-org/platform-sre';
+  beforeAll(async () => {
+    tarek = await as(AP, demo, (ctx) => receiveConfirmed(intake, ctx, arrival(qa, 'Tarek Mansour', [])));
     await relayAndConsume();
-    expect(await reads(qaApplicant.personId)).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: removed authorize(ctx, 'application.add_link', job) from addLink -> the hiring owner and interviewer rows failed (the link was stored, queued and audited)
+  it.each([
+    ["the job's hiring owner", HEAD, () => demo],
+    ['an interviewer granted the job', RAMI, () => demo],
+    ['a recruiter in another workspace', OTHER_RECRUITER, () => other],
+  ])('%s is refused and nothing is stored, queued or audited', async (_, userId, workspace) => {
+    const tables = ['intake.application_source', 'intake.outbox', 'evidence.repository_read', 'audit.entry'];
+    const before = await Promise.all(tables.map(count));
+    await expect(
+      as(userId, workspace(), (ctx) => intake.addLink(ctx, tarek.applicationId, TAREK_REPO, 'candidate')),
+    ).rejects.toThrow(userId === OTHER_RECRUITER ? 'Application not found' : 'Forbidden');
+    expect(await Promise.all(tables.map(count))).toEqual(before);
+  });
+
+  it('a recruiter adds it: stored with who added it, read, and audited last as evidence.link_added, never the link', async () => {
+    const { sourceId } = await as(RECRUITER, demo, (ctx) =>
+      intake.addLink(ctx, tarek.applicationId, TAREK_REPO, 'candidate'),
+    );
+    await relayAndConsume();
+    expect((await reads(tarek.personId)).map((r) => [r.url, r.status])).toEqual([[TAREK_REPO, 'pending']]);
+    expect(await as(RECRUITER, demo, (ctx) => intake.listAddedLinks(ctx, tarek.applicationId))).toEqual([
+      { sourceId, url: TAREK_REPO, addedBy: RECRUITER, addedAt: NOW },
+    ]);
+    const [last] = await admin.execute<Record<string, unknown>>(
+      sql`select action, actor_type, actor_id, subject_type, subject_id, after, occurred_at from audit.entry
+          where workspace_id = ${demo} order by seq desc limit 1`,
+    );
+    expect(last).toEqual({
+      action: 'evidence.link_added',
+      actor_type: 'user',
+      actor_id: RECRUITER,
+      subject_type: 'application',
+      subject_id: tarek.applicationId,
+      after: { jobId: qa, sourceId, origin: 'candidate' },
+      occurred_at: '2026-11-20 09:00:00+00',
+    });
+    expect(JSON.stringify(last)).not.toMatch(/github|platform-sre/);
+  });
+
+  // SAFETY: mutation check: removed the hasLink check from addLink -> this test failed (a second source was stored and announced)
+  it('the same link twice is refused, and nothing new is queued or audited', async () => {
+    const tables = ['intake.application_source', 'intake.outbox', 'audit.entry'];
+    const before = await Promise.all(tables.map(count));
+    await expect(
+      as(RECRUITER, demo, (ctx) => intake.addLink(ctx, tarek.applicationId, TAREK_REPO, 'found')),
+    ).rejects.toMatchObject({ code: 'link_exists' });
+    expect(await Promise.all(tables.map(count))).toEqual(before);
   });
 });
 
@@ -414,10 +445,12 @@ describe('Scenario: Repository links never reach logs or telemetry', () => {
       failNextArrival = true;
       expect(await relayAndConsume()).toEqual(['abandon', 'complete']);
       await as(AP, demo, (ctx) =>
-        intake.addLink(ctx, huda.applicationId, 'https://gitlab.com/huda-credalent-example/x'),
+        intake.addLink(ctx, huda.applicationId, 'https://gitlab.com/huda-credalent-example/x', 'candidate'),
       );
       await relayAndConsume();
-      await as(RAMI, demo, (ctx) => intake.addLink(ctx, huda.applicationId, SARA_REPO)).catch(() => undefined);
+      await as(RAMI, demo, (ctx) => intake.addLink(ctx, huda.applicationId, SARA_REPO, 'candidate')).catch(
+        () => undefined,
+      );
       const all = lines.join('');
       for (const value of ['github.com', 'gitlab.com', 'merchant-assistant', 'credalent-example', '@example.com'])
         expect(all).not.toContain(value);

@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-import type { CvCheck } from '../domain/application.ts';
+import type { CvCheck, LinkOrigin } from '../domain/application.ts';
 import type {
   ApplicationListItem,
   PersonApplication,
@@ -30,6 +30,7 @@ export {
   CHOICE_REASON_MAX,
   chosenOrDecided,
   IntakeError,
+  LINK_ORIGINS,
   MAX_BATCH_ARRIVALS,
   MAX_INBOX_MOVE,
   PERSONAL_DATA_FIELDS,
@@ -38,7 +39,7 @@ export {
   SOURCES,
   STAGES,
 } from '../domain/application.ts';
-export type { CvCheck, RemovalReason, Source, Stage } from '../domain/application.ts';
+export type { CvCheck, LinkOrigin, RemovalReason, Source, Stage } from '../domain/application.ts';
 export { MAX_SHEET_ROWS, SHEET_FIELDS } from '../domain/sheet.ts';
 export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../domain/sheet.ts';
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
@@ -126,12 +127,24 @@ export interface IntakeContract {
    */
   checkBatch(ctx: WorkspaceContext, input: CheckBatchInput): Promise<CvCheck[]>;
   /**
-   * A member adds a work link on an application: stored as a `recruiter` source and announced with
-   * `ApplicationReceived.v1`, so evidence reads it when it is a GitHub repository and keeps it as a plain link
-   * otherwise (AIV-P1-076). Admins and recruiters; hiring owners and interviewers on the application's job only, by
-   * a grant on it or its client (`ForbiddenError`, writing nothing). Throws `IntakeError('application_not_found')`.
+   * A member adds a work link on an application: stored as a `recruiter` source with who added it and announced with
+   * `ApplicationReceived.v1`, so evidence reads it, a GitHub repository by its commits and any other link by the guarded
+   * link reader (AIV-P1-076, AIV-P1-077); audited last as `evidence.link_added` with ids and `origin`, never the link
+   * (AIV-P1-469). Admins and recruiters on the application's job (`ForbiddenError`, writing nothing). Throws
+   * `IntakeError('application_not_found')`, `link_exists` when any arrival of the application already carries the
+   * link, and `link_not_readable` when the application has neither a confirmed batch nor the applicant's consent, so the
+   * worker would never read it (AIV-P1-104); each writes nothing.
    */
-  addLink(ctx: WorkspaceContext, applicationId: string, url: string): Promise<{ sourceId: string }>;
+  addLink(ctx: WorkspaceContext, applicationId: string, url: string, origin: LinkOrigin): Promise<{ sourceId: string }>;
+  /**
+   * The links members added by hand to the application (AIV-P1-469), oldest first: the link, who added it and when, for
+   * "Linked by {member} on {date}". The link is candidate personal data, for the profile page only. Every role with
+   * `candidate.view` on the application's job (`ForbiddenError` otherwise); `IntakeError('application_not_found')`.
+   */
+  listAddedLinks(
+    ctx: WorkspaceContext,
+    applicationId: string,
+  ): Promise<{ sourceId: string; url: string; addedBy: string; addedAt: Date }[]>;
   /**
    * The job's applicants, newest first, each with the source of their first arrival (AIV-P1-086). Every role with
    * `candidate.view`; hiring owners and interviewers on a granted job only. Throws `IntakeError('job_not_found')` for a

@@ -92,6 +92,16 @@ export function createIntake(
           },
         },
       ),
+    auditLinkAdded: (ctx, { applicationId, jobId, sourceId, origin }) =>
+      audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        {
+          action: 'evidence.link_added',
+          subject: { type: 'application', id: applicationId },
+          // Ids and the member's statement of where it came from; the link is personal data (AGENTS.md 1.2).
+          after: { jobId, sourceId, origin },
+        },
+      ),
     ...(interviews && { interviews }),
     ...(removal && { removal }),
     findOrCreatePerson: (ctx, input) => candidates.findOrCreatePerson(ctx, input),

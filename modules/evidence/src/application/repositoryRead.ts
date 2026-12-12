@@ -196,6 +196,11 @@ export type RepositoryReadStore = {
   markReaderAppUnavailable(workspaceId: string, sourceId: string): Promise<void>;
   /** The candidate's pending reads waiting on the unavailable reader app: source id and repository URL. */
   listReaderAppUnavailable(workspaceId: string, candidateId: string): Promise<{ sourceId: string; url: string }[]>;
+  /** Every repository read of the candidate, by URL, with its status (AIV-P1-469). */
+  listForCandidate(
+    workspaceId: string,
+    candidateId: string,
+  ): Promise<{ sourceId: string; url: string; status: RepositoryReadStatus }[]>;
   /** Replaces the skill signals and coverage of a read whose file reads were cut short by the rate limit. */
   saveSkillSignals(read: RepositoryRead, signals: SkillSignal[]): Promise<void>;
   /** Each of the candidate's read sources (not pending) with its coverage, stored skill signals and their version. */

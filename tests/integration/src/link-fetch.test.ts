@@ -71,6 +71,8 @@ const server = setupServer(
     () => new HttpResponse('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } }),
   ),
   http.get(`https://${PUBLIC}/gone`, () => html('Not here', { status: 404 })),
+  http.get(`https://${PUBLIC}/members`, () => html('Sign in', { status: 401 })),
+  http.get(`https://${PUBLIC}/broken`, () => html('Oops', { status: 500 })),
 );
 
 const fetchPage = createLinkFetcher({ resolve });
@@ -113,7 +115,9 @@ describe('A link on a public address', () => {
 
 describe('Scenario Outline: A link to a private or unsafe address is refused before any request', () => {
   // SAFETY: mutation check: removed the isRefusedAddress check in get() -> every row failed (requests left, msw errored)
+  // SAFETY: mutation check (AIV-P1-470): removed the isRefusedAddress check in get() -> the metadata address row failed
   it.each([
+    ['https://169.254.169.254/latest/meta-data', null, null],
     ['https://127.0.0.1/', null, null],
     ['https://intranet.credalent.example/merchant-assistant', 'intranet.credalent.example', '10.0.4.12'],
     ['https://metadata.credalent.example/latest/', 'metadata.credalent.example', '169.254.169.254'],
@@ -209,9 +213,11 @@ describe('Scenario: A link that cannot be reached', () => {
     expect(performance.now() - started).toBeLessThan(1_500);
   });
 
-  it('a non-HTML response or an error status is not read', async () => {
+  it('a non-HTML response or an error status is not read, a missing page and a login wall named as such (AIV-P1-470)', async () => {
     expect(await fetchPage(`https://${SHOP}/report.pdf`)).toEqual({ ok: false, reason: 'not_html' });
-    expect(await fetchPage(`https://${SHOP}/gone`)).toEqual({ ok: false, reason: 'status' });
+    expect(await fetchPage(`https://${SHOP}/gone`)).toEqual({ ok: false, reason: 'not_found' });
+    expect(await fetchPage(`https://${SHOP}/members`)).toEqual({ ok: false, reason: 'login_required' });
+    expect(await fetchPage(`https://${SHOP}/broken`)).toEqual({ ok: false, reason: 'status' });
   });
 
   it('a host that does not resolve is not reachable', async () => {

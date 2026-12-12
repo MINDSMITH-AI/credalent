@@ -105,6 +105,8 @@ export const applicationSource = intake
       // The candidate agreed on the careers page that the hiring team may read what they sent (AIV-P3-008); the worker
       // reads such an arrival with no batch. Not a claim by the recruiter: only `receiveCareersApplication` sets it.
       applicantConsented: boolean('applicant_consented').notNull().default(false),
+      // The member who added the link by hand (AIV-P1-469); null for every other arrival. An opaque user id.
+      addedBy: uuid('added_by'),
     },
     (t) => [
       foreignKey({

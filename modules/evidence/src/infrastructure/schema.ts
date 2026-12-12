@@ -21,7 +21,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 import { DOCUMENT_READ_STATUSES } from '../domain/document.ts';
-import { LINK_READ_STATUSES } from '../domain/link.ts';
+import { LINK_FAILURES, LINK_READ_STATUSES, LINK_VIAS } from '../domain/link.ts';
 import { COMPARISON_METHODS, COMPARISON_OUTCOMES } from '../domain/corroboration.ts';
 import { PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain/evidence.ts';
 import { DUPLICATE_RESOLUTIONS } from '../domain/fingerprint.ts';
@@ -773,6 +773,8 @@ export const cvParse = evidence
       status: text({ enum: CV_PARSE_STATUSES }).notNull(),
       // When the parse was last asked for (its source's creation or a retry); pending past PARSE_GIVE_UP_MS reads failed.
       requestedAt: timestamp('requested_at', tz).notNull().defaultNow(),
+      // The CV's work links past MAX_CV_WORK_LINKS, not read (AIV-P1-470): "3 more links in the CV were not read".
+      linksNotRead: integer('links_not_read').notNull().default(0),
     },
     (t) => [
       primaryKey({ name: 'cv_parse_pkey', columns: [t.workspaceId, t.sourceId] }),
@@ -829,6 +831,10 @@ export const linkRead = evidence
       url: text().notNull(),
       status: text({ enum: LINK_READ_STATUSES }).notNull(),
       title: text(),
+      // `cv` for a work link written in the candidate's CV (AIV-P1-470); null for an apply link or a member's.
+      via: text({ enum: LINK_VIAS }),
+      // Why a `not_reachable` read could not be read (AIV-P1-470): a closed list, never the server's text.
+      failure: text({ enum: LINK_FAILURES }),
     },
     (t) => [
       primaryKey({ name: 'link_read_pkey', columns: [t.workspaceId, t.sourceId] }),
@@ -841,6 +847,12 @@ export const linkRead = evidence
       unique('link_read_candidate_url_key').on(t.workspaceId, t.candidateId, t.url),
       // Must list exactly LINK_READ_STATUSES (domain/link.ts); changing it needs a new migration.
       check('link_read_status_check', sql`${t.status} in ('pending', 'read', 'not_reachable', 'failed')`),
+      // Must list exactly LINK_VIAS and LINK_FAILURES (domain/link.ts); changing either needs a new migration.
+      check('link_read_via_check', sql`${t.via} in ('cv')`),
+      check(
+        'link_read_failure_check',
+        sql`${t.failure} in ('refused_url', 'refused_address', 'robots', 'redirects', 'too_large', 'not_html', 'not_found', 'login_required', 'status', 'timeout', 'network', 'empty')`,
+      ),
       tenantPolicy('link_read_tenant_isolation', t.workspaceId),
     ],
   )

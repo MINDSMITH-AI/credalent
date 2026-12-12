@@ -7,6 +7,7 @@ import type { CvFacts } from './cvFacts.ts';
 import type { CvView } from './cvStatus.ts';
 import type { EvidenceCard, SourceNoteView } from './evidenceCards.ts';
 import type { NeedRow } from './needs.ts';
+import type { AddedLink, CvLink } from './workLinks.ts';
 
 /** The profile's address: opaque ids only (AGENTS.md 1.2). The job is required: a profile is always for one job. */
 export const profileHref = (candidateId: string, jobId: string) => `/app/candidates/${candidateId}?job=${jobId}`;
@@ -100,4 +101,14 @@ export type ProfileData = {
    * finding about the candidate. The URL is null for a job-scoped member (AGENTS.md 1.9).
    */
   unavailableRepositories: { sourceId: string; url: string | null }[];
+  /** The candidate's application on the job, which "Add a work link" adds to (AIV-P1-469). */
+  applicationId: string;
+  /** Whether this member may add a work link (admins and recruiters, AIV-P1-469); the server decides and checks again. */
+  canAddLink: boolean;
+  /** The links members added by hand, oldest first, each with its read's state (AIV-P1-469). */
+  addedLinks: AddedLink[];
+  /** The CV's work links that could not be read (AIV-P1-470): each counts zero, and can be asked about. */
+  cvLinks: CvLink[];
+  /** The CV's work links past the cap of 5, not read: "3 more links in the CV were not read" (AIV-P1-470). */
+  cvLinksNotRead: number;
 };
