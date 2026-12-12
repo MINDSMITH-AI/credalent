@@ -4,7 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { toPeople } from '../domain/people.ts';
+import { toPeople, type PeopleData } from '../domain/people.ts';
 import { People, type PeopleView } from './People.tsx';
 
 // AIV-P1-048: the states the e2e spec does not reach (loading, error, and a person in two jobs, which the e2e seed
@@ -16,6 +16,7 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
+type ReadyView = Extract<PeopleView, { status: 'ready' }>;
 const show = (view: PeopleView) =>
   render(
     <IntlProvider {...intl}>
@@ -48,7 +49,19 @@ const data = toPeople([
   { id: 'j-ai', title: 'Senior AI Engineer', rows: [sara('a1', 68)] },
   { id: 'j-be', title: 'Staff Backend Engineer', rows: [sara('a2', 46)] },
 ]);
-const ready = (): PeopleView => ({ status: 'ready', data, tab: 'all', rows: data.people, onTabChange: vi.fn() });
+const view = (people: PeopleData, over: Partial<ReadyView> = {}): PeopleView => ({
+  status: 'ready',
+  data: people,
+  job: 'all',
+  tab: 'all',
+  stage: null,
+  ofJob: people.people,
+  rows: people.people,
+  onTabChange: vi.fn(),
+  onJobChange: vi.fn(),
+  ...over,
+});
+const ready = () => view(data);
 
 describe('People', () => {
   it('says it is loading', () => {
@@ -65,7 +78,7 @@ describe('People', () => {
   });
 
   it('shows the empty state with "Add a job" and no tabs', () => {
-    show({ status: 'ready', data: { jobs: [], people: [] }, tab: 'all', rows: [], onTabChange: vi.fn() });
+    show(view({ jobs: [], people: [] }));
     expect(screen.getByText('No one in a live process yet')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add a job' }).getAttribute('href')).toBe('/app/jobs/new');
     expect(screen.queryByRole('radiogroup')).toBeNull();
@@ -78,12 +91,14 @@ describe('People', () => {
     expect(within(row).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
       '/app/candidates/p-sara?job=j-ai',
     );
+    expect(within(row).getByRole('link', { name: 'Open Sara Al Qahtani' }).getAttribute('href')).toBe(
+      '/app/candidates/p-sara?job=j-ai',
+    );
     await userEvent.click(within(row).getByText('In 2 jobs'));
     expect(
       within(row).getByText('Staff Backend Engineer · New · 46 of 100 backed by evidence · up to 62 if claims hold'),
     ).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'All jobs 1' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Staff Backend Engineer 1' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Staff Backend Engineer (1)' })).toBeTruthy();
   });
 
   // AIV-P1-332 "Next step by stage": a real step as a link, never a "Not yet available" chip.
@@ -115,7 +130,7 @@ describe('People', () => {
     ['ranked, thin evidence', {}, 'Request evidence', '/app/candidates/p-sara?job=j-ai'],
   ] as const)('%s: "%s"', (_, over, action, href) => {
     const people = toPeople([{ id: 'j-ai', title: 'Senior AI Engineer', rows: [{ ...sara('a1', 20), ...over }] }]);
-    show({ status: 'ready', data: people, tab: 'all', rows: people.people, onTabChange: vi.fn() });
+    show(view(people));
     const row = screen.getByRole('row', { name: /Sara Al Qahtani/ });
     expect(
       within(row)
@@ -130,7 +145,18 @@ describe('People', () => {
     const people = toPeople([
       { id: 'j-ai', title: 'Senior AI Engineer', rows: [{ ...sara('a1', 20), stage: 'not_advanced' }] },
     ]);
-    show({ status: 'ready', data: people, tab: 'all', rows: people.people, onTabChange: vi.fn() });
+    show(view(people));
     expect(screen.queryByRole('columnheader', { name: 'Next step' })).toBeNull();
+  });
+
+  it("counts the status tabs and the pipeline from the job's people, and Hired has no figure", () => {
+    show(ready());
+    expect(screen.getByRole('radio', { name: 'All 1' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Awaiting evidence 1' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Ready 0' })).toBeTruthy();
+    const pipeline = screen.getByText('Applied').closest('ol') as HTMLElement;
+    expect(within(pipeline).getByText('Applied').parentElement?.textContent).toContain('1');
+    expect(within(pipeline).getByText('Hired · not yet available').parentElement?.textContent).toContain('—');
+    expect(screen.getByRole('button', { name: 'Who has been waiting longest?' })).toBeTruthy();
   });
 });

@@ -205,6 +205,12 @@ async function openValue(page: Page) {
   await page.goto('/app/value');
   await expect(page.getByRole('heading', { level: 1, name: 'Value dashboard' })).toBeVisible();
 }
+/** A supporting metric's card, by its label. */
+const metric = (page: Page, name: string) =>
+  page
+    .getByRole('region', { name: 'Supporting metrics' })
+    .locator('div.rounded-card')
+    .filter({ has: page.getByText(name, { exact: true }) });
 const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per completed hire/ });
 
 test('J4 "read the North Star before any hire": not yet available, every value with its basis, the supporting metrics and the thin evidence', async ({
@@ -215,10 +221,9 @@ test('J4 "read the North Star before any hire": not yet available, every value w
     page.getByText(/^1 active job, 1 scoring guide approved, no completed hires yet\. As of /),
   ).toBeVisible();
   await expect(page.getByText('How values are labelled')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Interviews per hire: Not yet available' })).toBeVisible();
   await expect(
-    northStar(page).getByText(
-      'No hire has completed, so there is no actual figure. It appears when the first hire closes.',
-    ),
+    page.getByText('No hire has completed, so there is no actual figure. It appears when the first hire closes.'),
   ).toBeVisible();
   // AIV-P1-326: every approximate figure reads "about", and with no interview yet the note says so.
   await expect(northStar(page)).toContainText('about 18');
@@ -227,17 +232,16 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   );
   await expect(northStar(page)).toContainText('12.6');
   await expect(northStar(page)).toContainText('—');
-  const table = page.getByRole('table', { name: 'Supporting metrics' });
-  await expect(table.getByRole('row', { name: /^Hiring owner hours per hire/ })).toContainText('Not yet available');
-  await expect(table.getByRole('row', { name: /^Hiring owner hours per hire/ })).toContainText('Baseline: about 24 h');
+  await expect(metric(page, 'Hiring owner hours per hire')).toContainText('Baseline: about 24 h');
+  await expect(metric(page, 'Hires performing at 6 months')).toContainText('Not yet available');
   const thin = page.getByRole('region', { name: 'Where evidence is thin' });
   await expect(thin.getByRole('listitem').filter({ hasText: 'Arabic and bilingual NLP' })).toContainText(
     'Senior AI Engineer · weight 10%0 of 3 backed',
   );
   await expect(thin.getByText('Python service engineering')).toHaveCount(0);
   // AIV-P1-326: "Evidence found" is the Jobs list's count, 3 of 3 assessed with work behind a competency.
-  await expect(table.getByRole('row', { name: /^Evidence found/ })).toContainText('3 of 3');
-  await expect(table.getByRole('row', { name: /^Evidence found/ })).toContainText('Observed');
+  await expect(metric(page, 'Evidence found')).toContainText('3 of 3');
+  await expect(metric(page, 'Evidence found')).toContainText('Observed');
   // No Active jobs table: the header links to Jobs instead.
   await expect(page.getByRole('region', { name: 'Active jobs' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'See all jobs' })).toHaveAttribute('href', '/app/jobs');
@@ -256,7 +260,6 @@ for (const [width, height] of [
     const second = await x('Where evidence is thin');
     expect(await x('Supporting metrics')).toBe(second);
     if (width >= 1024) expect(await x('Interviews per completed hire')).toBe(await x('Needs a human decision'));
-    await expect(page.getByText('North Star', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Pilot pass line')).toHaveCount(0);
     await expect(page.getByText('No metrics yet.')).toHaveCount(0);
   });
@@ -267,8 +270,10 @@ for (const [width, height] of [
 // ap@example.com with this suite's own seed, so it cannot run here.
 test('Scenario: Next step opens the right place: "1 decision pack is waiting" opens that pack', async ({ page }) => {
   await openValue(page);
-  const table = page.getByRole('table', { name: 'Supporting metrics' });
-  await table.getByRole('link', { name: '1 decision pack is waiting' }).click();
+  await page
+    .getByRole('region', { name: 'Supporting metrics' })
+    .getByRole('link', { name: '1 decision pack is waiting' })
+    .click();
   await expect(page).toHaveURL(waitingPackPath);
   await expect(page.getByText('Round 3 shortlist').first()).toBeVisible();
   await expect(page.getByText('Senior AI Engineer').first()).toBeVisible();
@@ -384,7 +389,7 @@ test('J4 "record the hire and see Observed": the recruiter records Sara hired; w
   }
   await page.context().clearCookies();
   await openValue(page);
-  await expect(northStar(page).getByText('1 hire, small sample')).toBeVisible();
+  await expect(page.getByText('1 hire, small sample. Observed.')).toBeVisible();
   await expect(northStar(page)).toContainText('11');
   await expect(page.getByText(/^1 active job, 1 scoring guide approved, 1 completed hire\. As of /)).toBeVisible();
 });
@@ -394,7 +399,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openValue(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('table', { name: 'Supporting metrics' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Supporting metrics' })).toBeVisible();
     await expectAccessible(page);
     const dialog = page.getByRole('dialog', { name: 'Add your baseline' });
     await expect(async () => {

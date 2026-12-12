@@ -1,46 +1,30 @@
-// Workspace settings (AIV-P1-108), ported from the Settings artboard (docs/01-design/artboards/Settings.dc.html).
-// Deviations:
-// - every built section is on the page at once, reached by the "Settings sections" links (the one in view marked
-//   `aria-current`), where the artboard shows one section at a time behind pressed buttons: the ticket asks for links to
-//   in-page sections, so the old addresses (/app/settings/members, /clients, /branding, /integrations) land on theirs.
-//   The nav stays in view on screens wide enough to hold it beside the sections;
-// - Emails, Privacy and data, and Plan and billing are not shown: nothing in them is built (AIV-P2-078, AIV-P5-020,
-//   AIV-P5-021, AIV-P3-014, AIV-P5-013, and the owner's decision on a KSA data location);
-// - Branding: "Candidate page address" and "Custom domain" are not built (BrandingSection's own list);
-// - Members and roles: "Edit" opens the row's changes in a dialog (role, jobs, remove; or new link, revoke) and "Invite
-//   member" opens the invite form in one; the Edit column's header is visible (the shared table's headers are text); an
-//   invitation reads "· link copied, not emailed" or "· invitation expired" as well as "· invited" (AIV-P1-205). Only
-//   an admin lists members (`member.invite`), so anyone else sees the section without the table;
-// - "What each role can do" follows the permissions, not the artboard: a recruiter approves scoring guides (ADR-014) and
-//   records decisions (AIV-P1-217, the owner's decision on #677); a hiring owner approves the scoring guides sent to
-//   them, interviews and reviews decision packs, with no "calibrate" (AIV-P2-071) or "decide"; the admin's line drops
-//   "billing" (not built);
-// - Clients (agencies only, AIV-P1-056) follows Members and roles: the artboard does not draw it;
-// - the timings the artboard has no row for keep a place, folded so the drawn rows lead (6 Dec dev-run finding):
-//   "Invitations and sign-in" under Members and roles, with its own secondary save; "Links and reminders" under Hiring
-//   defaults, saved with them;
-// - Hiring defaults: the lead reads "Starting points for every job in this workspace." and drops "Each job can change
-//   them" (no job overrides these); "Level needed on each competency" and "Suggest missing competencies" (no stored
-//   setting), "Calibration before interviews" (AIV-P2-071) and the feedback choice "Always offered" (AIV-P4-019) are not
-//   built; "Decided per job" is the ticket's word for candidateFeedbackEnabled, which nothing reads yet (see the
-//   shortcut in HiringDefaults); the reminders row says only emailed requests
-//   are followed up (AIV-P1-286); an "Interview rounds" row links the default rounds (AIV-P2-096), admins only; the
-//   guardrails read "No automatic rejection" and "Human decision: A person records every hiring decision" (the
-//   artboard's "Only a hiring owner can record" is not the rule), with a lock icon where the artboard draws an info one;
-// - Integrations: only the ChatGPT and Claude row is built (IntegrationsSection's own list);
-// - anyone but an admin reads every section, with "Only an admin can change these settings" under the intro (Branding
-//   and Integrations keep their own line) and no save buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients;
-// - each section has its one primary button, so the page shows several at once (the artboard shows one section at a
-//   time);
-// - cards use the shared Card's padding (16 px) where the artboard draws 24 px; the assistant's suggestions are hidden
-//   (AIV-P1-095).
+// Workspace settings (AIV-P1-108, AIV-P1-516), ported from R-Settings (docs/01-design/artboards/R-Settings.dc.html).
+// Six areas as Accordion rows, closed until opened; a link to a section (#members, the old /app/settings/members) opens
+// the area that holds it. Deviations:
+// - Workspace holds Hiring defaults, the work week and the time zone: the artboard's "Workspace name" lives in Branding,
+//   and "Default location" is not held (each job has its own location);
+// - Branding: "Candidate page address" and "Custom domain" are not built (BrandingSection's own list); its four accents
+//   are the artboard's, drawn by BrandingSection with the preview and the logo upload;
+// - People and roles keeps the members table, "What each role can do", the invitation and sign-in timings, and Clients
+//   (agencies only, AIV-P1-056); the artboard's two example members and "Invite people" are the real table and
+//   "Invite member"; only an admin lists members (`member.invite`), so anyone else sees the role guide and timings;
+// - Agents and MCP shows the artboard's sentence and the ChatGPT and Claude switch (AIV-P1-227); the artboard's MCP
+//   address and tool chips are not drawn, as no tool list is held on this page;
+// - Data and privacy shows where data is hosted (UAE North); "Keep candidate data for" is not built, so it is not drawn;
+// - Plan and billing has nothing built (AIV-P5-013): the area says "Not yet available" and "See plans" is not drawn;
+// - each section inside an area keeps its own heading and its one primary button, as they are separate forms;
+// - the Agent strip's suggestion asks Ask Credalent once the page is given `onAsk`; no MCP tool name is drawn until the
+//   tool it names is confirmed;
+// - anyone but an admin reads every area, with "Only an admin can change these settings" under the intro and no save
+//   buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients.
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/workspaces';
 import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
 import { loadMembers } from '@/features/members/services/loadMembers.ts';
-import { SETTINGS_SECTIONS } from '@/features/settings/domain/settings.ts';
-import { PageHeader } from '@credalent/ui';
+import { SettingsAreas, type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
+import { Chip, Note, PageHeader } from '@credalent/ui';
+import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 'lucide-react';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
@@ -50,7 +34,7 @@ import { BrandingClient } from './BrandingClient.tsx';
 import { ClientsClient } from './ClientsClient.tsx';
 import { IntegrationsClient } from './IntegrationsClient.tsx';
 import { MembersClient } from './MembersClient.tsx';
-import { HiringDefaultsClient, SectionsNav } from './SettingsClient.tsx';
+import { HiringDefaultsClient } from './SettingsClient.tsx';
 
 export const generateMetadata = screenMetadata('settings');
 
@@ -78,6 +62,7 @@ export default async function SettingsPage() {
     const open = clients && openJobsByClient(await getJobs().listJobs(ctx));
     return {
       name: workspace?.name ?? '',
+      type: workspace?.type ?? 'in_house',
       settings: await workspaces.getSettings(ctx),
       branding: await workspaces.getBranding(ctx),
       canEdit: await allows(ctx, 'workspace.settings'),
@@ -92,27 +77,92 @@ export default async function SettingsPage() {
     };
   });
   if (!result) notFound();
-  const { name, settings, branding, canEdit, members, clients } = result.value;
+  const { name, type, settings, branding, canEdit, members, clients } = result.value;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  const sections = SETTINGS_SECTIONS.filter((id) => id !== 'clients' || clients);
+  const tArea = (id: string, key: 'title' | 'meta' | 'toggle', values?: Record<string, string>) =>
+    t(`settings.areas.${id}.${key}` as 'settings.areas.workspace.title', values);
+  const icon = 'size-5';
+  const areas: SettingsArea[] = [
+    {
+      id: 'workspace',
+      sections: ['workspace', 'defaults'],
+      icon: <Building2 aria-hidden="true" className={icon} />,
+      meta: t('settings.areas.workspace.meta', { name, type: t(`settings.areas.workspace.type.${type}`) }),
+      children: <HiringDefaultsClient settings={settings} canEdit={canEdit} workspace={name} />,
+    },
+    {
+      id: 'branding',
+      sections: ['branding'],
+      icon: <Palette aria-hidden="true" className={icon} />,
+      meta: t('settings.areas.branding.meta'),
+      children: <BrandingClient branding={branding} canEdit={canEdit} />,
+    },
+    {
+      id: 'people',
+      sections: ['people', 'members', 'clients'],
+      icon: <Users aria-hidden="true" className={icon} />,
+      meta: t('settings.areas.people.meta'),
+      children: (
+        <>
+          <MembersClient members={members} settings={settings} canEdit={canEdit} outbound={outboundOn()} />
+          {clients && <ClientsClient rows={clients} />}
+        </>
+      ),
+    },
+    {
+      id: 'agents',
+      sections: ['agents', 'integrations'],
+      icon: <Plug aria-hidden="true" className={icon} />,
+      meta: t('settings.areas.agents.meta'),
+      children: (
+        <>
+          <Note>{t('settings.areas.agents.note')}</Note>
+          <IntegrationsClient connectorEnabled={settings.connectorEnabled} canEdit={canEdit} workspace={name} />
+        </>
+      ),
+    },
+    {
+      id: 'data',
+      sections: ['data'],
+      icon: <ShieldCheck aria-hidden="true" className={icon} />,
+      meta: t('settings.areas.data.meta'),
+      children: (
+        <div id="data" className="flex scroll-mt-6 flex-col items-start gap-3">
+          <Chip tone="ok" icon={<Check aria-hidden="true" className="size-3.5 shrink-0" />}>
+            {t('settings.areas.data.region')}
+          </Chip>
+          <p className="text-meta text-text-2">{t('settings.areas.data.body')}</p>
+        </div>
+      ),
+    },
+    {
+      id: 'billing',
+      sections: ['billing'],
+      icon: <CreditCard aria-hidden="true" className={icon} />,
+      meta: t('settings.areas.billing.meta'),
+      children: (
+        <p id="billing" className="scroll-mt-6 text-meta text-text-2">
+          {t('settings.areas.billing.body')}
+        </p>
+      ),
+    },
+  ].map((area) => ({
+    ...area,
+    title: tArea(area.id, 'title'),
+    toggleLabel: t('settings.areas.toggle', { name: tArea(area.id, 'title') }),
+  }));
   return (
     <>
-      <PageHeader title={t('settings.title')} />
+      <PageHeader title={t('settings.title')} description={t('settings.description')} />
       {!canEdit && (
         <p className="mb-6 max-w-3xl rounded-card border border-border bg-surface-subtle p-4 text-body">
           {t('settings.readOnly')}
         </p>
       )}
-      <div className="flex flex-wrap items-start gap-6">
-        <SectionsNav sections={sections} />
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-          <BrandingClient branding={branding} canEdit={canEdit} />
-          <MembersClient members={members} settings={settings} canEdit={canEdit} outbound={outboundOn()} />
-          {clients && <ClientsClient rows={clients} />}
-          <HiringDefaultsClient settings={settings} canEdit={canEdit} workspace={name} />
-          <IntegrationsClient connectorEnabled={settings.connectorEnabled} canEdit={canEdit} workspace={name} />
-        </div>
-      </div>
+      <SettingsAreas
+        areas={areas}
+        agent={{ prompt: t('settings.agent.prompt'), suggestion: t('settings.agent.invite') }}
+      />
     </>
   );
 }

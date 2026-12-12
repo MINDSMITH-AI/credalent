@@ -2,48 +2,84 @@
 
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Chip, DataTable, FilterTabs, PeopleIcon, type DataTableColumn } from '@credalent/ui';
+import {
+  Agent,
+  ArrowRightIcon,
+  buttonClassName,
+  Chip,
+  DataTable,
+  FilterTabs,
+  Label,
+  Link as TextLink,
+  PeopleIcon,
+  Pipeline,
+  Select,
+  type DataTableColumn,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { MeetsNeedCell, NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
+import { NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
 import { nextAction } from '@/features/ranking/domain/nextAction.ts';
-import { ALL_JOBS, type PeopleData, type PersonRow } from '../domain/people.ts';
+import {
+  ALL_JOBS,
+  onStatusTab,
+  stageGroup,
+  STAGES,
+  type PeopleData,
+  type PersonRow,
+  type StageGroup,
+  type StatusTab,
+} from '../domain/people.ts';
 
-// AIV-P1-048: Candidates (all jobs), from the People artboard (docs/01-design/artboards/People.dc.html).
-// Deviations, each for a later ticket or a rule:
-// - no Inbox, Candidates and Talent pool cards: the Inbox (AIV-P1-021) and the talent pool (AIV-P2-022) are not built,
-//   and a link to nothing is not shipped; the cards come with the first of them;
-// - the stage is the current interview round ("Round 1 on 20 Nov", "Round 1 today, 14:00", "Round 1 complete",
-//   AIV-P2-007), else the application's intake stage ("New"), not the artboard's "Evidence assessed";
-// - "Next step" is the ranked table's next action, one rule (`nextAction`, AIV-P1-332): "Record Round 1 decision",
-//   "Open Round 2", "Invite to interview", "Request evidence" and the rest, each a link to where it is done (Invite opens
-//   the job's ranking with its preview, Request evidence the profile, where its preview is); never a "Not yet
-//   available" chip. The column is not drawn when no row has a step. "Guide ready" waits for the interview guide
-//   (AIV-P2-003) and "Waiting on client for slots" for client slots;
-// - the score is "68 of 100" with "up to 84 if claims hold", as on every page (AIV-P1-328);
-// - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), not as rows of their own,
-//   and give each job's backed score and claim range as one line of text, not a second score bar per job;
-// - every row is shown, not the first 8: pilot workspaces list tens of people (the footer counts them all);
-// - a "In a live process / All people" switch above the tabs (AIV-P2-139): the artboard draws no such switch;
-// - no search field and no assistant panel: AIV-P1-049 and AIV-P2-E06, as in the shell.
+// AIV-P1-516: Candidates (all jobs), ported from R-People (docs/01-design/artboards/R-People.dc.html). Deviations,
+// each for a rule, for data Credalent does not hold or for a later ticket:
+// - no avatar initials and no "Filter" button: @credalent/ui has no avatar, and the job filter is a labelled Select
+//   (the job tabs of AIV-P1-048 became it, so the artboard's "All, Ready, Awaiting evidence" tabs lead);
+// - "Ready" is a person's step to take (invite, record a decision, the decision pack) and "Awaiting evidence" a gap to
+//   close; a person whose step is a round to book is in All only. Neither is a verdict (AGENTS.md 1.5);
+// - the Pipeline counts where people stand now, not the artboard's running totals (a person is in one stage), and
+//   "Hired" is not a stage Credalent records, so it shows "—" and "not yet available" (AGENTS.md 1.7), linking to the
+//   decision packs;
+// - the artboard's header line counts people and jobs; "Evidence score" is the backed score with its "up to" range, as
+//   on every page (AIV-P1-328);
+// - the stage is the current interview round ("Round 1 on 20 Nov") else the intake stage, as text (AIV-P2-007),
+//   not the artboard's chip; "At the needed level" is not drawn (the profile shows it per competency);
+// - "Next step" stays (AIV-P1-332): one rule names each person's real next action, a link to where it is done; the
+//   column is not drawn when no row has a step;
+// - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), as before;
+// - the Agent strip's suggested question asks Ask Credalent once the page is given `onAsk`; no MCP tool name is drawn
+//   until the tool it names is confirmed;
+// - the "In a live process / All people" switch (AIV-P2-139) is the page's, above this table.
 
 export type PeopleView =
   | { status: 'loading' }
   | { status: 'error'; onRetry: () => void }
-  | { status: 'ready'; data: PeopleData; tab: string; rows: PersonRow[]; onTabChange: (tab: string) => void };
+  | {
+      status: 'ready';
+      data: PeopleData;
+      job: string;
+      tab: StatusTab;
+      stage: StageGroup | null;
+      /** The job's people before the tab and stage narrow them: the tab counts and the pipeline count these. */
+      ofJob: PersonRow[];
+      rows: PersonRow[];
+      onTabChange: (tab: string) => void;
+      onJobChange: (job: string) => void;
+    };
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages['people']['columns'] })[] = [
   { id: 'person', cell: (row) => <PersonCell row={row} /> },
   { id: 'job', cell: (row) => <JobCell row={row} /> },
   { id: 'score', cell: (row) => <ScoreCell row={row.job.row} /> },
-  { id: 'meetsNeed', cell: (row) => <MeetsNeedCell score={row.job.row.score} /> },
+  { id: 'stage', cell: (row) => <StageLine row={row.job.row} /> },
   { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} links /> },
+  { id: 'open', cell: (row) => <OpenCell row={row} /> },
 ];
 
 /** Everyone in a live process, one row per person, furthest along first. Ranking orders attention (AGENTS.md 1.5). */
-export function People({ view }: { view: PeopleView }) {
+export function People({ view, onAsk }: { view: PeopleView; onAsk?: (question: string) => void }) {
   const t = useTranslations('people');
   const ready = view.status === 'ready' ? view : null;
   // No row with a step: the column is not drawn (AIV-P1-332).
@@ -51,18 +87,41 @@ export function People({ view }: { view: PeopleView }) {
   const columns = cells
     .filter((column) => column.id !== 'nextStep' || anyNext)
     .map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+  const people = ready?.data.people.length ?? 0;
   return (
     <div className="flex flex-col gap-4">
-      {ready && ready.data.people.length > 0 && (
-        <FilterTabs
-          label={t('filterLabel')}
-          tabs={[
-            { value: ALL_JOBS, label: t('allJobs'), count: ready.data.people.length },
-            ...ready.data.jobs.map((job) => ({ value: job.id, label: job.title, count: job.count })),
-          ]}
-          value={ready.tab}
-          onValueChange={ready.onTabChange}
-        />
+      {ready && people > 0 && (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <FilterTabs
+              label={t('filterLabel')}
+              tabs={[
+                { value: 'all', label: t('tabs.all'), count: ready.ofJob.length },
+                { value: 'ready', label: t('tabs.ready'), count: onStatusTab(ready.ofJob, 'ready').length },
+                { value: 'awaiting', label: t('tabs.awaiting'), count: onStatusTab(ready.ofJob, 'awaiting').length },
+              ]}
+              value={ready.tab}
+              onValueChange={ready.onTabChange}
+            />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="people-job">{t('jobFilter')}</Label>
+              <Select id="people-job" value={ready.job} onChange={(event) => ready.onJobChange(event.target.value)}>
+                <option value={ALL_JOBS}>{t('allJobs')}</option>
+                {ready.data.jobs.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    {t('jobOption', { title: job.title, count: job.count })}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <Agent
+            prompt={t('agent.prompt')}
+            suggestions={[{ id: 'waiting', label: t('agent.waiting') }]}
+            onSelect={() => onAsk?.(t('agent.waiting'))}
+          />
+          <PeoplePipeline view={ready} />
+        </>
       )}
       <DataTable
         caption={t('caption')}
@@ -87,17 +146,57 @@ export function People({ view }: { view: PeopleView }) {
   );
 }
 
+const count = (rows: PersonRow[], group: StageGroup) => rows.filter((row) => stageGroup(row) === group).length;
+
+/** Where the shown people stand now. Each stage links to the list narrowed to it; Hired has no figure yet. */
+function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' }> }) {
+  const t = useTranslations('people.pipeline');
+  const jobParam = view.job === ALL_JOBS ? '' : `&job=${encodeURIComponent(view.job)}`;
+  const current = view.stage ? STAGES.indexOf(view.stage) : undefined;
+  return (
+    <Pipeline
+      current={current}
+      stages={[
+        ...STAGES.map((stage) => ({
+          label: t(stage),
+          count: String(count(view.ofJob, stage)),
+          href: `/app/candidates?stage=${stage}${jobParam}`,
+        })),
+        { label: t('hired'), count: '—', href: '/app/packs' },
+      ]}
+    />
+  );
+}
+
 function PersonCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
   return (
+    // profileHref builds the path from opaque ids, which typed routes cannot check.
+    <Link
+      href={profileHref(row.personId, row.job.jobId) as Route}
+      className="font-semibold text-text underline-offset-2 hover:underline"
+    >
+      {row.job.row.name ?? t('ranking.unnamed')}
+    </Link>
+  );
+}
+
+function OpenCell({ row }: { row: PersonRow }) {
+  const t = useTranslations();
+  const name = row.job.row.name ?? t('ranking.unnamed');
+  return (
+    <TextLink href={profileHref(row.personId, row.job.jobId)} aria-label={t('people.openFor', { name })}>
+      {t('people.open')}
+      <ArrowRightIcon />
+    </TextLink>
+  );
+}
+
+function JobCell({ row }: { row: PersonRow }) {
+  const t = useTranslations();
+  return (
     <>
-      {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-      <Link
-        href={profileHref(row.personId, row.job.jobId) as Route}
-        className="font-semibold text-text underline-offset-2 hover:underline"
-      >
-        {row.job.row.name ?? t('ranking.unnamed')}
-      </Link>
+      <span className="font-semibold">{row.job.jobTitle}</span>
       {row.others.length > 0 && (
         <details className="text-meta text-text-2">
           <summary className="min-h-10 cursor-pointer py-2 pointer-coarse:min-h-11">
@@ -119,17 +218,6 @@ function PersonCell({ row }: { row: PersonRow }) {
           </ul>
         </details>
       )}
-    </>
-  );
-}
-
-function JobCell({ row }: { row: PersonRow }) {
-  return (
-    <>
-      <span className="font-semibold">{row.job.jobTitle}</span>
-      <span className="block text-meta text-text-2">
-        <StageLine row={row.job.row} />
-      </span>
     </>
   );
 }

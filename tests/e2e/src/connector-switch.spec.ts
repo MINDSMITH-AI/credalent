@@ -56,8 +56,7 @@ async function audited() {
 async function open(page: Page, context: BrowserContext, baseURL: string | undefined, email: string, theme = 'light') {
   await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
   await signIn(page, { email });
-  await page.goto('/app/settings');
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Integrations' }).click();
+  await page.goto('/app/settings#integrations');
   await expect(page.getByRole('heading', { level: 2, name: 'Integrations' })).toBeInViewport();
 }
 

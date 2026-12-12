@@ -24,9 +24,8 @@ async function addClient(page: Page, name: string) {
 
 test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive one', async ({ page }) => {
   await signIn(page, { email: ZAID });
-  await page.goto('/app/settings');
-  // The settings sections' link; the sidebar has a "Clients" entry too (AIV-P1-165).
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Clients' }).click();
+  // The area that holds Clients opens from its section's address.
+  await page.goto('/app/settings#clients');
   await expect(page.getByRole('heading', { level: 2, name: 'Clients' })).toBeInViewport();
 
   // Scenario: Add a client.

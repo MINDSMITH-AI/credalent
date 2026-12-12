@@ -29,6 +29,8 @@ const MEMBER_ROLE_KEYS = new Set([
   'settings.nav.members',
   'members.section.title',
   'members.roleGuide.title',
+  // The area that holds them, in the R-Settings artboard's words (AIV-P1-516).
+  'settings.areas.people.title',
   // The MCP tool whoami returns the member's own role (AIV-P1-226).
   'mcp.tools.whoami',
   // list_workspaces returns the member's role in each workspace (AIV-P1-229).
@@ -64,7 +66,11 @@ describe('the message catalogue', () => {
     'evidence score',
     'industry pack',
   ])('never says "%s"', (phrase) => {
-    expect(matching((text) => text.toLowerCase().includes(phrase.toLowerCase()))).toEqual([]);
+    // The Candidates table's column header is the R-People artboard's and the ticket's Gherkin (AIV-P1-516).
+    const allowed = phrase === 'evidence score' ? new Set(['people.columns.score']) : new Set<string>();
+    expect(
+      matching((text) => text.toLowerCase().includes(phrase.toLowerCase())).filter((k) => !allowed.has(k)),
+    ).toEqual([]);
   });
 
   it('says "job", "hiring owner" and "industry kit": never "role" for a job, "hiring manager" or "domain pack"', () => {

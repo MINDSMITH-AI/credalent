@@ -12,6 +12,7 @@ import { signIn } from './auth.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { expectRefused } from './refused.ts';
+import { openAreas } from './settings-areas.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-108, J1: Workspace settings in the Settings artboard's sections. A workspace of its own, so the timings other
@@ -97,28 +98,31 @@ async function openFromSidebar(page: Page, email: string) {
     }).toPass();
   await link.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings', exact: true })).toBeVisible();
+  await openAreas(page);
 }
-const sectionsNav = (page: Page) => page.getByRole('navigation', { name: 'Settings sections' });
 const section = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });
 const reminders = (page: Page) => page.getByLabel('Evidence request reminders');
 const saveDefaults = (page: Page) => page.getByRole('button', { name: 'Save defaults' });
 
-// AIV-P1-381
-test('Scenario Outline: One primary per section, and a quiet in-page nav', async ({ page }) => {
-  await openFromSidebar(page, admin);
+// AIV-P1-381, AIV-P1-516
+test('Scenario Outline: Six areas, closed until opened, and one primary per section', async ({ page }) => {
+  await signIn(page, { email: admin });
+  await page.goto('/app/settings');
+  await expect(page.getByText('Six areas. Open one to change it.')).toBeVisible();
+  const toggles = page.getByRole('button', { name: /^Show details, / });
+  await expect(toggles).toHaveCount(6);
+  for (const toggle of await toggles.all()) await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await openAreas(page);
   for (const [title, primary] of [
     ['Branding', 'Save branding'],
     ['Members and roles', 'Invite member'],
     ['Hiring defaults', 'Save defaults'],
   ] as const)
     await expect(section(page, title).locator(':is(a, button).bg-action')).toHaveText([primary]);
-  // The nav marks the current section with an ink underline, never a filled pill.
-  await expect(sectionsNav(page).locator('.bg-action')).toHaveCount(0);
-  const link = sectionsNav(page).getByRole('link', { name: 'Hiring defaults' });
-  await link.click();
-  await expect(link).toHaveAttribute('aria-current', 'true');
-  await expect(link).toHaveCSS('text-decoration-line', 'underline');
-  await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.getByText("Scores, evidence and status colours always stay Credalent's.")).toBeVisible();
+  await expect(
+    page.getByText('An agent can do what you can do. Every change still waits for your confirmation.'),
+  ).toBeVisible();
 });
 
 test('Scenario: Shared accordion: a chevron button, Enter and Space toggle it, aria-expanded follows', async ({
@@ -205,15 +209,8 @@ for (const theme of themes)
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openFromSidebar(page, admin);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // The built sections, in the artboard's order; the unbuilt ones are not offered.
-    await expect(sectionsNav(page).getByRole('link')).toHaveText([
-      'Branding',
-      'Members and roles',
-      'Hiring defaults',
-      'Integrations',
-    ]);
-    for (const title of ['Emails', 'Privacy and data', 'Plan and billing'])
-      await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
+    // The artboard's six areas, in its order.
+    await expect(page.getByRole('button', { name: /^Show details, / })).toHaveCount(6);
     // Each section has at most one primary button.
     for (const title of ['Branding', 'Members and roles', 'Hiring defaults', 'Integrations'])
       expect(await section(page, title).locator(':is(a, button).bg-action').count()).toBeLessThanOrEqual(1);
@@ -228,13 +225,7 @@ for (const theme of themes)
     }
     await expectAccessible(page);
 
-    // Keyboard: a section link takes the page to its section and is marked; Tab walks the section's controls.
-    const link = sectionsNav(page).getByRole('link', { name: 'Hiring defaults' });
-    await link.focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/app\/settings#defaults$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'Hiring defaults' })).toBeInViewport();
-    await expect(link).toHaveAttribute('aria-current', 'true');
+    // Keyboard: Tab walks the section's controls.
     await reminders(page).focus();
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Feedback to candidates not taken forward')).toBeFocused();

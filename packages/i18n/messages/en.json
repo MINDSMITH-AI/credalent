@@ -1154,11 +1154,12 @@
     "filterLabel": "Filter by job",
     "allJobs": "All jobs",
     "columns": {
-      "person": "Person",
-      "job": "Job and stage",
-      "score": "Score for that job",
-      "meetsNeed": "At the needed level",
-      "nextStep": "Next step"
+      "person": "Candidate",
+      "job": "Jobs",
+      "score": "Evidence score",
+      "stage": "Stage",
+      "nextStep": "Next step",
+      "open": "Open"
     },
     "inJobs": "In {count} jobs",
     "otherJob": "{job} · {stage} · {backed} of 100 backed by evidence · up to {upTo} if claims hold",
@@ -1266,7 +1267,29 @@
         "restore": "{count, plural, =0 {Nobody was restored.} one {# person restored.} other {# people restored.}}"
       },
       "unnamed": "Name not read yet"
-    }
+    },
+    "description": "{people, plural, one {# person} other {# people}} across {jobs, plural, one {# job} other {# jobs}}. One row per person.",
+    "descriptionAll": "Everyone in the workspace. One row per person.",
+    "tabs": {
+      "all": "All",
+      "ready": "Ready",
+      "awaiting": "Awaiting evidence"
+    },
+    "jobFilter": "Job",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "waiting": "Who has been waiting longest?"
+    },
+    "pipeline": {
+      "applied": "Applied",
+      "evidence": "Evidence",
+      "interview": "Interview",
+      "decision": "Decision",
+      "hired": "Hired · not yet available"
+    },
+    "open": "Open",
+    "openFor": "Open {name}",
+    "jobOption": "{title} ({count})"
   },
   "inbox": {
     "import": "Add CVs",
@@ -2540,7 +2563,8 @@
       "lowContrast": "Your logo may be hard to see on a white page. Upload a version for light backgrounds."
     },
     "accent": {
-      "label": "Accent colour"
+      "label": "Accent colour",
+      "note": "Scores, evidence and status colours always stay Credalent’s."
     },
     "accents": {
       "teal": "Deep teal",
@@ -2567,14 +2591,6 @@
     "loading": "Loading settings…",
     "error": "We could not load the settings. Try again.",
     "retry": "Try again",
-    "sections": "Settings sections",
-    "nav": {
-      "branding": "Branding",
-      "members": "Members and roles",
-      "clients": "Clients",
-      "defaults": "Hiring defaults",
-      "integrations": "Integrations"
-    },
     "saving": "Saving settings…",
     "saved": "Settings saved. New links, invitations and sessions use them. Existing ones keep their expiry.",
     "failed": "Settings were not saved. Try again.",
@@ -2700,6 +2716,46 @@
       "monthlyCloseTarget": {
         "label": "Monthly target: jobs closed",
         "help": "0 means no target."
+      }
+    },
+    "description": "Six areas. Open one to change it.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "invite": "Invite a recruiter to this workspace"
+    },
+    "areas": {
+      "toggle": "Show details, {name}",
+      "workspace": {
+        "title": "Workspace",
+        "meta": "{name} · {type}",
+        "type": {
+          "in_house": "In-house team",
+          "agency": "Agency"
+        }
+      },
+      "branding": {
+        "title": "Branding",
+        "meta": "Logo and accent colour on candidate pages and client views"
+      },
+      "people": {
+        "title": "People and roles",
+        "meta": "Who can do what in this workspace"
+      },
+      "agents": {
+        "title": "Agents and MCP",
+        "meta": "Connect Claude or ChatGPT to this workspace",
+        "note": "An agent can do what you can do. Every change still waits for your confirmation."
+      },
+      "data": {
+        "title": "Data and privacy",
+        "meta": "Hosted in the UAE",
+        "region": "UAE North",
+        "body": "Candidate data stays in the UAE, and candidates can ask for their data to be deleted."
+      },
+      "billing": {
+        "title": "Plan and billing",
+        "meta": "Not yet available",
+        "body": "Plans and billing are not available yet."
       }
     }
   },
@@ -6330,7 +6386,8 @@
       "counting": "{state, select, under_way {Interviews are under way} other {Interviews have been held}} on {jobs, plural, one {# job} other {# jobs}}. The projection appears once they are counted.",
       "noProjection": "No interviews are scheduled on an open job yet, so there is no projection.",
       "illustrative": "The baseline is an illustrative typical figure, not your own history.",
-      "own": "The baseline is your own: {source}."
+      "own": "The baseline is your own: {source}.",
+      "headline": "Interviews per hire: {value}"
     },
     "baseline": {
       "open": "Add your baseline",
@@ -6349,13 +6406,6 @@
     },
     "supporting": {
       "title": "Supporting metrics",
-      "caption": "Supporting metrics",
-      "columns": {
-        "metric": "Metric",
-        "value": "Value",
-        "basis": "Basis",
-        "next": "Next step"
-      },
       "metrics": {
         "shortlist_acceptance_rate": "Shortlist acceptance rate",
         "evidence_coverage": "Evidence found",
@@ -6387,7 +6437,13 @@
       },
       "error": "We could not load these metrics. Try again.",
       "retry": "Try again",
-      "empty": "No metrics yet."
+      "industry": "Industry figure, not yours yet",
+      "yourBaseline": "Your baseline: {source}",
+      "errorLead": "Not loaded.",
+      "performing": {
+        "label": "Hires performing at 6 months",
+        "detail": "After the first hire reaches 6 months"
+      }
     },
     "decisions": {
       "title": "Needs a human decision",
@@ -6400,6 +6456,10 @@
       "draft": "Request evidence",
       "draftLabel": "Request evidence for {competency}, {job}",
       "none": "No thin competencies on jobs with an approved scoring guide."
+    },
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "measured": "Explain how interviews per hire is measured"
     }
   },
   "insights": {
@@ -6780,5 +6840,33 @@
     "restored": "{name} is back on {job}.",
     "restoredCount": "{count, plural, one {# person is} other {# people are}} back on {job}.",
     "unnamed": "Name not read yet"
+  },
+  "pool": {
+    "description": "People you have assessed before. Their evidence carries over to new jobs.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "fit": "Who in the pool fits my open job?"
+    },
+    "basis": {
+      "observed": "Observed",
+      "notAvailable": "Not yet available"
+    },
+    "kpi": {
+      "inPool": "In the pool",
+      "inPoolDetail": "Moved to the pool from a job",
+      "fit": "Fit this job",
+      "fitDetail": "Needs the pool matched to a job",
+      "reused": "Evidence reused",
+      "reusedDetail": "Counted once the pool is matched to a job"
+    },
+    "empty": {
+      "title": "Nobody is in the pool yet",
+      "body": "People you move to the talent pool from the Inbox appear here, with their evidence."
+    },
+    "listLabel": "People in the talent pool",
+    "unnamed": "Name not read yet",
+    "from": "From {job}",
+    "profile": "Profile",
+    "profileFor": "Open the profile of {name}"
   }
 }

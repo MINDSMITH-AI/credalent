@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { nextStep, type BaselineView, type MetricReading, type MetricValue, type ThinRow } from '../domain/value.ts';
 import { NorthStarCard } from './NorthStarCard.tsx';
+import { NorthStarPanel } from './NorthStarPanel.tsx';
 import { SupportingMetrics, type SupportingRow, type SupportingView } from './SupportingMetrics.tsx';
 import { ThinEvidence } from './ThinEvidence.tsx';
 
@@ -62,6 +63,14 @@ const baselineView = (over: Partial<BaselineView> = {}): BaselineView => ({
 });
 
 describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
+  it('Scenario: The North star band before the first hire says Not yet available, never a figure', () => {
+    show(<NorthStarPanel reading={northStar()} />);
+    expect(screen.getByRole('heading', { name: 'Interviews per hire: Not yet available' })).toBeTruthy();
+    expect(
+      screen.getByText('No hire has completed, so there is no actual figure. It appears when the first hire closes.'),
+    ).toBeTruthy();
+  });
+
   it('Scenario: Before the first hire', () => {
     show(
       <NorthStarCard
@@ -71,13 +80,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
         baseline={baselineView()}
       />,
     );
-    const card = screen.getByRole('region', { name: /Interviews per completed hire/ });
-    expect(
-      within(card).getByText(
-        'No hire has completed, so there is no actual figure. It appears when the first hire closes.',
-      ),
-    ).toBeTruthy();
-    expect(within(card).getAllByText('Not yet available').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Not yet available').length).toBeGreaterThan(0);
     for (const [label, value, basis] of [
       ['Baseline', 'about 18', 'Baseline'],
       ['Target', '12.6', 'Baseline'],
@@ -149,8 +152,10 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
         baseline={null}
       />,
     );
-    expect(screen.getByText('1 hire, small sample')).toBeTruthy();
     expect(barRow('Observed')?.textContent).toContain('11');
+    show(<NorthStarPanel reading={northStar(obs(11, 11, 1, true))} />);
+    expect(screen.getByRole('heading', { name: 'Interviews per hire: 11' })).toBeTruthy();
+    expect(screen.getByText('1 hire, small sample. Observed.')).toBeTruthy();
   });
 });
 
@@ -166,11 +171,8 @@ const ready: SupportingView = {
   status: 'ready',
   rows: supporting.map((reading) => ({ reading, next: nextStep(reading, { declined: 2, thin: 3, waitingPacks }) })),
 };
-const rowOf = (name: string) => screen.getByRole('row', { name: new RegExp(`^${name}`) });
-const cells = (name: string) =>
-  within(rowOf(name))
-    .getAllByRole('cell')
-    .map((c) => c.textContent);
+/** A metric's card by its label. */
+const cardOf = (name: string) => screen.getByText(name).closest('div.flex-col') as HTMLElement;
 
 describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', () => {
   it.each([
@@ -179,29 +181,36 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
     ['Time to decision', ['6 days', '4 decisions'], ['Observed', 'No baseline recorded'], '1 decision pack is waiting'],
     [
       'Candidates interviewed per completed hire',
-      ['—'],
-      ['Projection', '3.8', 'Baseline: about 8'],
+      ['3.8'],
+      ['Projection', 'Baseline: about 8'],
       'Available after the first hire',
     ],
-    [
-      'Hiring owner hours per hire',
-      ['—'],
-      ['Projection', '7 h', 'Baseline: about 24 h'],
-      'Available after the first hire',
-    ],
-  ])('Scenario Outline: the row "%s" shows its value, basis and next step', (metric, values, bases, next) => {
+    ['Hiring owner hours per hire', ['7 h'], ['Projection', 'Baseline: about 24 h'], 'Available after the first hire'],
+  ])('Scenario Outline: the card "%s" shows its value, basis and next step', (metric, values, bases, next) => {
     show(<SupportingMetrics view={ready} />);
-    const [, value, basis, step] = cells(metric);
-    for (const v of values) expect(value).toContain(v);
-    for (const b of bases) expect(basis).toContain(b);
-    expect(step).toBe(next);
+    const card = cardOf(metric);
+    for (const v of values) expect(card.textContent).toContain(v);
+    for (const b of bases) expect(card.textContent).toContain(b);
+    expect(card.textContent).toContain(next);
   });
 
-  it('Scenario: A projection is never in the value column', () => {
+  it('Scenario: A baseline-only metric shows the figure with Baseline and "Industry figure, not yours yet"', () => {
+    const only: SupportingRow = {
+      reading: { key: 'shortlist_acceptance_rate', actual: NYA, baseline: illustrative(0.8), projection: NYA },
+      next: { key: 'none' },
+    };
+    show(<SupportingMetrics view={{ status: 'ready', rows: [only] }} />);
+    const card = cardOf('Shortlist acceptance rate');
+    expect(card.textContent).toContain('80%');
+    expect(card.textContent).toContain('Baseline');
+    expect(card.textContent).toContain('Industry figure, not yours yet');
+  });
+
+  it('Scenario: Hires performing at 6 months is Not yet available, with no figure', () => {
     show(<SupportingMetrics view={ready} />);
-    const [, value, basis] = cells('Hiring owner hours per hire');
-    expect(value).toBe('—Not yet available');
-    expect(basis).toContain('Projection7 h');
+    const card = cardOf('Hires performing at 6 months');
+    expect(card.textContent).toContain('Not yet available');
+    expect(card.textContent).toContain('After the first hire reaches 6 months');
   });
 
   it('Scenario: Next step opens the right place', () => {
@@ -212,15 +221,14 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
     expect(screen.getByRole('link', { name: 'Close 3 thin competencies' }).getAttribute('href')).toBe('#thin-evidence');
   });
 
-  it('Scenario: metrics with nothing at all collapse into one Not yet available line and no table', () => {
+  it('Scenario: a metric with nothing at all says Not yet available, never a 0', () => {
     const empty: SupportingRow = {
       reading: { key: 'evidence_coverage', actual: NYA, baseline: NYA, projection: NYA },
       next: { key: 'none' },
     };
     show(<SupportingMetrics view={{ status: 'ready', rows: [empty] }} />);
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByText('No metrics yet.')).toBeNull();
-    expect(screen.getByText('Not yet available').parentElement?.textContent).toContain('Evidence found');
+    expect(cardOf('Evidence found').textContent).toContain('Not yet available');
+    expect(screen.queryByText(/^0/)).toBeNull();
   });
 
   it('Scenario: Error state', async () => {
@@ -271,10 +279,11 @@ describe('Feature: Thin evidence (AIV-P2-027)', () => {
 describe('Feature: The Value dashboard tells the same story as the rest of the app (AIV-P1-326)', () => {
   it('Scenario: No duplicate or contradictory metrics: every label and definition is its own, approximations read "about"', () => {
     show(<SupportingMetrics view={ready} />);
-    const rows = screen.getAllByRole('row').slice(1);
-    const labels = rows.map((r) => within(r).getAllByRole('cell')[0]?.textContent);
-    expect(new Set(labels).size).toBe(supporting.length);
-    expect(labels).not.toContain('Interviews per completed hire');
+    const labels = screen.getAllByText(
+      /^(Shortlist acceptance|Evidence found|Time to decision|Candidates interviewed|Hiring owner hours)/,
+    );
+    expect(new Set(labels.map((l) => l.textContent)).size).toBe(supporting.length);
+    expect(screen.queryByText('Interviews per completed hire')).toBeNull();
     expect(screen.queryByText(/~|or more/)).toBeNull();
     expect(screen.getAllByText(/^Baseline: about /)).toHaveLength(2);
   });
