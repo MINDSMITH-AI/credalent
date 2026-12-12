@@ -298,21 +298,30 @@ export function cvParseUseCases(
       );
       const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
       // A parse whose last delivery never reached the handler stays pending for good: past the limit it reads as failed.
+      const newest = await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds);
       const cvs = new Map(
-        (await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds)).map(
-          ({ candidateId, requestedAt, ...cv }) => [
-            candidateId,
-            cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
-          ],
+        newest.map(({ candidateId, requestedAt, ...cv }) => [
+          candidateId,
+          cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
+        ]),
+      );
+      const empty = new Map(
+        (await mappingStoreFor(ctx.tx).withoutLinks(ctx.workspaceId, jobId, candidateIds)).map(
+          (r) => [r.candidateId, r.createdAt] as const,
         ),
       );
-      const empty = new Set(await mappingStoreFor(ctx.tx).withoutLinks(ctx.workspaceId, jobId, candidateIds));
-      return candidateIds.map((candidateId) => ({
-        candidateId,
-        cv: cvs.get(candidateId) ?? null,
-        mappingFailed: failed.get(candidateId) ?? null,
-        nothingFound: empty.has(candidateId),
-      }));
+      const asked = new Map(newest.map((c) => [c.candidateId, c.requestedAt] as const));
+      return candidateIds.map((candidateId) => {
+        const emptyAt = empty.get(candidateId);
+        const parsedAsked = asked.get(candidateId);
+        return {
+          candidateId,
+          cv: cvs.get(candidateId) ?? null,
+          mappingFailed: failed.get(candidateId) ?? null,
+          // Only a run made for the current CV: an empty run older than a new upload's parse says nothing of it.
+          nothingFound: !!emptyAt && (!parsedAsked || emptyAt.getTime() >= parsedAsked.getTime()),
+        };
+      });
     },
 
     /** How many of the job's candidates' evidence reads are still pending (AIV-P1-246), with `listCvStatuses`' access. */

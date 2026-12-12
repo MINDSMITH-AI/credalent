@@ -100,20 +100,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         .from(requestItem)
         .innerJoin(item, and(eq(item.workspaceId, requestItem.workspaceId), eq(item.id, requestItem.itemId)))
         .where(and(eq(requestItem.workspaceId, workspaceId), eq(requestItem.requestId, requestId)));
-      if (typeof row?.all === 'boolean') return row.all;
-      // SAFETY: a request of competency asks only (AIV-P1-455) has no item behind it: the candidate's own sources say
-      // whether the answers are synthetic, so a real candidate's are never marked synthetic, nor a synthetic one's real.
-      const [own] = await tx
-        .select({ all: sql<boolean | null>`bool_and(${source.synthetic})` })
-        .from(source)
-        .innerJoin(
-          request,
-          and(eq(request.workspaceId, source.workspaceId), eq(request.candidateId, source.candidateId)),
-        )
-        .where(and(eq(request.workspaceId, workspaceId), eq(request.id, requestId)));
-      // Nothing at all to read it from (a request for the listed profile only, AIV-P1-210, never reaches here: the
-      // ingest stops first): marked synthetic, so it is never taken for real data.
-      return own?.all ?? true;
+      // No claim item behind the request (competency asks only, AIV-P1-455): the caller asks the candidate's own flag.
+      return row?.all ?? null;
     },
     async scope(workspaceId, candidateId, jobId) {
       const requested = new Map<string, Set<string>>();

@@ -56,7 +56,11 @@ export function mappingStore(tx: Tx): MappingStore {
     async withoutLinks(workspaceId, jobId, candidateIds) {
       if (!candidateIds.length) return [];
       const runs = await tx
-        .selectDistinctOn([mapping.candidateId], { id: mapping.id, candidateId: mapping.candidateId })
+        .selectDistinctOn([mapping.candidateId], {
+          id: mapping.id,
+          candidateId: mapping.candidateId,
+          createdAt: mapping.createdAt,
+        })
         .from(mapping)
         .where(
           and(
@@ -93,7 +97,9 @@ export function mappingStore(tx: Tx): MappingStore {
           ),
         );
       const found = new Set(linked.map((l) => l.candidateId));
-      return runs.map((r) => r.candidateId).filter((id) => !found.has(id));
+      return runs
+        .filter((r) => !found.has(r.candidateId))
+        .map(({ candidateId, createdAt }) => ({ candidateId, createdAt }));
     },
     async failed(workspaceId, jobId, candidateIds) {
       if (!candidateIds.length) return [];

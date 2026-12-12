@@ -561,7 +561,7 @@ if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE
       now,
     }),
     createLinkReadHandler({ now }),
-    createRequestAnsweredHandler({ now }),
+    createRequestAnsweredHandler({ now, readPerson: readPersonAsSystem }),
   );
 }
 // shortcut: without Document Intelligence, CV parses, document reads and link reads stay pending and their events wait unsent in

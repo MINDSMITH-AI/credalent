@@ -31,6 +31,10 @@
 // - While candidates have nothing backed and have not been sent a request, the next-step card says so (AIV-P1-278);
 //   "Ready for the next step" shows only with ten ranked and every one with something backed.
 // - Waiting for approval reads "Starts after scoring guide approval" (the code's one name, DESIGN.md), not "rubric".
+// - AIV-P1-466: a row's mail button shows for every candidate not yet asked with a competency resting on a claim or with
+//   nothing on file (`needsRequest`), not only for claim holders.
+// - AIV-P1-468: the "CV covers" tile states how many CVs were read against the competencies and how many could not be
+//   read ("3 of 4 read against the 8 competencies · 1 could not be read"); the artboard's tile has no detail line.
 
 import { useTranslations } from '@credalent/i18n/react';
 import {

@@ -1,6 +1,6 @@
 import { recordFallback } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
-import type { Action, InWorkspace, WorkspaceContext } from '@credalent/workspaces';
+import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import type { NewEntry } from '@credalent/audit';
 import { EvidenceError } from '../domain/evidence.ts';
 import {
@@ -19,7 +19,7 @@ import {
   type RequestChannel,
   type RequestStatus,
 } from '../domain/request.ts';
-import type { EvidenceStore } from './evidence.ts';
+import type { CandidateJob, EvidenceStore } from './evidence.ts';
 import type { MappingStore } from './mapping.ts';
 import { listedProfileClaims, type ProfileExpansionStore } from './profileExpansion.ts';
 import type { ApprovedRubricPort } from './repositoryRead.ts';
@@ -113,8 +113,13 @@ export type RequestOutcome = 'opened' | 'answered' | 'quiet';
 export type RequestStore = {
   /** `expansionId`: the listed-profile item's expansion (AIV-P1-210), or null for none. */
   insert(request: EvidenceRequest, items: OpenClaim[], expansionId: string | null): Promise<void>;
-  /** Adds items to a request (a competency ask joining a draft, AIV-P1-455); the caller checks it is still a draft. */
-  addItems(workspaceId: string, requestId: string, items: OpenClaim[]): Promise<void>;
+  /**
+   * Adds items to a request (a competency ask joining a draft, AIV-P1-455), skipping any competency it already names;
+   * how many were added. The caller checks it is still a draft.
+   */
+  addItems(workspaceId: string, requestId: string, items: OpenClaim[]): Promise<number>;
+  /** Clears a draft's saved message, so its preview drafts one naming every item again; false when not a draft. */
+  clearMessage(workspaceId: string, requestId: string): Promise<boolean>;
   /** Removes a draft's listed-profile item (AIV-P1-210). */
   removeListedProfile(workspaceId: string, requestId: string): Promise<void>;
   /** `forUpdate` locks the row to the transaction's end (the portal's writes, AIV-P1-041). */
@@ -193,7 +198,7 @@ export type RequestStore = {
 export type RequestPorts = {
   storeFor(tx: Tx): EvidenceStore;
   requestStoreFor(tx: Tx): RequestStore;
-  authorize(ctx: WorkspaceContext, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   /** Writes the entry in `ctx.tx`: the last statement before commit (AGENTS.md 3.6). */
   audit(ctx: WorkspaceContext, entry: NewEntry): Promise<void>;
   /** Writes the request's event to the outbox in `tx`, so it commits only with the change. */
@@ -206,6 +211,8 @@ export type RequestPorts = {
   followUpSettings(ctx: WorkspaceContext): Promise<FollowUpPolicy>;
   mappingStoreFor(tx: Tx): Pick<MappingStore, 'newest'>;
   profileStoreFor(tx: Tx): Pick<ProfileExpansionStore, 'listForCandidate'>;
+  /** The candidate's application for the job, as the intake resolver sees it for the member; null when none. */
+  candidateJob: CandidateJob;
   /**
    * The job's approved rubric (the jobs module's read), for competency asks (AIV-P1-455, AIV-P1-466). Absent, no ask is
    * drafted and a request for one competency is refused: fails closed.
@@ -228,7 +235,15 @@ const expiry = (from: Date) => new Date(from.getTime() + PORTAL_TOKEN_DAYS * DAY
 // and interviewers reach them through an application's job once the inbox screens use them (AIV-P1-021).
 export function requestUseCases(ports: RequestPorts) {
   const { storeFor, requestStoreFor, authorize, audit, publishRequestEvent, newToken, newId, now } = ports;
-  const { mappingStoreFor, profileStoreFor, draftAsks, logDraftFailed, followUpSettings, approvedRubric } = ports;
+  const {
+    mappingStoreFor,
+    profileStoreFor,
+    draftAsks,
+    logDraftFailed,
+    followUpSettings,
+    approvedRubric,
+    candidateJob,
+  } = ports;
 
   const loadDraft = async (ctx: WorkspaceContext, requestId: string) => {
     const found = await load(ctx, requestId);
@@ -314,7 +329,9 @@ export function requestUseCases(ports: RequestPorts) {
       ctx: WorkspaceContext,
       input: { candidateId: string; jobId: string; competencyId?: string },
     ): Promise<EvidenceRequestView> {
-      await authorize(ctx, 'candidate.create');
+      // The candidate's application for the job (the intake resolver): a job-scoped member is checked on it.
+      const job = await candidateJob(ctx, input.candidateId, input.jobId);
+      await authorize(ctx, 'candidate.create', job ?? undefined);
       const rubric = (await approvedRubric?.(ctx.tx, ctx.workspaceId, input.jobId)) ?? null;
       // SAFETY: the ask text is the approved rubric's line for a competency on it, never anything the client sent.
       const asked =
@@ -328,20 +345,28 @@ export function requestUseCases(ports: RequestPorts) {
           : [competencyAsk(asked)]
         : competencyAsks(input.jobId, rubric?.competencies ?? [], stored, claims);
       if (asked) {
+        if (!job) throw new EvidenceError('not_found');
         const open = await requestStoreFor(ctx.tx).getOpen(ctx.workspaceId, input.candidateId, input.jobId);
         if (open) {
           const added = asks.filter((a) => !open.items.some((i) => i.competencyId === a.competencyId));
           if (open.status !== 'draft' || added.length === 0) return open;
-          await requestStoreFor(ctx.tx).addItems(ctx.workspaceId, open.id, added);
+          const store = requestStoreFor(ctx.tx);
+          // A second click racing the first adds nothing and audits nothing.
+          if ((await store.addItems(ctx.workspaceId, open.id, added)) === 0) return open;
+          // A message a person saved names only the items it had: drop it, so the preview drafts one naming the ask too.
+          const cleared = open.message !== null && (await store.clearMessage(ctx.workspaceId, open.id));
           await audit(ctx, {
             action: 'evidence_request.edited',
             subject: { type: 'evidence_request', id: open.id },
             // Counts only, never the ask's text (AGENTS.md 1.2).
-            after: { status: 'draft', asks: added.length },
+            after: { status: 'draft', asks: added.length, ...(cleared && { messageCleared: true }) },
           });
-          return { ...open, items: [...open.items, ...added] };
+          return { ...open, ...(cleared && { message: null }), items: [...open.items, ...added] };
         }
       }
+      // SAFETY: asks name the job's rubric, so only for a candidate on that job: an id from another workspace, or of
+      // someone never on the job, drafts nothing (AGENTS.md 1.3, 1.4). Claims need no such check: they are her items.
+      if (asks.length > 0 && !job) throw new EvidenceError('not_found');
       const items = [...claims, ...asks];
       // At most one per request (the table's key): the first by login.
       const [listed] = listedProfileClaims(

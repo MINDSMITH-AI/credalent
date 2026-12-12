@@ -57,6 +57,8 @@ import {
 //   removed at the send, so "See what Maria will see" still shows its slot until then;
 // - and, last, "Confirm the GitHub login on your CV" (AIV-P1-187) when the authorship cap holds a CV-profile
 //   repository down: it cannot be left out, and the message gains one line asking for it.
+// - AIV-P1-455, AIV-P1-466: a competency ask lists as "Nothing is on file for {competency} yet: {evidence expected}",
+//   after the claims; the message asks for it in the rubric's words, unquoted, so a draft of asks alone needs no rewrite.
 
 /** Stable, so it runs once per opening (the card is keyed on `opened`): focus moves into the preview. */
 const focusOnOpen = (element: HTMLElement | null) => element?.focus();
@@ -253,8 +255,8 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
         {claims.map((text, i) => (
           <li key={i}>{t('message.quoted', { text })}</li>
         ))}
-        {asks.map((ask) => (
-          <li key={ask.expected}>
+        {asks.map((ask, i) => (
+          <li key={`ask-${i}`}>
             {t('items.nothingOnFile', { competency: ask.name ?? t('items.thisCompetency'), expected: ask.expected })}
           </li>
         ))}

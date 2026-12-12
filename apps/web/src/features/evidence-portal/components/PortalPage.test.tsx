@@ -307,7 +307,7 @@ describe('the portal page: a competency ask', () => {
     const asked = { ...page, candidateName: 'Maria Santos', items: [ask] };
     show(model({ items: { [C1]: item() } }), asked);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Maria, show us work for one thing the role needs',
+      'Maria, show us work for one thing the job needs',
     );
     const slot = screen.getByRole('region', { name: '1. Retrieval and evaluation' });
     expect(slot.textContent).toContain(

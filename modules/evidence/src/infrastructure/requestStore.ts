@@ -40,12 +40,14 @@ export function requestStore(tx: Tx): RequestStore {
     return { ...row, items, listedProfile: listedProfile ?? null };
   };
   const addItems: RequestStore['addItems'] = async (workspaceId, requestId, items) => {
-    if (items.length > 0)
-      await tx
-        .insert(requestItem)
-        .values(
-          items.map((i) => ({ ...i, kind: i.itemId === null ? 'ask' : 'claim', workspaceId, requestId }) as const),
-        );
+    if (items.length === 0) return 0;
+    // An item already there (a second click racing the first) is kept as it is: the key holds one per competency.
+    const added = await tx
+      .insert(requestItem)
+      .values(items.map((i) => ({ ...i, kind: i.itemId === null ? 'ask' : 'claim', workspaceId, requestId }) as const))
+      .onConflictDoNothing()
+      .returning({ competencyId: requestItem.competencyId });
+    return added.length;
   };
   return {
     async insert(row, items, expansionId) {
@@ -186,6 +188,14 @@ export function requestStore(tx: Tx): RequestStore {
           ? [{ ...r, failure: r.failure, failedAt: r.failedAt, message: r.message }]
           : [],
       );
+    },
+    async clearMessage(workspaceId, requestId) {
+      const changed = await tx
+        .update(request)
+        .set({ message: null })
+        .where(and(eq(request.workspaceId, workspaceId), eq(request.id, requestId), eq(request.status, 'draft')))
+        .returning({ id: request.id });
+      return changed.length === 1;
     },
     async setMessage(workspaceId, requestId, message) {
       const changed = await tx

@@ -14,6 +14,9 @@
 // - the headline's second line is ScoreWithUncertainty's caption, "68 of 100 backed by evidence · up to 84 if claims
 //   hold", not the board's sentence: one notation everywhere (AIV-P1-328, AGENTS.md 1.6);
 // - "Why" lists inspected strengths, CV-only strengths (neutral ink, "not yet checked") and the gap, by Simple mode's rules.
+// - AIV-P1-466: with a request sent and waiting for the candidate, the line that would ask for one reads "Evidence
+//   requested 12 Dec. Waiting for Fatima." and "Request evidence" is no longer the primary button; the board draws no
+//   waiting state.
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, MatchRing, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';

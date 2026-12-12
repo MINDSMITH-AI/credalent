@@ -1,7 +1,7 @@
 'use client';
 
 import type { FollowUpPolicy } from '@credalent/evidence';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { Inbox } from '@/features/inbox/components/Inbox.tsx';
@@ -23,13 +23,15 @@ export function InboxClient({
 }) {
   const view = useInboxController(data);
   // AIV-P1-466: the row's "Request evidence" opens the shared preview here, for the row's person and job.
+  const router = useRouter();
+  // After a send the page re-reads, so the row no longer offers "Request evidence".
   const request = useEvidenceRequestController({
     jobId: '',
     jobTitle: '',
     canSend: canSendEvidence,
     policy: followUpPolicy,
+    onSent: router.refresh,
   });
-  const [asking, setAsking] = useState(false);
   const bulk = useInboxBulkController(data.rows);
   const firstPass = useFirstPassController(data.rows);
   const removal = useRemoveFromJobController();
@@ -70,13 +72,12 @@ export function InboxClient({
         onOpen: (row) => {
           bulk.onCancel();
           removal.onCancel();
-          setAsking(true);
           void request.onOpen([{ candidateId: row.personId, name: row.name }], {
             jobId: row.jobId,
             jobTitle: row.jobTitle,
           });
         },
-        preview: asking && <EvidenceRequestPreview view={request} />,
+        preview: <EvidenceRequestPreview view={request} />,
       }}
       removePreview={
         <RemoveFromJob

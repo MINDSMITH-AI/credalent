@@ -38,6 +38,9 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 // - the recruiter's preview (AIV-P1-038) adds a preview note, disables the fields and has no Send or Save;
 // - a link already answered opens `PortalSent` (AIV-P1-042), which the artboard does not draw: the confidentiality
 //   note's "you can ask for it to be deleted" needs a place to ask, so it offers only "Delete what I sent";
+// - AIV-P1-455, AIV-P1-466: a competency ask, which the artboard does not draw, reads "What would show it:" and the
+//   job's "Evidence expected" line in plain text, never highlighted as "in your words": it is not her claim. A page of
+//   asks only is headed "show us work for N things the job needs";
 // - a GitHub profile the CV lists that Credalent could not read is its own item (AIV-P1-210), in the artboard's item
 //   layout: its title, the profile as "What you told us:", a note in place of the guidance, the link field and the
 //   interview choice. It has no file upload: the ticket asks for a repository link;

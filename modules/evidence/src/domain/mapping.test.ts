@@ -147,6 +147,18 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       expect(discarded).toEqual([]);
       expect(capped).toBe(1);
     }
+    // A link quoting two CV lines is one link over-rated: counted once.
+    const twice = guard([
+      {
+        ...link({ competencyId: LLM, sourceId: 'cv', quote, strength: 'strong' }),
+        citations: [
+          ...link({ competencyId: LLM, sourceId: 'cv', quote }).citations,
+          ...link({ competencyId: LLM, sourceId: 'cv', quote: 'cut cost per request by 40%', start: 200 }).citations,
+        ],
+      },
+    ]);
+    expect(twice.links).toHaveLength(2);
+    expect(twice.capped).toBe(1);
     // A CV claim the model rated as the prompt says keeps the level it claims.
     const kept = guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength: 'supporting' })]);
     expect(kept.capped).toBe(0);

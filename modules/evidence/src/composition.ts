@@ -544,7 +544,13 @@ export function createEvidencePortal(config: {
  * `portal_submission` sources and queues their reads, or maps the interview choices at once (`ingestAnswered`). It is
  * mapped only where the worker reads documents and links, so a file is never left with no reader.
  */
-export function createRequestAnsweredHandler(config: { now?: () => Date } = {}): Handler<{
+export function createRequestAnsweredHandler(
+  config: {
+    now?: () => Date;
+    /** The candidates module's person read: its `synthetic` flag marks the answers to a request of asks only. */
+    readPerson?: (tx: Tx, workspaceId: string, personId: string) => Promise<{ synthetic: boolean } | null>;
+  } = {},
+): Handler<{
   requestId: string;
   candidateId: string;
   jobId: string;
@@ -568,6 +574,10 @@ export function createRequestAnsweredHandler(config: { now?: () => Date } = {}):
           publishMappingRequested,
           newId: uuidv7,
           now,
+          ...(config.readPerson && {
+            personSynthetic: async (t: Tx, w: string, candidateId: string) =>
+              (await config.readPerson?.(t, w, candidateId))?.synthetic ?? null,
+          }),
         },
         tx,
         workspaceId,

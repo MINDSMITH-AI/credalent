@@ -186,7 +186,8 @@ export function guardLinks(input: {
   const sources = new Map(input.sources.map((s) => [s.id, s]));
   const kept: MappedLink[] = [];
   const discarded: { competencyId: string; reason: DiscardReason }[] = [];
-  let capped = 0;
+  // Counted once per link, however many CV lines it quotes.
+  const cappedLinks = new Set<ModelLink>();
   // SAFETY: a STRONG grade backs its competency with no model citation (owner decision 5 Dec 2026, AIV-P1-258): its
   // line goes through every guard below like a model link at Strong, so the authorship and login caps still bound it.
   // Only a repository whose authorship was measured: an upstream reached through a merged pull request is not her work.
@@ -324,10 +325,10 @@ export function guardLinks(input: {
         ceiling,
       };
       kept.push(stored);
-      if (overRated) capped++;
+      if (overRated) cappedLinks.add(link);
       if (fromGrades.has(link)) fromGradesKept.add(stored);
     }
-  return { links: kept, discarded, capped };
+  return { links: kept, discarded, capped: cappedLinks.size };
 }
 
 /**

@@ -113,9 +113,11 @@ export const nothingBacked = (rows: readonly EvidenceRow[]) =>
   );
 
 /**
- * Whether a request has something to ask (AIV-P1-466): a competency resting on a claim, or one nothing on file speaks
- * to. The evidence module drafts by the same rule (`openClaims`, then `competencyAsks`), so every row that offers
- * "Request evidence" gets a draft, never "Nothing rests on a claim"; only a row with every competency backed has none.
+ * Whether a request has something to ask (AIV-P1-466): a competency resting on a claim, or one nothing backs. The
+ * evidence module drafts by its items (`openClaims`, then `competencyAsks` for competencies with no item linked), so a
+ * row offering "Request evidence" gets a draft, except one whose only unbacked competency rests on an item the page
+ * does not count (a contradicted one, or a CV role line): its preview then says there is nothing to request, and the
+ * profile shows why. A row with every competency backed offers none.
  */
 export const needsRequest = (columns: readonly EvidenceColumn[], row: Pick<EvidenceRow, 'cells'>) =>
   columns.some((c) => skillState(row.cells[c.competencyId]) !== 'supported');

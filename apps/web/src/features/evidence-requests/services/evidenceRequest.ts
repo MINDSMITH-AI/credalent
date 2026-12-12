@@ -53,12 +53,6 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
       // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
       // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
       noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
-      // The asks' names, from the rubric the evidence module checks each ask against (AIV-P1-455). Read before any write.
-      names: new Map(
-        ((await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId))?.competencies ?? []).map(
-          (c) => [c.id, c.name] as const,
-        ),
-      ),
       // One competency's ask joins the open draft, or starts one; a sent request comes back unchanged (AIV-P1-455).
       request: competencyId
         ? await evidence.createDraftRequest(ctx, { candidateId, jobId, competencyId })
@@ -73,7 +67,16 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         ? { status: 'linkSent', requestId }
         : { status: 'alreadySent' };
     const { request, drafted } = await evidence.draftRequestMessage(workspaceSteps(), requestId);
-    const { claims, asks } = requestItems(request.items, opened.value.names);
+    // The asks' names (AIV-P1-455), from the approved rubric: read only now the evidence module has authorised the job.
+    const names = request.items.some((i) => i.itemId === null)
+      ? new Map(
+          (
+            (await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))
+              ?.value?.competencies ?? []
+          ).map((c) => [c.id, c.name] as const),
+        )
+      : new Map<string, string>();
+    const { claims, asks } = requestItems(request.items, names);
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
     return {
@@ -93,6 +96,8 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof EvidenceError && error.code === 'nothing_to_request') return { status: 'nothing' };
+    // A candidate not on this job for the member (another workspace's id, or a job not granted): the 403 page.
+    if (error instanceof EvidenceError && error.code === 'not_found') forbidden();
     // A competency not on the job's approved rubric: "That did not go through. Nothing was sent." (AIV-P1-455).
     failed('evidence request draft failed', error);
     return { status: 'failed' };

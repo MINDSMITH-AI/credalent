@@ -429,7 +429,7 @@ beforeAll(async () => {
   };
   const scheduler = { schedule: async () => '1', cancel: async () => undefined };
   const handlers: Handler<unknown>[] = [
-    createRequestAnsweredHandler({ now: () => NOW }) as Handler<unknown>,
+    createRequestAnsweredHandler({ now: () => NOW, readPerson: readPersonAsSystem }) as Handler<unknown>,
     ...createFileReadHandlers({
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({ provider: fakeProvider(), budget: createAiTokenBudget(app) }),
@@ -600,7 +600,7 @@ describe('Feature: Portal submissions become evidence (AIV-P1-042)', () => {
     await rows(w1, sql`delete from evidence.inbox where consumer = 'evidence.request.answered'`);
     await withWorkspace(app, w1, (tx) =>
       handleIn(
-        createRequestAnsweredHandler({ now: () => NOW }),
+        createRequestAnsweredHandler({ now: () => NOW, readPerson: readPersonAsSystem }),
         tx,
         envelope?.payload as { requestId: string; candidateId: string; jobId: string },
         { workspaceId: w1 } as Envelope,
@@ -1259,6 +1259,19 @@ describe('Feature: Stored CV claims reach the page, and an unread CV says so (AI
     expect(row?.notYetScored).toBe(true);
     const [status] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [daniel]));
     expect(status?.nothingFound).toBe(true);
+    // A new CV asked to be read after that run: its empty run says nothing of the new CV until it is mapped.
+    // SAFETY: mutation check: dropped the `emptyAt >= parsedAsked` comparison -> this assertion failed
+    await withWorkspace(app, w1, async (tx) => {
+      const [cv] = await tx.execute<{
+        id: string;
+      }>(sql`insert into evidence.source (id, workspace_id, candidate_id, kind,
+        label, captured_at, synthetic, created_at) values (gen_random_uuid(), ${w1}, ${daniel}, 'cv', 'CV', now(), true,
+        now()) returning id`);
+      await tx.execute(sql`insert into evidence.cv_parse (workspace_id, source_id, candidate_id, status, requested_at)
+        values (${w1}, ${cv?.id}, ${daniel}, 'pending', now() + interval '1 hour')`);
+    });
+    const [later] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [daniel]));
+    expect(later?.nothingFound).toBe(false);
   });
 
   // AIV-P1-467: a CV link the model rates above Supporting is stored, capped at Supporting, as a claim.
@@ -1323,7 +1336,7 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
       ),
     ).toBe('sent');
     await pump();
-    // SAFETY: mutation check: `synthetic()` returned false when no request item rests on an item -> this test failed
+    // SAFETY: mutation check: `personSynthetic` returned false -> this test failed (her answers read as real)
     const sources = await rows<{ synthetic: boolean }>(
       w1,
       sql`select synthetic from evidence.source where candidate_id = ${anjali} and kind = 'portal_submission'`,
@@ -1344,12 +1357,21 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     const first = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB }));
     // A candidate with a claim is asked about the claim: no competency ask yet.
     expect(first.items.every((i) => i.itemId !== null)).toBe(true);
+    // A person's saved edit names only the claim: joining drops it, so the preview drafts one naming the ask too.
+    await as(w1, (ctx) => evidence.saveRequestMessage(ctx, first.id, 'Hi Karim, about the cost work.'));
     const joined = await as(w1, (ctx) =>
       evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB, competencyId: LLM }),
     );
     expect(joined.id).toBe(first.id);
+    expect(joined.message).toBeNull();
+    expect(await rows(w1, sql`select message from evidence.request where id = ${first.id}`)).toEqual([
+      { message: null },
+    ]);
     expect(joined.items.filter((i) => i.itemId === null).map((i) => i.competencyId)).toEqual([LLM]);
-    expect(await lastAudit(first.id)).toMatchObject({ action: 'evidence_request.edited', after: { asks: 1 } });
+    expect(await lastAudit(first.id)).toMatchObject({
+      action: 'evidence_request.edited',
+      after: { asks: 1, messageCleared: true },
+    });
     const open = await rows<{ n: number }>(
       w1,
       sql`select count(*)::int as n from evidence.request where candidate_id = ${karim} and status <> 'closed'`,
@@ -1389,22 +1411,98 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     expect(await rows(w1, sql`select id from evidence.request where candidate_id = ${paolo}`)).toEqual([]);
   });
 
-  it('Scenario Outline: A hiring owner or an interviewer may not draft, and nothing is drafted', async () => {
+  // SAFETY: mutation check: removed `await authorize(ctx, 'candidate.create', job ?? undefined)` from createDraftRequest ->
+  // this test failed (the hiring owner drafted)
+  it('Scenario Outline: A hiring owner or an interviewer granted the job may neither draft nor send, and nothing is audited', async () => {
     const rana = await applicant('Rana Khoury', [NOTHING_LINE]);
     await pump();
     const LINA = '0190d4a2-0000-7000-8000-0000000048d3';
     const HANA = '0190d4a2-0000-7000-8000-0000000048d4';
-    await withWorkspace(app, w1, (tx) =>
-      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
-        values (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active')`),
-    );
+    await withWorkspace(app, w1, async (tx) => {
+      await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active')`);
+      for (const userId of [LINA, HANA])
+        await tx.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+          values (gen_random_uuid(), ${w1}, ${userId}, ${JOB}, ${ALEX})`);
+    });
+    const audits = async () => (await rows<{ n: number }>(w1, sql`select count(*)::int as n from audit.entry`))[0]?.n;
+    const before = await audits();
+    for (const userId of [LINA, HANA])
+      for (const competencyId of [undefined, LLM])
+        await expect(
+          workspaces.withWorkspace({ userId }, w1, (ctx) =>
+            evidence.createDraftRequest(ctx, { candidateId: rana, jobId: JOB, ...(competencyId && { competencyId }) }),
+          ),
+        ).rejects.toThrow(ForbiddenError);
+    expect(await rows(w1, sql`select id from evidence.request where candidate_id = ${rana}`)).toEqual([]);
+    // The recruiter's draft of asks, which neither of them may send.
+    const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: rana, jobId: JOB }));
+    const drafted = await audits();
     for (const userId of [LINA, HANA])
       await expect(
         workspaces.withWorkspace({ userId }, w1, (ctx) =>
-          evidence.createDraftRequest(ctx, { candidateId: rana, jobId: JOB, competencyId: LLM }),
+          evidence.sendRequest(ctx, draft.id, { message: 'Hi Rana.', followUp: false }, async () => ({
+            messageId: crypto.randomUUID(),
+          })),
         ),
       ).rejects.toThrow(ForbiddenError);
-    expect(await rows(w1, sql`select id from evidence.request where candidate_id = ${rana}`)).toEqual([]);
+    expect(await rows(w1, sql`select status from evidence.request where id = ${draft.id}`)).toEqual([
+      { status: 'draft' },
+    ]);
+    expect(drafted).toBe((before ?? 0) + 1);
+    expect(await audits()).toBe(drafted);
+  });
+
+  // SAFETY: mutation check: removed `if (asks.length > 0 && !job) throw new EvidenceError('not_found')` -> this test failed
+  // (a draft of asks was made for someone not on the job)
+  it("Scenario Outline: For a candidate not on the job for this member (another workspace's), nothing is drafted", async () => {
+    const hala = await applicant('Hala Saleh', [NOTHING_LINE]);
+    await pump();
+    // What the intake resolver answers for an id of another workspace, or a job she never applied to: no application.
+    const elsewhere = createEvidence(
+      workspaces,
+      createAudit(app),
+      () => NOW,
+      async () => null,
+      undefined,
+      undefined,
+      approvedRubric,
+    );
+    for (const competencyId of [undefined, LLM])
+      await expect(
+        as(w1, (ctx) =>
+          elsewhere.createDraftRequest(ctx, { candidateId: hala, jobId: JOB, ...(competencyId && { competencyId }) }),
+        ),
+      ).rejects.toMatchObject({ code: 'not_found' });
+    expect(await rows(w1, sql`select id from evidence.request where candidate_id = ${hala}`)).toEqual([]);
+    // And under row-level security alone, another workspace reads none of hers.
+    expect(await rows(w2, sql`select id from evidence.request where candidate_id = ${hala}`)).toEqual([]);
+  });
+
+  // SAFETY: mutation check: ignored the person's flag (`personSynthetic` left out of ingestAnswered) -> this test failed
+  it("a real candidate's answers to asks are not marked synthetic: her own flag decides", async () => {
+    const noor = await applicant('Noor Haddad', [NOTHING_LINE]);
+    await pump();
+    await admin.execute(sql`update candidates.person set synthetic = false where id = ${noor}`);
+    const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: noor, jobId: JOB }));
+    const { portalToken } = await as(w1, (ctx) =>
+      evidence.sendRequest(ctx, draft.id, { message: 'Hi Noor, a note please.', followUp: false }, async () => ({
+        messageId: crypto.randomUUID(),
+      })),
+    );
+    const given = [LLM, COST, ARABIC].map((competencyId, i) =>
+      i === 0
+        ? { competencyId, link: null, fileId: null, interview: false, note: NOTE }
+        : { competencyId, link: null, fileId: null, interview: true },
+    );
+    expect(await portal.saveAnswers(portalToken, given, true)).toBe('sent');
+    await pump();
+    const sources = await rows<{ synthetic: boolean }>(
+      w1,
+      sql`select synthetic from evidence.source where candidate_id = ${noor} and kind = 'portal_submission'`,
+    );
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.every((s) => !s.synthetic)).toBe(true);
   });
 
   it('the database refuses a claim item with no evidence item, and an ask that names one', async () => {

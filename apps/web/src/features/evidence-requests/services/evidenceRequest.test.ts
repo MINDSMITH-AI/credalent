@@ -164,6 +164,12 @@ describe('openEvidenceRequest', () => {
     expect(evidence.getOpenRequest).not.toHaveBeenCalled();
   });
 
+  it('AIV-P1-466: a candidate not on the job for this member is the 403 page, never a draft', async () => {
+    evidence.getOpenRequest.mockResolvedValue(null);
+    evidence.createDraftRequest.mockRejectedValue(new EvidenceError('not_found'));
+    await expect(openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).rejects.toThrow('403');
+  });
+
   it('AIV-P1-455: a competency id that is not a uuid is not found, and a competency off the rubric reads "failed"', async () => {
     await expect(openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB, competencyId: 'c2' })).rejects.toThrow();
     evidence.createDraftRequest.mockRejectedValue(new EvidenceError('not_on_rubric'));

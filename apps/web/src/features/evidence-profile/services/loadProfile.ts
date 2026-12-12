@@ -18,12 +18,12 @@ import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspac
 import { cvFacts } from '../domain/cvFacts.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { cvView, IN_PROGRESS, type CvView } from '../domain/cvStatus.ts';
-
-const notInProgress = (cv: CvView | null) => (cv && !IN_PROGRESS.includes(cv.state) ? cv : null);
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { needRows } from '../domain/needs.ts';
 import type { Fit, ProfileData } from '../domain/profile.ts';
+
+const notInProgress = (cv: CvView | null) => (cv && !IN_PROGRESS.includes(cv.state) ? cv : null);
 
 const ids = z.object({ candidateId: z.uuid(), jobId: z.uuid() });
 
