@@ -1,4 +1,4 @@
-import { claimGroups, type FollowUpPolicy, type OpenClaim } from '@credalent/evidence';
+import type { FollowUpPolicy, OpenClaim } from '@credalent/evidence';
 import { z } from 'zod';
 
 // AIV-P1-038: an evidence request's message, drafted for one person and one role and shown as a preview. Pure.
@@ -16,8 +16,10 @@ export type CompetencyAsk = { name: string | null; expected: string };
  * A request's items as the preview, the send's check and the assistant read them: the claim sentences the template
  * quotes, and the competency asks named from the approved rubric (`names`; null for one no longer on it).
  */
+// Each claim sentence once, in the request's order, as the evidence module's `claimGroups` asks it (AIV-P1-172): a
+// type-only import keeps the module out of the browser bundle.
 export const requestItems = (items: readonly OpenClaim[], names: ReadonlyMap<string, string>) => ({
-  claims: claimGroups(items.filter((i) => i.itemId !== null)).map((group) => group.claim),
+  claims: [...new Set(items.filter((i) => i.itemId !== null).map((i) => i.claim))],
   asks: items.flatMap((i) =>
     i.itemId === null ? [{ name: names.get(i.competencyId) ?? null, expected: i.claim }] : [],
   ),
