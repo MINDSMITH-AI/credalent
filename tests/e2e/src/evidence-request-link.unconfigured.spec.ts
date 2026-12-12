@@ -99,7 +99,7 @@ const stored = (candidateId: string, jobId: string) =>
 async function createByLink(page: Page, { candidateId, jobId }: { candidateId: string; jobId: string }) {
   await page.goto(`/app/candidates/${candidateId}?job=${jobId}`);
   // The header's button; Maria's listed GitHub profile claim carries its own (AIV-P1-179).
-  await page.getByRole('button', { name: 'Request evidence' }).first().click();
+  await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
   const card = page.getByRole('region', { name: `Preview: evidence request to ${MARIA}` });
   await expect(card).toBeVisible();
   // Scenario: The preview offers to copy a link instead of a disabled send.
@@ -206,7 +206,7 @@ for (const theme of themes)
     await panel.getByRole('button', { name: 'Close' }).click();
     await expect(panel).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Request evidence' }).first().click();
+    await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
     await expect(page.getByText('Sent by you (link copied)')).toBeVisible();
     await expect(page.getByText('Follow up yourself: Credalent does not chase a link you sent.')).toBeVisible();
     await expectAccessible(page);

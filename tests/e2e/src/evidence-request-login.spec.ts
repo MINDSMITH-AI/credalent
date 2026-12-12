@@ -137,7 +137,7 @@ test('Scenario: The ask is previewed, and nothing is sent until the person sends
   test.setTimeout(90_000);
   await signedIn(page, 'light', `/app/candidates/${personId}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: MARIA })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Request evidence' }).focus();
+  await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: `Preview: evidence request to ${MARIA}` });
   await expect(preview.getByRole('listitem').filter({ hasText: 'Confirm the GitHub login on your CV' })).toBeVisible({

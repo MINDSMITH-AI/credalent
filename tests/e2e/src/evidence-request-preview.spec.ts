@@ -33,7 +33,7 @@ async function openSara(page: Page) {
 
 /** Opens the preview by keyboard and checks what it says. */
 async function openPreview(page: Page) {
-  await page.getByRole('button', { name: 'Request evidence' }).focus();
+  await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
   await page.keyboard.press('Enter');
   const card = preview(page);
   await expect(card).toBeVisible();
@@ -84,7 +84,7 @@ test('Scenario: Cancel sends nothing: opened and cancelled by keyboard, the draf
   await page.keyboard.press('Escape');
   await expect(preview(page)).toHaveCount(0);
   // AIV-P1-168: focus goes back to the opener, not to <body>.
-  await expect(page.getByRole('button', { name: 'Request evidence' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Request evidence', exact: true })).toBeFocused();
   // SAFETY: mutation check: called evidence.sendRequest after drafting in openEvidenceRequest (auto-send on open) -> this test failed
   expect(await leftBehind(sara.candidateId, sara.jobId)).toEqual({ statuses: ['draft'], events: 0, emails: 0 });
 
@@ -93,7 +93,7 @@ test('Scenario: Cancel sends nothing: opened and cancelled by keyboard, the draf
   await card.getByRole('button', { name: 'Cancel' }).focus();
   await page.keyboard.press('Enter');
   await expect(preview(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Request evidence' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Request evidence', exact: true })).toBeFocused();
   expect(await leftBehind(sara.candidateId, sara.jobId)).toEqual({ statuses: ['draft'], events: 0, emails: 0 });
 });
 
