@@ -1,5 +1,8 @@
 import type { FollowUpPolicy, OpenClaim } from '@credalent/evidence';
+import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
+
+export { REASON_MAX } from '@credalent/audit';
 
 // AIV-P1-038: an evidence request's message, drafted for one person and one role and shown as a preview. Pure.
 
@@ -74,6 +77,8 @@ export const sendInput = z.object({
     .min(1)
     .max(50),
   followUp: z.boolean(),
+  /** The person's reason, the audit note of each request sent (AIV-P1-517); never an email address. */
+  reason: auditReasonSchema,
 });
 export type SendInput = z.infer<typeof sendInput>;
 /**
@@ -146,6 +151,9 @@ export type RequestPreviewView = {
   copied: 'link' | 'message' | 'failed' | null;
   /** "Follow up automatically" on the workspace's policy (`policy`): on unless the person unticks it. */
   followUp: boolean;
+  /** "Reason, recorded in the audit log" (AIV-P1-517): Send waits for it. */
+  reason: string;
+  onReasonChange: (reason: string) => void;
   /** The workspace's follow-up policy, which the send stores (AIV-P1-107): the preview's reminder line states it. */
   policy: FollowUpPolicy;
   /** Why nothing was sent on the last try; null before one. */

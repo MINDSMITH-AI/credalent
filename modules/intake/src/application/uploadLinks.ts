@@ -33,6 +33,8 @@ export type UploadLinkPorts = {
   storeFor(tx: Tx): UploadLinkStore;
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
+  /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
+  jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   newId(): string;
   now(): Date;
 };
@@ -48,6 +50,7 @@ export function uploadLinkUseCases(p: UploadLinkPorts) {
       await p.authorize(ctx, 'candidate.create');
       const resource = await p.jobResource(ctx, jobId);
       if (!resource) throw new IntakeError('job_not_found');
+      await p.jobOpen(ctx, resource.jobId);
       const token = randomBytes(32).toString('base64url');
       const expiresAt = new Date(p.now().getTime() + UPLOAD_LINK_TTL_MS);
       await p.storeFor(ctx.tx).insert({

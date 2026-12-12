@@ -106,6 +106,7 @@ export function offerUseCases(ports: OfferPorts) {
     const job = found && (await jobResource(ctx, found.jobId));
     if (!found || !job) throw new InterviewError('interview_not_found');
     await authorize(ctx, 'interview.schedule', job);
+    await ports.jobOpen(ctx, job.jobId);
     if (!lock) return { interview: found, job };
     await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
     // SAFETY: read again under the lock: a pick through the old link may have booked it, and then nothing is sent.

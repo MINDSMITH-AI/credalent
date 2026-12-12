@@ -125,9 +125,9 @@ function UpNext({ view: { next, now, timeZone, onGoTo }, canSchedule }: { view: 
     return (
       <div className={ink}>
         <p>
-          <span className="block text-meta opacity-75">{c('next.label')}</span>
+          <span className="block text-meta opacity-90">{c('next.label')}</span>
           <b className="block text-section">{c('next.none')}</b>
-          {canSchedule && <span className="text-body opacity-80">{c('next.noneHelp')}</span>}
+          {canSchedule && <span className="text-body opacity-90">{c('next.noneHelp')}</span>}
         </p>
       </div>
     );
@@ -154,7 +154,7 @@ function UpNext({ view: { next, now, timeZone, onGoTo }, canSchedule }: { view: 
         )}
       </span>
       <button type="button" onClick={() => onGoTo(next)} className={`min-w-0 flex-1 ${stretched}`}>
-        <span className="block text-meta opacity-75">
+        <span className="block text-meta opacity-90">
           {c(`next.${running ? 'nowAt' : next.day === dayIn(now, timeZone) ? 'at' : 'onDay'}`, {
             at,
             zone: zoneLabel(timeZone),
@@ -163,7 +163,7 @@ function UpNext({ view: { next, now, timeZone, onGoTo }, canSchedule }: { view: 
         <b className="block text-section">
           {c('next.who', { name, round: first.roundName ?? t('roundNumber', { n: first.round }) })}
         </b>
-        <span className="block text-body opacity-80">
+        <span className="block text-body opacity-90">
           {joins.length > 0
             ? c('next.joins', { job: first.job, people: joins.join(', '), count: joins.length })
             : first.job}

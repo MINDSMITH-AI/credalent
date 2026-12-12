@@ -3,7 +3,7 @@
 import { PackError, UNDO_MS } from '@credalent/decisions';
 import { defaultLocale, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ import { getNotifications, senderFor } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { getJobs } from '@/server/jobs';
 import { clientViewOf, sharePath } from '../domain/pack.ts';
-import { answerByChoices, sendShortlistSchema, simpleViewOf, type SendResult } from '../domain/send.ts';
+import { answerByChoices, reusablePackId, sendShortlistSchema, simpleViewOf, type SendResult } from '../domain/send.ts';
 import { previewIn } from './loadPack.ts';
 import { shortlistIn } from './loadSendShortlist.ts';
 
@@ -32,7 +32,7 @@ const failed = (message: string, error: unknown) =>
 export async function sendShortlist(input: unknown): Promise<SendResult> {
   const parsed = sendShortlistSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
-  const { jobId, candidateIds, recommended, recipients, answerBy, remind, note } = parsed.data;
+  const { jobId, candidateIds, recommended, recipients, answerBy, remind, note, reason } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx): Promise<SendResult | 'notFound'> => {
@@ -49,12 +49,17 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       const agencyClient = await clientName(ctx, header.job.clientId);
       const client = agencyClient ?? recipients[0]?.name ?? '';
       const decisions = getDecisions();
-      const { packId } = await decisions.createPack(ctx, {
-        jobId,
-        name: t('decisionPack.send.packName', { client, date: new Date() }),
-        members: members.map((m) => ({ candidateId: m.candidateId })),
-        reason: t('decisionPack.send.reason'),
-      });
+      // One pack (AIV-P1-477): the job's open, never-shared pack with exactly these people is the one sent.
+      const packId =
+        (await reusablePack(ctx, jobId, candidateIds)) ??
+        (
+          await decisions.createPack(ctx, {
+            jobId,
+            name: t('decisionPack.send.packName', { client, date: new Date() }),
+            members: members.map((m) => ({ candidateId: m.candidateId })),
+            reason: t('decisionPack.send.reason'),
+          })
+        ).packId;
       if (note) await decisions.setPackNote(ctx, packId, note);
       const preview = await previewIn(ctx, jobId, packId);
       if (preview === 'notFound') return 'notFound';
@@ -78,6 +83,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
         ctx,
         {
           packId,
+          reason,
           recipients: recipients.map(({ name, email: address }) => ({
             name,
             email: address,
@@ -111,12 +117,9 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
             }
           : undefined,
       );
-      return email
-        ? { status: 'sent' }
-        : {
-            status: 'linked',
-            links: links.map((l) => ({ client: l.clientName, url: `${env().AUTH_URL ?? ''}${sharePath(l.token)}` })),
-          };
+      // Each link once, to copy (AIV-P1-477); with sending off it is the only way the client gets it.
+      const copied = links.map((l) => ({ client: l.clientName, url: `${env().AUTH_URL ?? ''}${sharePath(l.token)}` }));
+      return { status: email ? 'sent' : 'linked', links: copied };
     });
   } catch (error) {
     unstable_rethrow(error);
@@ -135,6 +138,15 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
     revalidatePath(`/app/jobs/${jobId}/pack`);
   }
   return result.value;
+}
+
+/** `reusablePackId` over the job's packs, each with whether any link was ever made for it. */
+async function reusablePack(ctx: WorkspaceContext, jobId: string, candidateIds: string[]) {
+  const decisions = getDecisions();
+  const packs = [];
+  for (const pack of await decisions.listPacks(ctx, jobId))
+    packs.push({ ...pack, shared: (await decisions.listShares(ctx, pack.id)).length > 0 });
+  return reusablePackId(packs, candidateIds);
 }
 
 const undoInput = z.strictObject({ jobId: z.uuid(), packId: z.uuid() });

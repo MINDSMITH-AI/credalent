@@ -187,9 +187,13 @@ function NextActionButton({ row }: { row: JobRow }) {
   if (!page) return null;
   return (
     // jobPageHref builds the path from the job id, which typed routes cannot check.
-    <Link href={jobPageHref(row.id, page) as Route} className={buttonClassName('secondary', 'compact')}>
+    // A closed job reopens from its header, on any of its pages (AIV-P1-478).
+    <Link
+      href={jobPageHref(row.id, page === 'reopen' ? 'rubric' : page) as Route}
+      className={buttonClassName('secondary', 'compact')}
+    >
       {page === 'import' && <Upload aria-hidden="true" className="size-3.5" />}
-      {t(page === 'import' ? 'import' : 'nextAction.approve_rubric')}
+      {t(page === 'import' ? 'import' : page === 'reopen' ? 'reopen' : 'nextAction.approve_rubric')}
     </Link>
   );
 }

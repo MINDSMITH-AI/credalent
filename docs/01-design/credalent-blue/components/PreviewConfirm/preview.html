@@ -1,0 +1,71 @@
+<!-- @dsCard group="Feedback" height=420 -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        background: var(--bg);
+      }
+      .wrap {
+        padding: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cr wrap">
+      <div class="cr-dialog" role="dialog" aria-labelledby="t">
+        <span class="cr-chip cr-chip--ai"
+          ><svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+            <path d="M19 15v4M17 17h4" /></svg
+          >Suggested by Credalent</span
+        >
+        <h2 id="t" style="margin-top: 14px">Move Sara Al Qahtani to Round 2?</h2>
+        <div class="cr-compare" style="margin-top: 16px">
+          <div><span class="cr-meta">Current stage</span><br /><b>Round 1 complete</b></div>
+          <div class="is-proposed"><span class="cr-meta">Proposed stage</span><br /><b>Round 2 interview</b></div>
+        </div>
+        <p class="cr-muted" style="margin: 16px 0 22px">
+          The interviewer receives a scorecard with 2 evidence-linked questions. The candidate is not contacted until
+          you send the invite.
+        </p>
+        <div style="display: flex; gap: 8px; align-items: center">
+          <button class="cr-btn cr-btn--primary">Confirm move</button><button class="cr-btn">Edit</button
+          ><button class="cr-btn cr-btn--ghost">Cancel</button>
+        </div>
+        <p class="cr-meta" style="display: flex; gap: 6px; align-items: center; margin-top: 16px">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v6M12 7.5v.5" /></svg
+          >Nothing changes until you confirm.
+        </p>
+      </div>
+    </div>
+  </body>
+</html>
