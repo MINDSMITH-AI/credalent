@@ -404,7 +404,7 @@ for (const theme of themes) {
     // Names what sticks out, so a failure says which element is too wide.
     const wide = await page.evaluate(() =>
       [...document.querySelectorAll('body *')]
-        .filter((el) => !el.closest('ol') && el.getBoundingClientRect().right > window.innerWidth + 1)
+        .filter((el) => !el.parentElement?.closest('ol') && el.getBoundingClientRect().right > window.innerWidth + 1)
         .slice(0, 5)
         .map(
           (el) =>
