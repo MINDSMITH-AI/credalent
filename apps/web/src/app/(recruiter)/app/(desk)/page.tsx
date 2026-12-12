@@ -2,7 +2,6 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { buttonClassName, PageHeader, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { DeskAgent } from '@/features/desk/components/DeskAgent.tsx';
 import { DeskKpis } from '@/features/desk/components/DeskKpis.tsx';
 import { JobCards } from '@/features/desk/components/JobCards.tsx';
 import { MovingOnItsOwn } from '@/features/desk/components/MovingOnItsOwn.tsx';
@@ -11,6 +10,7 @@ import { loadDesk } from '@/features/desk/services/loadDesk.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { screenMetadata } from '../Placeholder.tsx';
+import { DeskAgentStrip } from './DeskAgentStrip.tsx';
 import { DeskActionCards } from './DeskActionCards.tsx';
 
 export const generateMetadata = screenMetadata('desk');
@@ -31,6 +31,7 @@ export default async function DeskPage() {
   const [desk, t] = await Promise.all([loadDesk(), getTranslations(defaultLocale, defaultTimeZone)]);
   if (!desk) return null;
   const jobs = desk.jobs ?? [];
+  const firstName = member.name.split(' ')[0] ?? '';
   const [only] = jobs;
   const addCvs = (jobs.length === 1 && only ? `/app/jobs/${only.jobId}/import` : '/app/jobs') as Route;
   const you = desk.you.map((i) => i.age);
@@ -49,7 +50,7 @@ export default async function DeskPage() {
         title={t('shell.nav.desk')}
         description={
           <>
-            <span className="font-semibold text-text">{`${t('desk.simple.title', { part: desk.part, name: member.name.split(' ')[0] ?? '' })}.`}</span>{' '}
+            <span className="font-semibold text-text">{`${t('desk.simple.title', { part: desk.part, named: firstName ? 'yes' : 'no', name: firstName })}.`}</span>{' '}
             <span>{t('desk.simple.lead', { today: desk.today, count: needsYou(desk) })}</span>
           </>
         }
@@ -64,7 +65,7 @@ export default async function DeskPage() {
         }
       />
       <div className="flex flex-col gap-6">
-        <DeskAgent />
+        <DeskAgentStrip />
         <DeskKpis
           needsYou={needsYou(desk)}
           oldest={you.length ? Math.max(...you) : null}
@@ -73,14 +74,7 @@ export default async function DeskPage() {
         />
         <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
         <MovingOnItsOwn items={desk.others} />
-        {desk.jobs && (
-          <JobCards
-            jobs={desk.jobs}
-            demo={desk.demo}
-            switchTo={switchWorkspace}
-            addJob={desk.canAddJob ? t('desk.addJob') : undefined}
-          />
-        )}
+        {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
       </div>
     </>
   );

@@ -196,8 +196,10 @@ for (const theme of themes)
     await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
     const rows = waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Evidence request not delivered' });
     await expect(rows).toHaveText([
-      `Evidence request not delivered: ${SARA}Senior AI Engineer. The email bounced.Send again`,
-      `Evidence request not delivered: ${ARJUN}Senior AI Engineer. The email could not be delivered.Send again`,
+      new RegExp(`^Evidence request not delivered: ${SARA}Senior AI Engineer\\. The email bounced\\..*Send again`),
+      new RegExp(
+        `^Evidence request not delivered: ${ARJUN}Senior AI Engineer\\. The email could not be delivered\\..*Send again`,
+      ),
     ]);
     // Both are counted in what needs her today, and neither is also "Waiting on evidence".
     await expect(page.getByText(/^\w+day \d{1,2} \w+\. \d+ things need you today\./)).toBeVisible();

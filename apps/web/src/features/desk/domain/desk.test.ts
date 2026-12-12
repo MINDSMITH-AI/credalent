@@ -180,7 +180,9 @@ describe('The greeting by the hour in the workspace time zone (AIV-P1-266)', () 
   it('"Good morning", the day, and how many things need her, singular, plural and zero', async () => {
     const t = await getTranslations('en', TZ);
     const today = new Date('2026-12-05T04:30:00Z'); // Saturday 5 December, 08:30 in Dubai
-    expect(t('desk.simple.greeting', { part: dayPart(today, TZ) })).toBe('Good morning');
+    const part = dayPart(today, TZ);
+    expect(t('desk.simple.title', { part, named: 'yes', name: 'Ayesha' })).toBe('Good morning, Ayesha');
+    expect(t('desk.simple.title', { part, named: 'no', name: '' })).toBe('Good morning');
     expect(t('desk.simple.lead', { today, count: 3 })).toBe('Saturday 5 December. 3 things need you today.');
     expect(t('desk.simple.lead', { today, count: 1 })).toBe('Saturday 5 December. 1 thing needs you today.');
     expect(t('desk.simple.lead', { today, count: 0 })).toBe('Saturday 5 December. Nothing needs you today.');
@@ -392,6 +394,7 @@ describe('notYetAssessedCount: the people the Inbox would run the first pass on'
 const skill = (proven: number, claimed: number) => ({ proven, claimed });
 
 describe('Evidence coverage counts a claim as zero', () => {
+  // SAFETY: mutation check: a claim-only competency (proven 0, claimed above 0) counted as backed -> this test failed
   it('counts a competency as backed only when something was proven; a claim alone is a claim; neither is unknown', () => {
     const rows = [{ skills: [skill(2, 0), skill(1, 3), skill(0, 2), skill(0, 0)] }, { skills: [skill(0, 4)] }];
     expect(coverageOf(rows as never)).toEqual({ backed: 2, claim: 2, unknown: 1 });

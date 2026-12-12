@@ -1,5 +1,5 @@
 import type { JobRanking, RankingRow } from '@credalent/assessment';
-import { ageInDays, oldestFirst } from '@credalent/insights';
+import { ageInDays, oldestFirst, type MetricValue } from '@credalent/insights';
 import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RubricApproval, RubricToApprove } from '@credalent/jobs';
 import type { MyWorkspace } from '@credalent/workspaces';
@@ -145,9 +145,12 @@ export function coverageOf(rows: readonly Pick<RankingRow, 'skills'>[]): Coverag
   return total;
 }
 
-/** Interviews per completed hire for the desk's card: before (baseline), now (observed) and target (the pass line). */
+/**
+ * Interviews per completed hire for the desk's card, as insights hands the figures out: each carries its basis and notes,
+ * so the card never shows a bare number (AGENTS.md 1.7). Before is the baseline, Now the observed figure, Target the pass line.
+ */
 export type HireCard =
-  { status: 'ready'; before: number | null; now: number | null; target: number | null } | { status: 'error' };
+  { status: 'ready'; before: MetricValue; now: MetricValue; target: MetricValue } | { status: 'error' };
 
 /** The demo workspace an empty workspace's My desk points to (AIV-P1-295). */
 export type DemoWorkspace = { workspaceId: string; name: string };

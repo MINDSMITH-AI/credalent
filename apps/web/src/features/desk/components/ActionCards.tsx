@@ -6,6 +6,12 @@
 //   and a row's detail holds only what the desk already loaded; the rows are the desk's own items, not the artboard's;
 // - a row's Tile is one of three icons (check, send, clock) by kind, err-toned for a request not delivered, not one
 //   icon per task kind;
+// - the card's heading stays "What needs you today" (Simple mode's wording, and the region name the e2e specs use), not the
+//   artboard's "Needs you"; it is always in the page, over the rows or for screen readers when there are none;
+// - the Value page's "Needs a human decision" embeds the same rows (`embedded`: a flush Card with no heading of its own),
+//   so its list and the desk's stay one list;
+// - a row's age and status words ("Returned with a note", files rejected by the malware scan) are in its visible meta, and
+//   the opened detail holds only when it started;
 // - "Review" is not the first row's primary button: the one primary button of the view is "Add CVs" in the head, so every
 //   row's action is a secondary button;
 // - AIV-P1-333: every card has one shape, a title, one line of context and a button with a specific verb ("Review 2
@@ -63,6 +69,7 @@ function ActionCard({
   badge,
   action,
   age,
+  since,
   icon = 'check',
   tone = 'brand',
 }: {
@@ -72,10 +79,13 @@ function ActionCard({
   action?: Action | undefined;
   /** Calendar days waiting; null for an item with no age (a client decision, an answered request). */
   age?: number | null;
+  /** When it started: what the opened row adds. */
+  since?: Date;
   icon?: keyof typeof ICONS;
   tone?: TileTone;
 }) {
   const t = useTranslations('desk');
+  const timeZone = useTimeZone();
   const Icon = ICONS[icon];
   const button =
     action &&
@@ -93,7 +103,14 @@ function ActionCard({
     <li>
       <Accordion
         title={title}
-        meta={context}
+        // Status words stay in the visible row, never behind the chevron.
+        meta={
+          <span className="flex flex-col items-start gap-1">
+            <span>{context}</span>
+            {badge}
+            {age !== null && age !== undefined && <span>{t('simple.waiting', { days: age })}</span>}
+          </span>
+        }
         leading={
           <Tile tone={tone}>
             <Icon className="size-4.5" />
@@ -102,9 +119,8 @@ function ActionCard({
         action={button}
         toggleLabel={t('showDetail', { title })}
       >
-        {badge}
         <p className="text-meta text-text-2">
-          {age === null || age === undefined ? t('simple.waitingOnYou') : t('simple.waiting', { days: age })}
+          {since ? t('simple.since', { at: since, zone: zoneLabel(timeZone) }) : t('simple.waitingOnYou')}
         </p>
       </Accordion>
     </li>
@@ -135,6 +151,13 @@ export function ActionCards({
   const shown = items.filter((item) => !(item.kind === 'undelivered' && resend?.sent.includes(item.requestId)));
   const opened = resend?.opened;
   const Wrapper = embedded ? 'div' : 'section';
+  const any = shown.length + clients.length + answered.length > 0;
+  // Always in the page, so the section's aria-labelledby has its target: visible over the rows, else for screen readers.
+  const heading = !embedded && (
+    <h2 id="needs-you" className={any ? 'px-6 py-4 text-card text-text' : 'sr-only'}>
+      {t('simple.needsYou')}
+    </h2>
+  );
   return (
     <Wrapper {...(!embedded && { 'aria-labelledby': 'needs-you' })} className="flex flex-col gap-4">
       {/* Mounted empty from the start: a status region that mounts with its text in it is often not announced. */}
@@ -156,13 +179,10 @@ export function ActionCards({
           <p className="mt-1 text-body whitespace-pre-wrap">{opened.message}</p>
         </PreviewBanner>
       )}
-      {shown.length + clients.length + answered.length > 0 && (
+      {!any && heading}
+      {any && (
         <Card flush>
-          {!embedded && (
-            <h2 id="needs-you" className="px-6 py-4 text-card text-text">
-              {t('simple.needsYou')}
-            </h2>
-          )}
+          {heading}
           <ul>
             {shown.map((item) => {
               switch (item.kind) {
@@ -173,6 +193,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       title={t('simple.interview')}
                       context={item.job}
                       action={{
@@ -188,6 +209,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       icon="clock"
                       title={t('simple.proof')}
                       context={t('simple.requested', { job: item.job, days: item.age })}
@@ -203,6 +225,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       icon="send"
                       title={t('simple.shortlist')}
                       context={item.client ? t('simple.clientWaiting', { client: item.client }) : item.job}
@@ -218,6 +241,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       title={t('simple.roundDone', { round: item.round })}
                       context={item.job}
                       action={{
@@ -236,6 +260,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       title={t('rubricToApprove')}
                       context={t(item.kind === 'rubric' ? 'rubricContext' : 'ownerRubricContext', {
                         job: item.job,
@@ -258,6 +283,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       title={t('scorecard', { round: item.round, ...named(item.candidate) })}
                       context={t('scorecardContext', {
                         job: item.job,
@@ -278,6 +304,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       icon="send"
                       tone="err"
                       title={t('undelivered', named(item.candidate))}
@@ -296,6 +323,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       icon="clock"
                       title={t(item.at ? 'timePicked' : 'timesGone', named(item.candidate))}
                       context={
@@ -315,6 +343,7 @@ export function ActionCards({
                     <ActionCard
                       key={item.key}
                       age={item.age}
+                      since={item.since}
                       title={t(item.pending > 0 ? 'notAssessed' : 'triage')}
                       context={
                         item.pending > 0

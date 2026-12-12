@@ -6,13 +6,17 @@
 // - "Evidence coverage" is titled "Evidence behind scores": the copy test bans the artboard's phrase in the recruiter
 //   app (AIV-P1-165). It counts a competency as backed only when something was proven; a claim counts zero and is the
 //   hatched part of the Mix (AGENTS.md 1.6); its chip counts the assessed applications on open jobs;
-// - "Interviews per hire" shows "Before" (baseline), "Now" (observed) and "Target" (the pilot pass line) only when a hire
-//   has completed; before that, and when its read failed, the Kpi says "Not yet available" or why, never a figure;
+// - the desk's coverage counts the competency scores of assessed applicants on open jobs, where the value page's
+//   "Evidence found" counts the top candidates' real work per competency: two different measures, not a mismatch;
+// - "Interviews per hire" shows "Before" (baseline), "Now" (observed) and "Target" (the pilot pass line), each with its own basis marker (Baseline for Before and Target, never "Observed"; "about N"
+//   for an illustrative baseline), only when a hire has completed; before that, and when its read failed, the Kpi says "Not yet available" or why, never a figure;
 //   the artboard's "Target" outline bar is drawn as a plain bar here (Vbar has one quiet tone);
 // - an admin or recruiter sees all three; anyone else sees "Ready for you" and "Evidence behind scores" only.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Card, Chip, Kpi, Link as TextLink, Mix, Stat, ValueBasis, Vbar } from '@credalent/ui';
+import { figure, isApproximate } from '@/features/insights/domain/value.ts';
+import type { MetricValue } from '@credalent/insights';
 import type { Coverage, HireCard } from '../domain/desk.ts';
 
 type Props = {
@@ -85,7 +89,7 @@ export function DeskKpis({ needsYou, oldest, coverage, hires }: Props) {
             notAvailableLabel={notYet}
             error={t('hiresError')}
           />
-        ) : hires.now === null ? (
+        ) : hires.now.value === null ? (
           <Kpi
             label={t('hires')}
             value={null}
@@ -95,28 +99,58 @@ export function DeskKpis({ needsYou, oldest, coverage, hires }: Props) {
             detail={t('hiresNone')}
           />
         ) : (
-          <Card title={t('hires')} contentClassName="flex flex-col gap-3">
-            <Vbar
-              max={Math.max(hires.before ?? 0, hires.now, hires.target ?? 0)}
-              unavailableLabel={notYet}
-              bars={[
-                ...(hires.before === null
-                  ? []
-                  : [{ label: t('before'), value: hires.before, text: String(hires.before) }]),
-                { label: t('now'), value: hires.now, text: String(hires.now), tone: 'on' as const },
-                ...(hires.target === null
-                  ? []
-                  : [{ label: t('target'), value: hires.target, text: String(hires.target) }]),
-              ]}
-            />
-            <p className="text-label font-semibold text-text">
-              {hires.before === null || hires.before === hires.now
-                ? t('hiresNow', { now: hires.now })
-                : t(hires.now < hires.before ? 'fewer' : 'more', { n: Math.abs(hires.before - hires.now) })}
-            </p>
-            <ValueBasis basis="observed" label={observed} />
-          </Card>
+          <HiresCard before={hires.before} now={hires.now} target={hires.target} />
         ))}
     </div>
+  );
+}
+
+const KEY = 'interviews_per_completed_hire' as const;
+
+/** Each figure as insights words it, "about N" for an illustrative baseline; null with none. */
+function useFigure() {
+  const about = useTranslations('value');
+  return (value: MetricValue) => {
+    const text = figure(KEY, value);
+    return text === null ? null : isApproximate(value) ? about('about', { value: text }) : text;
+  };
+}
+
+/**
+ * Before (the baseline), Now (observed) and Target (the pass line), each printed with its own basis marker: the baseline
+ * and the target are never under "Observed" (AGENTS.md 1.7). An illustrative baseline reads "about N" and says so.
+ */
+export function HiresCard({ before, now, target }: { before: MetricValue; now: MetricValue; target: MetricValue }) {
+  const t = useTranslations('desk.kpi');
+  const basis = useTranslations('insights.basis');
+  const note = useTranslations('insights.note');
+  const show = useFigure();
+  const rows = [
+    { key: 'before', label: t('before'), value: before, tone: undefined },
+    { key: 'now', label: t('now'), value: now, tone: 'on' as const },
+    { key: 'target', label: t('target'), value: target, tone: undefined },
+  ].flatMap((r) => {
+    const text = show(r.value);
+    return text === null || r.value.basis === 'not_yet_available'
+      ? []
+      : [{ ...r, text, number: r.value.value, basis: r.value.basis, note: r.value.note }];
+  });
+  return (
+    <Card title={t('hires')} contentClassName="flex flex-col gap-3">
+      <Vbar
+        max={Math.max(...rows.map((r) => r.number))}
+        unavailableLabel={basis('not_yet_available')}
+        bars={rows.map((r) => ({ label: r.label, value: r.number, text: r.text, tone: r.tone }))}
+      />
+      <ul className="flex flex-col gap-1.5 text-meta text-text-2">
+        {rows.map((r) => (
+          <li key={r.key} className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-text">{`${r.label} ${r.text}`}</span>
+            <ValueBasis basis={r.basis} label={basis(r.basis)} />
+            {r.note && <span>{note(r.note)}</span>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

@@ -22,8 +22,8 @@ const show = (items: YouItem[], extra: Partial<Parameters<typeof ActionCards>[0]
     </IntlProvider>,
   );
 
-// A row's detail says how long it has waited (opened by its chevron); the cases below read the row itself.
-const WAITING = /Waiting (since today|on you|\d+ days?)$/;
+// A row says how long it has waited in its meta, and since when in its opened detail; the cases below read the rest.
+const WAITING = /Waiting (since today|on you|\d+ days?)|Since \w+ \d+ \w+, \d\d:\d\d Gulf time/g;
 const since = new Date('2026-11-15T06:00:00Z');
 const ITEMS: YouItem[] = [
   {
@@ -80,7 +80,7 @@ describe('Scenario: The things that need her, one card each', () => {
       'Not yet assessed2 people in the Inbox with no first pass.Run first pass on 2',
       'Round 1 completeSenior AI EngineerRecord Round 1 decision',
       'Client decisions received: Senior AI EngineerFrom Dune LogisticsReview client decisions',
-      'Sara Al Qahtani answered your evidence requestSenior AI EngineerReview the answer1 file was rejected by the malware scan',
+      'Sara Al Qahtani answered your evidence requestSenior AI Engineer1 file was rejected by the malware scanReview the answer',
     ]);
     for (const card of screen.getAllByRole('listitem')) expect(within(card).getAllByRole('link')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();

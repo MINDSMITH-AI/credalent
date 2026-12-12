@@ -65,6 +65,7 @@ function Legend({ counts }: { counts: JobCard['counts'] }) {
 function Row({ job }: { job: JobCard }) {
   const t = useTranslations('desk.simple');
   const observed = useTranslations('ranking')('observed');
+  const kpi = useTranslations('desk.kpi');
   const total = SUGGESTIONS.reduce((sum, s) => sum + job.counts[s], 0);
   const action = 'count' in job.next ? t(job.next.kind, { count: job.next.count }) : t(job.next.kind);
   const link = (
@@ -104,7 +105,7 @@ function Row({ job }: { job: JobCard }) {
         backed={backed}
         claim={claim}
         unknown={unknown}
-        label={t('mix', { backed, claim, unknown })}
+        label={kpi('mix', { backed, claim, unknown })}
         unavailableLabel={t('noBest')}
       />
       <Legend counts={job.counts} />
@@ -129,13 +130,14 @@ export function JobCards({
   switchTo,
   addJob,
 }: {
-  /** The label of the one button that adds a job (admins and recruiters), else none. */
-  addJob?: string | undefined;
+  /** Admins and recruiters add jobs: the empty state then offers the one "Add a job" button. */
+  addJob?: boolean;
   jobs: JobCard[];
   demo: DemoWorkspace | null;
   switchTo: (workspaceId: string) => Promise<void>;
 }) {
   const t = useTranslations('desk.simple');
+  const addJobLabel = useTranslations('desk')('addJob');
   return (
     <section aria-labelledby="your-jobs">
       <Card flush>
@@ -147,8 +149,8 @@ export function JobCards({
             title={t('noJobs')}
             action={
               addJob && (
-                <Link href="/app/jobs/new" className={buttonClassName('secondary')}>
-                  {addJob}
+                <Link href="/app/jobs/new" className={buttonClassName('primary')}>
+                  {addJobLabel}
                 </Link>
               )
             }

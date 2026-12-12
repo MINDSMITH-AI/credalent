@@ -3723,7 +3723,6 @@
     "clientWaiting": "Client to respond",
     "clientWaitingFor": "{job} shortlist. Waiting for {client}.",
     "simple": {
-      "greeting": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}",
       "lead": "{today, date, weekdayLong} {today, date, dayMonthLong}. {count, plural, =0 {Nothing needs you today.} one {# thing needs you today.} other {# things need you today.}}",
       "addCvs": "Add CVs",
       "needsYou": "What needs you today",
@@ -3754,13 +3753,12 @@
       "cvs": "{count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "toInterview": "{interview} to interview · {verify} to verify",
-      "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs evidence {moreEvidence}",
       "moving": "Moving on its own ({count})",
-      "title": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}, {name}",
+      "title": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}{named, select, yes {, {name}} other {}}",
       "waiting": "Waiting {days, plural, =0 {since today} one {# day} other {# days}}",
       "waitingOnYou": "Waiting on you",
-      "mix": "{backed} backed, {claim} claim, {unknown} unknown",
-      "noJobsBody": "Add a job and its scoring guide, then take in CVs. Its candidates appear here."
+      "noJobsBody": "Add a job and its scoring guide, then take in CVs. Its candidates appear here.",
+      "since": "Since {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}"
     },
     "timePicked": "{named, select, yes {{name}} other {An applicant}} chose an interview time",
     "timePickedContext": "{job}. Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}.",
@@ -3793,10 +3791,7 @@
       "hiresError": "We could not load interviews per hire. Try again.",
       "before": "Before",
       "now": "Now",
-      "target": "Target",
-      "fewer": "{n, plural, one {# fewer} other {# fewer}} than before",
-      "more": "{n, plural, one {# more} other {# more}} than before",
-      "hiresNow": "{now} per hire"
+      "target": "Target"
     }
   },
   "files": {
