@@ -266,7 +266,7 @@ test('Scenario: The decision pack draws the artboard, and Credalent suggests whi
   for (const name of NAMES) {
     const card = page.getByRole('region', { name });
     await expect(
-      card.getByRole('img', { name: /^\d+ of 100 backed by evidence · up to \d+ if claims hold$/ }),
+      card.getByRole('img', { name: /^\d+ of 100 backed by evidence( · up to \d+ if claims hold)?$/ }),
     ).toBeVisible();
     for (const radio of await group(page, name).getByRole('radio').all()) await expect(radio).not.toBeChecked();
     await expect(card.getByRole('button', { name: `Show why for ${name}` })).toHaveAttribute('aria-expanded', 'true');

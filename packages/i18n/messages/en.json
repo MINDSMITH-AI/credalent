@@ -4408,7 +4408,7 @@
       "label": "Pack summary",
       "competencies": "{count, plural, one {# competency} other {# competencies}} · {mustHaves, plural, =0 {no must-haves} one {# must-have} other {# must-haves}}",
       "candidates": "{count, plural, one {# candidate} other {# candidates}}",
-      "decisions": "{advance} advance · {hold} hold · {no} do not advance",
+      "decisions": "Recorded: {advance} advance · {hold} hold · {no} do not advance",
       "undecided": "No decisions recorded yet",
       "clientSees": "{agency, select, yes {Client} other {Hiring owner}} sees scores and evidence"
     },
@@ -4418,7 +4418,7 @@
       "risks": "{count, plural, one {# risk} other {# risks}}",
       "round": "{round}: {count, plural, one {# scorecard} other {# scorecards}}",
       "why": "Why",
-      "whyMeta": "Strengths, risks and the Round 1 finding",
+      "whyMeta": "Strengths, risks and the {round} finding",
       "showWhy": "Show why for {name}"
     }
   },

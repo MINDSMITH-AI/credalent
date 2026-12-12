@@ -171,6 +171,24 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(answer('Priya Nair', 'Interview').matches(':disabled')).toBe(true);
   });
 
+  // AIV-P1-515: what is confirmed is what is sent: the answers cannot change while the confirm is open, focus moves
+  // to the confirm and back to the send button on "Change answers" (WCAG 2.4.3).
+  // SAFETY: mutation check: dropped `|| choices.confirming` from ClientPage's readOnly -> this test failed (radio enabled)
+  it('Scenario: While the answers are shown to confirm, they cannot change; Change answers returns focus', async () => {
+    show();
+    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'])
+      await userEvent.click(answer(name, 'Interview'));
+    const send = screen.getByRole('button', { name: 'Send my answers to Layla' });
+    await userEvent.click(send);
+    expect(document.activeElement?.textContent).toBe('Your answers');
+    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'])
+      expect(answer(name, 'Not now').matches(':disabled')).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Change answers' }));
+    expect(document.activeElement).toBe(send);
+    expect(answer('Priya Nair', 'Not now').matches(':disabled')).toBe(false);
+    expect(fake.send).not.toHaveBeenCalled();
+  });
+
   it('Scenario Outline: with only 2 of 3 decided, the page asks for the third and nothing is sent', async () => {
     show();
     await userEvent.click(answer('Priya Nair', 'Interview'));

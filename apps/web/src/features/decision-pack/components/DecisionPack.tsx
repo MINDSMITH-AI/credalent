@@ -18,6 +18,10 @@
 //   "Credalent suggests" note, so the evidence is read before deciding (AGENTS.md 1.6); the artboard draws it closed
 //   with three chips;
 // - the must-haves, success statement and weights stay in their own card under the summary cards (AIV-P1-287);
+// - the "N candidates" card counts recorded decisions only ("No decisions recorded yet" until then), never a choice
+//   not yet recorded (AGENTS.md 1.5, 1.7);
+// - no avatar beside each name: Avatar is not in @credalent/ui yet, an open #1461 item;
+// - the summary cards' list and eye icons are lucide-react's ListChecks and Eye (the artboard draws its own);
 // - the Ring is 112 px (the shared Ring's summary size), not 88 px, and the tiles the shared Tile's 40 px, not 48 px.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
@@ -39,6 +43,7 @@ import {
   ValueBasis,
   buttonClassName,
 } from '@credalent/ui';
+import { Eye, ListChecks } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -130,7 +135,7 @@ export function DecisionPack({
   onAsk,
 }: {
   view: DecisionPackView;
-  /** The assistant strip's question, for Ask Credalent; without it the strip's question does nothing yet. */
+  /** Opens Ask Credalent with the strip's question (useAskAssistant); without it no strip is drawn. */
   onAsk?: ((question: string) => void) | undefined;
   record?: RecordView;
   /** "Record hire" for a recruiter or an admin once the pack is decided (AIV-P2-032); without it the hires are read-only. */
@@ -234,8 +239,6 @@ function Pack({
           {share && pack.members.length > 0 && <EmailResults view={share.results} links={share.links} />}
         </div>
       </div>
-      {share && <ClientLinksList view={share.view} links={share.links} />}
-      {share && share.links.results.length > 0 && <SentResults results={share.links.results} />}
       {onAsk && (
         <Agent
           prompt={t('decisionPack.agent.prompt')}
@@ -243,7 +246,9 @@ function Pack({
           onSelect={onAsk}
         />
       )}
-      <SummaryCards pack={pack} record={record} />
+      {share && <ClientLinksList view={share.view} links={share.links} />}
+      {share && share.links.results.length > 0 && <SentResults results={share.links.results} />}
+      <SummaryCards pack={pack} />
       {pack.role && (
         <Card>
           <div className="flex flex-wrap gap-x-10 gap-y-5">
@@ -341,7 +346,11 @@ function Member({
           size="summary"
           value={m.backedScore}
           upTo={m.upperBound}
-          label={t('score.backedUpToCompact', { backed: m.backedScore, upTo: m.upperBound })}
+          label={
+            m.upperBound === m.backedScore
+              ? t('score.backed', { backed: m.backedScore })
+              : t('score.backedUpToCompact', { backed: m.backedScore, upTo: m.upperBound })
+          }
           unit={t('decisionPack.member.backed')}
           unavailableLabel={t('score.unavailable')}
         />
@@ -384,7 +393,9 @@ function Member({
       <Accordion
         defaultOpen
         title={t('decisionPack.member.why')}
-        meta={t('decisionPack.member.whyMeta')}
+        meta={t('decisionPack.member.whyMeta', {
+          round: m.scorecards.find((s) => s.round === 1)?.roundName ?? t('interviews.roundNumber', { n: 1 }),
+        })}
         toggleLabel={t('decisionPack.member.showWhy', { name })}
       >
         <Interviews scorecards={m.scorecards} />
@@ -431,26 +442,15 @@ function Member({
 }
 
 /** R-Pack's three summary cards: what the job needs, the candidates and the decisions so far, what the client sees. */
-function SummaryCards({ pack, record }: { pack: PackPage; record: RecordView | undefined }) {
+function SummaryCards({ pack }: { pack: PackPage }) {
   const t = useTranslations('decisionPack');
-  const decisions = pack.members.map((m) => m.decision ?? record?.choices[m.candidateId]);
+  // Recorded decisions only: a choice not yet recorded is nobody's decision (AGENTS.md 1.5).
+  const decisions = pack.members.map((m) => m.decision);
   const count = (d: string) => decisions.filter((x) => x === d).length;
   const cards = [
     {
       key: 'needs',
-      icon: (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-4.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        >
-          <path d="M4 6h5M4 12h5M4 18h5M12 6h8M12 12h5M12 18h3" />
-        </svg>
-      ),
+      icon: <ListChecks aria-hidden="true" className="size-4.5" />,
       title: t('role.needs'),
       meta: pack.role
         ? t('summaryCards.competencies', {
@@ -473,21 +473,7 @@ function SummaryCards({ pack, record }: { pack: PackPage; record: RecordView | u
     },
     {
       key: 'client',
-      icon: (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-4.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-      ),
+      icon: <Eye aria-hidden="true" className="size-4.5" />,
       title: t('summaryCards.clientSees', { agency: pack.client ? 'yes' : 'no' }),
       meta: <UiLink href={`${packHref(pack.jobId, pack.packId)}/preview`}>{t('openPreview')}</UiLink>,
     },

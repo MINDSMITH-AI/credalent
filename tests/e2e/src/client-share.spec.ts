@@ -392,6 +392,14 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   ]);
   await expect(confirm).toContainText('No candidate is contacted by sending them.');
   expect((await stored()).responded).toBe(before.responded);
+  // Keyboard (WCAG 2.4.3): focus lands on the confirm's heading; "Change answers" returns it to the send button, and
+  // Enter there shows the confirm again.
+  await expect(confirm.getByRole('heading', { name: 'Your answers' })).toBeFocused();
+  await confirm.getByRole('button', { name: 'Change answers' }).press('Enter');
+  await expect(send).toBeFocused();
+  await expect(confirm).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(confirm.getByRole('heading', { name: 'Your answers' })).toBeFocused();
   await expectAccessible(page);
   await confirm.getByRole('button', { name: 'Send my choices' }).click();
   await expect(page.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();

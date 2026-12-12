@@ -4,6 +4,7 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Accordion,
   Agent,
+  ArrowRightIcon,
   Button,
   buttonClassName,
   Card,
@@ -35,7 +36,8 @@ import { Recipients } from './Recipients.tsx';
 // - no "Drafted by Credalent" chip: the drafts are the workspace's templates, not the assistant's, and violet is for
 //   the assistant only;
 // - the strip's question opens Ask Credalent (`onAsk`, from useAskAssistant; no strip for a member who may not ask); its
-//   tool is the artboard's `send_interview_invitation`.
+//   tool is the artboard's `send_interview_invitation`, shown as drawn beside "Make the rejection warmer", though that
+//   MCP tool sends interview invitations, not decision emails: no MCP tool drafts or sends a decision email yet.
 // Message candidates (AIV-P2-073, AIV-P2-074), board 6.5: docs/01-design/artboards/Message.dc.html. Deviations:
 // - "Edit branding" (to the workspace settings' branding) is shown to admins only: settings are theirs;
 // - "What are you sending?" and "When" are the shared SegmentedControl (a radio group), not pressed buttons; the kinds
@@ -147,7 +149,7 @@ function Groups({ page, view }: { page: MessagePage; view: MessageView }) {
           toggleLabel={t('groups.show', { group: t(`groups.${kind}`) })}
           leading={
             <Tile tone={kind === 'advance' ? 'ok' : 'brand'}>
-              {kind === 'advance' ? <CheckIcon className="size-4.5" /> : <ArrowIcon />}
+              {kind === 'advance' ? <CheckIcon className="size-4.5" /> : <ArrowRightIcon className="size-4.5" />}
             </Tile>
           }
           action={<Chip>{t('groups.people', { count: people.length })}</Chip>}
@@ -165,21 +167,6 @@ function Groups({ page, view }: { page: MessagePage; view: MessageView }) {
     </Card>
   );
 }
-
-const ArrowIcon = () => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    className="size-4.5"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M5 12h14M12 5l7 7-7 7" />
-  </svg>
-);
 
 function Form({ page, view, back }: { page: MessagePage; view: MessageView; back: React.ReactNode }) {
   const t = useTranslations('messageCandidates');

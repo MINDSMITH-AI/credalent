@@ -324,6 +324,49 @@ describe('DecisionPack', () => {
     expect(onAsk).toHaveBeenCalledExactlyOnceWith('Draft the note to the client');
   });
 
+  // AIV-P1-515: the "N candidates" card counts recorded decisions only; a choice not yet recorded is nobody's decision.
+  // SAFETY: mutation check: counted `record.choices` beside `m.decision` in SummaryCards -> this test failed (1 advance)
+  it('the summary card counts recorded decisions, never a choice not yet recorded', () => {
+    const chosen = { choices: { p1: 'advance' }, ownerChose: {}, missing: [], reasons: {}, unreasoned: [] } as const;
+    const record = {
+      ...chosen,
+      onChoose: () => undefined,
+      onRecord: () => undefined,
+      previewing: false,
+      onReasonChange: () => undefined,
+      starting: '',
+      onStartingChange: () => undefined,
+      onCopy: () => undefined,
+      focusReason: null,
+      error: null,
+      recordedAt: null,
+      onConfirm: async () => true,
+      onCancel: () => undefined,
+    };
+    const members = [
+      member('p1', 'Sara Al Qahtani', { status: 'preparing' }),
+      member('p2', 'Arjun Menon', { status: 'preparing' }),
+    ];
+    render(
+      <IntlProvider {...intl}>
+        <DecisionPack view={{ status: 'ready', pack: page(members) }} record={record} />
+      </IntlProvider>,
+    );
+    const summary = screen.getByRole('list', { name: 'Pack summary' });
+    expect(summary.textContent).toContain('2 candidates');
+    expect(summary.textContent).toContain('No decisions recorded yet');
+    cleanup();
+    show(
+      page([
+        { ...member('p1', 'Sara Al Qahtani', { status: 'preparing' }), decision: 'advance' as const },
+        { ...member('p2', 'Arjun Menon', { status: 'preparing' }), decision: 'hold' as const },
+      ]),
+    );
+    expect(screen.getByRole('list', { name: 'Pack summary' }).textContent).toContain(
+      'Recorded: 1 advance · 1 hold · 0 do not advance',
+    );
+  });
+
   // SAFETY: mutation check: set hasFocus to 'no' in SummaryText -> this test failed (no focus)
   // AIV-P2-012 adds the hiring owner's choices: offered, read-only here (no controller), and none pre-selected.
   // AIV-P1-471: an AI suggestion is never labelled the recruiter's own recommendation (AGENTS.md 1.5).

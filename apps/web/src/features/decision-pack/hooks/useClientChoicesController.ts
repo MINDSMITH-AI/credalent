@@ -75,6 +75,15 @@ export function useClientChoicesController(
     // SAFETY: only the confirm sends; onSend only checks and shows the answers (AIV-P1-515).
     onConfirm() {
       if (pending || sentAt) return Promise.resolve();
+      // Backstop: the answers are frozen while confirming, but send only what still passes the checks.
+      if (
+        candidateIds.some((id) => !choices[id]) ||
+        needsText(candidateIds, choices, feedback).length > 0 ||
+        joinsToFix().length > 0
+      ) {
+        setConfirming(false);
+        return Promise.resolve();
+      }
       setPending(true);
       const responses = candidateIds.map((candidateId) => ({
         candidateId,
