@@ -3,7 +3,7 @@ import type { MemberSummary } from '@credalent/decisions';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { factsForm, type CardSummary, type FactsView, type NoteView, type PackPage } from '../domain/pack.ts';
 import { DecisionPack } from './DecisionPack.tsx';
 
@@ -306,6 +306,24 @@ describe('DecisionPack', () => {
     expect(container.textContent?.replace('Preview the client view', '')).not.toMatch(/client/i);
   });
 
+  // AIV-P1-515: the assistant strip opens Ask Credalent with its question; it asks, it decides nothing.
+  it('the assistant strip asks Ask Credalent its question, and is drawn only for a member who may ask', () => {
+    const onAsk = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <DecisionPack
+          view={{
+            status: 'ready',
+            pack: page([member('p1', 'Sara Al Qahtani', { status: 'preparing' })], 'Falcon Pay'),
+          }}
+          onAsk={onAsk}
+        />
+      </IntlProvider>,
+    );
+    screen.getByRole('button', { name: 'Draft the note to the client' }).click();
+    expect(onAsk).toHaveBeenCalledExactlyOnceWith('Draft the note to the client');
+  });
+
   // SAFETY: mutation check: set hasFocus to 'no' in SummaryText -> this test failed (no focus)
   // AIV-P2-012 adds the hiring owner's choices: offered, read-only here (no controller), and none pre-selected.
   // AIV-P1-471: an AI suggestion is never labelled the recruiter's own recommendation (AGENTS.md 1.5).
@@ -327,9 +345,8 @@ describe('DecisionPack', () => {
     expect(
       document.querySelectorAll('[aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]'),
     ).toHaveLength(0);
-    // AIV-P1-515: only the assistant strip's question and the "Why" toggle; no decision button.
+    // AIV-P1-515: only the "Why" toggle; no decision button, and no assistant strip for a member who may not ask.
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
-      'Draft the note to the hiring owner',
       'Show why for Huda Al Mansoori',
     ]);
   });

@@ -8,7 +8,7 @@
 // - "Send to client" is the existing "Share pack" dialog (AIV-P1-268 keeps it), secondary: the view's one primary
 //   button is "Record decisions", the decision the person makes (AGENTS.md 1.5);
 // - the assistant strip has no mono tool name: no MCP tool acts on a pack yet (the artboard's "pack" is not one), and
-//   its question is passed to `onAsk` from the page, which the integrator wires to Ask Credalent;
+//   its question opens Ask Credalent (`onAsk`, from useAskAssistant), and a member who may not ask sees no strip;
 // - "N strengths" and "N risks" count the cited summary's statements, shown only once that summary is ready; the round
 //   chip names the latest round and its submitted scorecards ("Round 1: 2 scorecards"), not "shown": the finding
 //   itself is under "Why", cited;
@@ -236,11 +236,13 @@ function Pack({
       </div>
       {share && <ClientLinksList view={share.view} links={share.links} />}
       {share && share.links.results.length > 0 && <SentResults results={share.links.results} />}
-      <Agent
-        prompt={t('decisionPack.agent.prompt')}
-        suggestions={[{ id: draftNote, label: draftNote }]}
-        onSelect={(question) => onAsk?.(question)}
-      />
+      {onAsk && (
+        <Agent
+          prompt={t('decisionPack.agent.prompt')}
+          suggestions={[{ id: draftNote, label: draftNote }]}
+          onSelect={onAsk}
+        />
+      )}
       <SummaryCards pack={pack} record={record} />
       {pack.role && (
         <Card>

@@ -34,8 +34,8 @@ import { Recipients } from './Recipients.tsx';
 //   send of one message is one audited send (AIV-P2-074); the group's button, "Write this message", opens it below;
 // - no "Drafted by Credalent" chip: the drafts are the workspace's templates, not the assistant's, and violet is for
 //   the assistant only;
-// - the strip's question is passed to `onAsk` from the page, which the integrator wires to Ask Credalent; its tool is
-//   the artboard's `send_interview_invitation`.
+// - the strip's question opens Ask Credalent (`onAsk`, from useAskAssistant; no strip for a member who may not ask); its
+//   tool is the artboard's `send_interview_invitation`.
 // Message candidates (AIV-P2-073, AIV-P2-074), board 6.5: docs/01-design/artboards/Message.dc.html. Deviations:
 // - "Edit branding" (to the workspace settings' branding) is shown to admins only: settings are theirs;
 // - "What are you sending?" and "When" are the shared SegmentedControl (a radio group), not pressed buttons; the kinds
@@ -60,7 +60,7 @@ export function MessageCandidates({
 }: {
   page: MessagePage;
   view: MessageView | null;
-  /** The assistant strip's question, for Ask Credalent; without it the question does nothing yet. */
+  /** Opens Ask Credalent with the strip's question; without it (a member who may not ask) no strip is drawn. */
   onAsk?: ((question: string) => void) | undefined;
 }) {
   const t = useTranslations('messageCandidates');
@@ -106,12 +106,14 @@ export function MessageCandidates({
           )
         }
       />
-      <Agent
-        prompt={t('agent.prompt')}
-        suggestions={[{ id: t('agent.warmer'), label: t('agent.warmer') }]}
-        onSelect={(question) => onAsk?.(question)}
-        tool="send_interview_invitation"
-      />
+      {onAsk && (
+        <Agent
+          prompt={t('agent.prompt')}
+          suggestions={[{ id: t('agent.warmer'), label: t('agent.warmer') }]}
+          onSelect={onAsk}
+          tool="send_interview_invitation"
+        />
+      )}
       {view && page.decisions && <Groups page={page} view={view} />}
       {!view ? (
         <p className="text-body text-text">
