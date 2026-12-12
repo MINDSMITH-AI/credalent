@@ -14,7 +14,7 @@ export async function setTheme(page: Page, theme: Theme) {
   await page.evaluate((value) => {
     document.documentElement.dataset['theme'] = value;
   }, theme);
-  // Colour transitions (120 ms) read as low contrast to axe until they end. One on an element not rendered (in a closed
+  // Colour transitions (150 ms) read as low contrast to axe until they end. One on an element not rendered (in a closed
   // <details>, as the 403 page's workspace list) never runs, so it is not waited for.
   await page.evaluate(() =>
     Promise.all(

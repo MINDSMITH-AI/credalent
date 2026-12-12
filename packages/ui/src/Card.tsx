@@ -22,7 +22,7 @@ export function Skeleton({ className }: SkeletonProps) {
 export type CardProps = Omit<ComponentProps<'div'>, 'title' | 'ref'> & {
   ref?: Ref<HTMLElement>;
   title?: ReactNode;
-  /** Heading level of the title; DESIGN.md card titles are h3. */
+  /** Heading level of the title (h3 by default); it takes the `heading` style, 20px (credalent-blue Card). */
   level?: 2 | 3 | 4;
   /** Replaces the body with a Skeleton until the content is ready. */
   loading?: boolean;
@@ -60,7 +60,7 @@ export function Card({
       )}
       {...(props as object)}
     >
-      {title && <Heading className="mb-3 text-card text-text">{title}</Heading>}
+      {title && <Heading className="mb-3 font-display text-section text-text">{title}</Heading>}
       {/* The status stays mounted so a change of its text is announced; the busy region holds the content. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
       <div aria-busy={loading || undefined} className={contentClassName}>

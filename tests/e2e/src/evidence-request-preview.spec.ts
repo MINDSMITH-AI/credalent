@@ -50,6 +50,7 @@ async function openPreview(page: Page) {
   await expect(card).toContainText(
     'Sends by email, with replies to you. Covers the 2 competencies that rest on claims. The candidate sees only this message.',
   );
+  await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
   await expect(card.getByRole('button', { name: 'Send request' })).toBeEnabled();
   return card;
 }

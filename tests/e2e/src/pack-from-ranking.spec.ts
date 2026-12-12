@@ -641,7 +641,7 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
       ]);
       await expect(
         card.getByRole('list', { name: 'Still their word: test in the interview' }).getByRole('listitem'),
-      ).toHaveText([/^Cost and reliability.*3 short$/, /^Retrieval and evaluation.*3 short, claimed$/]);
+      ).toHaveText([/^Cost and reliability.*Below target$/, /^Retrieval and evaluation.*Claim only$/]);
       continue;
     }
     await expect(card.getByRole('list', { name: 'Backed by their work' })).toContainText(

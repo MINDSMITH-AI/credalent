@@ -15,7 +15,7 @@ const tones: Record<ChipTone, string> = {
 export type ChipProps = {
   children: ReactNode;
   tone?: ChipTone;
-  /** A decorative icon before the word; the word carries the meaning. */
+  /** A decorative icon before the word, drawn at 14px; the word carries the meaning. */
   icon?: ReactNode;
   /** For layout (margin, grid placement), not for size or colour. */
   className?: string | undefined;
@@ -27,7 +27,7 @@ export function Chip({ children, tone = 'neutral', icon, className }: ChipProps)
     <span
       className={cx(
         // min-h and max-w-full: a long flag wraps inside a narrow cell instead of overflowing it.
-        'inline-flex min-h-6.5 max-w-full items-center gap-1.5 rounded-tag border px-2.25 py-1.25 text-chip',
+        'inline-flex min-h-6.5 max-w-full items-center gap-1.5 rounded-tag border px-2.25 py-1.25 text-chip [&>svg]:size-3.5',
         tones[tone],
         className,
       )}

@@ -65,7 +65,7 @@ export const toJobRow = (
   hiringOwner,
   client,
   clientId: client === null ? null : job.clientId,
-  next: job.rubric.approved ? next : null,
+  next: job.rubric.approved && job.stage !== 'closed' ? next : null,
   ...(best !== undefined && { best }),
 });
 
@@ -102,20 +102,23 @@ export const filterByClient = (rows: JobRow[], clientId: string) =>
 
 /**
  * The row's one button for an admin or recruiter (AIV-P1-165): where the job's next action is done. A rubric to approve
- * opens the rubric; an approved job with nothing else known to do takes CVs. Null: the next action is read, not done here.
+ * opens the rubric; an approved job with nothing else known to do takes CVs. Null: the next action is read, not done here,
+ * and a closed job is only reopened, from its header (AIV-P1-478).
  */
 export const rowButton = (
-  row: Pick<JobRow, 'rubric' | 'nextAction'> & Partial<Pick<JobRow, 'next'>>,
-): 'rubric' | 'import' | null =>
-  row.nextAction?.kind === 'approve_rubric'
-    ? 'rubric'
-    : row.next
-      ? row.next.kind === 'addCvs'
-        ? 'import'
-        : null
-      : row.nextAction === null && row.rubric.approved
-        ? 'import'
-        : null;
+  row: Pick<JobRow, 'rubric' | 'nextAction'> & Partial<Pick<JobRow, 'next' | 'stage'>>,
+): 'rubric' | 'import' | 'reopen' | null =>
+  row.stage === 'closed'
+    ? 'reopen'
+    : row.nextAction?.kind === 'approve_rubric'
+      ? 'rubric'
+      : row.next
+        ? row.next.kind === 'addCvs'
+          ? 'import'
+          : null
+        : row.nextAction === null && row.rubric.approved
+          ? 'import'
+          : null;
 
 /**
  * Each filter's count of jobs, but "Needs your action", which counts the items waiting on the member, as My desk does

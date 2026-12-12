@@ -403,12 +403,15 @@ describe('queueEmail with a send time and the application it is about', () => {
   });
 });
 
-const reads = (over: Partial<{ decision: string | null; stage: string | null; person: boolean }> = {}) => {
-  const facts = { decision: 'advance', stage: 'round2_shortlist', person: true, ...over };
+const reads = (
+  over: Partial<{ decision: string | null; stage: string | null; person: boolean; jobStage: string | null }> = {},
+) => {
+  const facts = { decision: 'advance', stage: 'round2_shortlist', person: true, jobStage: 'decision', ...over };
   return {
     decision: vi.fn(async () => facts.decision),
     stage: vi.fn(async () => facts.stage),
     person: vi.fn(async () => facts.person),
+    jobStage: vi.fn(async () => facts.jobStage),
   } satisfies RecheckReads;
 };
 
@@ -420,6 +423,8 @@ describe('stillDue: the send-time check (AIV-P2-075)', () => {
     ['the candidate was deleted', { person: false }, false],
     ['the recorded decision no longer the one announced', { decision: 'hold' }, false],
     ['no decision recorded', { decision: null }, false],
+    // SAFETY: mutation check: removed the jobStage check from stillDue -> this case failed (the email was due)
+    ['its job closed after it was held (AIV-P1-517)', { jobStage: 'closed' }, false],
   ])('an advance email with %s is due: %s', async (_case, over, due) => {
     expect(await stillDue(reads(over), ctx.tx, scheduled(SARA, 'decision-advance'))).toBe(due);
   });

@@ -4,11 +4,13 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, Chip, Input, Label, PreviewConfirmCard } from '@credalent/ui';
 import { useId } from 'react';
 import type { ClientLinks, ShareView } from '../domain/pack.ts';
+import { ReasonField } from './ReasonField.tsx';
 import { RecipientFields } from './RecipientFields.tsx';
 
 // AIV-P2-013: "Share with client" beside "Preview the client view", and the pack's client links with "Revoke link".
 // Deviations: the Pack artboard (docs/01-design/artboards/Pack.dc.html) draws neither; they use the shared
 // preview-confirm card and the email's own copy (EPack.dc.html) as its preview.
+// AIV-P1-517 deviation: the card asks for "Reason, recorded in the audit log", the share's audit note; no artboard draws it.
 // The link's length is the workspace setting (AIV-P1-051), shown, not chosen here: an owner decision (18 Nov 2026).
 // AIV-P1-218: 1 to 10 people, one fieldset each with "Add another person", the job's hiring owner offered first; one
 // link per person, all or nothing.
@@ -33,11 +35,13 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
       pendingLabel={t('sending')}
       cancelLabel={t('cancel')}
       errorMessage={view.rawData ? t('rawData') : t('failed')}
+      confirmDisabled={!view.reason.trim()}
       onConfirm={view.onConfirm}
       onCancel={() => {}}
     >
       <div className="flex flex-col gap-4">
         <RecipientFields view={view} nameHint={t('clientNameHint')} />
+        <ReasonField value={view.reason} onChange={view.onReasonChange} />
         <p className="text-meta text-text-2">{t('expiry', { days: links.days, date: expiresAt })}</p>
         {links.outbound && (
           <section aria-label={t('emailPreview')} className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">

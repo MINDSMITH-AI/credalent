@@ -9,7 +9,7 @@ import { clientsUseCases } from './application/clients.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
 import { settingsUseCases } from './application/settings.ts';
-import { invitationsUseCases } from './application/invitations.ts';
+import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { statusUseCases } from './application/status.ts';
 import { syntheticUseCases } from './application/synthetic.ts';
 import { contextUseCases, type ContextPorts, type JobGrants } from './application/context.ts';
@@ -41,7 +41,16 @@ import {
 const newId = () => uuidv7();
 
 /** `audit` records role, client, grant and status changes in the same transaction (AIV-P0-013); `now` is the clock (AGENTS.md 3.9). */
-export function createWorkspaces(db: Db, audit: AuditContract, now: () => Date = () => new Date()): WorkspacesContract {
+/**
+ * `jobOpen` (AIV-P1-517): the jobs contract's `assertJobOpen` over `getJob`, which "Copy the link again" on a job's
+ * hiring-owner invitation calls; the app passes it, as this module cannot read jobs.
+ */
+export function createWorkspaces(
+  db: Db,
+  audit: AuditContract,
+  now: () => Date = () => new Date(),
+  jobOpen?: InvitationPorts<Tx>['jobOpen'],
+): WorkspacesContract {
   const inWorkspace: ContextPorts<Tx>['inWorkspace'] = (workspaceId, work) =>
     withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx));
   const storeFor = (tx: Tx) => workspaceStore(tx, audit);
@@ -73,6 +82,7 @@ export function createWorkspaces(db: Db, audit: AuditContract, now: () => Date =
       authorize: context.authorize,
       grantJobAccess: clients.grantJobAccess,
       revokeJobAccess: clients.revokeJobAccess,
+      ...(jobOpen && { jobOpen }),
     }),
     ...syntheticUseCases({ storeFor, authorize: context.authorize }),
     ...settingsUseCases({ storeFor, authorize: context.authorize }),
