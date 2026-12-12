@@ -196,7 +196,7 @@ export function Compare({
         )}
         <Card className="min-w-0">
           {/* Every column's name is a link and every ★ a stop, so the keyboard reaches (and scrolls to) each one. */}
-          <div className="-mx-4 overflow-x-auto print:overflow-visible">
+          <div className="-mx-6 overflow-x-auto print:overflow-visible">
             <table aria-label={t('compare.simple.tableLabel')} className="w-full border-collapse text-start text-body">
               <thead>
                 <tr>

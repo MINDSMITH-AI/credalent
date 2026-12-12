@@ -21,7 +21,7 @@ Every Case file colour token has a Credalent Blue token of the same name, so the
 ## Deviations from the design system
 
 - **Motion stays 120 ms**, not its 150 ms: 120 is the one value across the code (`duration-120`, AGENTS.md section 4), and the difference is not visible.
-- **Emails, the ChatGPT and Claude widgets and the Entra sign-in branding** keep their own colours for now: emails move in epic step 10 (R-Message), the widgets with their pages, and the Entra branding is the owner's to apply (`infra/scripts/entra-branding`).
+- **Emails and the Entra sign-in branding** keep their own colours for now, except the workspace accents and `on-accent`, which emails read from the same values as `tokens.json` (`branding.test.ts`): emails move in epic step 10 (R-Message), and the Entra branding is the owner's to apply (`infra/scripts/entra-branding`). The ChatGPT and Claude widgets bundle `@credalent/ui`, so they take Credalent Blue with it.
 - **Weights 500 and 600** still appear in feature code; Inter is variable, so they render, and each page port moves them to 400 or 700.
 
 ## Consequences
