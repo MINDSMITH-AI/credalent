@@ -12,7 +12,7 @@ import type { PackPreview } from '../domain/pack.ts';
 // Deviations, each for a rule or the shared components:
 // - the note is the shared Card with no start rule (AIV-P1-515: Card has no edge variant, and ADR-016 keeps the
 //   workspace accent on the tile and the header band);
-// - the tiles are the shared Kpi (16 px padding, 20 px figure); "How this shortlist was formed" is a Card in the
+// - the tiles are the shared Kpi (24 px padding, 38 px metric figure); "How this shortlist was formed" is a Card in the
 //   same frame, as Kpi has no list. Every tile carries its value-basis marker (AGENTS.md 1.7);
 // - the numbers of every bar are visible text ("1 / 3"), and the sentence opens on hover, focus and tap and is the
 //   bar's accessible name: the design's hover-only detail would hide them from keyboard, touch and screen readers;
