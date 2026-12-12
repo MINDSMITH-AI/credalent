@@ -90,6 +90,9 @@ describe('loadInbox', () => {
     expect(fake.rubric).toHaveBeenCalledTimes(1);
     expect(names(await loadInbox())).toEqual([null, null, null]);
     expect(fake.rubric).toHaveBeenCalledTimes(1);
+    // A job with no approved guide: the must-haves are numbered.
+    fake.rubric.mockResolvedValueOnce(null as never);
+    expect(names(await loadInbox({ needsLook: true }))).toEqual([null, null, null]);
   });
 
   // AIV-P1-276: the Inbox follows the answer.

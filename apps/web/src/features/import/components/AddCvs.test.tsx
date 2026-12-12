@@ -184,6 +184,9 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
       'Observed',
     );
     expect(screen.getByText('Ready to interview').parentElement?.textContent).toContain('3');
+    // The lower buckets stay visible, and everyone stays in the ranking (AGENTS.md 1.5).
+    expect(kpi('Needs evidence').textContent).toContain('10');
+    expect(kpi('Needs evidence').textContent).toContain('6 maybes. Everyone stays in the ranking.');
     expect(screen.getByText('82 of 100')).toBeTruthy();
     expect(screen.getByText('Priya Nair')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See the results' }).getAttribute('href')).toBe('/app/jobs/j1/candidates');

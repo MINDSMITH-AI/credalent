@@ -407,6 +407,8 @@ describe('Inbox first pass', () => {
     });
     show(<Inbox view={ready()} firstPass={firstPass({ preview: people, opened: 1, onConfirm })} />);
     const preview = screen.getByRole('region', { name: 'Run the first pass on 2 people' });
+    // SAFETY: mutation check: removed the preview's `consequence` in InboxFirstPass -> this assertion failed
+    expect(within(preview).getByText('Nothing changes until you confirm.')).toBeTruthy();
     expect(
       within(preview)
         .getAllByRole('listitem')

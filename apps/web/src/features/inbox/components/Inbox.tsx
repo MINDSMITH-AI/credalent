@@ -1,19 +1,22 @@
 'use client';
-// AIV-P1-509: the Inbox, ported to R-Inbox (docs/01-design/artboards/R-Inbox.dc.html) in Credalent Blue. Deviations,
-// each for a rule, data Credalent does not hold, or a later ticket:
-// - the four stage cells (New, Awaiting evidence, Assessed, Not taken forward) are the Inbox's own views as FilterTabs
-//   ("Worth your time today", "Needs evidence", "CV needs a look", ...): the Inbox lists new applications only, and the
-//   views are saved in the URL; nothing is invented for "Assessed" or "Not taken forward", which live on the ranking;
+// AIV-P1-509: the Inbox, ported to R-Inbox (docs/01-design/artboards/R-Inbox.dc.html) in Credalent Blue.
+// Deviations, each for a rule, data Credalent does not hold, or a later ticket:
+// - the four stage cells (New, Awaiting evidence, Assessed, Not taken forward) are the Inbox's own views as
+//   FilterTabs ("Worth your time today", "Needs evidence", "CV needs a look", ...): the Inbox lists new
+//   applications only, and the views are saved in the URL; nothing is invented for "Assessed" or "Not taken
+//   forward", which live on the ranking;
 // - the avatar is a Tile with initials (a people icon with no name), not a circle: no shared avatar exists;
 // - the artboard's columns (Mix, flags, action) sit in the row's meta line and its one action, as the shared
 //   Expandable row (Accordion) lays them out; a phone shows the same row, its meta wrapping;
-// - the must-haves carry the names of the job's approved scoring guide ("Test automation design · backed"); one whose
-//   name cannot be read is numbered ("Must-have 1 · backed"); "Strong first pass" and "Evidence on file" chips are not drawn: the app has no such rule, the Mix and
-//   the suggested next step say it (AGENTS.md 1.5, 1.7); a claim is hatched and counts zero (AGENTS.md 1.6);
-// - "Assess all N" (InboxBulk's AssessAll) previews everyone in the open view, up to the bulk limit (over it, the button
-//   says so), and moves nobody until the person confirms; "Run first pass on N" stays the page's one primary while anyone waits for a first pass;
-// - "Applied via link" and the like are the person's sources in words; the assistant strip shows only for a member who
-//   may ask (`onAsk`);
+// - the must-haves carry the names of the job's approved scoring guide ("Test automation design · backed"); one
+//   whose name cannot be read is numbered ("Must-have 1 · backed"); "Strong first pass" and "Evidence on file"
+//   chips are not drawn: the app has no such rule, the Mix and the suggested next step say it (AGENTS.md 1.5, 1.7);
+//   a claim is hatched and counts zero (AGENTS.md 1.6);
+// - "Assess all N" (InboxBulk's AssessAll) previews everyone in the open view, up to the bulk limit (over it, the
+//   button says so), and moves nobody until the person confirms; "Run first pass on N" stays the page's one primary
+//   while anyone waits for a first pass;
+// - "Applied via link" and the like are the person's sources in words; the assistant strip shows only for a member
+//   who may ask (`onAsk`);
 // - the Note reads "First pass only. A full assessment collects evidence for every competency.", not "all six": the
 //   count is the job's, not always six;
 // - AIV-P1-465 (Remove from job), AIV-P1-023 (the bulk bar, "Add to talent pool"), AIV-P1-333 (Run first pass) and
