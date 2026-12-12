@@ -576,11 +576,11 @@
     "unavailable": "Score cannot be shown",
     "level": "Backed {proven} of {levels} · job needs {needed}",
     "levelBar": "Backed {proven} of {levels}, claimed {claimed}, the job needs {needed}",
-    "aboveNeed": "Above the needed level",
-    "meetsNeed": "At the needed level",
-    "short": "{short, plural, other {# short}}",
-    "shortClaimed": "{short, plural, other {# short, claimed}}",
-    "shortPartlyClaimed": "{short, plural, other {# short, partly claimed}}",
+    "aboveNeed": "Meets target",
+    "meetsNeed": "Meets target",
+    "short": "Below target",
+    "shortClaimed": "Claim only",
+    "shortPartlyClaimed": "Claim only",
     "notInspected": "Not inspected yet",
     "notInspectedClaimed": "Not inspected yet · claimed",
     "ofHundred": "{score} of 100"
@@ -6250,6 +6250,8 @@
       "other_workspace": "Credalent answers only from this workspace."
     },
     "preview": {
+      "suggestedBy": "Suggested by Credalent",
+      "nothingChanges": "Nothing changes until you confirm.",
       "moveTitle": "Preview: move {name} to Round {round}",
       "currentStage": "Current stage",
       "proposedStage": "Proposed stage",

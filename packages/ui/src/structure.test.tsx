@@ -30,21 +30,30 @@ describe('Credalent Blue structure', () => {
     expect(container.firstElementChild?.className).toContain('bg-warn-bg');
   });
 
-  it('Agent reports the chosen suggestion, shows the tool and the confirm note', async () => {
+  it('Agent reports the chosen suggestion, shows the tools and the confirm note', async () => {
     const onSelect = vi.fn();
     render(
       <Agent
         prompt="Ask"
         suggestions={[{ id: 'a', label: 'Who is strongest?' }]}
         onSelect={onSelect}
-        tool="rank_candidates"
+        tools={['get_ranking', 'choose_for_interview']}
         confirmNote="Nothing changes until you confirm."
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Who is strongest?' }));
     expect(onSelect).toHaveBeenCalledWith('a');
-    expect(screen.getByText('rank_candidates')).toBeTruthy();
+    expect(screen.getByText('get_ranking').tagName).toBe('CODE');
+    expect(screen.getByText('choose_for_interview')).toBeTruthy();
     expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
+  });
+
+  it('Agent offers at most two prompts, each a 44 px target', () => {
+    const three = ['a', 'b', 'c'].map((id) => ({ id, label: `Prompt ${id}` }));
+    render(<Agent prompt="Ask" suggestions={three} onSelect={() => undefined} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Prompt a', 'Prompt b']);
+    expect(buttons[0]?.className).toContain('min-h-11');
   });
 
   it('Empty shows heading, sentence and its action', () => {

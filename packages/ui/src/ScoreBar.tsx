@@ -159,7 +159,8 @@ export function NeedVsProvenBar(p: NeedVsProvenBarProps) {
             ? { tone: 'warn' as const, icon: clock, label: p.shortLabel(short, true) }
             : claimed > proven
               ? { tone: 'warn' as const, icon: gap, label: p.partlyLabel(short) }
-              : { tone: 'warn' as const, icon: gap, label: p.shortLabel(short, false) };
+              : // "Below target" with evidence is neutral: only a claim is a thing to check (credalent-blue CompetencyRow).
+                { tone: 'neutral' as const, icon: gap, label: p.shortLabel(short, false) };
   const pct = (n: number) => (n / LEVELS) * 100;
   const levels = { proven, claimed, needed, levels: LEVELS };
   return (

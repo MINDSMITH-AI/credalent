@@ -22,6 +22,9 @@ Every Case file colour token has a Credalent Blue token of the same name, so the
 
 - **Emails and the Entra sign-in branding** keep their own colours for now, except the workspace accents and `on-accent`, which emails read from the same values as `tokens.json` (`branding.test.ts`): emails move in epic step 10 (R-Message), and the Entra branding is the owner's to apply (`infra/scripts/entra-branding`). The ChatGPT and Claude widgets bundle `@credalent/ui`, so they take Credalent Blue with it.
 
+- **The AgentBar's prompts stay 44 px targets**, not its 32 px pills: AGENTS.md section 4 sets 44 px touch targets, and the shared `Agent` keeps them.
+- **PreviewConfirm's closing line and assistant chip** are props (`confirmNote`, `suggestedLabel`), since `@credalent/ui` holds no copy: the assistant's preview passes both; the other callers take the line in their page ports.
+
 ## The corrected system (owner, 12 Dec 2026)
 
 The owner corrected the design system the same day (artifact "Credalent Design System"). Its colours, tokens and `bundle.css` values did not change; its rules and component set did, and the repository copy ([credalent-blue.md](../01-design/credalent-blue.md) and [`credalent-blue/`](../01-design/credalent-blue/)) is that version:
