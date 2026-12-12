@@ -67,16 +67,13 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         ? { status: 'linkSent', requestId }
         : { status: 'alreadySent' };
     const { request, drafted } = await evidence.draftRequestMessage(workspaceSteps(), requestId);
-    // The asks' names (AIV-P1-455), from the approved rubric: read only now the evidence module has authorised the job.
-    const names = request.items.some((i) => i.itemId === null)
-      ? new Map(
-          (
-            (await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))
-              ?.value?.competencies ?? []
-          ).map((c) => [c.id, c.name] as const),
-        )
-      : new Map<string, string>();
-    const { claims, asks } = requestItems(request.items, names);
+    // The asks' names and order (AIV-P1-455), from the approved rubric: read only now the evidence module has authorised
+    // the job.
+    const rubric = request.items.some((i) => i.itemId === null)
+      ? ((await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))
+          ?.value?.competencies ?? [])
+      : [];
+    const { claims, asks } = requestItems(request.items, rubric);
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
     return {
@@ -154,7 +151,7 @@ const send = workspaceAction(
       if (!job || !person) throw new Refused({ status: 'failed' });
       // SAFETY: the template quotes each claim as recorded (recruiter wording, maybe interview notes): never sent as it stands.
       // Claims only: a competency ask is the rubric's words, stated plainly (AIV-P1-455), as the preview built it.
-      const { claims } = requestItems(request.items, new Map());
+      const { claims } = requestItems(request.items, []);
       if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
         throw new Refused({ status: 'unedited' });
       if (!email) {

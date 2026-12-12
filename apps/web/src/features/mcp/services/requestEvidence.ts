@@ -76,7 +76,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   // One per claim sentence, and one per competency ask (AIV-P1-466), each named in Credalent's words below.
   const groups = claimGroups(request.items);
   // Claims quoted, competency asks named from the approved rubric, as the app's preview reads them (AIV-P1-466).
-  const { claims, asks } = requestItems(request.items, names);
+  const { claims, asks } = requestItems(request.items, rubric?.competencies ?? []);
   const listedProfile = request.listedProfile !== null;
   const confirmLogin = !!request.loginSourceId;
   const text: MessageText = (key, values) => t(`evidenceRequests.message.${key}`, values);

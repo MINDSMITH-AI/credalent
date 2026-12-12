@@ -525,7 +525,7 @@
       "reassess": "Re-assess",
       "reassessFor": "Re-assess {name}",
       "anotherCv": "Ask for another CV",
-      "anotherCvFor": "Ask {name} for another CV"
+      "anotherCvFor": "Ask for another CV from {name}"
     },
     "linkStatus": {
       "pending": "Reading the link…",

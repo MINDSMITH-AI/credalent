@@ -474,7 +474,7 @@ test('J2 nothing on file: an unread CV says so, and a candidate with nothing on 
   await page.goto(`/app/candidates/${people['Hala Saleh']}?job=${jobId}`);
   await expect(page.getByText('This CV could not be read.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Re-assess Hala Saleh' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ask Hala Saleh for another CV' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Ask for another CV from Hala Saleh' })).toHaveAttribute(
     'href',
     new RegExp(`^/app/jobs/${jobId}/message\\?selected=`),
   );

@@ -36,7 +36,7 @@ describe('CvStatusLine (AIV-P1-468)', () => {
     show({ state: 'unreadable', retry: reassess, anotherCv: '/app/jobs/j1/message?selected=a1' }, retry());
     expect(screen.getByText('This CV could not be read.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Re-assess Daniel Novak' }).textContent).toBe('Re-assess');
-    const link = screen.getByRole('link', { name: 'Ask Daniel Novak for another CV' });
+    const link = screen.getByRole('link', { name: 'Ask for another CV from Daniel Novak' });
     expect(link.getAttribute('href')).toBe('/app/jobs/j1/message?selected=a1');
     expect(link.textContent).toBe('Ask for another CV');
   });

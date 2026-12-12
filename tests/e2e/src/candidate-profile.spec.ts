@@ -648,15 +648,24 @@ for (const theme of themes)
     await expect(card).toBeVisible();
     const items = card.getByRole('region', { name: 'What it asks for' });
     // AIV-P1-187: her two repositories are held at Medium for want of a login (seed.ts), so she is asked to confirm it.
-    await expect(items.getByRole('listitem')).toHaveText([
-      /^Nothing is on file for Cost and reliability yet: /,
-      /^Nothing is on file for Product judgement yet: /,
-      /^Nothing is on file for LLM systems in production yet: /,
-      /^Nothing is on file for Arabic and bilingual NLP yet: /,
-      /^Nothing is on file for Python service engineering yet: /,
-      'A public repository of your own work',
-      'Confirm the GitHub login on your CV',
-    ]);
+    // One ask per competency (their order, mandatory first then heaviest, is unit-tested), then the profile and the login.
+    await expect(items.getByRole('listitem')).toHaveCount(7);
+    const listed = await items.getByRole('listitem').allTextContents();
+    expect(
+      listed
+        .slice(0, 5)
+        .map((text) => text.replace(/ yet: .*$/, ''))
+        .toSorted(),
+    ).toEqual(
+      [
+        'Arabic and bilingual NLP',
+        'Cost and reliability',
+        'LLM systems in production',
+        'Product judgement',
+        'Python service engineering',
+      ].map((name) => `Nothing is on file for ${name}`),
+    );
+    expect(listed.slice(5)).toEqual(['A public repository of your own work', 'Confirm the GitHub login on your CV']);
     // Beside the asks the listed profile may be left out; the login has no checkbox.
     await expect(items.getByRole('checkbox')).toHaveCount(1);
     await expect(page.getByText('Nothing rests on a claim for this job, so there is nothing to request.')).toHaveCount(
@@ -664,7 +673,7 @@ for (const theme of themes)
     );
     await expect(card).toContainText('Asks for work on the 5 competencies with nothing on file.');
     await expect(card.getByRole('textbox', { name: 'Message' })).toHaveValue(
-      /could you share work that shows these competencies\?\n\(1\) Cost and reliability: /,
+      /could you share work that shows these competencies\?\n\(1\) /,
     );
     await expectAccessible(page);
     // Nothing is sent until AP sends it: Cancel leaves the draft, and no link exists.

@@ -14,16 +14,36 @@ export type CompetencyAsk = { name: string | null; expected: string };
 
 /**
  * A request's items as the preview, the send's check and the assistant read them: the claim sentences the template
- * quotes, and the competency asks named from the approved rubric (`names`; null for one no longer on it).
+ * quotes, and the competency asks named from the approved rubric, mandatory first, then heaviest, then in the rubric's
+ * order (AIV-P1-466): the store returns items by competency id, which says nothing to a reader. An ask off the rubric
+ * (a re-approval since) has no name and comes last.
  */
-// Each claim sentence once, in the request's order, as the evidence module's `claimGroups` asks it (AIV-P1-172): a
-// type-only import keeps the module out of the browser bundle.
-export const requestItems = (items: readonly OpenClaim[], names: ReadonlyMap<string, string>) => ({
-  claims: [...new Set(items.filter((i) => i.itemId !== null).map((i) => i.claim))],
-  asks: items.flatMap((i) =>
-    i.itemId === null ? [{ name: names.get(i.competencyId) ?? null, expected: i.claim }] : [],
-  ),
-});
+export function requestItems(
+  items: readonly OpenClaim[],
+  rubric: readonly { id: string; name: string; type?: string; weightPercent?: number }[],
+) {
+  const order = rubric
+    .map((c, i) => ({ ...c, i }))
+    .toSorted(
+      (a, b) =>
+        Number(a.type === 'desirable') - Number(b.type === 'desirable') ||
+        (b.weightPercent ?? 0) - (a.weightPercent ?? 0) ||
+        a.i - b.i,
+    );
+  const rank = (id: string) => {
+    const at = order.findIndex((c) => c.id === id);
+    return at === -1 ? order.length : at;
+  };
+  return {
+    // Each claim sentence once, in the request's order, as the evidence module's `claimGroups` asks it (AIV-P1-172): a
+    // type-only import keeps the module out of the browser bundle.
+    claims: [...new Set(items.filter((i) => i.itemId !== null).map((i) => i.claim))],
+    asks: items
+      .filter((i) => i.itemId === null)
+      .toSorted((a, b) => rank(a.competencyId) - rank(b.competencyId))
+      .map((i) => ({ name: rubric.find((c) => c.id === i.competencyId)?.name ?? null, expected: i.claim })),
+  };
+}
 
 export const MESSAGE_MAX = 5000;
 export const saveInput = z.object({ requestId: z.uuid(), message: z.string().trim().min(1).max(MESSAGE_MAX) });
