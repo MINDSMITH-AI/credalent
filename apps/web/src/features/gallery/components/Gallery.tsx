@@ -28,6 +28,7 @@ import { sample } from '../domain/sample.ts';
 import { Section } from './Section.tsx';
 import { EvidenceSections } from './EvidenceSections.tsx';
 import { AccordionSection } from './AccordionSection.tsx';
+import { StructureSection } from './StructureSection.tsx';
 import { BrandSection } from './BrandSection.tsx';
 import { NavMenuSection } from './NavMenuSection.tsx';
 import { PageHeaderSection } from './PageHeaderSection.tsx';
@@ -259,6 +260,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         <PageHeaderSection />
         <PhoneControlsSection />
         <AccordionSection />
+        <StructureSection />
         <IconsSection />
         <PublicShellSection />
       </main>

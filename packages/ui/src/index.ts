@@ -22,6 +22,7 @@ export { Tooltip } from './Tooltip.tsx';
 export type { TooltipProps } from './Tooltip.tsx';
 
 export { EvidenceHighlight } from './EvidenceHighlight.tsx';
+export { SourceLine } from './EvidenceHighlight.tsx';
 export type { Citation, EvidenceHighlightProps } from './EvidenceHighlight.tsx';
 export { ProvenanceTag } from './ProvenanceTag.tsx';
 export type { Provenance, ProvenanceTagProps } from './ProvenanceTag.tsx';
@@ -114,3 +115,20 @@ export { PublicHeader } from './PublicHeader.tsx';
 export type { PublicHeaderProps } from './PublicHeader.tsx';
 export { PublicFooter } from './PublicFooter.tsx';
 export type { PublicFooterProps } from './PublicFooter.tsx';
+
+// AIV-P1-504: Credalent Blue structure (tile, note, assistant strip, empty state, steps, chain, ink panel, link)
+export { Tile } from './Tile.tsx';
+export type { TileProps, TileTone } from './Tile.tsx';
+export { Note } from './Note.tsx';
+export type { NoteProps, NoteTone } from './Note.tsx';
+export { Agent } from './Agent.tsx';
+export type { AgentProps, AgentSuggestion } from './Agent.tsx';
+export { Empty } from './Empty.tsx';
+export type { EmptyProps } from './Empty.tsx';
+export { Steps } from './Steps.tsx';
+export type { StepsProps } from './Steps.tsx';
+export { Chain } from './Chain.tsx';
+export type { ChainNode, ChainProps } from './Chain.tsx';
+export { Panel } from './Panel.tsx';
+export type { PanelProps } from './Panel.tsx';
+export { Link } from './Link.tsx';

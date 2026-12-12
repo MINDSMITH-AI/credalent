@@ -12,6 +12,15 @@ export type AccordionProps = {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   className?: string;
+  /**
+   * Credalent Blue `.cr-x` row (AIV-P1-504): set `toggleLabel` (the 44 px chevron button's name, e.g. "Show detail") to
+   * get a summary row with `leading` (a Tile), `meta`, one `action` (a Button or Link) and the body on surface-subtle.
+   * Without it the whole title is the button, as before.
+   */
+  toggleLabel?: string;
+  leading?: ReactNode;
+  meta?: ReactNode;
+  action?: ReactNode;
 };
 
 /**
@@ -19,7 +28,18 @@ export type AccordionProps = {
  * `aria-controls`; Enter and Space toggle it as for any button. Replaces the browser's disclosure triangle.
  * The closed panel is `hidden`, so its controls leave the tab order and the accessibility tree.
  */
-export function Accordion({ title, children, open, defaultOpen = false, onOpenChange, className }: AccordionProps) {
+export function Accordion({
+  title,
+  children,
+  open,
+  defaultOpen = false,
+  onOpenChange,
+  className,
+  toggleLabel,
+  leading,
+  meta,
+  action,
+}: AccordionProps) {
   const [own, setOwn] = useState(defaultOpen);
   const shown = open ?? own;
   const panel = useId();
@@ -27,6 +47,55 @@ export function Accordion({ title, children, open, defaultOpen = false, onOpenCh
     setOwn(!shown);
     onOpenChange?.(!shown);
   };
+  const chevron = (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      className={cx(
+        'size-4 shrink-0 transition-transform duration-120 ease-case motion-reduce:transition-none',
+        shown && 'rotate-180',
+      )}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
+      <path d="m4 6 4 4 4-4" />
+    </svg>
+  );
+  if (toggleLabel) {
+    return (
+      <div className={cx('border-t border-border', className)}>
+        <div className="flex items-center gap-4 py-3 ps-6 pe-4 text-label">
+          {leading}
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-text">{title}</div>
+            {meta && <div className="text-meta text-text-2">{meta}</div>}
+          </div>
+          {action}
+          <button
+            type="button"
+            aria-expanded={shown}
+            aria-controls={panel}
+            aria-label={toggleLabel}
+            onClick={toggle}
+            className="grid size-11 flex-none place-items-center rounded-control text-text-3 hover:bg-surface-subtle hover:text-text"
+          >
+            {chevron}
+          </button>
+        </div>
+        <div
+          id={panel}
+          hidden={!shown}
+          className={cx(
+            'flex-col gap-3 border-t border-border bg-surface-subtle px-6 pt-4 pb-5 text-label',
+            shown && 'flex',
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cx('border-t border-border first:border-t-0', className)}>
       <button
@@ -37,19 +106,7 @@ export function Accordion({ title, children, open, defaultOpen = false, onOpenCh
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control py-2.5 text-start font-semibold text-text"
       >
         {title}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className={cx(
-            'size-4 shrink-0 transition-transform duration-120 ease-case motion-reduce:transition-none',
-            shown && 'rotate-180',
-          )}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        >
-          <path d="m4 6 4 4 4-4" />
-        </svg>
+        {chevron}
       </button>
       <div id={panel} hidden={!shown}>
         {children}
