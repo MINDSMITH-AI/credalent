@@ -49,6 +49,10 @@ export default async function NewJobPage() {
         canSend={outboundOn()}
         labels={{
           steps: t('jobNew.steps'),
+          stepDone: t('jobNew.stepDone'),
+          theJob: t('jobNew.theJob'),
+          agentPrompt: t('jobNew.agent.prompt'),
+          agentDraft: t('jobNew.agent.draft'),
           stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3'), t('jobNew.step4')],
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),

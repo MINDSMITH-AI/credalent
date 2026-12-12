@@ -28,10 +28,11 @@ let creator: string;
 let owner: string;
 const IMPORT_PATH = /^\/app\/jobs\/[0-9a-f-]{36}\/import$/;
 
-const row = (page: Page, title: string) => page.getByRole('row').filter({ hasText: title });
+const row = (page: Page, title: string) => page.getByRole('article').filter({ hasText: title });
 
-async function openFromJobs(page: Page, title: string, addCvsButton = true) {
-  await page.goto('/app/jobs');
+/** `draft`: the job's scoring guide is not approved, so its card is under Drafts. */
+async function openFromJobs(page: Page, title: string, addCvsButton = true, draft = false) {
+  await page.goto(draft ? '/app/jobs?filter=drafts' : '/app/jobs');
   if (addCvsButton) await row(page, title).getByRole('link', { name: 'Add CVs' }).click();
   else {
     // Add CVs is the job's Candidates stage when the row's next action is another: "Approve the scoring guide"
@@ -200,7 +201,7 @@ test('Scenario Outline: the scoring guide is not approved: CVs are taken in and 
   page,
 }) => {
   await signIn(page, { email: creator });
-  await openFromJobs(page, 'Staff ML Engineer', false);
+  await openFromJobs(page, 'Staff ML Engineer', false, true);
   await expect(
     page.getByText('CVs are taken in now. Scoring starts once the scoring guide is approved.'),
   ).toBeVisible();

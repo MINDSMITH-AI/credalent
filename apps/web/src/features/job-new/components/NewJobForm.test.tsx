@@ -17,9 +17,12 @@ beforeAll(async () => {
 const state = initialNewJobState('ai-llm-engineering');
 const labels = {
   steps: 'Steps',
-  stepList: ['1. Describe', '2. Draft', '3. Review', '4. Approve'],
+  stepList: ['Job', 'Competencies', 'Approve scoring guide', 'Publish'],
+  stepDone: 'done',
+  theJob: 'The job',
+  agentPrompt: 'Ask Credalent, or let your agent do it',
+  agentDraft: 'Draft this job from a description',
   submit: 'Draft competencies',
-  cancel: 'Discard',
   redraft: {},
   errors: {},
 } as unknown as ComponentProps<typeof NewJobForm>['labels'];
@@ -31,7 +34,6 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
       <NewJobForm
         state={state}
         action={vi.fn()}
-        pending={false}
         errors={{}}
         onDraft={vi.fn()}
         replacing={null}
@@ -49,9 +51,7 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         jobType=""
         onJobTypeChange={vi.fn()}
         onInput={vi.fn()}
-        dirty={false}
         draftHelp="Choose Draft competencies. Credalent reads the description."
-        onCancel={vi.fn()}
         discardOpen={false}
         onDiscardOpenChange={vi.fn()}
         onDiscard={vi.fn()}
@@ -59,15 +59,31 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         hiringOwners={[]}
         clients={null}
         labels={labels}
+        onAsk={null}
         {...over}
       />
     </IntlProvider>,
   );
 
-describe('Feature: Add a job is plain (AIV-P1-382)', () => {
-  it.each(['1. Describe', '2. Draft', '3. Review', '4. Approve'])('Scenario Outline: step %s is named', (name) => {
+describe('Feature: Add a job follows its steps (AIV-P1-382, AIV-P1-507)', () => {
+  it.each(['Job', 'Competencies', 'Approve scoring guide', 'Publish'])('Scenario Outline: step %s is named', (name) => {
     show();
     expect(screen.getByText(name)).toBeTruthy();
+  });
+
+  it('Scenario: Job is the current step until there is a draft, then Competencies', () => {
+    const { unmount } = show();
+    expect(screen.getByText('Job').closest('li')?.getAttribute('aria-current')).toBe('step');
+    unmount();
+    show({ drafted: true });
+    expect(screen.getByText('Competencies').closest('li')?.getAttribute('aria-current')).toBe('step');
+  });
+
+  it('Scenario: the fields come in the artboard order, title first', () => {
+    const { container } = show();
+    const title = container.querySelector('#job-new-title');
+    const type = container.querySelector('#job-new-type');
+    expect(title?.compareDocumentPosition(type as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('Scenario: Help above the action: the help comes before the verb button in the page', () => {
@@ -76,14 +92,5 @@ describe('Feature: Add a job is plain (AIV-P1-382)', () => {
     const button = screen.getByRole('button', { name: 'Draft competencies' });
     expect(help.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(button.getAttribute('aria-describedby')).toBe(help.id);
-  });
-
-  // SAFETY: mutation check: drew the Discard button unconditionally -> the untouched-form case failed (it was there)
-  it('Scenario: Discard only after editing: untouched has none, a typed form has it', () => {
-    const { unmount } = show();
-    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
-    unmount();
-    show({ dirty: true });
-    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
   });
 });

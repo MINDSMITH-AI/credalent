@@ -90,7 +90,7 @@ for (const theme of themes) {
     await expect(type).toHaveValue('desirable');
     await page.getByRole('button', { name: 'Done' }).click();
 
-    await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();
+    await page.getByRole('button', { name: 'Continue to approval' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText(SAVED)).toBeFocused();
   });
@@ -164,7 +164,9 @@ test('Scenario: No clear domain, and nothing changes until I save', async ({ pag
   await expect(page.getByRole('heading', { name: /^For a Healthcare job · \d suggestions?$/ })).toBeVisible();
 
   // Scenario: Nothing changes until I save.
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText(title)).toHaveCount(0);
+  for (const tab of ['drafts', 'active']) {
+    await page.goto(`/app/jobs?filter=${tab}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(page.getByText(title)).toHaveCount(0);
+  }
 });

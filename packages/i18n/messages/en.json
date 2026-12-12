@@ -994,10 +994,10 @@
     "title": "Add a job",
     "breadcrumb": "Breadcrumb",
     "steps": "Steps",
-    "step1": "1. Describe",
-    "step2": "2. Draft",
-    "step3": "3. Review",
-    "step4": "4. Approve",
+    "step1": "Job",
+    "step2": "Competencies",
+    "step3": "Approve scoring guide",
+    "step4": "Publish",
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
     "chooseJobType": "Choose a job type",
@@ -1019,7 +1019,7 @@
     "editDetails": "Edit job details",
     "submit": "Draft competencies",
     "drafting": "Drafting competencies…",
-    "save": "Save job and scoring guide",
+    "save": "Continue to approval",
     "submitting": "Saving the job and scoring guide…",
     "cancel": "Discard",
     "discardTitle": "Discard this job?",
@@ -1050,10 +1050,17 @@
     "sendFailed": "We could not send the scoring guide. Try again, or send it later from the scoring guide page.",
     "sentNoOwner": "Sent for approval. This job has no hiring owner yet, so a workspace admin approves it. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is approved.",
     "catalogueError": "We could not load job types. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "intro": "Two minutes. Credalent drafts the competencies, and you agree the weights.",
+    "stepDone": "done",
+    "theJob": "The job",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "draft": "Draft this job from a description"
+    }
   },
   "jobDraft": {
-    "heading": "Competencies",
+    "heading": "Competencies and weights",
     "before": "Choose Draft competencies to draft them from the description for {title}.",
     "beforeUntitled": "Choose Draft competencies to draft them from this job’s description.",
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",
@@ -1106,7 +1113,7 @@
     "failed": "Credalent could not draft competencies. You can try again or add them yourself.",
     "budget": "This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.",
     "empty": "Add a job description to draft competencies.",
-    "notSaved": "Nothing is saved until you choose Save job and scoring guide.",
+    "notSaved": "Nothing is saved until you choose Continue to approval.",
     "nameRequired": "Every competency needs a name.",
     "weightRange": "Each weight is a whole percentage from 1 to 100.",
     "emptyRubric": "Keep at least one competency to save the job and scoring guide.",
@@ -1128,7 +1135,10 @@
     "duplicateChoose": "Choose a job",
     "duplicateAction": "Copy its competencies",
     "copied": "Competencies copied from {job}. No candidate, note or decision was copied.",
-    "copyFailed": "That scoring guide was not copied. Choose another job, or draft the competencies."
+    "copyFailed": "That scoring guide was not copied. Choose another job, or draft the competencies.",
+    "draftChip": "Draft · {total}%",
+    "draftedLead": "Drafted from the title and job type.",
+    "draftedNote": "Review the weights with the hiring owner before you approve."
   },
   "search": {
     "title": "Search",
@@ -1385,20 +1395,16 @@
     "caption": "Jobs",
     "filterLabel": "Filter jobs",
     "filters": {
-      "all": "All",
-      "needsAction": "Needs your action",
-      "rubricNotApproved": "Scoring guide not approved",
+      "active": "Active",
+      "drafts": "Drafts",
       "closed": "Closed"
     },
     "columns": {
-      "job": "Job",
-      "client": "Client",
       "hiringOwner": "Hiring owner",
       "stage": "Stage",
       "assessed": "Assessed",
-      "coverage": "Evidence found",
-      "rubric": "Scoring guide",
-      "nextAction": "Next action"
+      "nextAction": "Next action",
+      "rubric": "Scoring guide"
     },
     "stage": {
       "defining_rubric": "Writing the scoring guide",
@@ -1419,21 +1425,43 @@
       "decide_shortlist": "Decide on the Round 2 shortlist",
       "chase_evidence": "Chase {count, plural, one {# evidence request} other {# evidence requests}}"
     },
-    "count": "{count, number}",
-    "backedOf": "{backed, number} of {assessed, number}",
     "observed": "Observed",
     "notYetAvailable": "Not yet available",
     "noHiringOwner": "Not assigned",
-    "coverageAfterApproval": "Starts after scoring guide approval",
-    "empty": "No jobs yet.",
-    "emptyFiltered": "No jobs match this filter.",
+    "empty": "Add a job and Credalent drafts the competencies from its title.",
+    "emptyFiltered": "No jobs match this tab.",
     "loading": "Loading jobs…",
     "error": "We could not load your jobs. Try again.",
     "retry": "Try again",
     "clientFilter": "Client",
     "allClients": "All clients",
     "ourTeam": "Our team",
-    "topScore": "Highest {score}"
+    "topScore": "Highest {score}",
+    "pipeline": {
+      "applied": "Applied",
+      "evidence": "Evidence",
+      "interview": "Interview",
+      "decision": "Decision"
+    },
+    "pace": {
+      "rubricFirst": "Scoring guide not approved",
+      "needsYou": "Needs your action",
+      "justOpened": "Just opened",
+      "onPace": "Nothing waiting on you"
+    },
+    "backedByEvidence": "backed by evidence",
+    "backedLabel": "{percent}% of the {assessed, plural, one {# assessed person has} other {# assessed people have}} a competency backed by evidence ({backed, number} of {assessed, number})",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "furthest": "Which job is furthest behind?"
+    },
+    "emptyTitle": "No jobs yet",
+    "emptyFilteredTitle": "No jobs here",
+    "errorLead": "Jobs did not load.",
+    "intro": "Each card shows where candidates are and how much is backed by evidence.",
+    "introCount": "{count, plural, one {# active job} other {# active jobs}}. Each card shows where candidates are and how much is backed by evidence.",
+    "notYetAvailableStage": "Not yet available",
+    "percentSign": "%"
   },
   "ops": {
     "title": "Credalent operations",

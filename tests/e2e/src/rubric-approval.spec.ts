@@ -38,7 +38,7 @@ async function addJob(page: Page, title: string) {
   await page.getByLabel('Hiring owner').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByText(/^Job saved\./)).toBeFocused();
 }
 
@@ -183,7 +183,7 @@ test('Scenario: A refused send for approval shows the No access page and sends n
     page.getByRole('button', { name: 'Send scoring guide for approval' }).click(),
   );
 
-  await page.goto('/app/jobs');
+  await page.goto('/app/jobs?filter=drafts');
   // A job with a draft opens on its scoring guide; loaded once, so no request is left to render Tariq's lost access.
   await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);

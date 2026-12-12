@@ -5,6 +5,8 @@ import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
 
 /** Where a job stands and what waits on the member (AIV-P1-283): the same facts and step as the job header's. */
 export type JobProgress = {
+  /** The job's applications from every source (intake's count): the pipeline's "Applied". */
+  imported: number;
   /** Candidates assessed on the approved rubric version; 0 before one is approved (AIV-P1-099). */
   assessed: number;
   /** Of those, the candidates with at least one competency backed by evidence: "Evidence found". */
@@ -39,6 +41,7 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
 
 /** A job's progress from the facts the job header reads (`loadJobFacts`), so the two never disagree (AIV-P1-283). */
 export const jobProgress = (approved: boolean, facts: ReadFacts, needsYou: number): JobProgress => ({
+  imported: facts.imported,
   assessed: facts.assessed,
   backed: facts.backed,
   step: currentStep({ ...facts, approved }),
@@ -69,21 +72,22 @@ export const toJobRow = (
   ...(best !== undefined && { best }),
 });
 
-export const JOB_FILTERS = ['all', 'needsAction', 'rubricNotApproved', 'closed'] as const;
+export const JOB_FILTERS = ['active', 'drafts', 'closed'] as const;
 export type JobFilter = (typeof JOB_FILTERS)[number];
 
-export const parseFilter = (value: string | null): JobFilter => JOB_FILTERS.find((filter) => filter === value) ?? 'all';
+// The earlier tabs' values (AIV-P1-165, AIV-P1-283) still open the tab that holds those jobs.
+const RETIRED_FILTERS: Record<string, JobFilter> = { rubricNotApproved: 'drafts', needsAction: 'drafts' };
 
-// What My desk lists as waiting on the member for the job (AIV-P1-283): a rubric with the hiring owner is not.
-const needsYourAction = (row: JobRow) => row.needsYou > 0;
+export const parseFilter = (value: string | null): JobFilter =>
+  JOB_FILTERS.find((filter) => filter === value) ?? (value && RETIRED_FILTERS[value]) ?? 'active';
 
-// A closed job is listed only under "Closed" (AIV-P1-206); its pages stay readable.
+// A closed job is listed only under "Closed" (AIV-P1-206); its pages stay readable. A draft is an open job whose scoring
+// guide is not approved yet; Active is the open jobs whose guide is.
 const open = (row: JobRow) => row.stage !== 'closed';
 
 const matches: Record<JobFilter, (row: JobRow) => boolean> = {
-  all: open,
-  needsAction: (row) => open(row) && needsYourAction(row),
-  rubricNotApproved: (row) => open(row) && !row.rubric.approved,
+  active: (row) => open(row) && row.rubric.approved,
+  drafts: (row) => open(row) && !row.rubric.approved,
   closed: (row) => !open(row),
 };
 
@@ -117,17 +121,12 @@ export const rowButton = (
         ? 'import'
         : null;
 
-/**
- * Each filter's count of jobs, but "Needs your action", which counts the items waiting on the member, as My desk does
- * for those jobs (AIV-P1-283).
- */
+/** Each tab's count of jobs. */
 export const filterCounts = (rows: JobRow[]) =>
-  Object.fromEntries(
-    JOB_FILTERS.map((filter) => {
-      const listed = filterJobs(rows, filter);
-      return [filter, filter === 'needsAction' ? listed.reduce((n, row) => n + row.needsYou, 0) : listed.length];
-    }),
-  ) as Record<JobFilter, number>;
+  Object.fromEntries(JOB_FILTERS.map((filter) => [filter, filterJobs(rows, filter).length])) as Record<
+    JobFilter,
+    number
+  >;
 
 /**
  * An approved version in force reads "Approved"; a returned one "Returned, needs changes"; any other, sent or not, "Draft,
@@ -139,3 +138,22 @@ export const rubricLabel = ({ approved, latest }: RubricState) =>
 /** A job without an approved rubric opens on its rubric; with one, on its ranked candidates (docs/01-design/screens.md). */
 export const jobHref = (row: Pick<JobRow, 'id' | 'rubric'>) =>
   `/app/jobs/${row.id}/${row.rubric.approved ? 'candidates' : 'rubric'}`;
+
+export type Pace = 'rubricFirst' | 'needsYou' | 'justOpened' | 'onPace';
+
+/**
+ * The card's pace chip, from facts the page already holds (not elapsed time): a scoring guide still to approve, items
+ * waiting on the member (My desk's count), a job with no application yet, else on pace.
+ */
+export const paceOf = (row: Pick<JobRow, 'rubric' | 'needsYou' | 'imported'>): Pace =>
+  !row.rubric.approved ? 'rubricFirst' : row.needsYou > 0 ? 'needsYou' : row.imported === 0 ? 'justOpened' : 'onPace';
+
+/** The share of assessed people with a competency backed by evidence, in whole percent; null before there is anyone (AGENTS.md 1.6, 1.7). */
+export const backedPercent = (row: Pick<JobRow, 'rubric' | 'assessed' | 'backed'>) =>
+  row.rubric.approved && row.assessed > 0 ? Math.round((row.backed / row.assessed) * 100) : null;
+
+/** Which pipeline stage is current: the job header's step, as one of the card's four stages. */
+export const pipelineCurrent = (step: JobRow['step']) =>
+  step === null
+    ? undefined
+    : ({ rubric: 0, import: 0, evidence: 1, candidates: 1, calibrate: 1, interviews: 2, pack: 3 } as const)[step];

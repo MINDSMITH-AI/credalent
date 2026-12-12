@@ -17,7 +17,8 @@ const AP = 'ap@example.com';
 
 /** Opens a job from the Jobs list and returns its id. */
 async function openJob(page: Page, title: string) {
-  await page.goto('/app/jobs');
+  // Senior Product Designer has only a draft scoring guide, so its card is under Drafts.
+  await page.goto(title === 'Senior Product Designer' ? '/app/jobs?filter=drafts' : '/app/jobs');
   await page.getByRole('link', { name: title }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expectSharedHeader(page, title, 'Jobs');

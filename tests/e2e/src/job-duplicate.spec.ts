@@ -123,7 +123,7 @@ for (const theme of themes) {
     await expect(page.getByRole('button', { name: 'Remove API design' })).toBeVisible();
     await expectAccessible(page);
 
-    const save = page.getByRole('button', { name: 'Save job and scoring guide' });
+    const save = page.getByRole('button', { name: 'Continue to approval' });
     await save.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText(/Job saved/).first()).toBeVisible();

@@ -4,6 +4,7 @@ import { expect, test } from './csp.ts';
 import { AP } from './demo.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
+// AIV-P1-507: Jobs is a list of cards at every width now, so it is not here.
 // AIV-P1-357: below 640 px the recruiter tables are cards (the shared DataTable `stackBelow`); at 1280 px they are the
 // same tables as before. AP's workspace "Demo" has the Senior AI Engineer job with eight candidates in its ranking (seed.ts);
 // Rania's "Inbox Co" has the Inbox artboard's applicants (inbox.spec.ts); AP is the admin of "Demo", so Settings
@@ -25,7 +26,6 @@ async function jobId(page: Page) {
 }
 
 const pages = [
-  { name: 'Jobs', email: AP, path: () => '/app/jobs', title: 'Senior AI Engineer', action: true },
   { name: 'Inbox', email: RANIA, path: () => '/app/inbox', title: 'Fatima Al Hammadi', action: true },
   {
     name: 'Ranking',

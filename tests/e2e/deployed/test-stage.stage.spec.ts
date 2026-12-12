@@ -33,8 +33,12 @@ const DESIGN_JOBS = [
 const RANKED = ['Sara Al Qahtani', 'Huda Al Mansoori', 'Arjun Menon', 'Rana Malik'];
 
 test('the reseeded workspace lists the five design jobs @deployed', async ({ page }) => {
+  // Four have an approved scoring guide (Active); Senior Product Designer's is a draft (Drafts).
   await page.goto('/app/jobs');
-  for (const title of DESIGN_JOBS) await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+  for (const title of DESIGN_JOBS.slice(0, 4))
+    await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await page.goto('/app/jobs?filter=drafts');
+  await expect(page.getByRole('link', { name: 'Senior Product Designer', exact: true })).toBeVisible();
 });
 
 test('the reseeded Senior AI Engineer ranking shows each seeded candidate at the persona figures, in order @deployed', async ({

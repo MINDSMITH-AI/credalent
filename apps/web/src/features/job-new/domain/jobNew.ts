@@ -122,3 +122,7 @@ export const guessJobType = (title: string, catalogue: CatalogueContent): string
     TITLE_KEYWORDS.find(([key, pattern]) => pattern.test(words) && offered.some((t) => t.key === key))?.[0] ?? null
   );
 };
+
+/** The form's id and its save button's: the page header's "Continue to approval" submits the form from outside it. */
+export const FORM_ID = 'job-new-form';
+export const SAVE_ID = 'job-new-save';
