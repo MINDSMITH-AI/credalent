@@ -36,6 +36,7 @@ const card = (competencyId: string, name: string): EvidenceCard => ({
   sources: [{ key: 's1', kind: 'text', text: 'Evaluating retrieval' }],
   claimOnly: false,
   limits: ['Shows the write-up, not who did the work.'],
+  claims: false,
   duplicates: [note],
 });
 const view = (over: Partial<DuplicateView> = {}): DuplicateView => ({
@@ -283,5 +284,59 @@ describe('EvidenceCards: a CV line counted once', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show the evidence for API testing' }));
     expect(screen.getByText('Same CV line as End-to-end testing: counted once')).toBeTruthy();
     expect(screen.getByText('Built the end-to-end suite for the checkout flow')).toBeTruthy();
+  });
+});
+
+// AIV-P1-473: Tarek Mansour's Round 1 "Not shown" on Payments Settlement (no claim) and on Team Leadership (claimed).
+describe("EvidenceCards: an interviewer's Not shown is a finding", () => {
+  const finding = {
+    round: { round: 1, roundName: null },
+    actor: { kind: 'member' as const, name: 'Lina Haddad' },
+    note: 'Asked about settlement services; could not describe the design.',
+  };
+  const empty: EvidenceCard = {
+    ...card('c-pay', 'Payments Settlement'),
+    lead: null,
+    items: [],
+    sources: [],
+    limits: [],
+  };
+  const { duplicates: _, ...plain } = card('c-lead', 'Team Leadership and Management');
+  const claimed: EvidenceCard = {
+    ...plain,
+    lead: { strength: 'supporting', provenance: 'claim' },
+    items: [{ id: 'i-cv', excerpt: 'Led a team of 12.', date: null, highlighted: false, own: null }],
+    claimOnly: true,
+    limits: [],
+    claims: true,
+  };
+
+  it('reads "Interview finding · Not shown in Round 1" with the note, never the claim label; beside a claim it narrows "up to"', () => {
+    render(
+      <IntlProvider {...intl}>
+        <EvidenceCards
+          cards={[empty, claimed]}
+          notes={[]}
+          findings={
+            new Map([
+              ['c-pay', [finding]],
+              ['c-lead', [{ ...finding, note: 'Could not name a hard call he made.' }]],
+            ])
+          }
+          upTo={20}
+        />
+      </IntlProvider>,
+    );
+    openAll();
+    const pay = screen.getByRole('article', { name: 'Payments Settlement' });
+    expect(within(pay).getByText('Interview finding · Not shown in Round 1')).toBeTruthy();
+    expect(within(pay).getByText('“Asked about settlement services; could not describe the design.”')).toBeTruthy();
+    expect(within(pay).getByText('Lina Haddad’s note on the scorecard')).toBeTruthy();
+    expect(within(pay).queryByText(/Claim, not yet shown in work|A claim, not inspected work/)).toBeNull();
+    expect(within(pay).queryByText(/no longer counts/)).toBeNull();
+    const lead = screen.getByRole('article', { name: 'Team Leadership and Management' });
+    expect(
+      within(lead).getByText('The Round 1 interviewer did not see this. It no longer counts towards “up to 20”.'),
+    ).toBeTruthy();
   });
 });

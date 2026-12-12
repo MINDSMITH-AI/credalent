@@ -226,9 +226,13 @@ describe('liveCoverage (AIV-P1-196)', () => {
 
 describe('Scenario: Each rating states its effect (AIV-P1-288)', () => {
   // SAFETY: mutation check: set RATING_TARGET.partly_shown to 'medium' in the assessment -> this test failed
-  it('each line says what the assessment applies: a claim, nothing above the evidence, or Medium evidence', async () => {
+  // AIV-P1-473: Not shown counts zero in "up to" too, and is the interviewer's finding.
+  it('each line says what the assessment applies: zero in both scores, nothing above the evidence, or Medium evidence', async () => {
     const lines: Record<string, string> = (await intlConfig('en', 'UTC')).messages.scorecard.ratingEffects;
-    const says = { claim: 'counts as a claim', medium: 'Medium interview evidence' } as const;
+    const says = {
+      claim: 'no longer counts, neither as backed by evidence nor towards “up to”',
+      medium: 'Medium interview evidence',
+    } as const;
     for (const rating of RATINGS) {
       const target = RATING_TARGET[rating];
       expect(lines[rating], rating).toContain(target === null ? 'does not raise the backed level' : says[target]);

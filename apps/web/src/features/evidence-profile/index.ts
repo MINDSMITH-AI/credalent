@@ -2,5 +2,6 @@
 // refresh while a CV is read or assessed, for the ranking (AIV-P1-165 §7).
 export { CvStatusLine } from './components/CvStatusLine.tsx';
 // How cited evidence states its strength and its limit, for the scorecard (AIV-P1-165 §11).
-export { LimitLine, Standing } from './components/Standing.tsx';
+export { FindingLines, LimitLine, Standing } from './components/Standing.tsx';
+export { findingsOf, type Finding } from './domain/history.ts';
 export { useCvRetryController, useLiveRefresh } from './hooks/useCvRetryController.ts';

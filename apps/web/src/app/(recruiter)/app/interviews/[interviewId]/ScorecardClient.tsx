@@ -3,7 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { useMemo, useState } from 'react';
 import { ScoreHistory } from '@/features/evidence-profile/components/ScoreHistory.tsx';
-import type { HistoryView } from '@/features/evidence-profile/domain/history.ts';
+import { findingsOf, type HistoryView } from '@/features/evidence-profile/domain/history.ts';
 import type { SummaryPanel } from '@/features/interview-summary/domain/summary.ts';
 import type { LiveTaskView } from '@/features/live-task/domain/liveTask.ts';
 import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
@@ -65,6 +65,7 @@ export function ScorecardClient({
       }}
       quietSubmit={proposalsOpen || taskPreviewOpen}
       leaveBlocked={summaryBusy}
+      findings={findingsOf(history)}
       {...(data.video && { liveHref: `/app/interviews/${data.interviewId}/live` })}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} />}
       confirmBody={

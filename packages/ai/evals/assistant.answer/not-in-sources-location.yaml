@@ -44,8 +44,8 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '3509af4609c4'
+  promptVersion: assistant.answer@5
+  promptHash: 88d67bf1d477
   output:
     refusal: null
     action: null

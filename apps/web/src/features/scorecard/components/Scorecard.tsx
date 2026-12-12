@@ -15,6 +15,7 @@ import {
   type ScorecardDraft,
 } from '@credalent/interviews';
 import {
+  Accordion,
   Button,
   Card,
   EvidenceHighlight,
@@ -30,7 +31,7 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { LimitLine, Standing } from '@/features/evidence-profile';
+import { FindingLines, LimitLine, Standing, type Finding } from '@/features/evidence-profile';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domain/scorecard.ts';
 
@@ -105,7 +106,12 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 // - AIV-P1-288: one line per rating says what it does, from the assessment's rule (RATING_TARGET), now once in the
 //   scale card at the top, not under each competency (AIV-P1-387); a refused submit reads "Not submitted: N to fix" under the button with a list whose items take
 //   the focus to each note, and "Draft saved" beside it: the artboard draws neither. The ticket's "recorded on the
-//   scorecard; it does not raise…" reads with a full stop: the catalogue has no semicolons.
+//   scorecard; it does not raise…" reads with a full stop: the catalogue has no semicolons;
+// - AIV-P1-473: after the round's own competencies (the claimed and the gaps it was planned on), "Other competencies in
+//   this job" lists the rest of the scoring guide, collapsed, each with the same card and scale: the artboard draws the
+//   planned ones only. Left unrated they change nothing, and "Submit anyway?" counts only the round's own. A rated one
+//   opens the group on load. An interviewer's earlier Not shown reads "Interview finding · Not shown in Round 1" under
+//   the evidence, as on the profile.
 
 export type ScorecardHandlers = {
   draft: ScorecardDraft;
@@ -172,8 +178,11 @@ export function Scorecard({
   quietSubmit = false,
   liveHref,
   leaveBlocked = false,
+  findings = new Map(),
 }: {
   view: ScorecardView;
+  /** Each competency's Not shown findings from the score history (AIV-P1-473). */
+  findings?: ReadonlyMap<string, readonly Finding[]>;
   /** The meeting-summary panel: the first field of the form (AIV-P1-387). */
   children?: ReactNode;
   /** "Effect on the assessment" (AIV-P2-005), in the right column. */
@@ -218,6 +227,7 @@ export function Scorecard({
     );
   const name = view.candidate ?? t('interviews.unnamed');
   const round = view.roundName ?? t('interviews.roundNumber', { n: view.round });
+  const others = view.competencies.filter((c) => c.other);
   // Just submitted here (announced); `view.submitted` alone is a scorecard reopened after its submit.
   const done = view.outcome !== null && DONE.includes(view.outcome);
   const submitted = view.submitted || done;
@@ -294,9 +304,35 @@ export function Scorecard({
             {/* The scale and the summary first; the recommendation and "Submit scorecard" after the competencies. */}
             <RatingScale />
             {children}
-            {view.competencies.map((competency) => (
-              <Competency key={competency.competencyId} competency={competency} view={view} />
-            ))}
+            {view.competencies
+              .filter((c) => !c.other)
+              .map((competency) => (
+                <Competency key={competency.competencyId} competency={competency} view={view} findings={findings} />
+              ))}
+            {others.length > 0 && (
+              <Card>
+                <Accordion
+                  title={t('scorecard.others')}
+                  // Opened when one is rated or needs its note: a closed panel hides the field a refused submit focuses.
+                  defaultOpen={others.some((c) =>
+                    view.draft.competencies.some((d) => d.competencyId === c.competencyId && d.rating),
+                  )}
+                  {...(view.noNote.some((id) => others.some((c) => c.competencyId === id)) && { open: true })}
+                >
+                  <div className="flex flex-col gap-6 pt-3">
+                    <p className="text-meta text-text-2">{t('scorecard.othersHint')}</p>
+                    {others.map((competency) => (
+                      <Competency
+                        key={competency.competencyId}
+                        competency={competency}
+                        view={view}
+                        findings={findings}
+                      />
+                    ))}
+                  </div>
+                </Accordion>
+              </Card>
+            )}
             <Card>
               <section aria-labelledby="recommendation-title" className="flex flex-col gap-3">
                 <h2 id="recommendation-title" className="font-display text-section text-text">
@@ -541,9 +577,18 @@ function ErrorSummary({ view }: { view: Ready }) {
   );
 }
 
-export function Competency({ competency, view }: { competency: ScorecardCompetency; view: Ready }) {
+export function Competency({
+  competency,
+  view,
+  findings = new Map(),
+}: {
+  competency: ScorecardCompetency;
+  view: Ready;
+  findings?: ReadonlyMap<string, readonly Finding[]>;
+}) {
   const t = useTranslations();
   const { competencyId: id, name, evidence } = competency;
+  const found = findings.get(id) ?? [];
   const draft = view.draft.competencies.find((c) => c.competencyId === id);
   if (!draft) return null;
   const untested = notAssessed(draft);
@@ -560,6 +605,9 @@ export function Competency({ competency, view }: { competency: ScorecardCompeten
           </h2>
           {evidence?.lead && <Standing {...evidence.lead} />}
         </div>
+        {found.length > 0 && (
+          <FindingLines findings={found} claims={evidence?.claims ?? false} upTo={view.assessed?.upperBound ?? null} />
+        )}
         {!evidence || evidence.items.length === 0 ? (
           <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
         ) : (

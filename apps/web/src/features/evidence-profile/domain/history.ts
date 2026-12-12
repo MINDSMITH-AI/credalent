@@ -1,4 +1,4 @@
-import type { HistoryStep } from '@credalent/assessment';
+import type { HistoryStep, Rating } from '@credalent/assessment';
 import type { Strength } from '@credalent/evidence';
 import type { Interview } from '@credalent/interviews';
 
@@ -34,9 +34,44 @@ export type HistoryView = (
       round: RoundRef | null;
       from: number;
       to: number;
-      changes: { name: string | null; from: Strength | null; to: Strength | null; note: string | null }[];
+      /** "Up to N if claims hold" before the interview; null on an entry from before it was audited (AIV-P1-472). */
+      fromUpper: number | null;
+      changes: {
+        competencyId: string;
+        name: string | null;
+        from: Strength | null;
+        to: Strength | null;
+        rating: Rating | null;
+        note: string | null;
+      }[];
     }
 )[];
+
+type InterviewStep = Extract<HistoryView[number], { kind: 'interview' }>;
+
+/**
+ * An interview that lifted the backed score above the earlier "up to N" (AIV-P1-472): the earlier range counted the
+ * claims only, and the interview added evidence of its own. Null when the score stayed within it or it is not known.
+ */
+export const aboveRange = (step: InterviewStep) =>
+  step.fromUpper !== null && step.to > step.fromUpper ? { from: step.from, to: step.to, upper: step.fromUpper } : null;
+
+/** An interviewer's "Not shown" (AIV-P1-473): their finding on a competency, never the candidate's claim. */
+export type Finding = { round: RoundRef | null; actor: Actor; note: string | null };
+
+/** Each competency's Not shown findings, newest first, from the interview steps of the history. */
+export function findingsOf(history: HistoryView | null | undefined): ReadonlyMap<string, Finding[]> {
+  const found = new Map<string, Finding[]>();
+  for (const step of history ?? [])
+    if (step.kind === 'interview')
+      for (const c of step.changes)
+        if (c.rating === 'not_shown')
+          found.set(c.competencyId, [
+            ...(found.get(c.competencyId) ?? []),
+            { round: step.round, actor: step.actor, note: c.note },
+          ]);
+  return found;
+}
 
 /** The steps with names: the rubric's for competencies, the interviews' rounds and the members' names by user id. */
 export function historyView(
@@ -71,10 +106,13 @@ export function historyView(
           round: lookups.rounds.get(step.interviewId) ?? null,
           from: step.from,
           to: step.to,
+          fromUpper: step.fromUpper,
           changes: step.changes.map((c) => ({
+            competencyId: c.competencyId,
             name: lookups.names.get(c.competencyId) ?? null,
             from: c.from,
             to: c.to,
+            rating: c.rating,
             note: c.note,
           })),
         },

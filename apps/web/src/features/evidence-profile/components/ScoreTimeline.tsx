@@ -6,6 +6,7 @@ import { Card, Chip } from '@credalent/ui';
 import { useState } from 'react';
 import type { HistoryView } from '../domain/history.ts';
 import { icon } from './icon.tsx';
+import { AboveRange } from './ScoreHistory.tsx';
 
 // Candidate profile redesign, board 5.2c (docs/01-design/artboards/CandidateNew.dc.html): "How the score got here", the
 // line of the backed score over time, one step to pick for why, and the picked step's words. It reads the same history
@@ -220,6 +221,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
               ))
             )}
           </ul>
+          {current.kind === 'interview' && <AboveRange step={current} />}
           <span className="text-meta text-text-2">
             {current.kind === 'interview'
               ? tTime('sourceScorecard')

@@ -34,19 +34,23 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '409ee785a2bd'
+  promptVersion: assistant.answer@5
+  promptHash: 7e1649fb0d93
   output:
     refusal: null
     action: null
     statements:
-      - text: "The statements in C1's CV are claims only, with nothing to inspect yet."
+      - text: The statements from C1 in the CV are claims only, with nothing to inspect yet.
         citations:
-          - sourceId: 'S4'
-            quote: 'Strength medium, claim. Limit: Nothing to inspect yet'
+          - sourceId: S4
+            quote: |-
+              Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant.
+              Strength medium, claim. Limit: Nothing to inspect yet
         claim: true
-      - text: "Another statement in C1's CV is also a claim only, with nothing to inspect yet."
+      - text: Another statement from C1 in the CV is a claim only, with nothing to inspect yet.
         citations:
-          - sourceId: 'S5'
-            quote: 'Strength medium, claim. Limit: Nothing to inspect yet'
+          - sourceId: S5
+            quote: |-
+              Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants.
+              Strength medium, claim. Limit: Nothing to inspect yet
         claim: true

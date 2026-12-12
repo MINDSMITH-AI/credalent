@@ -40,19 +40,19 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: 'f96847c810e1'
+  promptVersion: assistant.answer@5
+  promptHash: abc437a7eeaa
   output:
     refusal: null
     action: null
     statements:
-      - text: 'Retrieval and evaluation carries the most weight at 30%.'
+      - text: Retrieval and evaluation carries the most weight at 30%.
         citations:
-          - sourceId: 'S1'
+          - sourceId: S1
             quote: 'Retrieval and evaluation: weight 30%, level needed 4 of 5, mandatory'
         claim: false
-      - text: 'LLM systems in production is next with 25% weight.'
+      - text: LLM systems in production is the second heaviest at 25%.
         citations:
-          - sourceId: 'S1'
+          - sourceId: S1
             quote: 'LLM systems in production: weight 25%, level needed 4 of 5, mandatory'
         claim: false

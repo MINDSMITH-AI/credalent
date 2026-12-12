@@ -11,6 +11,8 @@ export type Rating = (typeof RATINGS)[number];
  * Not shown, Claim only; Partly shown, no change; Clearly and Strongly shown, Medium. The scorecard (AIV-P2-005) draws
  * Strongly shown as Strong, but Strong means checked by a second source, and one interviewer's word is not one: it is
  * capped at Medium, as a meeting summary is (AIV-P1-115). The rating itself is stored, so the two are still told apart.
+ * Owner decision of 12 Dec 2026 (AIV-P1-472, option A): a shown rating counts as backed evidence of its own kind,
+ * "shown in interview", Medium at most; never called inspected, proven or verified.
  */
 export const RATING_TARGET: Record<Rating, 'claim' | 'medium' | null> = {
   not_shown: 'claim',
@@ -27,7 +29,8 @@ export const INTERVIEW_PROVENANCE = 'submitted' satisfies Provenance;
 
 /**
  * One applied rating, as stored. Not shown weakens the items named in `itemIds` (the competency's evidence when the
- * interview was held that no second source had checked; evidence added later is untouched). Clearly and Strongly shown
+ * interview was held that no second source had checked; evidence added later is untouched) to Claim only at level 0:
+ * they count nowhere, neither in the backed score nor in "up to N if claims hold" (AIV-P1-473). Clearly and Strongly shown
  * add one link citing the interview (`sourceId`) at `level`, the level the job needs. Partly shown adds nothing: it is
  * stored only to take back the same interview's earlier rating.
  */
@@ -51,9 +54,10 @@ export function withInterviewChanges(
   let out = [...links];
   for (const change of new Map(changes.map((c) => [`${c.competencyId}:${c.sourceId}`, c])).values()) {
     const strength = RATING_TARGET[change.rating];
+    // SAFETY: what the interviewer did not see no longer widens "up to N" (AIV-P1-473); it stays cited, as a claim.
     if (strength === 'claim')
       out = out.map((l) =>
-        l.competencyId === change.competencyId && change.itemIds.includes(l.itemId) ? { ...l, strength } : l,
+        l.competencyId === change.competencyId && change.itemIds.includes(l.itemId) ? { ...l, strength, level: 0 } : l,
       );
     else if (strength)
       out.push({

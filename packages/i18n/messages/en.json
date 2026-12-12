@@ -459,7 +459,7 @@
     "provenance": {
       "corroborated": "Confirmed by a second source",
       "submitted": "Sent by the candidate",
-      "interviewer": "Interviewer’s word",
+      "interviewer": "Shown in interview",
       "claim": "Claim, not yet shown in work",
       "contradictory": "Sources disagree",
       "awaiting-defence": "To check in interview"
@@ -4823,6 +4823,16 @@
     "newTab": "(opens in a new tab)",
     "limit": "Limit:",
     "claimLimit": "A claim, not inspected work. It counts zero in the score.",
+    "finding": {
+      "title": "Interview finding · Not shown in Round {round}",
+      "titleNoRound": "Interview finding · Not shown in an interview",
+      "quote": "“{note}”",
+      "byYou": "Your note on the scorecard",
+      "byMember": "{name}’s note on the scorecard",
+      "byInterviewer": "The interviewer’s note on the scorecard",
+      "narrowed": "The Round {round} interviewer did not see this. It no longer counts towards “up to {upTo}”.",
+      "narrowedNoRound": "The interviewer did not see this. It no longer counts towards “up to {upTo}”."
+    },
     "unreadRepository": {
       "title": "Repository not read yet"
     },
@@ -4882,6 +4892,8 @@
       "change": "{name}: {from} to {to}.",
       "noChange": "{name}: no change.",
       "unknownCompetency": "A competency no longer in the scoring guide",
+      "aboveRange": "Backed rose from {from} to {to}: the {round} interview added evidence. The earlier “up to {upper}” counted the CV’s claims only.",
+      "aboveRangeNoRound": "Backed rose from {from} to {to}: the interview added evidence. The earlier “up to {upper}” counted the CV’s claims only.",
       "cause": {
         "evidence": "Why: new evidence was mapped to the scoring guide.",
         "contradiction": "Why: two sources were compared.",
@@ -5581,12 +5593,14 @@
       "strongly_shown": "Strongly shown"
     },
     "ratingEffects": {
-      "not_shown": "evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.",
+      "not_shown": "evidence for this competency that no second source has checked no longer counts, neither as backed by evidence nor towards “up to”, until a later round or new evidence shows it. It is recorded as your finding, never as the candidate’s claim.",
       "partly_shown": "recorded on the scorecard. It adds no evidence and does not raise the backed level.",
       "clearly_shown": "adds Medium interview evidence, at the level the job needs.",
       "strongly_shown": "adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source."
     },
     "ratingLabel": "{rating}:",
+    "others": "Other competencies in this job",
+    "othersHint": "Not planned for this round. Rate one only if the interview showed it, with the same scale. One left unrated changes nothing.",
     "toFix": "To fix before submitting",
     "fixNote": "{name}: write what you saw or heard",
     "notAssessed": "Not assessed in this round · stays a gap",
@@ -5647,7 +5661,8 @@
     },
     "effect": {
       "source": "Source: this scorecard",
-      "limit": "Limit: one interviewer’s word, not checked by a second source.",
+      "limit": "Limit: One interviewer saw this in the interview. Not checked by a second source.",
+      "limitNotShown": "Limit: One interviewer did not see this in the interview. It adds nothing to what is backed by evidence.",
       "empty": "Rate {name} to preview how the score would change.",
       "pending": "Previewing…",
       "weakened": "Evidence weakened",
@@ -5702,7 +5717,7 @@
     "unusual": "Unusual content in this summary",
     "effect": "Effect on the assessment",
     "before": "Before: Observed",
-    "after": "After: Projection",
+    "after": "After: Observed",
     "fillTitle": "Fill the scorecard from the summary",
     "rating": "{name}: {rating}",
     "notCovered": "{name}: not covered in the summary · stays a gap",

@@ -328,26 +328,42 @@ describe('Scenario: Apply with a reason', () => {
     expect(entries.map((e) => [e.note, e.before, e.after])).toEqual([
       [
         'Defended the design in detail',
-        { resultId: d.snapshot.id, competencyId: RETRIEVAL, strength: 'supporting', provenLevel: 0, backedScore: 55 },
+        {
+          resultId: d.snapshot.id,
+          competencyId: RETRIEVAL,
+          strength: 'supporting',
+          provenLevel: 0,
+          backedScore: 55,
+          upperBound: 75,
+        },
         {
           resultId: stored.id,
           competencyId: RETRIEVAL,
           strength: 'medium',
           provenLevel: 3,
           backedScore: 100,
+          upperBound: 100,
           rating: 'clearly_shown',
           interviewId: d.interviewId,
         },
       ],
       [
         'Defended the design in detail',
-        { resultId: d.snapshot.id, competencyId: COST, strength: null, provenLevel: 0, backedScore: 55 },
+        {
+          resultId: d.snapshot.id,
+          competencyId: COST,
+          strength: null,
+          provenLevel: 0,
+          backedScore: 55,
+          upperBound: 75,
+        },
         {
           resultId: stored.id,
           competencyId: COST,
           strength: 'medium',
           provenLevel: 3,
           backedScore: 100,
+          upperBound: 100,
           rating: 'strongly_shown',
           interviewId: d.interviewId,
         },
@@ -387,13 +403,14 @@ describe('Scenario: Apply with a reason', () => {
     expect(await written(d.candidateId)).toEqual(before);
   });
 
-  // SAFETY: mutation check: removed the competencyIds check from prepare -> this test failed (a competency the interview never investigated was changed)
-  it('refuses a rating for a competency the interview does not investigate', async () => {
+  // AIV-P1-473: every competency of the rubric version can be rated in a round, not only those it was planned on.
+  it('applies a rating for a rubric competency the interview was not planned on, audited like any other', async () => {
     const d = await daniel({ competencyIds: [RETRIEVAL] });
     const changes: [string, Rating][] = [[COST, 'strongly_shown']];
-    await expect(preview(d, { changes })).rejects.toMatchObject({ code: 'competency_not_in_interview' });
-    await expect(apply(d, 'any', { changes })).rejects.toMatchObject({ code: 'competency_not_in_interview' });
-    expect((await written(d.candidateId)).changes).toBe(0);
+    const { previewId, backedScore } = await preview(d, { changes });
+    expect(backedScore.to).toBeGreaterThan(backedScore.from);
+    await apply(d, previewId, { changes });
+    expect(await written(d.candidateId)).toMatchObject({ changes: 1, audited: 2 });
   });
 
   // SAFETY: mutation check: removed the HELD check from prepare -> this test failed (a cancelled interview changed the score)
@@ -716,9 +733,23 @@ describe('Scenario: Score history with reasons (AIV-P1-046)', () => {
         interviewId: d.interviewId,
         from: 55,
         to: 100,
+        // AIV-P1-472: "up to" before the interview, so the history can say the score rose above it.
+        fromUpper: 75,
         changes: [
-          { competencyId: RETRIEVAL, from: 'supporting', to: 'medium', note: 'Defended the design in detail' },
-          { competencyId: COST, from: null, to: 'medium', note: 'Defended the design in detail' },
+          {
+            competencyId: RETRIEVAL,
+            from: 'supporting',
+            to: 'medium',
+            rating: 'clearly_shown',
+            note: 'Defended the design in detail',
+          },
+          {
+            competencyId: COST,
+            from: null,
+            to: 'medium',
+            rating: 'strongly_shown',
+            note: 'Defended the design in detail',
+          },
         ],
       },
       { kind: 'assessed', at: expect.any(Date), actorId: AYESHA, from: null, to: 55, cause: null },

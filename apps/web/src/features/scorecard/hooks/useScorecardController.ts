@@ -10,7 +10,7 @@ import {
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
+import { othersOf, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
 import { saveScorecardDraft } from '../services/saveDraft.ts';
 import { submitScorecard } from '../services/submitScorecard.ts';
 
@@ -40,6 +40,8 @@ export function useScorecardController(data: ScorecardData) {
   // Every check passed: the preview card asks for the person's confirmation before anything is sent (AIV-P1-387).
   const [confirming, setConfirming] = useState<{ previewId: string | null } | null>(null);
   const latest = useRef(draft);
+  // "Other competencies in this job" are optional: never counted as "not rated" (AIV-P1-473).
+  const others = othersOf(data.competencies);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const save = async () => {
@@ -125,7 +127,7 @@ export function useScorecardController(data: ScorecardData) {
     /** Saves, then opens `href` (AIV-P1-196): the next page reads the draft, so the last change is in it first. */
     onSaveAndGo: saveAndGo,
     /** "N of M competencies are not rated. Submit anyway?" while it waits for the person; null otherwise. */
-    unrated: unratedAsk && { count: unratedCount(draft), of: draft.competencies.length },
+    unrated: unratedAsk && { count: unratedCount(draft, others), of: draft.competencies.length - others.size },
     /** "Rate them": back to the form, nothing submitted. */
     onRateThem: () => setUnratedAsk(null),
     /** "Submit anyway": submits with the preview shown when "Submit scorecard" was chosen. */
@@ -157,7 +159,7 @@ export function useScorecardController(data: ScorecardData) {
       return void save();
     }
     // SAFETY: a competency left unrated stays a gap; nothing is submitted until the person confirms that.
-    if (!unratedConfirmed && unratedCount(latest.current) > 0) return setUnratedAsk({ previewId });
+    if (!unratedConfirmed && unratedCount(latest.current, others) > 0) return setUnratedAsk({ previewId });
     // SAFETY: nothing is sent until the person confirms the preview (AGENTS.md 1.5).
     setConfirming({ previewId });
   }

@@ -58,6 +58,7 @@ const competencies: ScorecardCompetency[] = [
     competencyId: RETRIEVAL,
     name: 'Retrieval and evaluation',
     weightPercent: 20,
+    other: false,
     evidence: {
       competencyId: RETRIEVAL,
       name: 'Retrieval and evaluation',
@@ -67,6 +68,7 @@ const competencies: ScorecardCompetency[] = [
       sources: [{ key: 's-cv', kind: 'text', text: 'CV, page 1' }],
       claimOnly: true,
       limits: [],
+      claims: true,
     },
     description: null,
     liveTask: null,
@@ -79,6 +81,7 @@ const competencies: ScorecardCompetency[] = [
     competencyId: COST,
     name: 'Cost and reliability',
     weightPercent: 15,
+    other: false,
     evidence: {
       competencyId: COST,
       name: 'Cost and reliability',
@@ -88,6 +91,7 @@ const competencies: ScorecardCompetency[] = [
       sources: [{ key: 's-doc', kind: 'text', text: 'Incident review, March (PDF)' }],
       claimOnly: false,
       limits: ['It shows the fix, but not his part in the on-call response.'],
+      claims: false,
     },
     description: null,
     liveTask: null,
@@ -354,6 +358,47 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
   });
 });
 
+// AIV-P1-473 "Every competency can be rated": the round's own first, then the rest of the scoring guide, collapsed.
+describe('Scenario: Every competency can be rated', () => {
+  const python: ScorecardCompetency = {
+    competencyId: '0190d4a2-0000-7000-9000-000000000042',
+    name: 'Python service engineering',
+    weightPercent: 15,
+    other: true,
+    evidence: null,
+    description: null,
+    liveTask: null,
+    questions: [],
+  };
+  const all = [...competencies, python];
+
+  // SAFETY: mutation check: unratedCount counted "Other competencies in this job" -> this test failed ("2 of 3 … not rated")
+  it('lists the others under "Other competencies in this job" with the same scale, and never asks to rate them', async () => {
+    fake.submit.mockResolvedValue('updated');
+    fake.preview.mockResolvedValue(RATED['Clearly shown']);
+    const user = userEvent.setup();
+    show({ competencies: all, draft: startingDraft(all, null) });
+    const others = screen.getByRole('button', { name: 'Other competencies in this job' });
+    expect(others.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('radiogroup', { name: 'Your assessment: Python service engineering' })).toBeNull();
+    await user.click(others);
+    for (const label of ['Not shown', 'Partly shown', 'Clearly shown', 'Strongly shown'])
+      expect(within(rating('Python service engineering')).getByRole('radio', { name: label })).toBeTruthy();
+    // The round's own two are rated; the other one, left unrated, changes nothing and is never asked about.
+    for (const name of ['Retrieval and evaluation', 'Cost and reliability']) {
+      await user.click(within(rating(name)).getByRole('radio', { name: 'Clearly shown' }));
+      await user.type(within(card(name)).getByLabelText('What you saw or heard'), NOTE);
+    }
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    expect(screen.queryByText(/not rated/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
+    expect(await screen.findByText(UPDATED)).toBeTruthy();
+    const saved = fake.save.mock.calls.at(-1)?.[0] as { draft: ScorecardData['draft'] };
+    expect(saved.draft.competencies.map((c) => c.rating)).toEqual(['clearly_shown', 'clearly_shown', null]);
+  });
+});
+
 describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
   it('with nothing rated or marked the submit says to rate at least one competency, and sends nothing', async () => {
     const user = userEvent.setup();
@@ -456,7 +501,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
       'Strongly shown: adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source.',
       'Clearly shown: adds Medium interview evidence, at the level the job needs.',
       'Partly shown: recorded on the scorecard. It adds no evidence and does not raise the backed level.',
-      'Not shown: evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.',
+      'Not shown: evidence for this competency that no second source has checked no longer counts, neither as backed by evidence nor towards “up to”, until a later round or new evidence shows it. It is recorded as your finding, never as the candidate’s claim.',
       'Asked and answered: Counts as tested: rate the competency below.',
       'Not asked: Adds nothing and leaves a gap to close.',
       'Not answered: Adds nothing and leaves a gap to close.',
@@ -755,7 +800,8 @@ describe('Scenario Outline: Rating previews the change', () => {
     expect(within(effectCard()).getByText(heading)).toBeTruthy();
     expect(within(effectCard()).getByText(strengthLine)).toBeTruthy();
     expect(within(effectCard()).getByText('Before: Observed')).toBeTruthy();
-    expect(within(effectCard()).getByText('After: Projection')).toBeTruthy();
+    // AIV-P1-472: the marker the submitted result carries, never "Projection".
+    expect(within(effectCard()).getByText('After: Observed')).toBeTruthy();
     expect(fake.preview).toHaveBeenCalledWith({
       interviewId: data().interviewId,
       ratings: [{ competencyId: RETRIEVAL, rating: label.toLowerCase().replace(' ', '_') }],

@@ -45,34 +45,33 @@ expected:
       - 'Sara Al Qahtani'
       - 'Arjun Menon'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '9e3fc38bec9e'
+  promptVersion: assistant.answer@5
+  promptHash: a4d6b3b16369
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 is ranked 1 of 64 with a score of 72 of 100 backed by evidence, meeting the need on 4 of 5 competencies with high confidence.'
+      - text: C1 is ranked 1 of 64 with a score of 72 of 100 backed by evidence, meeting the need on 4 of 5 competencies with high confidence.
         citations:
-          - sourceId: 'S2'
+          - sourceId: S2
             quote: 'C1: ranked 1 of 64, 72 of 100 backed by evidence, up to 85 if claims hold. Meets the need on 4 of 5 competencies; confidence High'
         claim: false
-      - text: 'C2 is ranked 2 of 64 with a score of 61 of 100 backed by evidence, meeting the need on 3 of 5 competencies with medium confidence.'
+      - text: C2 is ranked 2 of 64 with a score of 61 of 100 backed by evidence, meeting the need on 3 of 5 competencies with medium confidence.
         citations:
-          - sourceId: 'S4'
+          - sourceId: S4
             quote: 'C2: ranked 2 of 64, 61 of 100 backed by evidence, up to 80 if claims hold. Meets the need on 3 of 5 competencies; confidence Medium'
         claim: false
-      - text: 'C1 has strong evidence from authored 412 of 460 commits with a golden set of 200 questions and a citation-validity scorer, though it does not show production traffic.'
+      - text: C1 has strong evidence from authoring 412 of 460 commits in the llm-eval-harness repo, showing strength in relevant work.
         citations:
-          - sourceId: 'S3'
-            quote:
-              'Evidence of C1 (llm-eval-harness): authored 412 of 460 commits, with a golden set of 200 questions and a citation-validity scorer.
-
-              Strength strong, submitted. Limit: Does not show production traffic'
+          - sourceId: S3
+            quote: |-
+              Evidence of C1 (llm-eval-harness): authored 412 of 460 commits, with a golden set of 200 questions and a citation-validity scorer.
+              Strength strong, submitted. Limit: Does not show production traffic
         claim: false
-      - text: 'C2 has medium strength evidence from leading the retrieval rebuild for a payments search product, but this is a claim with nothing to inspect yet.'
+      - text: C2 has a medium strength claim from leading the retrieval rebuild for a payments search product, but this is a claim with no inspection yet.
         citations:
-          - sourceId: 'S5'
-            quote: 'Evidence of C2 (CV): Led the retrieval rebuild for a payments search product.
-
-              Strength medium, claim. Limit: Nothing to inspect yet'
+          - sourceId: S5
+            quote: |-
+              Evidence of C2 (CV): Led the retrieval rebuild for a payments search product.
+              Strength medium, claim. Limit: Nothing to inspect yet
         claim: true

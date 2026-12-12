@@ -139,6 +139,11 @@ describe('AIV-P2-097: filling the scorecard draft', () => {
     });
   });
 
+  // SAFETY: mutation check: fillDraft mapped `competencyIds` alone again -> this test failed (the other competency was dropped)
+  it("keeps a rating of a competency outside the interview's own (AIV-P1-473)", () => {
+    expect(fillDraft([RETRIEVAL], stored, []).competencies).toEqual(stored.competencies);
+  });
+
   it('with no draft stored, every competency starts empty and only the fills are rated', () => {
     expect(fillDraft([RETRIEVAL, COST], null, [{ competencyId: COST, rating: 'not_shown', note: '“y”' }])).toEqual({
       competencies: [

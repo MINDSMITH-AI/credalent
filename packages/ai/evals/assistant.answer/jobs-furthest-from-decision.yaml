@@ -26,25 +26,25 @@ expected:
     statements[*].claim:
       - false
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '10d31b044e92'
+  promptVersion: assistant.answer@5
+  promptHash: 9aa8d9e87162
   output:
     refusal: null
     action: null
     statements:
-      - text: 'The Senior Product Designer job is furthest from a decision because its rubric is still in review and evidence coverage is not yet available.'
+      - text: The Senior Product Designer job is furthest from a decision because its rubric is still in review and evidence coverage is not yet available.
         citations:
-          - sourceId: 'S3'
+          - sourceId: S3
             quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'
         claim: false
-      - text: 'Other jobs have approved rubrics and varying levels of evidence coverage, indicating they are closer to a decision.'
+      - text: Other jobs have approved rubrics and varying levels of evidence coverage, indicating they are further along in the process.
         citations:
-          - sourceId: 'S1'
+          - sourceId: S1
             quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'
-          - sourceId: 'S2'
+          - sourceId: S2
             quote: 'Staff Backend Engineer: stage collecting evidence, rubric approved, evidence coverage 31%'
-          - sourceId: 'S4'
+          - sourceId: S4
             quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%'
-          - sourceId: 'S5'
+          - sourceId: S5
             quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
         claim: false

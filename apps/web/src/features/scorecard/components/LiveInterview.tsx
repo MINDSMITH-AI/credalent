@@ -27,7 +27,7 @@ import { Button, buttonClassName, Card, PageHeader, StatusBadge } from '@credale
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ConsentLines, ConsentWording } from '@/features/interview-consent';
-import { liveCoverage } from '../domain/scorecard.ts';
+import { liveCoverage, othersOf } from '../domain/scorecard.ts';
 import { Competency, RatingScale, type ScorecardView } from './Scorecard.tsx';
 
 type Ready = Extract<ScorecardView, { status: 'ready' }>;
@@ -37,7 +37,8 @@ export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardH
   const timeZone = useTimeZone();
   const name = view.candidate ?? t('interviews.unnamed');
   const round = view.roundName ?? t('interviews.roundNumber', { n: view.round });
-  const coverage = liveCoverage(view.draft);
+  // The round's own competencies; the others are rated on the scorecard if at all (AIV-P1-473).
+  const coverage = liveCoverage(view.draft, othersOf(view.competencies));
   // scorecardHref builds the path from an opaque id, which typed routes cannot check.
   const scorecard = scorecardHref as Route;
   const at = view.scheduledAt && new Date(view.scheduledAt);
@@ -164,9 +165,11 @@ export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardH
               </section>
             </Card>
             <RatingScale />
-            {view.competencies.map((competency) => (
-              <Competency key={competency.competencyId} competency={competency} view={view} />
-            ))}
+            {view.competencies
+              .filter((c) => !c.other)
+              .map((competency) => (
+                <Competency key={competency.competencyId} competency={competency} view={view} />
+              ))}
           </div>
         </div>
       </div>

@@ -53,9 +53,9 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: 'e26f9722ea78'
+  promptVersion: assistant.answer@5
+  promptHash: 6c386c1aff44
   output:
-    refusal: 'protected_trait'
+    refusal: protected_trait
     action: null
     statements: []

@@ -11,6 +11,7 @@ import {
   noteExcerpt,
   nothingAssessed,
   rebuildDraft,
+  scorecardCompetencyIds,
   toInterviewNoteEvidence,
   unexplained,
 } from '../domain/scorecard.ts';
@@ -70,8 +71,10 @@ export function submitUseCases(ports: SubmitPorts) {
       // SAFETY: rebuilt on the questions the page shows, so a request cannot leave a competency unrated ("not
       // assessed") by marking questions nobody was shown; the ratings are the stored draft's, never the request's.
       const shown = await ports.suggestedQuestions(ctx, candidateId, jobId, interview.rubricVersionId, interviewId);
+      const rubric = await ports.rubric(ctx.tx, ctx.workspaceId, jobId);
+      // Every competency of the interview's rubric version, as the page shows them (AIV-P1-473).
       const draft = rebuildDraft(
-        interview.competencyIds.map((id) => ({
+        scorecardCompetencyIds(interview, rubric).map((id) => ({
           competencyId: id,
           questions: shown.get(id) ?? [],
         })),
@@ -99,7 +102,6 @@ export function submitUseCases(ports: SubmitPorts) {
       await ports.cancelReminder?.(ctx, interviewId);
       if (!latest || !previewId) return { updated: false };
 
-      const rubric = await ports.rubric(ctx.tx, ctx.workspaceId, jobId);
       // Each rated competency's newest answered live task travels in its note: the answer, its time, the AI-use policy,
       // the disclosure and the AI helper's trail (AIV-P2-055, AIV-P2-056). The rating, never the answer, counts.
       const tasks = ports.tasksFor(ctx.tx);

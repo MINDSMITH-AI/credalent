@@ -14,7 +14,6 @@ const MESSAGES = {
   competency_not_in_rubric: "This competency is not in the assessment's rubric version",
   source_not_found: 'Interview not found',
   interview_not_held: 'This interview has not been held',
-  competency_not_in_interview: 'This competency is not one the interview investigates',
   not_yet_scored: 'New evidence is still being scored. Try again shortly.',
   idempotency_conflict: 'This idempotency key was used for a different change',
   write_up_moves_score: "The interview's write-up would move the score beyond the preview",
@@ -95,12 +94,13 @@ export type ScoreChangePorts = Pick<
   Pick<WorkerPorts, 'evidenceForJob'> & {
     /**
      * The interview as the context may see it, or null (the interviews contract's `getInterview`: an interviewer sees
-     * only their own): its candidate and job, the competencies it investigates and the status to show now.
+     * only their own): its candidate and job and the status to show now. Any competency of the rubric version may be
+     * rated in it (AIV-P1-473), not only those it was planned on.
      */
     interviewOf(
       ctx: WorkspaceContext,
       interviewId: string,
-    ): Promise<{ candidateId: string; jobId: string; competencyIds: readonly string[]; status: string } | null>;
+    ): Promise<{ candidateId: string; jobId: string; status: string } | null>;
   };
 
 // shortcut: `to_schedule` counts as held, because the pilot records results without scheduling (owner decision, 24 Nov
@@ -148,8 +148,6 @@ export function scoreChangeUseCases(ports: ScoreChangePorts) {
     if (interview?.candidateId !== candidateId || interview.jobId !== jobId)
       throw new ScoreChangeError('source_not_found');
     if (!HELD.includes(interview.status)) throw new ScoreChangeError('interview_not_held');
-    if (input.changes.some((c) => !interview.competencyIds.includes(c.competencyId)))
-      throw new ScoreChangeError('competency_not_in_interview');
     const store = storeFor(ctx.tx);
     if ((await store.latest(ctx.workspaceId, candidateId, jobId))?.id !== snapshot.id)
       throw new ScoreChangeError('stale');
@@ -273,6 +271,8 @@ export function scoreChangeUseCases(ports: ScoreChangePorts) {
             // The stored row's own score: a snapshot stored before AIV-P1-271 holds the old formula's, and the audit
             // log, which is append-only, must never say a result held a figure it did not.
             backedScore: snapshot.backedScore,
+            // "Up to N" before: the score history explains a rise above it (AIV-P1-472).
+            upperBound: snapshot.upperBound,
           },
           after: {
             resultId: row.id,
@@ -280,6 +280,7 @@ export function scoreChangeUseCases(ports: ScoreChangePorts) {
             strength: to.strength,
             provenLevel: to.provenLevel,
             backedScore: row.backedScore,
+            upperBound: row.upperBound,
             rating,
             interviewId: input.interviewId,
           },

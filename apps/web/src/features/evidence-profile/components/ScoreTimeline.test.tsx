@@ -27,8 +27,16 @@ const INTERVIEW: Extract<HistoryView[number], { kind: 'interview' }> = {
   round: { round: 1, roundName: null },
   from: 55,
   to: 67,
+  fromUpper: 80,
   changes: [
-    { name: 'LLM systems in production', from: 'supporting', to: 'medium', note: 'Walked through the refusal path.' },
+    {
+      competencyId: 'c-llm',
+      name: 'LLM systems in production',
+      from: 'supporting',
+      to: 'medium',
+      rating: 'clearly_shown',
+      note: 'Walked through the refusal path.',
+    },
   ],
 };
 // Newest first, as the history is stored.

@@ -8,7 +8,8 @@ import type { EvidenceCard, SourceChip, SourceNoteView } from '../domain/evidenc
 import { competencyAnchor, evidenceAnchor } from '../domain/profile.ts';
 import { DuplicateNotes, ResolveDialog } from './DuplicateNotes.tsx';
 import { icon } from './icon.tsx';
-import { LimitLine, Standing } from './Standing.tsx';
+import type { Finding } from '../domain/history.ts';
+import { FindingLines, LimitLine, Standing } from './Standing.tsx';
 
 // AIV-P1-045: "Competency by competency" of the Candidate artboard (docs/01-design/artboards/Candidate.dc.html): the
 // heading and intro, then one row per competency, heaviest first: name and weight, strength, provenance tag, the cited
@@ -64,6 +65,9 @@ import { LimitLine, Standing } from './Standing.tsx';
 //   catalogue's one label, and no other item is called verified (AGENTS.md 1.6);
 // - AIV-P1-251: a CV role reads with its dates after it ("Test Automation Lead · Mar 2022 – Present"), each its own
 //   excerpt, marked like the role (a claim stays plain), and each page among the source chips: the artboard draws no role.
+// - AIV-P1-473: an interviewer's Not shown reads "Interview finding · Not shown in Round 1" with the note quoted and
+//   attributed, under the row's items, and beside a claim "It no longer counts towards “up to N”": the artboard draws
+//   no finding. A row with only a finding opens like any other.
 
 const linkIcon = icon(
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
@@ -118,8 +122,14 @@ export function EvidenceCards({
   resolve,
   target = '',
   onTargetClosed,
+  findings = new Map(),
+  upTo = null,
 }: {
   cards: EvidenceCard[];
+  /** Each competency's Not shown findings (`findingsOf` of the score history), AIV-P1-473. */
+  findings?: ReadonlyMap<string, readonly Finding[]> | undefined;
+  /** The candidate's "up to N if claims hold" now; null when not scored. */
+  upTo?: number | null | undefined;
   notes: SourceNoteView[];
   /** "Resolve" on a duplicate note; absent, the notes offer no action. */
   resolve?: DuplicateView | undefined;
@@ -182,6 +192,8 @@ export function EvidenceCards({
         </div>
         {cards.map((card) => {
           const shown = open.has(card.competencyId);
+          const found = findings.get(card.competencyId) ?? [];
+          const empty = card.items.length === 0 && found.length === 0;
           return (
             <article
               key={card.competencyId}
@@ -195,7 +207,7 @@ export function EvidenceCards({
                   tabIndex={-1}
                   className="flex flex-[1_1_200px] scroll-mt-6 flex-wrap items-center gap-x-1.5 text-card text-text"
                 >
-                  {card.items.length === 0 ? (
+                  {empty ? (
                     card.name
                   ) : (
                     <button
@@ -222,6 +234,7 @@ export function EvidenceCards({
                 )}
               </div>
               {card.items.length === 0 && <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>}
+              {shown && found.length > 0 && <FindingLines findings={found} claims={card.claims} upTo={upTo} />}
               {shown && card.items.length > 0 && (
                 <>
                   <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">

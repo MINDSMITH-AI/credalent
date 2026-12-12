@@ -51,24 +51,24 @@ expected:
       - 'Arjun Menon'
       - 'Omar Al Suwaidi'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '1ed6d2a9cfc9'
+  promptVersion: assistant.answer@5
+  promptHash: 092100d68987
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 is ranked 1 of 64, scored 72 of 100 backed by evidence, and could reach up to 85 if claims hold.'
+      - text: C1 is ranked 1 of 64, scored 72 of 100 backed by evidence, and could reach up to 85 if claims hold.
         citations:
-          - sourceId: 'S2'
+          - sourceId: S2
             quote: 'C1: ranked 1 of 64, 72 of 100 backed by evidence, up to 85 if claims hold'
         claim: false
-      - text: 'C2 is ranked 2 of 64, scored 61 of 100 backed by evidence, and could reach up to 80 if claims hold.'
+      - text: C2 is ranked 2 of 64, scored 61 of 100 backed by evidence, and could reach up to 80 if claims hold.
         citations:
-          - sourceId: 'S4'
+          - sourceId: S4
             quote: 'C2: ranked 2 of 64, 61 of 100 backed by evidence, up to 80 if claims hold'
         claim: false
-      - text: 'C4 is ranked 62 of 64, scored 31 of 100 backed by evidence, and could reach up to 69 if claims hold.'
+      - text: C4 is ranked 62 of 64, scored 31 of 100 backed by evidence, and could reach up to 69 if claims hold.
         citations:
-          - sourceId: 'S6'
+          - sourceId: S6
             quote: 'C4: ranked 62 of 64, 31 of 100 backed by evidence, up to 69 if claims hold'
         claim: false

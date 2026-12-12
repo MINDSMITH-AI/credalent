@@ -314,7 +314,9 @@ export interface EvidenceContract {
    * weakening, never Strong and never "Independently corroborated", with the limit "The interviewer's summary of the
    * interview: their word, not inspected work." With `from: 'scorecard'` it stores a submitted scorecard's notes
    * (AIV-P2-006) the same way: "Interviewer's scorecard, 26 Nov", one item per rated competency citing its note, with
-   * the limit "The interviewer's note on their scorecard: their word, not inspected work." Writes `EvidenceRecorded.v1`. Anyone who may submit a scorecard on the
+   * the limit "One interviewer saw this in the interview. Not checked by a second source." (AIV-P1-472), or for a Not
+   * shown, the interviewer's finding (AIV-P1-473), "The interviewer's finding: not shown in the interview. It adds
+   * nothing to what is backed by evidence." Writes `EvidenceRecorded.v1`. Anyone who may submit a scorecard on the
    * job (`scorecard.submit`: a hiring owner or interviewer needs a grant on it); `ForbiddenError` otherwise, storing
    * nothing. Throws `EvidenceError` (`strength`, `excerpt`, `level`).
    */

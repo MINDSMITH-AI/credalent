@@ -29,6 +29,8 @@ export type RankRead = {
   leadItemId: string | null;
   /** The result cites no evidence (AIV-P1-325): no rank or match to state. */
   notYetScored?: boolean;
+  /** Per competency, `interview` when an interviewer's rating sets the proven level (assessment's `provenByInterview`). */
+  skills?: { competencyId: string; interview?: true }[];
 };
 export type CompetencyRead = { competencyId: string; provenLevel: number; claimedLevel: number };
 export type EvidenceRead = {
@@ -102,17 +104,18 @@ const candidateHref = (candidateId: string, jobId: string) => `/app/candidates/$
 
 // A candidate-written source with nothing to inspect is a claim (AGENTS.md 1.6): sent as `cv`, so the citation
 // contract marks what rests on it alone a claim. Interview notes and references keep their own kinds.
-const kindOf = (item: Pick<EvidenceRead, 'sourceKind' | 'provenance'>): SourceKind =>
-  item.provenance === 'claim'
-    ? 'cv'
-    : item.sourceKind === 'repository'
-      ? 'repo'
-      : item.sourceKind === 'cv'
-        ? 'cv'
-        : item.sourceKind === 'reference_call'
-          ? 'reference'
-          : item.sourceKind === 'interview_note'
-            ? 'interview'
+// SAFETY: an interviewer's note is never the candidate's claim, a Not shown finding included (AIV-P1-473).
+export const kindOf = (item: Pick<EvidenceRead, 'sourceKind' | 'provenance'>): SourceKind =>
+  item.sourceKind === 'interview_note'
+    ? 'interview'
+    : item.provenance === 'claim'
+      ? 'cv'
+      : item.sourceKind === 'repository'
+        ? 'repo'
+        : item.sourceKind === 'cv'
+          ? 'cv'
+          : item.sourceKind === 'reference_call'
+            ? 'reference'
             : 'document';
 
 /** Reads the page's sources; a job, candidate, pack or interview id the member may not see is refused with 403. */
@@ -186,10 +189,14 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
           kind: 'document',
           text: [
             ...(row ? [rowLine(key, row, names, out.ranking)] : []),
-            ...(competencies ?? []).map(
-              (c) =>
-                `${names.get(c.competencyId) ?? 'A competency'}: proven level ${c.provenLevel}, up to ${c.claimedLevel} if claims hold.`,
-            ),
+            ...(competencies ?? []).map((c) => {
+              // SAFETY: a level one interviewer's scorecard sets is never "proven" (AIV-P1-472, owner decision 12 Dec 2026).
+              const shown = row?.skills?.some((s) => s.competencyId === c.competencyId && s.interview);
+              const level = shown
+                ? `shown in one interview (level ${c.provenLevel}), not checked by a second source`
+                : `proven level ${c.provenLevel}`;
+              return `${names.get(c.competencyId) ?? 'A competency'}: ${level}, up to ${c.claimedLevel} if claims hold.`;
+            }),
           ].join('\n'),
         },
         { label: `${one.name} · ranking`, href: candidateHref(one.id, theJob.id) },

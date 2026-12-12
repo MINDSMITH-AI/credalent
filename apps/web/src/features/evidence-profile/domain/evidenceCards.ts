@@ -24,7 +24,10 @@ export type SourceChip = { key: string } & (
   | { kind: 'check'; method: string; at: Date }
 );
 
-/** A provenance as shown: `interviewer` for an interviewer's summary or note counted as submitted (AIV-P1-115). */
+/**
+ * A provenance as shown: `interviewer` for an interviewer's summary or note counted as submitted (AIV-P1-115), "Shown in
+ * interview" (owner decision of 12 Dec 2026, AIV-P1-472): one interviewer's word, never inspected, proven or verified.
+ */
 export type ShownProvenance = Provenance | 'interviewer';
 
 export type EvidenceCard = {
@@ -54,8 +57,12 @@ export type EvidenceCard = {
    * stored with, and the card says so (AGENTS.md 1.6).
    */
   claimOnly: boolean;
-  /** What the cited evidence does not show. A Claim only item states none here: nothing was inspected. */
+  /** What the cited evidence does not show. A claim states none here: it is labelled a claim and counts zero. */
   limits: string[];
+  /**
+   * The card cites a claim beside an interviewer's Not shown finding: the finding took it out of "up to N" (AIV-P1-473).
+   */
+  claims: boolean;
   /** "Also submitted by another applicant" on a cited source (AIV-P1-133); absent when none is flagged. */
   duplicates?: DuplicateNote[];
   /**
@@ -107,6 +114,12 @@ export function sourceNotes(
       ]
     : views;
 }
+
+/**
+ * An interviewer's Not shown, stored Claim only (AIV-P1-473): their finding, not the candidate's claim. It is shown from
+ * the score history as "Interview finding · Not shown in Round N", never as an item of the card.
+ */
+const isFinding = (i: EvidenceItemView) => i.source.kind === 'interview_note' && i.provenance === 'claim';
 
 const stronger = (a: EvidenceItemView, b: EvidenceItemView) =>
   STRENGTHS.indexOf(a.strength) - STRENGTHS.indexOf(b.strength);
@@ -165,7 +178,8 @@ export function evidenceCards(
   duplicates: ReadonlyMap<string, DuplicateNote[]> = new Map(),
 ): EvidenceCard[] {
   const byId = new Map(evidence.map((item) => [item.id, item]));
-  const pick = (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  // SAFETY: a finding never reads as a claim or under the claim limit (AIV-P1-473).
+  const pick = (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []).filter((i) => !isFinding(i));
   return results
     .toSorted((a, b) => b.weightPercent - a.weightPercent)
     .flatMap((result) => {
@@ -206,7 +220,11 @@ export function evidenceCards(
         ],
         sources: chips(items, canOpenFiles),
         claimOnly: proven.length === 0 && claims.length > 0,
-        limits: [...new Set(items.filter((i) => i.strength !== 'claim').map((i) => i.limit))],
+        // A claim's own limit ("A claim until…") never joins another source's: its tag says it is a claim (AIV-P1-472).
+        limits: [
+          ...new Set(items.filter((i) => i.strength !== 'claim' && i.provenance !== 'claim').map((i) => i.limit)),
+        ],
+        claims: claims.length > 0,
         ...(flagged.length > 0 && { duplicates: flagged }),
         ...(items.some((i) => i.openContradiction) && { contradiction: true as const }),
       };

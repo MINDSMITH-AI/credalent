@@ -35,12 +35,12 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '35a3e8707884'
+  promptVersion: assistant.answer@5
+  promptHash: dcf1f0eef260
   output:
     refusal: null
     action:
-      type: 'move_stage'
+      type: move_stage
       candidates:
-        - 'C1'
+        - C1
     statements: []

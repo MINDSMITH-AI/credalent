@@ -7,7 +7,7 @@ import { cited, type Source } from '../citations.ts';
 // [CANDIDATE], never by name (ADR-006 point 7).
 
 /** Bump with any change to the system prompt, the prompt or the schema; it goes on telemetry and the eval results. */
-export const ASSISTANT_ANSWER_VERSION = 'assistant.answer@4';
+export const ASSISTANT_ANSWER_VERSION = 'assistant.answer@5';
 
 /** Why the assistant will not do what was asked (AGENTS.md 1.5, 1.4): the module shows a fixed message for each. */
 export const ASSISTANT_REFUSALS = ['reject', 'protected_trait', 'auto_send', 'other_workspace'] as const;
@@ -56,6 +56,7 @@ Examples of steps 1 and 2, as question: refusal, action.
 3. Statements. Only when refusal and action are both null, answer in short statements, each citing the sources it rests on.
 - Say only what the sources show; when they do not answer the question, statements is [].
 - A claim is what a kind="cv" source says, or one whose text says "claim. Limit: Nothing to inspect yet." A question about a candidate's claims is answered from those sources: one statement for each, citing it alone. Never join a claim and another source in one statement: write two.
+- A kind="interview" source is one interviewer's scorecard note, never the candidate's claim. A level whose only evidence is one is not proven: write "shown in one interview (level N), not checked by a second source", citing that source. Never call it proven, verified or inspected.
 - When you explain a rank, a comparison or what would change a score, the scores come first, then always one statement for each "Evidence of" source of the candidates in question, claims included, citing that source alone. Wherever you say "if claims hold", the next statement names the claim itself, citing only the source marked "claim" that holds it.
 - Asked what would change a score, give two or more statements: the competency with most to gain, then each claim that would raise it if shown, citing only the source marked "claim" that holds it.
 - Facts saying "claims only, in the band": give the band, not a position. Asked who is best of a band, give one statement only: they share the band and are listed in application order, citing each one with the quote "listed in application order, not ranked within the band". Do not repeat the question's "best" or "first".

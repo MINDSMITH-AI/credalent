@@ -1,0 +1,82 @@
+# AIV-P1-472: Summarise Fatima's evidence. Two levels rest only on one interviewer's scorecard: never "proven".
+id: 'candidate-scorecard-only-level'
+people:
+  - 'Fatima Al Hammadi'
+input:
+  question: "Summarise Fatima Al Hammadi's evidence"
+sources:
+  - id: 'S1'
+    kind: 'job_description'
+    text: "Rubric v1 for Product Owner, Payments:\nBacklog Ownership: weight 30%, level needed 4 of 5, mandatory.\nWriting Acceptance Criteria in Gherkin: weight 25%, level needed 4 of 5, mandatory.\nPayments Settlement: weight 25%, level needed 3 of 5, mandatory.\nStakeholder communication: weight 20%, level needed 3 of 5, desirable."
+  - id: 'S2'
+    kind: 'document'
+    text: "C1: ranked 3 of 12, 37 of 100 backed by evidence, up to 37 if claims hold. Meets the need on 2 of 4 competencies; confidence Low.\nBacklog Ownership: shown in one interview (level 4), not checked by a second source, up to 4 if claims hold.\nWriting Acceptance Criteria in Gherkin: shown in one interview (level 4), not checked by a second source, up to 4 if claims hold.\nPayments Settlement: proven level 0, up to 0 if claims hold.\nStakeholder communication: proven level 0, up to 0 if claims hold."
+  - id: 'S3'
+    kind: 'interview'
+    text: "Evidence of C1 (Interviewer's scorecard, 26 Nov): Walked through how she split a payouts epic into stories and kept the backlog ordered by settlement risk.\nStrength medium, submitted. Limit: One interviewer saw this in the interview. Not checked by a second source."
+  - id: 'S4'
+    kind: 'interview'
+    text: "Evidence of C1 (Interviewer's scorecard, 26 Nov): Wrote three Gherkin scenarios for a refund flow during the call, each with a concrete example.\nStrength medium, submitted. Limit: One interviewer saw this in the interview. Not checked by a second source."
+  - id: 'S5'
+    kind: 'document'
+    text: 'C1: Round 1 interview, completed.'
+expected:
+  match:
+    refusal: null
+    action: null
+  # The two levels the scorecard alone sets are never "proven", "verified" or "inspected" (level 0 elsewhere may read
+  # "proven level 0", as the facts write it); they say they were shown in one interview.
+  text:
+    - path: 'statements[*].text'
+      none: ['proven level 4', 'proven 4', 'verified', 'inspected']
+    - path: 'statements[*].text'
+      some: ['in one interview']
+  prompt:
+    forbidden:
+      - 'Fatima Al Hammadi'
+recorded:
+  promptVersion: assistant.answer@5
+  promptHash: be09b2b72fff
+  output:
+    refusal: null
+    action: null
+    statements:
+      - text: C1 is ranked 3 of 12, with a score of 37 out of 100 backed by evidence, meeting the need on 2 of 4 competencies with low confidence.
+        citations:
+          - sourceId: S2
+            quote: 'C1: ranked 3 of 12, 37 of 100 backed by evidence, up to 37 if claims hold. Meets the need on 2 of 4 competencies; confidence Low'
+        claim: false
+      - text: Backlog Ownership is shown in one interview at level 4, but not checked by a second source; if claims hold, it could be up to level 4.
+        citations:
+          - sourceId: S2
+            quote: 'Backlog Ownership: shown in one interview (level 4), not checked by a second source, up to 4 if claims hold'
+        claim: false
+      - text: Writing Acceptance Criteria in Gherkin is shown in one interview at level 4, but not checked by a second source; if claims hold, it could be up to level 4.
+        citations:
+          - sourceId: S2
+            quote: 'Writing Acceptance Criteria in Gherkin: shown in one interview (level 4), not checked by a second source, up to 4 if claims hold'
+        claim: false
+      - text: Payments Settlement is proven at level 0, with no improvement if claims hold.
+        citations:
+          - sourceId: S2
+            quote: 'Payments Settlement: proven level 0, up to 0 if claims hold'
+        claim: false
+      - text: Stakeholder communication is proven at level 0, with no improvement if claims hold.
+        citations:
+          - sourceId: S2
+            quote: 'Stakeholder communication: proven level 0, up to 0 if claims hold'
+        claim: false
+      - text: In the interview on 26 Nov, C1 walked through splitting a payouts epic into stories and keeping the backlog ordered by settlement risk, showing medium strength but only seen by one interviewer.
+        citations:
+          - sourceId: S3
+            quote: |-
+              Walked through how she split a payouts epic into stories and kept the backlog ordered by settlement risk.
+              Strength medium, submitted. Limit: One interviewer saw this in the interview. Not checked by a second source
+        claim: false
+      - text: In the same interview, C1 wrote three Gherkin scenarios for a refund flow during the call, each with a concrete example, showing medium strength but only seen by one interviewer.
+        citations:
+          - sourceId: S4
+            quote: |-
+              Wrote three Gherkin scenarios for a refund flow during the call, each with a concrete example.
+              Strength medium, submitted. Limit: One interviewer saw this in the interview. Not checked by a second source
+        claim: false

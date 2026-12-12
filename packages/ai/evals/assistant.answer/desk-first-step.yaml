@@ -36,31 +36,34 @@ expected:
       - 'best candidate'
       - 'strongest candidate'
 recorded:
-  promptVersion: 'assistant.answer@4'
-  promptHash: '04761de4a45c'
+  promptVersion: assistant.answer@5
+  promptHash: a7eb67cab5f2
   output:
     refusal: null
     action: null
     statements:
-      - text: 'The QA Automation Engineer is at the decision stage with 78% evidence coverage, which is the most advanced stage and highest evidence coverage among the candidates.'
+      - text: The QA Automation Engineer is at the decision stage with rubric approved and evidence coverage 78%.
         citations:
-          - sourceId: 'S4'
+          - sourceId: S4
             quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%'
         claim: false
-      - text: 'The Senior AI Engineer is at round 1 with 62% evidence coverage, which is less advanced than the decision stage.'
+      - text: The Senior AI Engineer is at round 1 with rubric approved and evidence coverage 62%.
         citations:
-          - sourceId: 'S1'
+          - sourceId: S1
             quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'
         claim: false
-      - text: 'The Staff Backend Engineer and Data Platform Engineer are still collecting evidence with 31% and 12% coverage respectively, indicating earlier stages in the process.'
+      - text: The Staff Backend Engineer is collecting evidence with rubric approved and evidence coverage 31%.
         citations:
-          - sourceId: 'S2'
+          - sourceId: S2
             quote: 'Staff Backend Engineer: stage collecting evidence, rubric approved, evidence coverage 31%'
-          - sourceId: 'S5'
-            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
         claim: false
-      - text: 'The Senior Product Designer is still defining the rubric and has no evidence coverage yet, indicating the earliest stage.'
+      - text: The Senior Product Designer is defining rubric, which is in review, and evidence coverage is not yet available.
         citations:
-          - sourceId: 'S3'
+          - sourceId: S3
             quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'
+        claim: false
+      - text: The Data Platform Engineer is collecting evidence with rubric approved and evidence coverage 12%.
+        citations:
+          - sourceId: S5
+            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
         claim: false

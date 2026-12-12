@@ -259,7 +259,7 @@ export const sample = {
   provenance: {
     corroborated: 'Confirmed by a second source',
     submitted: 'Sent by the candidate',
-    interviewer: "Interviewer's word",
+    interviewer: 'Shown in interview',
     claim: 'Claim, not yet shown in work',
     contradictory: 'Sources disagree',
     awaitingDefence: 'To check in interview',

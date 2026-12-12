@@ -109,6 +109,7 @@ describe('evidenceCards', () => {
       ],
       claimOnly: false,
       limits: ['Shows the tooling, not how results changed product decisions.'],
+      claims: false,
     });
   });
 
@@ -138,6 +139,46 @@ describe('evidenceCards', () => {
       ['summary', null],
       ['review', { strength: 'medium', provenance: 'submitted' }],
     ]);
+  });
+
+  // Karim Nasser (synthetic), "VP of Product": a CV claim and his Round 1 scorecard's "Clearly shown".
+  // SAFETY: mutation check: limits kept the claim's limit (filter on strength only) -> this test failed ("A claim until…" beside it)
+  it("AIV-P1-472: a scorecard source states its own limit, never the claim limit, and reads as the interviewer's", () => {
+    const scorecard = item(
+      'scorecard',
+      'Walked through the 2025 roadmap and the trade-offs he made.',
+      'medium',
+      'submitted',
+      { kind: 'interview_note', label: "Interviewer's scorecard, 26 Nov" },
+      null,
+      'One interviewer saw this in the interview. Not checked by a second source.',
+    );
+    const [card] = evidenceCards([result('retrieval', 20, ['scorecard'], ['cost'])], names, [scorecard, cost], true);
+    expect(card).toMatchObject({
+      lead: { strength: 'medium', provenance: 'interviewer' },
+      limits: ['One interviewer saw this in the interview. Not checked by a second source.'],
+      claimOnly: false,
+    });
+  });
+
+  // Tarek Mansour (synthetic): a Round 1 "Not shown" on a competency he never claimed.
+  // SAFETY: mutation check: dropped the `isFinding` filter from pick -> this test failed (the note read as a claim, claim only)
+  it("AIV-P1-473: an interviewer's Not shown is a finding, never an item, a claim or claim only", () => {
+    const finding = item(
+      'finding',
+      'Asked about settlement services; could not describe the design.',
+      'claim',
+      'claim',
+      { kind: 'interview_note', label: "Interviewer's scorecard, 26 Nov" },
+    );
+    const [alone, claimed] = evidenceCards(
+      [result('retrieval', 20, [], ['finding']), result('cost', 15, [], ['cost', 'finding'])],
+      names,
+      [finding, cost],
+      true,
+    );
+    expect(alone).toMatchObject({ lead: null, items: [], claimOnly: false, limits: [], claims: false });
+    expect(claimed).toMatchObject({ items: [{ id: 'cost' }], claimOnly: true, claims: true });
   });
 
   it('AIV-P1-275: a card citing an item in an open contradiction is flagged "Contradiction: check"; one without is not', () => {
@@ -216,11 +257,8 @@ describe('evidenceCards', () => {
         own: { strength: 'supporting', provenance: 'claim' },
       },
     ]);
-    expect(mixed?.limits).toEqual([
-      'review limit',
-      'Shows the tooling, not how results changed product decisions.',
-      'A claim until a document or a second source supports it.',
-    ]);
+    // The claim says it is one on its own line, so its limit never joins the others (AIV-P1-472).
+    expect(mixed?.limits).toEqual(['review limit', 'Shows the tooling, not how results changed product decisions.']);
     expect(mixed?.claimOnly).toBe(false);
     expect(empty).toMatchObject({ lead: null, items: [], sources: [], claimOnly: false, limits: [] });
   });
@@ -237,7 +275,7 @@ describe('evidenceCards', () => {
       lead: { strength: 'supporting', provenance: 'claim' },
       items: [{ id: 'cost', highlighted: false, own: null }],
       claimOnly: true,
-      limits: ['A claim until a document or a second source supports it.'],
+      limits: [],
     });
     expect(wrong?.items).toMatchObject([{ id: 'cost', highlighted: false }]);
   });

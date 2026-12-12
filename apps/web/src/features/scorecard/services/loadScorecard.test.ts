@@ -202,18 +202,23 @@ describe('loadScorecard', () => {
       // The job's plan names the rounds; this interview keeps the name it was planned with (AIV-P2-095).
       plan: ['Phone screen', 'Technical'],
     });
-    // Only the interview's competencies, in its order: Python service engineering is not tested here.
-    expect(data.competencies.map((c) => [c.name, c.weightPercent, c.evidence?.lead, c.questions.length])).toEqual([
-      ['Retrieval and evaluation', 20, { strength: 'supporting', provenance: 'claim' }, 1],
-      ['Cost and reliability', 15, { strength: 'medium', provenance: 'submitted' }, 0],
+    // The interview's competencies first, in its order, then the rest of the scoring guide as "Other competencies in
+    // this job" (AIV-P1-473): Python service engineering was not planned for this round, and can still be rated.
+    expect(
+      data.competencies.map((c) => [c.name, c.weightPercent, c.evidence?.lead, c.questions.length, c.other]),
+    ).toEqual([
+      ['Retrieval and evaluation', 20, { strength: 'supporting', provenance: 'claim' }, 1, false],
+      ['Cost and reliability', 15, { strength: 'medium', provenance: 'submitted' }, 0, false],
+      ['Python service engineering', 15, null, 0, true],
     ]);
     // SAFETY: the CV line is a claim, so it is not highlighted; the submitted document is (AGENTS.md 1.6).
-    expect(data.competencies.map((c) => c.evidence?.items.map((i) => i.highlighted))).toEqual([[false], [true]]);
+    expect(data.competencies.map((c) => c.evidence?.items.map((i) => i.highlighted))).toEqual([[false], [true], []]);
     expect(data.competencies[1]?.evidence?.sources).toEqual([
       { key: 's-e-doc:', kind: 'text', text: 'Incident review, March (PDF)' },
     ]);
     expect(data.draft.competencies.map((c) => c.questions)).toEqual([
       [{ text: 'How was the 71% measured?', mark: null }],
+      [{ text: '', mark: null }],
       [{ text: '', mark: null }],
     ]);
     // The rows are named only for the interview the contract returned for this context.
@@ -271,6 +276,7 @@ describe('loadScorecard', () => {
     if (!data || data === 'notFound') throw new Error('no scorecard');
     expect(data.assessed).toBeNull();
     expect(data.competencies.map((c) => [c.evidence, c.questions])).toEqual([
+      [null, []],
       [null, []],
       [null, []],
     ]);
