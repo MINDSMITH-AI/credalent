@@ -223,7 +223,7 @@ describe('Scenario: A competency with nothing inspected opens a request for that
 
 // AIV-P1-511: with fewer than three competencies there is no radar, so the title leads the list, not an empty half.
 describe('Scenario: Fewer than three competencies draw no empty left half', () => {
-  // SAFETY: mutation check: the left column rendered whatever the count -> this test failed (the title sat alone in it).
+  // Layout: the left column renders only with the radar, so the title never sits alone in it.
   it('puts the title in the same column as the list, and draws no radar', () => {
     show(QA([true, true, true, true]).slice(0, 2));
     const title = document.querySelector('h2#needs') as HTMLElement;

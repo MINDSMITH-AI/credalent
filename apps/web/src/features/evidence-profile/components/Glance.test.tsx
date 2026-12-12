@@ -110,9 +110,19 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     expect(kpi('checked against real work').textContent).toBe('checked against real work72%Observed');
     expect(kpi('skills at the need').textContent).toContain('7/11');
     expect(kpi('for this job').textContent).toContain('#1 of 21');
-    // The Stat beside the ring: the claim range, never the backed score.
+    // The Stat beside the ring: the claim range, never the backed score (the ring and caption carry the 82).
     summary.getByText('Up to 90');
     summary.getByText('if the claims hold');
+    expect(summary.queryByText(/^Up to 82/)).toBeNull();
+  });
+
+  // SAFETY: mutation check: the `upperBound > backedScore` guard removed -> this test failed ("Up to 82" was drawn).
+  it('nothing rests on a claim: no "Up to N" Stat', () => {
+    const base = rows[0] as CandidateRow;
+    const settled = { ...base, score: { ...(base.score as NonNullable<CandidateRow['score']>), upperBound: 82 } };
+    show(<GlanceSummary row={settled} rows={[settled]} name="Priya Nair" cvFacts={null} actions={null} />);
+    expect(screen.queryByText(/^Up to/)).toBeNull();
+    expect(screen.queryByText('if the claims hold')).toBeNull();
   });
 
   it("another candidate's band names no top pick", () => {
