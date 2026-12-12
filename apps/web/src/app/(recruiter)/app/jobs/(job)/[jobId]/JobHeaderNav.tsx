@@ -40,7 +40,9 @@ export function JobHeaderNav({
   );
   const invite = useInviteOwnerController(view.jobId, tInvite('defaultReason'));
   // A job with a hiring owner changes it with "Change hiring owner" (admins, AIV-P1-097) instead.
-  const inviting = canImport && view.hiringOwner === null;
+  // A closed job takes nothing new (AIV-P1-478): no CVs, no invitations, no edits until it is reopened.
+  const open = !view.closed;
+  const inviting = canImport && open && view.hiringOwner === null;
   const addCvs = useAddApplicantsController(view.jobId);
   const close = useCloseJobController(
     view.jobId,
@@ -71,24 +73,24 @@ export function JobHeaderNav({
       view={view}
       current={current}
       onDescription={onDescription}
-      onEditDescription={() => details.onOpenChange(true)}
+      {...(open && { onEditDescription: () => details.onOpenChange(true) })}
       invitedOwner={invitedOwner?.name ?? null}
       // Adding CVs, editing, closing and exporting are all for admins and recruiters (`candidate.create`,
       // `job.edit_details`, `job.change_stage`, `audit.export`); each checks its own again on the server.
       jobActions={
         canImport && (
           <>
-            <EditJobDetails view={details} jobId={view.jobId} published={view.published} />
+            {open && <EditJobDetails view={details} jobId={view.jobId} published={view.published} />}
             <CloseJob view={close} reopen={view.closed} />
             {/* Deviation (AIV-P2-133): no artboard draws it; it is the pilot gate's evidence (#148). Not a Next Link: a
                 prefetch would write an export to the audit log. */}
-            <a href={`/app/jobs/${view.jobId}/audit/export`} className={buttonClassName()}>
+            <a href={`/app/jobs/${view.jobId}/audit/export`} className={buttonClassName('secondary', 'wrap')}>
               {t('exportAudit')}
             </a>
           </>
         )
       }
-      addCvs={canImport && <AddApplicantsDialog {...addCvs} jobTitle={view.title} trigger={<AddCvsButton />} />}
+      addCvs={canImport && open && <AddApplicantsDialog {...addCvs} jobTitle={view.title} trigger={<AddCvsButton />} />}
       ownerAction={
         inviting ? (
           <span className="inline-flex flex-wrap items-baseline gap-2">

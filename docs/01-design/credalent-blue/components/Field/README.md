@@ -1,7 +1,10 @@
 # Field
 
-A labelled control. `.cr-field` stacks a `<label>`, a `.cr-input` (input, select or textarea) and an optional `.cr-help` or `.cr-error` line.
+Form fields: a visible label above, a 44px control, help text below, and errors that say how to fix the problem.
 
-- The edge is `field-border`, which holds 3:1 on `surface` and `bg`. An invalid control takes `aria-invalid="true"` and an `.cr-error` line with an icon: say how to fix it.
-- `.cr-check` is a 44px row for a checkbox and its label. `.cr-drop` is the dashed drop zone for uploading CVs and evidence.
-- You provide the label, the control with its `id`, and help or error text. Labels are always visible.
+Classes: `cr-field` wraps `label` + `cr-input` (input, select, textarea) + `cr-help` or `cr-error`. `cr-check` for checkboxes and radios. `cr-drop` for file upload. You provide the label, the control, and help text when the format is not obvious.
+
+- Labels are always visible; placeholders are examples only ("Optional", "name@example.com").
+- Field edges use `field-border` (3:1). Invalid fields get an `err-text` edge, `aria-invalid`, and an error line with an icon: say what to enter, not what went wrong.
+- One column on mobile; two at most on desktop. Group long forms into steps of five to seven fields.
+- Validate on blur or submit, never on each keystroke. Keep what the person typed.

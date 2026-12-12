@@ -19,6 +19,7 @@ export function useShareController(
   const { valid, reset, clearErrors, ...rows } = useRecipients(hiringOwner, recipientSchema);
   const [open, setOpen] = useState(false);
   const [rawData, setRawData] = useState(false);
+  const [reason, setReason] = useState('');
   const [linked, setLinked] = useState<ShareView['linked']>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
   const [revokeFailed, setRevokeFailed] = useState(false);
@@ -32,10 +33,12 @@ export function useShareController(
     },
     ...rows,
     rawData,
+    reason,
+    onReasonChange: setReason,
     async onConfirm() {
       const recipients = valid();
       if (!recipients) return false;
-      const result = await services.shareWithClient({ jobId: pack.jobId, packId: pack.packId, recipients });
+      const result = await services.shareWithClient({ jobId: pack.jobId, packId: pack.packId, recipients, reason });
       if (result.status === 'error') {
         setRawData(result.error === 'rawData');
         // Rejecting shows the card's "nothing was sent" message and keeps the dialog open.
@@ -44,6 +47,7 @@ export function useShareController(
       if (result.status === 'linked') setLinked(result.links);
       setOpen(false);
       reset();
+      setReason('');
       router.refresh();
       return true;
     },

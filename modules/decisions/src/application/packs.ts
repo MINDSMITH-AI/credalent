@@ -1,4 +1,5 @@
 import type { Tx } from '@credalent/db';
+import { assertJobOpen, type JobStage } from '@credalent/jobs';
 import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import {
@@ -83,7 +84,7 @@ export type StoredFacts = MemberFacts & { candidateId: string };
 export type PackSummary = Pick<DecisionPack, 'id' | 'name' | 'status' | 'preparedAt'> & { candidateIds: string[] };
 
 /** The job a pack belongs to, as the context may see it, with the member who owns its hiring decision. */
-export type PackJob = JobResource & { hiringOwnerUserId: string | null };
+export type PackJob = JobResource & { hiringOwnerUserId: string | null; stage: JobStage };
 
 export type Ports = {
   storeFor(tx: Tx): PackStore;
@@ -230,6 +231,7 @@ export function packUseCases(ports: Ports) {
       const job = await ports.job(ctx, input.jobId);
       if (!job) throw new PackError('job_not_found');
       await authorize(ctx, 'pack.prepare', job);
+      assertJobOpen(job);
       const ranking = await ports.ranking(ctx, job.jobId);
       if (!ranking) throw new PackError('rubric_not_approved');
       const pack: DecisionPack = {
@@ -280,6 +282,7 @@ export function packUseCases(ports: Ports) {
       if (!found) throw new PackError('pack_not_found');
       const { pack, job } = found;
       await authorize(ctx, 'pack.prepare', job);
+      assertJobOpen(job);
       if (pack.status === 'decided') throw new PackError('pack_decided');
       const store = storeFor(ctx.tx);
       const inPack = await store.listMembers(ctx.workspaceId, pack.id);

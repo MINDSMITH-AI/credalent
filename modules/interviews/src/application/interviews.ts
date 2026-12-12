@@ -119,6 +119,8 @@ export type Ports = {
   /** Whether `userId` is an active member who can see the job: admin or recruiter, or granted the job or its client. */
   canInterview(ctx: WorkspaceContext, userId: string, job: JobResource): Promise<boolean>;
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
+  /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
+  jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /**
    * The competencies a candidate's evidence leaves open on the job (the assessment's `interviewGaps`), for a round
    * whose plan names none. Undefined in an app that does not wire it: such a round then cannot be planned there.
@@ -140,13 +142,21 @@ export type Ports = {
    */
   auditPanel?(
     ctx: WorkspaceContext,
-    entry: { interviewId: string; interviewerUserId: string; added: boolean; note: string | null },
+    entry: InterviewOnJob & { interviewerUserId: string; added: boolean; note: string | null },
   ): Promise<void>;
   /**
    * Appends a moved interview's audit entry (AIV-P1-310) in the caller's transaction: its old and new time. Undefined in
    * an app that does not wire it: such an app cannot move an interview.
    */
-  auditRescheduled?(ctx: WorkspaceContext, entry: { interviewId: string; from: Date; to: Date }): Promise<void>;
+  auditRescheduled?(ctx: WorkspaceContext, entry: InterviewOnJob & { from: Date; to: Date }): Promise<void>;
+  /**
+   * Appends a booked interview's audit entry (AIV-P1-476) in the caller's transaction, as its last statement: its time,
+   * interviewer and round. Undefined in an app that does not wire it.
+   */
+  auditScheduled?(
+    ctx: WorkspaceContext,
+    entry: InterviewOnJob & { interviewerUserId: string; scheduledAt: Date; roundName: string | null },
+  ): Promise<void>;
   /**
    * Takes back the scorecard reminder its interviewer asked for, if it has not left yet (AIV-P1-312), in the caller's
    * transaction: the scorecard is in, or no longer theirs. Undefined in an app that sends no email.
@@ -155,6 +165,14 @@ export type Ports = {
   newId(): string;
   now(): Date;
 };
+
+/** The ids an interview's audit entry carries, so the job's audit trail finds it (AIV-P1-476). */
+type InterviewOnJob = { interviewId: string; jobId: string; candidateId: string };
+const onJob = (interview: Interview): InterviewOnJob => ({
+  interviewId: interview.id,
+  jobId: interview.jobId,
+  candidateId: interview.candidateId,
+});
 
 const panelReasonSchema = z.string().trim().min(1).max(PANEL_REASON_MAX);
 
@@ -351,6 +369,7 @@ export function interviewUseCases(ports: Ports) {
     slot: { scheduledAt: Date; interviewerUserId: string },
   ) {
     await authorize(ctx, 'interview.schedule', job);
+    await ports.jobOpen(ctx, job.jobId);
     return openSlotClash(ctx, job, interview, slot);
   }
 
@@ -457,6 +476,7 @@ export function interviewUseCases(ports: Ports) {
       const job = interview && (await jobResource(ctx, interview.jobId));
       if (!interview || !job) throw new InterviewError('interview_not_found');
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       if (interview.status !== 'completed') throw new InterviewError('interview_not_held');
       // shortcut: an application the hiring owner has decided on (not advanced, or past this round) can still be
       // planned a round; nobody is contacted, so it only adds work. Read intake's stage here when a decision closes one.
@@ -530,6 +550,7 @@ export function interviewUseCases(ports: Ports) {
       const job = application && (await jobResource(ctx, application.jobId));
       if (!application || !job) throw new InterviewError('application_not_found');
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       const rubric = await ports.approvedRubric(ctx.tx, ctx.workspaceId, job.jobId);
       if (!rubric) throw new InterviewError('rubric_not_approved');
       const inRubric = new Set(rubric.competencies.map((c) => c.id));
@@ -567,7 +588,15 @@ export function interviewUseCases(ports: Ports) {
         createdAt: now(),
       };
       await storeFor(ctx.tx).insert(interview);
-      if (scheduledAt) await ports.publishInterviewScheduled(ctx.tx, interview);
+      if (scheduledAt) {
+        await ports.publishInterviewScheduled(ctx.tx, interview);
+        await ports.auditScheduled?.(ctx, {
+          ...onJob(interview),
+          interviewerUserId: interview.interviewerUserId,
+          scheduledAt,
+          roundName: interview.roundName,
+        });
+      }
       return { interviewId: interview.id };
     },
 
@@ -628,10 +657,16 @@ export function interviewUseCases(ports: Ports) {
       await alongside?.([interview.id, ...added.map((a) => a.id)]);
       // In the same transaction, its audit entry after every write (AGENTS.md 3.6).
       if (input.meetingUrl) await storeMeetingLink(ctx, interview, 'scheduled', input.meetingUrl);
+      await ports.auditScheduled?.(ctx, {
+        ...onJob(scheduled),
+        interviewerUserId: scheduled.interviewerUserId,
+        scheduledAt: input.scheduledAt,
+        roundName: scheduled.roundName,
+      });
       // Scheduled together with the round, so no reason of their own: the note stays empty.
       for (const a of added)
         await ports.auditPanel?.(ctx, {
-          interviewId: a.id,
+          ...onJob(a),
           interviewerUserId: a.interviewerUserId,
           added: true,
           note: null,
@@ -648,6 +683,7 @@ export function interviewUseCases(ports: Ports) {
       const { interviewId, from, scheduledAt, keepClash } = rescheduleInterviewInputSchema.parse(raw);
       const { interview, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       // SAFETY: a started, due, completed or cancelled interview is a record: its time never changes.
       if (effectiveStatus(interview, now()) !== 'scheduled') throw new InterviewError('not_schedulable');
       if (interview.scheduledAt?.getTime() !== from.getTime()) throw new InterviewError('status_move');
@@ -684,7 +720,7 @@ export function interviewUseCases(ports: Ports) {
       // No InterviewScheduled.v1: the guide is written once per interview, and no consumer reads the time.
       await alongside?.(ids);
       // After every write (AGENTS.md 3.6).
-      for (const id of ids) await ports.auditRescheduled(ctx, { interviewId: id, from, to: scheduledAt });
+      for (const other of moving) await ports.auditRescheduled(ctx, { ...onJob(other), from, to: scheduledAt });
       return { status: 'scheduled' };
     },
 
@@ -703,6 +739,7 @@ export function interviewUseCases(ports: Ports) {
       const reason = panelReasonSchema.parse(raw.reason);
       const { interview: found, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       const store = storeFor(ctx.tx);
       await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
       // SAFETY: read again under the lock: the round may have moved meanwhile, and the new interviewer gets its new time.
@@ -712,7 +749,7 @@ export function interviewUseCases(ports: Ports) {
       if (interview.scheduledAt <= now()) throw new InterviewError('time_in_past');
       const added = await addToRound(ctx, job, interview, interviewerUserId);
       await alongside?.(added.id);
-      await ports.auditPanel?.(ctx, { interviewId: added.id, interviewerUserId, added: true, note: reason });
+      await ports.auditPanel?.(ctx, { ...onJob(added), interviewerUserId, added: true, note: reason });
       return { interviewId: added.id };
     },
 
@@ -744,7 +781,7 @@ export function interviewUseCases(ports: Ports) {
       else await storeFor(ctx.tx).closeLinks(ctx.workspaceId, [interview.id], now());
       await ports.cancelReminder?.(ctx, interviewId);
       await ports.auditPanel(ctx, {
-        interviewId,
+        ...onJob(interview),
         interviewerUserId: interview.interviewerUserId,
         added: false,
         note: reason,

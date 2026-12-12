@@ -34,7 +34,7 @@ export type LinkStore = {
   markRead(workspaceId: string, linkId: string, at: Date, version: string): Promise<boolean>;
 };
 
-export type LinkPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource' | 'newId' | 'now'> & {
+export type LinkPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource' | 'jobOpen' | 'newId' | 'now'> & {
   linksFor(tx: Tx): LinkStore;
   /** 32 random bytes, URL-safe, and their SHA-256 hex. */
   newToken(): { token: string; hash: string };
@@ -56,6 +56,7 @@ export function linkUseCases(ports: LinkPorts) {
       const job = interview && (await jobResource(ctx, interview.jobId));
       if (!interview || !job) throw new InterviewError('interview_not_found');
       await authorize(ctx, 'interview.schedule', job);
+      await ports.jobOpen(ctx, job.jobId);
       const { scheduledAt } = interview;
       if (interview.status !== 'scheduled' || !scheduledAt || scheduledAt <= now())
         throw new InterviewError('not_schedulable');

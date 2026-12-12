@@ -246,7 +246,12 @@ describe('saveEvidenceRequestMessage', () => {
 describe('sendEvidenceRequests', () => {
   const OTHER = '0190d4a2-0000-7000-8000-0000000000d2';
   const message = 'Hi Sara, could you share the cost dashboard?';
-  const input = (over: object = {}) => ({ requests: [{ requestId: REQUEST, message }], followUp: true, ...over });
+  const input = (over: object = {}) => ({
+    requests: [{ requestId: REQUEST, message }],
+    followUp: true,
+    reason: 'Missing backlog evidence',
+    ...over,
+  });
 
   it('Scenario: Send one request: sent with the message as shown, the email queued with its portal link only', async () => {
     expect(await sendEvidenceRequests(input({ followUp: false }))).toEqual({ status: 'sent', count: 1 });
@@ -256,6 +261,7 @@ describe('sendEvidenceRequests', () => {
         requestId: REQUEST,
         message,
         followUp: false,
+        reason: 'Missing backlog evidence',
         withoutListedProfile: false,
         channel: 'email',
         queueEmail: expect.any(Function),
@@ -353,7 +359,14 @@ describe('sendEvidenceRequests', () => {
     });
     // A link is never followed up by Credalent: the module schedules reminders for emailed requests only.
     expect(evidence.sendRequests).toHaveBeenCalledWith(ctx, [
-      { requestId: REQUEST, message, followUp: true, withoutListedProfile: false, channel: 'link' },
+      {
+        requestId: REQUEST,
+        message,
+        followUp: true,
+        reason: 'Missing backlog evidence',
+        withoutListedProfile: false,
+        channel: 'link',
+      },
     ]);
     expect(queueEmail).not.toHaveBeenCalled();
   });
@@ -399,7 +412,14 @@ describe('sendEvidenceRequests', () => {
         reason: 'off',
       });
       expect(evidence.sendRequests).toHaveBeenCalledWith(ctx, [
-        { requestId: REQUEST, message, followUp: true, withoutListedProfile: false, channel: 'link' },
+        {
+          requestId: REQUEST,
+          message,
+          followUp: true,
+          reason: 'Missing backlog evidence',
+          withoutListedProfile: false,
+          channel: 'link',
+        },
       ]);
       expect(queueEmail).not.toHaveBeenCalled();
     });

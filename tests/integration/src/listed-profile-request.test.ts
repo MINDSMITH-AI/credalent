@@ -110,7 +110,14 @@ const portal = (): EvidencePortal =>
 const sendLink = (workspaceId: string, requestId: string, withoutListedProfile = false) =>
   as(workspaceId, async (ctx) => {
     const [sent] = await evidence.sendRequests(ctx, [
-      { requestId, message: 'Hi Maria, a link please.', followUp: false, withoutListedProfile, channel: 'link' },
+      {
+        requestId,
+        message: 'Hi Maria, a link please.',
+        reason: 'Synthetic: missing evidence',
+        followUp: false,
+        withoutListedProfile,
+        channel: 'link',
+      },
     ]);
     return sent?.portalToken ?? '';
   });
@@ -362,22 +369,26 @@ describe('Feature: Ask for a public repository when the GitHub profile on a CV c
     });
     await as(w1, async (ctx) => {
       const draft = await evidence.createDraftRequest(ctx, { candidateId: EMAILED, jobId: JOB });
-      await evidence.sendRequest(ctx, draft.id, { message: 'Hi Maria, a link please.', followUp: true }, (sent) =>
-        notifications.queueEmail(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId },
-          {
-            template: 'evidence-request',
-            to: 'maria.santos@example.com',
-            causedBy: sent.request.id,
-            sender: { name: 'Alex Recruiter', shortName: 'Alex', email: 'alex@example.com', workspace: 'Demo' },
-            data: {
-              jobTitle: 'Senior AI Engineer',
-              message: 'Hi Maria, a link please.',
-              link: `https://credalent.example/r/${sent.portalToken}`,
-              deleteUrl: 'https://credalent.example/l/delete/signed-token',
+      await evidence.sendRequest(
+        ctx,
+        draft.id,
+        { message: 'Hi Maria, a link please.', reason: 'Synthetic: missing evidence', followUp: true },
+        (sent) =>
+          notifications.queueEmail(
+            { tx: ctx.tx, workspaceId: ctx.workspaceId },
+            {
+              template: 'evidence-request',
+              to: 'maria.santos@example.com',
+              causedBy: sent.request.id,
+              sender: { name: 'Alex Recruiter', shortName: 'Alex', email: 'alex@example.com', workspace: 'Demo' },
+              data: {
+                jobTitle: 'Senior AI Engineer',
+                message: 'Hi Maria, a link please.',
+                link: `https://credalent.example/r/${sent.portalToken}`,
+                deleteUrl: 'https://credalent.example/l/delete/signed-token',
+              },
             },
-          },
-        ),
+          ),
       );
     });
     const queued = await rows(w1, sql`select * from notifications.message`);
@@ -433,7 +444,15 @@ describe('Scenario: Only people who may request evidence for the job can draft o
       as(
         w1,
         (ctx) =>
-          evidence.sendRequests(ctx, [{ requestId: draft.id, message: 'Hi,', followUp: false, channel: 'link' }]),
+          evidence.sendRequests(ctx, [
+            {
+              requestId: draft.id,
+              message: 'Hi,',
+              reason: 'Synthetic: missing evidence',
+              followUp: false,
+              channel: 'link',
+            },
+          ]),
         CAMILLE,
       ),
     ).rejects.toThrow('Forbidden');

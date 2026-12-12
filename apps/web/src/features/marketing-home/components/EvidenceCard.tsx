@@ -51,7 +51,7 @@ const link = (
 
 /**
  * The hero's one authored moment. Server-rendered in its final state; with motion allowed the bar fills, the claim range
- * wipes in, then the highlighter sweeps over the cited words (marketing.css, 120 ms steps). The number is always the
+ * wipes in, then the highlighter sweeps over the cited words (marketing.css, 150 ms steps). The number is always the
  * final one: only the bar animates, so no capture reads a figure the caption contradicts (AIV-P1-328, D-23).
  */
 export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: EvidenceCardProps) {

@@ -192,7 +192,7 @@ function Reading({ view, inbox }: { view: AddCvsView; inbox: Route }) {
             </output>
             <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-surface-subtle">
               <div
-                className="h-full rounded-full bg-text transition-[width] duration-120 ease-case motion-reduce:transition-none"
+                className="h-full rounded-full bg-text transition-[width] duration-motion ease-case motion-reduce:transition-none"
                 style={{ width: `${view.percentDone}%` }}
               />
             </div>
