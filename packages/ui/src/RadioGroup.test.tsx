@@ -50,9 +50,13 @@ const segmentClasses = (name: string) =>
 
 describe('SegmentedControl size and disabled state', () => {
   // SAFETY: mutation check: min-h-11 -> h-8 -> failed
-  it('each segment is 44px at every pointer (AGENTS.md §4)', () => {
+  it('each segment is 36px, 44px on a coarse pointer (AGENTS.md §4)', () => {
     render(<SegmentedControl legend="Shown in evidence" options={shown} />);
-    expect(segmentClasses('Not shown')).toEqual(expect.arrayContaining(['min-h-11']));
+    expect(segmentClasses('Not shown')).toEqual(expect.arrayContaining(['min-h-9', 'pointer-coarse:min-h-11']));
+    // Credalent Blue .cr-seg: the checked segment is a raised surface, not the action colour.
+    expect(segmentClasses('Not shown')).toEqual(
+      expect.arrayContaining(['has-checked:bg-surface', 'has-checked:shadow-control']),
+    );
     expect(segmentClasses('Not shown').some((c) => /^h-\d/.test(c))).toBe(false);
   });
 

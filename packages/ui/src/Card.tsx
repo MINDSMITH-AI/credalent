@@ -33,8 +33,11 @@ export type CardProps = Omit<ComponentProps<'div'>, 'title'> & {
 export function Card({ title, level = 3, loading = false, loadingLabel, className, children, ...props }: CardProps) {
   const Heading = `h${level}` as const;
   return (
-    <div className={cx('rounded-card border border-border bg-surface p-4 shadow-1', className)} {...props}>
-      {title && <Heading className="mb-2 text-card text-text">{title}</Heading>}
+    <div
+      className={cx('overflow-hidden rounded-card border border-border bg-surface p-6 shadow-1', className)}
+      {...props}
+    >
+      {title && <Heading className="mb-3 text-card text-text">{title}</Heading>}
       {/* The status stays mounted so a change of its text is announced; the busy region holds the content. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
       <div aria-busy={loading || undefined}>{loading ? <Skeleton className="h-24" /> : children}</div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx.ts';
 
-export type ChipTone = 'neutral' | 'ok' | 'warn' | 'err' | 'info';
+export type ChipTone = 'neutral' | 'ok' | 'warn' | 'err' | 'info' | 'ai';
 
 const tones: Record<ChipTone, string> = {
   neutral: 'border-border bg-surface-subtle text-text-2',
@@ -9,6 +9,7 @@ const tones: Record<ChipTone, string> = {
   warn: 'border-warn-border bg-warn-bg text-warn-text',
   err: 'border-err-border bg-err-bg text-err-text',
   info: 'border-info-border bg-info-bg text-info-text',
+  ai: 'border-ai-border bg-ai-bg text-ai-text',
 };
 
 export type ChipProps = {
@@ -20,13 +21,13 @@ export type ChipProps = {
   className?: string | undefined;
 };
 
-/** A pill for a flag ("Applied to 5 roles", "2 duplicates merged"). DESIGN.md: 26 px high, pill radius. */
+/** A tag for a flag ("Applied to 5 roles"). Credalent Blue .cr-chip: tag radius, 12 px bold. `ai` is for the assistant's suggestions only. */
 export function Chip({ children, tone = 'neutral', icon, className }: ChipProps) {
   return (
     <span
       className={cx(
         // min-h and max-w-full: a long flag wraps inside a narrow cell instead of overflowing it.
-        'inline-flex min-h-6.5 max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-meta font-semibold',
+        'inline-flex min-h-6.5 max-w-full items-center gap-1.5 rounded-tag border px-2.25 py-1.25 text-chip',
         tones[tone],
         className,
       )}

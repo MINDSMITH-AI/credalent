@@ -54,11 +54,11 @@ const radio: Look = {
 // border, since text-3 on the action ground is under 4.5:1. The stacked variant wins over has-disabled alone.
 const segmented: Look = {
   legend: visibleLegend,
-  list: 'inline-flex flex-wrap gap-1 rounded-control bg-surface-subtle',
+  list: 'inline-flex flex-wrap gap-0.5 rounded-control bg-surface-subtle p-0.75',
   option:
-    'inline-flex min-h-11 cursor-pointer items-center rounded-control border border-transparent px-3 text-meta ' +
-    'font-semibold text-text-2 transition-colors duration-120 ease-case motion-reduce:transition-none ' +
-    'pointer-coarse:min-h-11 hover:text-text has-checked:bg-action has-checked:text-on-action ' +
+    'inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-3 text-meta ' +
+    'font-bold text-text-2 transition-colors duration-120 ease-case motion-reduce:transition-none ' +
+    'pointer-coarse:min-h-11 hover:text-text has-checked:bg-surface has-checked:text-text has-checked:shadow-control ' +
     'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3 ' +
     'has-checked:has-disabled:border-border-strong has-checked:has-disabled:bg-surface has-checked:has-disabled:text-text',

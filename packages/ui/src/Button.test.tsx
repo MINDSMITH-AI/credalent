@@ -7,6 +7,25 @@ import { Button, type ButtonSize } from './Button.tsx';
 const classesOf = (el: HTMLElement) => el.className.split(' ');
 
 describe('Button', () => {
+  it('follows Credalent Blue: secondary has the control shadow, large is 52px 16px, disabled drops the shadow', () => {
+    render(
+      <>
+        <Button>Secondary</Button>
+        <Button size="large">Large</Button>
+        <Button variant="primary" disabled>
+          Off
+        </Button>
+      </>,
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'Secondary' }))).toEqual(
+      expect.arrayContaining(['border-border-strong', 'shadow-control', 'font-bold']),
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'Large' }))).toEqual(
+      expect.arrayContaining(['h-13', 'px-5.5', 'text-card']),
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'Off' }))).toContain('disabled:shadow-none');
+  });
+
   it('is a real button that does not submit forms by default', () => {
     render(<Button>Cancel</Button>);
     expect(screen.getByRole('button', { name: 'Cancel' }).getAttribute('type')).toBe('button');

@@ -244,6 +244,7 @@ export const sample = {
       warn: 'Reminded twice',
       err: 'Bounced email',
       info: 'Round 1 today',
+      ai: 'Suggested by the assistant',
     },
   },
   basis: { observed: 'Observed', baseline: 'Baseline', projection: 'Projection', notAvailable: 'Not yet available' },

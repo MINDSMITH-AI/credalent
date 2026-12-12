@@ -243,7 +243,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             <ReviewBadge review="moreEvidence" label={sample.status.reviews.moreEvidence} />
           </div>
           <div className="flex flex-wrap gap-2">
-            {(['neutral', 'ok', 'warn', 'err', 'info'] as const).map((tone) => (
+            {(['neutral', 'ok', 'warn', 'err', 'info', 'ai'] as const).map((tone) => (
               <Chip key={tone} tone={tone}>
                 {sample.status.chips[tone]}
               </Chip>

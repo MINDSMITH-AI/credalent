@@ -6,13 +6,13 @@ export type ButtonSize = 'compact' | 'standard' | 'touch' | 'large' | 'iconOnly'
 
 // DESIGN.md (Credalent Blue): 36 compact (dense tables), 44 standard and touch, 52 large (website and sign-in pages). One primary per view.
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-control border font-semibold ' +
+  'inline-flex items-center justify-center gap-2 rounded-control border font-bold ' +
   'pointer-coarse:min-h-11 cursor-pointer transition-colors duration-120 ease-case motion-reduce:transition-none ' +
-  'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-subtle disabled:text-text-3';
+  'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-subtle disabled:text-text-3 disabled:shadow-none';
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'border-action bg-action text-on-action shadow-action hover:border-action-hover hover:bg-action-hover',
-  secondary: 'border-border-strong bg-surface text-text hover:bg-surface-subtle',
+  secondary: 'border-border-strong bg-surface text-text shadow-control hover:bg-surface-subtle',
   ghost: 'border-transparent bg-transparent text-text-2 hover:bg-surface-subtle hover:text-text',
 };
 
@@ -20,7 +20,7 @@ const sizes: Record<ButtonSize, string> = {
   compact: 'h-9 px-3 text-meta whitespace-nowrap',
   standard: 'h-11 px-4 text-label whitespace-nowrap',
   touch: 'h-11 px-4 text-label whitespace-nowrap',
-  large: 'h-13 px-6 text-body whitespace-nowrap',
+  large: 'h-13 px-5.5 text-card whitespace-nowrap',
   // Square, for an icon with an aria-label (close, more).
   iconOnly: 'size-11 whitespace-nowrap',
   // Text that may run to two lines (the assistant's suggested questions, AIV-P2-029): at least 44 px, start-aligned.

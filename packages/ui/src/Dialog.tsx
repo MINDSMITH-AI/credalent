@@ -104,7 +104,7 @@ export function Dialog({
           <DialogPrimitive.Content
             className={cx(
               'pointer-events-auto relative flex max-h-full w-full flex-col overflow-y-auto border-border bg-surface-raised shadow-pop',
-              side ? 'max-w-md border-s' : 'max-w-3xl rounded-card border',
+              side ? 'max-w-md border-s' : 'max-w-3xl rounded-dialog border',
               'pb-6 has-data-dialog-footer:pb-0',
               'transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none',
               className,
