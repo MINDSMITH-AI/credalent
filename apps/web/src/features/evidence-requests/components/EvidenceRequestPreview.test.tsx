@@ -31,6 +31,8 @@ const person = (name: string, message: string, over: Partial<PreviewPerson> = {}
 const view = (people: PreviewPerson[], over: Partial<RequestPreviewView> = {}): RequestPreviewView => ({
   jobId: 'job-sae',
   status: 'ready',
+  reason: 'Missing backlog evidence',
+  onReasonChange: vi.fn(),
   people,
   skipped: [],
   saved: null,
@@ -221,6 +223,15 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
 });
 
 describe('Feature: Send evidence requests after the preview', () => {
+  // AIV-P1-517: the reason is the request's audit note, so Send waits for it.
+  it('Scenario: Send waits for a reason, typed in "Reason, recorded in the audit log"', async () => {
+    const v = view([person('Sara Al Qahtani', 'Hi Sara,')], { reason: '' });
+    show(v);
+    expect((screen.getByRole('button', { name: 'Send request' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'M');
+    expect(v.onReasonChange).toHaveBeenCalledWith('M');
+  });
+
   it('Scenario: Send one request: only "Send request" sends, with the follow-up choice, then the sent line', async () => {
     const v = view([person('Sara Al Qahtani', 'Hi Sara,')]);
     const { rerender } = show(v);

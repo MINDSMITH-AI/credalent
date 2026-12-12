@@ -245,6 +245,9 @@ test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests" (li
   ).toBeChecked();
   // Nothing is queued until "Send 3 requests" (AGENTS.md 1.5).
   expect((await requests()).every((r) => r.status === 'draft' && r.emails === 0)).toBe(true);
+  await preview(page)
+    .getByRole('textbox', { name: 'Reason, recorded in the audit log' })
+    .fill('Missing backlog evidence');
   await preview(page).getByRole('button', { name: 'Send 3 requests' }).click();
   await expect(page.getByText('3 evidence requests sent. My desk will tell you if anyone goes quiet.')).toBeVisible();
   // Each sent with the workspace's policy, its own email queued.

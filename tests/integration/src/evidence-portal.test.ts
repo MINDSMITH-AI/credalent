@@ -93,9 +93,14 @@ const portal = (): EvidencePortal =>
 async function sent(workspaceId: string, candidateId: string) {
   const draft = await as(workspaceId, (ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId: JOB }));
   const { portalToken } = await as(workspaceId, (ctx) =>
-    evidence.sendRequest(ctx, draft.id, { message: 'Hi, a link please.', followUp: false }, async () => ({
-      messageId: crypto.randomUUID(),
-    })),
+    evidence.sendRequest(
+      ctx,
+      draft.id,
+      { message: 'Hi, a link please.', reason: 'Synthetic: missing evidence', followUp: false },
+      async () => ({
+        messageId: crypto.randomUUID(),
+      }),
+    ),
   );
   return { requestId: draft.id, token: portalToken };
 }
@@ -477,7 +482,13 @@ describe('Feature: Ask the candidate to confirm her GitHub login (AIV-P1-187; th
     expect(draft).toMatchObject({ items: [], loginSourceId: sourceId });
     const [made] = await as(w1, (ctx) =>
       evidence.sendRequests(ctx, [
-        { requestId, message: 'Hi Maria, please confirm your login.', followUp: false, channel: 'link' },
+        {
+          requestId,
+          message: 'Hi Maria, please confirm your login.',
+          reason: 'Synthetic: missing evidence',
+          followUp: false,
+          channel: 'link',
+        },
       ]),
     );
     token = made?.portalToken ?? '';

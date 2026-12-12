@@ -195,6 +195,7 @@ test.describe.serial('a merged record’s email', () => {
     await signIn(page, { email: creator });
     const { card, urls } = await openPreview(page, 'light', baseURL);
     await expect(card).toContainText('Sends by email, with replies to you.');
+    await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
     const send = card.getByRole('button', { name: 'Send request' });
     await expect(send).toBeEnabled();
     await expectAccessible(page);
@@ -229,6 +230,7 @@ test.describe.serial('a merged record’s email', () => {
     await signIn(page, { email: creator });
     const { card } = await openPreview(page, 'dark', baseURL);
     await expect(card.getByRole('button', { name: 'Send request' })).toHaveCount(0);
+    await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
     const confirm = card.getByRole('button', { name: 'Create request and copy link' });
     await expect(confirm).toBeEnabled();
     await confirm.focus();

@@ -127,6 +127,13 @@
       "when": 1796511885564,
       "tag": "0017_client_response_join",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797084915758,
+      "tag": "0018_pack_share_reissue_grant",
+      "breakpoints": true
     }
   ]
 }

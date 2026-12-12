@@ -68,7 +68,8 @@ export function differences({ reasons, survivor, merged }: PossibleDuplicate) {
 const reason = z.string().trim().min(1).max(MERGE_REASON_MAX);
 
 /** A recruiter's confirmed merge; the server action validates it with the same schema. */
-export const mergeSchema = z.object({ survivorId: z.uuid(), mergedId: z.uuid(), reason });
+/** `jobId` is the ranking's job: a merge from a closed job's ranking is refused (AIV-P1-478). */
+export const mergeSchema = z.object({ jobId: z.uuid(), survivorId: z.uuid(), mergedId: z.uuid(), reason });
 /** An admin's confirmed undo. */
 export const undoMergeSchema = z.object({ mergeId: z.uuid(), reason });
 

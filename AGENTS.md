@@ -89,7 +89,7 @@ src/features/<feature>/components/ presentational .tsx only: props in, events ou
 - **Scores use `ScoreWithUncertainty`**: solid backed score, hatched claim range, "N of 100 backed by evidence · up to M if claims hold".
 - **One primary button per view.** The assistant and bulk actions use the shared preview-confirm card (nothing changes until you confirm; the card does not say so).
 - **Use the shared component; never build a local copy.** A new shared component is not done until it is in the `@credalent/ui` gallery in light and dark.
-- Motion: 120 ms, `cubic-bezier(.16,1,.3,1)`, named properties, never `transition-all`, off under `prefers-reduced-motion`. The website alone may sequence longer entrances in 120 ms steps (DESIGN.md).
+- Motion: 150 ms from the `--motion-duration` token (`duration-motion`, never a hard-coded duration), `cubic-bezier(.16,1,.3,1)`, named properties, never `transition-all`, off under `prefers-reduced-motion`. The website alone may sequence longer entrances in 150 ms steps (DESIGN.md).
 
 ## 5 · Definition of Done (every PR)
 

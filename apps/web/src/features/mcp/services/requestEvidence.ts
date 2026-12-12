@@ -152,6 +152,8 @@ export const requestEvidence = mcpWriteTool(
             requestId: request.id,
             message: shown.message,
             followUp: true,
+            // The person confirmed the send in the chat, which gives no reason of its own (AIV-P1-517).
+            reason: t('mcp.evidenceRequest.auditReason', { client }),
             channel: 'email',
             queueEmail: requestEmail(ctx, email, await senderFor(ctx), {
               address,

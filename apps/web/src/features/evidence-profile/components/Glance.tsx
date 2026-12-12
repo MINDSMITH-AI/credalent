@@ -114,7 +114,7 @@ export function GlanceSummary({
             <p className="flex flex-wrap items-center gap-2">
               {top && (
                 // The top pick is the band inverted, with its word: the highlighter exception list is frozen (AIV-P1-384).
-                <span className="rounded-full bg-on-action px-2.5 py-0.5 text-meta font-semibold text-text">
+                <span className="rounded-full bg-on-panel px-2.5 py-0.5 text-meta font-semibold text-panel">
                   {t('evidenceProfile.simple.topPick')}
                 </span>
               )}

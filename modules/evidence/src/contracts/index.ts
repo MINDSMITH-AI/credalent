@@ -532,7 +532,7 @@ export interface EvidenceContract {
   sendRequest(
     ctx: WorkspaceContext,
     requestId: string,
-    send: { message: string; followUp: boolean },
+    send: { message: string; followUp: boolean; reason: string },
     queueEmail: QueueRequestEmail,
   ): Promise<SentRequest>;
   /**

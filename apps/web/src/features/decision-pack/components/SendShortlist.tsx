@@ -8,6 +8,7 @@ import {
   Dialog,
   Input,
   Label,
+  PreviewConfirmCard,
   ReviewBadge,
   SegmentedControl,
   Textarea,
@@ -22,10 +23,18 @@ import { packHref } from '@/features/ranking/domain/pack.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { recommendedFirst } from '../domain/client.ts';
 import { NOTE_MAX } from '../domain/pack.ts';
-import { defaultTicks, sendReason, type SendPage, type SendView, type ShortlistRow } from '../domain/send.ts';
+import {
+  defaultTicks,
+  sendReason,
+  type SendPage,
+  type SendView,
+  type ShortlistRow,
+  type UnscoredRow,
+} from '../domain/send.ts';
 import { ClientGlance } from './ClientGlance.tsx';
 import { ClientPage } from './ClientPage.tsx';
 import { PackList } from './PackList.tsx';
+import { ReasonField } from './ReasonField.tsx';
 import { SentShortlist } from './SentShortlist.tsx';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode, from board S.6 (docs/01-design/artboards/SimplePack.dc.html).
@@ -47,6 +56,10 @@ import { SentShortlist } from './SentShortlist.tsx';
 // - the assistant panel and its "Write the note for me" are not drawn: the assistant has no note-writing action yet;
 // - after sending, the steps give way to the sent card, with "Send another shortlist" to start a new draft; the board
 //   keeps the steps above it. "Earlier shortlists" lists the job's packs, each opening its page to record decisions;
+// - AIV-P1-477: "Send to …" opens the shared preview-confirm card (people, addresses, how long the link works), so nothing
+//   reaches a client by one click; the board sends at once. "Who goes in" lists the unscored, greyed, with why, and the
+//   Decision block says "N interviewed" with a link to the ranking: no artboard draws either; the card's "Reason,
+//   recorded in the audit log" (AIV-P1-517) is the share's audit note, which no artboard draws;
 // - AIV-P1-329: the step's own "Decision" heading and its state (none, or who recorded and when) head the page; "Record
 //   decision" opens the pack's page, where the preview-confirm card with each person's reason already is, as a decision
 //   is recorded on a pack (none exists before one is made from the ranking); with no one at Interview or no approved
@@ -76,7 +89,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
   };
   const reason = page.guide
     ? view.ticked.size === 0 && !view.showSent
-      ? sendReason(true, page.rows)
+      ? sendReason(true, page.rows, page.interviewed)
       : null
     : 'noGuide';
   return (
@@ -100,6 +113,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                 <>
                   <Step n={1} title={t('who')}>
                     <Candidates rows={page.rows} view={view} jobId={page.jobId} />
+                    <Unscored rows={page.unscored} />
                   </Step>
                   {!reason && (
                     <>
@@ -112,15 +126,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                     </>
                   )}
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <Button
-                      variant="primary"
-                      className={WRAP_ON_PHONE}
-                      disabled={!view.canSend}
-                      aria-describedby={view.ticked.size === 0 ? 'send-off' : undefined}
-                      onClick={view.onSend}
-                    >
-                      {view.pending ? t('sending') : name ? t('send', { name }) : t('sendNoName')}
-                    </Button>
+                    <ConfirmSend page={page} view={view} name={name} chosen={chosen} />
                     <Button className={WRAP_ON_PHONE} onClick={() => view.onPreview(true)}>
                       {preview}
                     </Button>
@@ -133,7 +139,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                   {view.error && (
                     <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-err-text">
                       {view.error === 'rawData' ? t('rawData') : t('failed')}
-                      <Button size="compact" onClick={view.onSend} disabled={!view.canSend}>
+                      <Button size="compact" onClick={() => view.onConfirming(true)} disabled={!view.canSend}>
                         {t('tryAgain')}
                       </Button>
                     </div>
@@ -192,6 +198,61 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
   );
 }
 
+/**
+ * "Send to {client}" (AIV-P1-477): the shared preview-confirm card, so nothing reaches a client by one click. It names
+ * the people, each recipient's address, how long the link works and what the client can do with it. Send stays off
+ * until someone is ticked and every recipient has a name and a valid email.
+ */
+function ConfirmSend({
+  page,
+  view,
+  name,
+  chosen,
+}: {
+  page: SendPage;
+  view: SendView;
+  name: string | null;
+  chosen: readonly ShortlistRow[];
+}) {
+  const t = useTranslations('decisionPack.send');
+  const tShare = useTranslations('decisionPack.share');
+  const label = name ? t('send', { name }) : t('sendNoName');
+  return (
+    <PreviewConfirmCard
+      title={name ? t('confirmTitle', { name }) : t('confirmTitleNoName')}
+      trigger={
+        <Button
+          variant="primary"
+          className={WRAP_ON_PHONE}
+          disabled={!view.canSend}
+          aria-describedby={view.ticked.size === 0 ? 'send-off' : undefined}
+        >
+          {label}
+        </Button>
+      }
+      open={view.confirming}
+      onOpenChange={view.onConfirming}
+      closeLabel={tShare('close')}
+      consequence={page.outbound ? t('confirmEmailed') : t('confirmLinked')}
+      confirmLabel={label}
+      pendingLabel={t('sending')}
+      cancelLabel={tShare('cancel')}
+      errorMessage={t('failed')}
+      confirmDisabled={!view.reason.trim()}
+      onConfirm={view.onSend}
+      onCancel={() => {}}
+    >
+      <p className="text-body font-semibold text-text">{t('nothingChanges')}</p>
+      <ul className="flex flex-col gap-1.5 text-body text-text">
+        <li>{t('confirmPeople', { count: chosen.length, names: chosen.map((r) => r.name ?? '').join(', ') })}</li>
+        <li>{t('confirmTo', { emails: view.recipients.map((r) => r.email.trim()).join(', ') })}</li>
+        <li>{t('confirmLink', { days: page.linkDays })}</li>
+      </ul>
+      <ReasonField value={view.reason} onChange={view.onReasonChange} />
+    </PreviewConfirmCard>
+  );
+}
+
 /** The step's heading and where the decision stands, with why Send is off when it is (AIV-P1-329). */
 function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<typeof sendReason> }) {
   const t = useTranslations('decisionPack.send');
@@ -220,7 +281,16 @@ function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<ty
         ))}
       {reason && (
         <output className="block max-w-[72ch] text-body text-text">
-          {t(reason)}{' '}
+          {reason === 'interviewed' ? t('interviewed', { count: page.interviewed }) : t(reason)}{' '}
+          {reason === 'interviewed' && (
+            // The ranking opens filtered to "Chosen for interview"; its "Add to decision pack" adds them.
+            <Link
+              href={`${jobPageHref(page.jobId, 'candidates')}?stage=interview` as Route}
+              className="underline underline-offset-2"
+            >
+              {t('toRanking')}
+            </Link>
+          )}
           {reason === 'noGuide' && (
             <Link href={jobPageHref(page.jobId, 'rubric') as Route} className="underline underline-offset-2">
               {t('toGuide')}
@@ -322,6 +392,23 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
       )}
       {defaultTicks(rows).length > 0 && <p className="text-meta text-text-2">{t('decisionPack.send.ticked')}</p>}
     </>
+  );
+}
+
+/** Who cannot go in yet (AIV-P1-477): greyed, with why and what to do, so nobody silently drops off the list. */
+function Unscored({ rows }: { rows: UnscoredRow[] }) {
+  const t = useTranslations();
+  if (rows.length === 0) return null;
+  return (
+    <ul aria-label={t('decisionPack.send.unscoredLabel')} className="flex flex-col gap-1 text-meta text-text-2">
+      {rows.map((r) => (
+        <li key={r.candidateId}>
+          <span className="font-semibold">{r.name ?? t('ranking.unnamed')}</span>
+          {' · '}
+          {t(r.noEvidence ? 'decisionPack.send.noEvidenceYet' : 'decisionPack.send.notAssessedYet')}
+        </li>
+      ))}
+    </ul>
   );
 }
 

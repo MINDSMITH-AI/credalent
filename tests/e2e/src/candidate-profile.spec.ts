@@ -102,7 +102,13 @@ const mariaRequest = (send: boolean) =>
     if (!send) return { requestId: '', token: '' };
     const draft = await evidence.createDraftRequest(ctx, { candidateId, jobId });
     const [sent] = await evidence.sendRequests(ctx, [
-      { requestId: draft.id, message: 'Hi Maria, a repository link please.', followUp: false, channel: 'link' },
+      {
+        requestId: draft.id,
+        message: 'Hi Maria, a repository link please.',
+        reason: 'Synthetic: missing evidence',
+        followUp: false,
+        channel: 'link',
+      },
     ]);
     return { requestId: draft.id, token: sent?.portalToken ?? '' };
   });

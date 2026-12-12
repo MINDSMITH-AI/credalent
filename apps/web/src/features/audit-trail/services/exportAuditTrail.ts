@@ -1,14 +1,14 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import { displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { defaultLocale, getTranslations } from '@credalent/i18n';
 import { applicationPeople } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDb } from '@/server/db';
 import { getJobs } from '@/server/jobs';
-import { getWorkspaces } from '@/server/workspace';
+import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import { auditCsv, auditFileName } from '../domain/auditCsv.ts';
 
 /**
@@ -31,7 +31,14 @@ export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Da
   const applicants = new Map(
     (await applicationPeople(ctx.tx, ctx.workspaceId, jobId)).map((a) => [a.applicationId, a.personId]),
   );
-  const candidateIds = entries.flatMap((e) => (e.subject.type === 'candidate' ? [e.subject.id] : []));
+  // A request or an interview names its candidate in `after` (AIV-P1-476).
+  const candidateIds = entries.flatMap((e) =>
+    e.subject.type === 'candidate'
+      ? [e.subject.id]
+      : typeof e.after?.['candidateId'] === 'string'
+        ? [e.after['candidateId']]
+        : [],
+  );
   const people = await displayNamesInWorkspace(ctx.tx, ctx.workspaceId, [
     ...new Set([...candidateIds, ...applicants.values()]),
   ]);
@@ -46,9 +53,11 @@ export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Da
     if (user?.displayName && !user.displayName.includes('@')) members.set(userId, user.displayName);
   }
 
-  const csv = auditCsv(await getTranslations(defaultLocale, defaultTimeZone), {
+  const timeZone = await workspaceTimeZone(ctx);
+  const csv = auditCsv(await getTranslations(defaultLocale, timeZone), {
     jobId,
     exportedAt: at,
+    timeZone,
     exportedBy: ctx.userId,
     entries,
     members,
@@ -59,5 +68,5 @@ export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Da
     { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
     { action: 'audit_trail.exported', subject: { type: 'job', id: jobId }, after: { rows: entries.length } },
   );
-  return { jobId, csv, rows: entries.length, fileName: auditFileName(jobId, at) };
+  return { jobId, csv, rows: entries.length, fileName: auditFileName(jobId, at, timeZone) };
 }
