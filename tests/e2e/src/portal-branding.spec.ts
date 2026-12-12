@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, openGallery, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-079, a J2 step: Sara opens her evidence upload link and sees the workspace that asked her: "Gulf Talent
@@ -138,6 +138,28 @@ async function open(page: Page, context: BrowserContext, baseURL: string | undef
 const accentOutsideHeader = (page: Page) =>
   page.locator(`main ${ACCENTS.map((a) => `[class*="accent-${a}"]`).join(', main ')}`);
 
+/** A token's computed colour as the browser resolves it (`rgb(...)`), so a button can be compared with it. */
+const tokenColour = (page: Page, variable: string) =>
+  page.evaluate((cssVar) => {
+    const probe = document.createElement('i');
+    probe.style.color = `var(${cssVar})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }, variable);
+
+/** Elements of the page body, but buttons, links and fields, whose computed colour is the accent's (ADR-016 point 1). */
+const takingAccent = (page: Page, accent: string) =>
+  page.evaluate((colour) => {
+    const bad: string[] = [];
+    for (const el of document.querySelectorAll('main *:not(button, a, input, select, textarea, svg, path)')) {
+      const css = getComputedStyle(el);
+      if ([css.color, css.backgroundColor, css.borderTopColor].includes(colour)) bad.push(el.tagName.toLowerCase());
+    }
+    return bad;
+  }, accent);
+
 for (const theme of themes)
   test(`Scenario: The upload page: the logo, the name and "powered by Credalent", the link in Deep teal (${theme})`, async ({
     page,
@@ -177,10 +199,24 @@ for (const theme of themes)
         new RegExp(`\\btext-accent-${accent}\\b`),
       );
       await expect(page.getByRole('main').locator('mark').filter({ hasText: CLAIM })).toHaveClass(/\bbg-hl\b/);
-      await expect(page.locator(`[data-accent="${accent}"]`)).toHaveCount(1); // the accent sets the primary button (ADR-016)
+      // The accent sets the primary button and nothing else in the body; a mark, status chip or score in it would fail.
+      // Not run in this change (e2e is run serially by the integrator); the rule it checks is mutation-checked in
+      // packages/ui/src/accent.test.ts.
+      const colour = await tokenColour(page, `--accent-${accent}`);
+      await expect(page.getByRole('button', { name: 'Send to the hiring team' })).toHaveCSS('background-color', colour);
+      expect(await takingAccent(page, colour)).toEqual([]);
       await expect(accentOutsideHeader(page)).toHaveCount(0);
       await expectAccessible(page);
     }
+  });
+
+// The accent does not leak: an app primary button, outside the portal, stays Credalent's cobalt action colour.
+for (const theme of themes)
+  test(`Scenario: An app primary button stays cobalt (${theme})`, async ({ page }) => {
+    await openGallery(page, theme);
+    const button = page.locator('button.bg-action.shadow-action').first();
+    await expect(button).toHaveCSS('background-color', await tokenColour(page, '--action'));
+    if (theme === 'light') await expect(button).toHaveCSS('background-color', 'rgb(49, 90, 235)'); // #315AEB
   });
 
 // The ticket's safety test: the address may name a workspace, but only the token decides the branding, and a dead

@@ -207,30 +207,31 @@
   mask-image: linear-gradient(to right, var(--text) calc(100% - 2rem), transparent);
 }
 
-/* AIV-P1-512, ADR-016: on a candidate-facing page a workspace's accent sets the primary button and links (R-Portal
-   artboard). Scoped by `data-accent`, so the recruiter app keeps Credalent's action colour. */
+/* AIV-P1-512, ADR-016 point 1: on a candidate-facing page a workspace's accent sets the primary button and links only
+   (R-Portal artboard). Checkbox, RadioGroup and Tooltip keep the brand action colour: the rules below target the primary
+   Button's own classes and Link's text class, not the --action token for the whole page. Scoped by `data-accent`, so the
+   recruiter app keeps Credalent's action colour. */
 @layer base {
-  [data-accent] {
-    --on-action: var(--on-accent);
-  }
   [data-accent='teal'] {
-    --action: var(--accent-teal);
-    --action-text: var(--accent-teal);
+    --workspace-accent: var(--accent-teal);
   }
   [data-accent='ink'] {
-    --action: var(--accent-ink);
-    --action-text: var(--accent-ink);
+    --workspace-accent: var(--accent-ink);
   }
   [data-accent='mulberry'] {
-    --action: var(--accent-mulberry);
-    --action-text: var(--accent-mulberry);
+    --workspace-accent: var(--accent-mulberry);
   }
   [data-accent='amber'] {
-    --action: var(--accent-amber);
-    --action-text: var(--accent-amber);
+    --workspace-accent: var(--accent-amber);
   }
-  [data-accent] {
-    /* Hover keeps the tested accent pair (ADR-016): a colour-mix toward --text would darken under white on-accent in light and lighten under dark on-accent in dark, but the no-literals test forbids colour functions here; add a hover token to tokens.json if hover feedback is wanted. */
-    --action-hover: var(--action);
+  /* shortcut: no hover feedback on an accent button, add accent hover tokens to tokens.json with their contrast test when wanted */
+  [data-accent] .bg-action.shadow-action {
+    --action: var(--workspace-accent);
+    --action-hover: var(--workspace-accent);
+    --on-action: var(--on-accent);
+    --shadow-action: none;
+  }
+  [data-accent] .text-action-text {
+    --action-text: var(--workspace-accent);
   }
 }

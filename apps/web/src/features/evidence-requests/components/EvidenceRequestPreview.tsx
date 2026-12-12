@@ -31,7 +31,9 @@ import {
 // "Now / If all three answer" Kpis and the "What the candidate gets" and "Open requests" cards (no projection or request
 // counts are loaded here; AGENTS.md 1.7 forbids inventing them); the per-person avatar row with an expandable quoted ask
 // (each person's whole message is shown and editable instead, so a recruiter reads what is sent); the highlight on the
-// ask (it marks cited evidence only, AGENTS.md 4). Ported: "Not sent yet" chip, the artboard's "Two minutes for the
+// ask (it marks cited evidence only, AGENTS.md 4); the note is drawn for one person's preview only (the bulk preview's
+// consequence line already says it); it reads "A reminder", not the artboard's "One reminder", as the count is the
+// workspace's setting. Ported: "Not sent yet" chip, the artboard's "Two minutes for the
 // candidate. Declining costs nothing." and "Nothing is sent until you confirm. A reminder after 2 days, at most twice."
 // line (Note), and the link panel as a Card.
 // AIV-P1-038: the evidence request preview, the shared inline PreviewBanner where the Candidate artboard
@@ -183,12 +185,14 @@ function Card({ view }: { view: RequestPreviewView }) {
         ))}
       </ul>
       {one && <Items person={one} view={view} />}
-      <Note className="mt-3">
-        {view.canSend
-          ? t('nothingSent', { followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off', ...reminders })
-          : t('nothingSentLink')}{' '}
-        {t('twoMinutes')}
-      </Note>
+      {one && (
+        <Note className="mt-3">
+          {view.canSend
+            ? t('nothingSent', { followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off', ...reminders })
+            : t('nothingSentLink')}{' '}
+          {t('twoMinutes')}
+        </Note>
+      )}
       {view.skipped.length > 0 && (
         <p className="mt-3 text-meta text-text-2">
           {t('skipped', {

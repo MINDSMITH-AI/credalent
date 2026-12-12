@@ -256,6 +256,9 @@ describe('Feature: Branded candidate pages', () => {
       expect(main.querySelector('mark')?.className).toContain('bg-hl');
       expect(main.querySelector(ACCENTS.map((a) => `[class*="accent-${a}"]`).join())).toBeNull();
       expect(screen.queryByText('Credalent', { exact: true })).toBeNull();
+      // The accent scope for the primary button and links (styles.css); the claim mark is outside it.
+      // SAFETY: mutation check: dropped data-accent from PortalFrame -> this test failed
+      expect(document.querySelector(`[data-accent="${accent}"]`)?.contains(main)).toBe(true);
     });
 
   it('draws the stored logo through the link, and the answered page keeps the branding', () => {
@@ -274,6 +277,7 @@ describe('Feature: Branded candidate pages', () => {
 
   it("with no branding, and on a dead link, the header is Credalent's and names no workspace", () => {
     branded(null);
+    expect(document.querySelector('[data-accent]')).toBeNull();
     expect(screen.getByRole('link', { name: 'Credalent' }).getAttribute('href')).toBe('/');
     expect(screen.queryByText('powered by Credalent')).toBeNull();
     cleanup();

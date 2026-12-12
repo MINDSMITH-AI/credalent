@@ -16,6 +16,7 @@ import {
   Tile,
   Textarea,
 } from '@credalent/ui';
+import { FileText, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
@@ -28,6 +29,15 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 // AIV-P1-041, AIV-P1-512: the candidate upload page, ported from the Credalent Blue artboard
 // (docs/01-design/artboards/R-Portal.dc.html). The workspace's accent sets the primary button and links through
 // `data-accent` (ADR-016, styles.css), and the header is its 4 px strip, tile and name. Deviations:
+// - the heading ("Show us the work behind two things you told us") and the primary "Send to the hiring team" keep the
+//   app's copy, not the artboard's "One thing would strengthen your application, {name}" and "Share my work": the page
+//   holds one to many items, a claim or a competency ask, so the heading counts them and says which, and the button says
+//   where the answer goes; six e2e specs select on both. Port them in one pass with those specs if the owner wants the
+//   artboard's words;
+// - the accent reaches the primary button and links only (ADR-016 point 1): Checkbox, RadioGroup and Tooltip keep the
+//   brand action colour, and the accent button has no hover change (shortcut in styles.css);
+// - the third trust line reads "You can ask for it to be deleted", not "Delete it any time": a candidate asks, a person
+//   deletes (the confidentiality note and the sent page say the same);
 // - "Powered by Credalent" is text (a link outside the preview), not the artboard's 20 px logo beside it;
 // - "I cannot share this" is each item's checkbox, not one page-level ghost button: declining is per item, and the page
 //   keeps "Save and finish later" as its ghost button;
@@ -339,7 +349,7 @@ function Item({
     <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
       <div className="flex items-center gap-3">
         <Tile>
-          <DocIcon />
+          <FileText className="size-4.5" />
         </Tile>
         <h2 id={`${id}-title`} className="font-display text-section text-text">
           {/* A claim on two competencies is one item naming both (AIV-P1-172). */}
@@ -490,48 +500,20 @@ function Actions({ model }: { model: PortalModel }) {
   );
 }
 
-const icon = {
-  'aria-hidden': true,
-  viewBox: '0 0 24 24',
-  className: 'size-4.5',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const;
-
-function DocIcon() {
-  return (
-    <svg {...icon}>
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5" />
-    </svg>
-  );
-}
-
 /** The artboard's three reassurances under the form. */
 function Trust() {
   const t = useTranslations('portal.trust');
-  const paths = [
-    <>
-      <rect x="3" y="10" width="18" height="12" rx="2" />
-      <path d="M7 10V7a5 5 0 0 1 10 0v3" />
-    </>,
-    <>
-      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-      <path d="m9 12 2 2 4-4" />
-    </>,
-    <>
-      <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-    </>,
-  ];
+  const lines = [
+    ['private', Lock],
+    ['region', ShieldCheck],
+    ['delete', Trash2],
+  ] as const;
   return (
     <ul className="grid gap-4 sm:grid-cols-3">
-      {(['private', 'region', 'delete'] as const).map((key, i) => (
+      {lines.map(([key, Icon]) => (
         <li key={key} className="flex items-center gap-3 text-meta text-text-2">
           <Tile>
-            <svg {...icon}>{paths[i]}</svg>
+            <Icon className="size-4.5" />
           </Tile>
           {t(key)}
         </li>
