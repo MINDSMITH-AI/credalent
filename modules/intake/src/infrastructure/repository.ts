@@ -111,6 +111,8 @@ export function intakeStore(tx: Tx): IntakeStore {
         .limit(1);
       return row?.batchId ?? null;
     },
+    // shortcut: compares the link as stored; an apply-form link kept as the candidate typed it is not matched against
+    // the standard GitHub form a recruiter adds (evidence still reads it once). Store links in one form if pilots see doubles.
     async hasLink(workspaceId, applicationId, url) {
       const [row] = await tx
         .select({ id: applicationSource.id })

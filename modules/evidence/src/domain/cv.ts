@@ -579,12 +579,13 @@ export function cvWorkLinks(
   const all = [...text.matchAll(HTTPS_LINK)]
     .filter((m) => !excluded.some((i) => overlaps(i, { start: m.index, end: m.index + m[0].length })))
     .map((m) => m[0].replace(/[.,;:!?]+$/, ''))
-    // SAFETY: a link longer than the link reader keeps is dropped, never queued: queueing it would throw and fail the parse.
-    .filter((link) => link.length <= MAX_LINK_LENGTH)
     .filter((link) => {
       const host = URL.parse(link)?.hostname.toLowerCase();
       return host !== undefined && !SOCIAL.test(host) && host !== 'github.com' && !host.endsWith('.github.com');
     });
-  const links = [...new Set(all)];
-  return { links: links.slice(0, MAX_CV_WORK_LINKS), notRead: Math.max(0, links.length - MAX_CV_WORK_LINKS) };
+  const work = [...new Set(all)];
+  // SAFETY: a link longer than the link reader keeps is never queued (queueing it would throw and fail the parse); it
+  // counts among the links not read, as those past the cap do.
+  const links = work.filter((link) => link.length <= MAX_LINK_LENGTH).slice(0, MAX_CV_WORK_LINKS);
+  return { links, notRead: work.length - links.length };
 }
