@@ -2,7 +2,7 @@ import { recordFallback } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { assertJobOpen } from '@credalent/jobs';
-import type { NewEntry } from '@credalent/audit';
+import { auditReasonSchema, type NewEntry } from '@credalent/audit';
 import { EvidenceError } from '../domain/evidence.ts';
 import {
   canMove,
@@ -101,6 +101,8 @@ export type RequestSend = {
   requestId: string;
   message: string;
   followUp: boolean;
+  /** The person's reason, recorded as the audit note (AIV-P1-517): `auditReasonSchema`, never an email address. */
+  reason: string;
   /** The person left the listed-profile item out (AIV-P1-210): it is removed before the send. */
   withoutListedProfile?: boolean;
   /** The assistant and MCP tool the send came through (AIV-P1-235), recorded on its audit entry as `via: connector`. */
@@ -267,6 +269,7 @@ export function requestUseCases(ports: RequestPorts) {
     const done: { sent: SentRequest; entry: NewEntry }[] = [];
     for (const send of sends) {
       const { requestId, message, followUp, channel } = send;
+      const reason = auditReasonSchema.parse(send.reason);
       let found = await load(ctx, requestId);
       // A closed job sends nothing (AIV-P1-478): its drafts stay drafts.
       assertJobOpen(await candidateJob(ctx, found.candidateId, found.jobId));
@@ -300,6 +303,7 @@ export function requestUseCases(ports: RequestPorts) {
         entry: {
           action: 'evidence_request.sent',
           subject: { type: 'evidence_request', id: requestId },
+          note: reason,
           before: { status: found.status },
           after: {
             status: 'sent',
@@ -429,7 +433,7 @@ export function requestUseCases(ports: RequestPorts) {
     async sendRequest(
       ctx: WorkspaceContext,
       requestId: string,
-      choice: { message: string; followUp: boolean },
+      choice: { message: string; followUp: boolean; reason: string },
       queueEmail: QueueRequestEmail,
     ): Promise<SentRequest> {
       const [sent] = await sendAll(ctx, [{ requestId, ...choice, channel: 'email', queueEmail }]);

@@ -11,7 +11,10 @@ const fake = vi.hoisted(() => ({
   cancel: vi.fn(),
   outbound: true,
 }));
-vi.mock('@credalent/interviews/composition', () => ({ createInterviews: fake.create }));
+vi.mock('@credalent/interviews/composition', () => ({
+  createInterviews: fake.create,
+  interviewAuditPorts: () => ({}),
+}));
 vi.mock('@credalent/intake/composition', () => ({ findApplication: vi.fn() }));
 vi.mock('./assessment', () => ({
   getAssessment: () => ({ getLatestAssessment: fake.latest, getSuggestedQuestions: fake.questions }),

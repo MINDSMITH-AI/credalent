@@ -18,6 +18,7 @@ import {
   firstNameOf,
   MESSAGE_MAX,
   previewPath,
+  REASON_MAX,
   sendsTemplateUnedited,
   type PreviewPerson,
   type RequestPreviewView,
@@ -112,6 +113,7 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
 
 function Card({ view }: { view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
+  const reasonId = useId();
   const format = useFormatter();
   const { people } = view;
   const one = people.length === 1 ? people[0] : undefined;
@@ -141,7 +143,7 @@ function Card({ view }: { view: RequestPreviewView }) {
       // Off, only one request is created by link; the bulk preview keeps "Send N requests", disabled (AIV-P1-107).
       confirmLabel={view.canSend || !one ? t('send', { count: people.length }) : t('sendLink')}
       pendingLabel={t(view.canSend || !one ? 'sending' : 'sendingLink')}
-      confirmDisabled={(!view.canSend && !one) || unedited}
+      confirmDisabled={(!view.canSend && !one) || unedited || !view.reason.trim()}
       secondaryAction={
         one && (
           <Link href={previewPath(view.jobId, one.requestId)} className={buttonClassName()}>
@@ -191,6 +193,18 @@ function Card({ view }: { view: RequestPreviewView }) {
           onChange={(event) => view.onFollowUpChange(event.target.checked)}
         />
       )}
+      {/* AIV-P1-517: the person's reason is the audit note of each request; Send waits for it. */}
+      <div className="mt-3 flex flex-col gap-1.5">
+        <Label htmlFor={reasonId}>{t('reason')}</Label>
+        <Textarea
+          id={reasonId}
+          required
+          rows={2}
+          maxLength={REASON_MAX}
+          value={view.reason}
+          onChange={(event) => view.onReasonChange(event.target.value)}
+        />
+      </div>
       {/* Mounted empty with the card: a status region that mounts with its text in it is often not announced. */}
       <output className="mt-2 block text-meta text-text-2">
         {view.saved !== null && t(view.saved ? 'saved' : 'saveFailed')}

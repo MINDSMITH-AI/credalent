@@ -52,7 +52,8 @@ export const getInterviews = (): InterviewsContract =>
       // A round whose plan names no competencies tests the candidate's evidence gaps (AIV-P2-095).
       interviewGaps: (ctx, candidateId, jobId) => getAssessment().interviewGaps(ctx, candidateId, jobId),
       // The interviews' audit entries, as the module's one wiring (AIV-P1-517: proven on PostgreSQL there).
-      ...interviewAuditPorts(getAudit()),
+      // Read when an entry is written, as each module here is made lazily.
+      ...interviewAuditPorts({ record: (ctx, entry) => getAudit().record(ctx, entry) }),
       // Where sending is off no reminder was queued. One already sent stays sent.
       cancelReminder: async (ctx, interviewId) => {
         await getNotifications()?.notifications.cancelQueued(ctx, interviewId, 'scorecard-reminder');

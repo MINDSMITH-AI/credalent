@@ -165,15 +165,16 @@ export function createDecisions(
       shareDays: async (ctx) => (await workspaces.getSettings(ctx)).clientShareLinkDays,
       newToken,
       holdOpen: (ctx, jobId) => jobs.holdOpen(ctx, jobId),
-      auditShared: (ctx, pack, share) =>
+      auditShared: (ctx, pack, share, reason) =>
         audit.record(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
           {
             action: 'pack.shared',
             subject: { type: 'pack', id: pack.id },
-            // With whom: the client's name; their address stays on the share (audit values hold no contact detail).
-            note: share.clientName,
+            // The person's reason (AIV-P1-517); with whom is the client's name, their address stays on the share.
+            note: reason,
             after: {
+              client: share.clientName,
               jobId: pack.jobId,
               shareId: share.id,
               expiresAt: share.expiresAt.toISOString(),
@@ -182,12 +183,13 @@ export function createDecisions(
             },
           },
         ),
-      auditReissued: (ctx, pack, share) =>
+      auditReissued: (ctx, pack, share, reason) =>
         audit.record(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
           {
             action: 'pack.link_reissued',
             subject: { type: 'pack', id: pack.id },
+            note: reason,
             after: { jobId: pack.jobId, shareId: share.id },
           },
         ),

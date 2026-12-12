@@ -1,4 +1,5 @@
 import { calendarDate, NOTE_MAX, RECIPIENTS_MAX, hasDuplicateEmail } from '@credalent/decisions';
+import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
 import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
 import {
@@ -186,6 +187,8 @@ export const sendShortlistSchema = z
     answerBy: z.iso.date(),
     remind: z.boolean(),
     note: z.string().trim().max(NOTE_MAX),
+    /** The person's reason, each link's audit note (AIV-P1-517). */
+    reason: auditReasonSchema,
   })
   .refine((input) => input.recommended.every((id) => input.candidateIds.includes(id)), 'recommended_not_ticked');
 export type SendShortlistInput = z.input<typeof sendShortlistSchema>;
@@ -309,6 +312,9 @@ export type SendView = {
   onConfirming: (open: boolean) => void;
   /** The card's Confirm: resolves once the send answered; rejects when it failed, and the card says so. */
   onSend: () => Promise<void>;
+  /** "Reason, recorded in the audit log" for the send (AIV-P1-517): the card's Send waits for it. */
+  reason: string;
+  onReasonChange: (reason: string) => void;
   /** Each link of the send (or a reissued one), shown once to copy; `emailed` when each also went by email. */
   linked: { client: string; url: string }[] | null;
   emailed: boolean;
@@ -318,6 +324,9 @@ export type SendView = {
   /** "Issue a new link" (AIV-P1-477): the share whose confirm is open, and its Confirm. */
   reissuing: string | null;
   onReissuing: (shareId: string | null) => void;
+  /** The new link's reason, its audit note (AIV-P1-517). */
+  reissueReason: string;
+  onReissueReason: (reason: string) => void;
   onReissue: (shareId: string, client: string) => Promise<void>;
   /** "Undo send" while its window lasts. */
   undoOpen: boolean;

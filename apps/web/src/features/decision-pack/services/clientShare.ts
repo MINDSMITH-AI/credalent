@@ -1,5 +1,6 @@
 'use server';
 
+import { auditReasonSchema } from '@credalent/audit';
 import { PackError } from '@credalent/decisions';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
@@ -26,7 +27,7 @@ const failed = (message: string, error: unknown) =>
 export async function shareWithClient(input: unknown): Promise<ShareResult> {
   const parsed = shareInputSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
-  const { jobId, packId, recipients } = parsed.data;
+  const { jobId, packId, recipients, reason } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx): Promise<ShareResult | 'notFound'> => {
@@ -39,6 +40,7 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
         ctx,
         {
           packId,
+          reason,
           recipients: recipients.map(({ name, email: address }) => ({
             name,
             email: address,
@@ -88,6 +90,8 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
 }
 
 const revokeInput = z.strictObject({ jobId: z.uuid(), packId: z.uuid(), shareId: z.uuid() });
+/** "Issue a new link" with the person's reason, its audit note (AIV-P1-517). */
+const reissueInput = revokeInput.extend({ reason: auditReasonSchema });
 
 /**
  * "Revoke link" (AIV-P2-013): the link opens nothing from now on, audited by the decisions module. Access as
@@ -118,12 +122,12 @@ export async function revokeClientLink(input: unknown): Promise<boolean> {
  * refused on a closed job. Null when it did not go through (the link ended meanwhile, or it failed).
  */
 export async function reissueClientLink(input: unknown): Promise<string | null> {
-  const parsed = revokeInput.safeParse(input);
+  const parsed = reissueInput.safeParse(input);
   if (!parsed.success) return null;
-  const { jobId, packId, shareId } = parsed.data;
+  const { jobId, packId, shareId, reason } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => getDecisions().reissueShareLink(ctx, shareId));
+    result = await inActiveWorkspace((ctx) => getDecisions().reissueShareLink(ctx, shareId, reason));
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();

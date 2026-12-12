@@ -330,6 +330,7 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
       });
       // AIV-P1-476: the share is in the job's trail too.
       await decisions.sharePack(ctx, {
+        reason: 'Client review',
         packId,
         recipients: [
           {

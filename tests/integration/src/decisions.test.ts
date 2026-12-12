@@ -827,6 +827,7 @@ describe('listWorkspacePacks', () => {
     const share = (module: DecisionsContract) =>
       as(ZAID, w1, async (ctx) => {
         const { links } = await module.sharePack(ctx, {
+          reason: 'Client review',
           packId,
           recipients: [
             { name: 'CPO, Payments', email: 'cpo.payments@example.com', view: { members: [{ candidateId: sara }] } },

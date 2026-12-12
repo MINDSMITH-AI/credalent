@@ -330,7 +330,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
     const sent = await evidence.sendRequest(
       ctx,
       draft.id,
-      { message: 'Hi Maria, a link please.', followUp: false },
+      { message: 'Hi Maria, a link please.', reason: 'Synthetic: missing evidence', followUp: false },
       async () => ({ messageId: crypto.randomUUID() }),
     );
     return sent.portalToken;

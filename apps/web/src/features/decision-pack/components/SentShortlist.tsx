@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { SendPage, SendView, SentShortlist as Sent } from '../domain/send.ts';
+import { ReasonField } from './ReasonField.tsx';
 
 // AIV-P1-268: board S.6's sent card: "Sent. We will tell you the moment Huda answers.", its four steps, and "Undo send"
 // for 30 seconds, then "Revoke link" per link. Deviations: each step's bar is ink once reached and its word says the
@@ -82,9 +83,12 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
                 pendingLabel={t('reissuing')}
                 cancelLabel={tShare('cancel')}
                 errorMessage={t('reissueFailed')}
+                confirmDisabled={!view.reissueReason.trim()}
                 onConfirm={() => view.onReissue(l.shareId, l.client)}
                 onCancel={() => {}}
-              />
+              >
+                <ReasonField value={view.reissueReason} onChange={view.onReissueReason} />
+              </PreviewConfirmCard>
               <Button
                 size="compact"
                 disabled={view.revoking === l.shareId}

@@ -205,6 +205,7 @@ async function linkToLatestShare(): Promise<string> {
       if (!latest) throw new Error('Nothing was shared yet.');
       const [link] = (
         await decisions.sharePack(ctx, {
+          reason: 'Client review',
           packId,
           recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: latest.view }],
         })

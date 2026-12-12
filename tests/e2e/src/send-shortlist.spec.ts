@@ -386,7 +386,8 @@ async function linkToLastSend(): Promise<string> {
       );
       if (!latest) throw new Error('Nothing was shared yet.');
       const recipients = [{ name: 'Falcon Pay', email: 'cpo.falcon@example.com', view: latest.view }];
-      const [link] = (await decisions.sharePack(ctx, { packId: latest.pack_id, recipients })).links;
+      const [link] = (await decisions.sharePack(ctx, { reason: 'Client review', packId: latest.pack_id, recipients }))
+        .links;
       if (!link) throw new Error('No link was made.');
       return link.token;
     });

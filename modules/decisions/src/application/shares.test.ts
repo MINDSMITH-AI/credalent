@@ -6,7 +6,8 @@ import { responsesInput, shareInputSchema, shareUseCases, type SharePorts } from
 const PACK = '0190d4a2-0000-7000-9000-000000000010';
 const view = { members: [{ candidateId: '0190d4a2-0000-7000-9000-000000000020' }] };
 const person = (n: number, email = `panel.${n}@example.com`) => ({ name: `Panel ${n}`, email, view });
-const parse = (recipients: unknown[]) => shareInputSchema.safeParse({ packId: PACK, recipients }).success;
+const parse = (recipients: unknown[]) =>
+  shareInputSchema.safeParse({ packId: PACK, reason: 'Client review', recipients }).success;
 
 describe('shareInputSchema: 1 to 10 recipients, each a valid address, none twice', () => {
   it('takes one and ten, refuses none and eleven', () => {
@@ -52,7 +53,7 @@ describe('sharePack: one link per recipient, audits last (AIV-P1-218)', () => {
   it('stores and queues every link before the first pack.shared entry', async () => {
     const { links } = await shareUseCases(ports).sharePack(
       ctx,
-      { packId: PACK, recipients: [person(1), person(2)] },
+      { reason: 'Client review', packId: PACK, recipients: [person(1), person(2)] },
       async (s) => void log.push(`email ${s.clientEmail}`),
     );
     expect(links.map((l) => l.clientName)).toEqual(['Panel 1', 'Panel 2']);
@@ -96,7 +97,7 @@ describe('reissueShareLink', () => {
       auditReissued: async () => void log.push('audit'),
     } as unknown as SharePorts;
     const ctx = { workspaceId: 'w1', userId: 'u-ayesha', role: 'recruiter', tx: {} } as WorkspaceContext;
-    return { run: () => shareUseCases(ports).reissueShareLink(ctx, SHARE), log };
+    return { run: () => shareUseCases(ports).reissueShareLink(ctx, SHARE, 'Client lost the email'), log };
   };
 
   it('replaces the stored hash it read, audits it last, and returns the new token once', async () => {

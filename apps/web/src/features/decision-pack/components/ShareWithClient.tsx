@@ -4,6 +4,7 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, Chip, Input, Label, PreviewConfirmCard } from '@credalent/ui';
 import { useId } from 'react';
 import type { ClientLinks, ShareView } from '../domain/pack.ts';
+import { ReasonField } from './ReasonField.tsx';
 import { RecipientFields } from './RecipientFields.tsx';
 
 // AIV-P2-013: "Share with client" beside "Preview the client view", and the pack's client links with "Revoke link".
@@ -33,11 +34,13 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
       pendingLabel={t('sending')}
       cancelLabel={t('cancel')}
       errorMessage={view.rawData ? t('rawData') : t('failed')}
+      confirmDisabled={!view.reason.trim()}
       onConfirm={view.onConfirm}
       onCancel={() => {}}
     >
       <div className="flex flex-col gap-4">
         <RecipientFields view={view} nameHint={t('clientNameHint')} />
+        <ReasonField value={view.reason} onChange={view.onReasonChange} />
         <p className="text-meta text-text-2">{t('expiry', { days: links.days, date: expiresAt })}</p>
         {links.outbound && (
           <section aria-label={t('emailPreview')} className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">

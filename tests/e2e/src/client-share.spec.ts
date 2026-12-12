@@ -69,6 +69,7 @@ async function linkMadeAt(at: Date, more: Partial<ClientView> = {}): Promise<str
       if (!latest) throw new Error('Nothing was shared yet.');
       const input = {
         packId,
+        reason: 'Client review',
         recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: { ...latest.view, ...more } }],
       };
       const [link] = (await decisions.sharePack(ctx, input)).links;

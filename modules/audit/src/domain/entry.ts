@@ -458,6 +458,21 @@ const day = z.iso.date().nullable();
  */
 const PLATFORM_DAY_KEYS: readonly string[] = ['effectiveFrom', 'subscriptionStartsOn', 'subscriptionEndsOn'];
 
+/** The longest reason a person gives for an audited action (AIV-P1-517). */
+export const REASON_MAX = 1000;
+
+/**
+ * A person's reason for an audited action, recorded as its note (AIV-P1-517): 1 to 1,000 characters, and never an email
+ * address, so the reason cannot carry a candidate's or client's contact detail into the log (AGENTS.md 1.2).
+ */
+// shortcut: refuses an email address only; a phone number or a name in a reason is not caught, as for notes elsewhere.
+export const auditReasonSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(REASON_MAX)
+  .refine((reason) => !/\S+@\S+\.\S+/.test(reason), 'personal_data');
+
 /** Throws unless `entry` may be written: a known action, a note where required, no contact details in values. */
 export function assertValidEntry(entry: NewEntry): void {
   if (!ACTIONS.includes(entry.action)) throw new AuditError('unknown_action');

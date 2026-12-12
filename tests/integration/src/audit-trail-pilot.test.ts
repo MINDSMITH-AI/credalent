@@ -363,10 +363,17 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     await as(ZAID, w1, async (ctx) => {
       const draft = await evidence.createDraftRequest(ctx, { candidateId: arjun, jobId });
       await evidence.sendRequests(ctx, [
-        { requestId: draft.id, message: 'Please share your cost write-up.', followUp: false, channel: 'link' },
+        {
+          requestId: draft.id,
+          message: 'Please share your cost write-up.',
+          reason: 'Synthetic: missing evidence',
+          followUp: false,
+          channel: 'link',
+        },
       ]);
       await evidence.closeRequest(ctx, draft.id);
       await decisions.sharePack(ctx, {
+        reason: 'Client review',
         packId,
         recipients: [
           {
@@ -593,6 +600,7 @@ describe('Scenario: A closed job is locked (AIV-P1-478)', () => {
     await expect(
       as(ZAID, w1, (ctx) =>
         decisions.sharePack(ctx, {
+          reason: 'Client review',
           packId: pack.id,
           recipients: [
             {

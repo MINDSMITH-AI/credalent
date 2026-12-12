@@ -34,6 +34,7 @@ import {
 import { ClientGlance } from './ClientGlance.tsx';
 import { ClientPage } from './ClientPage.tsx';
 import { PackList } from './PackList.tsx';
+import { ReasonField } from './ReasonField.tsx';
 import { SentShortlist } from './SentShortlist.tsx';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode, from board S.6 (docs/01-design/artboards/SimplePack.dc.html).
@@ -236,6 +237,7 @@ function ConfirmSend({
       pendingLabel={t('sending')}
       cancelLabel={tShare('cancel')}
       errorMessage={t('failed')}
+      confirmDisabled={!view.reason.trim()}
       onConfirm={view.onSend}
       onCancel={() => {}}
     >
@@ -245,6 +247,7 @@ function ConfirmSend({
         <li>{t('confirmTo', { emails: view.recipients.map((r) => r.email.trim()).join(', ') })}</li>
         <li>{t('confirmLink', { days: page.linkDays })}</li>
       </ul>
+      <ReasonField value={view.reason} onChange={view.onReasonChange} />
     </PreviewConfirmCard>
   );
 }
