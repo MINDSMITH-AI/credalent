@@ -122,7 +122,7 @@ function Step(p: Exclude<Props, { readOnly: true }>) {
       ) : view.status === 'ready' ? (
         <Check {...p} view={view} />
       ) : (
-        <Link href={jobPageHref(view.jobId, 'candidates') as Route} className="text-body text-action underline">
+        <Link href={jobPageHref(view.jobId, 'candidates') as Route} className="text-body text-action-text underline">
           {t('toCandidates')}
         </Link>
       )}
