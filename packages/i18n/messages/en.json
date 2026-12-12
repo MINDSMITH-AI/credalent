@@ -5679,7 +5679,6 @@
       "now": "now",
       "after": "after",
       "ring": "{score} of 100 backed by evidence {when}",
-      "afterProjection": "After: Projection",
       "before": "before"
     },
     "startLive": "Start video interview",
@@ -5734,6 +5733,7 @@
     "refused": "The summary could not be analysed: the AI declined to read it. Rate on the scorecard instead.",
     "unusual": "Unusual content in this summary",
     "before": "Before: Observed",
+    "after": "After: Observed",
     "fillTitle": "Fill the scorecard from the summary",
     "rating": "{name}: {rating}",
     "notCovered": "{name}: not covered in the summary · stays a gap",

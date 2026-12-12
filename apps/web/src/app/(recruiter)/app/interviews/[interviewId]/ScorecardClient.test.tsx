@@ -800,8 +800,9 @@ describe('Scenario Outline: Rating previews the change', () => {
     expect(within(effectCard()).getByText(heading)).toBeTruthy();
     expect(within(effectCard()).getByText(strengthLine)).toBeTruthy();
     expect(within(effectCard()).getByText('Before: Observed')).toBeTruthy();
-    // AIV-P1-514: until submitted, the after is a projection.
-    expect(within(effectCard()).getByText('After: Projection')).toBeTruthy();
+    // AIV-P1-472: the marker the submitted result carries, never "Projection".
+    expect(within(effectCard()).getByText('After: Observed')).toBeTruthy();
+    expect(within(effectCard()).queryByText('After: Projection')).toBeNull();
     expect(fake.preview).toHaveBeenCalledWith({
       interviewId: data().interviewId,
       ratings: [{ competencyId: RETRIEVAL, rating: label.toLowerCase().replace(' ', '_') }],

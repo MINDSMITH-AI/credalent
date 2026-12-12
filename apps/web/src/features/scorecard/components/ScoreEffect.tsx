@@ -16,8 +16,9 @@ import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 // - the heading follows what moved (strength, then proven level), not the rating: a rating that moves nothing, such as
 //   Clearly shown beside stronger checked work, reads "No change";
 // - every rated competency gets its heading and strength line (the artboard draws one), and the backed score line is
-//   one line under them all, with "Before: Observed" and "After: Projection" (AGENTS.md 1.7): until it is submitted the
-//   after is what would happen (AIV-P1-514's Gherkin; AIV-P1-472 had read "After: Observed");
+//   one line under them all, with "Before: Observed" and "After: Observed" (AGENTS.md 1.7): the marker the result
+//   carries once submitted, as a submitted scorecard's score is observed, not projected (AIV-P1-472; AIV-P1-514's
+//   Gherkin asked for "Projection", which AIV-P1-472 pins against);
 // AIV-P1-514 (R-Scorecard.dc.html, Credalent Blue): "Score if you submit now" heads the card, with the backed score
 // "now" and "after" as two shared Rings (backed arcs only: no claim range is previewed) once the preview is ready; the
 // artboard's "+8 backed. The performance testing claim becomes evidence." is the lines under them, from the preview.
@@ -79,7 +80,7 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
         {state.status === 'ready' && (
           <>
             <ValueBasis basis="observed" label={t('interviewSummary.before')} />
-            <ValueBasis basis="projection" label={t('scorecard.effect.afterProjection')} />
+            <ValueBasis basis="observed" label={t('interviewSummary.after')} />
           </>
         )}
       </div>

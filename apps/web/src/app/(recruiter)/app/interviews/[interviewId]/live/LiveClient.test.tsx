@@ -174,7 +174,7 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
     expect(fake.save.mock.invocationCallOrder.at(-1)).toBeLessThan(fake.push.mock.invocationCallOrder[0] ?? 0);
   });
 
-  it('"Ask this now" makes the next question the current one, and the score as you rate is a projection', async () => {
+  it('"Ask this now" makes the next question the current one, and the score as you rate shows before and now', async () => {
     show();
     expect(screen.getByText('Next: Cost and reliability')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Ask this now' }));
@@ -189,7 +189,8 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
       await screen.findByRole('img', { name: '67 of 100 backed by evidence now' }, { timeout: 3000 }),
     ).toBeTruthy();
     expect(screen.getByRole('img', { name: '55 of 100 backed by evidence before' })).toBeTruthy();
-    expect(screen.getByText('After: Projection')).toBeTruthy();
+    // AIV-P1-472: the marker the result carries once submitted.
+    expect(screen.getByText('After: Observed')).toBeTruthy();
     // The preview writes nothing: only the draft saves.
     expect(fake.preview).toHaveBeenCalledWith({
       interviewId: data().interviewId,

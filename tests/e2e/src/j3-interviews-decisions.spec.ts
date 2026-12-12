@@ -33,7 +33,7 @@ import { approvedWorkspace } from './workspaces.ts';
 //    link shows the decisions, with "Candidates are not contacted from this page."
 // AIV-P1-306: once the decisions are recorded, the results are emailed, with the report in the email itself. With email
 // off the report is copied instead: pack-results.unconfigured.spec.ts.
-// AIV-P1-514 and AIV-P1-473: the preview's "After" is a projection until submitted, then the result is observed; the round was planned on
+// AIV-P1-472 and AIV-P1-473: the preview's "After" carries "Observed", as the result does; the round was planned on
 // "Retrieval and evaluation" alone, so "Cost and reliability" is rated from "Other competencies in this job", Not shown
 // with a note: on the profile it reads "Interview finding · Not shown in Round 1", never a claim, and the score holds;
 // the retrieval source reads "Shown in interview" with its own limit, never the claim's.
@@ -270,9 +270,9 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   }).toPass();
   await card.getByLabel('What you saw or heard').fill('Walked through the 200-question set he built');
   await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
-  // AIV-P1-514: until submitted, the after is a projection; the score now is observed; the scorecard's own limit.
-  await expect(effect.getByText('Before: Observed')).toBeVisible();
-  await expect(effect.getByText('After: Projection')).toBeVisible();
+  // AIV-P1-472: the marker the submitted result carries, never "Projection"; the scorecard's own limit.
+  await expect(effect.getByText('After: Observed')).toBeVisible();
+  await expect(effect.getByText('After: Projection')).toHaveCount(0);
   await expect(effect.getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
   await expect(effect).toContainText('One interviewer saw this in the interview. Not checked by a second source.');
 
@@ -310,7 +310,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     hasText: 'Scorecard submitted and logged. Daniel Novak’s assessment has been updated.',
   });
   await expect(confirmed).toBeVisible();
-  // Once submitted, the result is observed (the preview's after was a projection, AIV-P1-514).
+  // AIV-P1-472: the result carries the same marker the preview showed.
   await expect(page.getByRole('list', { name: 'Interview rounds' }).getByRole('listitem').first()).toContainText(
     /75 of 100 backed by evidence.*Observed/,
   );

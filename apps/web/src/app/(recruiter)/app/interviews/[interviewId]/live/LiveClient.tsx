@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useAskAssistant } from '@/features/assistant';
 import { LiveInterview } from '@/features/scorecard/components/LiveInterview.tsx';
 import { ScoreEffect } from '@/features/scorecard/components/ScoreEffect.tsx';
 import type { ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
@@ -22,6 +23,7 @@ export function LiveClient({ data }: { data: ScorecardData }) {
       scorecardHref={`/app/interviews/${data.interviewId}`}
       current={current}
       onCurrent={setCurrent}
+      canAsk={useAskAssistant() !== null}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} live />}
     />
   );

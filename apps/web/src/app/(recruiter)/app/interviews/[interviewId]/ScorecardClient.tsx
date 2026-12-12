@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { useMemo, useState } from 'react';
+import { useAskAssistant } from '@/features/assistant';
 import { ScoreHistory } from '@/features/evidence-profile/components/ScoreHistory.tsx';
 import { findingsOf, type HistoryView } from '@/features/evidence-profile/domain/history.ts';
 import type { SummaryPanel } from '@/features/interview-summary/domain/summary.ts';
@@ -39,6 +40,7 @@ export function ScorecardClient({
   // A fill still running would land after leaving: the live page could autosave its older copy over it.
   const [summaryBusy, setSummaryBusy] = useState(false);
   const scorecard = useScorecardController(data);
+  const canAsk = useAskAssistant() !== null;
   const effect = useScoreEffectController(data, scorecard.draft);
   const [first] = data.competencies;
   // Who holds the scorecard knows its ratings from the form; a recruiter, who never gets the draft, from the server's
@@ -64,6 +66,7 @@ export function ScorecardClient({
         onSubmit: () => void scorecard.onSubmit(effect.status === 'ready' ? effect.previewId : null),
       }}
       quietSubmit={proposalsOpen || taskPreviewOpen}
+      canAsk={canAsk}
       leaveBlocked={summaryBusy}
       findings={findingsOf(history)}
       {...(data.video && { liveHref: `/app/interviews/${data.interviewId}/live` })}

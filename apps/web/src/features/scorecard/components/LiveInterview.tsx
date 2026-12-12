@@ -16,7 +16,7 @@
 // - "Score as you rate" is the scorecard's preview (before, now), for who may fill it in; "End interview and review" is
 //   primary, the view's one: submitting stays on the scorecard;
 // - the coverage card counts competencies rated and questions marked, in words, without the earlier bar;
-// - the assistant strip names `get_interview_links` and suggests nothing;
+// - the assistant strip names `get_interview_links`, suggests nothing, and shows only to who may ask;
 // - the candidate's consent shows as three badges under the header (AIV-P1-200), with the wording they answered;
 // - an interviewer with no grant gets the scorecard's 404 (the [interviewId] layout's `seesInterview`), not a 403: the
 //   page must not say the interview exists.
@@ -38,8 +38,11 @@ export function LiveInterview({
   current,
   onCurrent,
   effect,
+  canAsk = false,
 }: {
   view: Ready;
+  /** The member may ask Credalent: the assistant strip shows (AIV-P1-514). */
+  canAsk?: boolean;
   scorecardHref: string;
   /** The question being asked: an index into the round's own competencies. */
   current: number;
@@ -117,7 +120,9 @@ export function LiveInterview({
               : t('scorecard.live.callEmpty')}{' '}
           {t('scorecard.live.callPrivacy')}
         </Note>
-        <Agent prompt={t('scorecard.agent')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+        {canAsk && (
+          <Agent prompt={t('scorecard.agent')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+        )}
         <div className="flex flex-col gap-1">
           {view.consent !== undefined && <ConsentLines consent={view.consent} scheduledAt={view.scheduledAt} />}
           {view.consent && <ConsentWording version={view.consent.wordingVersion} />}

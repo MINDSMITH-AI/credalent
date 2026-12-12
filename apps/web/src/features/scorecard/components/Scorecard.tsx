@@ -48,7 +48,7 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 //   shortlist"), as radios, not the segments "Advance", "Hold", "Do not advance": nothing advances by itself
 //   (AGENTS.md 1.5), and the long words do not fit segments;
 // - the assistant strip names `get_interview_links` and suggests nothing: "Suggest a follow-up to her last answer"
-//   needs the call's transcript, which the assistant does not read; the drawer is the shell's "Ask Credalent";
+//   needs the call's transcript, which the assistant does not read; it shows only to who may ask;
 // - the rounds, the scale card, the meeting summary, the live task and the audit trail stay (earlier tickets below);
 // - a competency with stored evidence behind it shows its strength (Standing) where the artboard has no chip.
 // AIV-P2-004: the Interview artboard (docs/01-design/artboards/Interview.dc.html): breadcrumb, title, subtitle and "Save
@@ -202,8 +202,11 @@ export function Scorecard({
   liveHref,
   leaveBlocked = false,
   findings = new Map(),
+  canAsk = false,
 }: {
   view: ScorecardView;
+  /** The member may ask Credalent (useAskAssistant is not null): the assistant strip shows. */
+  canAsk?: boolean;
   /** Each competency's Not shown findings from the score history (AIV-P1-473). */
   findings?: ReadonlyMap<string, readonly Finding[]>;
   /** The meeting-summary panel: the first field of the form (AIV-P1-387). */
@@ -303,7 +306,10 @@ export function Scorecard({
         }
       />
       <div className="flex flex-col gap-6">
-        <Agent prompt={t('scorecard.agent')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+        {/* The assistant strip, for who may ask (AIV-P1-514): it names the tool and suggests nothing. */}
+        {canAsk && (
+          <Agent prompt={t('scorecard.agent')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+        )}
         {!view.canEdit && (
           <p className="text-body text-text">
             {t(view.submitted ? 'scorecard.submittedReadOnly' : 'scorecard.readOnly')}
