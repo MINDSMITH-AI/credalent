@@ -96,6 +96,10 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     summary.getByText('82 of 100 backed by evidence · up to 90 if claims hold', { selector: 'p' });
     // No highlighter anywhere in the band: the top pick is a Chip with its word.
     expect(summary.getByText('Top pick').className).toContain('rounded-tag');
+    // The band pins the dark tokens: the light Ring arc on the panel is below 3:1.
+    expect(
+      screen.getByRole('region', { name: 'At a glance' }).querySelector('.bg-panel')?.getAttribute('data-theme'),
+    ).toBe('dark');
     expect(screen.getByRole('region', { name: 'At a glance' }).querySelectorAll('.bg-hl, .text-hl')).toHaveLength(0);
     summary.getByText('#1 of 21');
     summary.getByText('Interview');

@@ -29,6 +29,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import {
   ActionsMenu,
+  Agent,
   ArchiveIcon,
   Button,
   buttonClassName,
@@ -42,6 +43,7 @@ import {
   ValueBasis,
 } from '@credalent/ui';
 import type { Route } from 'next';
+import { useAskAssistant } from '@/features/assistant';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
@@ -200,6 +202,7 @@ export function CandidateProfile({
   feedback?: ((target: FeedbackTarget) => FeedbackView) | undefined;
 }) {
   const t = useTranslations();
+  const ask = useAskAssistant();
   if (view.status !== 'ready')
     return (
       <>
@@ -274,6 +277,14 @@ export function CandidateProfile({
         actions={<HeaderActions actions={actions} compare={score ? glance : null} jobId={view.jobId} />}
       />
       <div className="flex flex-col gap-6 [&>output:empty]:absolute">
+        {ask && (
+          <Agent
+            prompt={t('candidateProfile.agent.prompt')}
+            suggestions={[{ id: 'weakest', label: t('candidateProfile.agent.weakest') }]}
+            onSelect={() => ask(t('candidateProfile.agent.weakest'))}
+            tool="get_candidate_evidence"
+          />
+        )}
         <nav aria-label={t('candidateProfile.index.label')}>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-meta">
             {SECTIONS.filter(

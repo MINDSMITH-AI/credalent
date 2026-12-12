@@ -4777,6 +4777,10 @@
     }
   },
   "candidateProfile": {
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "weakest": "What is the weakest part of this profile?"
+    },
     "title": "Candidate profile",
     "backToRanking": "Back to the {job} ranking",
     "actions": "Actions",

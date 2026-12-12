@@ -9,6 +9,7 @@ import { SearchPalette } from '@/features/search/components/SearchPalette.tsx';
 import { useSearchController } from '@/features/search/hooks/useSearchController.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { AssistantPanel } from '@/features/assistant/components/AssistantPanel.tsx';
+import { AskAssistantProvider } from '@/features/assistant/hooks/useAskAssistant.tsx';
 import { useAssistantController } from '@/features/assistant/hooks/useAssistantController.ts';
 
 type Props = Pick<AppShellProps, 'screens' | 'counts' | 'interviewsDue' | 'clients' | 'workspaces' | 'children'> & {
@@ -21,16 +22,28 @@ export function RecruiterShell({ intl, theme, ...props }: Props) {
   const controller = useShellController(theme);
   const search = useSearchController();
   const assistant = useAssistantController();
+  const canAsk = props.member.capabilities.includes('recruiter');
   return (
     <IntlProvider {...intl}>
-      <AppShell
-        {...props}
-        {...controller}
-        signOutAction={signOut}
-        search={<SearchPalette view={search} />}
-        // AIV-P2-029: admins and recruiters ask; the server refuses anyone else (assistant.ask).
-        assistant={props.member.capabilities.includes('recruiter') ? <AssistantPanel view={assistant} /> : null}
-      />
+      <AskAssistantProvider
+        value={
+          canAsk
+            ? (question) => {
+                assistant.onOpenChange(true);
+                assistant.onAsk(question);
+              }
+            : null
+        }
+      >
+        <AppShell
+          {...props}
+          {...controller}
+          signOutAction={signOut}
+          search={<SearchPalette view={search} />}
+          // AIV-P2-029: admins and recruiters ask; the server refuses anyone else (assistant.ask).
+          assistant={canAsk ? <AssistantPanel view={assistant} /> : null}
+        />
+      </AskAssistantProvider>
     </IntlProvider>
   );
 }

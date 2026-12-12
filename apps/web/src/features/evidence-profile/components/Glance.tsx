@@ -119,8 +119,11 @@ export function GlanceSummary({
         {t('evidenceProfile.simple.summary')}
       </h2>
       {score ? (
-        // The panel band (Credalent Blue tokens), so it reads in light and dark.
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-panel p-6 text-on-panel">
+        // The band always uses the dark tokens (as AuthPage's ink panel): the light Ring arc on the panel is only 2.81:1, below 3:1.
+        <div
+          data-theme="dark"
+          className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-panel p-6 text-on-panel"
+        >
           <Ring
             value={score.backedScore}
             upTo={score.upperBound}
