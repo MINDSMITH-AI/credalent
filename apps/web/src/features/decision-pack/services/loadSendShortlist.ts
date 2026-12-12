@@ -5,6 +5,7 @@ import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { liveRows, toCandidateRows } from '@/features/ranking/domain/ranking.ts';
+import { assessedRows } from '@/features/ranking/domain/simple.ts';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -24,25 +25,27 @@ import {
 } from '../domain/send.ts';
 
 /**
- * The job's ranked candidates as Simple mode shows them (AIV-P1-263's rules), in rank order, and how many people applied:
+ * The job's ranked candidates as Simple mode shows them (AIV-P1-263's rules), in rank order, how many people applied
+ * and how many on the job are not assessed yet:
  * intake's applicants joined to assessment's ranking, both of which check the job for the member. Names from another
  * rubric version never show.
  */
 export async function shortlistIn(
   ctx: WorkspaceContext,
   jobId: string,
-): Promise<{ rows: ShortlistRow[]; applicants: number }> {
+): Promise<{ rows: ShortlistRow[]; applicants: number; notAssessed: number }> {
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
   const ranking = await getAssessment().listRanking(ctx, jobId);
   const people = new Set(applicants.map((a) => a.personId)).size;
-  if (ranking.status !== 'ranked') return { rows: [], applicants: people };
+  if (ranking.status !== 'ranked') return { rows: [], applicants: people, notAssessed: people };
   const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
   const names = new Map(
     rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => [c.id, c.name] as const) : [],
   );
   // A removed application (AIV-P1-465) is off the job: it is neither offered nor sent.
   const rows = liveRows(toCandidateRows(applicants, ranking.rows, (id) => names.get(id)));
-  return { rows: shortlistRows(rows), applicants: people };
+  // "3 not assessed yet" (AIV-P1-471): on the job, with no result; a headline never judges them.
+  return { rows: shortlistRows(rows), applicants: people, notAssessed: rows.length - assessedRows(rows).length };
 }
 
 /**
@@ -103,7 +106,7 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
       const me = await getIdentity().getUser(ctx.userId, ctx);
       // Newest first; a decided pack is still an earlier shortlist, opened on its own page.
       const packs = await getDecisions().listPacks(ctx, jobId);
-      const { rows, applicants } = await shortlistIn(ctx, jobId);
+      const { rows, applicants, notAssessed } = await shortlistIn(ctx, jobId);
       const guide = (await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)) !== null;
       const target = decisionPackOf(packs);
       const pack = target ? await getDecisions().getPack(ctx, target.id) : null;
@@ -120,6 +123,7 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
         client: await clientName(ctx, header.job.clientId),
         location: header.job.location,
         applicants,
+        notAssessed,
         rows,
         guide,
         decision,

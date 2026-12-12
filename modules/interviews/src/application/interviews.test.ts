@@ -67,6 +67,9 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),
     closeLinks: vi.fn<InterviewStore['closeLinks']>(async () => undefined),
     moveLinks: vi.fn<InterviewStore['moveLinks']>(async () => undefined),
+    submittedRecommendations: vi.fn<InterviewStore['submittedRecommendations']>(async () => [
+      { interviewId: id(70), recommendation: 'shortlist' },
+    ]),
   };
   const ports: Ports = {
     storeFor: () => store,
@@ -747,5 +750,21 @@ describe('withdrawInterviewer', () => {
     );
     await useCases.withdrawInterviewer(ctxAs('recruiter'), id(60), 'Travelling');
     expect(order).toEqual([id(60), 'audit']);
+  });
+});
+
+// AIV-P1-471: the decision pack shows each submitted scorecard's recommendation beside Credalent's suggestion.
+describe('submittedRecommendations', () => {
+  // SAFETY: mutation check: removed the pack.prepare authorize -> this test failed (no call)
+  it('authorises pack.prepare on the job and returns only each recommendation, by interview id', async () => {
+    const { useCases, ports } = setup();
+    expect(await useCases.submittedRecommendations(ctxAs('recruiter'), JOB.jobId)).toEqual({ [id(70)]: 'shortlist' });
+    expect(ports.authorize).toHaveBeenCalledWith(ctxAs('recruiter'), 'pack.prepare', JOB);
+  });
+
+  it('reads nothing for a job the context cannot see', async () => {
+    const { useCases, store } = setup();
+    expect(await useCases.submittedRecommendations(ctxAs('recruiter'), id(99))).toEqual({});
+    expect(store.submittedRecommendations).not.toHaveBeenCalled();
   });
 });

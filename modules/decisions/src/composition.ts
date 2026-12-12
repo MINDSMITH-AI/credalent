@@ -170,7 +170,13 @@ export function createDecisions(
             subject: { type: 'pack', id: pack.id },
             // With whom: the client's name; their address stays on the share (audit values hold no contact detail).
             note: share.clientName,
-            after: { jobId: pack.jobId, shareId: share.id, expiresAt: share.expiresAt.toISOString() },
+            after: {
+              jobId: pack.jobId,
+              shareId: share.id,
+              expiresAt: share.expiresAt.toISOString(),
+              // Whom the recruiter recommended to the client (AIV-P1-471), opaque ids, comma-separated (values are scalars).
+              recommended: (share.view.recommended ?? []).join(','),
+            },
           },
         ),
       auditRevoked: (ctx, pack, share) =>

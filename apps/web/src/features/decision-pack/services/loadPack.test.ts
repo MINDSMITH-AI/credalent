@@ -31,6 +31,7 @@ const fake = vi.hoisted(() => ({
   interviews: vi.fn(),
   roundPlan: vi.fn(),
   scorecard: vi.fn(),
+  recommendations: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => Promise<unknown>) =>
@@ -57,6 +58,7 @@ vi.mock('@/server/interviews', () => ({
     listInterviews: fake.interviews,
     getRoundPlan: fake.roundPlan,
     getScorecard: fake.scorecard,
+    submittedRecommendations: fake.recommendations,
   }),
 }));
 vi.mock('@/server/evidence', () => ({
@@ -131,6 +133,7 @@ beforeEach(() => {
   fake.interviews.mockResolvedValue([]);
   // As the interviews module answers a reader who neither ran the interview nor is an admin: no scorecard.
   fake.scorecard.mockResolvedValue({ canEdit: false, draft: null });
+  fake.recommendations.mockResolvedValue({});
   fake.roundPlan.mockResolvedValue({ rounds: [{ name: null }, { name: null }, { name: null }], source: 'built_in' });
 });
 
@@ -209,6 +212,8 @@ describe('loadPack', () => {
   // SAFETY: mutation check: passed `scorecards` through to readPreview's members -> this test failed (the hiring
   // owner's and client's view carried the recommendation)
   it("each scorecard's recommendation as getScorecard returns it to the reader, and never in the shared view", async () => {
+    // A reader who may not prepare the pack (a hiring owner, or an interviewer on the job).
+    fake.getPack.mockResolvedValue({ ...stored(), mayPrepare: false });
     const [MINE, THEIRS] = [id(36), id(37)];
     const held = (interviewId: string, interviewerUserId: string) => ({
       id: interviewId,
@@ -235,6 +240,35 @@ describe('loadPack', () => {
     const preview = await loadPackPreview(JOB, PACK);
     expect(preview !== 'notFound' && preview?.members[0]).not.toHaveProperty('scorecards');
     expect(JSON.stringify(preview)).not.toContain('more_evidence');
+  });
+
+  // AIV-P1-471: a recruiter sees every submitted scorecard's recommendation beside Credalent's suggestion.
+  // SAFETY: mutation check: read recommendations only through getScorecard -> this test failed (null for the recruiter)
+  it("an admin or recruiter reads every submitted scorecard's recommendation on the job", async () => {
+    const [ONE, TWO] = [id(36), id(37)];
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed'
+        ? [ONE, TWO].map((interviewId) => ({
+            id: interviewId,
+            jobId: JOB,
+            candidateId: 'p1',
+            round: 1,
+            roundName: null,
+            status: 'completed',
+            interviewerUserId: id(38),
+          }))
+        : [],
+    );
+    fake.recommendations.mockResolvedValue({ [ONE]: 'shortlist' });
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.members[0]?.scorecards.map((s) => s.recommendation)).toEqual([
+      'shortlist',
+      null,
+    ]);
+    expect(fake.recommendations).toHaveBeenCalledWith(fake.ctx, JOB);
+    expect(fake.scorecard).not.toHaveBeenCalled();
+    // A recruiter makes the share links: the shared view still carries no recommendation.
+    expect(JSON.stringify(await loadPackPreview(JOB, PACK))).not.toContain('"shortlist"');
   });
 
   it('the pack with the job, its scoring guide version, each member by name, and how many others stay in the ranking', async () => {

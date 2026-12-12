@@ -16,6 +16,13 @@ describe('shareInputSchema: 1 to 10 recipients, each a valid address, none twice
     expect(parse(Array.from({ length: 11 }, (_, i) => person(i)))).toBe(false);
   });
 
+  // SAFETY: mutation check: removed the recommended refine from shareInputSchema -> this test failed (an outsider passed)
+  it('takes a recommendation only for someone in the view (AIV-P1-471)', () => {
+    const recommend = (id: string) => ({ ...person(1), view: { ...view, recommended: [id] } });
+    expect(parse([recommend(view.members[0]?.candidateId ?? '')])).toBe(true);
+    expect(parse([recommend('0190d4a2-0000-7000-9000-000000000099')])).toBe(false);
+  });
+
   it('refuses the whole share for one bad address, or one address listed twice', () => {
     expect(parse([person(1), person(2, 'not-an-address'), person(3)])).toBe(false);
     expect(parse([person(1, 'cpo.payments@example.com'), person(2, 'CPO.Payments@example.com')])).toBe(false);

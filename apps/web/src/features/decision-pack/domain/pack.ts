@@ -529,6 +529,8 @@ export type ClientView = PackPreview & {
   logoFileId?: string | null;
   /** Simple mode's part (AIV-P1-268): the answer-by day and each person's figures; absent on links shared before it. */
   simple?: SimpleView;
+  /** The people the recruiter recommends (AIV-P1-471), by candidate id; absent or empty, nobody reads "Recommended". */
+  recommended?: string[];
 };
 
 export const clientViewOf = (

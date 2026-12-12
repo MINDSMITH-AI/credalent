@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -244,9 +244,24 @@ describe('Share with a client', () => {
       actor_type: 'user',
       actor_id: ZAID,
       note: 'CPO, Payments',
-      after: { jobId, shareId, expiresAt: expiresAt.toISOString() },
+      after: { jobId, shareId, expiresAt: expiresAt.toISOString(), recommended: '' },
     });
     await expect(shares.openShare(token)).resolves.toMatchObject({ status: 'open', shareId });
+  });
+
+  it('Scenario: "Recommended" follows my choice and is audited (AIV-P1-471)', async () => {
+    const before = (await packAudits('pack.shared')).length;
+    const { shareId } = await share(ZAID, { view: { ...view(), recommended: [sara] } });
+    const [entry] = (await packAudits('pack.shared')).slice(before);
+    expect(entry?.after).toMatchObject({ shareId, recommended: sara });
+    const [row] = await admin.execute<{ view: ClientView }>(
+      sql`select view from decisions.pack_share where id = ${shareId}`,
+    );
+    expect(row?.view.recommended).toEqual([sara]);
+    // Someone outside the pack cannot be recommended: nothing is stored or audited.
+    const rows = (await shareRows()).length;
+    await expect(share(ZAID, { view: { ...view(), recommended: [randomUUID()] } })).rejects.toThrow();
+    expect((await shareRows()).length).toBe(rows);
   });
 
   it('Scenario: Token is not guessable or stored in plain: 256 bits, only its hash stored', async () => {

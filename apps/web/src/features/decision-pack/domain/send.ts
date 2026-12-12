@@ -8,7 +8,6 @@ import {
   gap,
   suggestion,
   verifiedPercent,
-  type Strength,
   type Suggestion,
 } from '@/features/ranking/domain/simple.ts';
 import { recipientSchema, type PackLink } from './pack.ts';
@@ -23,6 +22,18 @@ export const atLevel = (skills: readonly Skill[]) => ({
   of: skills.length,
 });
 
+/**
+ * A strength as the client reads it (AIV-P1-471): "inspected" only for work we could inspect; "shown in interview" when
+ * an interviewer's rating sets the level; "from the CV" for a claim (it counts zero).
+ */
+export type ClientStrength = { name: string; source: 'proven' | 'interview' | 'cv' };
+
+export const clientStrengths = (skills: readonly Skill[]): ClientStrength[] =>
+  strengths(skills).map((s) =>
+    // SAFETY: a level an interviewer's word sets is never called inspected (AGENTS.md 1.6).
+    s.source === 'proven' && skills.some((k) => k.name === s.name && k.interview) ? { ...s, source: 'interview' } : s,
+  );
+
 /** One person as step 1 lists them and the client's page shows them: the shared rules' figures, never a contact. */
 export type ShortlistMember = {
   candidateId: string;
@@ -31,8 +42,10 @@ export type ShortlistMember = {
   /** Null: nothing backed yet, "not yet available". */
   verified: number | null;
   atLevel: { met: number; of: number };
-  strengths: Strength[];
+  strengths: ClientStrength[];
   gap: string | null;
+  /** Some proven level rests on an interviewer's rating (AIV-P1-471); absent on links shared before it. */
+  interview?: boolean;
 };
 
 /** A ranked candidate as step 1 lists them, in rank order, with their suggestion. */
@@ -45,8 +58,9 @@ export const shortlistRows = (rows: readonly CandidateRow[]): ShortlistRow[] =>
     match: matchPercent(r.score),
     verified: verifiedPercent(r.score),
     atLevel: atLevel(r.score.skills),
-    strengths: strengths(r.score.skills),
+    strengths: clientStrengths(r.score.skills),
     gap: gap(r.score.skills),
+    interview: r.score.skills.some((k) => k.interview),
     suggestion: suggestion(r.score),
   }));
 
@@ -108,6 +122,8 @@ export type SimpleView = {
   /** The recruiter by display name, never an address. */
   recruiter: string;
   applicants: number;
+  /** Applicants not assessed yet (AIV-P1-471): "3 not assessed yet", never judged; absent on links shared before it. */
+  notAssessed?: number;
   location: string | null;
   members: ShortlistMember[];
 };
@@ -118,30 +134,37 @@ export type SimpleView = {
  */
 export const simpleViewOf = (input: Omit<SimpleView, 'members'>, members: readonly ShortlistMember[]): SimpleView => ({
   ...input,
-  members: members.map(({ candidateId, name, match, verified, atLevel: level, strengths: top, gap: short }) => ({
-    candidateId,
-    name,
-    match,
-    verified,
-    atLevel: level,
-    strengths: top,
-    gap: short,
-  })),
+  members: members.map(
+    ({ candidateId, name, match, verified, atLevel: level, strengths: top, gap: short, interview }) => ({
+      candidateId,
+      name,
+      match,
+      verified,
+      atLevel: level,
+      strengths: top,
+      gap: short,
+      ...(interview !== undefined && { interview }),
+    }),
+  ),
 });
 
 /** "Send to Huda": the ticked people, 1 to 10 recipients, the answer-by day, the reminder and the note. */
-export const sendShortlistSchema = z.strictObject({
-  jobId: z.uuid(),
-  candidateIds: z.array(z.uuid()).min(1).max(50),
-  recipients: z
-    .array(recipientSchema)
-    .min(1)
-    .max(RECIPIENTS_MAX)
-    .refine((rows) => !hasDuplicateEmail(rows.map((r) => r.email)), 'duplicate_email'),
-  answerBy: z.iso.date(),
-  remind: z.boolean(),
-  note: z.string().trim().max(NOTE_MAX),
-});
+export const sendShortlistSchema = z
+  .strictObject({
+    jobId: z.uuid(),
+    candidateIds: z.array(z.uuid()).min(1).max(50),
+    /** "Recommend to the client" (AIV-P1-471): only ticked people; nobody by default. */
+    recommended: z.array(z.uuid()).max(50).default([]),
+    recipients: z
+      .array(recipientSchema)
+      .min(1)
+      .max(RECIPIENTS_MAX)
+      .refine((rows) => !hasDuplicateEmail(rows.map((r) => r.email)), 'duplicate_email'),
+    answerBy: z.iso.date(),
+    remind: z.boolean(),
+    note: z.string().trim().max(NOTE_MAX),
+  })
+  .refine((input) => input.recommended.every((id) => input.candidateIds.includes(id)), 'recommended_not_ticked');
 export type SendShortlistInput = z.input<typeof sendShortlistSchema>;
 
 /** `sent`: the emails wait out "Undo send". `linked`: sending is off here, so each link is returned once to copy. */
@@ -180,6 +203,8 @@ export type SendPage = {
   /** The job's location and how many people applied, as the client's page names them. */
   location: string | null;
   applicants: number;
+  /** On the job with no result yet: "3 not assessed yet" on the client's page (AIV-P1-471). */
+  notAssessed: number;
   rows: ShortlistRow[];
   /** Whether the job has an approved scoring guide; without one nothing is ranked or sent. */
   guide: boolean;
@@ -203,6 +228,9 @@ export type SendView = {
   onAnother: () => void;
   ticked: ReadonlySet<string>;
   onTick: (candidateId: string, on: boolean) => void;
+  /** "Recommend to the client" (AIV-P1-471): ticked people only; off by default. */
+  recommended: ReadonlySet<string>;
+  onRecommend: (candidateId: string, on: boolean) => void;
   /** Maybe and Needs more evidence are listed too: lower-ranked people stay reachable (AGENTS.md 1.5). */
   everyone: boolean;
   onEveryone: () => void;

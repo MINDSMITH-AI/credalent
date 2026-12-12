@@ -53,4 +53,18 @@ describe('shortlistIn', () => {
     const { rows } = await shortlistIn({} as never, 'job');
     expect(rows.map((r) => r.name)).toEqual(['Sara Al Qahtani']);
   });
+
+  // AIV-P1-471: "3 not assessed yet": on the job with no result. A scored row, a row assessed with nothing to score and
+  // someone removed from the job are not counted.
+  it('counts the people on the job not assessed yet', async () => {
+    fake.list.mockResolvedValue([
+      applicant(1, 'Sara Al Qahtani', 'assessing'),
+      applicant(2, 'Daniel Novak', 'assessing'),
+      applicant(3, 'Huda Al Mansoori', 'new'),
+      applicant(4, 'Arjun Menon', 'removed'),
+    ]);
+    const nothing = { ...ranked(2, 2), notYetScored: true, backedScore: 0, upperBound: 0 };
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: 'v1', rows: [ranked(1, 1), nothing] });
+    expect(await shortlistIn({} as never, 'job')).toMatchObject({ applicants: 4, notAssessed: 1 });
+  });
 });

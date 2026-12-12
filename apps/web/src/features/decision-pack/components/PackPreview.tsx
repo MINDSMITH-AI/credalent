@@ -127,7 +127,6 @@ export function PackPreview({
                     key={m.candidateId}
                     members={preview.members}
                     index={i}
-                    workspace={preview.workspace}
                     decided={preview.decided}
                     nextRound={preview.nextRound ?? null}
                     choice={where.renderChoice && ((name) => where.renderChoice?.(m.candidateId, name))}

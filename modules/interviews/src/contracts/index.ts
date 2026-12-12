@@ -45,7 +45,7 @@ import type { MeetingSummaryView, ScorePreview } from '../application/summary.ts
 import type { TranscriptView } from '../application/transcripts.ts';
 import type { InterviewView } from '../domain/interview.ts';
 import type { RoundPlan } from '../domain/roundPlan.ts';
-import type { ScorecardDraft, ScorecardRatings } from '../domain/scorecard.ts';
+import type { Recommendation, ScorecardDraft, ScorecardRatings } from '../domain/scorecard.ts';
 
 export { effectiveStatus, InterviewError, PANEL_MAX, PANEL_REASON_MAX, scorecardDueDays } from '../domain/interview.ts';
 export type { Interview, InterviewErrorCode, InterviewStatus, InterviewView } from '../domain/interview.ts';
@@ -462,6 +462,12 @@ export interface InterviewsContract {
    * completed or cancelled. Reads nothing of the assessment.
    */
   getScorecard(ctx: WorkspaceContext, interviewId: string): Promise<Scorecard | null>;
+  /**
+   * Each submitted scorecard's recommendation on the job, by interview id (AIV-P1-471), for the decision pack: only the
+   * recommendation, to admins and recruiters on the job (`pack.prepare`, else `ForbiddenError`); `{}` for a job the
+   * context cannot see.
+   */
+  submittedRecommendations(ctx: WorkspaceContext, jobId: string): Promise<Record<string, Recommendation>>;
   /**
    * The interview's guide (AIV-P2-003): `ready` with its competencies' descriptions, questions, live tasks and probes,
    * `no_gaps`, or `failed` ("Guide could not be generated"). Null before the worker has stored one, or when the

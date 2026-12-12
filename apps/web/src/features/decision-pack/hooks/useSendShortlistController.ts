@@ -21,6 +21,8 @@ export function useSendShortlistController(
   const router = useRouter();
   const [showSent, setShowSent] = useState(page.sent !== null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(defaultTicks(page.rows)));
+  // "Recommend to the client" (AIV-P1-471): nobody by default; unticking someone takes their recommendation with them.
+  const [recommended, setRecommended] = useState<ReadonlySet<string>>(() => new Set());
   const [everyone, setEveryone] = useState(false);
   const [nextKey, setNextKey] = useState(1);
   const [recipients, setRecipients] = useState<SendView['recipients']>(() => [
@@ -77,13 +79,12 @@ export function useSendShortlistController(
       setUndo(null);
     },
     ticked,
-    onTick: (id, on) =>
-      setTicked((current) => {
-        const next = new Set(current);
-        if (on) next.add(id);
-        else next.delete(id);
-        return next;
-      }),
+    onTick: (id, on) => {
+      setTicked((current) => toggled(current, id, on));
+      if (!on) setRecommended((current) => toggled(current, id, false));
+    },
+    recommended,
+    onRecommend: (id, on) => setRecommended((current) => toggled(current, id, on)),
     everyone,
     onEveryone: () => setEveryone((on) => !on),
     recipients,
@@ -125,6 +126,10 @@ export function useSendShortlistController(
         jobId: page.jobId,
         // In rank order, as the page lists them.
         candidateIds: page.rows.filter((r) => ticked.has(r.candidateId)).map((r) => r.candidateId),
+        // From the same rows, so a person who left the ranking is neither sent nor recommended.
+        recommended: page.rows
+          .filter((r) => ticked.has(r.candidateId) && recommended.has(r.candidateId))
+          .map((r) => r.candidateId),
         recipients: recipients.map(({ name, email }) => ({ name, email })),
         answerBy,
         remind,
@@ -191,3 +196,10 @@ export function useSendShortlistController(
     },
   };
 }
+
+const toggled = (current: ReadonlySet<string>, id: string, on: boolean) => {
+  const next = new Set(current);
+  if (on) next.add(id);
+  else next.delete(id);
+  return next;
+};

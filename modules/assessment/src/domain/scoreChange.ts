@@ -67,6 +67,33 @@ export function withInterviewChanges(
   return out;
 }
 
+/**
+ * The competencies whose proven level an interviewer's rating sets (AIV-P1-471): a Clearly or Strongly shown rating,
+ * cited in the result, at its proven level. They read "shown in interview", never "inspected": one interviewer's word
+ * is not work anyone could inspect.
+ * shortcut: when inspected work reaches the same level as the rating, the competency still reads "shown in interview"
+ * (true, if modest), because a stored result keeps no level per item; store one if pilots need "inspected" there.
+ */
+export function provenByInterview(
+  competencies: readonly { competencyId: string; proven: { level: number; itemIds: readonly string[] } }[],
+  changes: readonly InterviewChange[],
+): Set<string> {
+  const latest = new Map(changes.map((c) => [`${c.competencyId}:${c.sourceId}`, c])).values();
+  const shown = new Set<string>();
+  for (const change of latest) {
+    const c = competencies.find((r) => r.competencyId === change.competencyId);
+    // SAFETY: a rating that adds a link (Clearly or Strongly shown) and sets the level marks it.
+    if (
+      c &&
+      RATING_TARGET[change.rating] === 'medium' &&
+      c.proven.itemIds.includes(change.sourceId) &&
+      change.level >= c.proven.level
+    )
+      shown.add(c.competencyId);
+  }
+  return shown;
+}
+
 /** The strongest strength among a competency's links that are not contradicted; null with no evidence (a gap). */
 export function strengthOf(links: readonly EvidenceLink[], competencyId: string): Strength | null {
   const own = links.filter((l) => l.competencyId === competencyId && l.provenance !== 'contradictory');

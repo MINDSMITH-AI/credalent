@@ -263,6 +263,9 @@ async function openPack<T>(
     (i) => i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
   );
   const roundOf = new Map(submitted.map((i) => [i.id, { round: i.round, roundName: i.roundName }] as const));
+  // AIV-P1-471: admins and recruiters on the job see every submitted scorecard's recommendation beside Credalent's
+  // suggestion; anyone else only what `getScorecard` gives them (their own scorecard).
+  const recommendations = pack.mayPrepare ? await getInterviews().submittedRecommendations(ctx, jobId) : null;
   const adders = new Map(
     await Promise.all(
       [
@@ -311,7 +314,8 @@ async function openPack<T>(
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
       now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf) : null,
       // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision. SAFETY: the
-      // recommendation comes from `getScorecard`, which returns the scorecard only to its interviewer and admins.
+      // recommendation comes from `submittedRecommendations` (`pack.prepare`: admins and recruiters on the job) or
+      // `getScorecard`, which returns the scorecard only to its interviewer and admins; never to a hiring owner.
       scorecards: await Promise.all(
         submitted
           .filter((i) => i.candidateId === m.candidateId)
@@ -321,7 +325,9 @@ async function openPack<T>(
             round: i.round,
             roundName: i.roundName,
             by: adders.get(i.interviewerUserId) ?? null,
-            recommendation: (await getInterviews().getScorecard(ctx, i.id))?.draft?.recommendation ?? null,
+            recommendation: recommendations
+              ? (recommendations[i.id] ?? null)
+              : ((await getInterviews().getScorecard(ctx, i.id))?.draft?.recommendation ?? null),
           })),
       ),
     });

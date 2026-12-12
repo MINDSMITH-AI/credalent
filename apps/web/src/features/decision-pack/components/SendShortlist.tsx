@@ -20,6 +20,7 @@ import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
+import { recommendedFirst } from '../domain/client.ts';
 import { NOTE_MAX } from '../domain/pack.ts';
 import { defaultTicks, sendReason, type SendPage, type SendView, type ShortlistRow } from '../domain/send.ts';
 import { ClientGlance } from './ClientGlance.tsx';
@@ -51,7 +52,10 @@ import { SentShortlist } from './SentShortlist.tsx';
 //   is recorded on a pack (none exists before one is made from the ranking); with no one at Interview or no approved
 //   guide it says why and hides the steps it cannot complete. No artboard draws this block;
 // - "Preview as Huda" opens the client's page (ClientPage.tsx, board S.7) in a dialog drawn from the draft, its answers
-//   disabled, not the stored pack's preview page: nothing, not even a pack, exists before "Send".
+//   disabled, not the stored pack's preview page: nothing, not even a pack, exists before "Send";
+// - AIV-P1-471: under each ticked person, "Recommend <name> to the client", off by default; only those read
+//   "Recommended" on the client's page. The board draws no such choice: it marked the first card, which read the
+//   ranking's order as the recruiter's view (AGENTS.md 1.5).
 
 // A button with a long label ('Send to Head of Engineering') wraps on a phone instead of widening the page (200% zoom).
 const WRAP_ON_PHONE = 'max-sm:h-auto max-sm:min-h-12 max-sm:whitespace-normal max-sm:py-2';
@@ -175,10 +179,12 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
             job: page.job,
             location: page.location,
             applicants: page.applicants,
+            notAssessed: page.notAssessed,
+            interviewed: chosen.some((m) => m.interview),
             answerBy: view.answerBy,
             recruiter: page.sender || null,
             note: view.note.trim() || null,
-            members: chosen,
+            members: recommendedFirst(chosen, view.recommended),
           }}
         />
       </Dialog>
@@ -290,6 +296,15 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
                 </span>
               }
             />
+            {view.ticked.has(r.candidateId) && (
+              <Checkbox
+                // Indented under the person's tick from `sm` up; flush on a phone, so 200% zoom never scrolls sideways.
+                className="pb-2 sm:ms-8"
+                checked={view.recommended.has(r.candidateId)}
+                onChange={(event) => view.onRecommend(r.candidateId, event.target.checked)}
+                label={t('decisionPack.send.recommend', { name: r.name ?? t('ranking.unnamed') })}
+              />
+            )}
           </li>
         ))}
       </ul>

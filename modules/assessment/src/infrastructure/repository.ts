@@ -108,6 +108,22 @@ export function assessmentStore(tx: Tx): AssessmentStore {
         )
         .orderBy(asc(interviewChange.appliedAt), asc(interviewChange.id));
     },
+    // shortcut: uses only the workspace prefix of interview_change_candidate_job_idx; add a (workspace, job) index once a
+    // workspace holds thousands of interview changes.
+    interviewChangesForJob(workspaceId, jobId) {
+      return tx
+        .select({
+          candidateId: interviewChange.candidateId,
+          competencyId: interviewChange.competencyId,
+          sourceId: interviewChange.sourceId,
+          rating: interviewChange.rating,
+          level: interviewChange.level,
+          itemIds: interviewChange.itemIds,
+        })
+        .from(interviewChange)
+        .where(and(eq(interviewChange.workspaceId, workspaceId), eq(interviewChange.jobId, jobId)))
+        .orderBy(asc(interviewChange.appliedAt), asc(interviewChange.id));
+    },
     async insertInterviewChanges(rows) {
       await tx.insert(interviewChange).values(rows);
     },

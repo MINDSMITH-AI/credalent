@@ -41,12 +41,16 @@ const ROWS = [
   person(4, 'Fatima Al Hammadi', 75, 49, 'verifyFirst'),
   person(5, 'Omar Haddad', 40, 20, 'moreEvidence'),
 ];
+/** A person's tick in step 1, never their "Recommend … to the client" box (AIV-P1-471). */
+const tickName = (name: string) => new RegExp(`^(?!Recommend ).*${name}`);
+const tick = (name: string) => screen.getByRole('checkbox', { name: tickName(name) });
 const page = (over: Partial<SendPage> = {}): SendPage => ({
   jobId: id(9),
   job: 'QA Automation Engineer',
   client: 'Falcon Pay',
   location: 'Dubai',
   applicants: 21,
+  notAssessed: 0,
   rows: ROWS,
   guide: true,
   decision: { state: 'none', packId: null, mayDecide: true },
@@ -82,13 +86,11 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Send the shortlist to Falcon Pay' })).toBeTruthy();
     for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'])
-      expect(screen.getByRole('checkbox', { name: new RegExp(name) })).toHaveProperty('checked', true);
-    expect(screen.getByRole('checkbox', { name: /Fatima Al Hammadi/ })).toHaveProperty('checked', false);
-    expect(screen.getByRole('checkbox', { name: /Fatima Al Hammadi/ }).closest('li')?.textContent).toContain(
-      'Verify first',
-    );
+      expect(tick(name)).toHaveProperty('checked', true);
+    expect(tick('Fatima Al Hammadi')).toHaveProperty('checked', false);
+    expect(tick('Fatima Al Hammadi').closest('li')?.textContent).toContain('Verify first');
     // Lower-ranked people stay reachable.
-    expect(screen.queryByRole('checkbox', { name: /Omar Haddad/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: tickName('Omar Haddad') })).toBeNull();
     expect(screen.getByText('Hiring owner on this job')).toBeTruthy();
     expect(screen.getByText('Huda Client')).toBeTruthy();
     const days = within(screen.getByRole('radiogroup', { name: 'Ask for an answer by' })).getAllByRole('radio');
@@ -103,7 +105,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
   it('"Show everyone" lists the rest, unticked', async () => {
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Show everyone (5)' }));
-    expect(screen.getByRole('checkbox', { name: /Omar Haddad/ })).toHaveProperty('checked', false);
+    expect(tick('Omar Haddad')).toHaveProperty('checked', false);
   });
 
   it('Scenario: Nothing is shared until she sends: the preview shows the three and the note, and calls nothing', async () => {
@@ -123,6 +125,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(fake.send).toHaveBeenCalledExactlyOnceWith({
       jobId: id(9),
       candidateIds: [id(1), id(2), id(3)],
+      recommended: [],
       recipients: [{ name: 'Huda Client', email: 'huda@example.com' }],
       answerBy: '2026-12-08',
       remind: true,
@@ -131,12 +134,36 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(fake.refresh).toHaveBeenCalled();
   });
 
+  // AIV-P1-471: "Recommended" only from the recruiter's choice, and only for someone ticked.
+  it('Scenario: "Recommend to the client" is off by default, shows in the preview and is sent for ticked people only', async () => {
+    fake.send.mockResolvedValue({ status: 'sent' });
+    show();
+    const daniel = screen.getByRole('checkbox', { name: 'Recommend Daniel Novak to the client' }) as HTMLInputElement;
+    expect(daniel.checked).toBe(false);
+    await userEvent.click(daniel);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Recommend Hessa Al Mazrouei to the client' }));
+    // Unticking Hessa takes her recommendation with her.
+    await userEvent.click(tick('Hessa Al Mazrouei'));
+    expect(screen.queryByRole('checkbox', { name: 'Recommend Hessa Al Mazrouei to the client' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    const cards = within(screen.getByRole('dialog', { name: 'Preview as Huda Client' })).getAllByRole('article');
+    expect(cards.map((a) => `${a.querySelector('h2')?.textContent}: ${a.firstElementChild?.textContent}`)).toEqual([
+      'Daniel Novak: Recommended',
+      'Priya Nair: Option 2',
+    ]);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
+    expect(fake.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ candidateIds: [id(1), id(2)], recommended: [id(2)] }),
+    );
+  });
+
   it('Scenario Outline: no candidate in the Interview bucket: nobody is ticked and Send stays disabled', async () => {
     show(page({ rows: ROWS.slice(3) }));
     const send = screen.getByRole('button', { name: 'Send to Huda Client' });
     expect(send).toHaveProperty('disabled', true);
     expect(screen.getByText('Tick at least one person to send the shortlist.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('checkbox', { name: /Fatima Al Hammadi/ }));
+    await userEvent.click(tick('Fatima Al Hammadi'));
     expect(send).toHaveProperty('disabled', false);
   });
 
@@ -149,7 +176,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(screen.getByRole('button', { name: 'Send to Huda Client' }).getAttribute('aria-describedby')).toBe(
       'send-off',
     );
-    await userEvent.click(screen.getByRole('checkbox', { name: /Fatima Al Hammadi/ }));
+    await userEvent.click(tick('Fatima Al Hammadi'));
     expect(screen.getByRole('heading', { name: 'Who gets it' })).toBeTruthy();
   });
 

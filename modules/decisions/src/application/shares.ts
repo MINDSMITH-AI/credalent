@@ -74,8 +74,17 @@ export const shareInputSchema = z
         z.strictObject({
           name: z.string().trim().min(1).max(CLIENT_NAME_MAX),
           email: z.email().max(254),
-          // Who the client chooses for (AIV-P2-014); the rest is the web app's to draw.
-          view: z.looseObject({ members: z.array(z.looseObject({ candidateId: z.uuid() })).min(1) }),
+          // Who the client chooses for (AIV-P2-014), and whom the recruiter recommends (AIV-P1-471): only people in
+          // the view. The rest is the web app's to draw.
+          view: z
+            .looseObject({
+              members: z.array(z.looseObject({ candidateId: z.uuid() })).min(1),
+              recommended: z.array(z.uuid()).max(50).optional(),
+            })
+            .refine(
+              (view) => (view.recommended ?? []).every((id) => view.members.some((m) => m.candidateId === id)),
+              'recommended_not_in_view',
+            ),
         }),
       )
       .min(1)
