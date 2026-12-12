@@ -100,6 +100,7 @@ const MESSAGES = {
   not_advanced: 'Only a candidate advanced on this pack can be recorded as hired.',
   hire_recorded: 'A hire is already recorded on this job.',
   undo_expired: 'This shortlist can no longer be taken back: revoke its links instead.',
+  share_ended: 'This client link no longer works: send the shortlist again.',
 } as const;
 
 export type PackErrorCode = keyof typeof MESSAGES;

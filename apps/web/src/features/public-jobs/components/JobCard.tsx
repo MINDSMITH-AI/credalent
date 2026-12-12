@@ -21,7 +21,7 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
   return (
     <Card
       as="article"
-      className="relative w-full min-w-0 transition-[border-color] duration-120 ease-case hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none"
+      className="relative w-full min-w-0 transition-[border-color] duration-motion ease-case hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none"
       contentClassName="flex flex-col gap-1.5"
     >
       <Heading className="text-[17px] leading-6 font-semibold text-balance">

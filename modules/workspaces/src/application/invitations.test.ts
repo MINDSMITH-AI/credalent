@@ -39,3 +39,54 @@ describe('inviteMember', () => {
     expect(JSON.stringify(stored)).not.toContain(token.split('.')[1]);
   });
 });
+
+// AIV-P1-517: "Copy the link again" on a closed job's hiring-owner invitation gives nobody new access.
+describe('reissueInvitationLink on a job', () => {
+  const owner = { id: 'invitation-1', role: 'hiring_owner', jobIds: ['job-1'], clientIds: [] };
+  const setup = (jobOpen: () => Promise<void>) => {
+    const replaceInvitationToken = vi.fn(async () => owner);
+    const audit = vi.fn(async () => {});
+    const store = {
+      listInvitations: async () => [owner],
+      readSettings: async () => null,
+      replaceInvitationToken,
+      audit,
+    } as unknown as WorkspaceStore;
+    const useCases = invitationsUseCases<null>({
+      storeFor: () => store,
+      inWorkspace: (_id, work) => work(store, null),
+      newId: () => 'x',
+      now: () => new Date('2026-11-20T09:00:00Z'),
+      authorize: async () => {},
+      grantJobAccess: async () => {},
+      revokeJobAccess: async () => {},
+      jobOpen,
+    });
+    const ctx: WorkspaceContext<null> = {
+      userId: 'u1',
+      workspaceId: W1,
+      role: 'recruiter',
+      status: 'active',
+      tx: null,
+    };
+    return { run: () => useCases.reissueInvitationLink(ctx, 'invitation-1', 'job-1'), replaceInvitationToken, audit };
+  };
+
+  // SAFETY: mutation check: removed `ports.jobOpen?.(ctx, jobId)` from reissueInvitationLink -> this test failed (the token was replaced)
+  it('is refused on a closed job: no new token and no audit entry', async () => {
+    const closed = new Error('This job is closed. Reopen it to make changes.');
+    const { run, replaceInvitationToken, audit } = setup(async () => {
+      throw closed;
+    });
+    await expect(run()).rejects.toBe(closed);
+    expect(replaceInvitationToken).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it('works once the job is open, and is audited', async () => {
+    const { run, replaceInvitationToken, audit } = setup(async () => {});
+    await run();
+    expect(replaceInvitationToken).toHaveBeenCalledOnce();
+    expect(audit).toHaveBeenCalledOnce();
+  });
+});

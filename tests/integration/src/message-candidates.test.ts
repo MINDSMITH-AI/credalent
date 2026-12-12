@@ -555,4 +555,66 @@ describe('Scenario: Eligibility is checked again at send time', () => {
     );
     expect(after?.status).toBe('cancelled');
   });
+
+  // AIV-P1-517: an email held for tomorrow 09:00 does not go once its job is closed.
+  // SAFETY: mutation check: dropped `jobStage` from stillDue -> this test failed (the email was sent)
+  it('a scheduled email whose job is closed before 09:00 is not sent, and reads cancelled', async () => {
+    // Your own message: no decision to re-check, so only the job's close can stop it.
+    const sendId = uuidv7();
+    expect(
+      await send(
+        message({
+          kind: 'own',
+          packId: null,
+          applicationIds: [String(apps['Priya'])],
+          subject: 'Interview dates have moved: Senior AI Engineer',
+          text: 'Dear [First name], the dates moved.',
+        }),
+        sendId,
+        AYESHA,
+        'tomorrow',
+      ),
+    ).toBe(1);
+    const [row] = await admin.execute<{ id: string }>(
+      sql`select id from notifications.message where caused_by = ${sendId}`,
+    );
+    const [job] = await admin.execute<{ stage: string }>(sql`select stage from jobs.job where id = ${jobId}`);
+    await admin.execute(sql`update jobs.job set stage = 'closed', stage_before_close = stage where id = ${jobId}`);
+    const acs = vi.fn();
+    try {
+      const handler = createEmailHandler({
+        encryptionKey: Buffer.alloc(32, 7).toString('base64'),
+        recheck: recheckReads,
+        acs: {
+          endpoint: 'https://acs.credalent.example',
+          senderAddress: 'DoNotReply@credalent.example',
+          token: async () => 'test-token',
+          fetch: acs,
+        },
+      });
+      const messageId = String(row?.id);
+      await handleWith(
+        handler,
+        plainSteps(app, w1),
+        { messageId },
+        {
+          id: uuidv7(),
+          type: 'EmailQueued.v1',
+          workspaceId: w1,
+          occurredAt: NOW.toISOString(),
+          payload: { messageId },
+          correlationId: null,
+        },
+      );
+    } finally {
+      await admin.execute(
+        sql`update jobs.job set stage = ${job?.stage ?? ''}, stage_before_close = null where id = ${jobId}`,
+      );
+    }
+    expect(acs).not.toHaveBeenCalled();
+    const [after] = await admin.execute<{ status: string }>(
+      sql`select status from notifications.message where id = ${String(row?.id)}`,
+    );
+    expect(after?.status).toBe('cancelled');
+  });
 });

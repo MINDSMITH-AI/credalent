@@ -61,6 +61,7 @@ export function useEvidenceRequestController(
   const [saved, setSaved] = useState<boolean | null>(null);
   const [opened, setOpened] = useState(0);
   const [followUp, setFollowUp] = useState(true);
+  const [auditReason, setAuditReason] = useState('');
   const [sendError, setSendError] = useState<RequestPreviewView['sendError']>(null);
   const [refusedName, setRefusedName] = useState<string | null>(null);
   const [link, setLink] = useState<RequestPreviewView['link']>(null);
@@ -115,6 +116,8 @@ export function useEvidenceRequestController(
     opened,
     canSend: canSend && !noEmail,
     followUp,
+    reason: auditReason,
+    onReasonChange: setAuditReason,
     policy,
     sendError,
     refusedName,
@@ -211,7 +214,7 @@ export function useEvidenceRequestController(
         ...(listedProfile === false && { withoutListedProfile: true }),
       }));
       const outcome = await services
-        .sendEvidenceRequests({ requests, followUp })
+        .sendEvidenceRequests({ requests, followUp, reason: auditReason })
         .catch(() => ({ status: 'failed' as const }));
       if (outcome.status === 'sent') {
         onSent?.();

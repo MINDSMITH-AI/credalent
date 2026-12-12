@@ -1,5 +1,6 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
+import { assertJobOpen, JobClosedError } from '@credalent/jobs';
 import {
   ForbiddenError,
   SecondFactorRequiredError,
@@ -11,17 +12,24 @@ import {
 } from '@credalent/workspaces';
 import { annotateSpan, withSpan } from '@credalent/observability';
 import { createWorkspaces } from '@credalent/workspaces/composition';
+import { revalidatePath } from 'next/cache';
 import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { cache } from 'react';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from './auth';
 import { getDb } from './db';
+import { getJobs } from './jobs';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
 // signed-in user's active workspace, which is held server-side. The browser never names the workspace.
 
 let workspaces: WorkspacesContract | undefined;
-export const getWorkspaces = (): WorkspacesContract => (workspaces ??= createWorkspaces(getDb(), createAudit(getDb())));
+// "Copy the link again" on a closed job's owner invitation is refused (AIV-P1-517); jobs is read when it is called, so
+// the two modules' app instances may be made in any order.
+export const getWorkspaces = (): WorkspacesContract =>
+  (workspaces ??= createWorkspaces(getDb(), createAudit(getDb()), undefined, async (ctx, jobId) =>
+    assertJobOpen(await getJobs().getJob(ctx, jobId)),
+  ));
 
 // AIV-P1-396: where an admin goes for a second factor; signing in again meets the tenant's MFA policy, then settings open.
 const SECOND_FACTOR = '/sign-in?next=%2Fapp%2Fsettings&error=mfa_required';
@@ -41,6 +49,14 @@ const sessionOf = async (userId: string) => ({ userId, secondFactor: await proof
 /** A refusal from the context: an admin-only action without a second factor signs in again, anything else is 403. */
 function refused(error: unknown): void {
   if (error instanceof SecondFactorRequiredError) redirect(SECOND_FACTOR);
+  // A stale tab on a closed job (AIV-P1-517): back to the job, whose every page says "This job is closed. Reopen it to
+  // make changes.", not the generic 403. The transaction has rolled back; the path holds the opaque id only.
+  if (error instanceof JobClosedError && z.uuid().safeParse(error.jobId).success) {
+    // The tab's job pages were read while it was open: read them again, so they say it is closed and offer nothing.
+    // Only commands (server actions) throw it; a page render never does, where revalidatePath would not be allowed.
+    revalidatePath(`/app/jobs/${error.jobId}`, 'layout');
+    redirect(`/app/jobs/${error.jobId}`);
+  }
   if (error instanceof ForbiddenError) forbidden();
 }
 
