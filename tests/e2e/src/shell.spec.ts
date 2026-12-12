@@ -36,7 +36,7 @@ test('the theme persists across a reload with no flash', async ({ page, context 
   const response = await page.reload();
   // No flash: the server's first HTML already carries the dark theme, before any script runs.
   expect(await response?.text()).toMatch(/<html[^>]*data-theme="dark"/);
-  await expect.poll(() => css(page.locator('body'), 'background-color')).toBe('rgb(20, 17, 24)'); // #141118
+  await expect.poll(() => css(page.locator('body'), 'background-color')).toBe('rgb(11, 18, 38)'); // #0B1226
   await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
 });
 
