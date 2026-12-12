@@ -37,6 +37,7 @@
   --color-ai-bg: var(--ai-bg);
   --color-ai-text: var(--ai-text);
   --color-ai-border: var(--ai-border);
+  --color-claim-b: var(--claim-b);
   /* Charts take these in order; amber and muted are low contrast, so always label them. */
   --color-data-blue: var(--data-blue);
   --color-data-teal: var(--data-teal);
