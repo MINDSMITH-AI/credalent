@@ -229,7 +229,8 @@ describe('the copy lint (AIV-P1-352)', () => {
     // Recruiter side: the buttons say "Create workspace"; the sign-in link and the branded page (AIV-P1-349) say "Create a workspace" and "Create your workspace".
     for (const key of ['home.nav.createWorkspace', 'access.noWorkspaceTitle', 'signup.submit'])
       expect(message(key), key).toBe('Create workspace');
-    for (const key of ['home.createWorkspace']) expect(message(key), key).toBe('Create your workspace');
+    // The website's call to action is the R-Website artboard's "Start a pilot" (AIV-P1-516).
+    expect(message('home.createWorkspace')).toBe('Start a pilot');
     expect(message('signIn.createWorkspace')).toBe('Create a workspace');
     // The candidate header says it too (AIV-P1-348: "Jobs", "Sign in" and "Create free account").
     for (const key of ['candidate.signup.create', 'candidate.signIn.createAccount', 'candidate.shell.createAccount'])

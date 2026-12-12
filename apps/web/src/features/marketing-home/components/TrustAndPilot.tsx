@@ -1,4 +1,5 @@
-import { buttonClassName } from '@credalent/ui';
+import { buttonClassName, Panel } from '@credalent/ui';
+import type { ReactNode } from 'react';
 import { links } from '../domain/links.ts';
 import { column, sectionTitle } from '../domain/layout.ts';
 import { DrawnRule, Reveal } from './Reveal.tsx';
@@ -6,13 +7,16 @@ import { DrawnRule, Reveal } from './Reveal.tsx';
 export type TrustAndPilotProps = {
   trustTitle: string;
   principles: readonly { title: string; body: string }[];
-  pilotTitle: string;
+  pilotEyebrow: string;
+  pilotTitle: ReactNode;
   pilotBody: string;
   createWorkspace: string;
-  signIn: string;
 };
 
-/** The trust principles and the pilot promise (Landing artboard). */
+/**
+ * The trust principles (not on the R-Website artboard, kept: they state the safety rules) and the pilot band, an ink
+ * Panel (AIV-P1-516). Deviation: the band's "Sign in" link is gone, the header has it.
+ */
 export function TrustAndPilot(p: TrustAndPilotProps) {
   return (
     <>
@@ -36,28 +40,23 @@ export function TrustAndPilot(p: TrustAndPilotProps) {
         </ul>
       </section>
 
-      {/* An ink panel like the contrast: dark tokens in either theme. */}
-      <section data-theme="dark" aria-labelledby="pilot" className="border-y border-border bg-surface text-text">
-        <div
-          className={`${column} flex flex-wrap items-center justify-between gap-x-14 gap-y-8 py-[clamp(56px,7vw,96px)]`}
-        >
-          <Reveal className="flex min-w-0 flex-[3_1_420px] flex-col gap-3.5">
-            <h2 id="pilot" className={`${sectionTitle} max-w-[20ch]`}>
-              {p.pilotTitle}
-            </h2>
-            <p className="max-w-[56ch] text-[17px] leading-[26px] text-text-2">{p.pilotBody}</p>
-          </Reveal>
-          <Reveal index={1} className="flex flex-wrap gap-3">
-            {/* Secondary: the hero holds the page's one primary (DESIGN.md). */}
-            <a className={buttonClassName('secondary', 'touch')} href={links.signUp}>
-              {p.createWorkspace}
-            </a>
-            <a className={buttonClassName('ghost', 'touch')} href={links.signIn}>
-              {p.signIn}
-            </a>
-          </Reveal>
-        </div>
-      </section>
+      <div className={`${column} pb-[clamp(56px,7vw,104px)]`}>
+        <Reveal>
+          <Panel
+            eyebrow={p.pilotEyebrow}
+            title={p.pilotTitle}
+            action={
+              // Secondary: the hero holds the page's one primary (DESIGN.md).
+              <a className={buttonClassName('secondary', 'large')} href={links.signUp}>
+                {p.createWorkspace}
+              </a>
+            }
+            className="p-[clamp(28px,5vw,48px)]"
+          >
+            {p.pilotBody}
+          </Panel>
+        </Reveal>
+      </div>
     </>
   );
 }

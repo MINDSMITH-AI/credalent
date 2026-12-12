@@ -17,7 +17,6 @@ export const ALLOWED: readonly (readonly [RegExp, string])[] = [
     /^apps\/web\/src\/app\/\(marketing\)\/(?:page\.tsx|marketing\.css)$/,
     'the website headline and claims-tests-work line',
   ],
-  [/^apps\/web\/src\/features\/marketing-home\/components\/ScrollSweep\.tsx$/, 'the website claims-tests-work line'],
   [
     /^apps\/web\/src\/features\/candidate-home\/components\/CandidateHome\.tsx$/,
     'the candidate home hero and Plus button',
