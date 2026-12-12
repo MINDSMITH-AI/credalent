@@ -17,12 +17,15 @@ export function RowMenu({
   retry,
   onShow,
   onRemove,
+  onAddToPack,
 }: {
   row: CandidateRow;
   retry?: CvRetryView | undefined;
   onShow: () => void;
   /** "Remove from job" (AIV-P1-465): opens its preview; given only for a removable row to an admin or recruiter. */
   onRemove?: (() => void) | undefined;
+  /** "Add to decision pack" (AIV-P1-477): opens the bulk bar's preview for this one row; for members who may add. */
+  onAddToPack?: (() => void) | undefined;
 }) {
   const t = useTranslations('ranking');
   const tRemove = useTranslations('removeFromJob');
@@ -33,7 +36,7 @@ export function RowMenu({
   const target = row.reassess;
   const problem = target && retry?.problemFor(target);
   // Nothing to hold: no score to show competencies for, and no re-assess for this member.
-  const empty = !row.score && !(target && retry) && !onRemove;
+  const empty = !row.score && !(target && retry) && !onRemove && !onAddToPack;
   const close = () => {
     setOpen(false);
     button.current?.focus();
@@ -57,7 +60,11 @@ export function RowMenu({
       <IconButton
         ref={button}
         variant="ghost"
-        label={t('rowMenu.tooltip', { reassess: String(Boolean(target && retry)), remove: String(Boolean(onRemove)) })}
+        label={t('rowMenu.tooltip', {
+          reassess: String(Boolean(target && retry)),
+          pack: String(Boolean(onAddToPack)),
+          remove: String(Boolean(onRemove)),
+        })}
         aria-label={t('rowMenu.label', { name })}
         aria-expanded={open}
         aria-controls={id}
@@ -99,6 +106,20 @@ export function RowMenu({
               }}
             >
               {t('reassess')}
+            </Button>
+          )}
+          {/* SAFETY: only opens the preview; nothing changes until a person confirms (AGENTS.md 1.5). */}
+          {onAddToPack && (
+            <Button
+              size="compact"
+              variant="ghost"
+              aria-label={t('rowMenu.addToPackFor', { name })}
+              onClick={() => {
+                setOpen(false);
+                onAddToPack();
+              }}
+            >
+              {t('rowMenu.addToPack')}
             </Button>
           )}
           {/* SAFETY: only opens the preview; nothing changes until a person confirms with a reason (AGENTS.md 1.5). */}

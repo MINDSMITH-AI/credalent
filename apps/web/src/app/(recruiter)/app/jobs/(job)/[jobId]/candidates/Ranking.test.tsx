@@ -1381,6 +1381,17 @@ describe('Scenario Outline: Cancelling a bulk preview returns focus to its opene
     });
 });
 
+// AIV-P1-477: the pack is findable from a row too, through the same preview as the bulk bar.
+describe('Scenario: Add one person to a pack from the ranking row', () => {
+  it('opens "Preview: add 1 candidate to a decision pack" and changes nothing until confirmed', async () => {
+    packable();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add Sara Al Qahtani to a decision pack' }));
+    expect(within(preview()).getByRole('heading').textContent).toBe('Preview: add 1 candidate to a decision pack');
+    expect(fake.pack).not.toHaveBeenCalled();
+  });
+});
+
 describe('Scenario: No selection (AIV-P2-010)', () => {
   it('offers "Add to decision pack" only once someone is selected', async () => {
     packable();

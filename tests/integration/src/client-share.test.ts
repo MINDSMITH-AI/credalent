@@ -377,6 +377,30 @@ describe('The client opens the link', () => {
     expect(listed.find((s) => s.id === shareId)?.state).toBe('revoked');
   });
 
+  // AIV-P1-477: "Issue a new link" for a client whose email bounced.
+  // SAFETY: mutation check: stored the raw token instead of its hash in replaceToken -> this test failed (token_hash was the token)
+  it('Scenario: Copy the client link once, and issue a new one later: the old link stops, only the hash is stored, audited last', async () => {
+    const { shareId, token: old } = await share();
+    const before = (await packAudits('pack.link_reissued')).length;
+    const { token } = await as(ZAID, w1, (ctx) => decisions.reissueShareLink(ctx, shareId));
+    expect(token).not.toBe(old);
+    expect(await shares.openShare(old)).toEqual({ status: 'unknown' });
+    expect(await shares.openShare(token)).toMatchObject({ status: 'open', shareId });
+    const [row] = await admin.execute<{ token_hash: string }>(
+      sql`select token_hash from decisions.pack_share where id = ${shareId}`,
+    );
+    expect(row?.token_hash).toBe(hashOf(token));
+    expect(JSON.stringify(await shareRows())).not.toContain(token);
+    expect((await packAudits('pack.link_reissued')).slice(before)).toEqual([
+      { actor_type: 'user', actor_id: ZAID, note: null, after: { jobId, shareId } },
+    ]);
+    // A revoked link is not reissued.
+    await as(ZAID, w1, (ctx) => decisions.revokeShare(ctx, shareId));
+    await expect(as(ZAID, w1, (ctx) => decisions.reissueShareLink(ctx, shareId))).rejects.toMatchObject({
+      code: 'share_ended',
+    });
+  });
+
   it('Scenario Outline: Invalid links (unknown): a malformed or unknown token opens nothing', async () => {
     expect(await shares.openShare('not-a-token')).toEqual({ status: 'unknown' });
     expect(await shares.openShare('A'.repeat(43))).toEqual({ status: 'unknown' });

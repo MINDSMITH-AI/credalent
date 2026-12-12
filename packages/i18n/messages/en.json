@@ -3060,7 +3060,7 @@
       "interview": {
         "scheduled": "Interview scheduled",
         "rescheduled": "Interview moved",
-        "interviewer_added": "Interviewer added to the panel"
+        "interviewer_added": "Interviewer added to the round"
       }
     },
     "madeBy": {
@@ -4429,7 +4429,31 @@
       "openPack": "Open decision pack",
       "packName": "Shortlist for {client}, {date, date, weekday} {date, date, dayMonth}",
       "reason": "Sent to the client as a shortlist",
-      "openPreview": "Open full preview"
+      "openPreview": "Open full preview",
+      "confirmTitle": "Preview: send the shortlist to {name}",
+      "confirmTitleNoName": "Preview: send the shortlist",
+      "confirmPeople": "{count, plural, one {# person} other {# people}}: {names}",
+      "confirmTo": "To: {emails}",
+      "confirmLink": "Each recipient gets their own link, working for {days, plural, one {# day} other {# days}}. Through it they read each person’s evidence summary and say whom to interview.",
+      "confirmEmailed": "Each recipient is emailed their link once “Undo send” ends, 30 seconds after you confirm. You also get each link to copy.",
+      "confirmLinked": "Sending email is off here: you get each link to copy and send yourself.",
+      "linkedEmailed": "Each link is shown only now. Copy one if its email does not arrive.",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "copyFor": "Copy the link for {client}",
+      "reissue": "Issue a new link",
+      "reissueFor": "Issue a new link for {client}",
+      "reissueTitle": "Preview: issue a new link for {client}",
+      "reissueConsequence": "The old link stops working at once. You get the new one to copy, and nothing is emailed.",
+      "reissuing": "Issuing…",
+      "reissueFailed": "The link was not replaced: it may have ended. The old link still works if it was live.",
+      "reissued": "New link for {client}. The old one no longer works. It is shown only now.",
+      "nothingChanges": "Nothing changes until you confirm.",
+      "interviewed": "{count, plural, one {# interviewed} other {# interviewed}}: add them to a decision pack.",
+      "toRanking": "Open the ranking",
+      "unscoredLabel": "Not scored yet",
+      "notAssessedYet": "Not assessed yet: request evidence or re-assess first",
+      "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first"
     }
   },
   "ranking": {
@@ -4768,9 +4792,11 @@
     },
     "rowMenu": {
       "label": "More actions for {name}",
-      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}{remove, select, true {, Remove from job} other {}}",
+      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}{pack, select, true {, Add to decision pack} other {}}{remove, select, true {, Remove from job} other {}}",
       "show": "Show competencies",
-      "showFor": "Show {name}’s competencies"
+      "showFor": "Show {name}’s competencies",
+      "addToPack": "Add to decision pack",
+      "addToPackFor": "Add {name} to a decision pack"
     }
   },
   "evidenceProfile": {
