@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { inkMark } from '@/features/sign-in/components/AuthPage.tsx';
+import { mintMark } from '@/features/sign-in/components/AuthPage.tsx';
+import { proofLabels } from '../proofLabels.tsx';
 import { SignInForm } from '@/features/sign-in/components/SignInForm.tsx';
 import { safeNext, signInError } from '@/features/sign-in/domain/signIn.ts';
 import { startSignIn } from '@/features/sign-in/services/startSignIn.ts';
@@ -31,22 +32,16 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
       candidateNotice={candidate ? { text: t('signIn.candidateNotice'), link: t('signIn.goToMyApplications') } : null}
       labels={{
         wordmark: t('shell.wordmark'),
-        headline: t.rich('signIn.headline', { mark: inkMark }),
+        headline: t.rich('signIn.headline', { mark: mintMark }),
         points: [t('signIn.points.cites'), t('signIn.points.claims'), t('signIn.points.people')],
         panelLead: t('signIn.panelLead'),
-        proof: {
-          name: t('signIn.proof.name'),
-          role: t('signIn.proof.role'),
-          score: t('signIn.proof.score'),
-          evidence: t.rich('signIn.proof.evidence', { mark: inkMark }),
-          source: t('signIn.proof.source'),
-        },
+        proof: proofLabels(t),
         title: t('signIn.heading'),
         lead: t('signIn.lead'),
         passwordNote: t('signIn.passwordNote'),
+        errorLead: t('signIn.errorLead'),
         remember: t('signIn.remember'),
         signIn: t('signIn.continue'),
-        or: t('signIn.or'),
         google: t('signIn.google'),
         newHere: t('signIn.newHere'),
         createWorkspace: t('signIn.createWorkspace'),

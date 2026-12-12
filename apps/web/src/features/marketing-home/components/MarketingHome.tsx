@@ -1,8 +1,20 @@
-// The header and footer are the shared PublicHeader and PublicFooter (AIV-P1-334).
+// AIV-P1-516: the website, ported from R-Website (docs/01-design/artboards/R-Website.dc.html). The header and footer are
+// the shared PublicHeader and PublicFooter (AIV-P1-334). Deviations, each for a rule or a later ticket:
+// - the header's "Create workspace" stays secondary and the hero's "Create your workspace" is the page's one primary (DESIGN.md:
+//   one primary per view), where the artboard draws a primary in both; the header also links Job families and Why trust it;
+// - the call to action reads "Create your workspace", where the artboard says "Start a pilot": the copy lint keeps
+//   one name for creating a workspace;
+// - the hero's second button reads "See the product" and opens the app, where the artboard's "See a candidate" opens a
+//   candidate profile Credalent has no public sample of; the hero card keeps its bar, competency, strength and provenance
+//   (the entrance and highlighter motion of DESIGN.md) where the artboard draws a ring and one sentence;
+// - the Job families table and its request dialog (AIV-P5-014) and the trust principles are kept: the artboard does not
+//   draw them, and the first is a built feature;
+// - the claims-tests-work line is gone: the artboard has no such section, so the highlighter marks only the hero card's
+//   cited words.
 // Deviation from the Landing artboard: on a phone the links sit behind a Menu button and Sign in and Create workspace move
 // into it, so the header is one row at 360 px (WCAG 2.2 reflow; AIV-P1-334). The hero owns the one primary button.
 // Deviation from the Landing artboard: no "For candidates" link while pilot mode closes the candidate site (AIV-P2-094).
-import { buttonClassName, Logo, PublicHeader } from '@credalent/ui';
+import { buttonClassName, Chip, Logo, PublicHeader } from '@credalent/ui';
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { column } from '../domain/layout.ts';
@@ -22,7 +34,9 @@ export type MarketingHomeLabels = {
   candidates?: string | undefined;
   signIn: string;
   createWorkspaceShort: string;
-  /** The headline with the highlighter on "evidence". */
+  /** The small tag above the headline: "Evidence-based hiring". */
+  eyebrow: string;
+  /** The headline, its last words in the brand colour. */
   headline: ReactNode;
   lead: string;
   createWorkspace: string;
@@ -115,6 +129,9 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
       <main id="content" tabIndex={-1} className="flex-1">
         <section className={`${column} flex flex-wrap items-center gap-x-14 gap-y-12 py-[clamp(48px,7vw,96px)]`}>
           <div className="flex min-w-0 flex-[6_1_440px] flex-col gap-6">
+            <span className="mk-rise self-start" style={step(0)}>
+              <Chip tone="info">{l.eyebrow}</Chip>
+            </span>
             <h1
               className="mk-rise font-display text-[clamp(44px,6.4vw,84px)] leading-[1.02] font-bold tracking-[-0.035em] text-balance"
               style={step(0)}

@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { inkMark } from '@/features/sign-in';
+import { mintMark } from '@/features/sign-in';
 import { CandidateSignInForm } from '@/features/candidate-sign-in/components/CandidateSignInForm.tsx';
 import { candidateSafeNext } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { startCandidateSignIn } from '@/features/candidate-sign-in/services/startCandidateSignIn.ts';
@@ -27,7 +27,7 @@ export default async function CandidateSignInPage({ searchParams }: PageProps<'/
       error={errorKey && t(`signIn.errors.${errorKey}`)}
       labels={{
         wordmark: t('shell.wordmark'),
-        headline: t.rich('candidate.signIn.headline', { mark: inkMark }),
+        headline: t.rich('candidate.signIn.headline', { mark: mintMark }),
         panelLead: t('candidate.signIn.panelLead'),
         points: [
           t('candidate.signIn.points.status'),

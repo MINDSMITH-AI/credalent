@@ -16,7 +16,9 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Candidates' }).click();
   await expect(page).toHaveURL(/\/app\/candidates$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Candidates' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /^All jobs \d+$/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^All \d+$/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^Awaiting evidence \d+$/ })).toBeVisible();
+  await expect(page.getByText('Hired · not yet available')).toBeVisible();
 
   const sara = personRow(page, 'Sara Al Qahtani');
   await expect(sara).toHaveCount(1);
@@ -24,7 +26,6 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   const score = await seededScore('Sara Al Qahtani');
   await expect(sara).toContainText(String(score.backed));
   await expect(sara).toContainText(`up to ${score.upTo} if claims hold`);
-  await expect(sara).toContainText(`${score.meets} of ${score.count}`);
   await expect(sara.getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveAttribute(
     'href',
     /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/,
@@ -59,21 +60,16 @@ test('Scenario: Pool and Inbox are not mixed in: nobody not yet assessed is list
   await expect(page.getByText('Not yet scored')).toHaveCount(0);
 });
 
-test('Scenario: One job tab, by keyboard, kept in the URL', async ({ page }) => {
+test('Scenario: One job, by keyboard, kept in the URL', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/candidates');
-  const all = page.getByRole('radio', { name: /^All jobs \d+$/ });
-  // AIV-P1-315 (#1126): before React hydrates, the arrow key moves the native radio with no handler, so the tab looks
-  // chosen but the URL keeps no job. Press only once the tabs are hydrated.
-  await hydrated(all);
-  await all.focus();
-  await page.keyboard.press('ArrowRight');
-  const job = page.getByRole('radio', { name: /^Senior AI Engineer \d+$/ });
-  await expect(job).toBeChecked();
+  const job = page.getByLabel('Job', { exact: true });
+  await hydrated(job);
+  await job.selectOption((await job.locator('option', { hasText: 'Senior AI Engineer' }).getAttribute('value')) ?? '');
   await expect(page).toHaveURL(/\/app\/candidates\?job=[0-9a-f-]+$/);
   await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole('radio', { name: /^Senior AI Engineer \d+$/ })).toBeChecked();
+  await expect(job.locator('option:checked')).toHaveText(/^Senior AI Engineer \(\d+\)$/);
 });
 
 // Workspace isolation is the contracts' repository filter and row-level security (ADR-005), each tested there.

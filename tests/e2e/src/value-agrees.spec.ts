@@ -58,8 +58,9 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   await expect(projection).toHaveText(/^Projection.*(Projection|Not yet available)$/);
   // Scenario: Evidence found means one thing: the Jobs list's "N of M", Observed.
   const evidence = page
-    .getByRole('table', { name: 'Supporting metrics' })
-    .getByRole('row', { name: /^Evidence found/ });
+    .getByRole('region', { name: 'Supporting metrics' })
+    .locator('div.rounded-card')
+    .filter({ has: page.getByText('Evidence found', { exact: true }) });
   await expect(evidence).toContainText(`${found.n} of ${found.of}`);
   await expect(evidence).toContainText('Observed');
   // Scenario: Decisions list matches the Desk: the same cards, from the same source.

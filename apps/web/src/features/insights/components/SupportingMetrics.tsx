@@ -2,23 +2,28 @@
 
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
-import { DataTable, ValueBasis, type DataTableColumn, Card } from '@credalent/ui';
+import { Button, Kpi, Note } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { basisKind, figure, isApproximate, splitEmpty, type MetricReading, type NextStep } from '../domain/value.ts';
+import {
+  basisKind,
+  figure,
+  isApproximate,
+  type MetricReading,
+  type MetricValue,
+  type NextStep,
+} from '../domain/value.ts';
 
-// AIV-P2-026: "Supporting metrics" on the Main artboard (docs/01-design/artboards/Main.dc.html), in the shared
-// DataTable. Deviations:
-// - the artboard draws a bare "n/a"; a metric with no observed figure shows "—" with the visible Not yet available
-//   marker (AGENTS.md 1.7), and metrics with nothing at all collapse into one "Not yet available" line under the table
-//   (the table is hidden when every row is collapsed, so no "No metrics yet" sits above it);
-// - a projection ("7 h") sits beside the Projection marker in the Basis column, never in the Value column (the scenario);
-// - a metric with nothing to act on shows "—" as its next step; "Review the 2 declined" stays plain
-//   text, as the artboard draws it: there is no declined-shortlists page yet;
-// - the table has a caption for screen readers (the shared DataTable's), and the shared error state;
-// - AIV-P1-326: every metric carries its definition, so "Candidates interviewed per completed hire" reads apart from the
-//   North Star's interviews; every illustrative baseline reads "about N", where the artboard draws "~18", "8 or more"
-//   and "about 24 h"; "Evidence found" is the Jobs list's "5 of 8" (people with evidence of people assessed).
+// AIV-P1-516: "Supporting metrics" as the Kpi cards of R-Impact (docs/01-design/artboards/R-Impact.dc.html), where
+// AIV-P2-026 drew a table. Deviations, each for a rule or data Credalent does not hold:
+// - the metrics are Credalent's five (shortlist acceptance, evidence found, time to decision, candidates interviewed per
+//   hire, hiring owner hours per hire), not the artboard's "Time to shortlist" and "Scores backed by evidence" over all
+//   open jobs; "Hires performing at 6 months" is drawn as it is, "Not yet available" until a hire reaches 6 months;
+// - a card shows the observed figure; with none, the projection; with none, the baseline, said in words ("Industry
+//   figure, not yours yet" for an illustrative one, "Your baseline" for the workspace's own): every figure carries its
+//   basis, and a metric with nothing shows "Not yet available", never a 0 (AGENTS.md 1.7);
+// - each card keeps its definition (AIV-P1-326) and its next step, a link to where it is done;
+// - no icon tiles, no "Export": nothing in Credalent exports this page.
 
 type Key = keyof Messages['value']['supporting']['metrics'];
 export type SupportingRow = { reading: MetricReading; next: NextStep };
@@ -29,140 +34,120 @@ export type SupportingView = { status: 'ready'; rows: SupportingRow[] } | { stat
 const samples: readonly string[] = ['shortlist_acceptance_rate', 'evidence_coverage', 'time_to_decision'];
 const illustrative: readonly string[] = ['candidates_interviewed_per_completed_hire', 'hiring_manager_hours_per_hire'];
 
-function MetricCell({ row: { reading } }: { row: SupportingRow }) {
-  const t = useTranslations('value.supporting');
-  const key = reading.key as Key;
-  return (
-    <span className="flex flex-col font-medium whitespace-normal text-text">
-      {t(`metrics.${key}`)}
-      <span className="text-meta font-normal text-text-2">{t(`definitions.${key}`)}</span>
-    </span>
-  );
+const NONE = { basis: 'not_yet_available', value: null } as const;
+
+/** The value a card shows: the observed figure, else the projection, else the baseline, else none. */
+function shownOf({ actual, projection, baseline }: MetricReading): MetricValue {
+  if (actual.value !== null) return actual;
+  if (projection.value !== null) return projection;
+  return baseline.value !== null ? baseline : NONE;
 }
 
-function ValueCell({ row: { reading } }: { row: SupportingRow }) {
-  const t = useTranslations('value.supporting');
-  const tBasis = useTranslations('insights.basis');
-  const tNorthStar = useTranslations('value.northStar');
-  const { actual } = reading;
-  const text = figure(reading.key, actual);
-  if (text === null)
-    return (
-      <span className="flex items-center gap-2">
-        <span aria-hidden="true" className="font-semibold text-text-3">
-          {tNorthStar('none')}
-        </span>
-        <ValueBasis basis="not-available" label={tBasis('not_yet_available')} />
-      </span>
-    );
-  const sample = actual.basis !== 'not_yet_available' ? actual.sample : undefined;
-  return (
-    <span className="flex flex-col whitespace-nowrap">
-      <span className="text-[20px] leading-[26px] font-semibold tabular-nums">{text}</span>
-      {sample && samples.includes(reading.key) && (
-        <span className="text-meta text-text-2 tabular-nums">
-          {t(`sample.${reading.key as 'shortlist_acceptance_rate'}`, sample)}
-        </span>
-      )}
-    </span>
-  );
-}
-
-function BasisCell({ row: { reading } }: { row: SupportingRow }) {
+function Detail({ reading }: { reading: MetricReading }) {
   const t = useTranslations('value.supporting');
   const tBasis = useTranslations('insights.basis');
   const tNote = useTranslations('insights.note');
   const tValue = useTranslations('value');
-  const { actual, projection, baseline } = reading;
+  const { actual, baseline } = reading;
+  const shown = shownOf(reading);
   const baselineText = figure(reading.key, baseline);
-  // With no observed figure, the projection is the basis there is; with neither, "Not yet available".
-  const shown = actual.basis === 'not_yet_available' && projection.basis === 'projection' ? projection : actual;
-  const projected = shown === projection ? figure(reading.key, projection) : null;
-  const note = actual.basis !== 'not_yet_available' && actual.note === 'small_sample' ? tNote('small_sample') : null;
-  const baselineLine = illustrative.includes(reading.key)
-    ? t('baseline', {
-        value:
-          baselineText === null
-            ? tBasis('not_yet_available')
-            : isApproximate(baseline)
-              ? tValue('about', { value: baselineText })
-              : baselineText,
-      })
-    : reading.key === 'time_to_decision' && baseline.basis === 'not_yet_available'
-      ? t('noBaseline')
-      : null;
+  const sample = actual.basis !== 'not_yet_available' ? actual.sample : undefined;
+  const small = actual.basis !== 'not_yet_available' && actual.note === 'small_sample';
+  const baselineLine =
+    shown === baseline && baseline.basis !== 'not_yet_available'
+      ? baseline.source
+        ? t('yourBaseline', { source: baseline.source })
+        : t('industry')
+      : illustrative.includes(reading.key)
+        ? t('baseline', {
+            value:
+              baselineText === null
+                ? tBasis('not_yet_available')
+                : isApproximate(baseline)
+                  ? tValue('about', { value: baselineText })
+                  : baselineText,
+          })
+        : reading.key === 'time_to_decision' && baseline.basis === 'not_yet_available'
+          ? t('noBaseline')
+          : null;
   return (
-    <span className="flex flex-col items-start gap-1">
-      <span className="flex items-center gap-2">
-        <ValueBasis basis={basisKind(shown)} label={tBasis(shown.basis)} />
-        {projected && <span className="font-semibold tabular-nums">{projected}</span>}
-      </span>
-      {note && <span className="text-meta text-text-2">{note}</span>}
-      {baselineLine && <span className="text-meta text-text-2">{baselineLine}</span>}
+    <span className="flex flex-col gap-0.5">
+      <span>{t(`definitions.${reading.key as Key}`)}</span>
+      {sample && samples.includes(reading.key) && (
+        <span className="tabular-nums">{t(`sample.${reading.key as 'shortlist_acceptance_rate'}`, sample)}</span>
+      )}
+      {small && <span>{tNote('small_sample')}</span>}
+      {baselineLine && <span>{baselineLine}</span>}
     </span>
   );
 }
 
-function NextCell({ row: { next } }: { row: SupportingRow }) {
+function NextStepLink({ next }: { next: NextStep }) {
   const t = useTranslations('value.supporting.next');
-  const text = t(next.key as 'none', { count: next.count ?? 0 });
-  if (next.key === 'none') return <span className="text-text-3">{text}</span>;
-  if (!next.href) return <span className="text-text-2">{text}</span>;
+  const text = t(next.key as 'afterFirstHire', { count: next.count ?? 0 });
+  const link = 'font-bold text-action-text hover:underline';
+  if (!next.href) return <span className="text-meta text-text-2">{text}</span>;
   return next.href.startsWith('#') ? (
-    <a href={next.href} className="font-medium underline-offset-2 hover:underline">
+    <a href={next.href} className={link}>
       {text}
     </a>
   ) : (
     // The pack's path is built from opaque ids, which typed routes cannot check.
-    <Link href={next.href as Route} className="font-medium underline-offset-2 hover:underline">
+    <Link href={next.href as Route} className={link}>
       {text}
     </Link>
   );
 }
 
-const cells: (Omit<DataTableColumn<SupportingRow>, 'header'> & {
-  id: keyof Messages['value']['supporting']['columns'];
-})[] = [
-  { id: 'metric', cell: (row) => <MetricCell row={row} /> },
-  { id: 'value', cell: (row) => <ValueCell row={row} /> },
-  { id: 'basis', cell: (row) => <BasisCell row={row} /> },
-  { id: 'next', cell: (row) => <NextCell row={row} /> },
-];
-
 export function SupportingMetrics({ view }: { view: SupportingView }) {
   const t = useTranslations('value.supporting');
   const tBasis = useTranslations('insights.basis');
-  const { filled, empty } = splitEmpty(view.status === 'ready' ? view.rows : []);
-  return (
-    <Card
-      as="section"
-      flush
-      aria-labelledby="supporting-title"
-      className={`min-w-0 ${view.status === 'error' ? 'lg:col-span-full' : 'lg:col-span-7'}`}
-    >
-      <div className="flex flex-col gap-0.5 px-5 pt-5 pb-3.5">
+  if (view.status === 'error')
+    return (
+      <section aria-labelledby="supporting-title" className="flex flex-col gap-3 lg:col-span-full">
         <h2 id="supporting-title" className="font-display text-section text-text">
           {t('title')}
         </h2>
-      </div>
-      {(filled.length > 0 || view.status === 'error') && (
-        <DataTable
-          caption={t('caption')}
-          columns={cells.map((c) => ({ ...c, header: t(`columns.${c.id}`) }))}
-          rows={filled}
-          getRowId={(row) => row.reading.key}
-          emptyMessage={t('empty')}
-          {...(view.status === 'error' && {
-            error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
-          })}
+        <Note tone="err" lead={t('errorLead')}>
+          <span role="alert">{t('error')}</span>
+        </Note>
+        <Button className="self-start" onClick={view.onRetry}>
+          {t('retry')}
+        </Button>
+      </section>
+    );
+  return (
+    <section aria-labelledby="supporting-title" className="flex min-w-0 flex-col gap-3 lg:col-span-7">
+      <h2 id="supporting-title" className="font-display text-section text-text">
+        {t('title')}
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {view.rows.map(({ reading, next }) => {
+          const shown = shownOf(reading);
+          const kind = basisKind(shown);
+          return (
+            <Kpi
+              key={reading.key}
+              label={t(`metrics.${reading.key as Key}`)}
+              value={figure(reading.key, shown)}
+              // With no figure the card says "Not yet available" in words; its basis prop is not read then.
+              basis={kind === 'not-available' ? 'observed' : kind}
+              basisLabel={tBasis(shown.basis)}
+              notAvailableLabel={tBasis('not_yet_available')}
+              detail={<Detail reading={reading} />}
+              action={next.key === 'none' ? undefined : <NextStepLink next={next} />}
+            />
+          );
+        })}
+        <Kpi
+          label={t('performing.label')}
+          value={null}
+          basis="observed"
+          basisLabel={tBasis('observed')}
+          notAvailableLabel={tBasis('not_yet_available')}
+          detail={t('performing.detail')}
         />
-      )}
-      {empty.length > 0 && (
-        <p className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3.5 text-meta text-text-2">
-          <ValueBasis basis="not-available" label={tBasis('not_yet_available')} />
-          {empty.map((r) => t(`metrics.${r.reading.key as Key}`)).join(', ')}
-        </p>
-      )}
-    </Card>
+      </div>
+    </section>
   );
 }

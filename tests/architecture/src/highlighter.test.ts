@@ -17,12 +17,10 @@ export const ALLOWED: readonly (readonly [RegExp, string])[] = [
     /^apps\/web\/src\/app\/\(marketing\)\/(?:page\.tsx|marketing\.css)$/,
     'the website headline and claims-tests-work line',
   ],
-  [/^apps\/web\/src\/features\/marketing-home\/components\/ScrollSweep\.tsx$/, 'the website claims-tests-work line'],
   [
     /^apps\/web\/src\/features\/candidate-home\/components\/CandidateHome\.tsx$/,
     'the candidate home hero and Plus button',
   ],
-  [/^apps\/web\/src\/features\/sign-in\/components\/AuthPage\.tsx$/, 'the sign-in and sign-up ink panel'],
   [/^apps\/web\/src\/features\/ranking\/components\/SimpleSummary\.tsx$/, 'Simple mode: the top pick'],
   [/^apps\/web\/src\/features\/compare\/components\/Compare\.tsx$/, 'Simple mode: the strongest on a skill'],
   [

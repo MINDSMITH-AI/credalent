@@ -1,4 +1,5 @@
 import type { Stage } from '@credalent/intake';
+import { nextAction } from '@/features/ranking/domain/nextAction.ts';
 import type { CandidateRow, CandidateScore } from '@/features/ranking/domain/ranking.ts';
 
 // AIV-P1-048: everyone in a live process on one of the workspace's jobs, one row per person.
@@ -89,3 +90,46 @@ function rowsFor(people: (readonly [string, PersonJob[]])[], shown: (job: Person
 /** A tab value from the URL; an unknown job is "All jobs". */
 export const parseTab = (value: string | null, data: PeopleData) =>
   data.jobs.find((job) => job.id === value)?.id ?? ALL_JOBS;
+
+/**
+ * The status tabs (R-People): "Ready" is a person's step to take (invite, record a decision, the decision pack),
+ * "Awaiting evidence" a gap to close (request evidence, never a rejection); "All" is everyone, so a person with another
+ * step (a round to book) is in All only.
+ */
+export const TABS = ['all', 'ready', 'awaiting'] as const;
+export type StatusTab = (typeof TABS)[number];
+export const parseStatusTab = (value: string | null): StatusTab => TABS.find((tab) => tab === value) ?? 'all';
+
+export function statusOf(row: PersonRow): Exclude<StatusTab, 'all'> | null {
+  const next = nextAction(row.job.row)?.kind;
+  if (next === 'requestEvidence') return 'awaiting';
+  return next === 'invite' || next === 'recordDecision' || next === 'openPack' ? 'ready' : null;
+}
+
+export const onStatusTab = (rows: PersonRow[], tab: StatusTab) =>
+  tab === 'all' ? rows : rows.filter((row) => statusOf(row) === tab);
+
+/** Where a person stands now, by the job their row shows. "Hired" is not a stage Credalent records, so it has no group. */
+export const STAGES = ['applied', 'evidence', 'interview', 'decision'] as const;
+export type StageGroup = (typeof STAGES)[number];
+export const parseStage = (value: string | null): StageGroup | null => STAGES.find((s) => s === value) ?? null;
+
+export function stageGroup({ job: { row } }: PersonRow): StageGroup | null {
+  if (row.inPack) return 'decision';
+  switch (row.stage) {
+    case 'new':
+    case 'first_pass_done':
+      return 'applied';
+    case 'assessing':
+    case 'in_process':
+      return 'evidence';
+    case 'interview':
+    case 'round2_shortlist':
+      return 'interview';
+    default:
+      return null;
+  }
+}
+
+export const onStage = (rows: PersonRow[], stage: StageGroup | null) =>
+  stage ? rows.filter((row) => stageGroup(row) === stage) : rows;

@@ -11,10 +11,9 @@ const count = (page: Page) => card(page).getByRole('img').locator('> span').firs
 
 test('Scenario: The hero states the promise', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Hire on evidence, not claims.' })).toBeVisible();
-  await expect(
-    page.getByText('No tests to sit. No automatic rejections. A person makes every hiring decision.'),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'See the work behind every score.' })).toBeVisible();
+  await expect(page.getByText('Your team makes every hiring decision.')).toBeVisible();
+  await expect(page.getByText('Evidence-based hiring')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create your workspace' }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'See the product' })).toBeVisible();
 });
@@ -75,7 +74,7 @@ test('Scenario: Calls to action', async ({ page }) => {
   await page.goto('/');
   // Where sign-up leads is signup.spec.ts (AIV-P1-059).
   const createLinks = page.getByRole('link', { name: 'Create your workspace' });
-  // The hero and the pilot section.
+  // The hero and the pilot band.
   await expect(createLinks).toHaveCount(2);
   for (const link of await createLinks.all()) await expect(link).toHaveAttribute('href', '/signup');
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
@@ -126,27 +125,22 @@ test('Scenario: The header collapses behind Menu at 390 px and desktop is unchan
 
 // J7 step 2: how it works (AIV-P5-002).
 
-test('Scenario: The three-line contrast', async ({ page }) => {
+test('Scenario: The three values', async ({ page }) => {
   await page.goto('/');
-  for (const line of [
-    'A CV tells you what someone claims.',
-    'A test tells you how they do on a test.',
-    'Their work tells you what they have done.',
-  ]) {
-    await page.getByText(line).scrollIntoViewIfNeeded();
-    await expect(page.getByText(line)).toBeVisible();
+  for (const title of ['Agree on the criteria', 'Check the sources', 'Focus the interview']) {
+    await page.getByRole('heading', { level: 2, name: title }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
   }
 });
 
-test('Scenario Outline: The five steps', async ({ page }) => {
+test('Scenario Outline: The four steps', async ({ page }) => {
   await page.goto('/');
   const section = page.getByRole('region', { name: 'From job description to a decision you can defend' });
   await expect(section.getByRole('listitem').getByRole('heading', { level: 3 })).toHaveText([
-    'Agree what matters',
-    'Collect the work',
-    'See why each person ranks where they do',
-    'Interview only what is not yet backed',
-    'Decide with the pack in front of you',
+    '1. Define',
+    '2. Collect',
+    '3. Score',
+    '4. Decide',
   ]);
 });
 
@@ -214,7 +208,7 @@ test.describe('content never waits for a reveal', () => {
     test('every section is fully visible', async ({ page }) => {
       await page.goto('/');
       expect(await revealOpacities(page)).toEqual(['1']);
-      await expect(page.getByRole('heading', { level: 1, name: 'Hire on evidence, not claims.' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'See the work behind every score.' })).toBeVisible();
     });
 
     // AIV-P1-328 "The website prints the final number": the server-rendered card reads its final figures.
@@ -350,10 +344,10 @@ test('Scenario Outline: The four principles', async ({ page }) => {
   }
 });
 
-test('Scenario: The pilot promise', async ({ page }) => {
+test('Scenario: The pilot band', async ({ page }) => {
   await page.goto('/');
   const promise = page.getByText(
-    'Run a pilot on one job. It passes if you hold 30% fewer interviews per hire than your own baseline. You bring the baseline, Credalent shows how the number was worked out.',
+    'Run one live job and one demo job in your own branding. Measure interviews per hire before and after.',
   );
   await promise.scrollIntoViewIfNeeded();
   await expect(promise).toBeInViewport();

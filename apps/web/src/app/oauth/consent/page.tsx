@@ -5,7 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ConsentForm } from '@/features/oauth-consent/components/ConsentForm.tsx';
 import { decideConsent } from '@/features/oauth-consent/services/decideConsent.ts';
 import { switchConsentAccount } from '@/features/oauth-consent/services/switchConsentAccount.ts';
-import { AuthPage, inkMark } from '@/features/sign-in/components/AuthPage.tsx';
+import { AuthPage, mintMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId, signedInRecently } from '@/server/auth';
 import { checkAuthorize, oauthServer, startedRecently } from '@/server/oauth';
@@ -35,7 +35,7 @@ export default async function ConsentPage({ searchParams }: PageProps<'/oauth/co
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const shell = {
     wordmark: t('shell.wordmark'),
-    headline: t.rich('signIn.headline', { mark: inkMark }),
+    headline: t.rich('signIn.headline', { mark: mintMark }),
     points: [t('signIn.points.cites'), t('signIn.points.claims'), t('signIn.points.people')],
   };
   // AIV-P1-417: an answer more than 5 minutes after the host started the request is refused; it starts again there.

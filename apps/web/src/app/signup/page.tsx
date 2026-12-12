@@ -1,7 +1,8 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
-import { inkMark } from '@/features/sign-in/components/AuthPage.tsx';
+import { mintMark } from '@/features/sign-in/components/AuthPage.tsx';
+import { proofLabels } from '../proofLabels.tsx';
 import { SignUpForm } from '@/features/sign-in/components/SignUpForm.tsx';
 import { safeNext, signInHref, signUpStartPath } from '@/features/sign-in/domain/signIn.ts';
 import { getSessionUserId } from '@/server/auth';
@@ -25,15 +26,9 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
       signInHref={signInHref(to)}
       labels={{
         wordmark: t('shell.wordmark'),
-        headline: t.rich('signIn.headline', { mark: inkMark }),
+        headline: t.rich('signIn.headline', { mark: mintMark }),
         panelLead: t('signUp.panelLead'),
-        proof: {
-          name: t('signIn.proof.name'),
-          role: t('signIn.proof.role'),
-          score: t('signIn.proof.score'),
-          evidence: t.rich('signIn.proof.evidence', { mark: inkMark }),
-          source: t('signIn.proof.source'),
-        },
+        proof: proofLabels(t),
         points: [t('signup.points.define'), t('signup.points.rank'), t('signup.points.decide')],
         title: t('signUp.title'),
         lead: t('signUp.lead'),

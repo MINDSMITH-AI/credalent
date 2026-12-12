@@ -1,0 +1,71 @@
+'use client';
+
+import { Accordion, Agent, Card, Tile } from '@credalent/ui';
+import { useEffect, useState, type ReactNode } from 'react';
+
+export type SettingsArea = {
+  id: string;
+  title: string;
+  /** The line under the title: what is in the area, or its state. */
+  meta: ReactNode;
+  icon: ReactNode;
+  /** The ids of the sections inside it: a link to `#id` opens the area that holds it. */
+  sections: readonly string[];
+  /** "Show details", with the area's name, from i18n. */
+  toggleLabel: string;
+  children: ReactNode;
+};
+
+// AIV-P1-516: the six areas of R-Settings (docs/01-design/artboards/R-Settings.dc.html), each an Accordion row; more
+// than one can be open. The old addresses (/app/settings/members, #branding) name a section, which opens its area.
+export function SettingsAreas({
+  areas,
+  agent,
+  onAsk,
+}: {
+  areas: SettingsArea[];
+  agent: { prompt: string; suggestion: string };
+  onAsk?: ((question: string) => void) | undefined;
+}) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const reveal = () => {
+      const named = window.location.hash.slice(1);
+      const area = areas.find((a) => a.sections.includes(named));
+      if (!area) return;
+      setOpen((now) => ({ ...now, [area.id]: true }));
+      // The panel is hidden until this render: scroll to the section once it shows.
+      requestAnimationFrame(() => document.getElementById(named)?.scrollIntoView());
+    };
+    reveal();
+    window.addEventListener('hashchange', reveal);
+    return () => window.removeEventListener('hashchange', reveal);
+  }, [areas]);
+  return (
+    <div className="flex flex-col gap-4">
+      {onAsk && (
+        <Agent
+          prompt={agent.prompt}
+          suggestions={[{ id: 'invite', label: agent.suggestion }]}
+          onSelect={() => onAsk(agent.suggestion)}
+        />
+      )}
+      <Card flush>
+        {areas.map((area) => (
+          <Accordion
+            key={area.id}
+            title={area.title}
+            meta={area.meta}
+            leading={<Tile>{area.icon}</Tile>}
+            toggleLabel={area.toggleLabel}
+            open={open[area.id] ?? false}
+            onOpenChange={(next) => setOpen((now) => ({ ...now, [area.id]: next }))}
+            className="first:border-t-0"
+          >
+            {area.children}
+          </Accordion>
+        ))}
+      </Card>
+    </div>
+  );
+}

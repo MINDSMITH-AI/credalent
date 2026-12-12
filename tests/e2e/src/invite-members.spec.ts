@@ -214,11 +214,7 @@ refused(
 
 test('Settings leads an admin to Members and roles', async ({ page }) => {
   await signIn(page, { email: 'tariq.agency@example.com' });
-  await page.goto('/app/settings');
-  await page
-    .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link', { name: 'Members and roles' })
-    .click();
+  await page.goto('/app/settings#members');
   await expect(page).toHaveURL(/\/app\/settings#members$/);
   await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeInViewport();
 });

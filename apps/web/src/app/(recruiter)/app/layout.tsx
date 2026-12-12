@@ -14,7 +14,7 @@ import {
   switcherWorkspaces,
   workspaceGate,
 } from '@/features/shell/services/request.ts';
-import { AuthPage, inkMark } from '@/features/sign-in/components/AuthPage.tsx';
+import { AuthPage, mintMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { offeredJobTypes } from '@credalent/jobs';
 import { CATCH_ALL_FOCUS, companyFromEmail } from '@/features/workspace-signup/domain/signup.ts';
@@ -55,7 +55,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
     return (
       <AuthPage
         wordmark={t('shell.wordmark')}
-        headline={t.rich('signIn.headline', { mark: inkMark })}
+        headline={t.rich('signIn.headline', { mark: mintMark })}
         points={[t('signup.points.define'), t('signup.points.rank'), t('signup.points.decide')]}
         title={t('access.noWorkspaceTitle')}
         lead={t('access.noWorkspaceLead')}

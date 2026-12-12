@@ -8,11 +8,10 @@ import { HowItWorks } from '@/features/marketing-home/components/HowItWorks.tsx'
 import { MarketingHome } from '@/features/marketing-home/components/MarketingHome.tsx';
 import { RoleFamilies } from '@/features/marketing-home/components/RoleFamilies.tsx';
 import { TrustAndPilot } from '@/features/marketing-home/components/TrustAndPilot.tsx';
-import { ScrollSweep } from '@/features/marketing-home/components/ScrollSweep.tsx';
 import { column } from '@/features/marketing-home/domain/layout.ts';
 import { links, policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { citeExact, heroCandidate as h } from '@/features/marketing-home/domain/hero.ts';
-import { howSteps, trustPrinciples } from '@/features/marketing-home/domain/sections.ts';
+import { howSteps, trustPrinciples, valueKeys } from '@/features/marketing-home/domain/sections.ts';
 import { ROLE_REQUEST_NOTE_MAX } from '@/features/marketing-home/domain/roleRequest.ts';
 import { pilotMode } from '@/server/flags';
 import { getTeamInbox } from '@/server/notifications';
@@ -22,12 +21,11 @@ import { getCatalogue } from '@/server/jobs';
 // The website's motion stylesheet: here, because a feature's components/ holds .tsx only (ADR-003).
 import './marketing.css';
 
-const mark = (chunks: ReactNode) => (
-  <mark className="mk-sweep rounded-tag bg-hl px-2 text-hl-text box-decoration-clone">{chunks}</mark>
-);
+// The headline's last words, in the brand colour; the highlighter is for cited evidence only.
+const mark = (chunks: ReactNode) => <span className="text-brand">{chunks}</span>;
 
+const mintSpan = (chunks: ReactNode) => <span className="text-brand-mint">{chunks}</span>;
 const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
-const sweep = (chunks: ReactNode) => <ScrollSweep>{chunks}</ScrollSweep>;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -83,6 +81,7 @@ export default async function WebsitePage() {
         candidates: pilotMode() ? undefined : t('home.nav.candidates'),
         signIn: t('home.signIn'),
         createWorkspaceShort: t('home.nav.createWorkspace'),
+        eyebrow: t('home.eyebrow'),
         headline: t.rich('home.headline', { mark }),
         lead: t('home.lead'),
         createWorkspace: t('home.createWorkspace'),
@@ -115,12 +114,25 @@ export default async function WebsitePage() {
       }}
     >
       <HowItWorks
-        contrast={[t('home.contrast.claims'), t('home.contrast.tests'), t.rich('home.contrast.work', { mark: sweep })]}
+        values={valueKeys.map((key) => ({
+          key,
+          title: t(`home.values.${key}.title`),
+          body: t(`home.values.${key}.body`),
+        }))}
         title={t('home.how.title')}
         steps={howSteps.map((key) => ({
+          key,
           title: t(`home.how.steps.${key}.title`),
-          body: t(`home.how.steps.${key}.body`),
+          caption: t(`home.how.steps.${key}.caption`),
         }))}
+        illustrative={t('home.how.illustrative')}
+        visual={{
+          ringLabel: t('score.backedUpToCompact', { backed: h.backed, upTo: h.upTo }),
+          ringUnit: t('home.how.unit'),
+          mixLabel: t('home.how.mixLabel', { backed: 5, claim: 3, unknown: 2 }),
+          unavailable: t('score.unavailable'),
+        }}
+        sample={{ backed: h.backed, upTo: h.upTo }}
       />
       {catalogue && (
         <RoleFamilies
@@ -169,10 +181,10 @@ export default async function WebsitePage() {
           title: t(`home.trust.principles.${key}.title`),
           body: t(`home.trust.principles.${key}.body`),
         }))}
-        pilotTitle={t('home.pilot.title')}
+        pilotEyebrow={t('home.pilot.eyebrow')}
+        pilotTitle={t.rich('home.pilot.title', { mark: mintSpan })}
         pilotBody={t('home.pilot.body')}
         createWorkspace={t('home.createWorkspace')}
-        signIn={t('home.signIn')}
       />
     </MarketingHome>
   );

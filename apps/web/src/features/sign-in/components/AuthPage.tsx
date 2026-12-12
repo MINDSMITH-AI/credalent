@@ -1,136 +1,121 @@
-import Image from 'next/image';
+import { Card, Chip, Logo, Panel, Ring, SourceLine } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+// AIV-P1-516: the sign-in and sign-up pages (R-SignIn, R-SignUp: docs/01-design/artboards/R-SignIn.dc.html) on the
+// shared Panel, Logo, Ring and Chip. Also the candidate sign-in, the consent page and the no-workspace page, which pass
+// their own headline and points. Deviations (listed on the sign-in and sign-up pages too):
+// - the form column holds only what the tenant's own page does not own: no "Work email" field (the email is typed on the
+//   tenant's page, so it never travels in a URL, AGENTS.md 1.2), no "Email me a sign-in link" and no "Continue with
+//   Microsoft" (neither is built: AIV-P1-057, AIV-P1-058);
+// - the panel keeps its plain-words points under the sample (AIV-P1-165 §15), which the artboard does not draw;
+// - the sample is a synthetic candidate named "Sample candidate" with a Ring, not the artboard's avatar and name; the
+//   evidence line and its source are the artboard's, and the cited words are the one highlight on the page;
+// - the layout stacks below 780 px with the form first, so it is above the fold on a phone (AIV-P1-348 A-20).
+
 type AuthPageProps = {
   wordmark: string;
-  /** The display headline; the page wraps "evidence" in the highlighter. */
+  /** The display headline; the page wraps its last words in the mint mark. */
   headline: ReactNode;
-  /** One line under the headline on the ink panel (the SignIn artboard); omitted on pages with no promise to add. */
+  /** One line under the headline on the ink panel; omitted on pages with no promise to add. */
   panelLead?: string;
   points: readonly string[];
-  /** The decorative score and evidence cards the artboard floats on the ink panel. */
+  /** The sample ranked candidate on the panel; omitted where it would not fit (a candidate's door). */
   proof?: ProofLabels;
   title: string;
   lead: string;
   children: ReactNode;
 };
 
-export type ProofLabels = { name: string; role: string; score: string; evidence: ReactNode; source: string };
+/** A sample ranked candidate (synthetic cast) with its backed score, claim range and one cited line. */
+export type ProofLabels = {
+  name: string;
+  role: string;
+  /** "Sample", beside the name: it is not a real person. */
+  sample: string;
+  backed: number;
+  upTo: number;
+  /** The ring's accessible name, with both numbers. */
+  ringLabel: string;
+  unit: string;
+  upToLine: string;
+  unavailable: string;
+  evidence: ReactNode;
+  source: string;
+};
 
-/** Decorative and hidden from assistive technology: a sample ranked candidate (synthetic cast), shown on wide screens. */
-function Proof({ name, role, score, evidence, source }: ProofLabels) {
+/** The headline's last words, in the mint of the ink panel (the only place brand-mint is text). */
+export const mintMark = (chunks: ReactNode) => <span className="text-brand-mint">{chunks}</span>;
+
+function Proof({
+  name,
+  role,
+  sample,
+  backed,
+  upTo,
+  ringLabel,
+  unit,
+  upToLine,
+  unavailable,
+  evidence,
+  source,
+}: ProofLabels) {
   return (
-    <div aria-hidden="true" className="relative mt-2 hidden h-56 min-[900px]:block">
-      <div className="absolute start-0 top-2 flex w-[min(100%,380px)] -rotate-2 flex-col gap-3 rounded-[18px] border border-border-strong bg-bg/40 p-5 shadow-pop backdrop-blur-md">
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="flex flex-col">
-            <span className="font-bold">{name}</span>
-            <span className="text-meta text-text-2">{role}</span>
-          </span>
-          <span className="font-display text-[28px] font-bold">{score}</span>
+    // data-theme light: a white card on the ink panel in either theme, as the artboard draws it.
+    <Card data-theme="light" contentClassName="flex flex-col gap-3" className="w-full max-w-85 shadow-float">
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <b className="block text-label text-text">{name}</b>
+          <span className="text-meta text-text-3">{role}</span>
         </span>
-        <span className="relative block h-2.5 rounded-full bg-border-strong">
-          <span className="absolute start-0 top-0 h-2.5 w-[68%] rounded-full bg-text" />
-        </span>
+        <Chip>{sample}</Chip>
       </div>
-      <div
-        data-theme="light"
-        className="absolute end-0 top-24 flex w-72 rotate-3 flex-col gap-2 rounded-2xl bg-surface p-4 text-text shadow-pop"
-      >
-        <span className="text-[11px] font-bold tracking-[0.06em] text-text-2 uppercase">{source}</span>
-        <span className="text-[14px] leading-[21px]">{evidence}</span>
+      <div className="flex items-center gap-3">
+        <Ring size="summary" value={backed} upTo={upTo} label={ringLabel} unit={unit} unavailableLabel={unavailable} />
+        <span className="text-meta text-text-3">{upToLine}</span>
       </div>
-    </div>
+      <p className="text-body text-text">{evidence}</p>
+      <SourceLine>{source}</SourceLine>
+    </Card>
   );
 }
 
-const check = (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    className="mt-0.75 size-4.5 flex-none"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="m5 12.5 4.5 4.5L19 7.5" />
-  </svg>
-);
+const pad = 'min-w-0 p-[clamp(28px,5vw,72px)]';
 
-/** The headline's highlighter: light tokens keep it bright on the ink panel; globals.css sweeps it in. */
-export const inkMark = (chunks: ReactNode) => (
-  <mark data-theme="light" className="mk-sweep rounded-tag bg-hl px-1.5 text-hl-text box-decoration-clone">
-    {chunks}
-  </mark>
-);
-
-const pad = 'min-w-0 p-[clamp(28px,5vw,64px)]';
-
-/** The SignIn and SignUp artboards: the ink panel with the promise, the form on the right (stacks when narrow). */
+/** The SignIn and SignUp artboards: the form on the left, the ink panel with the promise on the right (stacks when narrow). */
 export function AuthPage({ wordmark, headline, panelLead, points, proof, title, lead, children }: AuthPageProps) {
   return (
-    // Stacked below 780 px (both columns' widths): the ink panel is then a slim band holding the logo, so on a phone the
-    // form is above the fold (AIV-P1-348 A-20); the headline, lead and points join it from 640 px.
-    <div className="flex min-h-screen flex-col bg-bg text-text min-[780px]:flex-row">
-      {/* An ink panel: dark tokens in either theme, as on the website's pilot band. */}
-      <aside
-        data-theme="dark"
-        style={{
-          backgroundImage:
-            'linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px)',
-          backgroundSize: '44px 44px',
-        }}
-        className={`${pad} flex flex-none flex-col gap-10 bg-surface text-text min-[780px]:flex-[5_1_360px]`}
-      >
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 self-start font-display text-[20px] font-bold tracking-[-0.01em] text-text no-underline"
-        >
-          <Image
-            src="/brand/credalent-mark.png"
-            alt=""
-            width={34}
-            height={34}
-            className="rounded-[9px] ring-1 ring-border-strong"
-          />
-          {wordmark}
-        </Link>
-        <div className="my-auto hidden flex-col gap-6 sm:flex">
-          <p className="max-w-[14ch] font-display text-[clamp(30px,3.6vw,48px)] leading-[1.08] font-bold tracking-[-0.03em]">
-            {headline}
-          </p>
-          {panelLead && <p className="max-w-[44ch] text-[18px] leading-7 text-text-2">{panelLead}</p>}
-          {proof && <Proof {...proof} />}
-          <ul className="flex max-w-[40ch] flex-col gap-3.5 text-[16px] leading-6 text-text-2">
-            {points.map((point) => (
-              <li key={point} className="flex items-start gap-3">
-                {/* Light tokens keep the check the bright highlighter on the ink panel (CHome does the same). */}
-                <span data-theme="light" className="flex text-hl">
-                  {check}
-                </span>
-                {point}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
+    <div className="flex min-h-screen flex-col bg-surface text-text min-[780px]:flex-row">
       <main
         id="content"
         tabIndex={-1}
-        style={{ backgroundImage: 'radial-gradient(var(--border) 1px,transparent 1px)', backgroundSize: '22px 22px' }}
-        className={`${pad} flex flex-1 items-center justify-center min-[780px]:flex-[6_1_420px]`}
+        className={`${pad} flex flex-col justify-center gap-6 min-[780px]:flex-[1_1_420px]`}
       >
-        <div className="flex w-full max-w-118 flex-col gap-6 rounded-[22px] border border-border bg-surface p-[clamp(24px,4vw,40px)] shadow-pop">
-          <div className="flex flex-col gap-2">
-            <h1 className="font-display text-[32px] leading-10 font-bold tracking-[-0.02em] text-balance">{title}</h1>
-            <p className="text-[16px] leading-6 text-text-2">{lead}</p>
-          </div>
-          {children}
+        <Link href="/" className="self-start no-underline">
+          <Logo wordmark={wordmark} />
+        </Link>
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-display text-title text-balance">{title}</h1>
+          <p className="text-body text-text-2">{lead}</p>
         </div>
+        <div className="flex max-w-110 flex-col gap-4">{children}</div>
       </main>
+      <Panel
+        title={headline}
+        action={
+          <>
+            {proof && <Proof {...proof} />}
+            <ul className="flex max-w-prose flex-col gap-2 text-body text-on-panel-2">
+              {points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          </>
+        }
+        className="m-4 justify-center gap-7 p-[clamp(28px,5vw,56px)] min-[780px]:flex-[1_1_420px]"
+      >
+        {panelLead}
+      </Panel>
     </div>
   );
 }

@@ -22,9 +22,9 @@ const jobHrefs = async (page: import('@playwright/test').Page) => {
 
 test('Scenario: Each page has its own title and description', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('Credalent · Hire on evidence, not claims.');
+  await expect(page).toHaveTitle('Credalent · See the work behind every score.');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'http://localhost:3200');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /reads the work candidates/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Compare a candidate/);
 });
 
 test('Scenario: Social preview images: the home score card', async ({ page, request }) => {
