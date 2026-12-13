@@ -253,7 +253,14 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await openValue(page);
     const x = async (name: string) =>
-      (await page.getByRole(name === 'Supporting metrics' ? 'table' : 'region', { name }).boundingBox())?.x;
+      (
+        await (
+          name === 'Supporting metrics'
+            ? // Not a landmark (axe landmark-unique): its card is the table's parent section.
+              page.getByRole('table', { name }).locator('xpath=ancestor::section[1]')
+            : page.getByRole('region', { name })
+        ).boundingBox()
+      )?.x;
     const second = await x('Where evidence is thin');
     expect(await x('Supporting metrics')).toBe(second);
     if (width >= 1024) expect(await x('Interviews per completed hire')).toBe(await x('Needs a human decision'));

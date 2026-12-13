@@ -308,7 +308,8 @@ test('Scenario: The sidebar runs the full page height on a long ranking at 1280 
     .toBe(true);
   const nav = page.getByRole('navigation', { name: t('shell.nav.label') });
   const box = await nav.boundingBox();
-  expect(box?.y).toBe(0);
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(800);
+  // Sub-pixel: the longer page now ends on a fractional scroll offset.
+  expect(box?.y ?? Number.NaN).toBeCloseTo(0, 0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(800, 0);
   await expect(page).toHaveScreenshot('pilot-sidebar-scrolled-1280.png');
 });
