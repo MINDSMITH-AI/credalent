@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
-import { Skeleton } from './Card.tsx';
+import { Skeleton } from './Skeleton.tsx';
 import { Checkbox } from './Checkbox.tsx';
 import { cx } from './cx.ts';
 import { DataTableCards, type DataTableStack } from './DataTableCards.tsx';
@@ -16,7 +16,7 @@ export type DataTableColumn<Row> = {
   header: string;
   cell: (row: Row) => ReactNode;
   sortable?: boolean;
-  /** Right-aligned tabular figures; sorts descending first (highest score on top). */
+  /** Tabular figures, aligned to the start like every column (Credalent Blue DataTable); sorts descending first (highest score on top). */
   numeric?: boolean;
   /** The column's value basis, stated once here so its cells hold only the number (AGENTS.md 1.7, DESIGN.md). */
   basis?: { kind: ValueBasisKind; label: string };
@@ -55,7 +55,7 @@ export type DataTableProps<Row> = {
    */
   group?: { key: (row: Row) => string | null; heading: (row: Row) => ReactNode };
   /**
-   * Below 640 px (Tailwind `sm`) each row becomes a card instead of a table row: `title` column as the heading (a link
+   * Below 768 px (Tailwind `md`) each row becomes a card instead of a table row: `title` column as the heading (a link
    * in it covers the card), the other columns as labelled lines, `action` column as a 44 px button or link last,
    * and a sort select replaces the sortable headers. Only the cards or the table is rendered, never both.
    * Absent: the table scrolls inside its box at every width.
@@ -74,7 +74,7 @@ export type DataTableProps<Row> = {
 };
 
 const SKELETON_ROWS = 5;
-const NARROW = '(max-width: 639.98px)';
+const NARROW = '(max-width: 767.98px)';
 const subscribeNarrow = (onChange: () => void) => {
   if (typeof matchMedia !== 'function') return () => {};
   const query = matchMedia(NARROW);
@@ -82,8 +82,8 @@ const subscribeNarrow = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW).matches;
-// px-3, not the artboard's px-4 with wider end cells: the 8-column ranking must fit 1280 without scrolling sideways; the ranking port (AIV-P1-510) may widen it.
-const cellBase = 'border-b border-border px-3 py-3.5 align-middle';
+// Spec: 24 px at the first and last cell, 16 px between. Inner cells stay px-3 (12 px): the 8-column ranking must fit 1280 without scrolling sideways.
+const cellBase = 'border-b border-border px-3 py-3.5 align-middle first:ps-6 last:pe-6';
 
 /**
  * A real <table> in its own scroll box, so a wide table scrolls inside the box at phone width, never the page.
@@ -211,7 +211,7 @@ export function DataTable<Row>({
             </td>
           )}
           {columns.map((column) => (
-            <td key={column.id} className={cx(cellBase, column.numeric ? 'text-end tabular-nums' : 'text-start')}>
+            <td key={column.id} className={cx(cellBase, column.numeric ? 'tabular-nums' : undefined, 'text-start')}>
               {column.cell(row)}
             </td>
           ))}
@@ -272,10 +272,7 @@ export function DataTable<Row>({
         />
       ) : (
         <div ref={focusWhenScrolling} className="min-h-0 overflow-auto">
-          <table
-            aria-busy={loading || undefined}
-            className="w-full border-separate border-spacing-0 text-body text-text"
-          >
+          <table aria-busy={loading || undefined} className="w-full border-separate border-spacing-0 text-sm text-text">
             <caption className="sr-only">{caption}</caption>
             {/* shortcut: the header sticks inside the table's own scroll box only, so it stays in view only when the caller
               gives the table a max height; upgrade to a page-level sticky header when a screen needs it without one. */}
@@ -297,7 +294,6 @@ export function DataTable<Row>({
                 {columns.map((column) => {
                   const sortable = column.sortable && onSortChange;
                   const active = sortable && sort?.columnId === column.id;
-                  const align = column.numeric ? 'text-end' : 'text-start';
                   return (
                     <th
                       key={column.id}
@@ -306,7 +302,7 @@ export function DataTable<Row>({
                       // shortcut: a sort change is not announced live (some screen readers ignore an aria-sort change),
                       // upgrade with a polite status message if user testing shows people miss it.
                       aria-sort={active ? sort?.direction : undefined}
-                      className={cx(cellBase, align, sortable && 'py-0')}
+                      className={cx(cellBase, 'text-start', sortable && 'py-0')}
                     >
                       {sortable ? (
                         <button

@@ -17,10 +17,7 @@ export function LevelMeter({ level, of = 5, label }: LevelMeterProps) {
       {/* Decorative: the words carry the meaning. */}
       <span aria-hidden="true" className="inline-flex gap-0.75">
         {Array.from({ length: of }, (_, n) => n + 1).map((i) => (
-          <span
-            key={i}
-            className={cx('h-3.5 w-2 rounded-xs', i <= level ? 'bg-text-2' : 'border border-field-border')}
-          />
+          <span key={i} className={cx('h-2 w-3.5 rounded-xs', i <= level ? 'bg-text' : 'border border-field-border')} />
         ))}
       </span>
       <span className="text-text tabular-nums">{label}</span>
