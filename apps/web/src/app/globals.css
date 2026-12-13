@@ -40,3 +40,15 @@
     max-width: 72ch;
   }
 }
+
+/* AIV-P1-479: a row that scrolls sideways (the job's stage tabs) shows a shadow on the edge that has more beyond it, so
+   no label looks cut off. Plain CSS: the page colour covers the shadow once the row is scrolled to that edge. */
+.scroll-cue {
+  background:
+    linear-gradient(to right, var(--bg) 30%, transparent) left center / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 30%, transparent) right center / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--text) 28%, transparent), transparent) left center /
+      0.75rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--text) 28%, transparent), transparent) right
+      center / 0.75rem 100% no-repeat scroll;
+}

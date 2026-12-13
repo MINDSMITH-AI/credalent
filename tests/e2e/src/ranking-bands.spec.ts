@@ -381,17 +381,18 @@ test('Scenario: Each step is numbered, with its icon, name, count and state word
   await expect(stages(page)).toHaveText([
     '1. Scoring guide Done',
     '2. Add CVs · 8 Done',
-    '3. Evidence · 8 assessed Done',
-    '4. Ranking Done',
+    // Only 3 of the 8 have backed evidence, so Evidence is Now, not Done; Ranking is a view and is never Done (AIV-P1-479).
+    '3. Evidence · 8 assessed Now',
+    '4. Ranking · 8 ranked In progress',
     '5. Calibrate Optional',
-    '6. Interviews Current',
+    '6. Interviews Not started',
     '7. Decision Not started',
   ]);
   // A state is an icon and words, never colour alone: the name ends on the state, and only Ranking is the current page.
   for (const [i, name, icon] of [
     [0, '1. Scoring guide Done', 'tick'],
     [1, '2. Add CVs · 8 Done', 'tick'],
-    [3, '4. Ranking Done', 'tick'],
+    [3, '4. Ranking · 8 ranked In progress', ''],
     [6, '7. Decision Not started', ''],
   ] as const) {
     await expect(stages(page).nth(i)).toHaveAccessibleName(name);
@@ -399,7 +400,7 @@ test('Scenario: Each step is numbered, with its icon, name, count and state word
     await expect(mark.locator('svg')).toHaveCount(icon === 'tick' ? 1 : 0);
     if (icon !== 'tick') await expect(mark).toHaveText(icon);
   }
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText('4. Ranking Done');
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText('4. Ranking · 8 ranked In progress');
   // One row: the bar scrolls sideways rather than wrapping, each step 48 px tall (number, icon and state word).
   const steps = await stages(page).evaluateAll((els) =>
     els.map((el) => ({ top: el.getBoundingClientRect().top, height: el.getBoundingClientRect().height })),

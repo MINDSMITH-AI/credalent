@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { inkMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { SignInForm } from '@/features/sign-in/components/SignInForm.tsx';
-import { safeNext, signInError } from '@/features/sign-in/domain/signIn.ts';
+import { isSettingsStepUp, safeNext, safeSettingsNext, signInError } from '@/features/sign-in/domain/signIn.ts';
 import { startSignIn } from '@/features/sign-in/services/startSignIn.ts';
 import { googleConfigured } from '@/server/auth';
 import { candidateSignedIn } from '@/features/candidate-sign-in/services/candidateSignedIn.ts';
@@ -19,14 +19,16 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
   const { next, error } = await searchParams;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const errorKey = signInError(error);
+  // AIV-P1-480: Settings asking for a second factor says so and returns to the section asked for.
+  const forSettings = isSettingsStepUp(error, next);
   // AIV-P1-348 D-19: a candidate who opens the recruiter door (/app redirects here) is told so. Only whether a candidate
   // session exists is read, never who; the candidate site is closed while the pilot runs.
   const candidate = !pilotMode() && (await candidateSignedIn());
   return (
     <SignInForm
       action={startSignIn}
-      next={safeNext(next)}
-      error={errorKey && t(`signIn.errors.${errorKey}`)}
+      next={forSettings ? safeSettingsNext(next) : safeNext(next)}
+      error={errorKey && t(forSettings ? 'signIn.errors.settingsMfaRequired' : `signIn.errors.${errorKey}`)}
       google={googleConfigured()}
       candidateNotice={candidate ? { text: t('signIn.candidateNotice'), link: t('signIn.goToMyApplications') } : null}
       labels={{

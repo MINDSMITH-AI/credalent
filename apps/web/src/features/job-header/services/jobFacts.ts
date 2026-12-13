@@ -4,7 +4,7 @@ import { getAssessment } from '@/server/assessment';
 import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
-import { evidenceFound, latestRound, type ReadFacts } from '../domain/jobHeader.ts';
+import { allSharedDecided, evidenceFound, latestRound, type ReadFacts } from '../domain/jobHeader.ts';
 
 /**
  * The facts each job's steps are derived from (AIV-P1-279), for the job header and the Jobs list alike (AIV-P1-283), so
@@ -41,7 +41,7 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
       imported: await getIntake().countApplications(ctx, id),
       round: latestRound(ofJob),
       packReady: jobPacks.some((p) => p.status === 'ready'),
-      decided: jobPacks.some((p) => p.status === 'decided'),
+      decided: allSharedDecided(jobPacks),
     });
   }
   return facts;
