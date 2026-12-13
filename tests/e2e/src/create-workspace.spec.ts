@@ -204,8 +204,9 @@ for (const theme of themes) {
       'Keep every hiring decision with a person.',
     ])
       await expect(panel.getByRole('listitem').filter({ hasText: point })).toBeVisible();
-    expect(await css(panel, 'background-color')).toBe('rgb(20, 29, 54)');
-    expect(await css(page.getByRole('button', { name: 'Create workspace' }).locator('..'), 'max-width')).toBe('440px');
+    // The aside holds the Panel, which carries the ink ground (AuthPage.tsx).
+    expect(await css(panel.locator(':scope > *').first(), 'background-color')).toBe('rgb(20, 29, 54)');
+    expect(await css(page.getByRole('main').locator('div.max-w-110'), 'max-width')).toBe('440px');
     expect((await page.getByLabel('Company').boundingBox())?.height).toBe(44);
     expect((await page.getByLabel('What do you hire for most?').boundingBox())?.height).toBe(44);
     expect((await page.getByRole('button', { name: 'Create workspace' }).boundingBox())?.height).toBe(52);

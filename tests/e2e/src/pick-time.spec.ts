@@ -290,8 +290,11 @@ test('Scenario: Remind me about a scorecard: by keyboard, whatever the hour', as
   const open = async () => {
     await page.goto('/app/interviews');
     await hydrated(page.getByRole('radio', { name: 'List' }));
-    // AIV-P1-514: the due count is no button now; choose the interview's row, as above.
-    await page.getByRole('button', { name: /Omar Al Suwaidi, Round 1/ }).click();
+    // AIV-P1-514: the due count is no button now; choose the interview itself (its calendar entry or its list row).
+    await page
+      .getByRole('button', { name: /Omar Al Suwaidi/ })
+      .first()
+      .click();
   };
   // While it ran: its scorecard can be opened, and no reminder is offered yet.
   await page.clock.setFixedTime(new Date(`${gulfDay(1)}T10:20:00+04:00`));

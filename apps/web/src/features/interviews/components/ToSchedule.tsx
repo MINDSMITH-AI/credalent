@@ -98,7 +98,7 @@ function Who({ row }: { row: InterviewRow }) {
   const c = useTranslations('interviews.calendar.queue');
   const round = row.roundName ?? t('roundNumber', { n: row.round });
   return (
-    <span className="min-w-0 flex-1">
+    <span className="min-w-40 flex-1">
       <b className="block">{row.candidate ?? t('unnamed')}</b>
       <span className="block text-meta text-text-2">
         {row.ownerJoin
@@ -117,7 +117,7 @@ function Due({ row }: { row: InterviewRow }) {
   const name = row.candidate ?? t('unnamed');
   return (
     <li className={ROW}>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-40 flex-1">
         <b className="block">{name}</b>
         <span className="block text-meta text-text-2">
           {c('dueMeta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}
@@ -230,7 +230,7 @@ function Record({ row }: { row: InterviewRow }) {
   const c = useTranslations('interviews.calendar');
   return (
     <li className={ROW}>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-40 flex-1">
         <b className="block">{row.candidate ?? t('unnamed')}</b>
         <span className="block text-meta text-text-2">
           {c('meta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}

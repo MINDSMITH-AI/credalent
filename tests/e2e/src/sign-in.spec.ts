@@ -315,10 +315,10 @@ for (const theme of themes) {
       ['Continue with Google', 44],
     ] as const)
       expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(height);
-    expect(
-      await css(page.getByRole('button', { name: 'Continue with email', exact: true }).locator('..'), 'max-width'),
-    ).toBe('440px');
-    expect(await css(page.getByRole('complementary'), 'background-color')).toBe('rgb(20, 29, 54)'); // dark --surface #141D36
+    expect(await css(page.getByRole('main').locator('div.max-w-110'), 'max-width')).toBe('440px');
+    expect(await css(page.getByRole('complementary').locator(':scope > *').first(), 'background-color')).toBe(
+      'rgb(20, 29, 54)',
+    ); // dark --surface #141D36
   });
 }
 
