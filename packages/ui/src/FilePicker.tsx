@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type DragEvent } from 'react';
+import { useId, useRef, useState, type DragEvent, type Ref } from 'react';
 import { Button } from './Button.tsx';
 import { UploadIcon } from './UploadIcon.tsx';
 
@@ -24,6 +24,8 @@ export type FilePickerProps = {
   /** Several files in one pick (AIV-P1-165, Add CVs). */
   multiple?: boolean;
   disabled?: boolean;
+  /** The button, for a caller that returns focus to it when a dialog the pick opened closes. */
+  buttonRef?: Ref<HTMLButtonElement>;
   /** 0 to 100 while uploading, otherwise null. */
   progress?: number | null;
   /** Announced politely: "Uploading… 40%", "Checking the file…", "Uploaded." */
@@ -44,6 +46,7 @@ export function FilePicker({
   onSelect,
   multiple,
   disabled,
+  buttonRef,
   progress,
   status,
   error,
@@ -83,6 +86,7 @@ export function FilePicker({
       <div className="flex flex-wrap items-center gap-3">
         {dropText && <span className="text-body text-text">{dropText}</span>}
         <Button
+          ref={buttonRef}
           disabled={disabled}
           aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
           onClick={() => input.current?.click()}

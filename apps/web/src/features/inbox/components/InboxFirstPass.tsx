@@ -13,6 +13,7 @@ import type { FirstPassView } from '../domain/firstPass.ts';
 
 export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
   const t = useTranslations('inbox.firstPassRun');
+  const tConfirm = useTranslations('mcp.confirm');
   const { people, preview, done, refused } = firstPass;
   const run = useRef<HTMLButtonElement>(null);
   // After a refused run the preview is gone: focus returns to the button that opens it again (WCAG 2.4.3).
@@ -39,6 +40,7 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
           key={firstPass.opened}
           level={2}
           title={t('preview', { count: preview.length })}
+          consequence={tConfirm('nothingChanges')}
           confirmLabel={t('confirm', { count: preview.length })}
           pendingLabel={t('pending')}
           cancelLabel={t('cancel')}
