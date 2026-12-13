@@ -210,7 +210,8 @@ test('Scenario Outline: the scoring guide is not approved: CVs are taken in and 
   await expect(
     page.getByText('CVs are taken in now. Scoring starts once the scoring guide is approved.'),
   ).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Progress of each CV' })).toContainText('Score against scoring guide');
+  // No CV is in yet, so there is no progress to draw (the Blue page shows it from the first CV, as the empty job does).
+  await expect(page.getByRole('list', { name: 'Progress of each CV' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
 });
 
