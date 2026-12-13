@@ -2,7 +2,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { howSteps } from '../domain/sections.ts';
+import { howSteps, valueKeys } from '../domain/sections.ts';
 import { HowItWorks } from './HowItWorks.tsx';
 
 vi.stubGlobal(
@@ -16,30 +16,46 @@ vi.stubGlobal(
 
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 
-describe('Feature: How it works', () => {
-  it('Scenario Outline: The five steps, rendered from the i18n keys in order', async () => {
+describe('Feature: How it works (R-Website)', () => {
+  it('Scenario: the three values and the four steps, rendered from the i18n keys in order', async () => {
     const t = await getTranslations(defaultLocale, defaultTimeZone);
     render(
       <HowItWorks
-        contrast={[t('home.contrast.claims'), t('home.contrast.tests'), 'work']}
+        values={valueKeys.map((key) => ({
+          key,
+          title: t(`home.values.${key}.title`),
+          body: t(`home.values.${key}.body`),
+        }))}
         title={t('home.how.title')}
-        steps={howSteps.map((k) => ({ title: t(`home.how.steps.${k}.title`), body: t(`home.how.steps.${k}.body`) }))}
+        steps={howSteps.map((key) => ({
+          key,
+          title: t(`home.how.steps.${key}.title`),
+          caption: t(`home.how.steps.${key}.caption`),
+        }))}
+        illustrative={t('home.how.illustrative')}
+        visual={{
+          ringLabel: t('score.backedUpToCompact', { backed: 72, upTo: 85 }),
+          ringUnit: t('home.how.unit'),
+          mixLabel: t('home.how.mixLabel', { backed: 5, claim: 3, unknown: 2 }),
+          unavailable: t('score.unavailable'),
+        }}
+        sample={{ backed: 72, upTo: 85 }}
       />,
     );
-    const steps = within(screen.getByRole('list')).getAllByRole('listitem');
-    expect(steps.map((li) => within(li).getByRole('heading', { level: 3 }).textContent)).toEqual([
-      'Agree what matters',
-      'Collect the work',
-      'See why each person ranks where they do',
-      'Interview only what is not yet backed',
-      'Decide with the pack in front of you',
-    ]);
-    // Scenario: Safety principles are in the steps
-    expect(steps[0]?.textContent).toContain('Nothing is assessed until the scoring guide is approved.');
-    expect(steps[2]?.textContent).toContain(
-      'Claims are marked as claims, and count for nothing until something supports them.',
-    );
-    expect(steps[4]?.textContent).toContain('Credalent recommends. You decide.');
-    expect(screen.getByText('A CV tells you what someone claims.')).toBeTruthy();
+    const [values, steps] = screen.getAllByRole('list');
+    expect(
+      within(values as HTMLElement)
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(['Agree on the criteria', 'Check the sources', 'Focus the interview']);
+    expect(
+      within(steps as HTMLElement)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['1. Define', '2. Collect', '3. Score', '4. Decide']);
+    // The score is the sample's backed figure with its claim range, and the claims split is labelled.
+    expect(screen.getByRole('img', { name: '72 of 100 backed by evidence · up to 85 if claims hold' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: '5 backed, 3 claim, 2 unknown' })).toBeTruthy();
+    expect(screen.getByText('Illustrative figures from the sample candidate above. Synthetic data.')).toBeTruthy();
   });
 });

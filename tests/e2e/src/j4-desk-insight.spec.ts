@@ -236,7 +236,7 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   // The value dashboard: no hire has completed, so interviews per completed hire is not yet available.
   await page.goto('/app/value');
   await expect(page.getByRole('heading', { level: 1, name: 'Value dashboard' })).toBeVisible();
-  const northStar = page.getByRole('region', { name: /Interviews per completed hire/ });
+  const northStar = page.getByRole('region', { name: /Interviews per hire/ });
   await expect(northStar.getByText('Not yet available').first()).toBeVisible();
   await expect(
     northStar.getByText('No hire has completed, so there is no actual figure. It appears when the first hire closes.'),

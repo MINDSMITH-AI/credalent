@@ -146,6 +146,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
       <div className={row}>
         <div className={titleCol}>
           <span className="font-semibold text-text">{t('accent.label')}</span>
+          <span className="text-meta text-text-2">{t('accent.note')}</span>
         </div>
         <SegmentedControl
           legend={<span className="sr-only">{t('accent.label')}</span>}

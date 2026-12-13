@@ -9,7 +9,7 @@ import { expectAccessible, themes } from './gallery.ts';
 // (tests/integration/src/insights.test.ts, "Another workspace").
 const AP = 'ap@example.com';
 
-const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per completed hire/ });
+const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per hire/ });
 
 /** The Jobs list's "backed" figure, from each active card's ring label ("27% of the 11 assessed people have ... (3 of 11)"), summed. */
 async function evidenceFoundOnJobs(page: Page) {
@@ -55,8 +55,9 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   await expect(projection).toHaveText(/^Projection.*(Projection|Not yet available)$/);
   // Scenario: Evidence found means one thing: the Jobs list's "N of M", Observed.
   const evidence = page
-    .getByRole('table', { name: 'Supporting metrics' })
-    .getByRole('row', { name: /^Evidence found/ });
+    .getByRole('region', { name: 'Supporting metrics' })
+    .locator('div.rounded-card')
+    .filter({ has: page.getByText('Evidence found', { exact: true }) });
   await expect(evidence).toContainText(`${found.n} of ${found.of}`);
   await expect(evidence).toContainText('Observed');
   // Scenario: Decisions list matches the Desk: the same cards, from the same source.

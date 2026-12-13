@@ -408,9 +408,10 @@ export function AppShell({
         </ul>
         {clients && (
           <div className="flex flex-col gap-0.5">
-            <Link href="/app/settings#clients" onClick={onCloseNav} className={navLink}>
+            {/* oxlint-disable-next-line next/no-html-link-for-pages -- a plain anchor fires hashchange on Settings itself, which opens the area that holds Clients; Link's hash navigation fires no event */}
+            <a href="/app/settings#clients" onClick={onCloseNav} className={navLink}>
               {t('nav.clients')}
-            </Link>
+            </a>
             <ul className="flex flex-col gap-0.5 ps-3">
               {clients.map(({ id, name }) => (
                 <li key={id}>

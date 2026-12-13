@@ -44,7 +44,7 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: `Preview: change
 
 async function openSettings(page: Page, email: string) {
   await signIn(page, { email });
-  await page.goto('/app/settings');
+  await page.goto('/app/settings#defaults');
   await expect(zone(page)).toBeVisible();
 }
 

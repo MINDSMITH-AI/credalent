@@ -18,6 +18,7 @@ type Props = {
   error: string | null;
   labels: {
     wordmark: string;
+    panelLabel: string;
     headline: ReactNode;
     panelLead: string;
     points: readonly string[];
@@ -36,6 +37,7 @@ export function CandidateSignInForm({ action, next, error, labels: l }: Props) {
   return (
     <AuthPage
       wordmark={l.wordmark}
+      panelLabel={l.panelLabel}
       headline={l.headline}
       panelLead={l.panelLead}
       points={l.points}

@@ -198,8 +198,7 @@ test('Scenario Outline: Logos that are refused: each message, and nothing is sav
   baseURL,
 }) => {
   await open(page, context, baseURL, admin);
-  await page.goto('/app/settings');
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Branding' }).click();
+  await page.goto('/app/settings#branding');
   await expect(page.getByRole('heading', { level: 2, name: 'Branding' })).toBeInViewport();
   const input = page.locator('input[type="file"]');
   for (const [file, message] of [

@@ -149,22 +149,25 @@ test('Scenario: Google on a company domain without hd is not trusted, and adds n
 // The password is typed on the tenant's page, never in the app, so "Password" is the note under the email field.
 test('Scenario: The page offers only the two ways in and the artboard copy', async ({ page }) => {
   await page.goto('/sign-in');
-  // The SignIn artboard: logo home link, headline with "evidence" under the highlighter, the three promises, the lead.
+  // R-SignIn: logo home link, "Welcome back", the ink panel's headline, a sample marked "Sample", the three promises.
   await expect(page.getByRole('link', { name: 'Credalent' })).toHaveAttribute('href', '/');
-  await expect(page.getByRole('link', { name: 'Credalent' }).locator('img')).toHaveAttribute('src', /credalent-mark/);
+  await expect(page.getByRole('link', { name: 'Credalent' }).locator('svg')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   await expect(page).toHaveTitle(/Credalent/);
   await expect(page.locator('body')).not.toContainText(/aivera/i);
-  await expect(page.getByText('Hire on evidence, not claims.')).toBeVisible();
-  // The headline's mark and the sample evidence card's (decorative).
-  await expect(page.locator('mark')).toHaveCount(2);
-  await expect(page.locator('mark').first()).toHaveText('evidence');
+  await expect(page.getByRole('heading', { name: 'A clearer view of every hire.' })).toBeVisible();
+  // The sample on the panel is marked and names no real person; its cited words are the page's only highlight.
+  await expect(page.getByText('Sample', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sample candidate')).toBeVisible();
+  await expect(page.locator('mark')).toHaveCount(1);
+  await expect(page.locator('mark')).toContainText('412 of 460 commits');
   for (const point of [
     'Every score cites the work it rests on.',
     'Claims are labelled as claims: what a CV says that no work shows yet.',
     'Nobody is rejected automatically.',
   ])
     await expect(page.getByRole('listitem').filter({ hasText: point })).toBeVisible();
-  await expect(page.getByText('Use your work email.')).toBeVisible();
+  await expect(page.getByText('Sign in to your workspace.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create a workspace' })).toHaveAttribute('href', '/signup');
   await expect(page.getByRole('checkbox', { name: 'Keep me signed in' })).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeVisible();

@@ -74,7 +74,7 @@ async function openGrid(page: Page, email: string) {
 
 async function openSettings(page: Page, email: string) {
   await signIn(page, { email });
-  await page.goto('/app/settings');
+  await page.goto('/app/settings#defaults');
   await expect(page.getByTestId('work-week')).toBeVisible();
   await hydrated(changeButton(page));
 }
@@ -167,7 +167,7 @@ test('Scenario: The grid follows the week for everyone: Sun to Thu, then 7 days'
 
 test('Scenario: A recruiter reads the week, with no button', async ({ page }) => {
   await signIn(page, { email: recruiter });
-  await page.goto('/app/settings');
+  await page.goto('/app/settings#defaults');
   await expect(page.getByTestId('work-week')).toHaveText('7 days');
   await expect(page.getByText('Only an admin can change the work week.')).toBeVisible();
   await expect(changeButton(page)).toHaveCount(0);
