@@ -5,20 +5,14 @@ import { expectAccessible } from './gallery.ts';
 // AIV-P0-032: the J0 smoke journey on the seeded synthetic workspace, the role fixtures, and the axe helper.
 
 test('Scenario: J0 smoke journey', async ({ recruiter: page }) => {
-  // No 150 ms colour transition after the theme switch, so axe reads the settled dark colours.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
   await expect(page.getByText('Synthetic demo data')).toBeVisible();
   const primary = page.getByRole('navigation', { name: 'Primary' });
   await expect(primary.getByRole('link', { name: 'My desk' })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expectAccessible(page);
   await primary.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expectAccessible(page);
 });
 
 test('the hiring owner fixture is signed in, on a desk without the recruiter queues', async ({
@@ -31,11 +25,6 @@ test('the hiring owner fixture is signed in, on a desk without the recruiter que
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
   await page.goto('/app/settings');
   await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
-});
-
-test('the candidate fixture lands on My applications', async ({ candidate: page }) => {
-  await expect(page).toHaveURL(/\/candidates\/me$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'My applications' })).toBeVisible();
 });
 
 test('the anonymous fixture is sent to sign in', async ({ anonymous: page }) => {

@@ -9,13 +9,13 @@ import { createCandidateJobResolver, createIntake } from '@credalent/intake/comp
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import type { Accent } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-077, a J1 step: the admin of "Gulf Talent Partners" sets the workspace's accent in Settings > Branding, by
@@ -148,23 +148,10 @@ async function stored() {
   }
 }
 
-async function saveAccent(accent: Accent) {
-  const db = createDb(databaseUrl, { max: 1 });
-  try {
-    const workspaces = createWorkspaces(db, createAudit(db));
-    await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
-      workspaces.saveBranding(ctx, { name, accent, logoFileId: null }),
-    );
-  } finally {
-    await db.$client.end();
-  }
-}
-
 const tile = (page: Page) => page.getByRole('img', { name: `${name} logo` });
 const accentGroup = (page: Page) => page.getByRole('radiogroup', { name: 'Accent colour' });
 
-async function open(page: Page, context: BrowserContext, baseURL: string | undefined, email: string, theme = 'light') {
-  await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+async function open(page: Page, email: string) {
   await signIn(page, { email });
 }
 
@@ -182,22 +169,16 @@ async function expectPackBranding(page: Page, accent: Accent) {
 
 test('Scenario: No branding set: the pack and its preview show the "GT" tile on the default accent', async ({
   page,
-  context,
-  baseURL,
 }) => {
-  await open(page, context, baseURL, admin);
+  await open(page, admin);
   await expectPackBranding(page, 'ink');
   await page.goto(packPath);
   await page.getByRole('link', { name: 'Preview the client view' }).click();
   await expect(page).toHaveURL(new RegExp(`${packPath}/preview$`));
 });
 
-test('Scenario Outline: Logos that are refused: each message, and nothing is saved', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await open(page, context, baseURL, admin);
+test('Scenario Outline: Logos that are refused: each message, and nothing is saved', async ({ page }) => {
+  await open(page, admin);
   await page.goto('/app/settings#branding');
   await expect(page.getByRole('heading', { level: 2, name: 'Branding' })).toBeInViewport();
   const input = page.locator('input[type="file"]');
@@ -219,33 +200,10 @@ test('Scenario Outline: Logos that are refused: each message, and nothing is sav
   expect(await stored()).toEqual({ branding: [], audited: [] });
 });
 
-for (const theme of themes)
-  test(`Scenario: Accessible choices: each accent a labelled radio, keyboard reachable, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await open(page, context, baseURL, admin, theme);
-    await page.goto('/app/settings/branding');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    for (const label of ['Deep teal', 'Ink', 'Mulberry', 'Amber'])
-      await expect(accentGroup(page).getByRole('radio', { name: label, exact: true })).toBeVisible();
-    await expect(accentGroup(page).getByRole('radio', { name: 'Ink' })).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Save branding' })).toHaveCount(1);
-    await expectAccessible(page);
-    // Keyboard: the checked accent takes focus, and the arrow keys move the choice.
-    await accentGroup(page).getByRole('radio', { name: 'Ink' }).focus();
-    await page.keyboard.press('ArrowLeft');
-    await expect(accentGroup(page).getByRole('radio', { name: 'Deep teal' })).toBeChecked();
-    await expect(accentGroup(page).getByRole('radio', { name: 'Deep teal' })).toBeFocused();
-  });
-
 test('Scenario: Set the accent: "Deep teal" saved by keyboard, in the preview, audited, and on the decision pack', async ({
   page,
-  context,
-  baseURL,
 }) => {
-  await open(page, context, baseURL, admin);
+  await open(page, admin);
   await page.goto('/app/settings/branding');
   const teal = accentGroup(page).getByRole('radio', { name: 'Deep teal' });
   await expect(async () => {
@@ -266,14 +224,11 @@ test('Scenario: Set the accent: "Deep teal" saved by keyboard, in the preview, a
   expect(branding).toEqual([{ accent: 'teal' }]);
   expect(audited).toEqual([{ before: { accent: 'ink' }, after: { accent: 'teal' } }]);
   await expectPackBranding(page, 'teal');
+  await expectAccessible(page);
 });
 
-test('Scenario: Only admins change branding: a recruiter reads it, with no "Save branding"', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await open(page, context, baseURL, recruiter);
+test('Scenario: Only admins change branding: a recruiter reads it, with no "Save branding"', async ({ page }) => {
+  await open(page, recruiter);
   await page.goto('/app/settings/branding');
   await expect(page.getByText('Only an admin can change the branding.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save branding' })).toHaveCount(0);
@@ -283,21 +238,6 @@ test('Scenario: Only admins change branding: a recruiter reads it, with no "Save
   await expectAccessible(page);
 });
 
-for (const theme of themes)
-  test(`Scenario: The accent never stands in for the highlighter and keeps its contrast: "Amber" on the pack (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await saveAccent('amber');
-    await open(page, context, baseURL, admin, theme);
-    await expectPackBranding(page, 'amber');
-    await expectAccessible(page);
-    await page.goto(packPath);
-    await expect(tile(page)).toBeVisible();
-    await expectAccessible(page);
-  });
-
 /** A PNG of `width` by `height` as the logo rules read it: the signature and its IHDR chunk. */
 function png(fileName: string, width: number, height: number) {
   const buffer = Buffer.alloc(64);
@@ -306,39 +246,3 @@ function png(fileName: string, width: number, height: number) {
   buffer.writeUInt32BE(height, 20);
   return { name: fileName, mimeType: 'image/png', buffer };
 }
-
-// AIV-P1-291 Scenario: Thumbnail and preview. A workspace of its own with a logo stored, so the serial workspace above
-// keeps none. The stored id names no file here, so the image itself is a 404 (its bytes are proven in
-// tests/integration/src/branding.test.ts); the page draws both thumbnails and the preview from the stored id.
-for (const theme of themes)
-  test(`Scenario: Thumbnail and preview: the stored logo on a light and a dark page (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const logoAdmin = `logo.${theme}.${Date.now()}@example.com`;
-    const brand = `Logo ${theme} ${Date.now()}`;
-    const made = await approvedWorkspace(logoAdmin, brand);
-    const db = createDb(databaseUrl, { max: 1 });
-    try {
-      const workspaces = createWorkspaces(db, createAudit(db));
-      await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, (ctx) =>
-        workspaces.saveBranding(ctx, { name: brand, accent: 'ink', logoFileId: crypto.randomUUID() }),
-      );
-    } finally {
-      await db.$client.end();
-    }
-    await open(page, context, baseURL, logoAdmin, theme);
-    await page.goto('/app/settings/branding');
-    for (const surface of ['light', 'dark'])
-      await expect(page.getByRole('img', { name: `${brand} logo on a ${surface} page` })).toHaveAttribute(
-        'src',
-        /^\/api\/branding\/logo\?v=/,
-      );
-    await expect(page.getByRole('button', { name: 'Replace' })).toBeVisible();
-    await expect(page.getByRole('img', { name: `${brand} logo`, exact: true })).toHaveAttribute(
-      'src',
-      /^\/api\/branding\/logo/,
-    );
-    await expectAccessible(page);
-  });

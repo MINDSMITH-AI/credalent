@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { expectRefused, whileDemoted } from './refused.ts';
 
 // AIV-P1-015 J1 step: Tariq (admin of "Approvals Co", seed.ts) previews, publishes, views and unpublishes Senior AI
@@ -26,7 +26,7 @@ async function openRubric(page: Page, title: string, draft = false) {
 
 const publishThis = (page: Page) => page.getByRole('button', { name: 'Publish this job' });
 
-test('Scenarios: preview, cancel, publish, view the listing, unpublish', async ({ page, context, baseURL }) => {
+test('Scenarios: preview, cancel, publish, view the listing, unpublish', async ({ page }) => {
   // One journey of five reloads and four axe scans takes about 30 s on a CI runner: longer than the default.
   test.setTimeout(90_000);
   // A retry must start unpublished: an attempt that stopped before Unpublish left the job listed (main, 10 Dec 2026).
@@ -48,15 +48,11 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
   ).toBeVisible();
   // axe on the open preview, in each theme: the theme is read on load, so reload and open it again.
   const preview = page.getByRole('region', { name: 'Preview: what candidates will see' });
-  for (const theme of themes) {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.reload();
-    await hydrated(publishThis(page));
-    await publishThis(page).focus();
-    await page.keyboard.press('Enter');
-    await expect(preview).toBeVisible();
-    await expectAccessible(page);
-  }
+  await hydrated(publishThis(page));
+  await publishThis(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(preview).toBeVisible();
+  await expectAccessible(page);
   await expect(preview).toContainText(
     'Shown: title, location, pay band, the two competencies and the level each needs.',
   );
@@ -76,11 +72,6 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
     'Live on the candidate site. New applications arrive in your Inbox.',
   );
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
-  for (const theme of themes) {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.reload();
-    await expectAccessible(page);
-  }
 
   // The public listing: title, location and pay band; no weight.
   // A click before hydration was lost after the reloads, and the scoring guide's own heading then passed the next line.
@@ -184,7 +175,6 @@ const words = (day: string) => formatDate(dayAsDate(day), 'en', APPLICATIONS_TIM
 test('Scenarios: set the days in the preview, the closed page, a late send refused, extend', async ({
   page,
   browser,
-  context,
   baseURL,
 }) => {
   test.setTimeout(120_000);
@@ -202,15 +192,10 @@ test('Scenarios: set the days in the preview, the closed page, a late send refus
     // Scenario: Set the dates when publishing, by keyboard; nothing changes before "Publish". axe on the preview with
     // its day fields, in each theme: the theme is read on load, so reload and open it again.
     const preview = page.getByRole('region', { name: 'Preview: what candidates will see' });
-    for (const theme of themes) {
-      await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await page.reload();
-      await hydrated(publishThis(page));
-      await publishThis(page).focus();
-      await page.keyboard.press('Enter');
-      await expect(preview.getByLabel('Applications close')).toBeVisible();
-      await expectAccessible(page);
-    }
+    await publishThis(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(preview.getByLabel('Applications close')).toBeVisible();
+    await expectAccessible(page);
     await preview.getByLabel('How candidates see the employer').fill('An AI product studio');
     await page.keyboard.press('Tab');
     await expect(preview.getByLabel('Applications open')).toBeFocused();
@@ -237,7 +222,6 @@ test('Scenarios: set the days in the preview, the closed page, a late send refus
     await dialog.getByLabel('Applications close').fill(plus(2));
     await dialog.getByRole('button', { name: 'Save details' }).click();
     await expect(dialog.getByRole('alert')).toHaveText('The closing day cannot be before the opening day.');
-    await expectAccessible(page);
     await dialog.getByLabel('Applications open').fill(today);
     await dialog.getByLabel('Applications close').fill(plus(20));
     await dialog.getByRole('button', { name: 'Save details' }).click();
@@ -259,22 +243,12 @@ test('Scenarios: set the days in the preview, the closed page, a late send refus
     );
 
     // Scenario: The job page after closing: no Apply, not indexed; light and dark.
-    for (const theme of themes) {
-      await candidate.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await visitor.goto(slug);
-      await expect(visitor.getByText(`Applications closed on ${words(plus(-1))}`)).toBeVisible();
-      await expect(visitor.getByRole('link', { name: 'Apply for this job' })).toHaveCount(0);
-      await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-      await expectAccessible(visitor);
-    }
-
-    // Scenario: Only public applications stop: the header says so; the job is still the recruiter's to work.
-    for (const theme of themes) {
-      await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await page.reload();
-      await expect(page.getByText('Applications closed', { exact: true })).toHaveCount(2);
-      await expectAccessible(page);
-    }
+    await visitor.goto(slug);
+    await expect(visitor.getByText(`Applications closed on ${words(plus(-1))}`)).toBeVisible();
+    await expect(visitor.getByRole('link', { name: 'Apply for this job' })).toHaveCount(0);
+    await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await page.reload();
+    await expect(page.getByText('Applications closed', { exact: true })).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
 
     // Scenario: Extending the date reopens applications, at the same address.

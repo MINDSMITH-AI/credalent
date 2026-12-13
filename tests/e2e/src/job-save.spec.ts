@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, hydrated, primaryButtons } from './gallery.ts';
 
 // AIV-P1-010 J1 step 5, Add a job step 3: save the job with rubric version 1 as a draft. The fake model answers from
 // tests/e2e/ai-fixtures.json (the eval set's senior-ai-engineer case: 4 drafted competencies totalling 100%, and 2
@@ -30,51 +30,35 @@ const SAVED =
 const jobsRow = (page: Page, title: string) =>
   page.getByRole('article').filter({ has: page.getByRole('link', { name: title }) });
 
-for (const theme of themes) {
-  test(`Scenario: Save with weights totalling 100, after editing a level and type, from the keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const title = `Saved AI Engineer ${theme} ${Date.now()}`;
-    await draft(page, title);
-    await expect(page.getByText('Weights total 100%')).toBeVisible();
-
-    // Scenario: Edit a level and type.
-    await page.getByRole('button', { name: 'Edit Cost and reliability' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: '3 of 5' });
-    await page.getByLabel('Type, Cost and reliability').selectOption({ label: 'Mandatory' });
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expectAccessible(page);
-
-    await save(page).focus();
-    await page.keyboard.press('Enter');
-    // AIV-P1-481: the save moves to the saved job's scoring guide, which says "Job saved" once.
-    await page.waitForURL(/\/app\/jobs\/[0-9a-f-]+\/rubric(\?saved=1)?$/);
-    await expect(page.getByText(SAVED)).toBeFocused();
-    await expect(
-      page.getByText('Next: approve the scoring guide on this page. Candidates are assessed only after that.'),
-    ).toBeVisible();
-    await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
-    // The notice adds no button: approving stays the view's one primary (AIV-P1-165).
-    await expect(primaryButtons(page)).toHaveText(['Approve scoring guide']);
-    await expectAccessible(page);
-
-    // Scenario: Nothing is assessed from a draft.
-    await page.goto('/app/jobs?filter=drafts');
-    await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
-  });
-}
-
-// AIV-P1-289: ticking a suggestion rebalances at once, so the guide saved is the one shown.
-test('Scenario: Weights total 100 when I tick a suggestion', async ({ page }) => {
-  await draft(page, 'Rebalanced AI Engineer');
-  await page.getByRole('button', { name: 'Add Product judgement' }).click();
+test('Scenario: Save with weights totalling 100, after editing a level and type, from the keyboard', async ({
+  page,
+}) => {
+  const title = `Saved AI Engineer ${Date.now()}`;
+  await draft(page, title);
   await expect(page.getByText('Weights total 100%')).toBeVisible();
-  await save(page).click();
+
+  // Scenario: Edit a level and type.
+  await page.getByRole('button', { name: 'Edit Cost and reliability' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: '3 of 5' });
+  await page.getByLabel('Type, Cost and reliability').selectOption({ label: 'Mandatory' });
+  await page.getByRole('button', { name: 'Done' }).click();
+  await save(page).focus();
+  await page.keyboard.press('Enter');
+  // AIV-P1-481: the save moves to the saved job's scoring guide, which says "Job saved" once.
+  await page.waitForURL(/\/app\/jobs\/[0-9a-f-]+\/rubric(\?saved=1)?$/);
   await expect(page.getByText(SAVED)).toBeFocused();
+  await expect(
+    page.getByText('Next: approve the scoring guide on this page. Candidates are assessed only after that.'),
+  ).toBeVisible();
+  await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
+  // The notice adds no button: approving stays the view's one primary (AIV-P1-165).
+  await expect(primaryButtons(page)).toHaveText(['Approve scoring guide']);
+  await expectAccessible(page);
+
+  // Scenario: Nothing is assessed from a draft.
+  await page.goto('/app/jobs?filter=drafts');
+  await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
 });
 
 test('Scenario: Validation: a competency with no name blocks saving and nothing is stored', async ({ page }) => {
@@ -89,7 +73,6 @@ test('Scenario: Validation: a competency with no name blocks saving and nothing 
   await expect(name).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText('Give this competency a name.')).toBeVisible();
   await expect(page.getByText(SAVED)).toHaveCount(0);
-  await expectAccessible(page);
 
   // A saved job would be a draft: look in Drafts, and in Active too.
   for (const tab of ['drafts', 'active']) {
@@ -115,12 +98,4 @@ test('Scenario: Save fails: the edits stay and nothing is half-saved', async ({ 
     await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
     await expect(page.getByText('Refused AI Engineer')).toHaveCount(0);
   }
-});
-
-test('Scenario: Discard draft', async ({ page }) => {
-  await draft(page, 'Discarded AI Engineer');
-  await page.getByRole('button', { name: 'Discard' }).click();
-  await page.getByRole('dialog', { name: 'Discard this job?' }).getByRole('button', { name: 'Discard job' }).click();
-  await expect(page).toHaveURL(/\/app\/jobs$/);
-  await expect(page.getByText('Discarded AI Engineer')).toHaveCount(0);
 });

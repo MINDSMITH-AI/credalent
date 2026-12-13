@@ -14,18 +14,18 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-006, the J3 step after the score preview: submitting the Round 1 scorecard applies the previewed change and
-// logs it. A workspace of its own, set up as score-preview.spec.ts sets up its own: one Daniel Novak per theme,
+// logs it. A workspace of its own, set up as score-preview.spec.ts sets up its own: one Daniel Novak,
 // assessed from real evidence at 55, with "Retrieval and evaluation" resting on a CV claim, and a Round 1 interview
 // with no suggested questions. The numbers are the assessment's own (Clearly shown adds Medium evidence: 55 to 75), not
 // the ticket's illustrative 61. The seeded "Demo" interview is never submitted here: other specs read it open.
 let creator: string;
 let workspaceId: string;
-const interviewOf = new Map<string, string>();
-// AIV-P1-287: both Daniels join a decision pack at 55 before their scorecards, so the pack shows the change.
+let interviewId: string;
+// AIV-P1-287: Daniel joins a decision pack at 55 before their scorecards, so the pack shows the change.
 let packPath: string;
 const NOTE = 'Walked through the 200-question set he built';
 
@@ -76,12 +76,12 @@ test.beforeAll(async () => {
       if (!rubric) throw new Error('The rubric was not approved.');
       const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';
       const members: { candidateId: string }[] = [];
-      for (const [i, theme] of themes.entries()) {
+      {
         const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {
-            displayName: `Daniel Novak ${theme}`,
-            identifiers: [{ type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') }],
+            displayName: 'Daniel Novak',
+            identifiers: [{ type: 'cv_hash', value: `${stamp}`.padStart(64, '0') }],
             synthetic: true,
           },
           source: 'linkedin',
@@ -122,13 +122,14 @@ test.beforeAll(async () => {
         });
         if (snapshot.backedScore !== 55)
           throw new Error(`Expected an evidence score of 55, got ${snapshot.backedScore}.`);
-        const { interviewId } = await interviews.createInterview(ctx, {
-          applicationId,
-          round: 1,
-          interviewerUserId: made.creatorUserId,
-          competencyIds: [idOf('Retrieval and evaluation'), idOf('Cost and reliability')],
-        });
-        interviewOf.set(theme, interviewId);
+        interviewId = (
+          await interviews.createInterview(ctx, {
+            applicationId,
+            round: 1,
+            interviewerUserId: made.creatorUserId,
+            competencyIds: [idOf('Retrieval and evaluation'), idOf('Cost and reliability')],
+          })
+        ).interviewId;
         members.push({ candidateId: personId });
       }
       const { packId } = await decisions.createPack(ctx, {
@@ -150,190 +151,149 @@ const card = (page: Page, name: string) => page.getByRole('region', { name: new 
 /** The submit's server action carries the preview id; the preview's carries ratings, the autosave a draft. */
 const isSubmit = (body: string | null) => (body ?? '').includes('"previewId"');
 
-for (const theme of themes) {
-  test(`Scenario: Submitting applies the change, by keyboard, after a failed try, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/interviews/${interviewOf.get(theme)}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+test('Scenario: Submitting applies the change, by keyboard, after a failed try, axe clean', async ({ page }) => {
+  await signIn(page, { email: creator });
+  await page.goto(`/app/interviews/${interviewId}`);
 
-    // AIV-P1-165 §12, plain words: "Round 1", and a notes placeholder that says what to write.
-    await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText('Round 1Current round');
-    await expect(page.locator('#content')).not.toContainText(/structured screen|evidence defence|panel/i);
-    await expect(card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard')).toHaveAttribute(
-      'placeholder',
-      'What the candidate said or did',
-    );
-
-    // Scenario: Rate only what was tested (AIV-P1-165 §12). With nothing rated, the scorecard says nothing yet.
-    const submit = page.getByRole('button', { name: 'Submit scorecard' });
-    const rateOne = page.getByText(
-      'Rate at least one competency before submitting, or mark its questions Not asked or Not answered. Leave the rest unrated: they stay gaps.',
-    );
-    // A click before the page hydrates is lost, so it is repeated until the form answers.
-    await expect(async () => {
-      await submit.focus();
-      await page.keyboard.press('Enter');
-      await expect(rateOne).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await expectAccessible(page);
-
-    // AIV-P1-274, "Not shown without a note blocks the submit", by keyboard: the note says what to write, takes the
-    // focus, and nothing is submitted.
-    const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
-    const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
-    await ratings.getByRole('radio', { name: 'Not shown' }).focus();
-    await page.keyboard.press('Space');
-    await expect(effect(page).getByText('Evidence weakened')).toBeVisible();
-    await expect(submit).toBeEnabled();
+  // Scenario: Rate only what was tested (AIV-P1-165 §12). With nothing rated, the scorecard says nothing yet.
+  const submit = page.getByRole('button', { name: 'Submit scorecard' });
+  const rateOne = page.getByText(
+    'Rate at least one competency before submitting, or mark its questions Not asked or Not answered. Leave the rest unrated: they stay gaps.',
+  );
+  // A click before the page hydrates is lost, so it is repeated until the form answers.
+  await expect(async () => {
     await submit.focus();
     await page.keyboard.press('Enter');
-    const noNote = card(page, 'Retrieval and evaluation').getByRole('alert');
-    await expect(noNote).toHaveText('Write what you asked and what was missing.');
-    await expect(note).toBeFocused();
-    await expect(note).toHaveAttribute('aria-describedby', new RegExp(`${await noNote.getAttribute('id')}`));
-    // AIV-P1-288: the line under the button counts what to fix, and its summary takes the focus back to the note.
-    await expect(page.getByText('Not submitted: 1 to fix')).toBeVisible();
-    await expect(note).toBeInViewport();
-    const fix = page
-      .getByRole('list', { name: 'To fix before submitting' })
-      .getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' });
-    // The draft is saved, and says so beside the error rather than instead of it.
-    await expect(fix.locator('xpath=ancestor::ul/..')).toContainText('Draft saved.');
-    await fix.focus();
-    await page.keyboard.press('Enter');
-    await expect(note).toBeFocused();
-    await expect(note).toBeInViewport();
-    await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
-    await expectAccessible(page);
+    await expect(rateOne).toBeVisible({ timeout: 1000 });
+  }).toPass();
 
-    // Rate one competency by keyboard, with the note; "Cost and reliability" is left unrated, so it stays a gap.
-    const radio = ratings.getByRole('radio', { name: 'Clearly shown' });
-    await radio.focus();
-    await page.keyboard.press('Space');
-    await note.fill(NOTE);
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
-    await expect(rateOne).toHaveCount(0);
-    await expect(
-      page.getByRole('radiogroup', { name: /^Your assessment ?: Cost and reliability$/ }).getByRole('radio', {
-        checked: true,
-      }),
-    ).toHaveCount(0);
-    const notRecommended = page
-      .getByRole('radiogroup', { name: 'Next-stage recommendation' })
-      .getByRole('radio', { name: 'Do not recommend for Round 2' });
-    // Its autosave runs a moment later and disables Submit while it saves: the submit below waits for it to land.
-    const recommendationSaved = page.waitForResponse((r) => {
-      const body = r.request().postData() ?? '';
-      return body.includes('"draft"') && body.includes('not_recommended');
-    });
-    await notRecommended.focus();
-    await page.keyboard.press('Space');
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+  // AIV-P1-274, "Not shown without a note blocks the submit", by keyboard: the note says what to write, takes the
+  // focus, and nothing is submitted.
+  const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
+  const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
+  await ratings.getByRole('radio', { name: 'Not shown' }).focus();
+  await page.keyboard.press('Space');
+  await expect(effect(page).getByText('Evidence weakened')).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  const noNote = card(page, 'Retrieval and evaluation').getByRole('alert');
+  await expect(noNote).toHaveText('Write what you asked and what was missing.');
+  await expect(note).toBeFocused();
+  await expect(note).toHaveAttribute('aria-describedby', new RegExp(`${await noNote.getAttribute('id')}`));
+  // AIV-P1-288: the line under the button counts what to fix, and its summary takes the focus back to the note.
+  await expect(page.getByText('Not submitted: 1 to fix')).toBeVisible();
+  await expect(note).toBeInViewport();
+  const fix = page
+    .getByRole('list', { name: 'To fix before submitting' })
+    .getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' });
+  // The draft is saved, and says so beside the error rather than instead of it.
+  await expect(fix.locator('xpath=ancestor::ul/..')).toContainText('Draft saved.');
+  await fix.focus();
+  await page.keyboard.press('Enter');
+  await expect(note).toBeFocused();
+  await expect(note).toBeInViewport();
+  await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
 
-    // Scenario: Failure leaves nothing half done: the submit never reaches the server.
-    await page.route('**/*', (route) =>
-      route.request().method() === 'POST' && isSubmit(route.request().postData()) ? route.abort() : route.fallback(),
-    );
-    await recommendationSaved;
-    await expect(submit).toBeEnabled();
-    await submit.focus();
-    await page.keyboard.press('Enter');
-    // AIV-P1-172 "A scorecard with unrated competencies asks first": nothing is sent until "Submit anyway".
-    const ask = page.getByRole('alert').filter({ hasText: '1 of 2 competencies is not rated. Submit anyway?' });
-    await expect(ask).toBeVisible();
-    await expectAccessible(page);
-    // "Rate them" goes back to the form and sends nothing; the keyboard reaches both answers after Submit.
-    await page.keyboard.press('Tab');
-    await expect(ask.getByRole('button', { name: 'Rate them' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(ask).toHaveCount(0);
-    await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
-    await submit.focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(ask.getByRole('button', { name: 'Submit anyway' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Confirm and submit' }).click();
-    await expect(page.getByText('Not submitted. Your ratings are saved. Try again.')).toBeVisible();
-    await expect(submit).toBeEnabled();
-    // Its fade back from disabled reads as low contrast to axe until it ends.
-    await submit.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-    await expectAccessible(page);
-
-    // Scenario: Submitting applies the change: tried again.
-    await page.unrouteAll();
-    await submit.focus();
-    await page.keyboard.press('Enter');
-    await ask.getByRole('button', { name: 'Submit anyway' }).focus();
-    await page.keyboard.press('Enter');
-    // Focus: Submit stays enabled beside the open card, and Escape from the card returns focus to it (WCAG 2.4.3).
-    await expect(submit).toBeEnabled();
-    await page.getByRole('button', { name: 'Confirm and submit' }).focus();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Confirm and submit' })).toHaveCount(0);
-    await expect(submit).toBeFocused();
-    await page.keyboard.press('Enter');
-    await ask.getByRole('button', { name: 'Submit anyway' }).focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Confirm and submit' }).click();
-    // The artboard's ok note: a status region with its tick, its words and "See the ranking" inline.
-    const confirmed = page
-      .getByRole('status')
-      .filter({ hasText: `Scorecard submitted and logged. Daniel Novak ${theme}’s assessment has been updated.` });
-    await expect(confirmed).toBeVisible();
-    await expect(confirmed.getByRole('link', { name: 'See the ranking' })).toBeVisible();
-    await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Submit scorecard' })).toHaveCount(0);
-    // AIV-P1-279: the interview's round no longer reads "Current round" once its scorecard is in.
-    await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText(
-      'Round 1Done: scorecard submitted',
-    );
-    await expectAccessible(page);
-
-    // The ranking reads the new snapshot; "Do not recommend" changed no stage and he is still listed.
-    await confirmed.getByRole('link', { name: 'See the ranking' }).click();
-    // The first visit to the ranking in a shard compiles it under `next dev`: wait for the navigation, not 5 s of assertion.
-    await page.waitForURL(/\/app\/jobs\/[^/]+\/candidates/, { timeout: 60_000 });
-    const row = page
-      .getByRole('table', { name: 'Ranked candidates' })
-      .getByRole('row')
-      .filter({ hasText: `Daniel Novak ${theme}` });
-    await expect(row).toContainText('75');
-    // The submit completes the round (AIV-P2-007 shows it) and changes no intake stage: the recommendation moves nobody.
-    await expect(row).toContainText('Round 1 complete');
-
-    // AIV-P1-279 "The stepper follows the job": the Interviews step names Round 1 and counts the round's scorecards in,
-    // as the ranking's rows show them (each theme submits one of the round's two, in either order). With both in,
-    // Round 1 is done; with one, Round 1 is Now. Decision is Now once the round is done: the pack waits for decisions.
-    const stages = page.getByRole('navigation', { name: 'Stages of this job' });
-    const complete = await page
-      .getByRole('table', { name: 'Ranked candidates' })
-      .getByRole('row')
-      .filter({ hasText: 'Round 1 complete' })
-      .count();
-    await expect(stages.getByRole('link', { name: /Interviews · Round 1/ })).toHaveAccessibleName(
-      `6. Interviews · Round 1 ${complete === 2 ? 'Done' : 'Now'}`,
-    );
-    await expect(stages.getByRole('link', { name: /Decision/ })).toHaveAccessibleName(
-      `7. Decision ${complete === 2 ? 'Now' : 'Not started'}`,
-    );
-
-    // AIV-P1-287 "Current scores beside the snapshot" and "Interview results on the card": the pack keeps the 55 he
-    // joined with and shows the 75 now, changed by this scorecard, with its recommendation (the creator ran the
-    // interview and is an admin, so may see it).
-    await page.goto(packPath);
-    const member = page.getByRole('region', { name: `Daniel Novak ${theme}` });
-    await expect(member.getByText(/^75 now · 55 when added on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
-    await expect(member.getByText('Changed by: Round 1 scorecard')).toBeVisible();
-    await expect(member.getByRole('list', { name: 'Interview results' })).toHaveText(
-      /^Round 1 · 1 scorecard · .+ · Recommendation: Do not recommend for Round 2$/,
-    );
-    await expectAccessible(page);
+  // Rate one competency by keyboard, with the note; "Cost and reliability" is left unrated, so it stays a gap.
+  const radio = ratings.getByRole('radio', { name: 'Clearly shown' });
+  await radio.focus();
+  await page.keyboard.press('Space');
+  await note.fill(NOTE);
+  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+  await expect(rateOne).toHaveCount(0);
+  await expect(
+    page.getByRole('radiogroup', { name: /^Your assessment ?: Cost and reliability$/ }).getByRole('radio', {
+      checked: true,
+    }),
+  ).toHaveCount(0);
+  const notRecommended = page
+    .getByRole('radiogroup', { name: 'Next-stage recommendation' })
+    .getByRole('radio', { name: 'Do not recommend for Round 2' });
+  // Its autosave runs a moment later and disables Submit while it saves: the submit below waits for it to land.
+  const recommendationSaved = page.waitForResponse((r) => {
+    const body = r.request().postData() ?? '';
+    return body.includes('"draft"') && body.includes('not_recommended');
   });
-}
+  await notRecommended.focus();
+  await page.keyboard.press('Space');
+  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+
+  // Scenario: Failure leaves nothing half done: the submit never reaches the server.
+  await page.route('**/*', (route) =>
+    route.request().method() === 'POST' && isSubmit(route.request().postData()) ? route.abort() : route.fallback(),
+  );
+  await recommendationSaved;
+  await expect(submit).toBeEnabled();
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  // AIV-P1-172 "A scorecard with unrated competencies asks first": nothing is sent until "Submit anyway".
+  const ask = page.getByRole('alert').filter({ hasText: '1 of 2 competencies is not rated. Submit anyway?' });
+  await expect(ask).toBeVisible();
+  // "Rate them" goes back to the form and sends nothing; the keyboard reaches both answers after Submit.
+  await page.keyboard.press('Tab');
+  await expect(ask.getByRole('button', { name: 'Rate them' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(ask).toHaveCount(0);
+  await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(ask.getByRole('button', { name: 'Submit anyway' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Confirm and submit' }).click();
+  await expect(page.getByText('Not submitted. Your ratings are saved. Try again.')).toBeVisible();
+  await expect(submit).toBeEnabled();
+
+  // Scenario: Submitting applies the change: tried again.
+  await page.unrouteAll();
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  await ask.getByRole('button', { name: 'Submit anyway' }).focus();
+  await page.keyboard.press('Enter');
+  // Focus: Submit stays enabled beside the open card, and Escape from the card returns focus to it (WCAG 2.4.3).
+  await expect(submit).toBeEnabled();
+  await page.getByRole('button', { name: 'Confirm and submit' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Confirm and submit' })).toHaveCount(0);
+  await expect(submit).toBeFocused();
+  await page.keyboard.press('Enter');
+  await ask.getByRole('button', { name: 'Submit anyway' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Confirm and submit' }).click();
+  // The artboard's ok note: a status region with its tick, its words and "See the ranking" inline.
+  const confirmed = page
+    .getByRole('status')
+    .filter({ hasText: `Scorecard submitted and logged. Daniel Novak’s assessment has been updated.` });
+  await expect(confirmed).toBeVisible();
+  await expect(confirmed.getByRole('link', { name: 'See the ranking' })).toBeVisible();
+  await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit scorecard' })).toHaveCount(0);
+  // AIV-P1-279: the interview's round no longer reads "Current round" once its scorecard is in.
+  await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText('Round 1Done: scorecard submitted');
+
+  // The ranking reads the new snapshot; "Do not recommend" changed no stage and he is still listed.
+  await confirmed.getByRole('link', { name: 'See the ranking' }).click();
+  // The first visit to the ranking in a shard compiles it under `next dev`: wait for the navigation, not 5 s of assertion.
+  await page.waitForURL(/\/app\/jobs\/[^/]+\/candidates/, { timeout: 60_000 });
+  const row = page
+    .getByRole('table', { name: 'Ranked candidates' })
+    .getByRole('row')
+    .filter({ hasText: 'Daniel Novak' });
+  await expect(row).toContainText('75');
+  // The submit completes the round (AIV-P2-007 shows it) and changes no intake stage: the recommendation moves nobody.
+  await expect(row).toContainText('Round 1 complete');
+
+  // AIV-P1-287 "Current scores beside the snapshot" and "Interview results on the card": the pack keeps the 55 he
+  // joined with and shows the 75 now, changed by this scorecard, with its recommendation (the creator ran the
+  // interview and is an admin, so may see it).
+  await page.goto(packPath);
+  const member = page.getByRole('region', { name: `Daniel Novak` });
+  await expect(member.getByText(/^75 now · 55 when added on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
+  await expect(member.getByText('Changed by: Round 1 scorecard')).toBeVisible();
+  await expect(member.getByRole('list', { name: 'Interview results' })).toHaveText(
+    /^Round 1 · 1 scorecard · .+ · Recommendation: Do not recommend for Round 2$/,
+  );
+  await expectAccessible(page);
+});

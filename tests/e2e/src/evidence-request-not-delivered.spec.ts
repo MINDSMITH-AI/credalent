@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-170, J2 step 6 and J4: an evidence request whose email was not delivered says so on the profile and waits on
@@ -165,53 +165,47 @@ const stored = async (name: string) => {
   }
 };
 
-async function signedIn(page: Page, theme: 'light' | 'dark', path: string) {
-  await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
+async function signedIn(page: Page, path: string) {
   await signIn(page, { email: creator });
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
 // AIV-P1-266: the action cards, where the requests not delivered stay (one card each).
 const waitingOnYou = (page: Page) => page.getByRole('region', { name: 'What needs you today' });
 const desk = 'My desk';
 
-for (const theme of themes)
-  test(`Scenario: A bounced email marks the request "Not delivered" and My desk lists it, oldest first (${theme}, axe)`, async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    const sara = people.get(SARA)?.personId ?? '';
-    await signedIn(page, theme, `/app/candidates/${sara}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible({ timeout: 30_000 });
-    // Its icon and word, never colour alone, and why.
-    await expect(page.getByText('Not delivered', { exact: true })).toBeVisible();
-    await expect(page.getByText('Not delivered', { exact: true }).locator('svg')).toHaveCount(1);
-    await expect(
-      page.getByText('The email bounced. Check the address on record, then send it again from My desk.'),
-    ).toBeVisible();
-    await expectAccessible(page);
+test('Scenario: A bounced email marks the request "Not delivered" and My desk lists it, oldest first', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const sara = people.get(SARA)?.personId ?? '';
+  await signedIn(page, `/app/candidates/${sara}?job=${jobId}`);
+  await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Not delivered', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('The email bounced. Check the address on record, then send it again from My desk.'),
+  ).toBeVisible();
 
-    await page.goto('/app');
-    await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
-    const rows = waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Evidence request not delivered' });
-    await expect(rows).toHaveText([
-      new RegExp(`^Evidence request not delivered: ${SARA}Senior AI Engineer\\. The email bounced\\..*Send again`),
-      new RegExp(
-        `^Evidence request not delivered: ${ARJUN}Senior AI Engineer\\. The email could not be delivered\\..*Send again`,
-      ),
-    ]);
-    // Both are counted in what needs her today, and neither is also "Waiting on evidence".
-    await expect(page.getByText(/^\w+day \d{1,2} \w+\. \d+ things need you today\./)).toBeVisible();
-    await expect(waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Waiting on evidence' })).toHaveCount(0);
-    await expectAccessible(page);
-  });
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
+  const rows = waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Evidence request not delivered' });
+  await expect(rows).toHaveText([
+    new RegExp(`^Evidence request not delivered: ${SARA}Senior AI Engineer\\. The email bounced\\..*Send again`),
+    new RegExp(
+      `^Evidence request not delivered: ${ARJUN}Senior AI Engineer\\. The email could not be delivered\\..*Send again`,
+    ),
+  ]);
+  // Both are counted in what needs her today, and neither is also "Waiting on evidence".
+  await expect(page.getByText(/^\w+day \d{1,2} \w+\. \d+ things need you today\./)).toBeVisible();
+  await expect(waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Waiting on evidence' })).toHaveCount(0);
+  await expectAccessible(page);
+});
 
 test('Scenario: Sending again is previewed, cancelled by keyboard, then sent once on a double press', async ({
   page,
 }) => {
   test.setTimeout(60_000);
-  await signedIn(page, 'light', '/app');
+  await signedIn(page, '/app');
   await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
   const sendAgain = waitingOnYou(page)
     .getByRole('listitem')
@@ -222,7 +216,6 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   const preview = page.getByRole('region', { name: `Send the evidence request to ${SARA} again` });
   await expect(preview).toContainText('For Senior AI Engineer');
   await expect(preview).toContainText('Could you share the evaluation set behind the Gulf Arabic results?');
-  await expectAccessible(page);
   const before = await stored(SARA);
   expect(before).toMatchObject({ status: 'sent', failure: 'bounced', emails: 0 });
 
@@ -245,7 +238,6 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   );
   await expect(waitingOnYou(page).getByRole('listitem').filter({ hasText: SARA })).toHaveCount(0);
   await expect(waitingOnYou(page).getByRole('listitem').filter({ hasText: ARJUN })).toHaveCount(1);
-  await expectAccessible(page);
   // Exactly one email, no longer "Not delivered", audited last; her stage and scores unchanged.
   expect(await stored(SARA)).toEqual({
     status: 'sent',

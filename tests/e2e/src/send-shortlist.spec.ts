@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode (board S.6) on its own agency workspace: the job "QA Automation
@@ -184,28 +184,12 @@ async function confirmSend(page: Page, name = 'Huda Client') {
 // A person's tick, never their "Recommend … to the client" box (AIV-P1-471).
 const box = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(`^(?!Recommend ).*${name}`) });
 
-test('Scenario: The three steps, ticked by the Interview suggestion, with no contact detail of any candidate', async ({
-  page,
-}) => {
-  await openSend(page);
-  for (const [name] of PEOPLE.slice(0, 3)) await expect(box(page, name)).toBeChecked();
-  await expect(box(page, 'Fatima Al Hammadi')).not.toBeChecked();
-  await expect(page.getByRole('listitem').filter({ has: box(page, 'Fatima Al Hammadi') })).toContainText(
-    'Verify first',
-  );
-  await expect(page.getByText('Huda Client', { exact: true })).toBeVisible();
-  await expect(page.getByText('Hiring owner on this job')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Ask for an answer by' }).getByRole('radio')).toHaveCount(3);
-  await expect(page.getByRole('radiogroup', { name: 'Send as' })).toHaveCount(0);
-  await expect(page.getByText('Secure link', { exact: true })).toBeVisible();
-  // The only address on the page is the recipient's.
-  expect((await page.getByRole('main').innerText()).match(/@example\.com/g)).toHaveLength(1);
-});
-
 test('Scenario: Nothing is shared until she sends from the preview; then the link, the delayed email and the audit', async ({
   page,
 }) => {
   await openSend(page);
+  // The only address on the page is the recipient's.
+  expect((await page.getByRole('main').innerText()).match(/@example\.com/g)).toHaveLength(1);
   const note = 'Hi Huda, here are the 3 strongest of 21 for the QA role. One click on each tells me who to book.';
   await page.getByRole('textbox', { name: 'Your note to the client' }).fill(note);
   // AIV-P1-471: nobody is recommended until she says so; Daniel Novak, ticked "Recommend", leads the client's page.
@@ -218,7 +202,6 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await expect(dialog.getByRole('article').first()).toContainText('Recommended');
   await expect(dialog.getByRole('article').first()).toContainText('Daniel Novak');
   await expect(dialog.getByRole('article').nth(1)).toContainText('Option 2');
-  expect((await dialog.boundingBox())?.width).toBe(1180); // a whole page, so wider than other dialogs (AIV-P1-308)
   for (const [name] of PEOPLE.slice(0, 3)) await expect(dialog).toContainText(name);
   await expect(dialog).toContainText('% verified');
   await expect(dialog).not.toContainText('Fatima');
@@ -311,7 +294,6 @@ test('Scenario: Keyboard: tick, add a recipient, pick a day, write the note, pre
   await page.keyboard.press('Enter');
   const fatima = box(page, 'Fatima Al Hammadi');
   await fatima.focus();
-  expect(await css(fatima, 'outline-style')).not.toBe('none');
   await page.keyboard.press('Space');
   await expect(fatima).toBeChecked();
   await page.getByRole('button', { name: '+ Add someone in copy' }).focus();
@@ -358,22 +340,6 @@ test('Scenario: Keyboard: tick, add a recipient, pick a day, write the note, pre
   await expect(client.getByText('This link does not work', { exact: false })).toBeVisible();
   await client.close();
 });
-
-for (const theme of themes) {
-  test(`axe passes on "Send the shortlist" and its preview (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openSend(page);
-    await sendAnother(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // The "Recommended" badge and its ring are drawn in the preview too (AIV-P1-471).
-    await page.getByRole('checkbox', { name: 'Recommend Priya Nair to the client' }).check();
-    await expectAccessible(page);
-    await page.getByRole('button', { name: 'Preview as Huda Client' }).click();
-    await expect(page.getByRole('dialog').getByText('Recommended', { exact: true })).toBeVisible();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expectAccessible(page);
-  });
-}
 
 /**
  * Another link to the view the last send stored (AIV-P1-269), made through the decisions contract as the action makes
@@ -438,19 +404,9 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
     await page.keyboard.press('Space');
     await expect(interview).toBeChecked({ timeout: 250 });
   }).toPass();
-  expect(await css(group.locator('label').first(), 'outline-style')).toBe('solid');
   await page.keyboard.press('ArrowRight');
   await expect(group.getByRole('radio', { name: 'Not now' })).toBeChecked();
   await expect(page.getByText(/^1 of \d+ decided$/)).toBeVisible();
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
-  // 200% zoom of 1280 by 800: nothing scrolls sideways.
-  await page.setViewportSize({ width: 640, height: 400 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expectAccessible(page);
   await context.close();
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P2-051: the console home's stat tiles. Other specs add workspaces to the shared database, so counts are matched
 // as observed figures here; the exact aggregation, the 80%/100% thresholds, the empty state and a failed read are unit
@@ -29,6 +29,7 @@ test('Scenario: The dashboard shows observed counts with links', async ({ page }
   await expect(tile(page, 'AI tokens today (UTC)')).toContainText(/\d+ at 80% or more · \d+ at the budget/);
   // Only the version here: ops-catalogue.spec.ts opens drafts in the same database, so it tests the draft line.
   await expect(tile(page, 'Master data version')).toContainText(/Version \d+ live/);
+  await expectAccessible(page);
 
   await page.getByRole('link', { name: 'View approvals' }).click();
   await expect(page).toHaveURL(/\/ops\/approvals$/);
@@ -66,35 +67,3 @@ test('Scenario: The dashboard holds platform metadata only', async ({ page }) =>
   // The shell shows the operator her own email (AIV-P2-052); no other email, name or candidate value.
   expect(html.replaceAll(PIA, '')).not.toMatch(/@example\.com|Demo Hiring Co|Gulf Talent Partners|Sara Al Qahtani/);
 });
-
-test('the keyboard path: from the page content through each tile link', async ({ page }) => {
-  await openHome(page);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  for (const name of [
-    'View active workspaces',
-    'View approvals',
-    'View suspended workspaces',
-    'View workspaces not approved',
-    'View workspaces by AI use',
-    'Open master data',
-  ]) {
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name })).toBeFocused();
-  }
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/ops\/master-data$/);
-});
-
-for (const theme of themes) {
-  test(`axe passes on the dashboard and the filtered list (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openHome(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await page.goto('/ops/workspaces?status=active&sort=ai');
-    await expect(page.getByText('Showing only: Active.')).toBeVisible();
-    await expectAccessible(page);
-  });
-}

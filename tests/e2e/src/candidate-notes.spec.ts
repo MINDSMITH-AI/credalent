@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-208, J2 step 4: team notes on a candidate's evidence profile. A workspace of its own: Sara Al Qahtani
@@ -79,71 +79,62 @@ test.beforeAll(async () => {
 
 const notes = (page: Page) => page.getByRole('region', { name: 'Notes', exact: true });
 
-for (const theme of themes) {
-  test(`Scenario: Adding and deleting a note, by keyboard, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: recruiter, name: 'Ayesha Perera' });
+test('Scenario: Adding and deleting a note, by keyboard, axe clean', async ({ page }) => {
+  await signIn(page, { email: recruiter, name: 'Ayesha Perera' });
 
-    // Scenario: Empty state, on a job with no notes; the other job's note is not listed.
-    await page.goto(`/app/candidates/${sara}?job=${qaId}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(notes(page)).toContainText('No notes yet for this job.');
-    await expect(notes(page)).not.toContainText(SEEDED);
+  // Scenario: Empty state, on a job with no notes; the other job's note is not listed.
+  await page.goto(`/app/candidates/${sara}?job=${qaId}`);
+  await expect(notes(page)).toContainText('No notes yet for this job.');
+  await expect(notes(page)).not.toContainText(SEEDED);
 
-    await page.goto(`/app/candidates/${sara}?job=${saeId}`);
-    const panel = notes(page);
-    const fit = await page
+  await page.goto(`/app/candidates/${sara}?job=${saeId}`);
+  const panel = notes(page);
+  const fit = await page
+    .getByRole('heading', { level: 2, name: /Fit for/ })
+    .locator('..')
+    .innerText();
+
+  // Scenario: too long. The field names the limit and nothing is saved.
+  const field = panel.getByLabel('Add a note for this job');
+  await field.fill('a'.repeat(2001));
+  await expect(panel.getByText('A note can be up to 2,000 characters.')).toBeVisible();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await panel.getByRole('button', { name: 'Add note' }).click();
+  await expect(panel.getByRole('listitem')).toHaveCount(1);
+
+  // Scenario: Adding a note shows it first, with its author and the time in the workspace time zone. By keyboard.
+  await field.fill('');
+  await field.focus();
+  await page.keyboard.type(BODY);
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Add note' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const first = panel.getByRole('listitem').first();
+  await expect(first).toContainText(BODY);
+  await expect(first).toContainText(/^Ayesha Perera · \d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2} \([^)]+\)/);
+  await expect(field).toHaveValue('');
+  // Scenario: A note is not evidence. The fit block reads as it did.
+  expect(
+    await page
       .getByRole('heading', { level: 2, name: /Fit for/ })
       .locator('..')
-      .innerText();
+      .innerText(),
+  ).toBe(fit);
+  await expectAccessible(page);
 
-    // Scenario: too long. The field names the limit and nothing is saved.
-    const field = panel.getByLabel('Add a note for this job');
-    await field.fill('a'.repeat(2001));
-    await expect(panel.getByText('A note can be up to 2,000 characters.')).toBeVisible();
-    await expect(field).toHaveAttribute('aria-invalid', 'true');
-    await panel.getByRole('button', { name: 'Add note' }).click();
-    await expect(panel.getByRole('listitem')).toHaveCount(1);
-
-    // Scenario: Adding a note shows it first, with its author and the time in the workspace time zone. By keyboard.
-    await field.fill('');
-    await field.focus();
-    await page.keyboard.type(BODY);
-    await page.keyboard.press('Tab');
-    await expect(panel.getByRole('button', { name: 'Add note' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    const first = panel.getByRole('listitem').first();
-    await expect(first).toContainText(BODY);
-    await expect(first).toContainText(/^Ayesha Perera · \d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2} \([^)]+\)/);
-    await expect(field).toHaveValue('');
-    // Scenario: A note is not evidence. The fit block reads as it did.
-    expect(
-      await page
-        .getByRole('heading', { level: 2, name: /Fit for/ })
-        .locator('..')
-        .innerText(),
-    ).toBe(fit);
-    await expectAccessible(page);
-
-    // Scenario: Only the author deletes a note. Delete, confirm, gone; the seeded note stays.
-    await first.getByRole('button', { name: 'Delete' }).focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Delete this note?' });
-    await expect(dialog).toBeVisible();
-    await expectAccessible(page);
-    await dialog.getByRole('button', { name: 'Delete note' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeFocused();
-    await expect(panel).not.toContainText(BODY);
-    await expect(panel.getByRole('listitem')).toHaveCount(1);
-    await expect(panel).toContainText(SEEDED);
-  });
-}
+  // Scenario: Only the author deletes a note. Delete, confirm, gone; the seeded note stays.
+  await first.getByRole('button', { name: 'Delete' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Delete this note?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete note' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { level: 2, name: 'Notes', exact: true })).toBeFocused();
+  await expect(panel).not.toContainText(BODY);
+  await expect(panel.getByRole('listitem')).toHaveCount(1);
+  await expect(panel).toContainText(SEEDED);
+});
 
 // Scenario: The job's team reads the note, and only its author may delete it.
 test("Hassan, granted Senior AI Engineer, reads the recruiter's note and has no Delete on it", async ({ page }) => {

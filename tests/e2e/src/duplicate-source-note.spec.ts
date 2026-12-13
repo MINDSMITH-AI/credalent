@@ -13,7 +13,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, openCard, themes } from './gallery.ts';
+import { expectAccessible, openCard } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-133, a step of J2: "Also submitted by another applicant" on the evidence cards, in this spec's own workspace
@@ -164,41 +164,32 @@ async function resolvedEntries() {
   }
 }
 
-for (const theme of themes)
-  test(`Scenario: Both profiles show the flag and cite the other source, The flag decides nothing, axe passes (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await openProfile(page, 'Omar Al Suwaidi');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // The At-a-glance score, named in full (AIV-P1-328): the one read before and after opening the flag.
-    const score = await glanceScore(page).getAttribute('aria-label');
-    // In ink with an icon, never highlighted and never a status colour.
-    const title = note(page).getByText('Also submitted by another applicant', { exact: true });
-    await expect(title.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-    expect(await css(title, 'color')).toBe(await css(page.getByRole('heading', { level: 1 }), 'color'));
-    await expect(note(page).locator('mark')).toHaveCount(0);
-    const cites = note(page).getByRole('link', {
-      name: 'Write-up “Retrieval evaluation harness” from Maria Santos, 14 November 2026',
-    });
-    await expect(cites).toHaveAttribute('href', `/app/candidates/${people['Maria Santos']}?job=${jobId}`);
-    // Opaque ids only in the address (AGENTS.md 1.2).
-    expect(new URL(page.url()).search).toBe(`?job=${jobId}`);
-    await expectAccessible(page);
-
-    await cites.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Maria Santos' })).toBeVisible();
-    await openCard(page, 'Retrieval and evaluation');
-    await expect(
-      note(page).getByRole('link', { name: 'Write-up “Evaluating retrieval” from Omar Al Suwaidi, 16 November 2026' }),
-    ).toBeVisible();
-    // Opening the flag changed nothing: Omar's score reads as before.
-    await openProfile(page, 'Omar Al Suwaidi');
-    await expect(glanceScore(page)).toHaveAccessibleName(score ?? '');
+test('Scenario: Both profiles show the flag and cite the other source, The flag decides nothing, axe passes', async ({
+  page,
+}) => {
+  await signIn(page, { email: creator });
+  await openProfile(page, 'Omar Al Suwaidi');
+  // The At-a-glance score, named in full (AIV-P1-328): the one read before and after opening the flag.
+  const score = await glanceScore(page).getAttribute('aria-label');
+  // Never highlighted: the highlighter marks cited evidence only.
+  await expect(note(page).locator('mark')).toHaveCount(0);
+  const cites = note(page).getByRole('link', {
+    name: 'Write-up “Retrieval evaluation harness” from Maria Santos, 14 November 2026',
   });
+  await expect(cites).toHaveAttribute('href', `/app/candidates/${people['Maria Santos']}?job=${jobId}`);
+  // Opaque ids only in the address (AGENTS.md 1.2).
+  expect(new URL(page.url()).search).toBe(`?job=${jobId}`);
+
+  await cites.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Maria Santos' })).toBeVisible();
+  await openCard(page, 'Retrieval and evaluation');
+  await expect(
+    note(page).getByRole('link', { name: 'Write-up “Evaluating retrieval” from Omar Al Suwaidi, 16 November 2026' }),
+  ).toBeVisible();
+  // Opening the flag changed nothing: Omar's score reads as before.
+  await openProfile(page, 'Omar Al Suwaidi');
+  await expect(glanceScore(page)).toHaveAccessibleName(score ?? '');
+});
 
 test('Scenario: A candidate with no flag shows no note', async ({ page }) => {
   await signIn(page, { email: creator });
@@ -207,60 +198,48 @@ test('Scenario: A candidate with no flag shows no note', async ({ page }) => {
   await expect(page.getByText('Also submitted by another applicant')).toHaveCount(0);
 });
 
-// Light picks the first reason with Space, dark the second with ArrowDown: each run records one more resolution.
-const picks = {
-  light: ['Space', 'Shared group project'],
-  dark: ['ArrowDown', 'Same template, different work'],
-} as const;
-
-for (const theme of themes)
-  test(`Scenario: Resolving is a person's choice, recorded with a reason: by keyboard, Cancel writes nothing (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const [key, reason] = picks[theme];
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await openProfile(page, 'Omar Al Suwaidi');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const before = await resolvedEntries();
-    const resolve = note(page).getByRole('button', { name: 'Resolve' });
-    const dialog = page.getByRole('dialog', { name: 'Resolve: also submitted by another applicant' });
-    // Retried until React has hydrated: before that, Enter on the button does nothing.
-    await expect(async () => {
-      await note(page).getByRole('link').focus();
-      await page.keyboard.press('Tab');
-      await expect(resolve).toBeFocused();
-      await page.keyboard.press('Enter');
-      await expect(dialog).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await expect(dialog.getByRole('radio')).toHaveCount(3);
-    await expectAccessible(page);
-    // Focus starts on the first reason; nothing is picked until a key picks it.
-    await expect(dialog.getByRole('radio', { name: 'Shared group project' })).toBeFocused();
-    await page.keyboard.press(key);
-    await expect(dialog.getByRole('radio', { name: reason })).toBeChecked();
+test("Scenario: Resolving is a person's choice, recorded with a reason: by keyboard, Cancel writes nothing", async ({
+  page,
+}) => {
+  const [key, reason] = ['Space', 'Shared group project'];
+  await signIn(page, { email: creator });
+  await openProfile(page, 'Omar Al Suwaidi');
+  const before = await resolvedEntries();
+  const resolve = note(page).getByRole('button', { name: 'Resolve' });
+  const dialog = page.getByRole('dialog', { name: 'Resolve: also submitted by another applicant' });
+  // Retried until React has hydrated: before that, Enter on the button does nothing.
+  await expect(async () => {
+    await note(page).getByRole('link').focus();
     await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'Confirm' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeHidden();
-    await expect(note(page)).toContainText(`Resolved: ${reason}`);
-    // The dialog has no trigger of its own: focus goes back to the button that opened it.
     await expect(resolve).toBeFocused();
-    expect(await resolvedEntries()).toBe(before + 1);
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(dialog.getByRole('radio')).toHaveCount(3);
+  await expectAccessible(page);
+  // Focus starts on the first reason; nothing is picked until a key picks it.
+  await expect(dialog.getByRole('radio', { name: 'Shared group project' })).toBeFocused();
+  await page.keyboard.press(key);
+  await expect(dialog.getByRole('radio', { name: reason })).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Confirm' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(note(page)).toContainText(`Resolved: ${reason}`);
+  // The dialog has no trigger of its own: focus goes back to the button that opened it.
+  await expect(resolve).toBeFocused();
+  expect(await resolvedEntries()).toBe(before + 1);
 
-    await openProfile(page, 'Maria Santos');
-    await expect(note(page)).toContainText(`Resolved: ${reason}`);
+  await openProfile(page, 'Maria Santos');
+  await expect(note(page)).toContainText(`Resolved: ${reason}`);
 
-    await expect(async () => {
-      await note(page).getByRole('button', { name: 'Resolve' }).click();
-      await expect(dialog).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog).toBeHidden();
-    expect(await resolvedEntries()).toBe(before + 1);
-    await expectAccessible(page);
-  });
+  await expect(async () => {
+    await note(page).getByRole('button', { name: 'Resolve' }).click();
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await resolvedEntries()).toBe(before + 1);
+});

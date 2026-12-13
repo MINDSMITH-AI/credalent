@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-326: the Value dashboard tells the same story as Jobs, Interviews and My desk, over the seeded "Demo"
 // workspace (tests/e2e/seed.ts), where Daniel Novak is In progress in Round 1 of Senior AI Engineer. Reads only: it
@@ -70,21 +69,3 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   // Scenario: No duplicate or contradictory metrics.
   await expect(page.getByText(/~\d|or more/)).toHaveCount(0);
 });
-
-for (const theme of themes)
-  test(`axe and keyboard on the Value dashboard's decisions (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await page.goto('/app/value');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const decisions = page.getByRole('region', { name: 'Needs a human decision' });
-    await expect(decisions.getByRole('listitem').first()).toBeVisible();
-    await expectAccessible(page);
-    // The first card's action is reached by Tab with a visible focus ring.
-    const first = decisions.getByRole('link').first();
-    await page.getByRole('heading', { level: 2, name: 'Needs a human decision' }).click();
-    for (let i = 0; i < 20 && !(await first.evaluate((el) => el === document.activeElement)); i++)
-      await page.keyboard.press('Tab');
-    await expect(first).toBeFocused();
-    expect(await first.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
-  });

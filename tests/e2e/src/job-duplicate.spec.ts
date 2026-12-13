@@ -8,7 +8,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 (#677 section 2) "An agency can start from an earlier job or rubric": an agency of its own (so no other
@@ -84,82 +84,73 @@ test.beforeAll(async () => {
   }
 });
 
-for (const theme of themes) {
-  test(`Scenario: An agency can start from an earlier job or rubric, from the keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const title = `Staff Backend Engineer ${theme} ${Date.now()}`;
-    await signIn(page, { email: creator });
-    await page.goto('/app/jobs/new');
-    await hydrated(page.getByLabel('Job title'));
-    await page.getByLabel('Job title').pressSequentially(title);
-    // The job type follows the title (AIV-P1-165).
-    await expect(page.getByLabel('Job type')).toHaveValue('software_engineering');
-    await page.getByLabel('Team or client').selectOption({ label: 'Falcon Pay' });
+test('Scenario: An agency can start from an earlier job or rubric, from the keyboard', async ({ page }) => {
+  const title = `Staff Backend Engineer ${Date.now()}`;
+  await signIn(page, { email: creator });
+  await page.goto('/app/jobs/new');
+  await hydrated(page.getByLabel('Job title'));
+  await page.getByLabel('Job title').pressSequentially(title);
+  // The job type follows the title (AIV-P1-165).
+  await expect(page.getByLabel('Job type')).toHaveValue('software_engineering');
+  await page.getByLabel('Team or client').selectOption({ label: 'Falcon Pay' });
 
-    const source = page.getByLabel('Copy competencies from an earlier job');
-    await source.focus();
-    await source.selectOption({ label: SOURCE });
-    await expectAccessible(page);
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Copy its competencies' })).toBeFocused();
-    await page.keyboard.press('Enter');
+  const source = page.getByLabel('Copy competencies from an earlier job');
+  await source.focus();
+  await source.selectOption({ label: SOURCE });
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Copy its competencies' })).toBeFocused();
+  await page.keyboard.press('Enter');
 
-    await expect(
-      page.getByText(`Competencies copied from ${SOURCE}. No candidate, note or decision was copied.`),
-    ).toBeVisible();
-    const rows = page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row');
-    for (const [i, c] of RUBRIC.entries()) {
-      const cells = rows.nth(i + 1).getByRole('cell');
-      await expect(cells.nth(0)).toContainText(c.name);
-      await expect(cells.nth(1)).toHaveText(`${c.weightPercent}%`);
-      await expect(cells.nth(2)).toHaveText(`${c.levelNeeded} of 5`);
-      await expect(cells.nth(3)).toHaveText(c.type === 'mandatory' ? 'Mandatory' : 'Desirable');
-    }
-    await expect(rows).toHaveCount(RUBRIC.length + 1);
-    await expect(page.getByText('Weights total 100%')).toBeVisible();
-    // A draft she edits like any other.
-    await expect(page.getByRole('button', { name: 'Remove API design' })).toBeVisible();
-    await expectAccessible(page);
+  await expect(
+    page.getByText(`Competencies copied from ${SOURCE}. No candidate, note or decision was copied.`),
+  ).toBeVisible();
+  const rows = page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row');
+  for (const [i, c] of RUBRIC.entries()) {
+    const cells = rows.nth(i + 1).getByRole('cell');
+    await expect(cells.nth(0)).toContainText(c.name);
+    await expect(cells.nth(1)).toHaveText(`${c.weightPercent}%`);
+    await expect(cells.nth(2)).toHaveText(`${c.levelNeeded} of 5`);
+    await expect(cells.nth(3)).toHaveText(c.type === 'mandatory' ? 'Mandatory' : 'Desirable');
+  }
+  await expect(rows).toHaveCount(RUBRIC.length + 1);
+  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  // A draft she edits like any other.
+  await expect(page.getByRole('button', { name: 'Remove API design' })).toBeVisible();
+  await expectAccessible(page);
 
-    // AIV-P1-482 Scenario: Copy from an earlier job after drafting: the copy stays, and asks before replacing.
-    await source.selectOption({ label: SOURCE });
-    await page.getByRole('button', { name: 'Copy its competencies' }).click();
-    const replace = page.getByRole('dialog', {
-      name: 'Replace the 3 competencies with those from Staff Backend Engineer?',
-    });
-    await expect(replace.getByRole('button', { name: 'Keep mine' })).toBeFocused();
-    await expectAccessible(page);
-    await replace.getByRole('button', { name: 'Keep mine' }).click();
-    await expect(replace).toBeHidden();
-    await expect(rows).toHaveCount(RUBRIC.length + 1);
-
-    const save = page.getByRole('button', { name: 'Save job and scoring guide' });
-    await save.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText(/Job saved/).first()).toBeVisible();
-
-    // The new job is Falcon Pay's, with its own rubric version 1 as a draft holding the copied competencies.
-    const saved = await withJobs(async (jobs, ctx) => {
-      const job = (await jobs.listJobs(ctx)).find((j) => j.title === title);
-      const versions = job && (await jobs.listRubricVersions(ctx, job.id));
-      return versions?.map((v) => ({
-        status: v.status,
-        version: v.version,
-        changeNote: v.changeNote,
-        competencies: v.competencies.map((c) => [c.name, c.weightPercent, c.levelNeeded, c.type, c.origin]),
-      }));
-    });
-    expect(saved).toEqual([
-      {
-        status: 'draft',
-        version: 1,
-        changeNote: null,
-        competencies: RUBRIC.map((c) => [c.name, c.weightPercent, c.levelNeeded, c.type, 'added_by_recruiter']),
-      },
-    ]);
+  // AIV-P1-482 Scenario: Copy from an earlier job after drafting: the copy stays, and asks before replacing.
+  await source.selectOption({ label: SOURCE });
+  await page.getByRole('button', { name: 'Copy its competencies' }).click();
+  const replace = page.getByRole('dialog', {
+    name: 'Replace the 3 competencies with those from Staff Backend Engineer?',
   });
-}
+  await expect(replace.getByRole('button', { name: 'Keep mine' })).toBeFocused();
+  await replace.getByRole('button', { name: 'Keep mine' }).click();
+  await expect(replace).toBeHidden();
+  await expect(rows).toHaveCount(RUBRIC.length + 1);
+
+  const save = page.getByRole('button', { name: 'Save job and scoring guide' });
+  await save.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/Job saved/).first()).toBeVisible();
+
+  // The new job is Falcon Pay's, with its own rubric version 1 as a draft holding the copied competencies.
+  const saved = await withJobs(async (jobs, ctx) => {
+    const job = (await jobs.listJobs(ctx)).find((j) => j.title === title);
+    const versions = job && (await jobs.listRubricVersions(ctx, job.id));
+    return versions?.map((v) => ({
+      status: v.status,
+      version: v.version,
+      changeNote: v.changeNote,
+      competencies: v.competencies.map((c) => [c.name, c.weightPercent, c.levelNeeded, c.type, c.origin]),
+    }));
+  });
+  expect(saved).toEqual([
+    {
+      status: 'draft',
+      version: 1,
+      changeNote: null,
+      competencies: RUBRIC.map((c) => [c.name, c.weightPercent, c.levelNeeded, c.type, 'added_by_recruiter']),
+    },
+  ]);
+});

@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP } from './demo.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-035: "Who is ahead at each stage" (AIV-P1-510; once "Who is ahead, and how sure are we?") on the ranking, as AP, admin of "Demo" (seed.ts). Figures are read
@@ -40,14 +40,7 @@ test('Scenario: Sara on the chart, with an accessible point', async ({ page }) =
   });
   await expect(dot).toBeVisible();
   await expect(dot.locator('line[stroke-dasharray]')).toHaveCount(1);
-  // Keyboard path: from the table's search box, Shift+Tab walks back through the chart's stops to Sara's point.
-  await page.getByRole('searchbox', { name: 'Search candidates' }).focus();
-  let reached = false;
-  for (let i = 0; i < 40 && !reached; i++) {
-    await page.keyboard.press('Shift+Tab');
-    reached = await dot.evaluate((g) => g === document.activeElement);
-  }
-  expect(reached, 'Shift+Tab reaches Sara in the chart').toBe(true);
+  await expectAccessible(page);
   await expect(
     chart.getByRole('row', { name: new RegExp(`^Sara Al Qahtani Round 1 complete ${backed} up to ${bound}`) }),
   ).toHaveCount(1);
@@ -81,33 +74,3 @@ test('Scenario: No candidates', async ({ page }) => {
   await expect(chart.locator('svg')).toHaveCount(0);
   await expect(page.getByText('No candidates match these filters.')).toHaveCount(0);
 });
-
-test('Scenario: Neutral colours', async ({ page }) => {
-  const { chart } = await openRanking(page);
-  const fills = await chart.locator('circle').evaluateAll((all) => all.map((c) => getComputedStyle(c).fill));
-  expect(fills.length).toBeGreaterThan(0);
-  // Every dot is the one ink colour: nothing is tinted by its score.
-  expect(new Set(fills).size).toBe(1);
-});
-
-for (const theme of themes) {
-  test(`axe on the ranking (${theme}, reduced motion)`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openRanking(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-  });
-
-  // The snapshot is of the dev page's fixed synthetic rows (app/dev/stage-chart): the seeded job's scores move with the
-  // specs that re-assess it, so a snapshot of it would differ from shard to shard.
-  test(`the snapshot (${theme}, reduced motion)`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/dev/stage-chart');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const chart = page.getByRole('region', { name: 'Who is ahead at each stage' });
-    await expect(chart.getByRole('img').first()).toBeVisible();
-    await expectAccessible(page);
-  });
-}

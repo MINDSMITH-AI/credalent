@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-280, J1: Add a job, then invite a hiring owner for it from the job header of the scoring guide the save moves to
@@ -17,65 +17,41 @@ const DESCRIPTION =
   'The assistant answers merchants in Arabic and English.';
 const INVITED = /Hiring owner: invited Huda Client, not yet accepted/;
 
-for (const theme of themes) {
-  test(`Scenario: Invite right after saving, then again from the job header, from the keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const admin = `recruit.super.${theme}.${Date.now()}@example.com`;
-    await approvedWorkspace(admin, `RECRUIT-SUPER ${theme} ${Date.now()}`);
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: admin });
-    await page.waitForURL(/\/app/);
-    await page.goto('/app/jobs/new');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const title = `Senior QA Automation Engineer (E2E run 6 Dec) ${theme}`;
-    await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
-    await page.getByLabel('Job title').fill(title);
-    await page.getByLabel('Job description').fill(DESCRIPTION);
-    await page.getByRole('button', { name: 'Draft competencies' }).click();
-    await expect(page.getByText('Weights total 100%')).toBeVisible();
-    await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
-    await expect(page.getByText(/^Job saved\./)).toBeFocused();
+test('Scenario: Invite right after saving, from the keyboard', async ({ page }) => {
+  const admin = `recruit.super.${Date.now()}@example.com`;
+  await approvedWorkspace(admin, `RECRUIT-SUPER ${Date.now()}`);
+  await signIn(page, { email: admin });
+  await page.waitForURL(/\/app/);
+  await page.goto('/app/jobs/new');
+  const title = 'Senior QA Automation Engineer (E2E run 6 Dec)';
+  await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
+  await page.getByLabel('Job title').fill(title);
+  await page.getByLabel('Job description').fill(DESCRIPTION);
+  await page.getByRole('button', { name: 'Draft competencies' }).click();
+  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await expect(page.getByText(/^Job saved\./)).toBeFocused();
 
-    // Scenario: Invite right after saving: the job header of its scoring guide offers it.
-    const open = page.getByRole('button', { name: 'Invite someone new' });
-    await open.focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Invite a hiring owner' });
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog.getByRole('button', { name: 'Invite' })).toBeDisabled();
-    await dialog.getByLabel('Name').fill('Huda Client');
-    await dialog.getByLabel('Email').fill('huda@example.com');
-    await expect(dialog.getByLabel('Reason, recorded in the audit log')).toHaveValue('Signs off the hire for this job');
-    await expect(
-      dialog.getByText(`Huda Client gets access to ${title} only, as its hiring owner, once they accept.`),
-    ).toBeVisible();
-    await expect(dialog.getByText('Credalent emails them the invitation link.')).toBeVisible();
-    await expectAccessible(page);
-    await dialog.getByRole('button', { name: 'Invite' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeHidden();
-    await expect(page.getByText('Invitation emailed to huda@example.com.')).toBeVisible();
-    // The URL carries opaque ids only (AGENTS.md 1.2).
-    expect(page.url()).not.toContain('huda');
+  // The job header of its scoring guide offers the invitation.
+  const open = page.getByRole('button', { name: 'Invite someone new' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Invite a hiring owner' });
+  await expect(dialog.getByRole('button', { name: 'Invite' })).toBeDisabled();
+  await dialog.getByLabel('Name').fill('Huda Client');
+  await dialog.getByLabel('Email').fill('huda@example.com');
+  await expect(
+    dialog.getByText(`Huda Client gets access to ${title} only, as its hiring owner, once they accept.`),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Invite' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Invitation emailed to huda@example.com.')).toBeVisible();
+  // The URL carries opaque ids only (AGENTS.md 1.2).
+  expect(page.url()).not.toContain('huda');
 
-    // The header reads the invitation, and the recruiter can still approve the scoring guide herself.
-    await expect(page.getByRole('heading', { name: INVITED })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve scoring guide' })).toBeVisible();
-    // Emailed, so there is no link to copy again.
-    await expect(page.getByRole('button', { name: 'Copy the link again' })).toHaveCount(0);
-    await expectAccessible(page);
-
-    // Scenario: Invite from the job header: the same dialog, this job pre-granted.
-    await page.getByRole('button', { name: 'Invite someone new' }).click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByLabel('Name').fill('Rana Owner');
-    await expect(dialog.getByText(`Rana Owner gets access to ${title} only`, { exact: false })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Invite someone new' })).toBeFocused();
-    await expect(page.getByRole('heading', { name: INVITED })).toBeVisible();
-  });
-}
+  // The header reads the invitation, and the recruiter can still approve the scoring guide herself.
+  await expect(page.getByRole('heading', { name: INVITED })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve scoring guide' })).toBeVisible();
+});

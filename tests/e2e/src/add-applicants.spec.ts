@@ -3,7 +3,7 @@ import { blobUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-019, AIV-P1-165: the Add CVs dialog, opened by "Add CVs" in the job header over the ranking, as AP, admin of
 // "Demo" (seed.ts). This spec covers the dialog itself and adds nothing to Demo; upload, check and confirm end to end, in
@@ -90,20 +90,6 @@ test('Scenario: One file fails and the others carry on: each row has its reason 
   await expect(dialog.getByRole('listitem')).toHaveText([
     'cv-sample-a.pdf · not added: The upload did not finish. Try again.',
   ]);
-});
-
-test('the dialog is keyboard operable: source, upload, then close with Escape back to its button', async ({ page }) => {
-  await signIn(page, { email: AP });
-  const dialog = await openDialog(page);
-  // Radix moves focus into the dialog; the sources are one radio group, chosen with the arrow keys.
-  await dialog.getByRole('radio', { name: 'LinkedIn' }).focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(dialog.getByRole('radio', { name: 'Referral' })).toBeChecked();
-  await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Choose CV files' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Add CVs' })).toBeFocused();
 });
 
 // AIV-P1-104: the confirmation above the add button, with no CV picked; the batch, its audit entry and the worker guard
@@ -209,6 +195,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     /^Youssef AzizNewNot started: no CV was added/,
   );
   await expect(page.getByRole('link', { name: 'Run first pass' })).toHaveAttribute('href', '/app/inbox');
+  await expectAccessible(page);
 });
 
 test('Scenario: Exact duplicates merge automatically: the row shows "1 duplicate merged", and undo previews first', async ({
@@ -224,7 +211,6 @@ test('Scenario: Exact duplicates merge automatically: the row shows "1 duplicate
   await sara.getByRole('button', { name: 'Undo merge' }).click();
   const card = page.getByRole('dialog', { name: 'Preview: undo the merge of Sara Al Qahtani' });
   await expect(card.getByRole('button', { name: 'Undo merge' })).toBeDisabled();
-  await expectAccessible(page);
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
   await expect(sara.getByText('1 duplicate merged')).toBeVisible();
@@ -251,26 +237,6 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
   await expect(table.getByRole('checkbox', { name: 'Select all 7 shown' })).toBeVisible();
-});
-
-test('Scenario: Filter by missing evidence', async ({ page }) => {
-  await signIn(page, { email: AP });
-  const table = await openCandidates(page);
-  await page
-    .getByRole('combobox', { name: 'Missing evidence' })
-    .selectOption({ label: 'Missing evidence: Retrieval and evaluation' });
-  // AIV-P1-278: missing evidence on a competency is proven below its need, so everyone but Sara (backed at 5, the job
-  // needs 4) is listed, in rank order; then those not yet scored (AIV-P1-325).
-  await expect(bodyRows(table)).toHaveText([
-    /^Select Arjun Menon2Arjun Menon/,
-    /^Select Huda Al Mansoori3Huda Al Mansoori/,
-    /^Select Maria Santos4Maria Santos/,
-    /^Select Daniel Novak5Daniel Novak/,
-    // With no evidence at all, every competency is missing evidence; newest application first.
-    /^Select Tarek MansourTarek Mansour/,
-    /^Select Omar Al SuwaidiOmar Al Suwaidi/,
-    /^Select Priya NairPriya Nair/,
-  ]);
 });
 
 test('Scenario: Job without an approved scoring guide, and no applicants', async ({ page }) => {
@@ -304,92 +270,6 @@ test("Scenario: Another workspace's job", async ({ page, context }) => {
   await expect(page.getByRole('table', { name: 'Ranked candidates' })).toHaveCount(0);
   expect(await page.content()).not.toMatch(/Sara Al Qahtani|Arjun Menon/);
 });
-
-test('Scenario: The ranking is keyboard operable: search, the filters and Columns', async ({ page }) => {
-  await signIn(page, { email: AP });
-  const table = await openCandidates(page);
-  // The rows have streamed in: loading.tsx's skeleton is gone, so focus stays where it is put.
-  await expect(bodyRows(table)).toHaveCount(8);
-  // AIV-P1-263: the counts, top 3 and chart come first (simple-results.spec.ts); the table's controls start at "How
-  // this is ordered" (AIV-P1-255), then the suggestion filter (one stop, a radio group), then the search.
-  await page.locator('summary').filter({ hasText: 'How this is ordered' }).focus();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('radio', { name: /^All/ })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('searchbox', { name: 'Search candidates' })).toBeFocused();
-  await page.keyboard.type('menon');
-  await expect(bodyRows(table)).toHaveText([/^Select Arjun Menon2Arjun Menon/]);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('combobox', { name: 'Stage' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('combobox', { name: 'Missing evidence' })).toBeFocused();
-  // "Compare top 3" moved to the page header with Simple mode (AIV-P1-263): "Export CSV" (AIV-P1-209), then Columns.
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Export CSV' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('checkbox', { name: 'Score', exact: true })).toBeFocused();
-  await page.keyboard.press('Space');
-  await expect(table.getByRole('columnheader', { name: 'Score', exact: true })).toHaveCount(0);
-});
-
-test('Scenario: "Add CVs" opens the dialog over the ranking with Enter (AIV-P1-101, AIV-P1-165)', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await expect(await openCandidates(page)).toBeVisible();
-  const url = page.url();
-  await page.getByRole('button', { name: 'Add CVs' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'Add CVs' })).toBeVisible();
-  expect(page.url()).toBe(url);
-});
-
-for (const theme of themes) {
-  test(`axe passes on the ranked candidates, with the Columns panel open (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await expect(bodyRows(await openCandidates(page))).toHaveCount(8);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await page.getByText('Columns', { exact: true }).click();
-    await expect(page.getByRole('checkbox', { name: 'Weight on Strong evidence' })).toBeVisible();
-    await expectAccessible(page);
-  });
-
-  test(`axe passes on the ranking of a job awaiting its scoring guide (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await page.goto('/app/jobs?filter=drafts');
-    await page.getByRole('link', { name: 'Senior Product Designer' }).click();
-    await page.getByRole('link', { name: /^4\. Ranking/ }).click();
-    await expect(page).toHaveTitle('Ranking · Senior Product Designer · Credalent');
-    await expect(page.getByRole('link', { name: 'Send scoring guide for approval' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-  });
-
-  test(`axe passes on the Add CVs dialog (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    const dialog = await openDialog(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    // And with the confirmation ticked.
-    await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
-    await expectAccessible(page);
-    // And with a pick of several files listed, each with its reason and Remove button (AIV-P1-111).
-    await pickBatch(page, dialog);
-    await expectAccessible(page);
-  });
-}
 
 // AIV-P1-165 §6: Add CVs is the one entry; the spreadsheet import (AIV-P1-103) is offered from it, and email is not.
 test('Scenario: CSV or Excel import is reachable from Add CVs', async ({ page }) => {

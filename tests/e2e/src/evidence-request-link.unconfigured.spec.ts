@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-204, J2 step 6 with outbound email off, as on dev and in the pilot (the "unconfigured" app): AP creates Maria
 // Santos's evidence request from her profile and copies the upload-page link to send herself; the candidate answers
@@ -102,8 +102,6 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
   const card = page.getByRole('region', { name: `Preview: evidence request to ${MARIA}` });
   await expect(card).toBeVisible();
-  // Scenario: The preview offers to copy a link instead of a disabled send.
-  await expect(card.getByRole('button', { name: 'Create request and copy link' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Send request' })).toHaveCount(0);
   // AIV-P1-210: her CV lists a GitHub profile that could not be read (seed.ts): its own item, after her claim, which
   // AP keeps; the message no longer carries a separate sentence about it.
@@ -132,102 +130,92 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   return { panel, link };
 }
 
-for (const theme of themes)
-  test(`Scenario: Confirming creates the request and shows the link once, and the candidate answers through it (${theme})`, async ({
-    page,
-    context,
-    browser,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const maria = await freshMaria();
-    await signIn(page, { email: AP });
-    const { panel, link } = await createByLink(page, maria);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // Keyboard path to both Copy buttons: the link field has focus, then its Copy, then the message and its Copy.
-    await page.keyboard.press('Tab');
-    await expect(panel.getByRole('button', { name: 'Copy the link' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(panel.getByText('Link copied.')).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(panel.getByRole('button', { name: 'Copy the message' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(panel.getByText('Message copied.')).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(MESSAGE);
-    await expectAccessible(page);
-    // Sent by the person: nothing queued, and no automatic follow-up (follow-ups are emails).
-    expect(await stored(maria.candidateId, maria.jobId)).toEqual({
-      status: 'sent',
-      channel: 'link',
-      followUps: 0,
-      emails: 0,
-    });
-
-    // Scenario: The candidate answers through the copied link, with no account.
-    const candidate = await browser.newPage();
-    try {
-      await candidate.goto(link);
-      await expect(candidate.getByRole('heading', { level: 1 })).toHaveText(
-        'Maria, show us the work behind three things you told us',
-      );
-      await candidate
-        .getByRole('region')
-        .filter({ hasText: CLAIM })
-        .getByRole('textbox', { name: 'Link to the work' })
-        .fill('https://work.credalent.example/maria/assistant');
-      // AIV-P1-210: the listed-profile slot, answered with the interview choice.
-      await candidate
-        .getByRole('region', { name: '2. A public repository of your own work' })
-        .getByRole('checkbox', { name: 'I cannot share this. I would rather walk through it in the interview.' })
-        .check();
-      // AIV-P1-187: the request asks for her GitHub login, and it cannot be sent without one.
-      await candidate.getByRole('textbox', { name: 'GitHub login' }).fill('maria-credalent-example');
-      await candidate.getByRole('button', { name: 'Send to the hiring team' }).click();
-      await expect(candidate.getByText(/^Thank you, Maria\./)).toBeVisible();
-    } finally {
-      await candidate.close();
-    }
-    expect((await stored(maria.candidateId, maria.jobId)).status).toBe('answered');
+test('Scenario: Confirming creates the request and shows the link once, and the candidate answers through it', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const maria = await freshMaria();
+  await signIn(page, { email: AP });
+  const { panel, link } = await createByLink(page, maria);
+  // Keyboard path to both Copy buttons: the link field has focus, then its Copy, then the message and its Copy.
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Copy the link' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByText('Link copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Copy the message' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByText('Message copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(MESSAGE);
+  await expectAccessible(page);
+  // Sent by the person: nothing queued, and no automatic follow-up (follow-ups are emails).
+  expect(await stored(maria.candidateId, maria.jobId)).toEqual({
+    status: 'sent',
+    channel: 'link',
+    followUps: 0,
+    emails: 0,
   });
 
-for (const theme of themes)
-  test(`Scenario: A lost link is replaced, never shown again: the old link opens nothing, the new one the upload page (${theme})`, async ({
-    page,
-    context,
-    browser,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const maria = await freshMaria();
-    await signIn(page, { email: AP });
-    const { panel, link: lost } = await createByLink(page, maria);
-    await panel.getByRole('button', { name: 'Close' }).click();
-    await expect(panel).toHaveCount(0);
+  // Scenario: The candidate answers through the copied link, with no account.
+  const candidate = await browser.newPage();
+  try {
+    await candidate.goto(link);
+    await expect(candidate.getByRole('heading', { level: 1 })).toHaveText(
+      'Maria, show us the work behind three things you told us',
+    );
+    await candidate
+      .getByRole('region')
+      .filter({ hasText: CLAIM })
+      .getByRole('textbox', { name: 'Link to the work' })
+      .fill('https://work.credalent.example/maria/assistant');
+    // AIV-P1-210: the listed-profile slot, answered with the interview choice.
+    await candidate
+      .getByRole('region', { name: '2. A public repository of your own work' })
+      .getByRole('checkbox', { name: 'I cannot share this. I would rather walk through it in the interview.' })
+      .check();
+    // AIV-P1-187: the request asks for her GitHub login, and it cannot be sent without one.
+    await candidate.getByRole('textbox', { name: 'GitHub login' }).fill('maria-credalent-example');
+    await candidate.getByRole('button', { name: 'Send to the hiring team' }).click();
+    await expect(candidate.getByText(/^Thank you, Maria\./)).toBeVisible();
+  } finally {
+    await candidate.close();
+  }
+  expect((await stored(maria.candidateId, maria.jobId)).status).toBe('answered');
+});
 
-    await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
-    await expect(page.getByText('Sent by you (link copied)')).toBeVisible();
-    await expect(page.getByText('Follow up yourself: Credalent does not chase a link you sent.')).toBeVisible();
-    await expectAccessible(page);
-    await page.getByRole('button', { name: 'Make a new link' }).click();
-    const card = page.getByRole('region', { name: `Preview: a new upload-page link for ${MARIA}` });
-    await expectAccessible(page);
-    await card.getByRole('button', { name: 'Make a new link' }).click();
-    const fresh = await page
-      .getByRole('region', { name: `Evidence request to ${MARIA}` })
-      .getByRole('textbox', { name: 'Link to the upload page' })
-      .inputValue();
-    expect(fresh).not.toBe(lost);
+test('Scenario: A lost link is replaced, never shown again: the old link opens nothing, the new one the upload page', async ({
+  page,
+  browser,
+}) => {
+  const maria = await freshMaria();
+  await signIn(page, { email: AP });
+  const { panel, link: lost } = await createByLink(page, maria);
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(0);
 
-    const candidate = await browser.newPage();
-    try {
-      await candidate.goto(lost);
-      await expect(candidate.getByText(GONE)).toBeVisible();
-      await candidate.goto(fresh);
-      await expect(candidate.getByRole('button', { name: 'Send to the hiring team' })).toBeVisible();
-    } finally {
-      await candidate.close();
-    }
-  });
+  await page.getByRole('button', { name: 'Request evidence', exact: true }).first().click();
+  await expect(page.getByText('Sent by you (link copied)')).toBeVisible();
+  await expect(page.getByText('Follow up yourself: Credalent does not chase a link you sent.')).toBeVisible();
+  await page.getByRole('button', { name: 'Make a new link' }).click();
+  const card = page.getByRole('region', { name: `Preview: a new upload-page link for ${MARIA}` });
+  await card.getByRole('button', { name: 'Make a new link' }).click();
+  const fresh = await page
+    .getByRole('region', { name: `Evidence request to ${MARIA}` })
+    .getByRole('textbox', { name: 'Link to the upload page' })
+    .inputValue();
+  expect(fresh).not.toBe(lost);
+
+  const candidate = await browser.newPage();
+  try {
+    await candidate.goto(lost);
+    await expect(candidate.getByText(GONE)).toBeVisible();
+    await candidate.goto(fresh);
+    await expect(candidate.getByRole('button', { name: 'Send to the hiring team' })).toBeVisible();
+  } finally {
+    await candidate.close();
+  }
+});

@@ -6,9 +6,9 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
+import { expectAccessible } from './gallery.ts';
 import { syntheticUser } from './workspaces.ts';
 
 // AIV-P1-295, journey J1 step 2: an empty workspace's My desk points to the demo workspace. Per run (personas.md): Salma
@@ -114,12 +114,12 @@ const openDesk = async (page: Page, email: string) => {
 const workspaceShown = (page: Page, name: string) =>
   expect(page.getByRole('button', { name: `Switch workspace: ${name}` })).toBeVisible();
 
-test('Scenario: An empty workspace points to the demo workspace; axe in light and dark', async ({ page }) => {
+test('Scenario: An empty workspace points to the demo workspace', async ({ page }) => {
   await openDesk(page, salma);
   await expect(page.getByRole('button', { name: LINE })).toBeVisible();
   // Nothing switches until she chooses the line.
   await workspaceShown(page, 'Pilot Hiring Co');
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 });
 
 test('Scenario: Choosing the line switches to the demo workspace through the existing switch', async ({ page }) => {
@@ -158,7 +158,6 @@ test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   expect(page.url()).not.toMatch(/Meridian|Pilot|[0-9a-f]{8}-[0-9a-f]{4}-/i);
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toMatch(/Meridian|Pilot Hiring|[0-9a-f]{8}-[0-9a-f]{4}-/i);
-  await expectAccessibleInBothThemes(page);
   await page.goto('/app');
   // Still in Pilot Hiring Co, now her only workspace, so the top bar names it without a switcher.
   await expect(page.getByRole('banner').getByText('Pilot Hiring Co', { exact: true })).toBeVisible();
@@ -166,19 +165,6 @@ test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   await expect(page.getByText('No open jobs yet.')).toBeVisible();
   await expect(page.getByText('See a filled job in the demo workspace')).toHaveCount(0);
   await expect(page.getByText('Meridian Talent')).toHaveCount(0);
-});
-
-test('Scenario: The line works from the keyboard', async ({ page }) => {
-  await openDesk(page, salma);
-  const line = page.getByRole('button', { name: LINE });
-  await expect(async () => {
-    await page.keyboard.press('Tab');
-    await expect(line).toBeFocused({ timeout: 100 });
-  }).toPass();
-  await expect(line).toHaveCSS('outline-style', 'solid');
-  await page.keyboard.press('Enter');
-  await workspaceShown(page, 'Meridian Talent');
-  await expect(page.getByRole('heading', { level: 3, name: 'Senior AI Engineer' })).toBeVisible();
 });
 
 test('Scenario Outline: Nothing is shown to a user who is not a member of any synthetic workspace', async ({

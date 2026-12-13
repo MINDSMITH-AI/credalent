@@ -8,7 +8,7 @@ Stack: <!-- e.g. #4 → **#181** → #2xx, or "none" (AGENTS.md 7.1) -->
 
 ## How verified
 
-<!-- Commands run and their result, tests added or run (name each Gherkin scenario and its test), browser check in light and dark, axe result. -->
+<!-- Commands run and their result, tests added or run (name each Gherkin scenario and its test), for any new end-to-end test, why no lower layer can prove it, axe result. -->
 
 ## Not done / follow-up ticket
 

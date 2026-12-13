@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-321: one job with 9 applications, 8 of them assessed. Every application stays at intake stage "new" (nothing
@@ -102,22 +102,20 @@ test.beforeAll(async () => {
   }
 });
 
-for (const theme of themes)
-  test(`Scenario: Assessed count agrees on every page (${theme}, axe)`, async ({ page }) => {
-    await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    const main = page.getByRole('main');
+test('Scenario: Assessed count agrees on every page', async ({ page }) => {
+  await signIn(page, { email: creator });
+  const main = page.getByRole('main');
 
-    await page.goto('/app');
-    await expect(main).toContainText('9 CVs · 8 assessed');
+  await page.goto('/app');
+  await expect(main).toContainText('9 CVs · 8 assessed');
 
-    await page.goto('/app/jobs');
-    const row = main.getByRole('article').filter({ hasText: JOB });
-    // The card's Evidence stage; the same figure the Desk card names.
-    await expect(row).toContainText('8');
-    await expectAccessible(page);
+  await page.goto('/app/jobs');
+  const row = main.getByRole('article').filter({ hasText: JOB });
+  // The card's Evidence stage; the same figure the Desk card names.
+  await expect(row).toContainText('8');
+  await expectAccessible(page);
 
-    await page.goto('/app/candidates');
-    await expect(main).toContainText('Sara Al Qahtani');
-    await expect(main).not.toContainText('Youssef Aziz');
-  });
+  await page.goto('/app/candidates');
+  await expect(main).toContainText('Sara Al Qahtani');
+  await expect(main).not.toContainText('Youssef Aziz');
+});

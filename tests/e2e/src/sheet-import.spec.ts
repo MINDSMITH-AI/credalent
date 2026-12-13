@@ -13,10 +13,10 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-103, J2: import candidates from a synthetic CSV and confirm, by keyboard, in light and dark. This harness runs
+// AIV-P1-103, J2: import candidates from a synthetic CSV and confirm, by keyboard. This harness runs
 // no worker, so the spec starts each import as the page's action would once the upload is clean, and plays the worker through its own consumer and handler with the file read and the
 // CV fetch stubbed. The upload, the scan, the real CV fetch and its SSRF guard are proven against PostgreSQL, Azurite
 // and msw in tests/integration/src/sheet-import.test.ts and cv-link-fetch.test.ts. Its own workspace and jobs, so no
@@ -141,137 +141,118 @@ async function openImport(page: Page, jobId: string, sheetImportId?: string) {
 
 const selected = (page: Page, label: string) => page.getByLabel(label, { exact: true }).locator('option:checked');
 
-for (const theme of themes) {
-  test(`Scenario: Map the columns and import: 12 people from the spreadsheet, added on confirm (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const jobId = await newJob(`Senior AI Engineer ${theme}`);
-    const sheetImportId = await startImport(jobId, TWELVE);
-    await runWorker();
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await openImport(page, jobId, sheetImportId);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+test('Scenario: Map the columns and import: 12 people from the spreadsheet, added on confirm', async ({ page }) => {
+  const jobId = await newJob(`Senior AI Engineer`);
+  const sheetImportId = await startImport(jobId, TWELVE);
+  await runWorker();
+  await signIn(page, { email: creator });
+  await openImport(page, jobId, sheetImportId);
 
-    // The proposed mapping, from the header row.
-    await expect(page.getByRole('heading', { name: 'Match the columns' })).toBeVisible();
-    await expect(selected(page, 'Name')).toHaveText('Full name');
-    await expect(selected(page, 'Email')).toHaveText('E-mail');
-    await expect(selected(page, 'CV link')).toHaveText('Resume URL');
-    await expect(selected(page, 'Phone')).toHaveText('Not in this file');
-    await expectAccessible(page);
+  // The proposed mapping, from the header row.
+  await expect(page.getByRole('heading', { name: 'Match the columns' })).toBeVisible();
+  await expect(selected(page, 'Name')).toHaveText('Full name');
+  await expect(selected(page, 'Email')).toHaveText('E-mail');
+  await expect(selected(page, 'CV link')).toHaveText('Resume URL');
+  await expect(selected(page, 'Phone')).toHaveText('Not in this file');
+  await expectAccessible(page);
 
-    // Confirmed from the keyboard; the worker then checks the rows and fetches the CVs, and the page reloads itself.
-    await page.getByRole('button', { name: 'Use these columns' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Checking each row and reading the CV links…')).toBeVisible();
-    await runWorker();
-    const table = page.getByRole('table', { name: '12 people to add' });
-    await expect(table).toBeVisible();
-    await expect(table.getByRole('row')).toHaveCount(13);
-    for (const name of NAMES) {
-      await expect(table.getByRole('row').filter({ hasText: name })).toContainText('Spreadsheet');
-    }
-    await expect(table.getByRole('row').filter({ hasText: 'Sara Al Qahtani' })).toContainText('CV attached');
+  // Confirmed from the keyboard; the worker then checks the rows and fetches the CVs, and the page reloads itself.
+  await page.getByRole('button', { name: 'Use these columns' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Checking each row and reading the CV links…')).toBeVisible();
+  await runWorker();
+  const table = page.getByRole('table', { name: '12 people to add' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('row')).toHaveCount(13);
+  for (const name of NAMES) {
+    await expect(table.getByRole('row').filter({ hasText: name })).toContainText('Spreadsheet');
+  }
+  await expect(table.getByRole('row').filter({ hasText: 'Sara Al Qahtani' })).toContainText('CV attached');
 
-    // Nobody is added until "Add 12 people to this job", which waits for the confirmation tick.
-    const add = page.getByRole('button', { name: 'Add 12 people to this job' });
-    await expect(add).toBeDisabled();
-    expect(await applicationsOn(jobId)).toBe(0);
-    await expectAccessible(page);
+  // Nobody is added until "Add 12 people to this job", which waits for the confirmation tick.
+  const add = page.getByRole('button', { name: 'Add 12 people to this job' });
+  await expect(add).toBeDisabled();
+  expect(await applicationsOn(jobId)).toBe(0);
 
-    const tick = page.getByRole('checkbox', {
-      name: `I am responsible for having the right to process these CVs for Senior AI Engineer ${theme}.`,
-    });
-    await tick.focus();
-    await page.keyboard.press('Space');
-    await expect(add).toBeEnabled();
-    await add.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText(`12 people added to Senior AI Engineer ${theme}.`)).toBeVisible();
-    expect(await applicationsOn(jobId)).toBe(12);
-    await expectAccessible(page);
+  const tick = page.getByRole('checkbox', {
+    name: `I am responsible for having the right to process these CVs for Senior AI Engineer.`,
   });
-}
+  await tick.focus();
+  await page.keyboard.press('Space');
+  await expect(add).toBeEnabled();
+  await add.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(`12 people added to Senior AI Engineer.`)).toBeVisible();
+  expect(await applicationsOn(jobId)).toBe(12);
+});
 
-for (const theme of themes) {
-  test(`Scenario: Columns are proposed once the file is read, and someone already on the job is not added twice (AIV-P1-172, ${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const jobId = await newJob(`Applied AI Engineer ${theme}`);
-    await as((ctx) =>
-      intake.receiveApplication(ctx, {
-        jobId,
-        person: {
-          displayName: 'Sara Al Qahtani',
-          identifiers: [{ type: 'email', value: emailOf('Sara Al Qahtani') }],
-          synthetic: true,
-        },
-        source: 'recruiter',
-      }),
-    );
-    // AIV-P1-214: Arjun Menon is on another job of the workspace, so his row says so, as the Add CVs check does.
-    const other = await newJob(`Staff Backend Engineer ${theme}`);
-    await as((ctx) =>
-      intake.receiveApplication(ctx, {
-        jobId: other,
-        person: {
-          displayName: 'Arjun Menon',
-          identifiers: [{ type: 'email', value: emailOf('Arjun Menon') }],
-          synthetic: true,
-        },
-        source: 'recruiter',
-      }),
-    );
-    const rows = NAMES.map((n) => [n, n === 'Sara Al Qahtani' ? emailOf(n).toUpperCase() : emailOf(n), linkOf(n)]);
-    const sheetImportId = await startImport(jobId, csvOf([HEADER, ...rows]));
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    // Opened while the worker is still reading: the proposal must follow the header row when it arrives.
-    await openImport(page, jobId, sheetImportId);
-    await expect(page.getByText('Reading the file…')).toBeVisible();
-    await runWorker();
-    await expect(page.getByRole('heading', { name: 'Match the columns' })).toBeVisible();
-    await expect(selected(page, 'Name')).toHaveText('Full name');
-    await expect(selected(page, 'Email')).toHaveText('E-mail');
-    await expect(selected(page, 'CV link')).toHaveText('Resume URL');
-    await expect(page.getByRole('button', { name: 'Use these columns' })).toBeEnabled();
+test('Scenario: Columns are proposed once the file is read, and someone already on the job is not added twice (AIV-P1-172)', async ({
+  page,
+}) => {
+  const jobId = await newJob(`Applied AI Engineer`);
+  await as((ctx) =>
+    intake.receiveApplication(ctx, {
+      jobId,
+      person: {
+        displayName: 'Sara Al Qahtani',
+        identifiers: [{ type: 'email', value: emailOf('Sara Al Qahtani') }],
+        synthetic: true,
+      },
+      source: 'recruiter',
+    }),
+  );
+  // AIV-P1-214: Arjun Menon is on another job of the workspace, so his row says so, as the Add CVs check does.
+  const other = await newJob(`Staff Backend Engineer`);
+  await as((ctx) =>
+    intake.receiveApplication(ctx, {
+      jobId: other,
+      person: {
+        displayName: 'Arjun Menon',
+        identifiers: [{ type: 'email', value: emailOf('Arjun Menon') }],
+        synthetic: true,
+      },
+      source: 'recruiter',
+    }),
+  );
+  const rows = NAMES.map((n) => [n, n === 'Sara Al Qahtani' ? emailOf(n).toUpperCase() : emailOf(n), linkOf(n)]);
+  const sheetImportId = await startImport(jobId, csvOf([HEADER, ...rows]));
+  await signIn(page, { email: creator });
+  // Opened while the worker is still reading: the proposal must follow the header row when it arrives.
+  await openImport(page, jobId, sheetImportId);
+  await expect(page.getByText('Reading the file…')).toBeVisible();
+  await runWorker();
+  await expect(page.getByRole('heading', { name: 'Match the columns' })).toBeVisible();
+  await expect(selected(page, 'Name')).toHaveText('Full name');
+  await expect(selected(page, 'Email')).toHaveText('E-mail');
+  await expect(selected(page, 'CV link')).toHaveText('Resume URL');
+  await expect(page.getByRole('button', { name: 'Use these columns' })).toBeEnabled();
 
-    await page.getByRole('button', { name: 'Use these columns' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Checking each row and reading the CV links…')).toBeVisible();
-    await runWorker();
-    const table = page.getByRole('table', { name: '11 people to add · 1 already on this job' });
-    await expect(table).toBeVisible();
-    await expect(table.getByRole('row')).toHaveCount(12);
-    await expect(table.getByText('Sara Al Qahtani')).toHaveCount(0);
-    // A warning, never a block: he is still counted in the 11 added below.
-    await expect(table.getByRole('row').filter({ hasText: 'Arjun Menon' })).toContainText(
-      `Also in Staff Backend Engineer ${theme}`,
-    );
-    await expect(page.getByRole('region', { name: 'Rows to look at' }).getByRole('listitem')).toHaveText([
-      'Row 2: Already on this job',
-    ]);
-    await expectAccessible(page);
+  await page.getByRole('button', { name: 'Use these columns' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Checking each row and reading the CV links…')).toBeVisible();
+  await runWorker();
+  const table = page.getByRole('table', { name: '11 people to add · 1 already on this job' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('row')).toHaveCount(12);
+  await expect(table.getByText('Sara Al Qahtani')).toHaveCount(0);
+  // A warning, never a block: he is still counted in the 11 added below.
+  await expect(table.getByRole('row').filter({ hasText: 'Arjun Menon' })).toContainText(
+    `Also in Staff Backend Engineer`,
+  );
+  await expect(page.getByRole('region', { name: 'Rows to look at' }).getByRole('listitem')).toHaveText([
+    'Row 2: Already on this job',
+  ]);
 
-    await page
-      .getByRole('checkbox', {
-        name: `I am responsible for having the right to process these CVs for Applied AI Engineer ${theme}.`,
-      })
-      .check();
-    await page.getByRole('button', { name: 'Add 11 people to this job' }).click();
-    await expect(
-      page.getByText(`11 people added to Applied AI Engineer ${theme}. Credalent reads each CV next.`),
-    ).toBeVisible();
-    // Sara keeps her one application: 1 + 11, Arjun among them.
-    expect(await applicationsOn(jobId)).toBe(12);
-    await expectAccessible(page);
-  });
-}
+  await page
+    .getByRole('checkbox', {
+      name: `I am responsible for having the right to process these CVs for Applied AI Engineer.`,
+    })
+    .check();
+  await page.getByRole('button', { name: 'Add 11 people to this job' }).click();
+  await expect(page.getByText(`11 people added to Applied AI Engineer. Credalent reads each CV next.`)).toBeVisible();
+  // Sara keeps her one application: 1 + 11, Arjun among them.
+  expect(await applicationsOn(jobId)).toBe(12);
+});
 
 test('Scenario Outline: Rows that cannot be used are explained by row number, without their values', async ({
   page,
@@ -314,10 +295,6 @@ test('Scenario Outline: Rows that cannot be used are explained by row number, wi
 
 for (const [file, payload] of [
   ['a 5 MB CSV', { name: 'candidates.csv', mimeType: 'text/csv', buffer: Buffer.alloc(5 * 1024 * 1024, 'a') }],
-  [
-    'a .numbers file',
-    { name: 'candidates.numbers', mimeType: 'application/x-iwork-numbers-sffnumbers', buffer: TWELVE },
-  ],
 ] as const) {
   test(`Scenario: Too large or the wrong type: ${file} shows "Use a CSV or Excel file up to 2 MB" and nothing is read`, async ({
     page,

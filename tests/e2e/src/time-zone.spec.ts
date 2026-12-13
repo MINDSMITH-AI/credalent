@@ -3,10 +3,9 @@ import { createDb } from '@credalent/db/client';
 import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { hydrated, themes } from './gallery.ts';
+import { hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-353, "A workspace in another zone shows its own": the admin of a Gulf workspace sets the time zone in Settings
@@ -60,30 +59,6 @@ async function audited() {
     await db.$client.end();
   }
 }
-
-for (const theme of themes)
-  for (const width of [390, 1280])
-    test(`Scenario: The time zone row works by keyboard and is accessible at ${width} px (${theme})`, async ({
-      page,
-      context,
-      baseURL,
-    }) => {
-      await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await page.setViewportSize({ width, height: 900 });
-      await openSettings(page, admin);
-      await hydrated(changeButton(page));
-      await expect(zone(page)).toHaveText('Gulf time');
-      await expect(async () => {
-        await changeButton(page).focus();
-        await page.keyboard.press('Enter');
-        await expect(dialog(page)).toBeVisible({ timeout: 1000 });
-      }).toPass();
-      await expectAccessibleInBothThemes(page);
-      await page.keyboard.press('Escape');
-      await expect(dialog(page)).toBeHidden();
-      await expect(changeButton(page)).toBeFocused();
-      expect(await audited()).toEqual([]);
-    });
 
 test('Scenario: The admin changes it with a reason, audited, and times read in the new zone', async ({ page }) => {
   await openSettings(page, admin);

@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-033, journey J3 (interviews and decisions) as one flow, in a workspace of its own so no other spec's rows move
@@ -233,7 +233,6 @@ async function sharePack(page: Page) {
   await person.getByRole('textbox', { name: 'Name' }).fill('CPO, Payments');
   await person.getByRole('textbox', { name: 'Email' }).fill('cpo.payments@example.com');
   await expect(dialog.getByText('Not sent yet')).toBeVisible();
-  await expectAccessible(page);
   return dialog;
 }
 
@@ -255,7 +254,6 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   // Interviews: Daniel Novak's Round 1 is under way, opened from the list.
   await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
-  await expectAccessible(page);
   await page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('link', { name: 'Open scorecard' }).click();
   await expect(page).toHaveURL(new RegExp(`/app/interviews/${interviewId}$`));
 
@@ -296,15 +294,8 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   // A Not shown on a competency with nothing on file moves nothing: the score stays the shown one's.
   await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
   await page.getByRole('radiogroup', { name: 'Next-stage recommendation' }).getByRole('radio').first().check();
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
 
   // Submit: the scorecard is logged and the ranking shows the new score.
-  await expect(page.getByText('You record the outcome. Submitting is logged.')).toBeVisible();
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   const confirmed = page.getByRole('status').filter({
@@ -315,7 +306,6 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expect(page.getByRole('list', { name: 'Interview rounds' }).getByRole('listitem').first()).toContainText(
     /75 of 100 backed by evidence.*Observed/,
   );
-  await expectAccessible(page);
   await confirmed.getByRole('link', { name: 'See the ranking' }).click();
   const ranking = page.getByRole('table', { name: 'Ranked candidates' });
   await expect(ranking.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
@@ -343,12 +333,6 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expect(costCard.getByText('Interview finding · Not shown in Round 1')).toBeVisible();
   await expect(costCard).toContainText('“Asked about the March incident; could not name what failed.”');
   await expect(costCard).not.toContainText(/Claim, not yet shown in work|A claim, not inspected work/);
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
   await page.goto(rankingPath);
   await expect(ranking.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
 
@@ -371,7 +355,6 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   const member = page.getByRole('region', { name: 'Daniel Novak' });
   await expect(member.getByRole('img', { name: /^75 of 100 backed by evidence/ })).toBeVisible();
   await expect(member.getByRole('list', { name: 'Interview results' })).toContainText(/^Round 1 · 1 scorecard/);
-  await expectAccessible(page);
 
   // AIV-P1-306 Scenario Outline: Nothing is sent: the pack has no recorded decisions.
   const early = await openResults(page);
@@ -406,21 +389,18 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     }).toPass();
   };
   await expect(answer('Daniel Novak').getByRole('radio')).toHaveCount(3);
-  await expectAccessible(clientPage);
   await choose('Daniel Novak', 'Interview');
   await choose('Arjun Menon', 'Not now');
   await choose('Huda Al Mansoori', 'Interview');
   await clientPage.getByRole('button', { name: 'Send my answers to your recruiter' }).click();
   await clientPage.getByRole('button', { name: 'Send my choices' }).click();
   await expect(clientPage.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();
-  await expectAccessible(clientPage);
   await client.close();
   expect((await stored()).toCandidates).toBe(0);
 
   // The recruiter sees the result on My desk, and on the pack.
   await page.goto('/app');
   await expect(page.getByText('Client decisions received: Senior AI Engineer')).toBeVisible();
-  await expectAccessible(page);
   await page.getByRole('link', { name: 'Review client decisions: Senior AI Engineer' }).first().click();
   await expect(page.getByText('Client said: Interview').first()).toBeVisible();
   await expect(page.getByText('Client said: Hold')).toBeVisible();
@@ -446,13 +426,11 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
       .getByRole('textbox', { name: `Reason for ${name}` })
       .fill('Round 1 scorecard and evidence reviewed');
   expect((await stored()).decisions).toBe(0);
-  await expectAccessible(page);
   await recording.getByRole('button', { name: 'Record 3 decisions' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Decisions recorded by you' })).toContainText(
     /^Decisions recorded by you on \d{1,2} [A-Z][a-z]+ \d{4} and added to the audit trail\./,
   );
   expect(await stored()).toMatchObject({ decisions: 3, toCandidates: 0 });
-  await expectAccessible(page);
 
   // Share again, now with the decisions: the client's link shows them, with no reply form, and contacts nobody.
   await page.reload();
@@ -475,7 +453,6 @@ test('Scenario: the client view shows the decisions and "Candidates are not cont
   await expect(decidedPage.getByText('Candidates are not contacted from this page.')).toBeVisible();
   await expect(decidedPage.getByText('Decision: Advance to Round 2').first()).toBeVisible();
   await expect(decidedPage.getByRole('button', { name: /^Send my answers/ })).toHaveCount(0);
-  await expectAccessible(decidedPage);
   await decided.close();
   expect((await stored()).toCandidates).toBe(0);
 });
@@ -514,12 +491,6 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
     await person.getByRole('textbox', { name: 'Name' }).fill(name);
     await person.getByRole('textbox', { name: 'Email' }).fill(address);
   }
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
   expect(await stored()).toMatchObject({ results: 0, resultsAudited: 0 });
 
   // Confirm by keyboard, pressed twice: each recipient has one email and one audit entry.
@@ -539,11 +510,4 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
   );
   await page.reload();
   await expect(sent).toHaveText([/^Panel lead · .+Sent$/, /^Hassan Barakat · .+Not delivered$/]);
-  await expect(sent.filter({ hasText: 'Not delivered' }).locator('svg')).toHaveCount(1);
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
 });

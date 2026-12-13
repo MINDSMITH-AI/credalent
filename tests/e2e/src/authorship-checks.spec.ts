@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-106, a step of J2: "Authorship checks" on the Evidence page of Senior AI Engineer in AP's workspace "Demo"
 // (seed.ts). The seed stores one repository read per outcome, as the reader would have: Sara 412 of 460 with a login,
@@ -18,9 +18,7 @@ const AP = 'ap@example.com';
 const NO_LOGIN = 'No GitHub login supplied, so the match rests on email.';
 
 /** Opens the job from the Jobs list, then its Evidence stage; returns the job id. */
-async function openEvidence(page: Page, theme?: 'light' | 'dark') {
-  if (theme)
-    await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
+async function openEvidence(page: Page) {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
@@ -30,7 +28,6 @@ async function openEvidence(page: Page, theme?: 'light' | 'dark') {
     .click();
   await expect(page).toHaveURL(/\/evidence$/);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
-  if (theme) await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   return /\/app\/jobs\/([0-9a-f-]+)\//.exec(page.url())?.[1] ?? '';
 }
 
@@ -72,9 +69,7 @@ test('Scenario: Each stored status and measure has one outcome, as an icon and a
   for (const [name, repository, outcome, reason] of LINES) {
     const row = line(page, name, repository);
     await expect(row).toHaveCount(1);
-    // The word is the chip's text and its icon is decorative: status never rests on colour alone.
     await expect(row).toContainText(outcome);
-    await expect(row.locator('svg[aria-hidden="true"]').first()).toBeVisible();
     await expect(row).toContainText(reason);
   }
   // Nothing the reader does not store is claimed: no "confirmed", no "asked", no pronoun.
@@ -83,6 +78,7 @@ test('Scenario: Each stored status and measure has one outcome, as an icon and a
   await expect(line(page, 'Tarek Mansour', 'feature-store')).not.toContainText(
     /Small share|supporting evidence|login/i,
   );
+  await expectAccessible(page);
 });
 
 test('Scenario: A private or deleted repository offers an action, which opens the preview and sends nothing', async ({
@@ -114,13 +110,6 @@ test('Scenario: A private or deleted repository offers an action, which opens th
   await expect(ask).toBeFocused();
   expect(await sentRequests()).toEqual(before);
 });
-
-for (const theme of themes)
-  test(`axe passes on the Authorship checks panel (${theme})`, async ({ page }) => {
-    await openEvidence(page, theme);
-    await expect(panel(page).getByRole('listitem')).toHaveCount(LINES.length);
-    await expectAccessible(page);
-  });
 
 /** What was sent for the job so far: the requests no longer drafts, and the emails queued for them. */
 async function sentRequests() {

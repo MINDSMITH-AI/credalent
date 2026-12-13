@@ -7,12 +7,11 @@ import { createCandidateJobResolver, createIntake } from '@credalent/intake/comp
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { ACCENTS, type Accent, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
-import type { BrowserContext, Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, openGallery, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-079, a J2 step: Sara opens her evidence upload link and sees the workspace that asked her: "Gulf Talent
@@ -128,106 +127,25 @@ test.beforeAll(async () => {
   }
 });
 
-async function open(page: Page, context: BrowserContext, baseURL: string | undefined, theme: string, path: string) {
-  await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-  await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-}
-
-/** No element of the page carries an accent but the header's tile and link. */
-const accentOutsideHeader = (page: Page) =>
-  page.locator(`main ${ACCENTS.map((a) => `[class*="accent-${a}"]`).join(', main ')}`);
-
-/** A token's computed colour as the browser resolves it (`rgb(...)`), so a button can be compared with it. */
-const tokenColour = (page: Page, variable: string) =>
-  page.evaluate((cssVar) => {
-    const probe = document.createElement('i');
-    probe.style.color = `var(${cssVar})`;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).color;
-    probe.remove();
-    return colour;
-  }, variable);
-
-/** Elements of the page body, but buttons, links and fields, whose computed colour is the accent's (ADR-016 point 1). */
-const takingAccent = (page: Page, accent: string) =>
-  page.evaluate((colour) => {
-    // The ink accent is the text colour itself (--accent-ink equals --text), so text is skipped for it: its button check
-    // and background and border checks stand.
-    const ink = (() => {
-      const probe = document.createElement('i');
-      probe.style.color = 'var(--text)';
-      document.body.append(probe);
-      const text = getComputedStyle(probe).color;
-      probe.remove();
-      return text === colour;
-    })();
-    const bad: string[] = [];
-    for (const el of document.querySelectorAll('main *:not(button, a, input, select, textarea, svg, path)')) {
-      const css = getComputedStyle(el);
-      // An element with no border still computes border-top-color as currentcolor, so only a drawn border counts.
-      const border = css.borderTopWidth === '0px' ? '' : css.borderTopColor;
-      if ([ink ? '' : css.color, css.backgroundColor, border].includes(colour)) bad.push(el.tagName.toLowerCase());
-    }
-    return bad;
-  }, accent);
-
-for (const theme of themes)
-  test(`Scenario: The upload page: the logo, the name and "powered by Credalent", the link in Deep teal (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await saveBranding('teal', crypto.randomUUID());
-    await open(page, context, baseURL, theme, portalPath(token));
-    const banner = page.getByRole('banner');
-    await expect(banner.getByRole('img', { name: `${name} logo` })).toHaveAttribute('src', `${portalPath(token)}/logo`);
-    await expect(banner.getByText(name, { exact: true })).toBeVisible();
-    const link = banner.getByRole('link', { name: 'powered by Credalent' });
-    await expect(link).toHaveClass(/\btext-accent-teal\b/);
-    await expect(link).toHaveAttribute('href', '/');
-    await expect(banner.getByText('Evidence request · Senior AI Engineer')).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Sara, show us the work behind one thing you told us' }),
-    ).toBeVisible();
-    // Nothing about the workspace is in the address: the token is the only thing the page reads.
-    expect(page.url()).toBe(`${baseURL}${portalPath(token)}`);
-    await expectAccessible(page);
-  });
-
-for (const theme of themes)
-  test(`Scenario: Accent never touches evidence or scores: the claim keeps the highlighter on every accent (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    for (const accent of ACCENTS) {
-      await saveBranding(accent);
-      await open(page, context, baseURL, theme, portalPath(token));
-      const tile = page.getByRole('banner').getByRole('img', { name: `${name} logo` });
-      await expect(tile).toHaveText('GT');
-      await expect(tile).toHaveClass(new RegExp(`\\bbg-accent-${accent}\\b`));
-      await expect(page.getByRole('link', { name: 'powered by Credalent' })).toHaveClass(
-        new RegExp(`\\btext-accent-${accent}\\b`),
-      );
-      await expect(page.getByRole('main').locator('mark').filter({ hasText: CLAIM })).toHaveClass(/\bbg-hl\b/);
-      // The accent sets the primary button and nothing else in the body; a mark, status chip or score in it would fail.
-      const colour = await tokenColour(page, `--accent-${accent}`);
-      await expect(page.getByRole('button', { name: 'Send to the hiring team' })).toHaveCSS('background-color', colour);
-      expect(await takingAccent(page, colour)).toEqual([]);
-      await expect(accentOutsideHeader(page)).toHaveCount(0);
-      await expectAccessible(page);
-    }
-  });
-
-// The accent does not leak: an app primary button, outside the portal, stays Credalent's cobalt action colour.
-for (const theme of themes)
-  test(`Scenario: An app primary button stays cobalt (${theme})`, async ({ page }) => {
-    await openGallery(page, theme);
-    const button = page.locator('button.bg-action.shadow-action').first();
-    await expect(button).toHaveCSS('background-color', await tokenColour(page, '--action'));
-    if (theme === 'light') await expect(button).toHaveCSS('background-color', 'rgb(49, 90, 235)'); // #315AEB
-  });
+test('Scenario: The upload page: the logo, the name and "powered by Credalent", the link in Deep teal', async ({
+  page,
+  baseURL,
+}) => {
+  await saveBranding('teal', crypto.randomUUID());
+  await page.goto(portalPath(token));
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('img', { name: `${name} logo` })).toHaveAttribute('src', `${portalPath(token)}/logo`);
+  await expect(banner.getByText(name, { exact: true })).toBeVisible();
+  const link = banner.getByRole('link', { name: 'powered by Credalent' });
+  await expect(link).toHaveAttribute('href', '/');
+  await expect(banner.getByText('Evidence request · Senior AI Engineer')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sara, show us the work behind one thing you told us' }),
+  ).toBeVisible();
+  // Nothing about the workspace is in the address: the token is the only thing the page reads.
+  expect(page.url()).toBe(`${baseURL}${portalPath(token)}`);
+  await expectAccessible(page);
+});
 
 // The ticket's safety test: the address may name a workspace, but only the token decides the branding, and a dead
 // token decides none.

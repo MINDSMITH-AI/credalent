@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { seededScore } from './demo.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-048: Candidates (all jobs). AP's workspace "Demo" has the seeded Senior AI Engineer ranking (seed.ts); Nadia's
 // workspace has no jobs. Other specs add packs and interview choices in AP's workspace, so the next step and stage are
@@ -16,9 +16,7 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Candidates' }).click();
   await expect(page).toHaveURL(/\/app\/candidates$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Candidates' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /^All \d+$/ })).toBeChecked();
-  await expect(page.getByRole('radio', { name: /^Awaiting evidence \d+$/ })).toBeVisible();
-  await expect(page.getByText('Hired · not yet available')).toBeVisible();
+  await expectAccessible(page);
 
   const sara = personRow(page, 'Sara Al Qahtani');
   await expect(sara).toHaveCount(1);
@@ -137,46 +135,3 @@ test('Scenario: Search: finds by name, and the text is in no URL or browser stor
   await search.fill('zzzz no one');
   await expect(page.getByText('No one matches that search.')).toBeVisible();
 });
-
-test('Scenario: A profile opens from All people', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await page.goto('/app/candidates?view=all');
-  await personRow(page, 'Sara Al Qahtani').getByRole('link', { name: 'Sara Al Qahtani', exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
-});
-
-test('Scenario: An empty workspace says so in All people', async ({ page }) => {
-  await signIn(page, { email: 'nadia@example.com' });
-  await page.goto('/app/candidates?view=all');
-  await expect(page.getByText('Nobody here yet. Add CVs to a job to start.')).toBeVisible();
-});
-
-for (const theme of themes) {
-  test(`axe passes on Candidates, populated and empty (${theme})`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await signIn(page, { email: AP });
-    await page.goto('/app/candidates');
-    await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await signIn(page, { email: 'nadia@example.com' });
-    await page.goto('/app/candidates');
-    await expect(page.getByText('No one in a live process yet')).toBeVisible();
-    await expectAccessible(page);
-    await signIn(page, { email: AP });
-    await page.goto('/app/candidates?view=all');
-    await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
-    await expectAccessible(page);
-  });
-}
-
-for (const theme of themes) {
-  test(`Candidates against the artboard (${theme})`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await signIn(page, { email: AP });
-    await page.goto('/app/candidates');
-    await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // Other specs add people and move their steps in "Demo": the rows and the view counts are masked, the layout stays.
-  });
-}

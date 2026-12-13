@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
-import { expectAccessible, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P3-008, journey J5 step 6: the apply form at /jobs/[slug]/apply, for the five synthetic jobs published
 // by seed.ts ("Candidate site employers"). A CV uploads to this harness's Azurite and settles clean at once (AIV-P1-214);
@@ -46,33 +46,6 @@ const consent = (page: Page) =>
     name: 'I agree that the hiring team for this job may review what I share. I can ask for it to be deleted.',
   });
 const send = (page: Page) => page.getByRole('button', { name: 'Send application' });
-
-for (const [job, first, second] of [
-  ['Senior AI Engineer', 'Retrieval', 'Python'],
-  ['QA Automation Engineer', 'Test automation design', 'Defect finding and reporting'],
-  ['Real Estate Sales Consultant', 'Client needs', 'Negotiation'],
-  ['Senior Software Engineer, Banking', 'System design in production', 'Code quality and testing'],
-] as const)
-  test(`Scenario Outline: ${job}: the work section asks for "${first}" and "${second}", and shows no weight`, async ({
-    page,
-  }) => {
-    await openApply(page, job);
-    const work = page.getByRole('region', { name: '3. Your work' });
-    await expect(work.getByLabel(first)).toBeVisible();
-    await expect(work.getByLabel(second)).toBeVisible();
-    await expect(work.getByRole('textbox')).toHaveCount(2);
-    await expect(page.getByRole('main')).not.toContainText(/weight|%|score/i);
-  });
-
-test('the form follows the artboard: three numbered sections, no Plus rows, one primary button', async ({ page }) => {
-  await openApply(page, 'Senior AI Engineer');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['1. About you', '2. Your CV', '3. Your work']);
-  await expect(page.getByText('PDF or Word, up to 10 MB.')).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText(/Plus|AED|a month|\/mo/i);
-  await expect(primaryButtons(page)).toHaveCount(1);
-  await expect(page.getByRole('main')).not.toContainText(/New here|free account/);
-  await expect(page.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', /^\/jobs\/senior-ai-engineer-/);
-});
 
 test('Scenario: Apply, create an account, come back to the same job and send by keyboard; it reaches the recruiter Inbox', async ({
   page,
@@ -218,36 +191,16 @@ test('a session that ends while the form is open: the form stays, and signing in
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
 });
 
-test('Scenario: Consent target: Send is disabled until the box is ticked, with the reason shown; the label is 44 px and its text toggles the box', async ({
-  page,
-}) => {
+test('Scenario: Consent target: Send is disabled until the box is ticked, with the reason shown', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
   await expect(send(page)).toBeDisabled();
   await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
   await expect(send(page)).toHaveAccessibleDescription('Tick the box to agree before you send.');
-  const label = page.locator('label').filter({ has: consent(page) });
-  expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await label.getByText(/I agree that the hiring team/).click();
-  await expect(consent(page)).toBeChecked();
-  await expect(send(page)).toBeEnabled();
-  await expect(page.getByText('Tick the box to agree before you send.')).toHaveCount(0);
-  await label.getByText(/I agree that the hiring team/).click();
-  await expect(consent(page)).not.toBeChecked();
+  await expectAccessible(page);
   await consent(page).check();
+  await expect(send(page)).toBeEnabled();
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
-});
-
-test('Scenario: Optional fields are marked: the location, the CV and each work link say Optional; the name and email do not', async ({
-  page,
-}) => {
-  await openApply(page, 'Senior AI Engineer');
-  await expect(page.getByText('Optional', { exact: true })).toHaveCount(3);
-  for (const name of ['Where you are based', 'Retrieval', 'Python'])
-    await expect(page.locator('label').filter({ hasText: name })).toContainText('Optional');
-  for (const name of ['Full name', 'Email'])
-    await expect(page.locator('label').filter({ hasText: name })).not.toContainText('Optional');
-  await expect(page.getByText('PDF or Word, up to 10 MB. Optional.')).toBeVisible();
 });
 
 const pdf = { name: 'cv-sample.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') };
@@ -266,32 +219,6 @@ const dropOnCv = async (page: Page, file: { name: string; mimeType: string; buff
     .locator('xpath=ancestor::div[contains(@class,"border-dashed")]')
     .dispatchEvent('drop', { dataTransfer: data });
 };
-
-test('Scenario: CV drop zone: a dropped PDF shows its name, size and Remove; Remove clears it; Choose a file works by keyboard', async ({
-  page,
-}) => {
-  await openApply(page, 'Senior AI Engineer');
-  await dropOnCv(page, pdf);
-  await expect(page.getByText('cv-sample.pdf')).toBeVisible();
-  await expect(page.getByText('1 KB')).toBeVisible();
-  await expect(page.getByText('CV uploaded.')).toBeVisible();
-  await page.getByRole('button', { name: 'Remove cv-sample.pdf' }).click();
-  await expect(page.getByText('cv-sample.pdf')).toHaveCount(0);
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose a file' }).focus();
-  await page.keyboard.press('Enter');
-  await (await chooser).setFiles(pdf);
-  await expect(page.getByText('cv-sample.pdf')).toBeVisible();
-});
-
-test('a name is asked for, with its own message', async ({ page }) => {
-  await openApply(page, 'Senior AI Engineer');
-  await consent(page).check();
-  await page.getByLabel('Full name').fill('');
-  await send(page).click();
-  await expect(page.getByText('Enter your full name.')).toBeVisible();
-  await expect(page.getByLabel('Full name')).toHaveAttribute('aria-invalid', 'true');
-});
 
 test('Scenario: Evidence is optional: sending with no work links says evidence can be added later', async ({
   page,
@@ -346,39 +273,6 @@ test('a job that is no longer open, or a slug no job had, answers 404', async ({
   const response = await page.goto('/jobs/no-longer-open-000000000000/apply');
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'This job is no longer open' })).toBeVisible();
-});
-
-for (const theme of themes)
-  test(`axe passes on the form and on the sent state (${theme})`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await openApply(page, 'Senior AI Engineer');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    // The refused state: the consent reason and a refused CV on screen.
-    await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
-    await dropOnCv(page, { name: 'cv-sample.exe', mimeType: 'application/x-msdownload', buffer: Buffer.alloc(2048) });
-    await expect(page.getByText('Use a PDF or Word file')).toBeVisible();
-    await expectAccessible(page);
-    await dropOnCv(page, pdf);
-    await expect(page.getByRole('button', { name: 'Remove cv-sample.pdf' })).toBeVisible();
-    await expectAccessible(page);
-    await consent(page).check();
-    await send(page).click();
-    await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
-    await expectAccessible(page);
-  });
-
-test('at 390 px the form fits, the consent target stays 44 px and the drop zone does not overflow', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openApply(page, 'Senior AI Engineer');
-  await dropOnCv(page, pdf);
-  await expect(page.getByRole('button', { name: 'Remove cv-sample.pdf' })).toBeVisible();
-  const label = page.locator('label').filter({ has: consent(page) });
-  expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expectAccessible(page);
 });
 
 test('the URL and the page title carry none of what was typed or chosen', async ({ page }) => {

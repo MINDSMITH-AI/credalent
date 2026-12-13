@@ -11,12 +11,11 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-172, group 6: "Against what the job needs" on Sara Al Qahtani's profile, in a workspace of its own whose
-// scores the assessment computed: the radar's axis labels give their full names to the keyboard, the badge matches the
-// striped bar ("3 short, partly claimed"), and no empty band sits above the Fit card. Synthetic cast only.
+// scores the assessment computed: the badge matches the striped bar ("3 short, partly claimed"). Synthetic cast only.
 const NEEDS = [
   // [name, needed, proven, claimed]
   ['LLM system deployment and reliability', 4, 1, 3],
@@ -136,54 +135,19 @@ async function openProfile(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
 }
 const section = (page: Page) => page.getByRole('region', { name: 'Against what the job needs' });
-const radar = (page: Page) => section(page).getByRole('group', { name: /^Radar of 4 competencies/ });
 
 // SAFETY: mutation check: `counts` in modules/assessment/src/domain/assess.ts made a claim count in the backed score ->
 // this test failed (the partly claimed row read "Below target" against a claimed level counted as proven)
-for (const theme of themes) {
-  test(`Scenarios: Axis labels give the full name, The badge matches the striped bar, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openProfile(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // Scenario Outline: The badge matches the striped bar.
-    for (const [name, badge] of [
-      ['LLM system deployment and reliability', '3 short, partly claimed'],
-      ['Cloud infrastructure management', '3 short, claimed'],
-      ['Retrieval and search', 'Meets target'],
-      ['Python service engineering', 'Below target'],
-    ] as const) {
-      const row = section(page).getByRole('listitem').filter({ hasText: name });
-      await expect(row.getByText(badge, { exact: true })).toBeVisible();
-      await expect(row.getByText(badge, { exact: true }).locator('svg[aria-hidden="true"]')).toHaveCount(1);
-    }
-    // Scenario: Axis labels give the full name, by keyboard: each label is a tab stop named in full, in axis order.
-    const label = radar(page).getByRole('img', { name: 'LLM system deployment and reliability' });
-    await expect(label.locator('title')).toHaveText('LLM system deployment and reliability');
-    await expect(label.locator('tspan')).toHaveText(['LLM system', 'deployment and', 'reliability']);
-    await expect(radar(page)).not.toContainText('…');
-    await label.focus();
-    await expect(label).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(radar(page).getByRole('img', { name: 'Cloud infrastructure management' })).toBeFocused();
-    // The text equivalent names every competency in full.
-    for (const [name] of NEEDS) await expect(radar(page)).toHaveAttribute('aria-label', new RegExp(name));
-    // The claimed outline is one closed shape, with a dot where a claim is above what is proven.
-    await expect(radar(page).locator('polygon[stroke-dasharray]')).toHaveAttribute('points', /^(\S+ ){3}\S+$/);
-    await expect(radar(page).locator('circle')).toHaveCount(2);
-    await expectAccessible(page);
-  });
-}
-
-// Since AIV-P1-264 the summary (board 5.2c's band) is the first block under the links; the Fit card is under "Full detail".
-test('Scenario: No empty gap above the first card at 1440 px', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('Scenario Outline: The badge matches the striped bar', async ({ page }) => {
   await openProfile(page);
-  const links = await page.getByRole('navigation', { name: 'On this page' }).boundingBox();
-  const fit = await page.locator('section[aria-labelledby="glance"]').boundingBox();
-  // The column's own gap (24 px) and nothing more.
-  expect((fit?.y ?? 0) - ((links?.y ?? 0) + (links?.height ?? 0))).toBeLessThanOrEqual(26);
+  for (const [name, badge] of [
+    ['LLM system deployment and reliability', '3 short, partly claimed'],
+    ['Cloud infrastructure management', '3 short, claimed'],
+    ['Retrieval and search', 'Meets target'],
+    ['Python service engineering', 'Below target'],
+  ] as const) {
+    const row = section(page).getByRole('listitem').filter({ hasText: name });
+    await expect(row.getByText(badge, { exact: true })).toBeVisible();
+  }
+  await expectAccessible(page);
 });

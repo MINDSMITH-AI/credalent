@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-073 and AIV-P2-074, journey J3 after the decisions: the recruiter records them on the pack (nothing is sent),
@@ -180,15 +180,6 @@ const choose = (radio: Locator) =>
     await expect(radio).toBeChecked({ timeout: 250 });
   }).toPass();
 
-const accessible = async (page: Page) => {
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
-};
-
 test('Scenarios: The pack points to the drafts, Review and send the advance emails, by keyboard', async ({ page }) => {
   await signIn(page, { email: recruiter });
   await page.goto(`/app/jobs/${jobId}/packs/${packId}`);
@@ -257,7 +248,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   expect((await preview.textContent())?.split('Subject:')[1]).not.toMatch(
     /Sara|Arjun|score|Round 1 scorecard reviewed/,
   );
-  await accessible(page);
+  await expectAccessible(page);
 
   // Scenario: The decision and the next step only: a name or a score in the subject is refused before anything leaves.
   const subject = page.getByRole('textbox', { name: 'Subject' });
@@ -273,7 +264,6 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await expect(card).toContainText(
     /Each person gets their own email from ayesha\+message-\d+ via Message \d+\. A copy is kept on each candidate’s timeline\. You cannot unsend an email once it has gone\./,
   );
-  await accessible(page);
   expect((await stored()).emails).toEqual([]);
   await card.getByRole('button', { name: 'Send' }).focus();
   await page.keyboard.press('Enter');
@@ -317,21 +307,7 @@ test('Scenario: Email failure: his row shows "Not delivered", the others are una
   await expect(emails.getByRole('listitem')).toHaveText([
     /^Decision: through to the next round · \d{1,2} [A-Z][a-z]+ \d{4}Sending$/,
   ]);
-  await accessible(page);
 });
-
-for (const theme of themes) {
-  test(`Message candidates against the artboard (${theme})`, async ({ page, context, baseURL }) => {
-    const chosen = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'];
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: recruiter });
-    await page.goto(`/app/jobs/${jobId}/message?selected=${chosen.map((n) => people[n]?.applicationId).join(',')}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'To 3 people' })).toBeVisible();
-    // The sender's name carries this run's timestamp.
-  });
-}
 
 test('Scenario: Message from the ranking lands on Message candidates, nothing sent; then write and send to three', async ({
   page,
@@ -353,7 +329,6 @@ test('Scenario: Message from the ranking lands on Message candidates, nothing se
     'Job',
   ]);
   expect(await stored()).toEqual(before);
-  await accessible(page);
 
   // Scenario: Cancel sends nothing, and the ranking keeps the selection.
   await page.getByRole('link', { name: 'Cancel' }).click();
@@ -406,7 +381,6 @@ test('Scenarios: Schedule for tomorrow, then cancel before it goes, by keyboard'
   const when = page.getByRole('radiogroup', { name: 'When' });
   await expect(when.getByRole('radio', { name: 'Send now' })).toBeChecked();
   await choose(when.getByRole('radio', { name: 'Tomorrow at 09:00, Gulf time' }));
-  await accessible(page);
   await page.getByRole('button', { name: 'Review and send' }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).focus();
@@ -423,7 +397,6 @@ test('Scenarios: Schedule for tomorrow, then cancel before it goes, by keyboard'
   await expect(emails.getByRole('listitem')).toHaveText([
     /^Your own message · \d{1,2} [A-Z][a-z]+ \d{4}Scheduled for \d{1,2} [A-Z][a-z]{2}, 09:00 Gulf timeCancel$/,
   ]);
-  await accessible(page);
   const cancel = emails.getByRole('button', {
     name: /^Cancel the email scheduled for \d{1,2} [A-Z][a-z]{2}, 09:00 Gulf time$/,
   });

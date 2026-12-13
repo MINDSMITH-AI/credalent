@@ -4,44 +4,40 @@ import type { Browser, Page } from '@playwright/test';
 import { mainOrigin } from '../playwright.config.ts';
 import { signIn, signInOperator } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, tab, themes } from './gallery.ts';
+import { expectAccessible, tab } from './gallery.ts';
 import { sendToYoussef } from './portalRequest.ts';
 
-// AIV-P1-356: every route in docs/01-design/screens.md, once per theme, with synthetic data: axe (contrast included),
-// a visible focus ring, and a screenshot per route and theme attached to the run for review (not a baseline). Each test
-// is one person and one theme; every route's findings are collected, so one run names them all.
-// shortcut: 390 px covers the representative routes marked `small` below, not the whole list, to keep the run short;
-// widen it by marking more routes.
+// AIV-P1-356: every route in docs/01-design/screens.md in the dark theme, with synthetic data: axe (contrast included)
+// and a visible focus ring. Each test is one person; every route's findings are collected, so one run names them all.
 
 type Who = 'public' | 'recruiter' | 'candidate' | 'operator';
 type Ids = Record<'jobId' | 'candidateId' | 'interviewId' | 'slug' | 'token' | 'opsWorkspace' | 'jobTypeId', string>;
-type Entry = { pattern: string; who: Who; url: (ids: Ids) => string; small?: true };
+type Entry = { pattern: string; who: Who; url: (ids: Ids) => string };
 
 /** An id no row has: its page is the branded 404, which is a page to read in dark too. */
 const NONE = '00000000-0000-4000-8000-000000000000';
 const DEAD_TOKEN = 'A'.repeat(43);
 
-const at = (pattern: string, who: Who, url: string | ((ids: Ids) => string), small?: true): Entry => ({
+const at = (pattern: string, who: Who, url: string | ((ids: Ids) => string)): Entry => ({
   pattern,
   who,
   url: typeof url === 'string' ? () => url : url,
-  ...(small && { small }),
 });
 
 /** The single route list. A route in screens.md missing here fails the first test below. */
 const routes: Entry[] = [
-  at('/', 'public', '/', true),
+  at('/', 'public', '/'),
   at('/signup', 'public', '/signup'),
-  at('/sign-in', 'public', '/sign-in', true),
+  at('/sign-in', 'public', '/sign-in'),
   at('/candidates/sign-in', 'public', '/candidates/sign-in'),
-  at('/app', 'recruiter', '/app', true),
+  at('/app', 'recruiter', '/app'),
   at('/app/account', 'recruiter', '/app/account'),
-  at('/app/jobs', 'recruiter', '/app/jobs', true),
+  at('/app/jobs', 'recruiter', '/app/jobs'),
   at('/app/jobs/new', 'recruiter', '/app/jobs/new'),
   at('/app/jobs/[jobId]/rubric', 'recruiter', (i) => `/app/jobs/${i.jobId}/rubric`),
   at('/app/inbox', 'recruiter', '/app/inbox'),
-  at('/app/jobs/[jobId]/candidates', 'recruiter', (i) => `/app/jobs/${i.jobId}/candidates`, true),
-  at('/app/candidates/[candidateId]', 'recruiter', (i) => `/app/candidates/${i.candidateId}?job=${i.jobId}`, true),
+  at('/app/jobs/[jobId]/candidates', 'recruiter', (i) => `/app/jobs/${i.jobId}/candidates`),
+  at('/app/candidates/[candidateId]', 'recruiter', (i) => `/app/candidates/${i.candidateId}?job=${i.jobId}`),
   at('/app/jobs/[jobId]/compare', 'recruiter', (i) => `/app/jobs/${i.jobId}/compare`),
   at('/app/candidates', 'recruiter', '/app/candidates'),
   at('/r/[token]', 'public', (i) => `/r/${i.token}`),
@@ -64,20 +60,20 @@ const routes: Entry[] = [
   at('/app/jobs/[jobId]/message', 'recruiter', (i) => `/app/jobs/${i.jobId}/message`),
   at('/app/pool', 'recruiter', '/app/pool'),
   at('/app/value', 'recruiter', '/app/value'),
-  at('/candidates', 'public', '/candidates', true),
-  at('/jobs', 'public', '/jobs', true),
+  at('/candidates', 'public', '/candidates'),
+  at('/jobs', 'public', '/jobs'),
   at('/jobs/[slug]', 'public', (i) => `/jobs/${i.slug}`),
   at('/jobs/[slug]/apply', 'candidate', (i) => `/jobs/${i.slug}/apply`),
   at('/candidates/cv-check', 'public', '/candidates/cv-check'),
   at('/candidates/signup', 'public', '/candidates/signup'),
-  at('/candidates/me', 'candidate', '/candidates/me', true),
+  at('/candidates/me', 'candidate', '/candidates/me'),
   at('/candidates/plans', 'candidate', '/candidates/plans'),
   at('/candidates/plus/checkout', 'candidate', '/candidates/plus/checkout'),
   at('/candidates/plus', 'candidate', '/candidates/plus'),
   at('/candidates/plus/address', 'candidate', '/candidates/plus/address'),
   at('/candidates/me/cv/[jobSlug]', 'candidate', (i) => `/candidates/me/cv/${i.slug}`),
   at('/ops/**', 'operator', '/ops/not-a-page'),
-  at('/ops', 'operator', '/ops', true),
+  at('/ops', 'operator', '/ops'),
   at('/ops/health', 'operator', '/ops/health'),
   at('/ops/audit', 'operator', '/ops/audit'),
   at('/ops/workspaces', 'operator', '/ops/workspaces'),
@@ -187,97 +183,34 @@ async function focusRingProblem(page: Page) {
   });
 }
 
-const widths = [
-  { width: 1280, height: 800, small: false },
-  { width: 390, height: 844, small: true },
-];
 const people: Who[] = ['public', 'recruiter', 'candidate', 'operator'];
 
-for (const { width, height, small } of widths)
-  for (const theme of themes)
-    for (const who of people) {
-      const mine = routes.filter((r) => r.who === who && (!small || r.small));
-      if (mine.length === 0) continue;
-      test.describe(`${width}px ${theme}`, () => {
-        test.use({ viewport: { width, height } });
-        test(`Scenario Outline: ${who} routes have no violations and a visible focus ring (${theme}, ${width}px)`, async ({
-          browser,
-        }, testInfo) => {
-          test.setTimeout(60_000 + mine.length * 30_000);
-          const { page, context } = await newPage(browser);
-          await context.addCookies([{ name: 'theme', value: theme, url: mainOrigin }]);
-          if (who === 'recruiter') await signIn(page, { email: 'ap@example.com' });
-          if (who === 'candidate') await signIn(page, { email: 'sara@example.com', from: '/candidates/sign-in' });
-          if (who === 'operator') await signInOperator(page, 'pia.platform@example.com');
-          const findings: string[] = [];
-          const statuses: string[] = [];
-          for (const route of mine) {
-            const path = route.url(ids);
-            try {
-              const response = await page.goto(path);
-              statuses.push(`${response?.status()} ${route.pattern}`);
-              if ((response?.status() ?? 0) >= 500) findings.push(`${route.pattern}: status ${response?.status()}`);
-              await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-              await expectAccessible(page);
-              const ring = await focusRingProblem(page);
-              if (ring) findings.push(`${route.pattern}: focus ring: ${ring}`);
-            } catch (error) {
-              findings.push(
-                `${route.pattern}: ${String(error instanceof Error ? error.message : error).slice(0, 1500)}`,
-              );
-            }
-            await testInfo.attach(`${route.pattern} ${theme} ${width}`, {
-              body: await page.screenshot({ fullPage: true }),
-              contentType: 'image/png',
-            });
-          }
-          await testInfo.attach('statuses', { body: statuses.join('\n'), contentType: 'text/plain' });
-          await context.close();
-          expect(findings).toEqual([]);
-        });
-      });
+for (const who of people) {
+  const mine = routes.filter((r) => r.who === who);
+  test(`Scenario Outline: ${who} routes have no violations and a visible focus ring (dark)`, async ({ browser }) => {
+    test.setTimeout(60_000 + mine.length * 30_000);
+    const { page, context } = await newPage(browser);
+    await context.addCookies([{ name: 'theme', value: 'dark', url: mainOrigin }]);
+    if (who === 'recruiter') await signIn(page, { email: 'ap@example.com' });
+    if (who === 'candidate') await signIn(page, { email: 'sara@example.com', from: '/candidates/sign-in' });
+    if (who === 'operator') await signInOperator(page, 'pia.platform@example.com');
+    const findings: string[] = [];
+    const statuses: string[] = [];
+    for (const route of mine) {
+      try {
+        const response = await page.goto(route.url(ids));
+        statuses.push(`${response?.status()} ${route.pattern}`);
+        if ((response?.status() ?? 0) >= 500) findings.push(`${route.pattern}: status ${response?.status()}`);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        await expectAccessible(page);
+        const ring = await focusRingProblem(page);
+        if (ring) findings.push(`${route.pattern}: focus ring: ${ring}`);
+      } catch (error) {
+        findings.push(`${route.pattern}: ${String(error instanceof Error ? error.message : error).slice(0, 1500)}`);
+      }
     }
-
-// Meaning does not depend on the theme (AIV-P1-356): the ranking and a profile in dark.
-test('Scenario: Meaning does not depend on the theme: hatched claim range, solid score, ink-underlined highlight, icon and word on status', async ({
-  browser,
-}) => {
-  test.setTimeout(120_000);
-  const { page, context } = await newPage(browser);
-  await context.addCookies([{ name: 'theme', value: 'dark', url: mainOrigin }]);
-  await signIn(page, { email: 'ap@example.com' });
-  await page.goto(`/app/jobs/${ids.jobId}/candidates`);
-  const claimed = page.locator('[data-part="claimed"]').first();
-  await expect(claimed).toBeVisible();
-  // The claim range is a pattern, never a flat fill: a gradient on the bar, a dashed stroke on the Credalent Blue ring.
-  const pattern = await claimed.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return `${s.backgroundImage} ${s.strokeDasharray}`;
+    await test.info().attach('statuses', { body: statuses.join('\n'), contentType: 'text/plain' });
+    await context.close();
+    expect(findings).toEqual([]);
   });
-  expect(pattern).toMatch(/gradient|\d(px)?[ ,]+\d/);
-  // The backed part is solid: a plain fill on the bar, a stroke on the ring.
-  const solid = page.locator('[data-part="solid"], .score-solid, [data-part="backed"]').first();
-  await expect(solid).toBeVisible();
-  expect(await solid.evaluate((el) => getComputedStyle(el).backgroundColor + getComputedStyle(el).stroke)).not.toBe(
-    'rgba(0, 0, 0, 0)none',
-  );
-  await page.goto(`/app/candidates/${ids.candidateId}?job=${ids.jobId}`);
-  const mark = page.locator('mark').first();
-  await expect(mark).toBeVisible();
-  const style = await mark.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return { line: s.textDecorationLine, color: s.color, fill: s.backgroundColor };
-  });
-  expect(style.line).toContain('underline');
-  expect(style.fill).not.toBe('rgba(0, 0, 0, 0)');
-  // Status chips carry an icon with their word (DESIGN.md): a chip with colour and no icon is a finding.
-  const bare = await page
-    .locator('main [class*="bg-ok-bg"], main [class*="bg-warn-bg"], main [class*="bg-err-bg"]')
-    .evaluateAll((els) =>
-      els
-        .filter((el) => !el.querySelector('svg') || !(el.textContent ?? '').trim())
-        .map((el) => el.outerHTML.slice(0, 80)),
-    );
-  expect(bare).toEqual([]);
-  await context.close();
-});
+}

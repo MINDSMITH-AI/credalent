@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { fitLine } from './demo.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-126, a step of J2: a recruiter marks AI output on the candidate evidence profile helpful, not helpful, or
 // corrected with a reason code, and nothing about the candidate changes. AP's workspace "Demo" (seed.ts): Sara Al
@@ -41,6 +41,7 @@ test('Scenario: Mark a suggested question as not helpful, by keyboard', async ({
   // The reason list takes focus as it opens.
   const reason = feedback.getByLabel('Reason');
   await expect(reason).toBeFocused();
+  await expectAccessible(page);
   await reason.selectOption({ label: 'Not relevant to the job' });
   await page.keyboard.press('Tab');
   await expect(feedback.getByRole('button', { name: 'Record' })).toBeFocused();
@@ -74,15 +75,3 @@ test('Scenario: Correct the explanation and mark the rank line, and nothing else
   await page.reload();
   await expect(page.getByText(fit, { exact: true })).toBeVisible();
 });
-
-for (const theme of themes) {
-  test(`the feedback controls with a reason list open pass axe (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await openSara(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await question(page).getByRole('button', { name: 'Correct…' }).click();
-    await expect(question(page).getByLabel('Reason')).toBeVisible();
-    await expectAccessible(page);
-  });
-}

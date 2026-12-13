@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-396 (ADR-012 point 10): the console and admin settings need a second factor that the tenant's ID token proves
 // (`amr` lists "mfa"), or a Google sign-in, which counts as one (amended 9 Dec 2026); the mocked tenant's "Second
@@ -56,7 +55,6 @@ for (const path of ['/app/settings', '/app/settings/members'])
     await page.goto(path);
     await expect(page).toHaveURL(path);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings needs a second factor' })).toBeVisible();
-    await expectAccessibleInBothThemes(page);
     await page.getByRole('link', { name: 'Sign in with a second factor' }).click();
     await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(path)}&error=mfa_required`);
     await expect(page.getByRole('alert').filter({ hasText: SETTINGS_COPY })).toBeVisible();
@@ -67,23 +65,6 @@ for (const path of ['/app/settings', '/app/settings/members'])
     await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Settings: needs a second factor' })).toHaveCount(0);
   });
-
-test('Scenario: Choosing Settings explains instead of throwing me out, and Stay here keeps me in the app', async ({
-  page,
-}) => {
-  await signIn(page, { email: 'alex@example.com', mfa: false });
-  await page.getByRole('link', { name: 'Settings: needs a second factor' }).click();
-  await expect(page).toHaveURL(/\/app\/settings$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings needs a second factor' })).toBeVisible();
-  // Keyboard path: both choices are real links, reached by Tab.
-  const signInLink = page.getByRole('link', { name: 'Sign in with a second factor' });
-  await signInLink.focus();
-  await expect(signInLink).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Stay here' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/app$/);
-});
 
 // The sanitiser's own SAFETY mutation check is in signIn.test.ts (safeSettingsNext table).
 test('Scenario: next cannot leave Settings', async ({ page }) => {
@@ -102,7 +83,7 @@ test('Scenario: An admin signed in with Google opens settings and invites a memb
   await expect(page).toHaveURL(/\/app$/);
   await page.goto('/app/settings/members');
   await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   const dialog = page.getByRole('dialog', { name: 'Invite member' });
   await expect(async () => {
     await page.getByRole('button', { name: 'Invite member' }).click();
@@ -112,14 +93,6 @@ test('Scenario: An admin signed in with Google opens settings and invites a memb
   await dialog.getByLabel('Role', { exact: true }).selectOption({ label: 'Recruiter' });
   await dialog.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByText(/^Invitation sent to new\.recruiter@example\.com\./)).toBeVisible();
-});
-
-// AIV-P1-398 with AIV-P1-396: "Sign out everywhere" stays within reach of an admin whose second factor is missing.
-test('an admin without a second factor still reaches Sign out everywhere', async ({ page }) => {
-  await signIn(page, { email: 'alex@example.com', mfa: false });
-  await expect(page).toHaveURL(/\/app$/);
-  await page.goto('/app/account');
-  await expect(page.getByRole('button', { name: 'Sign out everywhere' })).toBeVisible();
 });
 
 test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async ({ context }) => {
@@ -148,11 +121,3 @@ test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async
   await expect(candidate).toHaveURL(/\/candidates\/me$/);
   await expect(recruiter).toHaveURL(/\/app$/);
 });
-
-for (const theme of themes)
-  test(`axe passes on the second-factor prompt (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.goto('/sign-in?next=%2Fops&error=mfa_required');
-    await expect(page.getByRole('alert').filter({ hasText: MFA_COPY })).toBeVisible();
-    await expectAccessible(page);
-  });

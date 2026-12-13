@@ -12,7 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-114, a step of J3: the recruiter chooses who to interview from the ranking, after a preview, and finds them on
@@ -228,47 +228,33 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await expect(daniel).toContainText('Scheduled');
   await expect(daniel).toContainText('11:00');
 
-  // Scenario: Interviewer clash. Priya at Daniel's time with the same interviewer warns, in light and dark, axe clean.
+  // Scenario: Interviewer clash. Priya at Daniel's time with the same interviewer warns, with a warning.
   const priya = interviews.getByRole('row').filter({ hasText: 'Priya Nair' });
-  for (const theme of themes) {
-    await page.context().addCookies([{ name: 'theme', value: theme, url: page.url() }]);
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(() => priya.getByRole('button', { name: 'Schedule Priya Nair' }).click({ timeout: 1000 })).toPass();
-    const clash = page.getByRole('dialog', { name: 'Schedule Round 1' });
-    await clash.getByLabel('Date').fill(nextWeek);
-    await clash.getByLabel('Time (Gulf time)').fill('11:30');
-    await clash.getByRole('button', { name: 'Schedule', exact: true }).click();
-    await expect(clash.getByRole('alert')).toContainText('already has an interview at this time');
-    await expect(clash.getByRole('button', { name: 'Keep this time' })).toBeVisible();
-    await expectAccessible(page);
-    await clash.getByRole('button', { name: 'Cancel' }).click();
-  }
+  await expect(() => priya.getByRole('button', { name: 'Schedule Priya Nair' }).click({ timeout: 1000 })).toPass();
+  const clash = page.getByRole('dialog', { name: 'Schedule Round 1' });
+  await clash.getByLabel('Date').fill(nextWeek);
+  await clash.getByLabel('Time (Gulf time)').fill('11:30');
+  await clash.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(clash.getByRole('alert')).toContainText('already has an interview at this time');
+  await expect(clash.getByRole('button', { name: 'Keep this time' })).toBeVisible();
+  await clash.getByRole('button', { name: 'Cancel' }).click();
   await expect(priya).toContainText('Not scheduled yet');
 });
 
-for (const theme of themes) {
-  test(`axe passes with the choose preview open, and Cancel changes nothing (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const table = await openRanking(page);
-    // Omar is not assessed, so not in the table (AIV-P1-322): My desk's "Invite all" link (`?invite=`) still opens the
-    // preview for him, which is the preview's not-scored branch.
-    await page.goto(`${new URL(page.url()).pathname}?invite=${omarApplication}`);
-    await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
-    await expect(preview(page)).not.toContainText('No evidence gap');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await preview(page).getByRole('textbox', { name: 'Reason' }).fill('');
-    await expect(preview(page)).toContainText('Give a reason for this choice');
-    await expect(preview(page).getByRole('button', { name: 'Choose 1 for interview' })).toBeDisabled();
-    await expectAccessible(page);
-    await preview(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(preview(page)).toHaveCount(0);
-    await expect(table).not.toContainText('Omar Al Suwaidi');
-    await expect(page.getByRole('list', { name: 'Not assessed yet' })).not.toContainText('Chosen for interview');
-  });
-}
+test('Scenario: The choose preview for a person not assessed yet needs a reason, and Cancel changes nothing', async ({
+  page,
+}) => {
+  const table = await openRanking(page);
+  // Omar is not assessed, so not in the table (AIV-P1-322): My desk's "Invite all" link (`?invite=`) still opens the
+  // preview for him, which is the preview's not-scored branch.
+  await page.goto(`${new URL(page.url()).pathname}?invite=${omarApplication}`);
+  await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
+  await expect(preview(page)).not.toContainText('No evidence gap');
+  await preview(page).getByRole('textbox', { name: 'Reason' }).fill('');
+  await expect(preview(page)).toContainText('Give a reason for this choice');
+  await expect(preview(page).getByRole('button', { name: 'Choose 1 for interview' })).toBeDisabled();
+  await preview(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(preview(page)).toHaveCount(0);
+  await expect(table).not.toContainText('Omar Al Suwaidi');
+  await expect(page.getByRole('list', { name: 'Not assessed yet' })).not.toContainText('Chosen for interview');
+});

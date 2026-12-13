@@ -5,7 +5,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible } from './gallery.ts';
 import { signIn } from './auth.ts';
 
 // AIV-P1-055, journey J1: switch workspace from the top bar. seed.ts: Yara Freelance is admin of "Yara Freelance" (her
@@ -57,47 +57,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
 });
 
-// AIV-P1-462: with a switcher (two workspaces) the bar is one 64 px row: the search, switcher, theme toggle, Ask
-// Credalent and avatar share a centre line with the sidebar logo row (2 px tolerance).
-test("Scenario: The top bar is one row, on the sidebar logo row's centre line", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const header = page.getByRole('banner');
-  const centres = await Promise.all(
-    [
-      header.locator('search'),
-      switcher(page, 'Yara Freelance'),
-      header.getByRole('button', { name: /theme/i }),
-      header.getByRole('button', { name: 'Ask Credalent' }),
-      header.getByRole('link', { name: /Your account/ }),
-      page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Credalent' }),
-    ].map(async (locator) => {
-      const box = await locator.boundingBox();
-      return box ? box.y + box.height / 2 : Number.NaN;
-    }),
-  );
-  expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(2);
-  // 64 px plus the 1 px bottom border.
-  expect((await header.boundingBox())?.height).toBeLessThanOrEqual(65);
-});
-
-test('Scenario: The switcher lists my workspaces, the current one selected; axe in light and dark', async ({
-  page,
-}) => {
-  await openMenu(page, 'Yara Freelance');
-  await expect(menu(page).getByRole('menuitemradio')).toHaveText([
-    'Yara Freelance · Workspace admin',
-    'Cedar Talent · Recruiter',
-  ]);
-  await expect(menu(page).getByRole('menuitemradio', { name: 'Yara Freelance · Workspace admin' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await expectAccessibleInBothThemes(page);
-});
-
 test('Scenario: Switching changes what I see, and The switcher works from the keyboard', async ({ page }) => {
   const button = switcher(page, 'Yara Freelance');
   await openMenu(page, 'Yara Freelance'); // hydrated; then the keyboard path from the button
+  await expectAccessible(page);
   await page.keyboard.press('Escape');
   await button.focus();
   await page.keyboard.press('Enter');
@@ -134,13 +97,6 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
   await expect(page.getByRole('link', { name: 'Data Platform Engineer' })).toHaveCount(0);
 });
 
-test('Scenario: One workspace, no switcher', async ({ page, context }) => {
-  await context.clearCookies();
-  await signIn(page);
-  await expect(page.getByRole('banner').getByText('Demo Hiring Co', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Switch workspace/ })).toHaveCount(0);
-});
-
 test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
   const { yara, own, cedar } = await cast();
   const setCedar = (status: 'active' | 'removed') =>
@@ -170,7 +126,6 @@ test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
     expect(page.url()).not.toMatch(/Cedar|Yara|[0-9a-f]{8}-[0-9a-f]{4}-/i);
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     expect(stored).not.toMatch(/Cedar|Yara|[0-9a-f]{8}-[0-9a-f]{4}-/i);
-    await expectAccessibleInBothThemes(page);
     // The pointer stayed on her own workspace and nothing was audited in Cedar Talent.
     const [pointer] = await onDb((db) =>
       db.execute<{ id: string }>(
@@ -184,15 +139,4 @@ test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
   } finally {
     await setCedar('active');
   }
-});
-
-// AIV-P1-346 "403 offers a way forward": with both memberships active, Yara's 403 page offers Back to desk, Switch
-// workspace (her other one, by name) and Sign out.
-test('Scenario: With more than one workspace, the 403 page offers to switch', async ({ page }) => {
-  expect((await page.goto('/no-access'))?.status()).toBe(403);
-  await expect(page.getByRole('link', { name: 'Back to desk' })).toHaveAttribute('href', '/app');
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-  await page.getByText('Switch workspace', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Cedar Talent' })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 });

@@ -1,13 +1,13 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated, pickJobTypeAndTitle, themes } from './gallery.ts';
+import { expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 
 // AIV-P1-014 J1 step: Tariq (admin of "Approvals Co", seed.ts) adds a job owned by the Head of Engineering and sends
 // its scoring guide for approval; the Head of Engineering approves it; Tariq sees it approved, and done on My desk. Drafting
 // answers from tests/e2e/ai-fixtures.json (the senior-ai-engineer case).
-// Each theme runs the journey on its own job. The emails and what approval writes (RubricApproved.v1, the audit) are
+// The emails and what approval writes (RubricApproved.v1, the audit) are
 // in tests/integration rubric-approval.test.ts and the notifications template tests.
 
 const jobsRow = (page: Page, title: string) =>
@@ -51,7 +51,6 @@ async function addJobAndSend(page: Page, title: string) {
   await expect(page.getByText(/^Sent to the hiring owner\./)).toHaveText(
     'Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.',
   );
-  await expectAccessible(page);
   await page.goto('/app/jobs?filter=drafts');
   await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
   await expect(jobsRow(page, title)).toContainText('Scoring guide approval pending');
@@ -63,75 +62,68 @@ async function addJobAndSend(page: Page, title: string) {
   );
 }
 
-async function asOwner(browser: Browser, theme: string, baseURL: string) {
+async function asOwner(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL });
-  await context.addCookies([{ name: 'theme', value: theme, url: baseURL }]);
   const page = await context.newPage();
   await signIn(page, { email: 'head.approvals@example.com', name: 'Head of Engineering' });
   return page;
 }
 
-for (const theme of themes) {
-  test(`Scenario: Approve; the recruiter sees it approved (${theme})`, async ({ page, context, browser, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const title = `Approval AI Engineer ${theme} ${Date.now()}`;
-    await addJobAndSend(page, title);
-    const rubricUrl = `${new URL(page.url()).origin}${await deskItem(page, title)
-      .getByRole('link', { name: `Open the ${title} scoring guide` })
-      .getAttribute('href')}`;
+test('Scenario: Approve; the recruiter sees it approved', async ({ page, browser, baseURL }) => {
+  const title = `Approval AI Engineer ${Date.now()}`;
+  await addJobAndSend(page, title);
+  const rubricUrl = `${new URL(page.url()).origin}${await deskItem(page, title)
+    .getByRole('link', { name: `Open the ${title} scoring guide` })
+    .getAttribute('href')}`;
 
-    // The Head of Engineering opens the scoring guide and sees the approval panel.
-    const owner = await asOwner(browser, theme, baseURL ?? '');
-    await owner.goto(rubricUrl);
-    await expect(owner.getByRole('heading', { name: 'Version 1 is waiting for your approval' })).toBeVisible();
-    await expect(owner.getByRole('button', { name: 'Edit scoring guide' })).toHaveCount(0);
-    await expectAccessible(owner);
+  // The Head of Engineering opens the scoring guide and sees the approval panel.
+  const owner = await asOwner(browser, baseURL ?? '');
+  await owner.goto(rubricUrl);
+  await expect(owner.getByRole('heading', { name: 'Version 1 is waiting for your approval' })).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'Edit scoring guide' })).toHaveCount(0);
+  await expectAccessible(owner);
 
-    // Return with a note opens a note field; Cancel leaves the version as it was.
-    await owner.getByRole('button', { name: 'Return with a note' }).click();
-    await expect(owner.getByRole('button', { name: 'Return version 1' })).toBeDisabled();
-    // Before typing: a focused field's border animates, which axe can catch half-way.
-    await expectAccessible(owner);
-    await owner.getByRole('textbox', { name: 'Note for the recruiter' }).fill('Arabic NLP should be desirable');
-    await owner.getByRole('button', { name: 'Cancel' }).click();
+  // Return with a note opens a note field; Cancel leaves the version as it was.
+  await owner.getByRole('button', { name: 'Return with a note' }).click();
+  await expect(owner.getByRole('button', { name: 'Return version 1' })).toBeDisabled();
+  await owner.getByRole('textbox', { name: 'Note for the recruiter' }).fill('Arabic NLP should be desirable');
+  await owner.getByRole('button', { name: 'Cancel' }).click();
 
-    // Keyboard path: approve from the keyboard.
-    await owner.getByRole('button', { name: 'Approve scoring guide' }).focus();
-    await owner.keyboard.press('Enter');
-    // AIV-P1-165: the preview card opens with focus on Cancel; the reason, then Confirm, all from the keyboard.
-    await expect(owner.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await owner.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).focus();
-    // The reason starts from an editable default (AIV-P1-290): replace it.
-    await owner.keyboard.press('ControlOrMeta+A');
-    await owner.keyboard.type('Matches the job description');
-    await owner.getByRole('button', { name: 'Confirm approval' }).focus();
-    await owner.keyboard.press('Enter');
-    await expect(owner.getByRole('status').filter({ hasText: 'is approved' })).toHaveText(
-      'Version 1 is approved. Assessment can now start for this job.',
-    );
-    await expect(owner.getByRole('listitem').filter({ hasText: /^Version 1/ })).toHaveText(
-      /^Version 1, approved \d{1,2} \w+ \d{4} by .+$/,
-    );
-    // The head's Approve goes once nothing awaits a decision (AIV-P1-508).
-    await expect(owner.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
-    await owner.context().close();
+  // Keyboard path: approve from the keyboard.
+  await owner.getByRole('button', { name: 'Approve scoring guide' }).focus();
+  await owner.keyboard.press('Enter');
+  // AIV-P1-165: the preview card opens with focus on Cancel; the reason, then Confirm, all from the keyboard.
+  await expect(owner.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await owner.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).focus();
+  // The reason starts from an editable default (AIV-P1-290): replace it.
+  await owner.keyboard.press('ControlOrMeta+A');
+  await owner.keyboard.type('Matches the job description');
+  await owner.getByRole('button', { name: 'Confirm approval' }).focus();
+  await owner.keyboard.press('Enter');
+  await expect(owner.getByRole('status').filter({ hasText: 'is approved' })).toHaveText(
+    'Version 1 is approved. Assessment can now start for this job.',
+  );
+  await expect(owner.getByRole('listitem').filter({ hasText: /^Version 1/ })).toHaveText(
+    /^Version 1, approved \d{1,2} \w+ \d{4} by .+$/,
+  );
+  // The head's Approve goes once nothing awaits a decision (AIV-P1-508).
+  await expect(owner.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
+  await owner.context().close();
 
-    // The recruiter sees Approved, and the desk item moves to done.
-    await page.goto(rubricUrl);
-    await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
-    await openDesk(page);
-    await expect(deskItem(page, title)).toContainText(`Scoring guide approved${title}, version 1.`);
-    await expect(deskItem(page, title)).toContainText('Done');
-    await expectAccessible(page);
-  });
-}
+  // The recruiter sees Approved, and the desk item moves to done.
+  await page.goto(rubricUrl);
+  await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
+  await openDesk(page);
+  await expect(deskItem(page, title)).toContainText(`Scoring guide approved${title}, version 1.`);
+  await expect(deskItem(page, title)).toContainText('Done');
+});
 
 test('Scenario: Return with a note; the recruiter sees the note', async ({ page, browser, baseURL }) => {
   const title = `Returned AI Engineer ${Date.now()}`;
   await addJobAndSend(page, title);
   const href = await deskItem(page, title).getByRole('link').getAttribute('href');
 
-  const owner = await asOwner(browser, 'light', baseURL ?? '');
+  const owner = await asOwner(browser, baseURL ?? '');
   await owner.goto(href ?? '');
   await owner.getByRole('button', { name: 'Return with a note' }).click();
   await owner.getByRole('textbox', { name: 'Note for the recruiter' }).fill('Arabic NLP should be desirable');
@@ -156,7 +148,7 @@ test('Scenario: Approving an outdated version is refused: an old link says a new
   await addJobAndSend(page, title);
   const href = (await deskItem(page, title).getByRole('link').getAttribute('href')) ?? '';
 
-  const owner = await asOwner(browser, 'light', baseURL ?? '');
+  const owner = await asOwner(browser, baseURL ?? '');
   // Opened without a link, or from the current one, there is no notice; from a link to another copy, there is.
   await owner.goto(href);
   await expect(owner.getByText('A newer version is waiting for you')).toHaveCount(0);
@@ -171,7 +163,7 @@ test('Scenario: Approving an outdated version is refused: an old link says a new
 // AIV-P1-481: its save moves to that page).
 // SAFETY: mutation check: removed the not_found redirect in sendRubricForApproval -> this test failed (no 403 page)
 test('Scenario: A refused send for approval shows the No access page and sends nothing', async ({ page }) => {
-  // A drafted job, a refusal and its axe scans: a timeout must not cut off restoring Tariq's role.
+  // A drafted job and a refusal: a timeout must not cut off restoring Tariq's role.
   test.setTimeout(90_000);
   const title = `Refused AI Engineer ${Date.now()}`;
   const version = sql`

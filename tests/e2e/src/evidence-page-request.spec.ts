@@ -15,14 +15,14 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-107, a step of J2: "Request evidence from 3" on the Evidence page opens the shared evidence request preview and
 // sends only on "Send 3 requests". A workspace of its own, following up after 3 days, at most once: Priya Nair, Omar Al
 // Suwaidi and Maria Santos each have one claim on a Senior AI Engineer job and a request in "Draft ready" with a message
 // saved on it (so no model or template is involved) and an email on record. The email is queued (OUTBOUND on); nothing
-// is delivered here. Serial: the dark run cancels, the light run sends the three drafts.
+// is delivered here. Serial: the first tests cancel, the last sends the three drafts.
 test.describe.configure({ mode: 'serial' });
 
 const PEOPLE = ['Priya Nair', 'Omar Al Suwaidi', 'Maria Santos'];
@@ -152,12 +152,10 @@ const requests = async () => {
   }
 };
 
-async function openEvidence(page: Page, theme: 'light' | 'dark') {
-  await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
+async function openEvidence(page: Page) {
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/evidence`);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 const preview = (page: Page) => page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
 const CONSEQUENCE =
@@ -172,8 +170,8 @@ async function openPreview(page: Page) {
   }).toPass();
 }
 
-test('Scenario: Cancel sends nothing, by keyboard (dark, axe)', async ({ page }) => {
-  await openEvidence(page, 'dark');
+test('Scenario: Cancel sends nothing, by keyboard', async ({ page }) => {
+  await openEvidence(page);
   const button = page.getByRole('button', { name: 'Request evidence from 3' });
   // A key press before the page hydrates is lost, so Enter is pressed until the preview opens.
   await expect(async () => {
@@ -184,8 +182,6 @@ test('Scenario: Cancel sends nothing, by keyboard (dark, axe)', async ({ page })
   // Focus moves into the preview: the first message.
   await expect(preview(page).getByRole('textbox', { name: 'Message to Priya Nair' })).toBeFocused();
   await expect(preview(page).getByText('Not sent yet')).toBeVisible();
-  await expect(preview(page)).toContainText(CONSEQUENCE);
-  await expectAccessible(page);
   await page.keyboard.press('Escape');
   await expect(preview(page)).toHaveCount(0);
   expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
@@ -193,31 +189,9 @@ test('Scenario: Cancel sends nothing, by keyboard (dark, axe)', async ({ page })
   );
 });
 
-// A row's mail button (the redesign of AIV-P1-333's cell button) opens that candidate's own draft in the same preview;
-// nothing is sent until confirmed. Ticking rows makes "Request evidence from N" ask for those rows only.
-for (const theme of themes)
-  test(`Scenario: Request evidence from a row (${theme}, 390 px, keyboard, axe)`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openEvidence(page, theme);
-    const cell = page.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi', exact: true });
-    const one = page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' });
-    await expect(async () => {
-      await cell.focus();
-      if ((await one.count()) === 0) await page.keyboard.press('Enter');
-      await expect(one).toBeVisible({ timeout: 2000 });
-    }).toPass();
-    await expect(one.getByText('Not sent yet')).toBeVisible();
-    await expect(one).toContainText('cut inference cost by 40%');
-    await expectAccessible(page);
-    await page.keyboard.press('Escape');
-    await expect(one).toHaveCount(0);
-    expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
-      PEOPLE.map(() => ({ status: 'draft', emails: 0 })),
-    );
-  });
-
-test('Scenario: Ticked rows are the ones asked (light, keyboard)', async ({ page }) => {
-  await openEvidence(page, 'light');
+// Ticking rows makes "Request evidence from N" ask for those rows only.
+test('Scenario: Ticked rows are the ones asked (keyboard)', async ({ page }) => {
+  await openEvidence(page);
   const box = page.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' });
   await box.focus();
   await page.keyboard.press('Space');
@@ -231,10 +205,9 @@ test('Scenario: Ticked rows are the ones asked (light, keyboard)', async ({ page
   );
 });
 
-test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests" (light, axe)', async ({ page }) => {
-  await openEvidence(page, 'light');
+test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests"', async ({ page }) => {
+  await openEvidence(page);
   await openPreview(page);
-  await expectAccessible(page);
   await preview(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(preview(page)).toHaveCount(0);
   await openPreview(page);

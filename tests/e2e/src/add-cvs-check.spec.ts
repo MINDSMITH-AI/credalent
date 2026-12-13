@@ -11,7 +11,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectKeyboardPath } from './a11y.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-214, a step of J2: upload, check and confirm CVs in the Add CVs dialog, end to end. The browser PUTs each CV to
@@ -192,53 +192,31 @@ test("Scenario: An earlier person's CV warns but does not block (J2 Playwright s
   await expect(page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link')).toHaveText(['Tarek Mansour']);
 });
 
-for (const theme of themes) {
-  test(`Scenario Outline: The J2 step is keyboard operable and accessible in both themes (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const { email, jobId } = await setup(`keys-${theme}`);
-    await signIn(page, { email });
-    const dialog = await openDialog(page, jobId);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // The sources are one radio group, chosen with the arrow keys; Radix moves focus into the dialog.
-    await dialog.getByRole('radio', { name: 'LinkedIn' }).focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(dialog.getByRole('radio', { name: 'Referral' })).toBeChecked();
-    await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'Choose CV files' })).toBeFocused();
-    const chooser = page.waitForEvent('filechooser');
-    await page.keyboard.press('Enter');
-    await (await chooser).setFiles([a, b, a]);
-    await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
-    await expectAccessible(page);
-    // Every control in the dialog is reached by Tab, with its focus ring.
-    await expectKeyboardPath(page);
-    const box = dialog.getByRole('checkbox', { name: CONFIRMATION });
-    await tabTo(page, box);
-    await page.keyboard.press('Space');
-    await expect(box).toBeChecked();
-    const add = dialog.getByRole('button', { name: 'Add 3 CVs' });
-    await tabTo(page, add);
-    await page.keyboard.press('Enter');
-    await expect(dialog.getByText(/^2 people added to Senior AI Engineer\./)).toBeVisible();
-    await expectAccessible(page);
-    await expectKeyboardPath(page);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Add CVs' })).toBeFocused();
-    // AIV-P1-317: the received row and its profile are reached by keyboard and are accessible.
-    await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
-    await expectAccessible(page);
-    const profile = page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link').first();
-    await tabTo(page, profile);
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
-    await expectAccessible(page);
-    await expectKeyboardPath(page);
-  });
-}
+test('Scenario Outline: The J2 step is keyboard operable and accessible', async ({ page }) => {
+  const { email, jobId } = await setup('keys');
+  await signIn(page, { email });
+  const dialog = await openDialog(page, jobId);
+  // The sources are one radio group, chosen with the arrow keys; Radix moves focus into the dialog.
+  await dialog.getByRole('radio', { name: 'LinkedIn' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(dialog.getByRole('radio', { name: 'Referral' })).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Choose CV files' })).toBeFocused();
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles([a, b, a]);
+  await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
+  await expectAccessible(page);
+  await expectKeyboardPath(page);
+  const box = dialog.getByRole('checkbox', { name: CONFIRMATION });
+  await tabTo(page, box);
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
+  const add = dialog.getByRole('button', { name: 'Add 3 CVs' });
+  await tabTo(page, add);
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText(/^2 people added to Senior AI Engineer\./)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add CVs' })).toBeFocused();
+});

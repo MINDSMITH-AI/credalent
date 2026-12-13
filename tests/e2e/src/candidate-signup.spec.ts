@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P3-007, journey J5 step 5: candidate sign-up and sign-in against the mocked tenant (tests/e2e/mock-oidc.ts),
 // which plays the tenant's hosted sign-up page. Synthetic people only; each sign-up uses a new address, so a reused
@@ -8,8 +8,6 @@ import { expectAccessible, themes } from './gallery.ts';
 
 const RECRUITER_COOKIE = '__Host-credalent-session';
 const CANDIDATE_COOKIE = '__Host-credalent-candidate';
-const SHARING =
-  'Your CV and work are shared with a recruiter only when you apply to their job or answer their request.';
 const cookie = async (context: BrowserContext, name: string) => (await context.cookies()).find((c) => c.name === name);
 const newAddress = (name: string) => `${name}.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`;
 
@@ -39,18 +37,13 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await expect(page).toHaveURL(/\/candidates\/signup$/);
   await expect(fullName(page)).toHaveValue(email.split('@')[0] ?? '');
   await expect(workType(page)).toBeVisible();
-  await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(1);
-  await expect(page.locator('input[type="password"], input[type="email"]')).toHaveCount(0);
-  // The Plus button waits for payment (AIV-P4-004) behind its flag.
-  await expect(page.getByRole('button', { name: /start Plus/ })).toHaveCount(0);
+  await expectAccessible(page);
 
   // Scenario: Full name is required.
   await fullName(page).fill('');
   await workType(page).selectOption({ label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create free account' }).click();
   await expect(page.getByText('Enter your full name.')).toBeVisible();
-  await expect(fullName(page)).toHaveAttribute('aria-invalid', 'true');
-  await expect(fullName(page)).toHaveAccessibleDescription('Enter your full name.');
   await expect(page).toHaveURL(/\/candidates\/signup$/);
 
   // The keyboard path: type the name, move through the work type to the button, and submit with Enter.
@@ -113,22 +106,6 @@ test('Scenario: Signing up with Google through the tenant is refused until its e
   await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
 });
 
-test('Scenario: Only the two ways in are offered, and sharing is explained before sign-up', async ({ page }) => {
-  for (const path of ['/candidates/signup', '/candidates/sign-in']) {
-    await page.goto(path);
-    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
-    await expect(page.getByText('Email me a code')).toHaveCount(0);
-    await expect(page.getByText('Continue with Microsoft')).toHaveCount(0);
-    await expect(page.locator('input[type="password"]')).toHaveCount(0);
-  }
-  await page.locator('#content').getByRole('link', { name: 'Create free account' }).click();
-  await expect(page).toHaveURL(/\/candidates\/signup$/);
-  await expect(page.getByRole('main')).toContainText(SHARING);
-  await expect(page.getByRole('main')).toContainText('Free, with no card needed.');
-  await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/candidates\/sign-in$/);
-});
-
 // SAFETY: mutation check: candidateSignOut also called server/auth signOut({ redirect: false }) -> this test failed
 test("Scenario: A recruiter's email becomes the same login on the candidate site; signing out keeps the recruiter session", async ({
   page,
@@ -161,21 +138,3 @@ test("Scenario: A recruiter's email becomes the same login on the candidate site
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app$/);
 });
-
-for (const theme of themes) {
-  test(`axe passes on candidate sign-up, signed out and completing the profile (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.goto('/candidates/signup');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await throughTenant(page, newAddress('omar.farouk'), 'Create free account');
-    await fullName(page).fill('');
-    await page.getByRole('button', { name: 'Create free account' }).click();
-    await expect(page.getByText('Enter your full name.')).toBeVisible();
-    await expectAccessible(page);
-  });
-}

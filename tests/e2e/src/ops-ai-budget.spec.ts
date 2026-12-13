@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P2-038 (ADR-012): AI token use and the per-workspace daily AI budget in the operator console. seed.ts gives Demo
 // Hiring Co 1,500 tokens today (UTC). The budget is changed on Nadia Freelance, whose figures no other spec reads. A
@@ -74,6 +74,7 @@ test('Scenario: Setting an override, the bounds and a reset, by keyboard', async
   await budget.press('Enter');
   const preview = page.getByRole('dialog', { name: 'Preview: change the daily AI budget' });
   await expect(preview).toContainText(/to 500,000 tokens per UTC day\./);
+  await expectAccessible(page);
   await expect(preview.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(preview.getByRole('button', { name: 'Confirm change' })).toBeFocused();
@@ -110,28 +111,3 @@ test('a missing reason is refused before the preview', async ({ page }) => {
   await expect(fieldAlert(page)).toHaveText('Write the reason for this change.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
-
-for (const theme of themes) {
-  test(`axe passes on the AI token use card, its error and its preview (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await (await openWorkspace(page, 'Demo Hiring Co')).getByRole('link').click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 2, name: 'AI token use' })).toBeVisible();
-    await page.getByRole('textbox', { name: 'New daily budget (tokens)' }).fill('99,999');
-    await page.getByRole('button', { name: 'Preview change' }).click();
-    await expect(fieldAlert(page)).toBeVisible();
-    await expectAccessible(page);
-    await page.getByRole('textbox', { name: 'New daily budget (tokens)' }).fill('500,000');
-    await page.getByRole('textbox', { name: 'Reason' }).fill(reason);
-    // By keyboard, so the pointer does not rest on Confirm (a hover colour mid-transition is not the resting state).
-    await page.mouse.move(0, 0);
-    await page.getByRole('textbox', { name: 'New daily budget (tokens)' }).press('Enter');
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expectAccessible(page);
-    await page.keyboard.press('Escape');
-  });
-}

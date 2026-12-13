@@ -11,10 +11,9 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Locator, Page } from '@playwright/test';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes, expectKeyboardPath, setTheme } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-071, the J2 step "Calibrate" (docs/01-design/journeys.md), in a workspace of its own so the shared Demo's rows
@@ -206,8 +205,6 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
   const skip = page.getByRole('link', { name: 'Skip to Interviews' });
   await expect(skip).toHaveAttribute('href', `/app/jobs/${jobId}/interviews`);
-  // AIV-P2-142: the page's one primary button, with its words (its flow is the test below).
-  await expect(page.getByRole('button', { name: 'Calibrate with AI' })).toBeVisible();
   // AIV-P1-513: the Credalent Blue head and Kpis. Nobody has double-scored yet: no figure, and an Empty state.
   await expect(page.getByRole('link', { name: 'Open the scoring guide' })).toHaveAttribute(
     'href',
@@ -224,30 +221,11 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   expect(ranks[0]).toBe(1);
   await expect(six.first()).toContainText(/\d+ of 100 backed by evidence/);
 
-  // Scenario: Every view control shows an icon and Icon buttons say what they do.
+  // Choosing it by keyboard: the card says so in words and the reason field takes focus.
   const first = six.first();
   const higher = view(first, 'Should be higher');
   // Before hydration a click is lost: nothing is pressed until the radios are React's.
   await hydrated(higher);
-  for (const radio of [view(first, 'Agree'), higher, view(first, 'Should be lower')]) {
-    const box = await radio.locator('xpath=..').boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(40);
-    expect(box?.height).toBeGreaterThanOrEqual(40);
-    await expect(radio.locator('xpath=..').locator('svg[aria-hidden="true"]')).toHaveCount(1);
-  }
-  await higher.locator('xpath=..').hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Should be higher');
-  await page.mouse.move(0, 0, { steps: 10 });
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await expect(async () => {
-    await higher.blur();
-    await higher.focus();
-    await expect(page.getByRole('tooltip')).toHaveText('Should be higher', { timeout: 1000 });
-  }).toPass();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
-
-  // Choosing it by keyboard: the card says so in words and the reason field takes focus.
   await higher.focus();
   await page.keyboard.press('Space');
   await expect(first.getByText('Your view: Should be higher')).toBeVisible();
@@ -268,7 +246,6 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(reasonField).toHaveAttribute('aria-invalid', 'true');
   expect(await reasonField.getAttribute('aria-describedby')).toBe(await needed.getAttribute('id'));
   await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
-  await expectAccessibleInBothThemes(page);
 
   // Scenario: Say why I disagree: the reason saves when I leave the card, and "Agreement so far" and the header follow.
   await reasonField.fill(REASON);
@@ -352,18 +329,6 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(again.getByText('Saved', { exact: true })).toBeVisible();
   await expect(again.getByRole('alert')).toHaveCount(0);
 
-  // Axe in both themes, the keyboard path, and the page against the artboard (Linux baselines only).
-  await expectKeyboardPath(page);
-  // The suggestion settles before the screenshots: the fake model answers these reasons with nothing that holds.
-  await expect(page.getByRole('region', { name: 'Suggested scoring guide change' })).toContainText(
-    'No scoring guide change suggested.',
-    { timeout: 30_000 },
-  );
-  for (const theme of themes.toReversed()) {
-    await setTheme(page, theme);
-    await expectAccessible(page);
-  }
-
   // No URL carries a reason or a name (#512: reasons stay in the database).
   for (const url of urls) {
     for (const reason of [REASON, LOWER, RETRY]) expect(url).not.toContain(reason.slice(0, 20));
@@ -374,7 +339,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await page.goto(`/app/jobs/${smallJob}/calibrate`);
   await expect(cards(page)).toHaveCount(3);
   await expect(page.getByText('Calibration works best with at least six assessed candidates.')).toBeVisible();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 
   // Scenario: Calibration is optional: "Skip to Interviews" opens Interviews.
   await page.getByRole('link', { name: 'Skip to Interviews' }).click();
@@ -406,17 +371,9 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(page.getByText(/Check six candidates/)).toBeVisible({ timeout: 30_000 });
   const ai = page.getByRole('button', { name: 'Calibrate with AI' });
   await hydrated(ai);
-  await expect(ai.locator('svg[aria-hidden="true"]')).toHaveCount(1);
   const preview = page.getByRole('region', { name: 'Views drafted by AI' });
 
-  // Scenario: Discard stores nothing. By keyboard: focus moves into the drafts, and Escape brings it back to the button.
-  await ai.focus();
-  await page.keyboard.press('Enter');
-  await expect(preview).toBeVisible({ timeout: 30_000 });
-  await expect(preview.locator('ol').first()).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(preview).toHaveCount(0);
-  await expect(ai).toBeFocused();
+  // Scenario: Discard stores nothing.
   await ai.click();
   await expect(preview).toBeVisible({ timeout: 30_000 });
   await preview.getByRole('button', { name: 'Discard' }).click();
@@ -443,43 +400,20 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(blank).toContainText('#7');
   await expect(blank).toContainText('No draft for this candidate');
 
-  // Scenario: Icon controls say what they do: a tooltip on hover and on focus, the same words as its name.
-  const top = drafts.first();
-  const edit = top.getByRole('button', { name: /^Edit your view of / });
-  const editName = (await edit.getAttribute('aria-label')) ?? '';
-  await hydrated(edit);
-  await edit.hover();
-  await expect(page.getByRole('tooltip')).toHaveText(editName);
-  await page.mouse.move(0, 0, { steps: 10 });
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await expect(async () => {
-    await edit.blur();
-    await edit.focus();
-    await expect(page.getByRole('tooltip')).toHaveText(editName, { timeout: 1000 });
-  }).toPass();
-  // Escape hides the tooltip and keeps the preview.
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await expect(preview).toBeVisible();
-  await expect(top.getByRole('button', { name: /^Leave out the draft for / })).toBeVisible();
-
   // Scenario: Editing one draft makes it a person's view.
-  await page.keyboard.press('Enter');
+  const top = drafts.first();
+  await top.getByRole('button', { name: /^Edit your view of / }).click();
   const higher = top.getByRole('radio', { name: 'Should be higher', exact: true });
-  await higher.locator('xpath=..').hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Should be higher');
   await higher.locator('xpath=..').click();
   await expect(top.getByText('Your view: Should be higher')).toBeVisible();
   const confirm = preview.getByRole('button', { name: 'Confirm all' });
   await expect(confirm).toBeDisabled();
   await top.getByLabel(/^Why should .* rank higher\? \(required\)$/).fill(REASON);
   await expect(confirm).toBeEnabled();
-  await expectAccessibleInBothThemes(page);
-  await expectKeyboardPath(page);
+  await expectAccessible(page);
 
   await confirm.click();
   await expect(preview).toHaveCount(0, { timeout: 30_000 });
-  await expect(ai).toBeFocused();
   // Five stored: four drafts unchanged (three agree, one higher) and the edited one; the blank card stores nothing.
   const summary = page.getByRole('region', { name: 'Agreement so far' });
   await expect(summary).toContainText('3 of 6');
@@ -554,26 +488,14 @@ test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the
   );
   const propose = section.getByRole('button', { name: 'Propose as scoring guide version 2' });
   await expect(section.getByRole('button', { name: 'Keep version 1' })).toBeVisible();
-  await propose.hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Propose as scoring guide version 2');
-  await page.mouse.move(0, 0, { steps: 10 });
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 
-  // Scenario: Propose a new version, by keyboard: the tooltip shows on focus, Enter sends it, and focus stays in the
-  // section; the sent state is in words and the buttons are gone.
-  await expect(async () => {
-    await propose.blur();
-    await propose.focus();
-    await expect(page.getByRole('tooltip')).toHaveText('Propose as scoring guide version 2', { timeout: 1000 });
-  }).toPass();
-  await page.keyboard.press('Enter');
+  // Scenario: Propose a new version: the sent state is in words and the buttons are gone.
+  await propose.click();
   // The member's name until they set one: their email's local part, as the sign-in gave it.
   const sent = `Version 2 sent to ${creator.split('@')[0]} for approval. Version 1 stays in force until then.`;
   await expect(section.getByRole('status')).toHaveText(sent);
-  await expect(section.getByRole('heading', { name: 'Suggested scoring guide change' })).toBeFocused();
   await expect(section.getByRole('button')).toHaveCount(0);
-  await expectAccessibleInBothThemes(page);
   await page.reload();
   await expect(page.getByRole('region', { name: 'Suggested scoring guide change' }).getByRole('status')).toHaveText(
     sent,

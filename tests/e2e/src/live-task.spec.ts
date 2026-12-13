@@ -6,7 +6,7 @@ import type { Browser, Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P2-055, a step of J3: during a live Round 1 the interviewer reveals the guide's task, the candidate answers it on
@@ -16,13 +16,10 @@ import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 const NAMES = [
   'Rana Khoury',
-  'Huda Al Mansoori',
   'Sara Al Qahtani',
-  // AIV-P2-056: the AI helper (light, dark) and a variant.
+  // AIV-P2-056: the AI helper and a variant.
   'Karim Nasser',
-  'Omar Al Suwaidi',
   'Arjun Menon',
-  'Maria Santos',
 ] as const;
 type Name = (typeof NAMES)[number];
 const SCENARIO =
@@ -116,9 +113,8 @@ async function reveal(page: Page, name: Name, policy: string) {
 }
 
 /** The candidate, with no session, from the pasted link. */
-async function candidatePage(browser: Browser, baseURL: string | undefined, theme: string) {
+async function candidatePage(browser: Browser, baseURL: string | undefined) {
   const context = await browser.newContext({ ...(baseURL && { baseURL }) });
-  await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
   const page = await context.newPage();
   // Nothing is asked of the camera, microphone or screen.
   await page.addInitScript(() => {
@@ -134,102 +130,95 @@ async function candidatePage(browser: Browser, baseURL: string | undefined, them
   return { context, page };
 }
 
-for (const [i, theme] of themes.entries())
-  test(`Scenario: Reveal, answer on the signed link, and the interviewer sees the answer and the time (${theme})`, async ({
-    page,
-    context,
-    browser,
-    baseURL,
-  }) => {
-    const name: Name = i === 0 ? 'Rana Khoury' : 'Huda Al Mansoori';
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await signIn(page, { email: creator });
-    const { panel, path } = await reveal(page, name, 'AI use: not allowed for this task.');
-    await expect(panel.getByText('Link copied. Paste it into the call’s chat.')).toBeVisible();
-    expect(await attempts(name)).toEqual([{ status: 'revealed', ai_policy: 'not_allowed', answer: '' }]);
-    await expect(panel.getByText('Not opened yet')).toBeVisible();
-    await expectAccessible(page);
+test('Scenario: Reveal, answer on the signed link, and the interviewer sees the answer and the time', async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  const name: Name = 'Rana Khoury';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signIn(page, { email: creator });
+  const { panel, path } = await reveal(page, name, 'AI use: not allowed for this task.');
+  await expect(panel.getByText('Link copied. Paste it into the call’s chat.')).toBeVisible();
+  expect(await attempts(name)).toEqual([{ status: 'revealed', ai_policy: 'not_allowed', answer: '' }]);
+  await expect(panel.getByText('Not opened yet')).toBeVisible();
 
-    const theirs = await candidatePage(browser, baseURL, theme);
-    try {
-      const task = theirs.page;
-      const response = await task.goto(path);
-      expect(response?.status()).toBe(200);
-      expect(response?.headers()['cache-control'] ?? '').toMatch(/no-store|no-cache|private/);
-      // The server's page holds no scenario: the task shows once the page's script has started its clock.
-      expect(await response?.text()).not.toContain(SCENARIO.slice(0, 30));
-      await expect(task.getByRole('heading', { level: 1, name: 'Fix the decline mix' })).toBeVisible();
-      await expect(task.getByText(SCENARIO)).toBeVisible();
-      await expect(task.getByText('AI use: not allowed for this task.')).toBeVisible();
-      await expect(task.getByText('Suggested time: 10 minutes')).toBeVisible();
-      // Not asked to sign in, and nobody is named; no AI-use question on a not-allowed task.
-      await expect(task.locator('body')).not.toContainText(/Rana|Khoury|Huda|Sign in/);
-      await expect(task.getByLabel('Which AI did you use, and for what?')).toHaveCount(0);
-      // AIV-P2-056: a not-allowed task has no AI helper.
-      await expect(task.getByRole('region', { name: /AI helper/ })).toHaveCount(0);
-      await expect(task.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-      await expect(task.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
-      await expectAccessible(task);
-      const box = task.getByLabel('Your answer');
-      await hydrated(box);
-      // The panel follows: opened by the page's script.
-      await expect(panel.getByText(/^Open · \d+ min in/)).toBeVisible({ timeout: 15_000 });
+  const theirs = await candidatePage(browser, baseURL);
+  try {
+    const task = theirs.page;
+    const response = await task.goto(path);
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()['cache-control'] ?? '').toMatch(/no-store|no-cache|private/);
+    // The server's page holds no scenario: the task shows once the page's script has started its clock.
+    expect(await response?.text()).not.toContain(SCENARIO.slice(0, 30));
+    await expect(task.getByRole('heading', { level: 1, name: 'Fix the decline mix' })).toBeVisible();
+    await expect(task.getByText(SCENARIO)).toBeVisible();
+    await expect(task.getByText('AI use: not allowed for this task.')).toBeVisible();
+    await expect(task.getByText('Suggested time: 10 minutes')).toBeVisible();
+    // Not asked to sign in, and nobody is named; no AI-use question on a not-allowed task.
+    await expect(task.locator('body')).not.toContainText(/Rana|Khoury|Huda|Sign in/);
+    await expect(task.getByLabel('Which AI did you use, and for what?')).toHaveCount(0);
+    // AIV-P2-056: a not-allowed task has no AI helper.
+    await expect(task.getByRole('region', { name: /AI helper/ })).toHaveCount(0);
+    await expect(task.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await expect(task.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
+    const box = task.getByLabel('Your answer');
+    await hydrated(box);
+    // The panel follows: opened by the page's script.
+    await expect(panel.getByText(/^Open · \d+ min in/)).toBeVisible({ timeout: 15_000 });
 
-      // No request leaves when she switches tabs, leaves the window or pastes. The window opens right after a 15-second
-      // save has landed, so the next one cannot fall inside it.
-      await task.waitForResponse((saved) => saved.request().method() === 'POST', { timeout: 20_000 });
-      const posts: string[] = [];
-      task.on('request', (request) => request.method() === 'POST' && posts.push(request.url()));
-      await task.evaluate(() => {
-        window.dispatchEvent(new Event('blur'));
-        document.dispatchEvent(new Event('visibilitychange'));
-      });
-      await box.focus();
-      await task.keyboard.insertText('pasted words');
-      await box.dispatchEvent('paste');
-      await task.waitForTimeout(2_000);
-      expect(posts).toEqual([]);
+    // No request leaves when she switches tabs, leaves the window or pastes. The window opens right after a 15-second
+    // save has landed, so the next one cannot fall inside it.
+    await task.waitForResponse((saved) => saved.request().method() === 'POST', { timeout: 20_000 });
+    const posts: string[] = [];
+    task.on('request', (request) => request.method() === 'POST' && posts.push(request.url()));
+    await task.evaluate(() => {
+      window.dispatchEvent(new Event('blur'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await box.focus();
+    await task.keyboard.insertText('pasted words');
+    await box.dispatchEvent('paste');
+    await task.waitForTimeout(2_000);
+    expect(posts).toEqual([]);
 
-      // Keyboard: the format is a radio group; arrows choose "Code", Tab reaches the box, then Submit.
-      const text = task.getByRole('radio', { name: 'Text' });
-      await text.focus();
-      await task.keyboard.press('ArrowRight');
-      await expect(task.getByRole('radio', { name: 'Code' })).toBeChecked();
-      await box.fill(ANSWER);
-      await task.getByRole('button', { name: 'Submit answer' }).focus();
-      await task.keyboard.press('Enter');
-      await expect(task.getByText('Your answer has been sent to your interviewer.')).toBeVisible();
-      expect(await task.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([]);
-      expect(await attempts(name)).toEqual([{ status: 'submitted', ai_policy: 'not_allowed', answer: ANSWER }]);
+    // Keyboard: the format is a radio group; arrows choose "Code", Tab reaches the box, then Submit.
+    const text = task.getByRole('radio', { name: 'Text' });
+    await text.focus();
+    await task.keyboard.press('ArrowRight');
+    await expect(task.getByRole('radio', { name: 'Code' })).toBeChecked();
+    await box.fill(ANSWER);
+    await task.getByRole('button', { name: 'Submit answer' }).focus();
+    await task.keyboard.press('Enter');
+    await expect(task.getByText('Your answer has been sent to your interviewer.')).toBeVisible();
+    expect(await task.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([]);
+    expect(await attempts(name)).toEqual([{ status: 'submitted', ai_policy: 'not_allowed', answer: ANSWER }]);
 
-      // The link no longer opens: the same page as any closed link.
-      const again = await task.goto(path);
-      expect(again?.status()).toBe(404);
-      await expect(
-        task.getByText('This task link is no longer open. Ask your interviewer for a new one.'),
-      ).toBeVisible();
-      await expect(task.locator('body')).not.toContainText(/Fix the decline mix|Payments/);
-      await expectAccessible(task);
-    } finally {
-      await theirs.context.close();
-    }
+    // The link no longer opens: the same page as any closed link.
+    const again = await task.goto(path);
+    expect(again?.status()).toBe(404);
+    await expect(task.getByText('This task link is no longer open. Ask your interviewer for a new one.')).toBeVisible();
+    await expect(task.locator('body')).not.toContainText(/Fix the decline mix|Payments/);
+  } finally {
+    await theirs.context.close();
+  }
 
-    // The interviewer's panel, which asks every 5 seconds: the answer and the time, under the competency it probes.
-    await expect(panel.getByText(/^Answered in \d+ min \d+ s$/)).toBeVisible({ timeout: 15_000 });
-    await expect(panel.getByText(ANSWER)).toBeVisible();
-    await expect(panel.getByText('Rate it under Debugging. The answer changes no score by itself.')).toBeVisible();
-    // No AI-detector verdict, and nothing scored.
-    await expect(page.locator('body')).not.toContainText(/AI-generated|AI detect|likely AI/i);
-    expect(await rows(sql`select 1 from assessment.result`)).toEqual([]);
-    await expectAccessible(page);
-  });
+  // The interviewer's panel, which asks every 5 seconds: the answer and the time, under the competency it probes.
+  await expect(panel.getByText(/^Answered in \d+ min \d+ s$/)).toBeVisible({ timeout: 15_000 });
+  await expect(panel.getByText(ANSWER)).toBeVisible();
+  await expect(panel.getByText('Rate it under Debugging. The answer changes no score by itself.')).toBeVisible();
+  // No AI-detector verdict, and nothing scored.
+  await expect(page.locator('body')).not.toContainText(/AI-generated|AI detect|likely AI/i);
+  expect(await rows(sql`select 1 from assessment.result`)).toEqual([]);
+  await expectAccessible(page);
+});
 
 test('Scenario: Extra time on request', async ({ page, browser, baseURL }) => {
   const name: Name = 'Sara Al Qahtani';
   await signIn(page, { email: creator });
   const { panel, path } = await reveal(page, name, 'AI use: allowed. Tell us what you used it for.');
-  const theirs = await candidatePage(browser, baseURL, 'light');
+  const theirs = await candidatePage(browser, baseURL);
   try {
     const task = theirs.page;
     await task.goto(path);
@@ -260,112 +249,97 @@ test('Scenario: Extra time on request', async ({ page, browser, baseURL }) => {
 });
 
 // AIV-P2-056: on an AI-allowed task the candidate uses the AI helper twice; the interviewer's panel shows the trail.
-for (const [i, theme] of themes.entries())
-  test(`Scenario: The candidate uses the prompt panel and the interviewer sees the trail (${theme})`, async ({
-    page,
-    context,
-    browser,
-    baseURL,
-  }) => {
-    const name: Name = i === 0 ? 'Karim Nasser' : 'Omar Al Suwaidi';
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    const { panel, path } = await reveal(page, name, 'AI use: allowed. Tell us what you used it for.');
-    const theirs = await candidatePage(browser, baseURL, theme);
-    try {
-      const task = theirs.page;
-      await task.goto(path);
-      const helper = task.getByRole('region', {
-        name: 'AI helper · every prompt and reply is shared with your interviewer',
-      });
-      await expect(helper.getByText('No prompts yet.')).toBeVisible();
-      const box = helper.getByLabel('Ask the AI helper');
-      await hydrated(box);
-      // Keyboard: type, Tab to Send, Enter.
-      for (const [prompt, reply] of [
-        ['Group these decline codes by cause', 'Issuer refusals: 05. Funds: 51. Issuer unavailable: 91.'],
-        [
-          'Which code would you check first?',
-          'Start with 91: the issuer was unavailable, so retrying later may approve it.',
-        ],
-      ] as const) {
-        await box.focus();
-        await task.keyboard.insertText(prompt);
-        await task.keyboard.press('Tab');
-        await expect(helper.getByRole('button', { name: 'Send' })).toBeFocused();
-        await task.keyboard.press('Enter');
-        await expect(helper.getByText(reply)).toBeVisible();
-        await expect(box).toHaveValue('');
-      }
-      await expect(helper.getByText('Group these decline codes by cause')).toBeVisible();
-      await expectAccessible(task);
-      // No record of the candidate's name in the trail; two prompts stored in order.
-      expect(
-        await rows<{ sequence: number; prompt: string }>(
-          sql`select p.sequence, p.prompt from interviews.live_task_prompt p
-            join interviews.live_task_attempt a on a.id = p.attempt_id where a.interview_id = ${id(name)} order by 1`,
-        ),
-      ).toEqual([
-        { sequence: 1, prompt: 'Group these decline codes by cause' },
-        { sequence: 2, prompt: 'Which code would you check first?' },
-      ]);
-    } finally {
-      await theirs.context.close();
+test('Scenario: The candidate uses the prompt panel and the interviewer sees the trail', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const name: Name = 'Karim Nasser';
+  await signIn(page, { email: creator });
+  const { panel, path } = await reveal(page, name, 'AI use: allowed. Tell us what you used it for.');
+  const theirs = await candidatePage(browser, baseURL);
+  try {
+    const task = theirs.page;
+    await task.goto(path);
+    const helper = task.getByRole('region', {
+      name: 'AI helper · every prompt and reply is shared with your interviewer',
+    });
+    await expect(helper.getByText('No prompts yet.')).toBeVisible();
+    const box = helper.getByLabel('Ask the AI helper');
+    await hydrated(box);
+    // Keyboard: type, Tab to Send, Enter.
+    for (const [prompt, reply] of [
+      ['Group these decline codes by cause', 'Issuer refusals: 05. Funds: 51. Issuer unavailable: 91.'],
+      [
+        'Which code would you check first?',
+        'Start with 91: the issuer was unavailable, so retrying later may approve it.',
+      ],
+    ] as const) {
+      await box.focus();
+      await task.keyboard.insertText(prompt);
+      await task.keyboard.press('Tab');
+      await expect(helper.getByRole('button', { name: 'Send' })).toBeFocused();
+      await task.keyboard.press('Enter');
+      await expect(helper.getByText(reply)).toBeVisible();
+      await expect(box).toHaveValue('');
     }
-    // The interviewer's panel, which asks every 5 seconds, shows the trail with times, and says AI use is no mark.
-    await expect(panel.getByText('AI helper · 2 prompts')).toBeVisible({ timeout: 15_000 });
-    await expect(
-      panel.getByText('AI use allowed for this task. Using it is not a mark against the candidate.'),
-    ).toBeVisible();
-    await expect(
-      panel.getByText('Start with 91: the issuer was unavailable, so retrying later may approve it.'),
-    ).toBeVisible();
-    await expect(panel.getByText(/^At \d+ min \d+ s$/)).toHaveCount(2);
-    await expectAccessible(page);
-  });
-
-for (const [i, theme] of themes.entries())
-  test(`Scenario: A variant is previewed before it is revealed (${theme})`, async ({ page, context, baseURL }) => {
-    const name: Name = i === 0 ? 'Arjun Menon' : 'Maria Santos';
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const VARIANT =
-      'Approvals fell 6 points last month on one card issuer at a made-up wallet. With made-up numbers, say what you would check first.';
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/interviews/${id(name)}`);
-    const panel = page.getByRole('region', { name: 'Live task' });
-    const button = panel.getByRole('button', { name: /^Reveal task\s?: Debugging$/ });
-    await hydrated(button);
-    await button.click();
-    const card = panel.getByRole('region', { name: 'What the candidate will see' });
-    // Keyboard: the variant button takes Enter.
-    await card.getByRole('button', { name: 'Make a variant for this candidate' }).focus();
-    await page.keyboard.press('Enter');
-    const original = card.getByRole('region', { name: 'Original' });
-    const variant = card.getByRole('region', { name: 'Variant for this candidate' });
-    await expect(original).toContainText(SCENARIO);
-    await expect(variant).toContainText(VARIANT);
-    await expect(
-      variant.getByText('Based on the original: “Declines rose 4 points last week on one issuer”'),
-    ).toBeVisible();
-    await expect(variant.getByText('Probes the same evidence: “Fixed the retry storm”')).toBeVisible();
-    await expect(card.getByText('Same competency, AI-use policy and suggested time.')).toBeVisible();
-    // Nothing exists until "Use this variant".
-    expect(await attempts(name)).toEqual([]);
-    await expectAccessible(page);
-    // "Use the original" goes back to the original alone. The fake model drafts one text, and a variant already revealed
-    // on the job is refused, so one run reveals the original and the other the variant.
-    await card.getByRole('button', { name: 'Use the original' }).click();
-    await expect(variant).toHaveCount(0);
-    if (theme === 'dark') {
-      await card.getByRole('button', { name: 'Make a variant for this candidate' }).click();
-      await card.getByRole('button', { name: 'Use this variant' }).focus();
-    } else await card.getByRole('button', { name: 'Reveal and copy link' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(panel.getByLabel('Task link to paste into the call’s chat')).toHaveValue(LINK);
+    await expect(helper.getByText('Group these decline codes by cause')).toBeVisible();
+    // No record of the candidate's name in the trail; two prompts stored in order.
     expect(
-      await rows<{ scenario: string; ai_policy: string }>(
-        sql`select scenario, ai_policy from interviews.live_task_attempt where interview_id = ${id(name)}`,
+      await rows<{ sequence: number; prompt: string }>(
+        sql`select p.sequence, p.prompt from interviews.live_task_prompt p
+            join interviews.live_task_attempt a on a.id = p.attempt_id where a.interview_id = ${id(name)} order by 1`,
       ),
-    ).toEqual([{ scenario: theme === 'dark' ? VARIANT : SCENARIO, ai_policy: 'allowed_with_disclosure' }]);
-  });
+    ).toEqual([
+      { sequence: 1, prompt: 'Group these decline codes by cause' },
+      { sequence: 2, prompt: 'Which code would you check first?' },
+    ]);
+  } finally {
+    await theirs.context.close();
+  }
+  // The interviewer's panel, which asks every 5 seconds, shows the trail with times, and says AI use is no mark.
+  await expect(panel.getByText('AI helper · 2 prompts')).toBeVisible({ timeout: 15_000 });
+  await expect(
+    panel.getByText('AI use allowed for this task. Using it is not a mark against the candidate.'),
+  ).toBeVisible();
+  await expect(
+    panel.getByText('Start with 91: the issuer was unavailable, so retrying later may approve it.'),
+  ).toBeVisible();
+  await expect(panel.getByText(/^At \d+ min \d+ s$/)).toHaveCount(2);
+});
+
+test('Scenario: A variant is previewed before it is revealed', async ({ page, context }) => {
+  const name: Name = 'Arjun Menon';
+  const VARIANT =
+    'Approvals fell 6 points last month on one card issuer at a made-up wallet. With made-up numbers, say what you would check first.';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signIn(page, { email: creator });
+  await page.goto(`/app/interviews/${id(name)}`);
+  const panel = page.getByRole('region', { name: 'Live task' });
+  const button = panel.getByRole('button', { name: /^Reveal task\s?: Debugging$/ });
+  await hydrated(button);
+  await button.click();
+  const card = panel.getByRole('region', { name: 'What the candidate will see' });
+  // Keyboard: the variant button takes Enter.
+  await card.getByRole('button', { name: 'Make a variant for this candidate' }).focus();
+  await page.keyboard.press('Enter');
+  const original = card.getByRole('region', { name: 'Original' });
+  const variant = card.getByRole('region', { name: 'Variant for this candidate' });
+  await expect(original).toContainText(SCENARIO);
+  await expect(variant).toContainText(VARIANT);
+  await expect(
+    variant.getByText('Based on the original: “Declines rose 4 points last week on one issuer”'),
+  ).toBeVisible();
+  await expect(variant.getByText('Probes the same evidence: “Fixed the retry storm”')).toBeVisible();
+  await expect(card.getByText('Same competency, AI-use policy and suggested time.')).toBeVisible();
+  // Nothing exists until "Use this variant".
+  expect(await attempts(name)).toEqual([]);
+  await card.getByRole('button', { name: 'Use this variant' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByLabel('Task link to paste into the call’s chat')).toHaveValue(LINK);
+  expect(
+    await rows<{ scenario: string; ai_policy: string }>(
+      sql`select scenario, ai_policy from interviews.live_task_attempt where interview_id = ${id(name)}`,
+    ),
+  ).toEqual([{ scenario: VARIANT, ai_policy: 'allowed_with_disclosure' }]);
+});

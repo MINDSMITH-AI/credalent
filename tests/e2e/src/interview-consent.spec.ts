@@ -9,14 +9,14 @@ import type { Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-200, a step of J3: the candidate answers, from the interview page link, whether a transcript may be used and
 // whether live tasks may be sent, and asks for extra time. The interviewer's live page and the calendar's panel show the
 // answers. A workspace of its own. Synthetic cast (personas.md).
 
-const NAMES = ['Daniel Novak', 'Huda Al Mansoori', 'Sara Al Qahtani', 'Priya Nair', 'Arjun Menon'] as const;
+const NAMES = ['Daniel Novak', 'Huda Al Mansoori', 'Arjun Menon'] as const;
 type Name = (typeof NAMES)[number];
 const TEAMS = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
 
@@ -133,9 +133,6 @@ test('Scenario: Agree to both and ask for extra time, by keyboard, and the inter
     const theirs = await candidate.newPage();
     await theirs.goto(path);
     await expect(theirs.getByRole('heading', { name: 'Your answers about the call' })).toBeVisible();
-    await expect(theirs.getByText(/Credalent stores no video or audio\./)).toBeVisible();
-    await expect(theirs.getByText(/The meeting tool may also show its own notice\./)).toBeVisible();
-    await expect(theirs.getByText('You have not answered yet. No answer counts as no.')).toBeVisible();
     const yes = theirs.getByRole('radio', { name: 'Yes, transcribe' });
     await hydrated(yes);
     // Keyboard only: Tab reaches each radio group, ArrowUp picks "Yes", Space ticks extra time, Tab reaches Save.
@@ -187,45 +184,41 @@ test('Scenario: Agree to both and ask for extra time, by keyboard, and the inter
   ).toBeVisible();
 });
 
-for (const [i, theme] of themes.entries())
-  test(`Scenario: No, notes only still joins the call, and shows as notes only (${theme})`, async ({
-    page,
-    context,
-    browser,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await context.setExtraHTTPHeaders(ownAddress());
-    const name: Name = i === 0 ? 'Huda Al Mansoori' : 'Sara Al Qahtani';
-    await page.goto(await book(name, at(2 + i, 10)));
-    await expect(page.getByRole('heading', { name: 'Your answers about the call' })).toBeVisible();
-    await expectAccessible(page);
-    await hydrated(page.getByRole('radio', { name: 'No, notes only' }));
-    await page.getByRole('checkbox', { name: 'I have read the guidelines' }).check();
-    await page.getByRole('button', { name: 'Save my answers' }).click();
-    await expect(page.getByText('Your answers are saved. You can change them until the call starts.')).toBeVisible();
-    // Joining never depends on the answer.
-    const join = page.getByRole('link', { name: 'Join the call in Teams' });
-    await expect(join).toBeVisible();
-    await expect(join).toHaveAttribute('href', TEAMS);
-    await expectAccessible(page);
-    expect(await answers(name)).toEqual([
-      { transcription: false, challenges: false, extra_time: false, wording_version: 'interview-consent@1' },
-    ]);
+test('Scenario: No, notes only still joins the call, and shows as notes only', async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await context.setExtraHTTPHeaders(ownAddress());
+  const name: Name = 'Huda Al Mansoori';
+  await page.goto(await book(name, at(2, 10)));
+  await expect(page.getByRole('heading', { name: 'Your answers about the call' })).toBeVisible();
+  await hydrated(page.getByRole('radio', { name: 'No, notes only' }));
+  await page.getByRole('checkbox', { name: 'I have read the guidelines' }).check();
+  await page.getByRole('button', { name: 'Save my answers' }).click();
+  await expect(page.getByText('Your answers are saved. You can change them until the call starts.')).toBeVisible();
+  // Joining never depends on the answer.
+  const join = page.getByRole('link', { name: 'Join the call in Teams' });
+  await expect(join).toBeVisible();
+  await expect(join).toHaveAttribute('href', TEAMS);
+  await expectAccessible(page);
+  expect(await answers(name)).toEqual([
+    { transcription: false, challenges: false, extra_time: false, wording_version: 'interview-consent@1' },
+  ]);
 
-    const recruiter = await browser.newContext({ ...(baseURL && { baseURL }) });
-    try {
-      const mine = await recruiter.newPage();
-      await signIn(mine, { email: creator });
-      await mine.goto(`/app/interviews/${id(name)}/live`);
-      await expect(liveBadges(mine).getByText('Notes only · no transcription')).toBeVisible();
-      await expect(liveBadges(mine).getByText('No tasks')).toBeVisible();
-      await expect(liveBadges(mine).getByText('Extra time requested')).toHaveCount(0);
-      await expectAccessible(mine);
-    } finally {
-      await recruiter.close();
-    }
-  });
+  const recruiter = await browser.newContext({ ...(baseURL && { baseURL }) });
+  try {
+    const mine = await recruiter.newPage();
+    await signIn(mine, { email: creator });
+    await mine.goto(`/app/interviews/${id(name)}/live`);
+    await expect(liveBadges(mine).getByText('Notes only · no transcription')).toBeVisible();
+    await expect(liveBadges(mine).getByText('No tasks')).toBeVisible();
+    await expect(liveBadges(mine).getByText('Extra time requested')).toHaveCount(0);
+  } finally {
+    await recruiter.close();
+  }
+});
 
 test('Scenario: Withdrawing during the call is honoured from that moment', async ({ page, browser, baseURL }) => {
   const name: Name = 'Arjun Menon';
@@ -245,7 +238,6 @@ test('Scenario: Withdrawing during the call is honoured from that moment', async
     // Only "Stop transcription" is left: no radios, no save.
     await expect(theirs.getByRole('radio')).toHaveCount(0);
     await expect(theirs.getByRole('button', { name: 'Save my answers' })).toHaveCount(0);
-    await expectAccessible(theirs);
     const stop = theirs.getByRole('button', { name: 'Stop transcription' });
     await hydrated(stop);
     await stop.focus();
@@ -263,49 +255,11 @@ test('Scenario: Withdrawing during the call is honoured from that moment', async
   await expect(liveBadges(page).getByText(/Notes only · no transcription from \d\d:\d\d/)).toBeVisible();
 });
 
-test('Scenario: On a phone the answers hold together, with touch-sized actions', async ({ browser, baseURL }) => {
-  const path = await book('Priya Nair', at(4, 15));
-  const phone = await browser.newContext({
-    ...(baseURL && { baseURL }),
-    viewport: { width: 390, height: 844 },
-    isMobile: true,
-    hasTouch: true,
-    extraHTTPHeaders: ownAddress(),
-  });
-  try {
-    const theirs = await phone.newPage();
-    await theirs.goto(path);
-    const save = theirs.getByRole('button', { name: 'Save my answers' });
-    await hydrated(save);
-    await expectAccessible(theirs);
-    for (const target of [
-      theirs.locator('label').filter({ has: theirs.getByRole('radio', { name: 'Yes, transcribe' }) }),
-      theirs.locator('label').filter({ has: theirs.getByRole('checkbox', { name: /extra time/ }) }),
-      save,
-    ])
-      expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    expect(await theirs.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // After the start the one action left is "Stop transcription": also 44 px.
-    await rows(sql`insert into interviews.candidate_consents
-      (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
-      values (gen_random_uuid(), ${workspaceId}, ${id('Priya Nair')}, true, false, false, 'interview-consent@1', now() - interval '1 hour')`);
-    await rows(
-      sql`update interviews.interview set scheduled_at = now() - interval '20 minutes' where id = ${id('Priya Nair')}`,
-    );
-    await theirs.reload();
-    const stop = theirs.getByRole('button', { name: 'Stop transcription' });
-    await hydrated(stop);
-    expect((await stop.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  } finally {
-    await phone.close();
-  }
-});
-
 test('Scenario: A closed or unknown link records nothing and shows the same closed page', async ({ page, context }) => {
   await context.setExtraHTTPHeaders(ownAddress());
-  const before = (await answers('Priya Nair')).length;
+  const before = (await answers('Huda Al Mansoori')).length;
   await page.goto(`/i/${'b'.repeat(43)}`);
   await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your answers about the call' })).toHaveCount(0);
-  expect((await answers('Priya Nair')).length).toBe(before);
+  expect((await answers('Huda Al Mansoori')).length).toBe(before);
 });

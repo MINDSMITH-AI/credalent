@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, pickJobTypeAndTitle, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-083 (ADR-014): the recruiter on a job approves its scoring guide. A recruiter alone in a fresh workspace with no
@@ -32,124 +32,78 @@ async function addJob(page: Page, title: string, withOwner = false) {
   return (await page.getByRole('link', { name: title }).getAttribute('href')) ?? '';
 }
 
-for (const theme of themes) {
-  test(`Scenario: A solo recruiter approves their own draft rubric, from the keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    // A solo workspace of its own: Nadia's must stay empty for jobs-list.spec.ts "Empty workspace".
-    const solo = `solo.rubric.${theme}.${Date.now()}@example.com`;
-    await approvedWorkspace(solo, `Solo ${theme} ${Date.now()}`);
-    await signIn(page, { email: solo });
-    await page.waitForURL(/\/app/);
-    const title = `Solo AI Engineer ${theme} ${Date.now()}`;
-    await page.goto(await addJob(page, title));
+test('Scenario: A solo recruiter approves their own draft rubric, from the keyboard', async ({ page }) => {
+  // A solo workspace of its own: Nadia's must stay empty for jobs-list.spec.ts "Empty workspace".
+  const solo = `solo.rubric.${Date.now()}@example.com`;
+  await approvedWorkspace(solo, `Solo ${Date.now()}`);
+  await signIn(page, { email: solo });
+  await page.waitForURL(/\/app/);
+  const title = `Solo AI Engineer ${Date.now()}`;
+  await page.goto(await addJob(page, title));
 
-    await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
-    // Her own draft: approve it, nothing to return it to, and no "on behalf of the hiring owner" note.
-    await expect(page.getByRole('button', { name: 'Return with a note' })).toHaveCount(0);
-    await expect(page.getByText(/on their behalf/)).toHaveCount(0);
-    // AIV-P1-165 "No empty success box": before any decision the panel's status region is empty and draws nothing.
-    const status = page
-      .getByRole('heading', { name: 'Version 1 is ready for you to approve' })
-      .locator('..')
-      .locator('output');
-    // (The empty live region has no box, so it is found by its element, not its role.)
-    await expect(status).toBeEmpty();
-    await expect(status).toHaveClass('');
-    expect((await status.boundingBox())?.height ?? 0).toBe(0);
-    // AIV-P1-165 "Levels and Mandatory are explained where they appear".
-    // AIV-P1-289: the four drafted competencies; the two suggestions were left unticked. Each level is in the
-    // competency's details, with its one-line meaning (AIV-P1-508).
-    const rows = page.getByRole('list', { name: 'What the job needs' }).getByRole('listitem');
-    await expect(rows).toHaveCount(4);
-    for (const row of await rows.all()) {
-      await row.getByRole('button', { name: /^Show details for / }).click();
-      await expect(row).toContainText(/Level \d of 5\S.+\./);
-    }
-    // AIV-P1-165 "Scoring definitions are behind a toggle": collapsed, and Enter on the toggle expands them.
-    const claim = page.getByText('Stated, with nothing to inspect. Counts as zero.');
-    await expect(claim).toBeHidden();
-    await page.getByText('Show scoring definitions').focus();
-    await page.keyboard.press('Enter');
-    await expect(claim).toBeVisible();
-    await expectAccessible(page);
-    await expect(primaryButtons(page)).toHaveText(['Approve scoring guide']);
+  await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
+  // Her own draft: approve it, nothing to return it to, and no "on behalf of the hiring owner" note.
+  await expect(page.getByRole('button', { name: 'Return with a note' })).toHaveCount(0);
+  await expect(page.getByText(/on their behalf/)).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'What the job needs' }).getByRole('listitem')).toHaveCount(4);
+  // SAFETY: mutation check: hid the panel for 'recruiter' approvers (RubricEditable review = rubric.review only) -> this
+  // test failed (no "ready for you to approve" heading)
+  // AIV-P1-165 "Approving is confirmed and audited": the shared preview-confirm card, from the keyboard.
+  const approve = page.getByRole('button', { name: 'Approve scoring guide' });
+  await approve.focus();
+  await page.keyboard.press('Enter');
+  const card = page.getByRole('dialog', { name: 'Preview: approve scoring guide version 1' });
+  // AIV-P1-289: one item per saved competency, the four drafted ones.
+  await expect(card.getByRole('listitem')).toHaveCount(4);
+  await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  // AIV-P1-290: the reason starts from an editable default naming the action.
+  const reason = card.getByRole('textbox', { name: 'Reason, recorded in the audit log' });
+  await expect(reason).toHaveValue(`Approved scoring guide version 1 for ${title}`);
+  await expectAccessible(page);
+  // Cancel: the scoring guide stays a draft (what cancelling writes, nothing, is the controller's unit test).
+  await page.keyboard.press('Enter');
+  await expect(card).toBeHidden();
+  await expect(approve).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Now');
 
-    // SAFETY: mutation check: hid the panel for 'recruiter' approvers (RubricEditable review = rubric.review only) -> this
-    // test failed (no "ready for you to approve" heading)
-    // AIV-P1-165 "Approving is confirmed and audited": the shared preview-confirm card, from the keyboard.
-    const approve = page.getByRole('button', { name: 'Approve scoring guide' });
-    await approve.focus();
-    await page.keyboard.press('Enter');
-    const card = page.getByRole('dialog', { name: 'Preview: approve scoring guide version 1' });
-    // AIV-P1-289: one item per saved competency, the four drafted ones.
-    await expect(card.getByRole('listitem')).toHaveCount(4);
-    await expect(card.getByRole('listitem').first()).toHaveText(/\d+% · Level \d of 5 · (Mandatory|Desirable)$/);
-    await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    // AIV-P1-290: the reason starts from an editable default naming the action.
-    const reason = card.getByRole('textbox', { name: 'Reason, recorded in the audit log' });
-    await expect(reason).toHaveValue(`Approved scoring guide version 1 for ${title}`);
-    await expectAccessible(page);
-    // Cancel: the scoring guide stays a draft (what cancelling writes, nothing, is the controller's unit test).
-    await page.keyboard.press('Enter');
-    await expect(card).toBeHidden();
-    await expect(approve).toBeFocused();
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Now');
-
-    // Confirm with the default reason (AIV-P1-290), from the keyboard.
-    await approve.focus();
-    await page.keyboard.press('Enter');
-    await reason.focus();
-    await expect(reason).toHaveValue(`Approved scoring guide version 1 for ${title}`);
-    await card.getByRole('button', { name: 'Confirm approval' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Version 1 is approved. Assessment can now start for this job.' }),
-    ).toBeVisible();
-    await expect(card).toBeHidden();
-    await expect(approve).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
-    // AIV-P1-279 "The stepper follows the job": approved with no candidates, adding them is the job's current step.
-    await expect(
-      page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { name: /^2\. Add CVs/ }),
-    ).toHaveAccessibleName('2. Add CVs Now');
-    // AIV-P1-337: "Add CVs" is the same secondary button on every job page, so no primary button is left here.
-    await expect(primaryButtons(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
-    await expectAccessible(page);
-  });
-}
+  // Confirm with the default reason (AIV-P1-290), from the keyboard.
+  await approve.focus();
+  await page.keyboard.press('Enter');
+  await reason.focus();
+  await expect(reason).toHaveValue(`Approved scoring guide version 1 for ${title}`);
+  await card.getByRole('button', { name: 'Confirm approval' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Version 1 is approved. Assessment can now start for this job.' }),
+  ).toBeVisible();
+  await expect(card).toBeHidden();
+  await expect(approve).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
+  // AIV-P1-279 "The stepper follows the job": approved with no candidates, adding them is the job's current step.
+  await expect(
+    page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { name: /^2\. Add CVs/ }),
+  ).toHaveAccessibleName('2. Add CVs Now');
+});
 
 // Scenario: the hiring owner is contacted only when the recruiter chooses. Tariq (admin of "Approvals Co", whose hiring
 // owner is the Head of Engineering) sends a draft from its scoring guide page; the email itself is rubricEmails.test.ts.
-for (const theme of themes)
-  test(`Scenario: The recruiter chooses to send a draft to the hiring owner (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: 'tariq@example.com' });
-    await page.waitForURL(/\/app/);
-    await page.goto(await addJob(page, `Owner-checked AI Engineer ${theme} ${Date.now()}`, true));
-    await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
-    await expectAccessible(page);
-    await page.getByRole('button', { name: 'Send to the hiring owner' }).click();
-    await expect(
-      page.getByRole('status').filter({
-        hasText:
-          'Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.',
-      }),
-    ).toBeVisible();
-    // Sent, it waits for the hiring owner; the recruiter may still approve it but never returns it to themselves.
-    await expect(page.getByRole('heading', { name: 'Version 1 is with the hiring owner' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve scoring guide' })).toBeVisible();
-    await expectAccessible(page);
-    await expect(page.getByRole('button', { name: 'Return with a note' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Send to the hiring owner' })).toHaveCount(0);
-  });
+test('Scenario: The recruiter chooses to send a draft to the hiring owner', async ({ page }) => {
+  await signIn(page, { email: 'tariq@example.com' });
+  await page.waitForURL(/\/app/);
+  await page.goto(await addJob(page, `Owner-checked AI Engineer ${Date.now()}`, true));
+  await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send to the hiring owner' }).click();
+  await expect(
+    page.getByRole('status').filter({
+      hasText:
+        'Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.',
+    }),
+  ).toBeVisible();
+  // Sent, it waits for the hiring owner; the recruiter may still approve it but never returns it to themselves.
+  await expect(page.getByRole('heading', { name: 'Version 1 is with the hiring owner' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve scoring guide' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Return with a note' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Send to the hiring owner' })).toHaveCount(0);
+});

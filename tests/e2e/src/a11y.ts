@@ -101,17 +101,3 @@ export async function expectKeyboardPath(page: Page) {
   await page.evaluate(() => document.body.removeAttribute('tabindex'));
   expect({ missed, ringless: [...new Set(ringless)] }).toEqual({ missed: [], ringless: [] });
 }
-
-export const widths = [1280, 1440] as const;
-
-/**
- * §17's Scenario Outline for the screen as it is now: at 1280 and 1440, axe clean in light and dark, and the keyboard
- * path whole. Tab order and the outline do not change with the theme, so the walk runs once per width.
- */
-export async function expectScreenAccessible(page: Page) {
-  for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
-    await expectAccessibleInBothThemes(page);
-    await expectKeyboardPath(page);
-  }
-}

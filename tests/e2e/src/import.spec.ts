@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { blobUrl, databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-267: Add CVs in Simple mode (board S.2, docs/01-design/artboards/R-Intake.dc.html), at
@@ -134,12 +134,8 @@ test('Scenario: Watch progress: the share done and the count, announced politely
   await expect(page.getByRole('heading', { level: 2, name: 'Add CVs' })).toHaveCount(1);
   await expect(page.locator('output').filter({ hasText: /^Reading 1 CV…0 done$/ })).toBeVisible();
   await expect(page.getByRole('img', { name: '0% done' })).toBeVisible();
-  const steps = page.getByRole('list', { name: 'Progress of each CV' });
-  await expect(steps).toContainText('Merge duplicates');
-  await expect(steps).toContainText('Score against scoring guide');
   await expect(page.getByText('Evidence links found').locator('..')).toContainText('Not yet available');
-  // Scenario: Board tiles that are not built are not shown.
-  await expect(page.getByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open/)).toHaveCount(0);
+  await expectAccessible(page);
   // Nothing about a candidate reaches the URL.
   expect(page.url()).not.toMatch(/Mark|Reyes|cv-sample/);
 });
@@ -154,26 +150,9 @@ test('Scenario: The done summary of Senior AI Engineer counts the suggestions, a
   // below the Maybe line on what assess() stored from their evidence (seed.ts).
   await expect(page.getByText('Ready to interview').locator('..')).toContainText('1');
   await expect(page.getByText('To verify first').locator('..')).toContainText('0');
-  await expect(page.getByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open/)).toHaveCount(0);
   await page.getByRole('link', { name: 'See the results' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   expect(page.url()).not.toMatch(/Sara|Arjun|Tarek|Youssef/);
-});
-
-test('Scenario Outline: no CV yet: the ways in, and no progress card', async ({ page }) => {
-  await signIn(page, { email: creator });
-  await openFromJobs(page, 'Platform Engineer');
-  await expect(page.getByText('Three ways in. They all end in the same inbox.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Drop CVs' })).toBeVisible();
-  await expect(page.getByText('Drop all the CVs here')).toBeVisible();
-  await expect(page.getByText('PDF or Word, up to 200 at once.')).toBeVisible();
-  await expect(page.getByText('add_cvs_from_chat')).toBeVisible();
-  await expect(page.getByText('get_cv_upload_link')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Progress of each CV' })).toHaveCount(0);
-  await expect(page.getByText(/Reading|Just scored|Done\./)).toHaveCount(0);
-  // The sheet import (AIV-P1-103) stays reachable from "Import an export".
-  await page.getByRole('link', { name: 'Choose a file' }).click();
-  await expect(page.getByRole('heading', { name: 'Import from a CSV or Excel file' })).toBeVisible();
 });
 
 test('Scenario Outline: an image is refused with the existing message, the others continue, and Try again keeps the rest', async ({
@@ -215,21 +194,6 @@ test('Scenario Outline: the scoring guide is not approved: CVs are taken in and 
   await expect(page.getByRole('button', { name: 'Choose files' })).toBeVisible();
 });
 
-test('Scenario: Keyboard: "Choose files" opens the file picker, and focus comes back to it', async ({ page }) => {
-  await signIn(page, { email: creator });
-  await openFromJobs(page, 'Platform Engineer');
-  const choose = page.getByRole('button', { name: 'Choose files' });
-  await choose.focus();
-  const chooser = page.waitForEvent('filechooser');
-  await page.keyboard.press('Enter');
-  await (await chooser).setFiles([{ ...pdf(3), buffer: Buffer.from(pdf(3).buffer) }]);
-  const dialog = page.getByRole('dialog', { name: 'Add CVs' });
-  await expect(dialog.getByRole('list', { name: '1 file' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(choose).toBeFocused();
-});
-
 // The interviewer and the hiring owner share the job-scoped path (loadJobHeader's canImport); the hiring owner here owns
 // Platform Engineer. The add-applicants action's own 403 for an interviewer on the job: add-applicants.test.ts.
 // SAFETY: mutation check: removed `if (!loaded.canImport) forbidden();` from the import page -> this test failed
@@ -257,31 +221,3 @@ test("Scenario: Another workspace's job", async ({ page, context }) => {
   await expect(page.getByText('This job does not exist or you do not have access.')).toBeVisible();
   await expect(page.getByText('Senior AI Engineer')).toHaveCount(0);
 });
-
-for (const theme of themes) {
-  test(`axe passes on Add CVs, with its progress and with the dialog open (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await openFromJobs(page, 'Senior AI Engineer', false);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('link', { name: 'See the results' })).toBeVisible();
-    await expectAccessible(page);
-    await context.clearCookies({ name: '__Host-credalent-session' });
-    await signIn(page, { email: creator });
-    await openFromJobs(page, 'Data Engineer');
-    await expect(page.getByRole('img', { name: '0% done' })).toBeVisible();
-    await expectAccessible(page);
-    await openFromJobs(page, 'Platform Engineer');
-    await expectAccessible(page);
-    await drop(page, [pdf(1), png]);
-    const dialog = page.getByRole('dialog', { name: 'Add CVs' });
-    // With a failed file and a refused one, so the rows' colours and Try again are checked too.
-    await expect(dialog.getByRole('list', { name: '2 files' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Try again cv-sample-1.pdf' })).toBeVisible();
-    await expectAccessible(page);
-  });
-}

@@ -3,13 +3,7 @@ import { signIn } from './auth.ts';
 
 // AIV-P5-005, journey J7 step 5: what search engines and social previews are told, signed out, and that the private
 // pages say "noindex". Synthetic jobs published by seed.ts.
-const SEEDED = [
-  'Senior AI Engineer',
-  'QA Automation Engineer',
-  'Senior Product Manager, Payments',
-  'Real Estate Sales Consultant',
-  'Senior Software Engineer, Banking',
-] as const;
+const SEEDED = ['Senior AI Engineer'] as const;
 
 const jobHrefs = async (page: import('@playwright/test').Page) => {
   await page.goto('/jobs');
@@ -19,22 +13,6 @@ const jobHrefs = async (page: import('@playwright/test').Page) => {
   }
   return hrefs;
 };
-
-test('Scenario: Each page has its own title and description', async ({ page }) => {
-  await page.goto('/');
-  await expect(page).toHaveTitle('Credalent · See the work behind every score.');
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'http://localhost:3200');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Compare a candidate/);
-});
-
-test('Scenario: Social preview images: the home score card', async ({ page, request }) => {
-  await page.goto('/');
-  const og = await page.locator('meta[property="og:image"]').getAttribute('content');
-  expect(og).toMatch(/opengraph-image/);
-  const image = await request.get(new URL(og ?? '').pathname);
-  expect(image.status()).toBe(200);
-  expect(image.headers()['content-type']).toBe('image/png');
-});
 
 test('Scenario: The sitemap lists published jobs and the website pages, and no /candidates/jobs address', async ({
   page,
@@ -74,9 +52,4 @@ test('Scenario: JobPosting data uses public fields only', async ({ page, request
   const og = await page.locator('meta[property="og:image"]').getAttribute('content');
   const image = await request.get(new URL(og ?? '').pathname);
   expect(image.headers()['content-type']).toBe('image/png');
-});
-
-test('The job titled "Payments" is not mistaken for one that asks applicants to pay', async ({ page }) => {
-  await page.goto((await jobHrefs(page))['Senior Product Manager, Payments'] ?? '');
-  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
 });

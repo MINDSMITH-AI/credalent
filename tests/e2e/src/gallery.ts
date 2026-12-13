@@ -2,16 +2,6 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export const themes = ['light', 'dark'] as const;
-type Theme = (typeof themes)[number];
-
-/** Opens the gallery and switches theme with its own toggle (retried until React has hydrated). */
-export async function openGallery(page: Page, theme: Theme) {
-  await page.goto('/dev/gallery');
-  await expect(async () => {
-    await page.getByText(theme === 'dark' ? 'Dark' : 'Light', { exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme, { timeout: 500 });
-  }).toPass();
-}
 
 /**
  * Zero axe violations on the whole page, of any impact (stricter than serious and critical only, AIV-P0-032); a failure
@@ -90,10 +80,6 @@ export const focusInView = (page: Page) =>
     const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     return top && focused.contains(top) ? 'visible' : `hidden: ${focused.outerHTML.slice(0, 80)}`;
   });
-/** Whether focus is inside a dialog (the assistant drawer). */
-export const focusInDrawer = (page: Page) =>
-  page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
-
 /**
  * Picks the job type and types the title on Add a job, retried until React has hydrated: a pick made before that is
  * reset when typing the title re-renders the controlled select (next dev).

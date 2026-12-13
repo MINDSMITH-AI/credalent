@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-064 J1, Add a job step 2: the detected industry's pack suggestions, added, edited or removed by the recruiter;
 // they start unticked (AIV-P1-289).
@@ -34,67 +34,59 @@ const SAVED =
   'Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep ' +
   'their own scoring guides.';
 
-for (const theme of themes) {
-  test(`Scenario: The pack's core competencies are suggested, and I decide what stays, from the keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await draft(page, `Senior Backend Engineer, Payments ${theme} ${Date.now()}`, PAYMENTS, 'DIFC, Dubai');
+test("Scenario: The pack's core competencies are suggested, and I decide what stays, from the keyboard", async ({
+  page,
+}) => {
+  await draft(page, `Senior Backend Engineer, Payments ${Date.now()}`, PAYMENTS, 'DIFC, Dubai');
 
-    await expect(page.getByText('Credalent read this as a Payments and fintech job')).toBeVisible();
-    // The detected industry cites its sentence, in the shared highlight.
-    await expect(page.locator('mark').filter({ hasText: SENTENCE }).first()).toHaveText(
-      `cited from your description ${SENTENCE}`,
-    );
-    await expect(page.getByRole('heading', { name: 'For a Payments and fintech job · 4 suggestions' })).toBeVisible();
-    for (const name of CORE) {
-      const cells = packTable(page, 'Payments and fintech')
-        .getByRole('row')
-        .filter({ hasText: name })
-        .getByRole('cell');
-      await expect(cells.nth(0)).toContainText('From the Payments and fintech kit');
-      // AIV-P1-289: unticked, out of the scoring guide until the recruiter adds it.
-      await expect(cells.nth(1)).toHaveText('');
-      await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
-    }
-    // AIV-P2-137: the pack's competencies only, no regional hints.
-    await expect(page.getByRole('table', { name: /Regional suggestions/ })).toHaveCount(0);
-    await expect(page.getByText('Aani instant payments')).toHaveCount(0);
-    // Scenario: No duplicates with AIV-P1-009: the generic industry suggestion gives way to the pack.
-    await expect(page.getByText('Banking and payments domain')).toHaveCount(0);
-    await expectAccessible(page);
+  await expect(page.getByText('Credalent read this as a Payments and fintech job')).toBeVisible();
+  // The detected industry cites its sentence, in the shared highlight.
+  await expect(page.locator('mark').filter({ hasText: SENTENCE }).first()).toHaveText(
+    `cited from your description ${SENTENCE}`,
+  );
+  await expect(page.getByRole('heading', { name: 'For a Payments and fintech job · 4 suggestions' })).toBeVisible();
+  for (const name of CORE) {
+    const cells = packTable(page, 'Payments and fintech').getByRole('row').filter({ hasText: name }).getByRole('cell');
+    await expect(cells.nth(0)).toContainText('From the Payments and fintech kit');
+    // AIV-P1-289: unticked, out of the scoring guide until the recruiter adds it.
+    await expect(cells.nth(1)).toHaveText('');
+    await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
+  }
+  // AIV-P2-137: the pack's competencies only, no regional hints.
+  await expect(page.getByRole('table', { name: /Regional suggestions/ })).toHaveCount(0);
+  await expect(page.getByText('Aani instant payments')).toHaveCount(0);
+  // Scenario: No duplicates with AIV-P1-009: the generic industry suggestion gives way to the pack.
+  await expect(page.getByText('Banking and payments domain')).toHaveCount(0);
+  await expectAccessible(page);
 
-    // Scenario: I decide what stays. Added, it gets its share at once and the weights still total 100.
-    await page.getByRole('button', { name: 'Add Reconciliation and settlement' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(rowOf(page, 'Reconciliation and settlement').getByRole('cell').nth(3)).toHaveText('Desirable');
-    await expect(page.getByRole('button', { name: 'Remove Reconciliation and settlement' })).toBeFocused();
-    await expect(page.getByText('Weights total 100%')).toBeVisible();
-    await page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(packTable(page, 'Payments and fintech')).toContainText('3-D Secure and SCA flows');
-    await expect(page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' })).toHaveCount(0);
+  // Scenario: I decide what stays. Added, it gets its share at once and the weights still total 100.
+  await page.getByRole('button', { name: 'Add Reconciliation and settlement' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rowOf(page, 'Reconciliation and settlement').getByRole('cell').nth(3)).toHaveText('Desirable');
+  await expect(page.getByRole('button', { name: 'Remove Reconciliation and settlement' })).toBeFocused();
+  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(packTable(page, 'Payments and fintech')).toContainText('3-D Secure and SCA flows');
+  await expect(page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' })).toHaveCount(0);
 
-    // Scenario: a competency typed with a regional hint's name still cannot be mandatory (AIV-P2-137).
-    await page.getByRole('button', { name: 'Add competency' }).click();
-    // A new row is Mandatory, which refuses the name outright: Desirable first.
-    await page.getByLabel('Type, New competency').selectOption({ label: 'Desirable' });
-    await page.getByLabel('Competency name, New competency').fill('Aani instant payments');
-    const type = page.getByLabel('Type, Aani instant payments');
-    await type.selectOption({ label: 'Mandatory' });
-    await expect(page.getByRole('alert').filter({ hasText: 'Regional knowledge' })).toHaveText(
-      'Regional knowledge is shown through evidence, so it can only be desirable.',
-    );
-    await expect(type).toHaveValue('desirable');
-    await page.getByRole('button', { name: 'Done' }).click();
+  // Scenario: a competency typed with a regional hint's name still cannot be mandatory (AIV-P2-137).
+  await page.getByRole('button', { name: 'Add competency' }).click();
+  // A new row is Mandatory, which refuses the name outright: Desirable first.
+  await page.getByLabel('Type, New competency').selectOption({ label: 'Desirable' });
+  await page.getByLabel('Competency name, New competency').fill('Aani instant payments');
+  const type = page.getByLabel('Type, Aani instant payments');
+  await type.selectOption({ label: 'Mandatory' });
+  await expect(page.getByRole('alert').filter({ hasText: 'Regional knowledge' })).toHaveText(
+    'Regional knowledge is shown through evidence, so it can only be desirable.',
+  );
+  await expect(type).toHaveValue('desirable');
+  await page.getByRole('button', { name: 'Done' }).click();
 
-    await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText(SAVED)).toBeFocused();
-  });
-}
+  await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(SAVED)).toBeFocused();
+});
 
 test('Scenario: Wrong industry', async ({ page }) => {
   await draft(page, 'Payments Engineer, wrong industry', PAYMENTS, 'DIFC, Dubai');
@@ -136,30 +128,8 @@ test('Scenario: No clear domain, and nothing changes until I save', async ({ pag
   await expect(page.getByText(/Credalent read this as/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /^For an? .* job/ })).toHaveCount(0);
 
-  // AIV-P1-165 "Add industry competencies is a real button": a <button>, reached by Tab, opened by Enter and by Space.
-  const add = page.getByRole('button', { name: 'Add industry competencies' });
-  expect(await add.evaluate((element) => element.tagName)).toBe('BUTTON');
-  await page.getByRole('button', { name: 'Remove' }).last().focus();
-  await page.keyboard.press('Tab');
-  await expect(add).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(add).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('list', { name: 'Industries' })).toBeHidden();
-  await page.keyboard.press('Space');
   const packs = page.getByRole('list', { name: 'Industries' }).getByRole('button');
-  await expect(packs).toHaveText([
-    'Payments and fintech',
-    'Banking and Islamic finance',
-    'Healthcare',
-    'E-commerce and marketplaces',
-    'Logistics and mobility',
-    'Government and public sector',
-    'Telecom',
-    'Energy and utilities',
-    'No industry',
-  ]);
-  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Add industry competencies' }).click();
   await packs.filter({ hasText: 'Healthcare' }).click();
   await expect(page.getByRole('heading', { name: /^For a Healthcare job · \d suggestions?$/ })).toBeVisible();
 

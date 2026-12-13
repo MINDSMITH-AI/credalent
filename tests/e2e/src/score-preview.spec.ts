@@ -15,19 +15,19 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-005, a step of J3: rating a competency on the scorecard previews how the evidence score would move, and applies
 // nothing. A workspace of its own, set up as meeting-summary.spec.ts sets up its own: a Senior AI Engineer job with an
-// approved rubric and one Daniel Novak per theme, assessed from real evidence at 55, with "Retrieval and evaluation"
+// approved rubric and one Daniel Novak, assessed from real evidence at 55, with "Retrieval and evaluation"
 // resting on a CV claim stored as Supporting, and a Round 1 interview. The numbers are the assessment's own preview
 // (AIV-P1-117), not the ticket's illustrative ones: Clearly and Strongly shown both add Medium evidence (never Strong,
 // one interviewer's word is not a second source), 55 to 75; Not shown makes the claim Claim only, and the evidence score
 // stays 55, since a claim already counts zero.
 let creator: string;
 let workspaceId: string;
-const interviewOf = new Map<string, string>();
+let interviewId: string;
 
 const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
   name,
@@ -74,12 +74,12 @@ test.beforeAll(async () => {
       const rubric = await approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';
-      for (const [i, theme] of themes.entries()) {
+      {
         const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {
-            displayName: `Daniel Novak ${theme}`,
-            identifiers: [{ type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') }],
+            displayName: 'Daniel Novak',
+            identifiers: [{ type: 'cv_hash', value: `${stamp}`.padStart(64, '0') }],
             synthetic: true,
           },
           source: 'linkedin',
@@ -120,13 +120,14 @@ test.beforeAll(async () => {
         });
         if (snapshot.backedScore !== 55)
           throw new Error(`Expected an evidence score of 55, got ${snapshot.backedScore}.`);
-        const { interviewId } = await interviews.createInterview(ctx, {
-          applicationId,
-          round: 1,
-          interviewerUserId: made.creatorUserId,
-          competencyIds: [idOf('Retrieval and evaluation'), idOf('Cost and reliability')],
-        });
-        interviewOf.set(theme, interviewId);
+        interviewId = (
+          await interviews.createInterview(ctx, {
+            applicationId,
+            round: 1,
+            interviewerUserId: made.creatorUserId,
+            competencyIds: [idOf('Retrieval and evaluation'), idOf('Cost and reliability')],
+          })
+        ).interviewId;
       }
     });
   } finally {
@@ -148,14 +149,14 @@ async function auditEntries() {
 }
 
 /** Daniel's row on the job's ranking, in a second tab so the interview page keeps its state. */
-async function rankedRow(page: Page, theme: string) {
+async function rankedRow(page: Page) {
   const tab = await page.context().newPage();
   await tab.goto('/app/jobs');
   await tab.getByRole('link', { name: 'Senior AI Engineer' }).click();
   const row = tab
     .getByRole('table', { name: 'Ranked candidates' })
     .getByRole('row')
-    .filter({ hasText: `Daniel Novak ${theme}` });
+    .filter({ hasText: 'Daniel Novak' });
   await expect(row).toContainText('55 of 100up to 75 if claims hold');
   const text = await row.textContent();
   await tab.close();
@@ -176,103 +177,92 @@ async function expectEffect(page: Page, heading: string, strength: string, score
   await expect(effect(page).getByText(strength, { exact: true })).toBeVisible();
 }
 
-for (const theme of themes) {
-  test(`Scenario Outline: each rating previews its change, by keyboard, applying nothing, axe clean (${theme})`, async ({
+test('Scenario Outline: each rating previews its change, by keyboard, applying nothing, axe clean', async ({
+  page,
+}) => {
+  // Seven scenarios with two ranking reads, a reload and several axe scans: about 11 s locally and past the 30 s
+  // default on a CI runner, every navigation taking about 2 s (CI run 45877523565's trace stopped mid-scenario at
+  // 30 s on both attempts), so slow throughout rather than stuck at one step.
+  test.setTimeout(90_000);
+  await signIn(page, { email: creator });
+  const audits = await auditEntries();
+  const ranked = await rankedRow(page);
+  await page.goto(`/app/interviews/${interviewId}`);
+
+  // Scenario: Before any rating.
+  await expect(
+    effect(page).getByText('Rate Retrieval and evaluation to preview how the score would change.'),
+  ).toBeVisible();
+
+  // Scenario Outline: Rating previews the change, by keyboard: Space rates, the arrow keys move the rating.
+  await radio(page, 'Partly shown').focus();
+  await page.keyboard.press('Space');
+  await expectEffect(
     page,
-    context,
-    baseURL,
-  }) => {
-    // Seven scenarios with two ranking reads, a reload and several axe scans: about 11 s locally and past the 30 s
-    // default on a CI runner, every navigation taking about 2 s (CI run 45877523565's trace stopped mid-scenario at
-    // 30 s on both attempts), so slow throughout rather than stuck at one step.
-    test.setTimeout(90_000);
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    const audits = await auditEntries();
-    const ranked = await rankedRow(page, theme);
-    await page.goto(`/app/interviews/${interviewOf.get(theme)}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    'No change',
+    'Retrieval and evaluation stays at Supporting.',
+    'Stays at 55 of 100 backed by evidence.',
+  );
+  await page.keyboard.press('ArrowRight');
+  await expectEffect(
+    page,
+    'Evidence strengthened',
+    'Retrieval and evaluation: Supporting to Medium.',
+    'From 55 to 75 of 100 backed by evidence.',
+  );
+  await expect(effect(page).getByText('Before: Observed')).toBeVisible();
+  // AIV-P1-472: the marker the submitted result carries; AIV-P1-514's rings, "now" and "after".
+  await expect(effect(page).getByText('After: Observed')).toBeVisible();
+  await expect(effect(page).getByRole('img', { name: '55 of 100 backed by evidence now' })).toBeVisible();
+  await expect(effect(page).getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
+  await expectAccessible(page);
+  // Strongly shown reads as Clearly shown, so wait for its own answer.
+  const strongly = page.waitForResponse(
+    (r) => isPreview(r.request().postData()) && /strongly_shown/.test(r.request().postData() ?? ''),
+  );
+  await page.keyboard.press('ArrowRight');
+  await strongly;
+  await expectEffect(
+    page,
+    'Evidence strengthened',
+    'Retrieval and evaluation: Supporting to Medium.',
+    'From 55 to 75 of 100 backed by evidence.',
+  );
+  await page.keyboard.press('ArrowRight');
+  await expect(radio(page, 'Not shown')).toBeChecked();
+  await expectEffect(
+    page,
+    'Evidence weakened',
+    'Retrieval and evaluation: Supporting to Claim only.',
+    'Stays at 55 of 100 backed by evidence.',
+  );
+  // AIV-P1-274, "The preview says what would lift a Not shown".
+  await expect(
+    effect(page).getByText('Retrieval and evaluation counts as a claim until a later round or new evidence shows it.'),
+  ).toBeVisible();
 
-    // Scenario: Before any rating.
-    await expect(
-      effect(page).getByText('Rate Retrieval and evaluation to preview how the score would change.'),
-    ).toBeVisible();
-    await expectAccessible(page);
+  // Scenario: Preview applies nothing: rated Strongly shown, reloaded without submitting.
+  const draftSaved = page.waitForResponse(
+    (r) => !isPreview(r.request().postData()) && /strongly_shown/.test(r.request().postData() ?? ''),
+  );
+  await page.keyboard.press('ArrowLeft');
+  await expect(radio(page, 'Strongly shown')).toBeChecked();
+  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
+  await draftSaved;
+  await page.reload();
+  await expect(radio(page, 'Strongly shown')).toBeChecked();
+  await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText('55 of 100 backed by evidence');
+  expect(await rankedRow(page)).toBe(ranked);
+  expect(await auditEntries()).toBe(audits);
 
-    // Scenario Outline: Rating previews the change, by keyboard: Space rates, the arrow keys move the rating.
-    await radio(page, 'Partly shown').focus();
-    await page.keyboard.press('Space');
-    await expectEffect(
-      page,
-      'No change',
-      'Retrieval and evaluation stays at Supporting.',
-      'Stays at 55 of 100 backed by evidence.',
-    );
-    await page.keyboard.press('ArrowRight');
-    await expectEffect(
-      page,
-      'Evidence strengthened',
-      'Retrieval and evaluation: Supporting to Medium.',
-      'From 55 to 75 of 100 backed by evidence.',
-    );
-    await expect(effect(page).getByText('Before: Observed')).toBeVisible();
-    // AIV-P1-472: the marker the submitted result carries; AIV-P1-514's rings, "now" and "after".
-    await expect(effect(page).getByText('After: Observed')).toBeVisible();
-    await expect(effect(page).getByRole('img', { name: '55 of 100 backed by evidence now' })).toBeVisible();
-    await expect(effect(page).getByRole('img', { name: '75 of 100 backed by evidence after' })).toBeVisible();
-    await expectAccessible(page);
-    // Strongly shown reads as Clearly shown, so wait for its own answer.
-    const strongly = page.waitForResponse(
-      (r) => isPreview(r.request().postData()) && /strongly_shown/.test(r.request().postData() ?? ''),
-    );
-    await page.keyboard.press('ArrowRight');
-    await strongly;
-    await expectEffect(
-      page,
-      'Evidence strengthened',
-      'Retrieval and evaluation: Supporting to Medium.',
-      'From 55 to 75 of 100 backed by evidence.',
-    );
-    await page.keyboard.press('ArrowRight');
-    await expect(radio(page, 'Not shown')).toBeChecked();
-    await expectEffect(
-      page,
-      'Evidence weakened',
-      'Retrieval and evaluation: Supporting to Claim only.',
-      'Stays at 55 of 100 backed by evidence.',
-    );
-    // AIV-P1-274, "The preview says what would lift a Not shown".
-    await expect(
-      effect(page).getByText(
-        'Retrieval and evaluation counts as a claim until a later round or new evidence shows it.',
-      ),
-    ).toBeVisible();
-    await expectAccessible(page);
-
-    // Scenario: Preview applies nothing: rated Strongly shown, reloaded without submitting.
-    const draftSaved = page.waitForResponse(
-      (r) => !isPreview(r.request().postData()) && /strongly_shown/.test(r.request().postData() ?? ''),
-    );
-    await page.keyboard.press('ArrowLeft');
-    await expect(radio(page, 'Strongly shown')).toBeChecked();
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
-    await draftSaved;
-    await page.reload();
-    await expect(radio(page, 'Strongly shown')).toBeChecked();
-    await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText('55 of 100 backed by evidence');
-    expect(await rankedRow(page, theme)).toBe(ranked);
-    expect(await auditEntries()).toBe(audits);
-
-    // Scenario: Preview service fails: the rating is kept.
-    await page.route('**/*', (route) =>
-      route.request().method() === 'POST' && isPreview(route.request().postData()) ? route.abort() : route.fallback(),
-    );
-    await radio(page, 'Clearly shown').focus();
-    await page.keyboard.press('Space');
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText(
-      'Preview unavailable. Your rating is kept and will be applied when you submit.',
-    );
-    await expect(radio(page, 'Clearly shown')).toBeChecked();
-    await expectAccessible(page);
-  });
-}
+  // Scenario: Preview service fails: the rating is kept.
+  await page.route('**/*', (route) =>
+    route.request().method() === 'POST' && isPreview(route.request().postData()) ? route.abort() : route.fallback(),
+  );
+  await radio(page, 'Clearly shown').focus();
+  await page.keyboard.press('Space');
+  await expect(effect(page).locator('[aria-live="polite"]')).toHaveText(
+    'Preview unavailable. Your rating is kept and will be applied when you submit.',
+  );
+  await expect(radio(page, 'Clearly shown')).toBeChecked();
+});

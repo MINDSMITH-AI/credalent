@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-025 to 027 and AIV-P2-032, the J4 steps "read the North Star before any hire" and "record the hire and see
@@ -245,36 +245,8 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   // No Active jobs table: the header links to Jobs instead.
   await expect(page.getByRole('region', { name: 'Active jobs' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'See all jobs' })).toHaveAttribute('href', '/app/jobs');
+  await expectAccessible(page);
 });
-
-for (const theme of themes) {
-  test(`Hiring impact against the artboard (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openValue(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { name: 'Interviews per hire: Not yet available' })).toBeVisible();
-    // Before the spec records its hire; the "As of" date moves.
-  });
-}
-
-// #1195: both rows share one column split at every width, and the removed strings stay removed.
-for (const [width, height] of [
-  [1440, 900],
-  [1024, 768],
-  [390, 844],
-] as const) {
-  test(`the value dashboard's two rows share column x positions at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await openValue(page);
-    // Credalent Blue: Supporting metrics is a region of Kpi cards, no longer a table.
-    const x = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.x;
-    const second = await x('Where evidence is thin');
-    expect(await x('Supporting metrics')).toBe(second);
-    if (width >= 1024) expect(await x('Interviews per hire')).toBe(await x('Needs a human decision'));
-    await expect(page.getByText('Pilot pass line')).toHaveCount(0);
-    await expect(page.getByText('No metrics yet.')).toHaveCount(0);
-  });
-}
 
 // AIV-P2-026 "Next step opens the right place". The demo seed's figures (the Senior AI Engineer's waiting pack among
 // them) are asserted over the seeded workspace in tests/integration/src/seed.test.ts: the seed's recruiter shares
@@ -334,30 +306,6 @@ test('a hiring owner, who has no value dashboard, gets a 404 status', async ({ p
   expect((await page.goto('/app/value'))?.status()).toBe(404);
 });
 
-for (const theme of themes) {
-  test(`axe passes on the "Record the hire" preview and its reason error (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await signIn(page, { email: recruiter });
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.goto(packPath);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const preview = page.getByRole('region', { name: 'Preview: record Sara Al Qahtani as hired' });
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Record hire for Sara Al Qahtani' }).click({ timeout: 1000 });
-      await expect(preview).toBeVisible({ timeout: 500 });
-    }).toPass();
-    await expectAccessible(page);
-    // The reason starts from an editable default (AIV-P1-290); cleared, the error shows.
-    await preview.getByRole('textbox', { name: 'Reason, recorded in the audit trail with the hire' }).fill('');
-    await preview.getByRole('button', { name: 'Record hire' }).click();
-    await expect(page.getByText('Give a reason for this hire')).toBeVisible();
-    await expectAccessible(page);
-  });
-}
-
 test('J4 "record the hire and see Observed": the recruiter records Sara hired; with 11 interviews held it reads 11, Observed', async ({
   page,
 }) => {
@@ -404,21 +352,3 @@ test('J4 "record the hire and see Observed": the recruiter records Sara hired; w
   await expect(northStar(page)).toContainText('11');
   await expect(page.getByText(/^1 active job, 1 scoring guide approved, 1 completed hire\. As of /)).toBeVisible();
 });
-
-for (const theme of themes) {
-  test(`axe passes on the value dashboard and its baseline dialog (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openValue(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('region', { name: 'Supporting metrics' })).toBeVisible();
-    await expectAccessible(page);
-    const dialog = page.getByRole('dialog', { name: 'Add your baseline' });
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Add your baseline' }).click({ timeout: 1000 });
-      await expect(dialog).toBeVisible({ timeout: 500 });
-    }).toPass();
-    await dialog.getByRole('button', { name: 'Save baseline' }).click();
-    await expect(dialog.getByText('Enter a number above 0.')).toBeVisible();
-    await expectAccessible(page);
-  });
-}

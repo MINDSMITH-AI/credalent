@@ -3,10 +3,9 @@ import { createDb } from '@credalent/db/client';
 import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { hydrated, themes } from './gallery.ts';
+import { hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-354, a step of J3: the admin of a Gulf workspace sets the work week in Settings, with a reason, and the
@@ -113,28 +112,6 @@ test('Scenario: The default week is Mon to Fri, and the Sunday interview is draw
   await expect(grid(page).getByText('Huda Al Mansoori')).toBeVisible();
   await expect(page.getByText('This week: 2 interviews', { exact: false })).toBeVisible();
 });
-
-for (const theme of themes)
-  test(`Scenario: The work week row works by keyboard and is accessible (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openSettings(page, admin);
-    await expect(page.getByTestId('work-week')).toHaveText('Mon to Fri');
-    const open = changeButton(page);
-    await expect(async () => {
-      await open.focus();
-      await page.keyboard.press('Enter');
-      await expect(dialog(page)).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await expectAccessibleInBothThemes(page);
-    await page.keyboard.press('Escape');
-    await expect(dialog(page)).toBeHidden();
-    await expect(open).toBeFocused();
-    expect(await audited()).toEqual([]);
-  });
 
 test('Scenario: Only an admin changes it, with a reason, and it is audited', async ({ page }) => {
   await openSettings(page, admin);

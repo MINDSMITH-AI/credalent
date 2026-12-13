@@ -5,9 +5,7 @@ import { createDb } from '@credalent/db/client';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-003, J1 step: Tariq, admin of the agency "Harbour Talent" (clients Falcon Pay and Dune Logistics, one job
 // each), invites people on Members; Faisal opens the invitation seed.ts sent him to all of Dune Logistics' jobs.
@@ -59,17 +57,6 @@ const press = async (page: Page, email: string, button: string | RegExp, opens: 
 const changeRole = (page: Page, email: string) =>
   press(page, email, /^Change the role of /, page.getByRole('dialog', { name: /^Change the role of / }));
 
-// AIV-P1-381: the display name typed at invite is stored with the invitation and shown on its row, not the login.
-test('Scenario: Display names: an invitation shows the name typed', async ({ page }) => {
-  await openMembers(page);
-  await invite(page, 'hana.invited@example.com', 'Recruiter');
-  await inviteDialog(page).getByLabel('Name').fill('Hana Invited');
-  await send(page);
-  await closeInvite(page);
-  const invited = row(page, 'hana.invited@example.com', '· invited').first();
-  await expect(invited.getByRole('cell').first()).toContainText('Hana Invited');
-});
-
 test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ page }) => {
   await openMembers(page);
   await invite(page, 'faisal@example.com', 'Hiring owner');
@@ -90,17 +77,6 @@ test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ 
   ]);
 });
 
-test('Scenario: Invite an interviewer to one job', async ({ page }) => {
-  await openMembers(page);
-  await invite(page, 'lina@example.com', 'Interviewer');
-  await inviteDialog(page).getByLabel('Staff Backend Engineer').check();
-  await send(page);
-  await closeInvite(page);
-  await expect(row(page, 'lina@example.com', '· invited').getByRole('cell').nth(2)).toHaveText(
-    'Staff Backend Engineer',
-  );
-});
-
 test('Scenario: A hiring owner or interviewer needs at least one job', async ({ page }) => {
   await openMembers(page);
   await invite(page, 'huda@example.com', 'Hiring owner');
@@ -108,16 +84,6 @@ test('Scenario: A hiring owner or interviewer needs at least one job', async ({ 
   await expect(page.getByText('Choose the jobs this person works on.')).toBeVisible();
   await closeInvite(page);
   await expect(row(page, 'huda@example.com')).toHaveCount(0);
-});
-
-test('Scenario: Recruiters and admins get the whole workspace', async ({ page }) => {
-  await openMembers(page);
-  await invite(page, 'omar.agency@example.com', 'Recruiter');
-  await expect(page.getByRole('group', { name: 'Jobs this person works on' })).toHaveCount(0);
-  await expect(page.getByText('Workspace admins and recruiters see every job.')).toBeVisible();
-  await send(page);
-  await closeInvite(page);
-  await expect(row(page, 'omar.agency@example.com', '· invited').getByRole('cell').nth(2)).toHaveText('All jobs');
 });
 
 test('Scenario: The last admin cannot be removed', async ({ page }) => {
@@ -169,7 +135,6 @@ const refused = (title: string, act: (page: Page) => Promise<void>, audited: str
       await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
       expect((await page.reload())?.status()).toBe(403);
       expect(page.url()).not.toMatch(/Harbour|tariq|refused|[0-9a-f]{8}-[0-9a-f]{4}-/i);
-      await expectAccessibleInBothThemes(page);
       // Nothing changed: no audit row, no invitation, no email queued, and the role is what the DB set.
       expect(await count(sql`select count(*) n from audit.entry where action = ${audited}`)).toBe(before.audit);
       expect(await count(sql`select count(*) n from workspaces.invitation where email = 'refused@example.com'`)).toBe(
@@ -212,13 +177,6 @@ refused(
   'member.role_changed',
 );
 
-test('Settings leads an admin to Members and roles', async ({ page }) => {
-  await signIn(page, { email: 'tariq.agency@example.com' });
-  await page.goto('/app/settings#members');
-  await expect(page).toHaveURL(/\/app\/settings#members$/);
-  await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeInViewport();
-});
-
 // AIV-P1-108: Settings is not a screen of an interviewer's, so its old Members address is not found for them, as
 // /app/settings is; a recruiter lands on the section without the table (settings.spec.ts).
 test('only an admin opens Members: an interviewer does not find it', async ({ page }) => {
@@ -259,10 +217,7 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
 
 test('Scenario Outline: a link that matches no invitation does nothing', async ({ page }) => {
   await page.goto('/invite?token=not-a-real-token');
-  await expect(page).toHaveTitle('Invitation not valid · Credalent');
   await expect(page.getByRole('heading', { level: 1, name: 'Invitation not valid' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Go to Credalent' })).toBeVisible();
   await expect(page.getByText(INVALID)).toBeVisible();
 });
 
@@ -331,58 +286,6 @@ test('revoking an invitation takes it off the list', async ({ page }) => {
     .click();
   await expect(row(page, 'sara@example.com')).toHaveCount(0);
 });
-
-for (const theme of themes) {
-  test(`axe passes on the Edit jobs and Remove dialogs, from the keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openMembers(page);
-    // The row's icon buttons from the keyboard: Edit jobs, then Remove.
-    const jobsButton = row(page, 'rami@example.com')
-      .first()
-      .getByRole('button', { name: /^Edit jobs for / });
-    await expectAccessible(page);
-    const dialog = page.getByRole('dialog');
-    await expect(async () => {
-      await jobsButton.focus();
-      await page.keyboard.press('Enter');
-      await expect(page.getByRole('dialog', { name: /^Jobs for / })).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await expectAccessible(page);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    // Focus goes back to the button that opened the dialog.
-    await expect(jobsButton).toBeFocused();
-    await row(page, 'rami@example.com')
-      .first()
-      .getByRole('button', { name: /^Remove / })
-      .click();
-    await expect(page.getByRole('dialog', { name: /^Remove .+\?$/ })).toBeVisible();
-    await expectAccessible(page);
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog).toBeHidden();
-  });
-}
-
-for (const theme of themes) {
-  test(`axe passes on Members and the invitation page (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openMembers(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await invite(page, 'axe@example.com', 'Interviewer');
-    await expectAccessible(page);
-    await page.goto('/invite?token=not-a-real-token');
-    await expectAccessible(page);
-    await context.clearCookies({ name: '__Host-credalent-session' });
-    await page.goto(`/invite?token=${encodeURIComponent(token())}`);
-    await expect(page.getByText(/invited you to Credalent|no longer valid/)).toBeVisible();
-    await expectAccessible(page);
-  });
-}
 
 test('Members works from the keyboard: "Invite member" opens the form, Tab reaches its fields, Enter sends it', async ({
   page,

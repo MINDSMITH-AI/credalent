@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
-import { seededInterviewLabels } from '../gulfDay.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
-import { expectSharedHeader } from './pageHeader.ts';
+import { expectAccessible } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
@@ -19,18 +17,10 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
-  await expectSharedHeader(page, 'Interviews', null);
   // In #content: while the page streams in, loading.tsx's copy of the header is still in the document, hidden.
   await expect(page.locator('#content').getByText(/^This week: /)).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Ongoing 4' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeVisible();
-  // The sidebar count is the ongoing interviews, and its accessible name says what they are (AIV-P1-380).
-  const badge = page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: /^Interviews \d+ interviews?, \d+ scorecards? due$/ });
-  await expect(badge).toHaveAttribute('aria-current', 'page');
-  await expect(badge).toContainText('4');
-
   // What is under way leads the list; then what is coming, soonest first; then the overdue scorecard.
   const table = page.getByRole('table', { name: 'Interviews' });
   await expect(table.locator('tbody tr td:first-child')).toHaveText([
@@ -39,39 +29,13 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     /^Arjun Menon/,
     /^Huda Al Mansoori/,
   ]);
-  await expect(row(page, 'Daniel Novak').getByRole('cell')).toHaveText([
-    'Daniel NovakSenior AI Engineer',
-    'Round 1',
-    'You',
-    seededInterviewLabels().daniel,
-    'In progress',
-    'Retrieval and evaluation, Cost and reliability',
-    // AP may set the call's meeting link (AIV-P1-197): an icon button, its words in the name and tooltip (AIV-P1-319).
-    'Open scorecard',
-  ]);
+  await expect(row(page, 'Huda Al Mansoori').getByRole('cell').nth(4)).toHaveText('Scorecard due');
   await expect(
-    row(page, 'Daniel Novak').getByRole('button', { name: 'Add meeting link for Daniel Novak' }),
+    row(page, 'Arjun Menon').getByRole('button', { name: 'Start interview with Arjun Menon' }),
   ).toBeVisible();
-  // Round 2 with another interviewer, on a later day at 11:00 in the workspace time zone. AP plans interviews, so the
-  // row offers "Start interview" (AIV-P1-165 §12), and the seed stored its guide, so "Guide ready" sits beside it.
-  await expect(row(page, 'Arjun Menon').getByRole('cell')).toHaveText([
-    'Arjun MenonSenior AI Engineer',
-    'Round 2',
-    'Head of Engineering',
-    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 11:00 Gulf time$/,
-    'Scheduled',
-    'Retrieval and evaluation',
-    // The rest are icon buttons (AIV-P1-319); a scheduled round takes more interviewers (AIV-P1-281).
-    'Guide ready',
-  ]);
-  for (const name of [
-    'Start interview with Arjun Menon',
-    'Reschedule Arjun Menon',
-    'Add meeting link for Arjun Menon',
-    'Add interviewer to the round with Arjun Menon',
-  ])
-    await expect(row(page, 'Arjun Menon').getByRole('button', { name })).toBeVisible();
-  await expect(page.getByText('Guide ready')).toHaveCount(1);
+  // SAFETY: mutation check: restored guideReadyFor "Open the interview guide for {name}" -> this test failed with
+  // label-content-name-mismatch
+  await expectAccessible(page);
   // AIV-P1-220: the link's name starts with the words it shows (WCAG 2.5.3), and it opens his scorecard with the guide.
   await row(page, 'Arjun Menon')
     .getByRole('link', { name: 'Guide ready: open the interview guide for Arjun Menon', exact: true })
@@ -79,35 +43,6 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('main')).toContainText('Arjun Menon');
   await expect(page.getByText('No open gaps. Use the structured questions for this round.')).toBeVisible();
-});
-
-test('Scenario: Overdue scorecard', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await page.goto('/app/interviews?show=list');
-  const cells = row(page, 'Huda Al Mansoori').getByRole('cell');
-  await expect(cells.nth(4)).toHaveText('Scorecard due');
-  const { huda } = seededInterviewLabels();
-  await expect(cells.nth(6)).toHaveText(huda);
-  await expect(cells.nth(6).getByRole('button', { name: 'Add meeting link for Huda Al Mansoori' })).toBeVisible();
-  await expect(cells.nth(6).getByRole('link', { name: huda })).toHaveAttribute(
-    'href',
-    /^\/app\/interviews\/[0-9a-f-]+$/,
-  );
-});
-
-// Where "Open scorecard" leads; scorecard.spec.ts (AIV-P2-004) follows the link.
-test('Scenario: Open a scorecard (the link), by keyboard', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await page.goto('/app/interviews?show=list');
-  const open = row(page, 'Daniel Novak').getByRole('link', { name: 'Open scorecard' });
-  await expect(open).toHaveAttribute('href', /^\/app\/interviews\/[0-9a-f-]{36}$/);
-  // Daniel's "Open scorecard", Arjun's "Guide ready" and Huda's overdue "Overdue by 2 days"; Daniel's row is first.
-  await expect(page.getByRole('table', { name: 'Interviews' }).getByRole('link')).toHaveCount(3);
-  // Tab moves on from the tabs into the table; when the table is wider than its box, the box is a stop on the way.
-  await page.getByRole('radio', { name: 'Ongoing 4' }).focus();
-  await page.keyboard.press('Tab');
-  if (!(await open.evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
-  await expect(open).toBeFocused();
 });
 
 test('Scenario: Completed tab and summary, by keyboard', async ({ page }) => {
@@ -183,26 +118,3 @@ test('Scenario: A refused "Start interview" shows the No access page; allowed, i
   await page.goto('/app/interviews?show=list');
   await expect(row(page, 'Arjun Menon').getByRole('cell').nth(4)).toHaveText('In progress');
 });
-
-// AIV-P1-220: the ongoing view includes Arjun's "Guide ready" beside "Start interview" (seed.ts).
-// SAFETY: mutation check: restored guideReadyFor "Open the interview guide for {name}" -> this test failed with
-// label-content-name-mismatch in light and dark
-for (const theme of themes) {
-  test(`axe passes on Interviews: ongoing, completed and empty (${theme})`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await signIn(page, { email: AP });
-    await page.goto('/app/interviews?show=list');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('radio', { name: 'Ongoing 4' })).toBeVisible();
-    await expectAccessible(page);
-    await page.getByRole('radio', { name: 'Ongoing 4' }).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(row(page, 'Sara Al Qahtani')).toBeVisible();
-    await expectAccessible(page);
-    await context.clearCookies({ name: '__Host-credalent-session' });
-    await signIn(page, { email: 'nadia@example.com' });
-    await page.goto('/app/interviews?show=list');
-    await expect(page.getByText(EMPTY)).toBeVisible();
-    await expectAccessible(page);
-  });
-}

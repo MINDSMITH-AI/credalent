@@ -172,12 +172,10 @@ const stored = () =>
   });
 
 /** Opens Sara's preview from her profile by keyboard and rewrites the template; every URL the page asks for is kept. */
-async function openPreview(page: Page, theme: 'light' | 'dark', baseURL = '') {
+async function openPreview(page: Page) {
   const urls: string[] = [];
   page.on('request', (request) => urls.push(request.url()));
-  await page.context().addCookies([{ name: 'theme', value: theme, url: baseURL }]);
   await page.goto(`/app/candidates/${sara}?job=${jobId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible();
   await page.getByRole('button', { name: 'Request evidence', exact: true }).first().focus();
   await page.keyboard.press('Enter');
@@ -188,12 +186,9 @@ async function openPreview(page: Page, theme: 'light' | 'dark', baseURL = '') {
 }
 
 test.describe.serial('a merged record’s email', () => {
-  test('Scenario: Sara’s request is emailed and follow-ups are scheduled (light, keyboard, axe)', async ({
-    page,
-    baseURL,
-  }) => {
+  test('Scenario: Sara’s request is emailed and follow-ups are scheduled (keyboard, axe)', async ({ page }) => {
     await signIn(page, { email: creator });
-    const { card, urls } = await openPreview(page, 'light', baseURL);
+    const { card, urls } = await openPreview(page);
     await expect(card).toContainText('Sends by email, with replies to you.');
     await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
     const send = card.getByRole('button', { name: 'Send request' });
@@ -217,10 +212,7 @@ test.describe.serial('a merged record’s email', () => {
     expect(urls.filter((url) => decodeURIComponent(url).includes(SARA_EMAIL))).toEqual([]);
   });
 
-  test('Scenario: After the merge is undone, Sara’s request goes by link (dark, keyboard, axe)', async ({
-    page,
-    baseURL,
-  }) => {
+  test('Scenario: After the merge is undone, Sara’s request goes by link (keyboard)', async ({ page }) => {
     await asCreator(async (ctx, { candidates, evidence }) => {
       const sent = await evidence.getOpenRequest(ctx, sara, jobId);
       if (sent) await evidence.closeRequest(ctx, sent.id);
@@ -228,7 +220,7 @@ test.describe.serial('a merged record’s email', () => {
       await candidates.unmergePeople(ctx, report?.merged[0]?.mergeId ?? '', 'Two different people');
     });
     await signIn(page, { email: creator });
-    const { card } = await openPreview(page, 'dark', baseURL);
+    const { card } = await openPreview(page);
     await expect(card.getByRole('button', { name: 'Send request' })).toHaveCount(0);
     await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Missing backlog evidence');
     const confirm = card.getByRole('button', { name: 'Create request and copy link' });
@@ -238,7 +230,6 @@ test.describe.serial('a merged record’s email', () => {
     const panel = page.getByRole('region', { name: `Evidence request to ${SARA}` });
     await expect(panel).toContainText('Sent by you (link copied)');
     await expect(panel).toContainText('No email on file for this candidate.');
-    await expectAccessible(page);
     expect(await stored()).toMatchObject({ status: 'sent', channel: 'link', followUps: 0, emails: 0 });
     // The restored second record holds the address as its own again.
     const restored = await asCreator(async (ctx, { candidates }) => {
