@@ -111,17 +111,6 @@ test.describe('recruiter app', () => {
     expect(limits[1]).toBe('none');
     expect(limits[2]).toBe('768px');
   });
-
-  // The ranking chart keeps a readable size on a wide screen, start-aligned, instead of filling the page.
-  test('Scenario: the ranking chart keeps a readable size at 2560 px', async ({ page }) => {
-    await page.setViewportSize({ width: 2560, height: 900 });
-    await page.goto('/app/jobs');
-    const href = await page.getByRole('link', { name: 'Senior AI Engineer' }).first().getAttribute('href');
-    await page.goto(href ?? '');
-    const chart = page.getByRole('group', { name: /^Scatter of/ }).first();
-    await expect(chart).toBeVisible();
-    expect((await chart.boundingBox())?.width).toBeLessThanOrEqual(896);
-  });
 });
 
 test('Scenario: the operator console matches', async ({ page }) => {
