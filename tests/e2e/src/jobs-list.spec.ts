@@ -25,6 +25,8 @@ test('Scenario: The seeded workspace draws a card per active job', async ({ page
   await expect(
     sae.getByRole('img', { name: /^\d+% of the \d+ assessed people? (has|have) a competency backed by evidence/ }),
   ).toBeVisible();
+  // AIV-P1-525: the definition links are gone.
+  await expect(page.getByRole('button', { name: /^What is/ })).toHaveCount(0);
   await expectAccessible(page);
 });
 

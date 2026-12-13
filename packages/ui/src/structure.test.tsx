@@ -8,6 +8,7 @@ import { Empty } from './Empty.tsx';
 import { SourceLine } from './EvidenceHighlight.tsx';
 import { Link } from './Link.tsx';
 import { Note } from './Note.tsx';
+import { PageHeader } from './PageHeader.tsx';
 import { Panel } from './Panel.tsx';
 import { Steps } from './Steps.tsx';
 import { Tile } from './Tile.tsx';
@@ -46,6 +47,11 @@ describe('Credalent Blue structure', () => {
     expect(screen.getByText('Show a job’s ranking').tagName).toBe('LI');
     expect(screen.getByText('Choose a candidate for interview')).toBeTruthy();
     expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
+  });
+
+  it('PageHeader puts no width limit on its description, so it wraps only when the window is narrow', () => {
+    render(<PageHeader title="Jobs" description="6 active jobs." />);
+    expect(screen.getByText('6 active jobs.').className).not.toContain('max-w-');
   });
 
   it('Agent offers at most two prompts, each a 44 px target', () => {

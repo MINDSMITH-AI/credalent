@@ -3,6 +3,8 @@
 // - Active is the open jobs with an approved scoring guide, Drafts the open jobs without one, Closed the closed ones
 //   (AIV-P1-206); the old "Needs your action" filter is the pace chip on each card.
 // - An agency's client filter (AIV-P1-056) and the card stack below 640 px are kept; the artboard draws neither.
+// - Active, Drafts and Closed is a segmented control in the page heading beside "Add a job", not tabs under it, and the
+//   two definition links of AIV-P1-383 are gone (owner, 13 Dec 2026, AIV-P1-525).
 // - The assistant strip names what an agent can do in plain words, not the artboard's tool ids (owner, 13 Dec 2026).
 // - The assistant strip is drawn for members who may ask (admins and recruiters); its question opens the Ask Credalent
 //   drawer.
