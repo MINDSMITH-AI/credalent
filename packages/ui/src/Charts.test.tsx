@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Mix, Pipeline, ScoreKey, Vbar } from './Charts.tsx';
+import { Ring } from './Ring.tsx';
 
 afterEach(cleanup);
 const keyLabels = { backed: 'Backed by evidence', claim: 'Rests on a claim', unknown: 'Unknown' };
@@ -65,6 +66,18 @@ describe('Vbar', () => {
     expect(fills[1]?.classList.contains('score-solid')).toBe(true);
   });
 
+  // SAFETY: mutation check: tone target border-2 -> bg-score-track -> this test failed
+  it('a target is an outline, not a fill, and a fifth bar is refused', () => {
+    const { container } = render(
+      <Vbar bars={[{ label: 'T', value: 30, text: '30', tone: 'target' }]} unavailableLabel="x" />,
+    );
+    const fill = container.querySelector('[aria-hidden="true"]');
+    expect(fill?.className).toContain('border-2');
+    expect(fill?.className).not.toContain('bg-score-track');
+    const five = Array.from({ length: 5 }, (_, i) => ({ label: `W${i}`, value: 1, text: '1' }));
+    expect(() => render(<Vbar bars={five} unavailableLabel="x" />)).toThrow('Vbar: values out of range');
+  });
+
   it('scales to max and refuses a bar over it', () => {
     const { container } = render(<Vbar bars={[{ label: 'W1', value: 5, text: '5' }]} max={20} unavailableLabel="x" />);
     expect(container.querySelector<HTMLElement>('[aria-hidden="true"]')?.style.height).toBe('25%');
@@ -97,5 +110,20 @@ describe('Pipeline', () => {
     );
     expect(screen.getByRole('link', { name: '184 Applied' }).getAttribute('aria-current')).toBeNull();
     expect(screen.getByRole('link', { name: '96 Evidence checked' }).getAttribute('aria-current')).toBe('step');
+  });
+});
+
+describe('Scenario: A claim counts zero in the backed number', () => {
+  // SAFETY: mutation check: Ring backed arc from value -> upTo -> the ring's own backed-arc test failed; here claim as backed
+  it('a competency resting only on a claim: ring backed 0, mix backed 0 and claim 1', () => {
+    const { container } = render(
+      <>
+        <Ring value={0} upTo={40} label="0 of 100 backed, up to 40 if claims hold" unavailableLabel="x" />
+        <Mix backed={0} claim={1} unknown={0} label="0 backed, 1 claim" unavailableLabel="x" />
+      </>,
+    );
+    expect(container.querySelector('[data-part="backed"]')).toBeNull();
+    expect(container.querySelector('[data-part="claimed"][style]')).toBeTruthy();
+    expect(container.querySelector('b')?.textContent).toBe('0');
   });
 });
