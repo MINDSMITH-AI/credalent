@@ -58,12 +58,15 @@ test('Scenario: Find evidence by meaning: "evaluation harness" finds llm-eval-ha
   await signIn(page, { email: AP });
   await page.goto('/app');
   const palette = await search(page, 'evaluation harness');
-  // Its source label, its own excerpt and its provenance tag.
+  // Its own excerpt, its source named once under it and its provenance tag.
   const result = palette
     .getByRole('region', { name: 'Evidence' })
-    .getByRole('link', { name: /^Sara Al Qahtani · llm-eval-/ });
+    .getByRole('link', { name: /^Sara Al Qahtani.*llm-eval-harness/ });
   await expect(result).toContainText('authored 412 of 460 commits');
-  await expect(result.locator('mark')).toHaveText('matches your search harness');
+  // The query matches the source label, not the excerpt: the label is named once and nothing is marked (the highlighter
+  // marks only cited words, and the label is their source).
+  await expect(result).toContainText('llm-eval-harness');
+  await expect(result.locator('mark')).toHaveCount(0);
   await expect(result).toContainText('Confirmed by a second source');
   // The count is announced, and only opaque ids reach the link.
   await expect(palette.locator('output')).toHaveText(/^\d+ results?$/);
@@ -85,7 +88,7 @@ test('Scenario: A claim is labelled a claim: "cut cost" finds a CV claim with it
   await signIn(page, { email: AP });
   await page.goto('/app');
   const palette = await search(page, 'cut cost');
-  const claim = palette.getByRole('link', { name: /^Youssef Aziz · CV/ });
+  const claim = palette.getByRole('link', { name: /^Youssef Aziz.*CV/ });
   // A claim stays plain: the highlighter marks cited evidence, never a claim (DESIGN.md).
   await expect(claim.locator('mark')).toHaveCount(0);
   await expect(claim).toContainText('per request by 40%.');

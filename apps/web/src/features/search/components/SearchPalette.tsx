@@ -171,7 +171,15 @@ export function SearchPalette({ view }: { view: SearchView }) {
                       >
                         {item.name && <span>{item.name}</span>}
                         <span className="font-normal text-text-2">
-                          {marked(item.excerpt, marks.excerpt, item.itemId, t('marked'), item.label)}
+                          {marks.excerpt.length > 0 ? (
+                            marked(item.excerpt, marks.excerpt, item.itemId, t('marked'), item.label)
+                          ) : (
+                            // Nothing marked (a claim, or no match in the excerpt): plain text, its source still named once.
+                            <>
+                              {item.excerpt}
+                              <span className="block font-mono text-meta font-normal text-text-2">{item.label}</span>
+                            </>
+                          )}
                         </span>
                         <ProvenanceTag provenance={item.provenance} label={provenance} />
                       </Link>
