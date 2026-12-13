@@ -142,11 +142,18 @@ describe('startable (AIV-P1-165 §12)', () => {
 
 describe('scorecardDue (AIV-P1-489: one rule for the sidebar, Interviews and My desk)', () => {
   const mine = { interviewerUserId: 'u-me' };
-  it('is due once the time has passed, or when started (with or without a time), and only for the viewer', () => {
-    expect(scorecardDue({ ...mine, status: 'scorecard_due' }, 'u-me')).toBe(true);
-    expect(scorecardDue({ ...mine, status: 'in_progress' }, 'u-me')).toBe(true);
-    expect(scorecardDue({ ...mine, status: 'scheduled' }, 'u-me')).toBe(false);
-    expect(scorecardDue({ ...mine, status: 'to_schedule' }, 'u-me')).toBe(false);
-    expect(scorecardDue({ interviewerUserId: 'u-other', status: 'scorecard_due' }, 'u-me')).toBe(false);
+  const at = '2026-12-10T10:00:00Z';
+  // SAFETY: mutation check: counted every `in_progress` interview, timed ones included -> the running-at-its-time case failed
+  it('is due once the time has passed, or when started with no time, and only for the viewer', () => {
+    expect(scorecardDue({ ...mine, status: 'scorecard_due', scheduledAt: at }, 'u-me')).toBe(true);
+    expect(scorecardDue({ ...mine, status: 'in_progress', scheduledAt: null }, 'u-me')).toBe(true);
+    expect(scorecardDue({ ...mine, status: 'scheduled', scheduledAt: at }, 'u-me')).toBe(false);
+    expect(scorecardDue({ ...mine, status: 'to_schedule', scheduledAt: null }, 'u-me')).toBe(false);
+    expect(scorecardDue({ interviewerUserId: 'u-other', status: 'scorecard_due', scheduledAt: at }, 'u-me')).toBe(
+      false,
+    );
+  });
+  it('is not due while the interview is running at its time ("Up next", not "Waiting on you")', () => {
+    expect(scorecardDue({ ...mine, status: 'in_progress', scheduledAt: at }, 'u-me')).toBe(false);
   });
 });

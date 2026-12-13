@@ -101,7 +101,12 @@ export function useInterviewCalendarController(
     entries,
     next,
     due,
-    waiting: rows.filter((row) => scorecardDue(row, viewerId)),
+    // Over and unsigned, as the calendar reads it (the server says "due" from the start, which is "Up next" until the end),
+    // plus the viewer's started interviews with no time at all (AIV-P1-489).
+    waiting: [
+      ...due.flatMap((entry) => entry.rows.filter((row) => row.status === 'scorecard_due')),
+      ...untimed.filter((row) => scorecardDue(row, viewerId)),
+    ],
     weekIsThis: week.first <= today && today <= week.last,
     weekFirst: week.first,
     thisWeek: entries.filter(({ day, status }) => day >= week.first && day <= week.last && status !== 'cancelled')
