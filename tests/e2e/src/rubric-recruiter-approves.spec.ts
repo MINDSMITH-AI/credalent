@@ -97,9 +97,7 @@ for (const theme of themes) {
     await expect(approve).toBeFocused();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName(
-      '1. Scoring guide Current',
-    );
+    await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Now');
 
     // Confirm with the default reason (AIV-P1-290), from the keyboard.
     await approve.focus();
@@ -117,7 +115,7 @@ for (const theme of themes) {
     // AIV-P1-279 "The stepper follows the job": approved with no candidates, adding them is the job's current step.
     await expect(
       page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { name: /^2\. Add CVs/ }),
-    ).toHaveAccessibleName('2. Add CVs Current');
+    ).toHaveAccessibleName('2. Add CVs Now');
     // AIV-P1-337: "Add CVs" is the same secondary button on every job page, so no primary button is left here.
     await expect(primaryButtons(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();

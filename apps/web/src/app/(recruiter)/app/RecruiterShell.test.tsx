@@ -78,6 +78,7 @@ const renderShell = ({
   clients = null as { id: string; name: string }[] | null,
   workspaces = null as SwitcherOption[] | null,
   capabilities = member.capabilities,
+  secondFactorMissing = false,
 } = {}) =>
   render(
     <RecruiterShell
@@ -85,6 +86,7 @@ const renderShell = ({
       theme="light"
       member={{ ...member, capabilities, workspace: { ...member.workspace, synthetic, status } }}
       screens={built}
+      secondFactorMissing={secondFactorMissing}
       counts={{ inbox: 20, interviews: 5 }}
       clients={clients}
       workspaces={workspaces}
@@ -123,6 +125,21 @@ describe('Recruiter app shell', () => {
     // Owner decision (20 Nov 2026): the recruiter app never links out to the website.
     expect(screen.queryByRole('link', { name: /website/i })).toBeNull();
     expect(document.querySelector('a[href="/"]')).toBeNull();
+  });
+
+  // AIV-P1-480 "The sidebar shows the lock" and "With a second factor there is no lock".
+  // SAFETY: mutation check: showed the lock whatever secondFactorMissing said -> the no-lock case failed
+  it('Scenario: Settings shows a lock and says it needs a second factor only while one is missing', () => {
+    renderShell({ secondFactorMissing: true });
+    const locked = within(sidebar()).getByRole('link', { name: 'Settings: needs a second factor' });
+    expect(locked.getAttribute('title')).toBe('Settings: needs a second factor');
+    expect(locked.getAttribute('href')).toBe('/app/settings');
+    expect(locked.querySelectorAll('svg')).toHaveLength(2);
+    cleanup();
+    renderShell();
+    const open = within(sidebar()).getByRole('link', { name: 'Settings' });
+    expect(open.querySelectorAll('svg')).toHaveLength(1);
+    expect(open.getAttribute('title')).toBeNull();
   });
 
   // AIV-P1-166: each section, Settings and Sign out carry the Main artboard's decorative 18 px icon, one each.

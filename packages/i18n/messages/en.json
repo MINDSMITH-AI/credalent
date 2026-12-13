@@ -623,8 +623,15 @@
       "packs": "Decision packs",
       "value": "Value dashboard",
       "settings": "Settings",
+      "settingsLocked": "Settings: needs a second factor",
       "clients": "Clients",
       "account": "Your account"
+    },
+    "settingsLock": {
+      "title": "Settings needs a second factor",
+      "body": "Sign in with Google, or with your password and a second factor such as a code sent to your email. You come back to this page.",
+      "signIn": "Sign in with a second factor",
+      "stay": "Stay here"
     },
     "synthetic": "Synthetic demo data",
     "theme": {
@@ -674,6 +681,7 @@
       "unverifiedEmail": "Verify your email to continue.",
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
       "unavailable": "Sign-in is not available here.",
+      "settingsMfaRequired": "Settings needs a second factor. Sign in with Google or with your password and a second factor to continue.",
       "mfaRequired": "Sign in again with Google, or with your password and a second factor, such as a code sent to your email.",
       "signInAgain": "To connect an app, sign in again. It keeps your account safe if someone else has your browser.",
       "failed": "Sign-in did not finish. Try again."
@@ -2910,12 +2918,17 @@
     "detail": {
       "import": "{count}",
       "evidence": "{count} assessed",
+      "candidates": "{count} ranked",
       "interviews": "{count} submitted"
     },
     "status": {
       "notStarted": "Not started",
-      "current": "Current"
+      "current": "Now",
+      "locked": "Locked",
+      "open": "Open before approval",
+      "inProgress": "In progress"
     },
+    "lockedReason": "Starts once the scoring guide is approved.",
     "descriptionPage": "Job description",
     "descriptionEdit": "Edit",
     "notFoundTitle": "Job not found",
@@ -4706,7 +4719,7 @@
       "failed": "That did not work. Try again in a moment."
     },
     "notYetAvailable": "Not yet available",
-    "awaitingRubric": "Starts after scoring guide approval",
+    "awaitingRubric": "Starts once the scoring guide is approved.",
     "sendRubric": "Send scoring guide for approval",
     "assessing": "Assessing {count, plural, one {# CV} other {# CVs}}",
     "footer": "Showing {shown} of {assessed}",
@@ -5829,7 +5842,7 @@
     "loading": "Loading the evidence…",
     "error": "We could not load the evidence. Try again.",
     "retry": "Try again",
-    "awaitingRubric": "Starts after scoring guide approval",
+    "awaitingRubric": "Starts once the scoring guide is approved.",
     "requestFrom": "{count, plural, =0 {Request evidence} other {Request evidence from #}}",
     "next": {
       "title": "Ready for the next step",

@@ -286,7 +286,7 @@ test('Scenario: Job without an approved scoring guide, and no applicants', async
   // People can be brought in before the scoring guide is approved (AIV-P1-101).
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
   // The stage line in the header says it too; this is the page's own notice, with its link.
-  await expect(page.locator('p').filter({ hasText: /^Starts after scoring guide approval/ })).toBeVisible();
+  await expect(page.locator('p').filter({ hasText: /^Starts once the scoring guide is approved\./ })).toBeVisible();
   await page.getByRole('link', { name: 'Send scoring guide for approval' }).click();
   await expect(page).toHaveURL(/\/rubric$/);
 });
