@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Input, Label } from '@credalent/ui';
+import { Button, Card, Input, Label } from '@credalent/ui';
 import { useId } from 'react';
 import { RECIPIENTS_MAX, type ShareView } from '../domain/pack.ts';
 
@@ -32,8 +32,7 @@ export function RecipientFields({
             : t('ownerRowUnnamed')
           : t('person', { n: i + 1 });
         return (
-          <fieldset key={row.key} className="flex flex-col gap-3 rounded-card border border-border p-3">
-            <legend className="px-1 text-meta font-semibold text-text">{legend}</legend>
+          <Card as="fieldset" tone="inset" key={row.key} legend={legend} contentClassName="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-name`}>{t('clientName')}</Label>
               <Input
@@ -76,7 +75,7 @@ export function RecipientFields({
                 {t('remove')}
               </Button>
             )}
-          </fieldset>
+          </Card>
         );
       })}
       {view.onAdd ? (

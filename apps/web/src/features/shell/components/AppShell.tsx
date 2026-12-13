@@ -16,7 +16,7 @@
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
+import { Button, Note } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
@@ -477,15 +477,7 @@ export function AppShell({
         className="w-full px-[clamp(1rem,3vw,2rem)] pt-6 pb-14 lg:col-start-2"
       >
         {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
-        {member?.workspace.status === 'suspended' && (
-          <p className="mb-6 flex max-w-none items-start gap-2 rounded-card border border-warn-border bg-warn-bg p-4 text-body text-warn-text">
-            <svg {...icon} className="mt-0.5 size-5 shrink-0">
-              <rect x="7" y="5" width="3" height="14" rx="1" />
-              <rect x="14" y="5" width="3" height="14" rx="1" />
-            </svg>
-            {t('paused')}
-          </p>
-        )}
+        {member?.workspace.status === 'suspended' && <Note className="mb-6">{t('paused')}</Note>}
         {children}
       </main>
     </div>

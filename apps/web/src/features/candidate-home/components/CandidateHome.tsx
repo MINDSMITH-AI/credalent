@@ -54,10 +54,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
           </p>
         </div>
         <div className="mk-rise min-w-0 flex-[5_1_360px]" style={step(4)}>
-          <section
-            aria-labelledby="sample"
-            className="flex flex-col gap-3.5 rounded-card border border-border-strong bg-surface p-6 shadow-pop"
-          >
+          <Card as="section" tone="raised" aria-labelledby="sample" contentClassName="flex flex-col gap-3.5">
             <div className="flex flex-col gap-0.5">
               {/* Named as an example, so the illustration is never read as a real listing. */}
               <h2 id="sample" className="text-card">
@@ -78,7 +75,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
               ))}
             </ul>
             <p className="text-meta text-text-2">{t('candidate.job.needsIntro')}</p>
-          </section>
+          </Card>
         </div>
       </section>
 

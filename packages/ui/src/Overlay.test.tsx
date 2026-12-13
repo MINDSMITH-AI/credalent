@@ -81,6 +81,24 @@ describe('Tooltip', () => {
 });
 
 describe('Card', () => {
+  // SAFETY: mutation check: tone ignored -> failed; legend rendered after the body -> failed
+  it('draws each tone with its own padding, and a fieldset card keeps its legend first', () => {
+    render(
+      <>
+        <Card tone="ink">ink</Card>
+        <Card tone="inset">inset</Card>
+        <Card as="fieldset" tone="inset" legend="Person 1">
+          field
+        </Card>
+      </>,
+    );
+    expect(screen.getByText('ink').parentElement?.className).toContain('border-text');
+    expect(screen.getByText('ink').parentElement?.className).toContain('max-sm:p-3');
+    expect(screen.getByText('inset').parentElement?.className).toContain('p-3');
+    const group = screen.getByRole('group', { name: 'Person 1' });
+    expect(group.firstElementChild?.tagName).toBe('LEGEND');
+  });
+
   // SAFETY: mutation check: Card ignored loading -> failed; moved aria-busy off the body region -> failed
   it('Scenario: Loading uses a skeleton, not a spinner over content', () => {
     render(

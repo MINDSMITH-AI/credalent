@@ -36,9 +36,17 @@
 // - AIV-P1-468: the "CV covers" tile states how many CVs were read against the competencies and how many could not be
 //   read ("3 of 4 read against the 8 competencies · 1 could not be read"); the artboard's tile has no detail line.
 
-import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, FilterTabs, IconButton, Kpi, buttonClassName, type DataTableColumn } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  DataTable,
+  FilterTabs,
+  IconButton,
+  Kpi,
+  buttonClassName,
+  type DataTableColumn,
+} from '@credalent/ui';
 import { FileText, MailQuestion } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';

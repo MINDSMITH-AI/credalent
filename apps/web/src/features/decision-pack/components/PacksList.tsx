@@ -4,7 +4,7 @@
 // DataTable, a status Chip with its icon and word) and reuses Pack's copy and type.
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Chip, DataTable, type DataTableColumn } from '@credalent/ui';
+import { buttonClassName, Card, Chip, DataTable, type DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -68,12 +68,12 @@ export function PacksList({ view }: { view: PacksListView }) {
   }));
   if (view.status === 'ready' && view.rows.length === 0)
     return (
-      <div className="flex flex-col items-start gap-3 rounded-card border border-border p-5 text-body text-text-2">
+      <Card contentClassName="flex flex-col items-start gap-3 text-body text-text-2">
         <p>{t('empty')}</p>
         <Link href="/app/jobs" className={buttonClassName('primary')}>
           {t('toJobs')}
         </Link>
-      </div>
+      </Card>
     );
   return (
     <DataTable

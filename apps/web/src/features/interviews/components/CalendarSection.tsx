@@ -94,7 +94,7 @@ export function CalendarSection({
         <div
           className={`grid grid-cols-1 items-start gap-5 ${isList ? '' : '@min-[68rem]:grid-cols-[minmax(0,1fr)_22.5rem]'}`}
         >
-          <Card as="section" flush ref={calendar} aria-label={c('title')} className="min-w-0 overflow-hidden">
+          <Card as="section" flush ref={calendar} aria-label={c('title')} className="min-w-0">
             <Toolbar view={view} heading={heading} />
             {!view.ready ? (
               <Loading />

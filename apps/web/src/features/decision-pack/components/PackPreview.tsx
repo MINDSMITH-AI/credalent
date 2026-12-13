@@ -3,7 +3,7 @@
 // plain words, "N of 100"), not the artboard's terms.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { BrandStrip, BrandTile, Chip, ValueBasis, buttonClassName } from '@credalent/ui';
+import { BrandStrip, BrandTile, Card, Chip, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
@@ -74,9 +74,11 @@ export function PackPreview({
           </Link>
         </div>
       )}
-      <article
+      <Card
+        as="article"
+        tone="page"
+        flush
         aria-label={t('decisionPack.title', { name: preview.name, job: preview.job })}
-        className="overflow-hidden rounded-card border border-border bg-bg shadow-1"
       >
         <BrandStrip accent={branding.accent}>
           <header className="mx-auto flex max-w-240 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-10">
@@ -144,7 +146,7 @@ export function PackPreview({
           <Image src="/brand/credalent-mark.png" alt="" width={14} height={14} className="rounded-xs" />
           {t('decisionPack.preview.poweredBy')}
         </footer>
-      </article>
+      </Card>
     </div>
   );
 }

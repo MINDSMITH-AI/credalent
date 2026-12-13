@@ -122,7 +122,7 @@ describe('PackPreview', () => {
     const tile = screen.getByRole('img', { name: 'Gulf Talent Partners logo' });
     expect(tile.textContent).toBe('GT');
     expect(tile.className).toContain('bg-accent-ink');
-    expect(container.querySelector('article > div')?.className).toContain('bg-accent-ink');
+    expect(container.querySelector('article > div > div')?.className).toContain('bg-accent-ink');
     expect(screen.getByText('Powered by Credalent')).toBeTruthy();
   });
 
@@ -136,7 +136,7 @@ describe('PackPreview', () => {
     const logo = screen.getByRole('img', { name: 'Gulf Talent Partners logo' });
     expect(logo.tagName).toBe('IMG');
     expect(logo.getAttribute('src')).toBe(`/api/branding/logo?v=${id(40)}`);
-    expect(container.querySelector('article > div')?.className).toContain('bg-accent-amber');
+    expect(container.querySelector('article > div > div')?.className).toContain('bg-accent-amber');
     const accented = [...container.querySelectorAll('[class*="accent-"]')];
     expect(accented.every((el) => !el.closest('section'))).toBe(true);
     const marks = [...container.querySelectorAll('section mark')];
@@ -305,7 +305,7 @@ const tile = (label: string) => screen.getByText(label, { selector: 'p, h3' }).p
 describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
   it('Scenario: Header and title block', () => {
     const { container } = show();
-    const band = container.querySelector('article > div');
+    const band = container.querySelector('article > div > div');
     expect(band?.className).toContain('bg-accent-teal');
     expect(band?.className).toContain('text-on-accent');
     expect(within(band as HTMLElement).getByRole('img', { name: 'Meridian Talent logo' }).textContent).toBe('MT');

@@ -5,7 +5,7 @@
 // (the page names nobody), and "Join the call" is a link styled as the primary button, which opens the call in its own
 // window; it appears only after the guidelines are ticked, because the server sends the meeting link only then.
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { buttonClassName, Checkbox, Card } from '@credalent/ui';
+import { buttonClassName, Card, Checkbox, Note } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { GUIDELINE_LINES, type JoinModel } from '../domain/joinInterview.ts';
 
@@ -89,9 +89,7 @@ export function JoinPage({ model, consent }: { model: JoinModel; consent?: React
           >
             {t('join', { tool: t(`tool.${page.meetingTool}`) })}
           </a>
-          <p className="rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
-            {t('joinNote')}
-          </p>
+          <Note>{t('joinNote')}</Note>
         </div>
       )}
     </>

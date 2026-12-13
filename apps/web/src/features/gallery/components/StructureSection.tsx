@@ -53,6 +53,16 @@ export function StructureSection() {
         tool={['get_ranking', 'choose_for_interview']}
         confirmNote={x.agentNote}
       />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {(['default', 'ink', 'raised', 'page', 'inset', 'menu'] as const).map((tone) => (
+          <Card key={tone} tone={tone}>
+            {tone}
+          </Card>
+        ))}
+        <Card as="fieldset" tone="inset" legend={x.tileLabel}>
+          {x.note}
+        </Card>
+      </div>
       <Card flush>
         <TaskList
           tasks={x.tasks.map((task) => ({

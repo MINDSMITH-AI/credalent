@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { IconButton, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
+import { IconButton, Note, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
@@ -165,8 +165,8 @@ export function JobHeader({
       />
       {/* AIV-P1-478: every tab says the job is closed; "Reopen job" is the header's own action, for admins and recruiters. */}
       {view.closed && (
-        <output className="mb-4 flex flex-wrap items-center gap-2 rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
-          {t('jobHeader.closedBanner')}
+        <output className="mb-4 block">
+          <Note>{t('jobHeader.closedBanner')}</Note>
         </output>
       )}
       <nav aria-label={t('jobHeader.stagesLabel')}>

@@ -122,11 +122,8 @@ export function PortalFrame({
       {t('shell.wordmark')}
     </>
   );
-  return (
-    <div
-      data-accent={branding?.accent}
-      className={`flex flex-col bg-bg text-text ${preview ? 'overflow-hidden rounded-card border border-border' : 'min-h-screen'}`}
-    >
+  const content = (
+    <>
       <header className="border-b border-border bg-surface">
         {branding && <BrandStrip accent={branding.accent} />}
         {branding ? (
@@ -169,6 +166,15 @@ export function PortalFrame({
       <Main id="content" tabIndex={-1} className={`${column} flex flex-col gap-6 pt-[clamp(28px,5vw,56px)] pb-16`}>
         {children}
       </Main>
+    </>
+  );
+  return preview ? (
+    <Card flush tone="page" data-accent={branding?.accent} contentClassName="flex flex-col text-text">
+      {content}
+    </Card>
+  ) : (
+    <div data-accent={branding?.accent} className="flex min-h-screen flex-col bg-bg text-text">
+      {content}
     </div>
   );
 }

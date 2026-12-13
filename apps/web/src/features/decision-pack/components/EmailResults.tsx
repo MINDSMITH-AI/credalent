@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { PackResultsData } from '@credalent/notifications';
-import { Button, Chip, ClockIcon, PreviewConfirmCard } from '@credalent/ui';
+import { Button, Card, Chip, ClockIcon, PreviewConfirmCard } from '@credalent/ui';
 import type { ClientLinks } from '../domain/pack.ts';
 import type { ResultsError, ResultsView, SentResult } from '../domain/resultsReport.ts';
 import { RecipientFields } from './RecipientFields.tsx';
@@ -155,9 +155,11 @@ export function SentResults({ results }: { results: SentResult[] }) {
       </h3>
       <ul className="flex flex-col gap-2">
         {results.map((r) => (
-          <li
+          <Card
+            as="li"
+            tone="inset"
             key={r.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border p-3 text-body text-text"
+            contentClassName="flex flex-wrap items-center justify-between gap-3 text-body text-text"
           >
             {t('sentTo', { name: r.name, date: r.at })}
             {r.status === 'notDelivered' ? (
@@ -167,7 +169,7 @@ export function SentResults({ results }: { results: SentResult[] }) {
             ) : (
               <Chip>{t(`status.${r.status}`)}</Chip>
             )}
-          </li>
+          </Card>
         ))}
       </ul>
     </section>

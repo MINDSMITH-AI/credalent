@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, IconButton } from '@credalent/ui';
+import { Button, Card, IconButton } from '@credalent/ui';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
@@ -79,7 +79,7 @@ export function RowMenu({
         }
       />
       {open && (
-        <span id={id} className="flex min-w-44 flex-col items-stretch gap-1 rounded-card border border-border p-1">
+        <Card id={id} tone="menu" className="min-w-44" contentClassName="flex flex-col items-stretch gap-1">
           {row.score && (
             <Button
               size="compact"
@@ -137,7 +137,7 @@ export function RowMenu({
               {tRemove('action')}
             </Button>
           )}
-        </span>
+        </Card>
       )}
       {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
       {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}

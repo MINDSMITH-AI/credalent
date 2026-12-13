@@ -1,7 +1,7 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Input, Label, PreviewConfirmCard, buttonClassName } from '@credalent/ui';
+import { Button, Card, Input, Label, PreviewConfirmCard, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -32,10 +32,7 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
     [t('booked'), String(sent.interviews), sent.interviews > 0],
   ] as const;
   return (
-    <section
-      aria-labelledby="shortlist-sent"
-      className="flex flex-col gap-4 rounded-card border-2 border-text bg-surface p-5.5 shadow-1"
-    >
+    <Card as="section" tone="ink" aria-labelledby="shortlist-sent" contentClassName="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="shortlist-sent" className="font-display text-section font-semibold text-text">
           {t('sent', { name: sent.client })}
@@ -144,6 +141,6 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
           {t('another')}
         </Button>
       </div>
-    </section>
+    </Card>
   );
 }

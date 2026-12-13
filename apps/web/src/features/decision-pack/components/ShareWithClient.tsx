@@ -100,9 +100,11 @@ export function ClientLinksList({ view, links }: { view: ShareView; links: Clien
       ) : (
         <ul className="flex flex-col gap-2">
           {links.links.map((link) => (
-            <li
+            <Card
+              as="li"
+              tone="inset"
               key={link.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border p-3"
+              contentClassName="flex flex-wrap items-center justify-between gap-3"
             >
               <div className="flex flex-col gap-0.5">
                 <span className="text-body text-text">
@@ -132,7 +134,7 @@ export function ClientLinksList({ view, links }: { view: ShareView; links: Clien
                   </Button>
                 )}
               </span>
-            </li>
+            </Card>
           ))}
         </ul>
       )}

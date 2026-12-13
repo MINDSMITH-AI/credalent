@@ -1,14 +1,15 @@
 'use client';
 
-import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  Card,
   Checkbox,
   Chip,
   Dialog,
   Input,
   Label,
+  Note as NoteBox,
   PreviewConfirmCard,
   ReviewBadge,
   SegmentedControl,
@@ -110,8 +111,8 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
             <p className="text-body text-text-2">{tPack('youDecide')}</p>
           </div>
           {view.undo === 'undone' && (
-            <output className="block rounded-card border border-border bg-surface-subtle p-4 text-body text-text">
-              {t('undone')}
+            <output className="block">
+              <NoteBox>{t('undone')}</NoteBox>
             </output>
           )}
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -314,12 +315,7 @@ function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<ty
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <Card
-      as="section"
-      aria-labelledby={id}
-      className="max-sm:p-3"
-      contentClassName="flex items-start gap-4.5 max-sm:flex-col max-sm:gap-3"
-    >
+    <Card as="section" aria-labelledby={id} contentClassName="flex items-start gap-4.5 max-sm:flex-col max-sm:gap-3">
       <span
         aria-hidden="true"
         className="grid size-8.5 shrink-0 place-items-center rounded-full bg-panel font-mono font-bold text-on-panel"
@@ -355,7 +351,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
     <>
       <ul className="flex flex-col gap-2">
         {listed.map((r) => (
-          <li key={r.candidateId} className="rounded-card border border-border px-3.5 py-1 max-sm:px-2.5">
+          <Card as="li" tone="inset" key={r.candidateId}>
             <Checkbox
               className="w-full gap-3.5 max-sm:gap-2"
               checked={view.ticked.has(r.candidateId)}
@@ -386,7 +382,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
                 label={t('decisionPack.send.recommend', { name: r.name ?? t('ranking.unnamed') })}
               />
             )}
-          </li>
+          </Card>
         ))}
       </ul>
       {rows.length > first.length && (
@@ -451,8 +447,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
           );
         const legend = tShare('person', { n: i + 1 });
         return (
-          <fieldset key={row.key} className="flex flex-col gap-3 rounded-card border border-border p-3.5">
-            <legend className="px-1 text-meta font-semibold text-text-2">{legend}</legend>
+          <Card as="fieldset" tone="inset" key={row.key} legend={legend} contentClassName="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-${row.key}-name`}>{tShare('clientName')}</Label>
               <Input
@@ -494,7 +489,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
                 {tShare('remove')}
               </Button>
             )}
-          </fieldset>
+          </Card>
         );
       })}
       {view.onAdd && (

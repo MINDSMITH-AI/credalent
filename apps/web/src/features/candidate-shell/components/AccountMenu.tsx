@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
+import { Button, Card } from '@credalent/ui';
 import Link from 'next/link';
 import type { RefObject } from 'react';
 import { myApplicationsLink } from '../domain/links.ts';
@@ -38,9 +38,11 @@ export function AccountMenu({ menu: { open, id, root, button, toggle, close }, s
         {t('account')}
       </Button>
       {open && (
-        <div
+        <Card
           id={id}
-          className="z-20 mt-1 flex min-w-52 flex-col rounded-card border border-border bg-surface p-1 shadow-pop md:absolute md:end-0 md:top-full"
+          tone="menu"
+          className="z-20 mt-1 min-w-52 md:absolute md:end-0 md:top-full"
+          contentClassName="flex flex-col"
         >
           <Link href={myApplicationsLink.href} className={item} onClick={close}>
             {t('myApplications')}
@@ -50,7 +52,7 @@ export function AccountMenu({ menu: { open, id, root, button, toggle, close }, s
               {t('signOut')}
             </button>
           </form>
-        </div>
+        </Card>
       )}
     </div>
   );

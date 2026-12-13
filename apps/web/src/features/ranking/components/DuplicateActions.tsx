@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
+import { Button, Card, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import {
   basisKey,
@@ -148,7 +148,7 @@ function Side({
   const values = (list: string[]) =>
     list.length === 0 ? <span className="text-text-2">{t('noneOnFile')}</span> : list.join(', ');
   return (
-    <section className="flex flex-col gap-2 rounded-card border border-border p-3">
+    <Card as="section" tone="inset" contentClassName="flex flex-col gap-2">
       <h3 className="text-body font-semibold text-text">{heading}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-meta">
         <dt className="text-text-2">{t('fields.name')}</dt>
@@ -213,7 +213,7 @@ function Side({
         </ul>
       )}
       <p className="text-meta text-text-2">{t('evidence', { count: side.evidenceSources })}</p>
-    </section>
+    </Card>
   );
 }
 

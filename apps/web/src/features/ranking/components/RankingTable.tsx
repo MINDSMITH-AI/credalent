@@ -21,6 +21,7 @@ import {
   ArchiveIcon,
   BulkActionBar,
   Button,
+  Card,
   Checkbox,
   IconChip,
   DataTable,
@@ -28,6 +29,7 @@ import {
   Input,
   Label,
   LevelMeter,
+  Note,
   Select,
   ReviewBadge,
   StatusBadge,
@@ -336,13 +338,13 @@ export function RankingTable({
         </details>
       </div>
       {ready?.awaitingRubric && (
-        <p className="flex max-w-none flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border bg-surface-subtle px-3.5 py-3 text-body text-text">
-          <span className="font-semibold">{t('awaitingRubric')}</span>
+        <Note className="max-w-none">
+          <span className="font-semibold">{t('awaitingRubric')}</span>{' '}
           {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
           <Link href={jobPageHref(ready.jobId, 'rubric') as Route} className="underline underline-offset-3">
             {t('sendRubric')}
           </Link>
-        </p>
+        </Note>
       )}
       {duplicates && <SuccessBanner>{duplicates.done && t(`duplicates.done.${duplicates.done}`)}</SuccessBanner>}
       {ready && ready.assessed > 0 && (
@@ -538,10 +540,7 @@ function NotAssessed({
 }) {
   const t = useTranslations('ranking');
   return (
-    <section
-      aria-labelledby="not-assessed"
-      className="flex flex-col gap-2 rounded-card border border-border bg-surface-subtle px-3.5 py-3"
-    >
+    <Card as="section" tone="inset" aria-labelledby="not-assessed" contentClassName="flex flex-col gap-2">
       <h2 id="not-assessed" className="flex flex-wrap items-center gap-x-3 text-body text-text">
         <span className="font-semibold">{t('notAssessed.count', { count: rows.length })}</span>
         {/* Before the scoring guide is approved nothing can be assessed: the banner above says so instead. */}
@@ -562,7 +561,7 @@ function NotAssessed({
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 

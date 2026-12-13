@@ -178,67 +178,69 @@ function SideBySide({
           {t('legendNeeded')}
         </li>
       </ul>
-      <Card flush className="overflow-x-auto">
-        {/* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- explicit
+      <Card flush>
+        <div className="overflow-x-auto">
+          {/* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- explicit
             table roles: WebKit and Firefox drop the semantics of a table laid out as blocks (the phone layout). */}
-        <table
-          role="table"
-          aria-labelledby="pack-side-by-side"
-          className="w-full border-collapse text-start text-body max-sm:block"
-        >
-          {/* At phone width each cell names its member instead (AIV-P1-176). */}
-          <thead role="rowgroup" className="max-sm:hidden">
-            <tr role="row" className="border-b border-border">
-              <th
-                role="columnheader"
-                scope="col"
-                className="px-4 py-2.5 text-start text-meta font-semibold text-text-2"
-              >
-                {t('competency')}
-              </th>
-              {members.map((m) => (
+          <table
+            role="table"
+            aria-labelledby="pack-side-by-side"
+            className="w-full border-collapse text-start text-body max-sm:block"
+          >
+            {/* At phone width each cell names its member instead (AIV-P1-176). */}
+            <thead role="rowgroup" className="max-sm:hidden">
+              <tr role="row" className="border-b border-border">
                 <th
-                  key={m.candidateId}
                   role="columnheader"
                   scope="col"
-                  className="px-4 py-2.5 text-start font-semibold text-text"
+                  className="px-4 py-2.5 text-start text-meta font-semibold text-text-2"
                 >
-                  {nameOf(m)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody role="rowgroup" className="max-sm:block">
-            {competencies.map((c) => (
-              <tr
-                key={c.competencyId}
-                role="row"
-                className="border-b border-border last:border-b-0 max-sm:block max-sm:py-2"
-              >
-                <th
-                  role="rowheader"
-                  scope="row"
-                  className="min-w-40 px-4 py-2 text-start font-medium text-text max-sm:block"
-                >
-                  {c.name}
-                  <span className="block text-meta font-normal text-text-2 tabular-nums">
-                    {t('weight', { weight: c.weightPercent, needed: c.needed })}
-                  </span>
+                  {t('competency')}
                 </th>
                 {members.map((m) => (
-                  <td
-                    role="cell"
+                  <th
                     key={m.candidateId}
-                    className="px-4 py-1 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:gap-x-3"
+                    role="columnheader"
+                    scope="col"
+                    className="px-4 py-2.5 text-start font-semibold text-text"
                   >
-                    <span className="text-meta text-text-2 sm:hidden">{nameOf(m)}</span>
-                    <Cell row={m.levels?.find((r) => r.competencyId === c.competencyId)} />
-                  </td>
+                    {nameOf(m)}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody role="rowgroup" className="max-sm:block">
+              {competencies.map((c) => (
+                <tr
+                  key={c.competencyId}
+                  role="row"
+                  className="border-b border-border last:border-b-0 max-sm:block max-sm:py-2"
+                >
+                  <th
+                    role="rowheader"
+                    scope="row"
+                    className="min-w-40 px-4 py-2 text-start font-medium text-text max-sm:block"
+                  >
+                    {c.name}
+                    <span className="block text-meta font-normal text-text-2 tabular-nums">
+                      {t('weight', { weight: c.weightPercent, needed: c.needed })}
+                    </span>
+                  </th>
+                  {members.map((m) => (
+                    <td
+                      role="cell"
+                      key={m.candidateId}
+                      className="px-4 py-1 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:gap-x-3"
+                    >
+                      <span className="text-meta text-text-2 sm:hidden">{nameOf(m)}</span>
+                      <Cell row={m.levels?.find((r) => r.competencyId === c.competencyId)} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {/* oxlint-enable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role */}
       </Card>
       {line && (
