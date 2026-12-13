@@ -12,7 +12,10 @@ import { AssistantPanel } from '@/features/assistant/components/AssistantPanel.t
 import { AskAssistantProvider } from '@/features/assistant/hooks/useAskAssistant.tsx';
 import { useAssistantController } from '@/features/assistant/hooks/useAssistantController.ts';
 
-type Props = Pick<AppShellProps, 'screens' | 'counts' | 'interviewsDue' | 'clients' | 'workspaces' | 'children'> & {
+type Props = Pick<
+  AppShellProps,
+  'screens' | 'secondFactorMissing' | 'counts' | 'interviewsDue' | 'clients' | 'workspaces' | 'children'
+> & {
   member: Member;
   intl: Omit<ComponentProps<typeof IntlProvider>, 'children'>;
   theme: ThemeChoice;

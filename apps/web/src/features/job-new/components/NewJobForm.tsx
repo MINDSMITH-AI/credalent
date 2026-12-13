@@ -9,6 +9,8 @@
 // - The help before drafting sits above "Draft competencies", and "Discard" is drawn only once something was typed.
 // - "Save job and rubric" is drawn only once there is a draft to save; the artboard draws it from the start (#677).
 // - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
+// - "We restored what you typed." with "Start again", and "Leave without saving?", are not on the artboard: they keep a
+//   half-made job through a refresh or a click away (AIV-P1-481).
 import type { ReactNode } from 'react';
 import {
   Button,
@@ -63,6 +65,12 @@ type NewJobLabels = {
   discard: string;
   keepEditing: string;
   close: string;
+  restored: string;
+  startAgain: string;
+  leaveTitle: string;
+  leaveBody: string;
+  stay: string;
+  leave: string;
   errors: { title: string; jobType: string; failed: string; saveFailed: string; saveForbidden: string };
   redraft: { title: string; body: string; confirm: string; cancel: string; unnamed: string };
 };
@@ -101,7 +109,14 @@ type NewJobFormProps = {
   draftSection: ReactNode;
   jobType: string;
   onJobTypeChange: (jobType: string) => void;
-  onInput: () => void;
+  onInput: (form: HTMLFormElement) => void;
+  /** The draft this tab kept was restored after a refresh (AIV-P1-481); "Start again" empties the page. */
+  restored: boolean;
+  onStartAgain: () => void;
+  /** A link to another page was chosen with work unsaved: "Leave without saving?" asks (AIV-P1-481). */
+  leaving: boolean;
+  onStay: () => void;
+  onLeave: () => void;
   /** Something was typed: "Discard" is offered only then (AIV-P1-382). */
   dirty: boolean;
   onCancel: () => void;
@@ -148,6 +163,14 @@ export function NewJobForm(props: NewJobFormProps) {
           {labels.errors[state.error]}
         </p>
       )}
+      {props.restored && (
+        <output className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-body text-text">{labels.restored}</span>
+          <Button size="compact" onClick={props.onStartAgain}>
+            {labels.startAgain}
+          </Button>
+        </output>
+      )}
       {/* Keyed on the result, so a refused submit shows the fields again with what was typed. */}
       <form
         id={id('form')}
@@ -162,7 +185,7 @@ export function NewJobForm(props: NewJobFormProps) {
           e.preventDefault();
           props.onDraft(e.currentTarget);
         }}
-        onInput={props.onInput}
+        onInput={(e) => props.onInput(e.currentTarget)}
         noValidate
         className="flex max-w-2xl flex-col gap-3"
       >
@@ -358,6 +381,19 @@ export function NewJobForm(props: NewJobFormProps) {
             <Button>{labels.keepEditing}</Button>
           </DialogClose>
           <Button onClick={props.onDiscard}>{labels.discard}</Button>
+        </DialogFooter>
+      </Dialog>
+      <Dialog
+        open={props.leaving}
+        onOpenChange={(open) => !open && props.onStay()}
+        title={labels.leaveTitle}
+        description={labels.leaveBody}
+        closeLabel={labels.close}
+      >
+        {/* Stay first, so it takes the focus: leaving loses what was typed. */}
+        <DialogFooter>
+          <Button onClick={props.onStay}>{labels.stay}</Button>
+          <Button onClick={props.onLeave}>{labels.leave}</Button>
         </DialogFooter>
       </Dialog>
     </>

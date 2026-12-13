@@ -241,7 +241,8 @@ test('Scenario Outline: The table lists evidence per role family', async ({ page
   ] as const) {
     await expect(table.getByRole('row', { name: family })).toContainText(evidence);
   }
-  await expect(table.getByRole('rowheader')).toHaveCount(10);
+  // AIV-P1-483: the ten of version 1 and the three leadership job types the e2e setup publishes.
+  await expect(table.getByRole('rowheader')).toHaveCount(13);
 });
 
 test('Scenario: No public work', async ({ page }) => {

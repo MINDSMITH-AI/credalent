@@ -212,7 +212,8 @@ test('Add a job, then Job saved', async ({ page }) => {
   await expect(page.getByRole('table', { name: t('jobDraft.suggestionsCaption') })).toBeVisible();
   await expectScreenAccessible(page);
   await page.getByRole('button', { name: t('jobNew.save') }).click();
-  await expect(page.getByRole('heading', { level: 1, name: t('jobNew.savedTitle') })).toBeVisible();
+  // The save moves to the job's scoring guide, which says "Job saved" once (AIV-P1-481).
+  await expect(page.getByText(t('jobNew.saved'))).toBeFocused();
   await expectScreenAccessible(page);
 });
 
@@ -308,7 +309,8 @@ test('Scenario: The sidebar runs the full page height on a long ranking at 1280 
     .toBe(true);
   const nav = page.getByRole('navigation', { name: t('shell.nav.label') });
   const box = await nav.boundingBox();
-  expect(box?.y).toBe(0);
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(800);
+  // Sub-pixel: the longer page now ends on a fractional scroll offset.
+  expect(box?.y ?? Number.NaN).toBeCloseTo(0, 0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(800, 0);
   await expect(page).toHaveScreenshot('pilot-sidebar-scrolled-1280.png');
 });

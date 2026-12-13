@@ -179,7 +179,17 @@ export function recordedClient(
     const key = judged ? (JSON.parse(request.prompt) as { rubric: string }).rubric : request.task;
     const found = cases.get(JSON.stringify([key, request.sources]));
     if (!found) throw new Error('no golden case for this request');
-    return judged ? found.golden.recorded.judge : answer(found.golden, found.task);
+    if (!judged) return answer(found.golden, found.task);
+    // As the judge model answers (run.ts judgeAnswer): the recorded verdict, as its one check.
+    const verdict = found.golden.recorded.judge;
+    if (!verdict) throw new Error('no recorded judge verdict for this request');
+    const check = {
+      item: 'recorded verdict',
+      sourceSays: verdict.reason,
+      contradicted: false,
+      meetsRubric: verdict.pass,
+    };
+    return { checks: [check], ...verdict };
   };
   return { generateStructured: generateStructured as AiClient['generateStructured'] };
 }

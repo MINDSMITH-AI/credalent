@@ -446,9 +446,9 @@ describe('Scenario: Empty job', () => {
 });
 
 describe('Scenario: Job without an approved scoring guide', () => {
-  it('says "Starts after scoring guide approval" with a link "Send scoring guide for approval" to the scoring guide, and keeps applicants listed', () => {
+  it('says "Starts once the scoring guide is approved." with a link "Send scoring guide for approval" to the scoring guide, and keeps applicants listed', () => {
     showRanking([{ id: 'a9', personId: 'p9', name: 'Huda Rahman', stage: 'new', score: null }], true);
-    expect(screen.getByText('Starts after scoring guide approval')).toBeTruthy();
+    expect(screen.getByText('Starts once the scoring guide is approved.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Send scoring guide for approval' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/rubric`,
     );

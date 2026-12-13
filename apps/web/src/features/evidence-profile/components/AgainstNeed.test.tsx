@@ -58,8 +58,8 @@ describe('Feature: Against what the job needs', () => {
   it.each([
     ['LLM systems in production', 'Backed 5 of 5 · job needs 4', 'Meets target'],
     ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'Meets target'],
-    ['Cost and reliability', 'Backed 1 of 5 · job needs 2', 'Claim only'],
-    ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs 2', 'Claim only'],
+    ['Cost and reliability', 'Backed 1 of 5 · job needs 2', '1 short, claimed'],
+    ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs 2', '2 short, claimed'],
   ])("Scenario Outline: Sara's competencies: %s shows %s and %s", (name, line, verdict) => {
     show(SARA);
     expect(rowOf(name).textContent).toBe(name + line + verdict);
@@ -111,13 +111,15 @@ describe('Feature: Against what the job needs', () => {
     expect(screen.queryByText(/backed shape/)).toBeNull();
   });
 
+  // SAFETY: mutation check (backed evidence never reads "Claim only"): the two claimed labels set to "Claim only" -> the
+  // "Cost and reliability" and "Performance testing" rows failed.
   // SAFETY: mutation check: `row.inspected === false ?` -> `row.proven === 0 ?` (the label applied whenever proven is
   // 0) -> the "Performance testing" row failed (a work sample at level 0 read "Not inspected yet · claimed")
   it.each([
     ['Test automation frameworks', 'Not inspected yet · claimed', 'text-text-2'],
     ['API and contract testing', 'Not inspected yet', 'text-text-2'],
     ['CI pipeline ownership', 'Below target', 'text-text-2'],
-    ['Performance testing', 'Claim only', 'text-warn-text'],
+    ['Performance testing', '3 short, partly claimed', 'text-warn-text'],
   ])('Scenario Outline: %s reads "%s", with an icon and its tone', (name, verdict, tone) => {
     show(QA([false, false, true, true]));
     const chip = chipOf(name);

@@ -21,7 +21,7 @@ import { CATCH_ALL_FOCUS, companyFromEmail } from '@/features/workspace-signup/d
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
-import { inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
+import { inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
 import { enabledFlags } from '@/server/flags';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
 import { inboxOnce } from './inbox/inboxOnce.ts';
@@ -98,7 +98,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
   // shortcut: counted when the shell renders, so it is stale until the next full load; refresh it from the action
   // that changes an interview (AIV-P2-004's scorecard submit) when one exists.
   const screens = navigation.filter((screen) => canOpen(screen, member.capabilities, enabledFlags()));
-  const [theme, intl, ongoing, worth, clients, workspaces] = await Promise.all([
+  const [theme, intl, ongoing, worth, clients, workspaces, secondFactorMissing] = await Promise.all([
     readTheme(),
     // AIV-P1-353: every time in the workspace reads in its own zone (client components take it from this provider).
     inActiveWorkspace(workspaceTimeZone).then((r) => intlConfig(defaultLocale, r?.value ?? defaultTimeZone)),
@@ -107,6 +107,8 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
     screens.some((screen) => screen.id === 'inbox') ? countWorthYourTime(inboxOnce) : null,
     sidebarClients(),
     switcherWorkspaces(member),
+    // AIV-P1-480: the sidebar's Settings shows a lock while an admin's session has no second factor.
+    settingsLocked(),
   ]);
   return (
     <RecruiterShell
@@ -114,6 +116,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       member={member}
       theme={theme}
       screens={screens}
+      secondFactorMissing={secondFactorMissing}
       counts={{ ...(worth ? { inbox: worth } : {}), ...(ongoing?.total ? { interviews: ongoing.total } : {}) }}
       interviewsDue={ongoing?.total ? ongoing.due : undefined}
       clients={clients}

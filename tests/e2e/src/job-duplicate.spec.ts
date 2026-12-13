@@ -1,5 +1,6 @@
 import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db/client';
+import { defaultLocale, defaultTimeZone, formatDate } from '@credalent/i18n';
 import type { Competency, JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -7,7 +8,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 (#677 section 2) "An agency can start from an earlier job or rubric": an agency of its own (so no other
@@ -16,7 +17,8 @@ import { approvedWorkspace } from './workspaces.ts';
 // apps/web/src/features/job-new/services/duplicateRubric.test.ts; workspace isolation of the read is
 // tests/integration job-pages.test.ts.
 
-const SOURCE = 'Staff Backend Engineer · Dune Logistics';
+// AIV-P1-482: each earlier job is told apart by its client and the day it was added (the workspace's zone, Gulf time).
+const SOURCE = `Staff Backend Engineer · Dune Logistics · ${formatDate(new Date(), defaultLocale, defaultTimeZone)}`;
 const competency = (
   name: string,
   weightPercent: number,
@@ -92,12 +94,13 @@ for (const theme of themes) {
     const title = `Staff Backend Engineer ${theme} ${Date.now()}`;
     await signIn(page, { email: creator });
     await page.goto('/app/jobs/new');
+    await hydrated(page.getByLabel('Job title'));
     await page.getByLabel('Job title').pressSequentially(title);
     // The job type follows the title (AIV-P1-165).
     await expect(page.getByLabel('Job type')).toHaveValue('software_engineering');
     await page.getByLabel('Team or client').selectOption({ label: 'Falcon Pay' });
 
-    const source = page.getByLabel('Duplicate an earlier job or scoring guide');
+    const source = page.getByLabel('Copy competencies from an earlier job');
     await source.focus();
     await source.selectOption({ label: SOURCE });
     await expectAccessible(page);
@@ -118,10 +121,21 @@ for (const theme of themes) {
     }
     await expect(rows).toHaveCount(RUBRIC.length + 1);
     await expect(page.getByText('Weights total 100%')).toBeVisible();
-    // A draft she edits like any other, and nothing to replace: the copy is offered only before there are rows.
-    await expect(source).toHaveCount(0);
+    // A draft she edits like any other.
     await expect(page.getByRole('button', { name: 'Remove API design' })).toBeVisible();
     await expectAccessible(page);
+
+    // AIV-P1-482 Scenario: Copy from an earlier job after drafting: the copy stays, and asks before replacing.
+    await source.selectOption({ label: SOURCE });
+    await page.getByRole('button', { name: 'Copy its competencies' }).click();
+    const replace = page.getByRole('dialog', {
+      name: 'Replace the 3 competencies with those from Staff Backend Engineer?',
+    });
+    await expect(replace.getByRole('button', { name: 'Keep mine' })).toBeFocused();
+    await expectAccessible(page);
+    await replace.getByRole('button', { name: 'Keep mine' }).click();
+    await expect(replace).toBeHidden();
+    await expect(rows).toHaveCount(RUBRIC.length + 1);
 
     const save = page.getByRole('button', { name: 'Save job and scoring guide' });
     await save.focus();

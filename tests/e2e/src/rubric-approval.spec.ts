@@ -45,14 +45,13 @@ async function addJob(page: Page, title: string) {
 async function addJobAndSend(page: Page, title: string) {
   await addJob(page, title);
 
-  // Scenario: Send version 1 for approval from Add a job.
-  await page.getByRole('button', { name: 'Send scoring guide for approval' }).click();
+  // Scenario: Send version 1 for approval, from the scoring guide the save moved to (AIV-P1-481).
+  await page.getByRole('button', { name: 'Send to the hiring owner' }).click();
   await expect(page.getByText(/^Sent to the hiring owner\./)).toHaveText(
-    'Sent to the hiring owner. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is ' +
-      'approved. Meanwhile you can line up people who already have evidence.',
+    'Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.',
   );
   await expectAccessible(page);
-  await page.getByRole('link', { name: 'Go to Jobs' }).click();
+  await page.goto('/app/jobs');
   await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
   await expect(jobsRow(page, title)).toContainText('Scoring guide approval pending');
 
@@ -169,19 +168,17 @@ test('Scenario: Approving an outdated version is refused: an old link says a new
 });
 
 // AIV-P1-302: Tariq is made an interviewer with no job granted after the page loaded: the version stays a draft, no
-// approval email is queued, and he sees the 403 page, from Add a job and from the scoring guide page.
+// approval email is queued, and he sees the 403 page, from the scoring guide page (Add a job sends nothing since
+// AIV-P1-481: its save moves to that page).
 // SAFETY: mutation check: removed the not_found redirect in sendRubricForApproval -> this test failed (no 403 page)
 test('Scenario: A refused send for approval shows the No access page and sends nothing', async ({ page }) => {
-  // A drafted job, two refusals and four axe scans: a timeout must not cut off restoring Tariq's role.
+  // A drafted job, a refusal and its axe scans: a timeout must not cut off restoring Tariq's role.
   test.setTimeout(90_000);
   const title = `Refused AI Engineer ${Date.now()}`;
   const version = sql`
     select v.status, (select count(*) from notifications.message where caused_by = v.id) as emails
     from jobs.rubric_version v join jobs.job j on j.id = v.job_id where j.title = ${title}`;
   await addJob(page, title);
-  await expectRefused(page, 'tariq@example.com', version, () =>
-    page.getByRole('button', { name: 'Send scoring guide for approval' }).click(),
-  );
 
   await page.goto('/app/jobs');
   // A job with a draft opens on its scoring guide; loaded once, so no request is left to render Tariq's lost access.

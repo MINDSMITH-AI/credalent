@@ -5,7 +5,6 @@ import { defaultJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew
 import { earlierJobOptions, newJobOptions } from '@/features/job-new/services/newJobOptions.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getCatalogue } from '@/server/jobs';
-import { outboundOn } from '@/server/notifications';
 import { inActiveWorkspace } from '@/server/workspace';
 import { NewJob } from './NewJob.tsx';
 
@@ -18,11 +17,12 @@ export default async function NewJobPage() {
   const result = await inActiveWorkspace(async (ctx) => ({
     ...(await newJobOptions(ctx)),
     earlierJobs: await earlierJobOptions(ctx),
+    draftScope: `${ctx.workspaceId}:${ctx.userId}`,
   }));
   // No workspace yet: the recruiter layout shows the create-workspace page instead of this one.
   if (!result) return null;
   await requireScreen('jobs');
-  const { hiringOwners, clients, hiringFocus, earlierJobs } = result.value;
+  const { hiringOwners, clients, hiringFocus, earlierJobs, draftScope } = result.value;
   // The published version only (ADR-013 point 15). A failed read throws to ./error.tsx: never a list from code.
   const { version, jobTypes, regions, packs } = await getCatalogue().getPublishedCatalogue();
   // The entries only, not who published them: this goes to the browser.
@@ -38,15 +38,14 @@ export default async function NewJobPage() {
             </Link>
           </nav>
         }
-        // The heading follows the state: "Add a job", then "Job saved" once it is (AIV-P1-165).
-        titles={{ form: t('jobNew.title'), saved: t('jobNew.savedTitle') }}
+        title={t('jobNew.title')}
         catalogue={catalogue}
         defaultJobType={defaultJobType(hiringFocus, catalogue)}
         jobTypes={jobTypeOptions(catalogue)}
         hiringOwners={hiringOwners}
         clients={clients}
         earlierJobs={earlierJobs}
-        canSend={outboundOn()}
+        draftScope={draftScope}
         labels={{
           steps: t('jobNew.steps'),
           stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3'), t('jobNew.step4')],
@@ -78,6 +77,12 @@ export default async function NewJobPage() {
           discard: t('jobNew.discard'),
           keepEditing: t('jobNew.keepEditing'),
           close: t('jobNew.close'),
+          restored: t('jobNew.restored'),
+          startAgain: t('jobNew.startAgain'),
+          leaveTitle: t('jobNew.leaveTitle'),
+          leaveBody: t('jobNew.leaveBody'),
+          stay: t('jobNew.stay'),
+          leave: t('jobNew.leave'),
           errors: {
             title: t('jobNew.errors.title'),
             jobType: t('jobNew.errors.jobType'),

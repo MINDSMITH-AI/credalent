@@ -6,7 +6,7 @@
 
 ## Context
 
-The Case file system (ink on warm paper, a yellow highlighter, Bricolage and Hanken Grotesk) made every page read alike and left numbers hard to scan. The owner drew a new system, Credalent Blue, in a claude.ai design system artifact, and redrew the recruiter journey with it as the `R-*` artboards: cards, one number per Kpi card, and a fixed grammar for evidence (solid backed, hatched claim, empty unknown).
+The Case file system (ink on warm paper, a yellow highlighter, Bricolage and Hanken Grotesk) made every page read alike and left numbers hard to scan. The owner drew a new system, Credalent Blue, in a claude.ai design system artifact (corrected 12 Dec 2026 and named the only design source on 13 Dec 2026: [Credalent Design System](https://claude.ai/code/artifact/f2446cc7-bf21-401a-b3af-08b589b966d3)), and redrew the recruiter journey with it as the `R-*` artboards: cards, one number per Kpi card, and a fixed grammar for evidence (solid backed, hatched claim, empty unknown).
 
 Every Case file colour token has a Credalent Blue token of the same name, so the theme can change in `tokens.json` without touching feature code. Page layouts cannot change that way: each needs its own port.
 
@@ -32,8 +32,8 @@ The owner corrected the design system the same day (artifact "Credalent Design S
 - **Two weights only**, Inter 400 and 700. The theme maps `font-medium` to 400 and `font-semibold` to 700, so feature code renders in the two weights from one place; page ports still write `font-normal` or `font-bold`.
 - **The page title drops to 26 px below 768 px** ([surfaces.md](../01-design/credalent-blue/surfaces.md)); `text-title` reads `var(--text-title)` so one media query changes it.
 - **Twenty components**: AgentBar, AppShell, Button, Card, Chip, CompetencyRow, DataTable, DataViz, EmailLayout, EmptyState, EvidenceHighlight, EvidenceMarkers, Expandable, Field, InkPanel, Logo, Note, PreviewConfirm, Score and TaskRow. The earlier per-class folders (Agent, Basis, Calendar, Chain, Dialog, Empty, Highlight, Kpi, Link, Lockup, Mix, Nav, Panel, Pipeline, Ring, SegmentedControl, Stat, Steps, Strength, Table, Tabs, Tile, Topbar, Vbar) are gone; their classes stay in `bundle.css`.
-- **Evidence states are named exactly**: "Meets target", "Below target", "Claim only", "Unassessed", and the provenance words "Independently corroborated", "Candidate-submitted", "Claim awaiting validation", "Contradictory" ([evidence.md](../01-design/credalent-blue/evidence.md)).
-- **Dialogs are 550 px**, over a 40% `panel` scrim; a preview-confirm ends with "Nothing changes until you confirm.", and an assistant proposal carries the violet "Suggested by Credalent" chip.
+- **Evidence states are named exactly**: "Meets target", "Below target", "Claim only", "Not inspected yet" (owner, 5 Dec 2026, over the design system's "Unassessed"), and the provenance words "Independently corroborated", "Candidate-submitted", "Claim awaiting validation", "Contradictory" ([evidence.md](../01-design/credalent-blue/evidence.md)).
+- **Dialogs are 550 px**, over a 40% `panel` scrim; a preview-confirm carries no footer sentence (AGENTS.md, AIV-P1-463), and an assistant proposal carries the violet "Suggested by Credalent" chip.
 - **Every screen is also an agent conversation**: the AgentBar under the page header, up to two prompts and the real MCP tool names.
 - **Motion is 150 ms**, as the system says (owner, 12 Dec 2026, replacing the earlier 120 ms deviation): `--motion-duration` in `tokens.json`, read by the one `duration-motion` utility and by the website's sequence (`marketing.css`, `Reveal.tsx`), so the speed changes in one place.
 - **Icons**: Lucide, 18 px in nav and buttons, 16 px trailing arrows, 14 px in chips.

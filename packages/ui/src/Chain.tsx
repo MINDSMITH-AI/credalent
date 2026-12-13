@@ -20,7 +20,9 @@ export type ChainProps = {
 };
 
 /** Credalent Blue `.cr-chain`: how a claim became evidence. The first node is the claim (dashed edge). Stacks on phones. */
-export function Chain({ nodes, verified = false, label, className }: ChainProps) {
+export function Chain({ nodes: all, verified = false, label, className }: ChainProps) {
+  // The third (verified) node is drawn only when the caller says a second independent source confirms it (AGENTS.md 1.6).
+  const nodes = verified ? all : all.slice(0, 2);
   return (
     <ol aria-label={label} className={cx('flex items-stretch max-sm:flex-col', className)}>
       {nodes.map((n, i) => {

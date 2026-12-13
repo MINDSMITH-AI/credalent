@@ -16,7 +16,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-172, group 6: "Against what the job needs" on Sara Al Qahtani's profile, in a workspace of its own whose
 // scores the assessment computed: the radar's axis labels give their full names to the keyboard, the badge matches the
-// striped bar ("Claim only"), and no empty band sits above the Fit card. Synthetic cast only.
+// striped bar ("3 short, partly claimed"), and no empty band sits above the Fit card. Synthetic cast only.
 const NEEDS = [
   // [name, needed, proven, claimed]
   ['LLM system deployment and reliability', 4, 1, 3],
@@ -151,8 +151,8 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     // Scenario Outline: The badge matches the striped bar.
     for (const [name, badge] of [
-      ['LLM system deployment and reliability', 'Claim only'],
-      ['Cloud infrastructure management', 'Claim only'],
+      ['LLM system deployment and reliability', '3 short, partly claimed'],
+      ['Cloud infrastructure management', '3 short, claimed'],
       ['Retrieval and search', 'Meets target'],
       ['Python service engineering', 'Below target'],
     ] as const) {
