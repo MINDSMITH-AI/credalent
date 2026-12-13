@@ -155,6 +155,31 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(v.onCancel).toHaveBeenCalledTimes(2);
   });
 
+  it('Scenario: the note under the preview: one person only, "No automatic reminders." when follow-up is off (AIV-P1-512)', () => {
+    const { rerender } = show(view([person('Sara Al Qahtani', 'Hi Sara,')]));
+    const note =
+      'Nothing is sent until you confirm. A reminder after 2 days, at most twice. Two minutes for the candidate. Declining costs nothing.';
+    expect(screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
+      note,
+    );
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceRequestPreview view={view([person('Sara Al Qahtani', 'Hi Sara,')], { followUp: false })} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' }).textContent).toContain(
+      'Nothing is sent until you confirm. No automatic reminders.',
+    );
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceRequestPreview view={view([person('Youssef Aziz', 'Hi,'), person('Paolo Garcia', 'Hi,')])} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('region', { name: 'Preview: evidence requests to 2 people' }).textContent).not.toContain(
+      'Nothing is sent until you confirm',
+    );
+  });
+
   it('Scenario: Bulk preview: each person gets their own message for their role', () => {
     show(
       view([
