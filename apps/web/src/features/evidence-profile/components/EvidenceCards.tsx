@@ -155,7 +155,10 @@ function ItemChain({
       label={t('candidateProfile.chain.label')}
       verified={provenance === 'corroborated'}
       nodes={[
-        { caption: t(word ? 'candidateProfile.chain.claim' : 'candidateProfile.chain.cited'), line: item.excerpt },
+        {
+          caption: t(word ? 'candidateProfile.chain.claim' : 'candidateProfile.chain.cited'),
+          line: t(`evidence.provenance.${provenance ?? 'claim'}`),
+        },
         { caption: t('candidateProfile.chain.source'), line: source },
         { caption: t('candidateProfile.chain.verified'), line: t('evidence.provenance.corroborated') },
       ]}

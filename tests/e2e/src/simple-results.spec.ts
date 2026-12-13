@@ -153,7 +153,8 @@ for (const theme of themes) {
       .getByRole('region', { name: 'Ranked candidates' })
       .getByRole('button', { name: 'Show details, Sara Al Qahtani' })
       .click();
-    await expect(page.getByText('Strongest evidence')).toBeVisible();
+    // Credalent Blue: every row's closed panel stays in the page, hidden; only the opened row's shows.
+    await expect(page.getByText('Strongest evidence').filter({ visible: true })).toBeVisible();
     await expectAccessible(page);
   });
 }

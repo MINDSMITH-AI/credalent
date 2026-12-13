@@ -303,7 +303,9 @@ describe('the portal page: the reassuring lines', () => {
   it('says declining costs nothing, offers a drop zone and shows the three trust lines', () => {
     show(model());
     expect(screen.getByText('Choosing not to share costs you nothing.')).toBeTruthy();
-    expect(screen.getByText(/Your score stays as it is\. The interviewer may ask about it instead\./)).toBeTruthy();
+    expect(
+      screen.getByText(/How your work is read stays as it is\. The interviewer may ask about it instead\./),
+    ).toBeTruthy();
     expect(screen.getByText('Or drop a file')).toBeTruthy();
     for (const line of ['Only the hiring team sees it', 'Stored in the UAE', 'You can ask for it to be deleted'])
       expect(screen.getByText(line)).toBeTruthy();
