@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { panelChangeSchema, type InterviewRow, type PanelError, type PanelView } from '../domain/interviews.ts';
+import type { InterviewerOption } from '../domain/schedule.ts';
 import { changePanel } from '../services/changePanel.ts';
 
 /**
  * "Add interviewer" and "Not taking part" on the Interviews list (AIV-P1-281): the person (to add), the reason, and
  * Confirm, the only thing that writes. A refused confirm keeps what was entered.
  */
-export function usePanelController(services = { changePanel }): PanelView {
+export function usePanelController(interviewers: InterviewerOption[] = [], services = { changePanel }): PanelView {
   const [row, setRow] = useState<InterviewRow | null>(null);
   const [mode, setMode] = useState<'add' | 'withdraw'>('add');
   const [interviewerUserId, setInterviewer] = useState('');
@@ -14,7 +15,11 @@ export function usePanelController(services = { changePanel }): PanelView {
   const [error, setError] = useState<PanelError | null>(null);
   const input = row && {
     interviewId: row.id,
-    ...(mode === 'add' && { interviewerUserId }),
+    // A guest who has not accepted yet is added by their invitation (AIV-P1-486).
+    ...(mode === 'add' &&
+      (interviewers.some((o) => o.pending && o.value === interviewerUserId)
+        ? { invitationId: interviewerUserId }
+        : { interviewerUserId })),
     reason,
   };
   return {

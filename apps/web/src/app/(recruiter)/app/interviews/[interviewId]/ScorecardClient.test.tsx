@@ -158,7 +158,7 @@ describe('The assistant strip (AIV-P1-514)', () => {
       </IntlProvider>,
     );
     expect(screen.getByText('Ask Credalent, or let your agent do it')).toBeTruthy();
-    expect(screen.getByText('get_interview_links')).toBeTruthy();
+    expect(screen.getByText('Show a job’s interviews and decision pack')).toBeTruthy();
   });
 });
 
@@ -464,6 +464,31 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     // Cost and reliability was never rated: it is saved with no rating, so nothing scores it down.
     const saved = fake.save.mock.calls.at(-1)?.[0] as { draft: ScorecardData['draft'] };
     expect(saved.draft.competencies.map((c) => c.rating)).toEqual(['clearly_shown', null]);
+  });
+
+  // AIV-P1-487: a scorecard for an interview that has not happened yet is sent only after "Submit now".
+  // SAFETY: mutation check: dropped the early check from submit -> this test failed (it went straight to the preview)
+  it('Scenario: submitting before the interview asks first, and "Not yet" sends nothing', async () => {
+    fake.submit.mockResolvedValue('updated');
+    fake.preview.mockResolvedValue(RATED['Clearly shown']);
+    const user = userEvent.setup();
+    show({ scheduledAt: '2099-12-16T06:30:00.000Z' });
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), NOTE);
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'This interview is scheduled for Wed 16 Dec, 10:30 Gulf time. Submit the scorecard now?Not yetSubmit now',
+    );
+    expect(screen.queryByRole('button', { name: 'Confirm and submit' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(screen.queryByText(/is scheduled for/)).toBeNull();
+    expect(fake.submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Submit now' }));
+    await user.click(await screen.findByRole('button', { name: 'Submit anyway' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
+    expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: 'p-medium' });
   });
 
   // AIV-P1-274 reverses §12's "Not shown needs no note": it lowers the evidence, so the note says what was missing.

@@ -276,12 +276,12 @@ describe('The assistant strip (AIV-P1-513)', () => {
         <Compare view={ready(TRIO)} onAsk={onAsk} />
       </IntlProvider>,
     );
-    expect(screen.getByText('get_ranking')).toBeTruthy();
+    expect(screen.getByText('Show a job’s ranking')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'What separates the first and second candidates?' }));
     expect(onAsk).toHaveBeenCalledWith('What separates the first and second candidates?');
     cleanup();
     show(ready(TRIO));
-    expect(screen.queryByText('get_ranking')).toBeNull();
+    expect(screen.queryByText('Show a job’s ranking')).toBeNull();
   });
 });
 

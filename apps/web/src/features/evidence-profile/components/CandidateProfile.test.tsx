@@ -1000,14 +1000,14 @@ describe('Scenario: The assistant strip and the proof grid', () => {
   it('shows the strip with its tool; its suggestion asks the drawer the question', async () => {
     const ask = vi.fn();
     show(view(), false, undefined, { ask });
-    screen.getByText('get_candidate_evidence');
+    screen.getByText('Show a candidate’s evidence');
     await userEvent.click(screen.getByRole('button', { name: 'What is the weakest part of this profile?' }));
     expect(ask).toHaveBeenCalledWith('What is the weakest part of this profile?');
   });
 
   it('draws no strip for a member who may not ask', () => {
     show(view(), false, undefined, { ask: null });
-    expect(screen.queryByText('get_candidate_evidence')).toBeNull();
+    expect(screen.queryByText('Show a candidate’s evidence')).toBeNull();
   });
 
   it('with no score, no interview questions and no notes there is no two-column grid and no empty column', () => {

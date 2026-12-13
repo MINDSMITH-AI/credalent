@@ -60,7 +60,9 @@ export function useInterviewCalendarController(
   const step = (by: -1 | 1) =>
     replaceCalendarInUrl((before) => {
       const from = shown(before);
-      return { show: from.show, date: shiftDate(from.date, from.show, by) };
+      // The address holds the first day shown, so a week steps from its first day (AIV-P1-487).
+      const base = from.show === 'week' ? shownDays(from.date, 'week', workWeek).first : from.date;
+      return { show: from.show, date: shiftDate(base, from.show, by) };
     });
   /** Shows `day` when it is not on show: in the list every interview already is. */
   const reveal = (day: string) =>
@@ -72,10 +74,11 @@ export function useInterviewCalendarController(
 
   const next = upNext(entries, now);
   const chosen = entries.find((entry) => entry.rows.some((row) => row.id === selectedId)) ?? null;
-  const grid = gridOf(date, show, entries, timeZone, workWeek);
+  const grid = gridOf(date, show, entries, timeZone, workWeek, today);
   const times = (row: InterviewRow) => suggestTimes(row, rows, now, timeZone, workWeek);
   const due = entries.filter((entry) => entry.look === 'scorecard_due');
-  const week = shownDays(today, 'week', workWeek);
+  // The header counts the week on show, not always today's (AIV-P1-487).
+  const week = shownDays(date, 'week', workWeek);
   const finding = untimed.find((row) => row.id === findingId && row.status === 'to_schedule');
   return {
     timeZone,
@@ -87,12 +90,18 @@ export function useInterviewCalendarController(
     grid,
     firstDay: weekStart(workWeek),
     onShowChange: (value) => replaceCalendarInUrl(() => ({ show: value })),
-    onToday: () => replaceCalendarInUrl(() => ({ date: today })),
+    // The address holds the first day shown (AIV-P1-487): a week is the one holding today.
+    onToday: () =>
+      replaceCalendarInUrl((before) => ({
+        date: shown(before).show === 'week' ? shownDays(today, 'week', workWeek).first : today,
+      })),
     onPrevious: () => step(-1),
     onNext: () => step(1),
     entries,
     next,
     due,
+    weekIsThis: week.first <= today && today <= week.last,
+    weekFirst: week.first,
     thisWeek: entries.filter(({ day, status }) => day >= week.first && day <= week.last && status !== 'cancelled')
       .length,
     untimed,

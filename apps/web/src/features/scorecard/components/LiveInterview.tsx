@@ -129,7 +129,12 @@ export function LiveInterview({
           {t('scorecard.live.callPrivacy')}
         </Note>
         {canAsk && (
-          <Agent prompt={t('interviews.agent.ask')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+          <Agent
+            prompt={t('interviews.agent.ask')}
+            suggestions={[]}
+            onSelect={() => {}}
+            actions={[t('mcp.titles.get_interview_links')]}
+          />
         )}
         <div className="flex flex-col gap-1">
           {view.consent !== undefined && <ConsentLines consent={view.consent} scheduledAt={view.scheduledAt} />}

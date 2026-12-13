@@ -20,6 +20,8 @@ beforeAll(async () => {
 });
 
 const LINA = '0190d4a2-0000-7000-8000-0000000011aa';
+const GUEST = '0190d4a2-0000-7000-8000-0000000011bb';
+const OTHER_JOB = '0190d4a2-0000-7000-8000-0000000011cc';
 const daniel: InterviewRow = {
   id: '0190d4a2-0000-7000-9000-000000000060',
   candidate: 'Daniel Novak',
@@ -69,7 +71,11 @@ function Harness({
   canCopy?: boolean;
 }) {
   const view = useScheduleController(
-    [{ value: LINA, label: 'Lina Haddad' }],
+    [
+      { value: LINA, label: 'Lina Haddad', jobIds: ['j-ai'] },
+      { value: GUEST, label: 'Daniel Reyes', jobIds: ['j-ai'], pending: true },
+      { value: OTHER_JOB, label: 'Omar Other', jobIds: ['j-other'] },
+    ],
     {
       scheduleInterview: schedule,
       rescheduleInterview: schedule,
@@ -136,6 +142,26 @@ describe('Schedule dialog', () => {
     expect(schedule).not.toHaveBeenCalled();
   });
 
+  // AIV-P1-486
+  it("Scenario: the picker lists this job's people and its guests not accepted yet, and posts the guest by invitation", async () => {
+    const schedule = vi.fn(async (): Promise<ScheduleResult> => ({ ok: true }));
+    show(schedule);
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
+    const dialog = screen.getByRole('dialog', { name: 'Schedule Round 1' });
+    // The first interviewer is a person who can sign in; a person of another job is never offered.
+    expect(within(dialog).queryByRole('option', { name: 'Daniel Reyes' })).toBeNull();
+    expect(within(dialog).queryByRole('option', { name: 'Omar Other' })).toBeNull();
+    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    expect(within(dialog).queryByRole('checkbox', { name: /Omar Other/ })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Daniel Reyes (Invited · not accepted yet)' }));
+    await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
+    await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:30');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ interviewerUserId: LINA, panel: [], pendingGuests: [GUEST] }),
+    );
+  });
+
   it('warns of a clash and keeps the time when asked, then says it is scheduled', async () => {
     const schedule = vi
       .fn<(input: unknown) => Promise<ScheduleResult>>()
@@ -160,6 +186,7 @@ describe('Schedule dialog', () => {
       scheduledAt: '2099-11-21T07:30:00.000Z',
       interviewerUserId: LINA,
       panel: [],
+      pendingGuests: [],
       keepClash: false,
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));

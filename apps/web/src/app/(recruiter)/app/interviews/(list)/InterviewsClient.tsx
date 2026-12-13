@@ -49,18 +49,22 @@ export function InterviewsClient({
   const start = useStartController();
   const planNext = usePlanNextController();
   const meetingLink = useMeetingLinkController();
-  const panel = usePanelController();
+  const panel = usePanelController(data.interviewers ?? []);
   // The candidate picks a time, and the scorecard reminder (AIV-P1-312): on the calendar page only.
-  const offer = useTimeOfferController(data.interviewers ?? [], data.timeOffers);
+  const offer = useTimeOfferController(data.interviewers?.filter((o) => !o.pending) ?? [], data.timeOffers);
   const reminder = useReminderController(data, clock.now);
   const t = useTranslations();
   // Null for members who may not ask: no assistant strip then (AIV-P1-514).
   const ask = useAskAssistant();
   // A guest interviewer is invited as a job-scoped interviewer who signs in (owner's option (b), AIV-P1-281).
   const guest = useInviteOwnerController(schedule.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
+  const panelGuest = useInviteOwnerController(panel.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
   const canSchedule = data.interviewers && schedule;
   const waiting = calendar.untimed.filter((row) => row.status === 'to_schedule');
   const counts = {
+    week: calendar.weekIsThis
+      ? t('interviews.calendar.thisWeek')
+      : t('interviews.calendar.weekOf', { first: new Date(`${calendar.weekFirst}T12:00:00Z`) }),
     interviews: calendar.thisWeek,
     due: calendar.due.flatMap((entry) => entry.rows.filter((row) => row.status === 'scorecard_due')).length,
     people: new Set(waiting.map((row) => row.candidateId)).size,
@@ -91,7 +95,11 @@ export function InterviewsClient({
               prompt={t('interviews.agent.ask')}
               suggestions={[{ id: 'ready', label: t('interviews.agent.scheduleReady') }]}
               onSelect={() => ask(t('interviews.agent.scheduleReady'))}
-              tool={['list_interviews_to_schedule', 'schedule_interview', 'send_interview_invitation']}
+              actions={[
+                t('mcp.titles.list_interviews_to_schedule'),
+                t('mcp.titles.schedule_interview'),
+                t('mcp.titles.send_interview_invitation'),
+              ]}
               confirmNote={t('mcp.confirm.nothingChanges')}
             />
           )}
@@ -115,6 +123,21 @@ export function InterviewsClient({
           onScheduleClosed: calendar.onDialogClosed,
           calendar: <CalendarSection view={calendar} schedule={canSchedule} selectedId={SELECTED_ID} />,
         })}
+        panelGuest={
+          panel.row && (
+            <InviteOwnerDialog
+              guest
+              view={panelGuest}
+              jobTitle={panel.row.job}
+              outbound={data.canInvite}
+              trigger={
+                <Button type="button" variant="secondary" className="self-start">
+                  {t('members.owner.guestTitle')}
+                </Button>
+              }
+            />
+          )
+        }
         guest={
           schedule.row && (
             <InviteOwnerDialog

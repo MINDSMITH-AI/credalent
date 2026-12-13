@@ -107,7 +107,8 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
       video: (interview.roundFormat ?? 'video_call') === 'video_call',
       meetingUrl: interview.meetingUrl,
       meetingTool: interview.meetingTool,
-      submitted: interview.status === 'completed',
+      // Scored before its time reads scheduled (AIV-P1-487) but its scorecard is in.
+      submitted: interview.status === 'completed' || interview.scorecardEarly,
       assessed: assessed && {
         at: assessed.assessedAt.toISOString(),
         backedScore: assessed.backedScore,

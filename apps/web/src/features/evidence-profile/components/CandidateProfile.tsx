@@ -291,7 +291,7 @@ export function CandidateProfile({
             prompt={t('candidateProfile.agent.prompt')}
             suggestions={[{ id: 'weakest', label: t('candidateProfile.agent.weakest') }]}
             onSelect={() => ask(t('candidateProfile.agent.weakest'))}
-            tool="get_candidate_evidence"
+            actions={[t('mcp.titles.get_candidate_evidence')]}
           />
         )}
         <nav aria-label={t('candidateProfile.index.label')}>

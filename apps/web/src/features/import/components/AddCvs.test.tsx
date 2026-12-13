@@ -111,8 +111,8 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Import an export' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Choose a file' }).getAttribute('href')).toBe('/app/jobs/j1/import/sheet');
-    expect(screen.getByText('add_cvs_from_chat')).toBeTruthy();
-    expect(screen.getByText('get_cv_upload_link')).toBeTruthy();
+    expect(screen.getByText('Add CVs from this chat')).toBeTruthy();
+    expect(screen.getByText('Get a link to add CVs')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Add the CVs from my last email' }));
     expect(onAsk).toHaveBeenCalledWith('Add the CVs from my last email');
     // No CV yet: no progress card.

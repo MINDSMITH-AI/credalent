@@ -97,6 +97,8 @@ export function submitUseCases(ports: SubmitPorts) {
         updatedBy: ctx.userId,
         updatedAt: now(),
       });
+      // shortcut: published at once even when the scorecard came before the interview's time (AIV-P1-487), so insights
+      // count it held early; publish it when the time passes (a worker tick) if that count must wait.
       await ports.publishInterviewCompleted(ctx.tx, interview);
       await store.closeLinks(ctx.workspaceId, [interviewId], now());
       await ports.cancelReminder?.(ctx, interviewId);

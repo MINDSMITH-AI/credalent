@@ -35,6 +35,8 @@ export function useScorecardController(data: ScorecardData) {
   const [outcome, setOutcome] = useState<SubmitOutcome | 'submitting' | null>(null);
   // "3 of 7 competencies are not rated. Submit anyway?": the preview id to submit with once confirmed (AIV-P1-172).
   const [unratedAsk, setUnratedAsk] = useState<{ previewId: string | null } | null>(null);
+  // "This interview is scheduled for Wed 16 Dec, 10:30. Submit the scorecard now?": the preview id to carry on with (AIV-P1-487).
+  const [earlyAsk, setEarlyAsk] = useState<{ previewId: string | null } | null>(null);
   // The first rated competency with no note when a submit was refused for it: its note takes the focus (AIV-P1-274).
   const [focusNote, setFocusNote] = useState<string | null>(null);
   // Every check passed: the preview card asks for the person's confirmation before anything is sent (AIV-P1-387).
@@ -128,12 +130,16 @@ export function useScorecardController(data: ScorecardData) {
     onSaveAndGo: saveAndGo,
     /** "N of M competencies are not rated. Submit anyway?" while it waits for the person; null otherwise. */
     unrated: unratedAsk && { count: unratedCount(draft, others), of: draft.competencies.length - others.size },
+    /** The interview has not started yet: the ask comes before anything else is checked; null otherwise. */
+    early: earlyAsk && data.scheduledAt,
+    onNotYet: () => setEarlyAsk(null),
+    onSubmitNow: () => submit(earlyAsk?.previewId ?? null, false, true),
     /** "Rate them": back to the form, nothing submitted. */
     onRateThem: () => setUnratedAsk(null),
     /** "Submit anyway": submits with the preview shown when "Submit scorecard" was chosen. */
-    onSubmitAnyway: () => submit(unratedAsk?.previewId ?? null, true),
+    onSubmitAnyway: () => submit(unratedAsk?.previewId ?? null, true, true),
     /** `previewId`: the preview shown for the ratings now, null with none rated (or none shown yet). */
-    onSubmit: (previewId: string | null) => submit(previewId, false),
+    onSubmit: (previewId: string | null) => submit(previewId, false, false),
   };
 
   async function saveAndGo(href: string) {
@@ -146,9 +152,10 @@ export function useScorecardController(data: ScorecardData) {
     }
   }
 
-  async function submit(previewId: string | null, unratedConfirmed: boolean) {
+  async function submit(previewId: string | null, unratedConfirmed: boolean, earlyConfirmed: boolean) {
     setChecked(true);
     setUnratedAsk(null);
+    setEarlyAsk(null);
     setConfirming(null);
     if (nothingAssessed(latest.current)) return setOutcome(null);
     const [noteless] = unexplained(latest.current);
@@ -158,6 +165,9 @@ export function useScorecardController(data: ScorecardData) {
       // Not submitted, but saved, and it says so beside the error (AIV-P1-288).
       return void save();
     }
+    // SAFETY: a scorecard for an interview that has not happened yet is sent only once the person says so (AIV-P1-487).
+    if (!earlyConfirmed && data.scheduledAt && new Date(data.scheduledAt) > new Date())
+      return setEarlyAsk({ previewId });
     // SAFETY: a competency left unrated stays a gap; nothing is submitted until the person confirms that.
     if (!unratedConfirmed && unratedCount(latest.current, others) > 0) return setUnratedAsk({ previewId });
     // SAFETY: nothing is sent until the person confirms the preview (AGENTS.md 1.5).

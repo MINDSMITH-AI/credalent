@@ -147,6 +147,7 @@ export const sample = {
     note: 'Scores are not affected.',
     notes: { ok: 'Saved.', warn: 'Check this.', err: 'Not sent.', ai: 'Suggested question.' },
     agentPrompt: 'Ask about this page',
+    agentActions: ['Show a job’s ranking', 'Choose a candidate for interview'],
     agentSuggestions: [
       { id: 'strongest', label: 'Who is strongest on backend?' },
       { id: 'gaps', label: 'What is still missing?' },

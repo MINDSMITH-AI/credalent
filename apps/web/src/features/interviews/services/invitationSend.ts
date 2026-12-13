@@ -45,6 +45,8 @@ export async function bookedInterview(ctx: WorkspaceContext, interviewId: string
     (interview.status !== 'scheduled' && interview.status !== 'scorecard_due')
   )
     throw new InvitationRefused('changed');
+  // Its scorecard is in already (AIV-P1-487): nobody is invited to an interview that has been scored.
+  if (interview.scorecardEarly) throw new InvitationRefused('changed');
   if (at <= new Date()) throw new InvitationRefused('pastTime');
   return { interview, at, job };
 }

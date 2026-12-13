@@ -141,7 +141,10 @@ const publishInterviewScheduled = (now: () => Date) => (tx: Tx, interview: Inter
  * (AIV-P1-310), and offering times `auditTimesOffered` (AIV-P1-312).
  */
 export function createInterviews(
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listMembers' | 'listJobGrants'>,
+  workspaces: Pick<
+    WorkspacesContract,
+    'authorize' | 'getWorkspace' | 'listMembers' | 'listJobGrants' | 'listJobInterviewers'
+  >,
   jobs: Pick<JobsContract, 'getJob'>,
   approvedRubric: ApprovedRubricReads['approvedRubric'],
   findApplication: Ports['findApplication'],
@@ -186,6 +189,8 @@ export function createInterviews(
       const grants = (await workspaces.listJobGrants(ctx)).filter((g) => g.userId === userId);
       return grantsCover(grants, job);
     },
+    pendingGuest: async (ctx, invitationId, job) =>
+      (await workspaces.listJobInterviewers(ctx, job)).guests.some((g) => g.id === invitationId),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
     jobOpen: async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
     ...(decisions?.interviewGaps && { interviewGaps: decisions.interviewGaps }),
@@ -737,12 +742,13 @@ export function interviewAuditPorts(
         ...(tool && { after: { tool } }),
       }),
     // A panel change (AIV-P1-281): the interviewer's user id (opaque) and the reason, never a name.
-    auditPanel: (ctx, { interviewId, jobId, candidateId, interviewerUserId, added, note }) =>
+    // A guest who has not accepted yet is named by their invitation id (AIV-P1-486).
+    auditPanel: (ctx, { interviewId, jobId, candidateId, added, note, ...who }) =>
       audit.record(byUser(ctx), {
         action: added ? 'interview.interviewer_added' : 'interview.interviewer_withdrawn',
         subject: { type: 'interview', id: interviewId },
         ...(note && { note }),
-        after: { interviewerUserId, jobId, candidateId },
+        after: { ...who, jobId, candidateId },
       }),
     // A booked interview's new time (AIV-P1-310): both times in UTC, so the old one is never lost.
     auditRescheduled: (ctx, { interviewId, jobId, candidateId, from, to }) =>

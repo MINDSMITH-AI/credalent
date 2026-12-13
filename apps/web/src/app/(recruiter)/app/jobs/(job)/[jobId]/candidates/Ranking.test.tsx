@@ -1820,7 +1820,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(screen.getByRole('heading', { name: 'Who is ahead, and how sure are we?' })).toBeTruthy();
     expect(screen.getByText('Ranked by the score that is backed by evidence.')).toBeTruthy();
     // No assistant for this member (no provider): no strip.
-    expect(screen.queryByText('get_ranking')).toBeNull();
+    expect(screen.queryByText('Show a job’s ranking')).toBeNull();
     expect(glance().textContent).toContain('Candidates assessed6of 6');
     expect(glance().textContent).toContain('Ready to interview3');
     expect(glance().textContent).toContain('Open claims0');
@@ -1847,8 +1847,8 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
   it('Scenario: The assistant strip asks Credalent the chosen question, for a member who may ask', async () => {
     const ask = vi.fn();
     withAssistant(qa, ask);
-    expect(screen.getByText('get_ranking')).toBeTruthy();
-    expect(screen.getByText('choose_for_interview')).toBeTruthy();
+    expect(screen.getByText('Show a job’s ranking')).toBeTruthy();
+    expect(screen.getByText('Choose a candidate for interview')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Why is Priya Nair ahead of Daniel Novak?' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Who needs one more piece of evidence?' }));
     expect(ask).toHaveBeenCalledWith('Who needs one more piece of evidence?');

@@ -21,6 +21,7 @@ const fake = vi.hoisted(() => ({
   jobs: vi.fn(async (): Promise<unknown[]> => []),
   rankings: vi.fn(async (): Promise<object> => ({})),
   consents: vi.fn(async (): Promise<object> => ({})),
+  jobInterviewers: vi.fn(async (): Promise<{ members: unknown[]; guests: unknown[] }> => ({ members: [], guests: [] })),
 }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRankings: fake.rankings }) }));
 vi.mock('@/server/workspace', () => ({
@@ -28,6 +29,7 @@ vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
     getMembership: fake.membership,
     listMembers: fake.members,
+    listJobInterviewers: fake.jobInterviewers,
     listClients: async () => [{ id: 'cl-falcon', name: 'Falcon Pay' }],
     getSettings: async () => ({ workWeek: 'mon_fri' }),
   }),
@@ -39,6 +41,7 @@ vi.mock('@/server/interviews', () => ({
     guideStatuses: async () => new Map(),
     listConsents: fake.consents,
     listTimeOffers: fake.offers,
+    listPendingInterviewers: async () => ({}),
     // AIV-P2-096: every job plans two rounds, the second named.
     getRoundPlan: async () => ({ rounds: [{ name: null }, { name: 'Technical' }], source: 'job' }),
   }),
@@ -59,6 +62,7 @@ vi.mock('@/server/notifications', () => ({
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs, listShares: fake.shares }) }));
 
 const interview = (over: Partial<InterviewView>): InterviewView => ({
+  scorecardEarly: false,
   id: 'i1',
   workspaceId: 'w1',
   applicationId: 'a-daniel',
@@ -149,10 +153,11 @@ describe('loadInterviews', () => {
       ],
     });
     fake.membership.mockResolvedValue({ title: 'CPO, Payments' });
-    fake.members.mockResolvedValue([
-      { userId: CPO, status: 'active' },
-      { userId: 'u-gone', status: 'removed' },
-    ]);
+    // AIV-P1-486: the workspaces contract answers who may interview on the job, and its guests not accepted yet.
+    fake.jobInterviewers.mockResolvedValue({
+      members: [{ userId: CPO, status: 'active' }],
+      guests: [{ id: 'inv-guest', name: 'Daniel Reyes', email: 'daniel.reyes@example.com' }],
+    });
     fake.user.mockResolvedValue({ displayName: 'Head of Product', email: 'cpo@example.com' });
 
     const data = await loadInterviews();
@@ -184,6 +189,7 @@ describe('loadInterviews', () => {
         client: null,
         guide: null,
         linkOpen: false,
+        guestsWaiting: [],
         meetingUrl: null,
         meetingTool: null,
       },
@@ -213,16 +219,21 @@ describe('loadInterviews', () => {
         client: null,
         guide: null,
         linkOpen: false,
+        guestsWaiting: [],
         meetingUrl: null,
         meetingTool: null,
       },
     ]);
     expect(data).toMatchObject({ completed: [], people: 0, jobs: 0 });
-    // One job, read once for both interviews; the signed-in member is never looked up to be called "You".
-    expect(fake.job).toHaveBeenCalledOnce();
+    // One job, read once for both interviews' names and once for who may interview on it; the signed-in member is never
+    // looked up to be called "You".
+    expect(fake.job).toHaveBeenCalledTimes(2);
     expect(fake.membership).toHaveBeenCalledExactlyOnceWith(CPO, 'w1');
-    // AIV-P2-007: a recruiter is offered the active members as interviewers, by name.
-    expect(data?.interviewers).toEqual([{ value: CPO, label: 'Head of Product' }]);
+    // AIV-P1-486: a recruiter is offered the job's members who may interview, and its guests not accepted yet, by name.
+    expect(data?.interviewers).toEqual([
+      { value: 'inv-guest', label: 'Daniel Reyes', jobIds: ['j-ai'], pending: true },
+      { value: CPO, label: 'Head of Product', jobIds: ['j-ai'] },
+    ]);
     expect(fake.user).toHaveBeenCalledExactlyOnceWith(CPO, ctx);
   });
 

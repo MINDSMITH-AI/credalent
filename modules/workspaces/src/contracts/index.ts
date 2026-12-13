@@ -305,6 +305,11 @@ export interface WorkspacesContract {
    */
   listJobInvitations(ctx: WorkspaceContext, jobId: string): Promise<Invitation[]>;
   /**
+   * Admins and recruiters (AIV-P1-486): who can be put on a round of `job`: its active members who may interview on it,
+   * and the guest interviewers invited to it who have not accepted yet and whose link is still open.
+   */
+  listJobInterviewers(ctx: WorkspaceContext, job: JobResource): Promise<{ members: Member[]; guests: Invitation[] }>;
+  /**
    * Admins (AIV-P1-205). Replaces the link of an invitation neither accepted nor revoked: the old one opens nothing, the
    * expiry restarts, `invitation.link_reissued` is audited last, and the new token is returned once. Throws
    * `invitation_invalid` for an unknown, accepted or revoked invitation, or one of another workspace. With `jobId`,
