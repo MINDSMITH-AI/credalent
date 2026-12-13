@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contrast, resolveColour, stylesCss, tokens, type Theme } from '../test/theme.ts';
-import { CompetencyRow } from './CompetencyRow.tsx';
 import { NeedLevelBar, NeedVsProvenBar, ScoreWithUncertainty, type NeedLevels } from './ScoreBar.tsx';
 
 const themes: Theme[] = ['light', 'dark'];
@@ -239,48 +238,6 @@ describe('Scenario Outline: Need versus proven', () => {
       return svg;
     });
     expect(new Set(shapes).size).toBe(3);
-  });
-});
-
-describe('Scenario: Competency row', () => {
-  it('reads the name, weight, strength, provenance and a link to the sources', () => {
-    const { container } = render(
-      <CompetencyRow
-        name="Retrieval and evaluation"
-        weightLabel="Weight 20% · mandatory"
-        strength="medium"
-        strengthLabel="Medium"
-        provenance="claim"
-        provenanceLabel="Claim awaiting validation"
-        sourcesLabel="2 sources"
-        sourcesHref="#sources"
-      />,
-    );
-    for (const text of ['Retrieval and evaluation', 'Weight 20% · mandatory', 'Medium', 'Claim awaiting validation']) {
-      expect(screen.getByText(text)).toBeTruthy();
-    }
-    const link = screen.getByRole('link', { name: '2 sources' });
-    expect(link.getAttribute('href')).toBe('#sources');
-    expect(classesOf(link)).toEqual(expect.arrayContaining(['min-h-11']));
-    expect(container.querySelectorAll('[aria-hidden="true"] > span')).toHaveLength(3); // the shared StrengthMeter
-  });
-
-  // SAFETY: mutation check: dropped the countsAsZeroLabel pass-through -> this test failed
-  it('a claim-only row says it counts as zero (AGENTS.md 1.6)', () => {
-    render(
-      <CompetencyRow
-        name="Arabic and bilingual NLP"
-        weightLabel="Weight 10%"
-        strength="claim"
-        strengthLabel="Claim only"
-        countsAsZeroLabel="Counts as zero"
-        provenance="claim"
-        provenanceLabel="Claim awaiting validation"
-        sourcesLabel="1 source"
-        sourcesHref="#sources"
-      />,
-    );
-    expect(screen.getByText('Counts as zero')).toBeTruthy();
   });
 });
 

@@ -160,6 +160,8 @@ describe('PackPreview', () => {
     );
     expect(within(sara).getByText('authored 412 of 460 commits').closest('mark')).toBeTruthy();
     expect(within(sara).getByText('Source: llm-eval-harness')).toBeTruthy();
+    // The highlight points at the numbered source, which is named once, in the list.
+    expect(within(sara).getByText('Source [1]')).toBeTruthy();
     // AIV-P1-471: the AI summary is Credalent's suggestion, never "Gulf Talent Partners recommends".
     expect(within(sara).getByText('Credalent suggests').parentElement?.textContent).toBe(
       'Credalent suggests advance, and look into Cost and reliability next [1]',

@@ -214,32 +214,41 @@ export function EvidenceSections() {
 
       <Section id="evidence" title={s.evidence}>
         <p className="max-w-prose text-body text-text">
-          <EvidenceHighlight text={evidenceText} citations={citations} markLabel={sample.markLabel} />
+          <EvidenceHighlight
+            text={evidenceText}
+            citations={citations}
+            markLabel={sample.markLabel}
+            source={sample.evidenceSource}
+          />
         </p>
       </Section>
 
       <Section id="competency" title={s.competency}>
-        <CompetencyRow
-          name={sample.competency.retrieval}
-          weightLabel={t('competency.weightMandatory', { weight: '20%' })}
-          strength="medium"
-          strengthLabel={sample.strength.medium}
-          provenance="corroborated"
-          provenanceLabel={sample.provenance.corroborated}
-          sourcesLabel={t('competency.sources', { count: 2 })}
-          sourcesHref="#evidence"
-        />
-        <CompetencyRow
-          name={sample.competency.arabic}
-          weightLabel={t('competency.weight', { weight: '10%' })}
-          strength="claim"
-          strengthLabel={sample.strength.claim}
-          countsAsZeroLabel={sample.strength.countsAsZero}
-          provenance="claim"
-          provenanceLabel={sample.provenance.claim}
-          sourcesLabel={t('competency.sources', { count: 1 })}
-          sourcesHref="#evidence"
-        />
+        {(
+          [
+            [sample.competency.retrieval, t('competency.weightMandatory', { weight: '20%' }), 3, 3, 3],
+            [sample.competency.arabic, t('competency.weight', { weight: '10%' }), 0, 4, 3],
+            [cost ?? '', t('competency.weight', { weight: '10%' }), 1, 2, 3],
+            [contract ?? '', t('competency.weight', { weight: '5%' }), 0, 0, 3],
+          ] as const
+        ).map(([name, weightLabel, proven, claimed, needed]) => (
+          <CompetencyRow
+            key={name}
+            name={name}
+            weightLabel={weightLabel}
+            proven={proven}
+            claimed={claimed}
+            needed={needed}
+            barLabel={t('score.levelBar', { proven, claimed, needed, levels: 5 })}
+            meetsLabel={t('score.meetsNeed')}
+            claimOnlyLabel={t('score.claimOnly')}
+            notInspectedLabel={t('score.notInspected')}
+            belowLabel={t('score.short')}
+            sourcesLabel={t('competency.sources', { count: 2 })}
+            sourcesHref="#evidence"
+            unavailableLabel={t('score.unavailable')}
+          />
+        ))}
       </Section>
     </>
   );

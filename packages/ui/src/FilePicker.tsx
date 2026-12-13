@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type DragEvent, type Ref } from 'react';
 import { Button } from './Button.tsx';
+import { cx } from './cx.ts';
 import { UploadIcon } from './UploadIcon.tsx';
 
 // AIV-P0-016: the upload control of the Portal ("Upload a file", "PDF, image or document, up to 20 MB.") and CApply
@@ -79,11 +80,12 @@ export function FilePicker({
       {...drop}
       className={
         dropText
-          ? `flex flex-col gap-2 rounded-card border-2 border-dashed p-4 ${over ? 'border-text bg-surface-subtle' : 'border-border-strong'}`
+          ? // .cr-drop: centred column, 32 px padding, 1.5 px dashed field border, card radius.
+            `flex flex-col items-center gap-2 rounded-card border-drop border-dashed p-8 text-center ${over ? 'border-text bg-surface-subtle' : 'border-field-border bg-surface'}`
           : 'flex flex-col gap-2'
       }
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={cx('flex flex-wrap items-center gap-3', dropText && 'justify-center')}>
         {dropText && <span className="text-body text-text">{dropText}</span>}
         <Button
           ref={buttonRef}

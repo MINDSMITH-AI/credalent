@@ -28,8 +28,8 @@ describe('Scenario Outline: Empty, loading, error', () => {
     expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true');
     expect(screen.getByRole('status').textContent).toBe('Loading what is waiting…');
     expect(screen.queryByText(/\d/)).toBeNull();
-    // One placeholder per card: the agent strip, three KPI cards, Needs you, Moving on its own, Jobs by pace.
-    expect(screen.getByRole('status').querySelectorAll('[aria-hidden="true"]')).toHaveLength(7);
+    // Three bars per Card (the agent strip has one): the agent strip, three KPI cards, Needs you, Moving on its own, Jobs by pace.
+    expect(screen.getByRole('status').querySelectorAll('[aria-hidden="true"]')).toHaveLength(19);
   });
 
   it('the desk read fails: "We could not load your desk." with "Try again"', async () => {

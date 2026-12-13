@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
-import { Dialog, DialogClose } from './Dialog.tsx';
+import { Dialog, DialogClose, DialogFooter } from './Dialog.tsx';
 import { Input } from './Field.tsx';
 
 function EditRubric() {
@@ -75,6 +75,28 @@ describe('Dialog', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.className.split(' ')).toEqual(expect.arrayContaining(['max-h-full', 'overflow-y-auto']));
     expect(dialog.parentElement?.className.split(' ')).toEqual(expect.arrayContaining(['fixed', 'inset-4']));
+  });
+
+  // SAFETY: mutation check: removed max-sm:items-end and the padding classes -> this test failed
+  it('pads 32 px and, under 640 px, is a bottom sheet with rounded top corners; side panels are not', async () => {
+    render(
+      <Dialog title="Edit rubric" description="Why" closeLabel="Close" trigger={<Button>Open</Button>}>
+        <Button>Body</Button>
+        <DialogFooter>
+          <Button>Save</Button>
+        </DialogFooter>
+      </Dialog>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const dialog = screen.getByRole('dialog');
+    const sheet = dialog.parentElement?.className.split(' ');
+    expect(sheet).toEqual(expect.arrayContaining(['max-sm:inset-x-0', 'max-sm:bottom-0', 'max-sm:items-end']));
+    expect(dialog.className.split(' ')).toEqual(
+      expect.arrayContaining(['max-sm:max-w-none', 'max-sm:rounded-b-none', 'overflow-y-auto']),
+    );
+    expect(screen.getByRole('heading', { name: 'Edit rubric' }).className).toContain('ps-8');
+    expect(dialog.querySelector('[data-dialog-body]')?.className).toContain('px-8');
+    expect(dialog.querySelector('[data-dialog-footer]')?.className).toContain('px-8');
   });
 
   it('as a side panel fills the height at the inline end, and returns focus on Escape', async () => {

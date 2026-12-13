@@ -34,7 +34,7 @@ export type RadioGroupProps = {
   onOptionBlur?: (to: EventTarget | null) => void;
 };
 
-export type Look = { legend: string; list: string; option: string; input: string };
+export type Look = { legend: string; list: string; option: string; input: string; current?: boolean };
 
 const iconOnly = 'grid size-11 place-items-center';
 
@@ -46,7 +46,7 @@ const radio: Look = {
   option:
     'inline-flex min-h-11 cursor-pointer items-center gap-2 text-body text-text ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3',
-  input: 'size-4 shrink-0 cursor-pointer accent-action disabled:cursor-not-allowed',
+  input: 'size-4.5 shrink-0 cursor-pointer accent-action disabled:cursor-not-allowed',
 };
 
 // The radio input is visually hidden, so its option draws the focus ring (DESIGN.md: 2 px --focus, offset 2 px).
@@ -107,6 +107,7 @@ export function Choices({
                 disabled={option.disabled}
                 required={required}
                 aria-label={option.word}
+                aria-current={look.current && option.value === (value ?? defaultValue) ? 'page' : undefined}
                 className={look.input}
                 {...(value === undefined
                   ? { defaultChecked: option.value === defaultValue }

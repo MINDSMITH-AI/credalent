@@ -228,7 +228,8 @@ test('Scenario: A hiring owner sees the status, not the file', async ({ page }) 
       .getByRole('listitem')
       .filter({ has: page.getByText('Lukas Schmidt', { exact: true }) });
     await page.getByRole('button', { name: 'Show details for Lukas Schmidt' }).click();
-    await expect(row.locator('mark')).toHaveText(`cited evidence ${E2E_ANSWER}`);
+    await expect(row.locator('mark')).toHaveCount(0);
+    await expect(row).toContainText(E2E_ANSWER);
     await expect(row.getByRole('link', { name: 'Request evidence' })).toHaveCount(0);
     const review = row.getByRole('link', { name: 'Answered your request: review the answer' });
     await expect(review).toHaveAttribute('href', `/app/candidates/${lukas}?job=${jobId}#answers`);

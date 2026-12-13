@@ -178,6 +178,11 @@
    stays distinct from the solid fill in greyscale and the dark theme. Forced colours drop author backgrounds,
    gradients and shadows, so both parts opt out and redraw in system colours, and the track gets a real outline so the
    empty part up to 100 stays visible. */
+/* .cr-drop's dashed edge: 1.5 px, between Tailwind's 1 and 2. */
+@utility border-drop {
+  border-width: 1.5px;
+}
+
 @utility score-track {
   @media (forced-colors: active) {
     outline: 1px solid CanvasText;
@@ -210,6 +215,13 @@
 }
 @utility ring-backed {
   stroke: var(--score-fill);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+  }
+}
+@utility ring-ok {
+  stroke: var(--data-teal);
   @media (forced-colors: active) {
     forced-color-adjust: none;
     stroke: CanvasText;

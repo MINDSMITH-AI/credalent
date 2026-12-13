@@ -222,6 +222,7 @@ function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: Summ
           text={excerpt}
           citations={[{ start: 0, end: excerpt.length, sourceId: competencyId }]}
           markLabel={t('candidateProfile.markLabel')}
+          source={t('interviewSummary.excerptSource')}
         />
       </q>
       {(lowers || rated) && (

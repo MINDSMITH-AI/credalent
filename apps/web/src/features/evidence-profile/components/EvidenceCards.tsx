@@ -143,7 +143,8 @@ function ItemChain({
   lead,
 }: {
   item: EvidenceCard['items'][number];
-  source: string;
+  /** Null when the highlight's own source line already names it: a source is shown once. */
+  source: string | null;
   lead: EvidenceCard['lead'];
 }) {
   const t = useTranslations();
@@ -159,7 +160,7 @@ function ItemChain({
           caption: t(word ? 'candidateProfile.chain.claim' : 'candidateProfile.chain.cited'),
           line: t(word ? 'candidateProfile.chain.claimLine' : 'candidateProfile.chain.citedLine'),
         },
-        { caption: t('candidateProfile.chain.source'), line: source },
+        { caption: t('candidateProfile.chain.source'), line: source ?? t('candidateProfile.chain.sourceAbove') },
         { caption: t('candidateProfile.chain.verified'), line: t('candidateProfile.chain.verifiedLine') },
       ]}
     />
@@ -226,16 +227,24 @@ export function EvidenceCards({
     event.preventDefault();
     opener.current.focus();
   };
-  const cited = (text: string, id: string, highlighted: boolean) =>
-    highlighted ? (
+  // A CV role and its dates are two cited spans of one line, so they share one source line.
+  const cited = (item: EvidenceCard['items'][number]) => {
+    const text = item.date ? `${item.excerpt} · ${item.date}` : item.excerpt;
+    if (!item.highlighted) return text;
+    const at = item.excerpt.length + 3;
+    return (
       <EvidenceHighlight
         text={text}
-        citations={[{ start: 0, end: text.length, sourceId: id }]}
+        citations={[
+          { start: 0, end: item.excerpt.length, sourceId: item.id },
+          ...(item.date ? [{ start: at, end: text.length, sourceId: item.id }] : []),
+        ]}
         markLabel={t('candidateProfile.markLabel')}
+        // SAFETY: no source, no highlight: an item with none renders as plain text and never looks verified (AGENTS.md 1.6).
+        source={item.source ?? ''}
       />
-    ) : (
-      text
     );
+  };
   return (
     <Card>
       <section aria-labelledby="evidence" className="flex flex-col">
@@ -306,15 +315,7 @@ export function EvidenceCards({
                           className="flex scroll-mt-6 flex-wrap items-center gap-x-3 gap-y-1 rounded-xs"
                         >
                           {/* SAFETY: the highlighter marks only what the proven level rests on; a claim stays plain (AGENTS.md 1.6). */}
-                          <span>
-                            {cited(item.excerpt, item.id, item.highlighted)}
-                            {item.date && (
-                              <>
-                                {' · '}
-                                {cited(item.date, item.id, item.highlighted)}
-                              </>
-                            )}
-                          </span>
+                          <span>{cited(item)}</span>
                           {/* SAFETY: an item weaker than the row's lead says so itself; it never reads under the lead's tag. */}
                           {item.own && <Standing {...item.own} under={card.lead} />}
                           {item.countedFor && (
@@ -322,7 +323,9 @@ export function EvidenceCards({
                               {t('candidateProfile.sameLine', { competency: item.countedFor })}
                             </span>
                           )}
-                          {item.source && <ItemChain item={item} source={item.source} lead={card.lead} />}
+                          {item.source && (
+                            <ItemChain item={item} source={item.highlighted ? null : item.source} lead={card.lead} />
+                          )}
                         </li>
                       );
                     })}

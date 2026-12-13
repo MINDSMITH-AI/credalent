@@ -318,9 +318,16 @@ describe('DataTable structure', () => {
     // Without onSortChange or selection there are no sort buttons and no checkbox column.
     expect(screen.queryAllByRole('button')).toHaveLength(1);
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell')[1]?.className).toContain(
-      'text-end',
-    );
+    // Credalent Blue: numbers align to the start, in tabular figures, in 14 px body text.
+    const numberCell = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell')[1];
+    expect(numberCell?.className).toContain('tabular-nums');
+    expect(numberCell?.className).toContain('text-start');
+    expect(numberCell?.className).not.toContain('text-end');
+    expect(table.className).toContain('text-sm');
+    // 24 px at the first and last cell of a row.
+    const cells = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell');
+    expect(cells[0]?.className).toContain('first:ps-6');
+    expect(cells.at(-1)?.className).toContain('last:pe-6');
   });
 });
 
@@ -492,7 +499,7 @@ const phone = (narrow: boolean) =>
     removeEventListener: () => {},
   }));
 
-// AIV-P1-357: below 640 px a row is a card; one of table and cards is in the DOM, never both.
+// AIV-P1-357: below 768 px a row is a card; one of table and cards is in the DOM, never both.
 describe('stackBelow on a phone', () => {
   type Job = { id: string; title: string; stage: string };
   const jobs: Job[] = [
@@ -586,5 +593,26 @@ describe('stackBelow on a phone', () => {
     );
     expect(screen.getByText('Tied #1')).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+});
+
+describe('the card breakpoint', () => {
+  it('asks for cards below 768 px', () => {
+    const queries: string[] = [];
+    vi.stubGlobal('matchMedia', (media: string) => {
+      queries.push(media);
+      return { media, matches: false, addEventListener: () => {}, removeEventListener: () => {} };
+    });
+    render(
+      <DataTable
+        caption="Jobs"
+        columns={[{ id: 't', header: 'Title', cell: () => 'x' }]}
+        rows={[{ id: 'a' }]}
+        getRowId={(r) => r.id}
+        emptyMessage=""
+        stackBelow={{ title: 't', sortLabel: 'Sort', ascendingLabel: 'Up', descendingLabel: 'Down' }}
+      />,
+    );
+    expect(queries).toContain('(max-width: 767.98px)');
   });
 });

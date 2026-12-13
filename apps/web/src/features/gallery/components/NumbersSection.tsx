@@ -6,7 +6,8 @@ import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
 const n = sample.numbers;
-const applied = [52, 61, 58, 70, 66, 24, 88];
+// Vbar draws at most four bars (past values, the current one, then a target).
+const applied = [52, 61, 58, 70, 66, 24, 88].slice(-4);
 const counts = ['184', '96', '22', '9'];
 
 /** AIV-P1-503: the Credalent Blue numeric components, on synthetic figures. */
@@ -60,7 +61,7 @@ export function NumbersSection() {
         <div className="max-w-105">
           <Vbar
             bars={applied.map((value, i) => ({
-              label: n.days[i] ?? '',
+              label: n.days[i + 3] ?? '',
               value,
               text: String(value),
               tone: i === applied.length - 1 ? 'on' : undefined,

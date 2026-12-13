@@ -121,25 +121,29 @@ export function SuggestedQuestions({
                       // The model may repeat a question, and questions are never reordered.
                       <li key={`${i}:${question.text}`} className="flex flex-col gap-1">
                         <span>{question.text}</span>
-                        {question.citations.map((cited) => (
-                          <span key={cited.key} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                            {/* SAFETY: only inspected work is highlighted; a claim's words stay plain (AGENTS.md 1.6). */}
-                            {cited.highlighted ? (
-                              <span>
-                                <EvidenceHighlight
-                                  text={cited.quote}
-                                  citations={[{ start: 0, end: cited.quote.length, sourceId: cited.key }]}
-                                  markLabel={tProfile('markLabel')}
-                                />
-                              </span>
-                            ) : (
-                              <q>{cited.quote}</q>
-                            )}
-                            <span className="font-mono text-meta text-text-2">
-                              {tProfile('source', { label: cited.label ?? t('rubric') })}
+                        {question.citations.map((cited) => {
+                          const sourceText = tProfile('source', { label: cited.label ?? t('rubric') });
+                          return (
+                            <span key={cited.key} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                              {/* SAFETY: only inspected work is highlighted; a claim's words stay plain (AGENTS.md 1.6). */}
+                              {cited.highlighted ? (
+                                <span>
+                                  <EvidenceHighlight
+                                    text={cited.quote}
+                                    citations={[{ start: 0, end: cited.quote.length, sourceId: cited.key }]}
+                                    markLabel={tProfile('markLabel')}
+                                    source={sourceText}
+                                  />
+                                </span>
+                              ) : (
+                                <>
+                                  <q>{cited.quote}</q>
+                                  <span className="font-mono text-meta text-text-2">{sourceText}</span>
+                                </>
+                              )}
                             </span>
-                          </span>
-                        ))}
+                          );
+                        })}
                         <span className="text-meta text-text-2">
                           <strong className="font-semibold text-text">{t('strong')}</strong> {question.strongAnswer}
                         </span>

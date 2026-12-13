@@ -112,7 +112,7 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
     </>
   );
   const cancel = (
-    <Button ref={cancelRef} variant={pinned ? 'secondary' : 'ghost'} disabled={p.pending} onClick={p.onCancel}>
+    <Button ref={cancelRef} variant="ghost" disabled={p.pending} onClick={p.onCancel}>
       {p.cancelLabel}
     </Button>
   );
@@ -128,21 +128,11 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
           {p.errorMessage}
         </p>
       )}
-      <div className={cx('mt-4 flex flex-wrap gap-2', pinned && 'justify-end')}>
-        {/* A dialog ends with its primary button, like every DialogFooter; the inline banner starts with it. */}
-        {pinned ? (
-          <>
-            {cancel}
-            {others}
-            {confirm}
-          </>
-        ) : (
-          <>
-            {confirm}
-            {others}
-            {cancel}
-          </>
-        )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {/* Design system order, in the dialog and the banner: the action, then Edit, then Cancel. */}
+        {confirm}
+        {others}
+        {cancel}
       </div>
     </>
   );

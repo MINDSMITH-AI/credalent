@@ -93,7 +93,7 @@ describe('Card', () => {
       </>,
     );
     expect(screen.getByText('ink').parentElement?.className).toContain('border-text');
-    expect(screen.getByText('ink').parentElement?.className).toContain('max-sm:p-3');
+    expect(screen.getByText('ink').parentElement?.className).toContain('max-sm:p-4');
     expect(screen.getByText('inset').parentElement?.className).toContain('p-3');
     const group = screen.getByRole('group', { name: 'Person 1' });
     expect(group.firstElementChild?.tagName).toBe('LEGEND');
@@ -108,10 +108,10 @@ describe('Card', () => {
     );
     expect(screen.queryByText('Commit range')).toBeNull();
     const body = document.querySelector('[aria-busy="true"]');
-    const skeleton = body?.firstElementChild;
-    expect(skeleton?.className).toContain('animate-pulse');
-    expect(skeleton?.className).toContain('motion-reduce:animate-none');
-    expect(skeleton?.getAttribute('aria-hidden')).toBe('true');
+    const bars = body?.querySelectorAll('[aria-hidden="true"]') ?? [];
+    expect(bars).toHaveLength(3);
+    expect(bars[0]?.className).toContain('bg-score-track');
+    expect(bars[0]?.className).not.toContain('animate-pulse');
     const status = screen.getByRole('status');
     expect(status.textContent).toBe('Loading evidence');
     expect(body?.contains(status)).toBe(false); // a label inside a busy region may never be read

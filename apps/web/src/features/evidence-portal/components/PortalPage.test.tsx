@@ -251,12 +251,13 @@ describe('Feature: Branded candidate pages', () => {
       const link = within(banner).getByRole('link', { name: 'powered by Credalent' });
       expect(link.className).toContain(`text-accent-${accent}`);
       expect(within(banner).getByText('Evidence request · Senior AI Engineer')).toBeTruthy();
-      // The claim is marked with the highlighter only; nothing in the page body takes the accent.
+      // The candidate's own claim is quoted plainly with the amber chip, never highlighted (AGENTS.md 1.6).
       const main = screen.getByRole('main');
-      expect(main.querySelector('mark')?.className).toContain('bg-hl');
+      expect(main.querySelector('mark')).toBeNull();
+      expect(within(main).getAllByText('Your own words, not yet checked')[0]).toBeTruthy();
       expect(main.querySelector(ACCENTS.map((a) => `[class*="accent-${a}"]`).join())).toBeNull();
       expect(screen.queryByText('Credalent', { exact: true })).toBeNull();
-      // The accent scope for the primary button and links (styles.css); the claim mark is outside it.
+      // The accent scope for the primary button and links (styles.css); the claim is outside it.
       // SAFETY: mutation check: dropped data-accent from PortalFrame -> this test failed
       expect(document.querySelector(`[data-accent="${accent}"]`)?.contains(main)).toBe(true);
     });

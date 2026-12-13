@@ -312,14 +312,12 @@ describe('Recruiter app shell', () => {
     const box = await screen.findByRole('searchbox', { name: 'Search jobs and candidates' });
     await userEvent.keyboard('cost harness');
     const dialog = screen.getByRole('dialog', { name: 'Search' });
-    const backed = await within(dialog).findByRole('link', { name: /^Sara Al Qahtani · llm-eval-/ });
+    const backed = await within(dialog).findByRole('link', { name: /llm-eval-harness/ });
     expect(backed.getAttribute('href')).toBe('/app/candidates/p1?job=j1#evidence-i1');
-    // The highlighter marks the query's words in the source label and excerpt, never in the name.
-    expect([...backed.querySelectorAll('mark')].map((m) => m.textContent)).toEqual([
-      'matches your search harness',
-      'matches your search cost',
-    ]);
-    const claim = within(dialog).getByRole('link', { name: /^Sara Al Qahtani · CV/ });
+    // The highlighter marks the query's words in the excerpt, never in the name; the source is named once, under it.
+    expect([...backed.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['matches your search cost']);
+    expect(backed.textContent?.match(/llm-eval-harness/g)).toHaveLength(1);
+    const claim = within(dialog).getByRole('link', { name: /Reduced cost per request/ });
     expect(claim.textContent).toContain('Claim, not yet shown in work');
     // SAFETY: mutation check: dropped the claim check in evidenceMarks -> this test failed (a mark on the claim)
     expect(claim.querySelectorAll('mark')).toHaveLength(0);

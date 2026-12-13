@@ -72,3 +72,13 @@ describe('Scenario: The ring refuses inconsistent values', () => {
     expect(container.textContent).toBe('Score cannot be shown');
   });
 });
+
+describe('Ring ok tone', () => {
+  it('a completed verified set draws the solid arc in teal, not the brand fill', () => {
+    const { container } = render(<Ring value={100} tone="ok" {...words} />);
+    expect(part(container, 'backed')?.getAttribute('class')).toBe('ring-ok');
+    cleanup();
+    const plain = render(<Ring value={100} {...words} />);
+    expect(part(plain.container, 'backed')?.getAttribute('class')).toBe('ring-backed');
+  });
+});

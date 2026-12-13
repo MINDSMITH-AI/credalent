@@ -372,6 +372,7 @@ export const sample = {
     'API and contract testing',
   ],
   markLabel: 'cited evidence',
+  evidenceSource: 'checkout-suite · CI logs',
   competency: { retrieval: 'Retrieval and evaluation', arabic: 'Arabic NLP' },
   table: {
     caption: 'Applications for Senior AI Engineer',
