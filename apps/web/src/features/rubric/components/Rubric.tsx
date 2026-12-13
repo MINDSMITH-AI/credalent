@@ -1,15 +1,30 @@
 'use client';
-// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: the competency heads the card; weight, level and type are labelled lines, editable in place in edit mode.
-// Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
-// plain words, "N of 100"), not the artboard's terms.
-// Deviation (AIV-P1-190): a competency with code anchors shows "What each level looks like in code" under its evidence;
-// the Rubric artboard draws no level text, and the ticket asks for the anchors where the competency is read.
+// Ported to the R-Rubric artboard (AIV-P1-508). Deviations from it:
+// - The H1, team and location are the shared job header's (every job step has it), with the step bar and the
+//   "Scoring guide" H2 the artboard does not draw; "Send to the hiring owner" and "Approve scoring guide" sit at the top
+//   of this page's body, under that header, not beside the H1, and show only when there is a version to decide on.
+// - Copy says "scoring guide", not "rubric" (AIV-P1-165 §15, one name per thing): "Approve scoring guide", "Send to the
+//   hiring owner", "The scoring guide every candidate is scored against."
+// - The competency rows draw no rank circle (@credalent/ui has none, and the list order says it) and no weight bar:
+//   the shared bar is the evidence Score bar, whose fill means "backed by evidence"; a weight is not a score.
+// - The first summary card leads with a Tile, not a Ring: the Ring's solid arc means backed by evidence.
+// - "Target level" is the five-level LevelMeter with "Level N of 5" and its one-line meaning (AIV-P1-165), not three pips
+//   and "Independent"; "Counts as evidence" is the competency's own words, not type chips: the rubric stores free text.
+// - "Does not count" is the same list for every competency: no competency stores its own yet.
+// - The assistant strip suggests "Compare with our last scoring guide for a similar job", not a QA-specific question.
+// - Kept from before, not drawn: edit mode (a table, below 640 px a stack of cards, AIV-P1-013, AIV-P1-357), "What
+//   success means", Publish, scoring definitions and the approval history in a side column, the decision panel.
+// - A competency with code anchors shows "What each level looks like in code" in its details (AIV-P1-190), and one
+//   suggested by Credalent says so under its name; the artboard draws neither.
+// - The version card's line ("Editing a weight creates version N", or "Edits go into version N" while one is open) and
+//   "Optional review before you approve" are said only to the recruiter who edits; the summary stays in edit mode.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, DataTable, Label, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
+import { Button, Card, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { STRENGTHS, weightsTotal, type RubricEditorView, type RubricView } from '../domain/rubric.ts';
 import { cells, type Row } from './RubricCells.tsx';
+import { NeedsList, RubricSummary } from './RubricNeeds.tsx';
 
 export type RubricState =
   { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rubric: RubricView };
@@ -18,8 +33,14 @@ type Props = {
   state: RubricState;
   /** Edit mode, for admins and recruiters only (AIV-P1-013); absent for everyone else. */
   editor?: RubricEditorView | undefined;
-  /** Who approves the new version, for the "sent" message. */
+  /** The job's hiring owner: the summary card, and who approves the new version, for the "sent" message. */
   hiringOwner?: string | null;
+  /** An invited hiring owner who has not accepted yet, for the summary card. */
+  invitedOwner?: string | null;
+  /** The decision's buttons, at the top of the page (RubricDecisionActions); absent for readers. */
+  actions?: ReactNode;
+  /** The assistant strip (the shared Agent), for members who can ask; absent for everyone else. */
+  agent?: ReactNode;
   /**
    * Panels first in the side column: the hiring owner's approval panel (AIV-P1-014) and, for admins and recruiters,
    * Publish (AIV-P1-015); absent for everyone else.
@@ -37,7 +58,16 @@ type Props = {
  * the intro adds "Mandatory never rejects anyone automatically."; the scoring definitions sit under a "Show scoring
  * definitions" toggle; approving goes through the preview-confirm card with a reason (RubricDecision).
  */
-export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: Props) {
+export function Rubric({
+  state,
+  editor,
+  hiringOwner = null,
+  invitedOwner = null,
+  actions,
+  agent,
+  aside,
+  asideEnd,
+}: Props) {
   const t = useTranslations('rubric');
   const tc = useTranslations('tableCards');
   const ta = useTranslations('access');
@@ -47,156 +77,174 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
   const editing = editor?.editing ? editor : null;
   const shown = editing?.competencies ?? rubric?.shown?.competencies ?? [];
   const anchors = (!editing && rubric?.shown && rubric.codeAnchors[rubric.shown.version]) || {};
-  const rows: Row[] = shown.map((c, index) => ({
-    ...c,
-    id: String(index),
-    index,
-    editor: editing,
-    anchors: anchors[c.name] ?? null,
-  }));
-  const total = editing?.total ?? weightsTotal(rows);
+  const rows: Row[] = editing ? shown.map((c, index) => ({ ...c, id: String(index), index, editor: editing })) : [];
+  const total = editing?.total ?? weightsTotal(shown);
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   const message = editor && editor.status !== 'idle' && (
-    <div
-      role={editor.status === 'saved' || editor.status === 'sent' ? 'status' : 'alert'}
-      className="mx-5 mb-5 rounded-control border border-border bg-surface-subtle px-3 py-2 text-body"
-    >
-      {editor.status === 'sent'
-        ? hiringOwner
-          ? t('edit.sent', { name: hiringOwner })
-          : t('edit.sentNoOwner')
-        : editor.status === 'saveFailed' || editor.status === 'saveForbidden'
-          ? ta(editor.status)
-          : t(`edit.${editor.status}`)}
+    <div role={editor.status === 'saved' || editor.status === 'sent' ? 'status' : 'alert'} className="mx-5 mb-5">
+      <Note>
+        {editor.status === 'sent'
+          ? hiringOwner
+            ? t('edit.sent', { name: hiringOwner })
+            : t('edit.sentNoOwner')
+          : editor.status === 'saveFailed' || editor.status === 'saveForbidden'
+            ? ta(editor.status)
+            : t(`edit.${editor.status}`)}
+      </Note>
     </div>
   );
+  // The state of the version the list shows, beside "What the job needs".
+  const shownState = rubric?.history.find((h) => h.version === rubric.shown?.version)?.status;
+  const open = rubric?.review ?? rubric?.approvable;
+  // An edit goes into the open version, or else makes the next number after every version so far.
+  const next = Math.max(rubric?.shown?.version ?? 0, ...(rubric?.history.map((h) => h.version) ?? [])) + 1;
 
   return (
-    <div className="flex flex-wrap items-start gap-6">
-      <Card as="section" flush className="min-w-0 flex-[8_1_600px]">
-        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3.5">
-          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
-            <h2 className="text-section">{t('competencies')}</h2>
-          </div>
-          {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
-        </div>
-        <DataTable
-          caption={t('tableCaption')}
-          columns={columns}
-          stackBelow={{
-            title: 'competency',
-            sortLabel: tc('sortLabel'),
-            ascendingLabel: tc('ascending'),
-            descendingLabel: tc('descending'),
-          }}
-          rows={rows}
-          getRowId={(c) => c.id}
-          emptyMessage={t('noRubric')}
-          loading={state.status === 'loading'}
-          loadingLabel={t('loading')}
-          {...(state.status === 'error' && {
-            error: { message: t('error'), retryLabel: t('retry'), onRetry: state.onRetry },
-          })}
+    <div className="flex flex-col gap-6">
+      {actions && <div className="flex flex-wrap justify-end gap-2">{actions}</div>}
+      {agent}
+      {/* Kept in edit mode, so the version an edit makes is said before saving (AIV-P1-508 scenario 3). */}
+      {rubric?.shown && (
+        <RubricSummary
+          competencies={shown}
+          version={rubric.shown.version}
+          editsVersion={open ? { version: open.version, open: true } : { version: next, open: false }}
+          hiringOwner={hiringOwner}
+          invitedOwner={invitedOwner}
+          forRecruiter={Boolean(editor)}
         />
-        {(rows.length > 0 || editing) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
-            <StatusBadge
-              status={total === 100 ? 'supported' : 'needsValidation'}
-              label={total === 100 ? t('weightsTotal', { total }) : t('edit.weightsWrong', { total })}
+      )}
+      <div className="flex flex-wrap items-start gap-6">
+        <Card as="section" flush className="min-w-0 flex-[8_1_600px]">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-4">
+            <h2 className="text-section">{t('needs')}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              {shownState && !editing && (
+                <StatusBadge
+                  status={shownState === 'approved' ? 'supported' : 'needsValidation'}
+                  label={t(`state.${shownState}`)}
+                />
+              )}
+              {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
+            </div>
+          </div>
+          {editing ? (
+            <DataTable
+              caption={t('tableCaption')}
+              columns={columns}
+              stackBelow={{
+                title: 'competency',
+                sortLabel: tc('sortLabel'),
+                ascendingLabel: tc('ascending'),
+                descendingLabel: tc('descending'),
+              }}
+              rows={rows}
+              getRowId={(c) => c.id}
+              emptyMessage={t('noRubric')}
             />
-            {editing && (
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
-                <Button variant="ghost" onClick={editing.onCancel}>
-                  {t('edit.cancel')}
-                </Button>
-                <Button
-                  variant={editing.onSend ? 'secondary' : 'primary'}
-                  disabled={!editing.canSave}
-                  onClick={editing.onSave}
-                >
-                  {t('edit.save')}
-                </Button>
-                {editing.onSend && (
-                  <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSend}>
-                    {t('edit.send')}
+          ) : (
+            <NeedsList state={state} competencies={shown} anchors={anchors} />
+          )}
+          {(shown.length > 0 || editing) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">
+              <StatusBadge
+                status={total === 100 ? 'supported' : 'needsValidation'}
+                label={total === 100 ? t('weightsTotal', { total }) : t('edit.weightsWrong', { total })}
+              />
+              {editing && (
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
+                  <Button variant="ghost" onClick={editing.onCancel}>
+                    {t('edit.cancel')}
                   </Button>
-                )}
-              </div>
-            )}
+                  <Button
+                    variant={editing.onSend ? 'secondary' : 'primary'}
+                    disabled={!editing.canSave}
+                    onClick={editing.onSave}
+                  >
+                    {t('edit.save')}
+                  </Button>
+                  {editing.onSend && (
+                    <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSend}>
+                      {t('edit.send')}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {message}
+        </Card>
+        {rubric && (
+          <div className="flex min-w-0 flex-[4_1_320px] flex-col gap-6">
+            {aside}
+            <Card title={editing ? undefined : t('success')} level={2}>
+              {editing ? (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor={successId} className="text-card">
+                    {t('success')}
+                  </Label>
+                  <Textarea
+                    id={successId}
+                    value={editing.successStatement}
+                    maxLength={2000}
+                    onChange={(e) => editing.onSuccessStatement(e.target.value)}
+                  />
+                </div>
+              ) : (
+                <p className="text-text-2">{rubric.shown?.successStatement || t('successEmpty')}</p>
+              )}
+            </Card>
+            {asideEnd}
+            <Card title={t('scoring')} level={2}>
+              {/* Collapsed until asked for (AIV-P1-165); the summary takes focus and opens with Enter or Space. */}
+              <details>
+                <summary className="min-h-10 cursor-pointer py-2 font-semibold pointer-coarse:min-h-11">
+                  {t('showScoring')}
+                </summary>
+                <dl className="mt-2 flex flex-col gap-3">
+                  {STRENGTHS.map((s) => (
+                    <div key={s} className="flex flex-col gap-0.5">
+                      <dt>
+                        <StrengthMeter strength={s} label={tEvidence(`strength.${s}`)} />
+                      </dt>
+                      <dd className="text-meta text-text-2">{t(`strengthMeaning.${s}`)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            </Card>
+            <Card title={t('approval')} level={2}>
+              <ol className="flex flex-col">
+                {rubric.history.map((h) => (
+                  <li key={h.version} className="flex flex-col gap-1 border-border py-3 first:pt-0 not-first:border-t">
+                    <span className="font-semibold">
+                      {h.approved
+                        ? t(h.approved.by ? 'versionApprovedBy' : 'versionApproved', {
+                            version: h.version,
+                            date: h.approved.at,
+                            name: h.approved.by ?? '',
+                          })
+                        : t('version', { version: h.version, status: t(`status.${h.status}`) })}
+                    </span>
+                    {!h.approved && h.note && (
+                      <span className="text-meta text-text-2">
+                        {/* Two lines on screen, one sentence when read: "Version 2, draft · note". */}
+                        <span className="sr-only">{t('separator')}</span>
+                        {h.note}
+                      </span>
+                    )}
+                    {h.returnNote && (
+                      <span className="text-meta text-text-2">{t('returnNote', { note: h.returnNote })}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 text-meta text-text-2">{t('editNote')}</p>
+            </Card>
           </div>
         )}
-        {message}
-      </Card>
-      {rubric && (
-        <div className="flex min-w-0 flex-[4_1_320px] flex-col gap-6">
-          {aside}
-          <Card title={editing ? undefined : t('success')} level={2}>
-            {editing ? (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor={successId} className="text-card">
-                  {t('success')}
-                </Label>
-                <Textarea
-                  id={successId}
-                  value={editing.successStatement}
-                  maxLength={2000}
-                  onChange={(e) => editing.onSuccessStatement(e.target.value)}
-                />
-              </div>
-            ) : (
-              <p className="text-text-2">{rubric.shown?.successStatement || t('successEmpty')}</p>
-            )}
-          </Card>
-          {asideEnd}
-          <Card title={t('scoring')} level={2}>
-            {/* Collapsed until asked for (AIV-P1-165); the summary takes focus and opens with Enter or Space. */}
-            <details>
-              <summary className="min-h-10 cursor-pointer py-2 font-semibold pointer-coarse:min-h-11">
-                {t('showScoring')}
-              </summary>
-              <dl className="mt-2 flex flex-col gap-3">
-                {STRENGTHS.map((s) => (
-                  <div key={s} className="flex flex-col gap-0.5">
-                    <dt>
-                      <StrengthMeter strength={s} label={tEvidence(`strength.${s}`)} />
-                    </dt>
-                    <dd className="text-meta text-text-2">{t(`strengthMeaning.${s}`)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
-          </Card>
-          <Card title={t('approval')} level={2}>
-            <ol className="flex flex-col">
-              {rubric.history.map((h) => (
-                <li key={h.version} className="flex flex-col gap-1 border-border py-3 first:pt-0 not-first:border-t">
-                  <span className="font-semibold">
-                    {h.approved
-                      ? t(h.approved.by ? 'versionApprovedBy' : 'versionApproved', {
-                          version: h.version,
-                          date: h.approved.at,
-                          name: h.approved.by ?? '',
-                        })
-                      : t('version', { version: h.version, status: t(`status.${h.status}`) })}
-                  </span>
-                  {!h.approved && h.note && (
-                    <span className="text-meta text-text-2">
-                      {/* Two lines on screen, one sentence when read: "Version 2, draft · note". */}
-                      <span className="sr-only">{t('separator')}</span>
-                      {h.note}
-                    </span>
-                  )}
-                  {h.returnNote && (
-                    <span className="text-meta text-text-2">{t('returnNote', { note: h.returnNote })}</span>
-                  )}
-                </li>
-              ))}
-            </ol>
-            <p className="mt-3 text-meta text-text-2">{t('editNote')}</p>
-          </Card>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
