@@ -69,11 +69,11 @@ export type CompareData =
       rows: CompareRow[];
       /** The compared candidates as the ranking's rows, in rank order (those not yet scored last). */
       candidates: CandidateRow[];
-      /** The job's client, for "Send these 3 to Falcon Pay"; null without one or for a member who may not see it. */
+      /** The job's client, for "Send shortlist to Falcon Pay"; null without one or for a member who may not see it. */
       client: string | null;
       /**
        * The job's undecided packs, for a member who may add to a pack (admins and recruiters, decided on the server):
-       * "Send these…" opens the ranking's add-to-pack preview. Null for anyone else.
+       * "Send shortlist to …" opens the ranking's add-to-pack preview. Null for anyone else.
        */
       packs: PackChoice[] | null;
     });
@@ -147,6 +147,30 @@ export function recommendations(candidates: readonly CandidateRow[], rows: reado
     })
     .slice(0, 2);
   return { strongest, safest, picks };
+}
+
+/**
+ * One strength and one gap in words (R-Compare's cards, AIV-P1-513), from proven levels only, so a claim never makes a
+ * strength (AGENTS.md 1.6). Strength: the heaviest skill they alone lead (★), else the heaviest whose need they meet.
+ * Gap: the heaviest skill below its need or not assessed, said as needing evidence, never as a rejection. Both
+ * null for someone not scored yet.
+ */
+export function strengthAndGap(
+  row: CandidateRow,
+  rows: readonly CompareRow[],
+  strongest: Recommendations['strongest'],
+): { strength: { skill: string; won: boolean } | null; gap: string | null } {
+  if (!row.score) return { strength: null, gap: null };
+  const skills = row.score.skills;
+  const heaviest = rows.toSorted((a, b) => b.weightPercent - a.weightPercent);
+  const meets = (name: string) => skills.some((s) => s.name === name && s.proven >= s.levelNeeded);
+  const won = heaviest.find((r) => strongest.get(r.name) === row.personId);
+  const met = won ? undefined : heaviest.find((r) => meets(r.name));
+  const gap = heaviest.find((r) => !meets(r.name));
+  return {
+    strength: won ? { skill: won.name, won: true } : met ? { skill: met.name, won: false } : null,
+    gap: gap?.name ?? null,
+  };
 }
 
 /**

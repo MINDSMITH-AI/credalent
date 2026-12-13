@@ -26,6 +26,36 @@ export type MixProps = {
 
 const swatch = 'h-2 w-3.5 flex-none rounded-full';
 
+export type ScoreKeyProps = {
+  /** "Backed by evidence", "Rests on a claim", "Unknown", from i18n. */
+  labels: { backed: string; claim: string; unknown: string };
+  /** `column` stacks the three, as a table's corner cell does (R-Compare). */
+  column?: boolean;
+};
+
+/** The `.cr-key` legend for score bars and rings: solid backed, hatched claim, empty track unknown. */
+export function ScoreKey({ labels, column = false }: ScoreKeyProps) {
+  return (
+    <span className={cx('flex gap-x-4 gap-y-1 text-meta text-text-2', column ? 'flex-col' : 'flex-wrap')}>
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden="true" className={cx(swatch, 'score-solid')} />
+        {labels.backed}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden="true" className={cx(swatch, 'score-hatch')} />
+        {labels.claim}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className={cx(swatch, 'score-track bg-score-track ring-1 ring-border-strong ring-inset')}
+        />
+        {labels.unknown}
+      </span>
+    </span>
+  );
+}
+
 /** How a set splits into backed, claim and unknown, in one bar. A claim is always the hatch, never the solid fill. */
 export function Mix({ backed, claim, unknown, label, keyLabels, unavailableLabel }: MixProps) {
   if (!(count(backed) && count(claim) && count(unknown))) return refuse('Mix', unavailableLabel);
@@ -45,25 +75,7 @@ export function Mix({ backed, claim, unknown, label, keyLabels, unavailableLabel
           />
         )}
       </span>
-      {keyLabels && (
-        <span className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-text-2">
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className={cx(swatch, 'score-solid')} />
-            {keyLabels.backed}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className={cx(swatch, 'score-hatch')} />
-            {keyLabels.claim}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={cx(swatch, 'score-track bg-score-track ring-1 ring-border-strong ring-inset')}
-            />
-            {keyLabels.unknown}
-          </span>
-        </span>
-      )}
+      {keyLabels && <ScoreKey labels={keyLabels} />}
     </span>
   );
 }

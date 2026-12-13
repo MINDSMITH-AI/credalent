@@ -15,7 +15,7 @@ import { expectAccessibleInBothThemes, expectKeyboardPath, setTheme } from './a1
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
-import { approvedWorkspace } from './workspaces.ts';
+import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-071, the J2 step "Calibrate" (docs/01-design/journeys.md), in a workspace of its own so the shared Demo's rows
 // stay as the other specs expect them. Substitution: the demo seed assesses four people on Senior AI Engineer, not the
@@ -139,6 +139,33 @@ async function jobWith(
   }
 }
 
+/**
+ * A second recruiter in the workspace (AIV-P1-513), invited and accepted, who agrees with all six: their views make
+ * every card double-scored, so "Scorers agree" and "Where scorers differ" have something to show.
+ */
+async function secondScorerAgrees(workspaceId: string, creatorUserId: string, jobId: string, email: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const assessment = createAssessment(workspaces, audit, jobs, undefined, createCandidateJobResolver(jobs));
+    const userId = await syntheticUser(db, email);
+    const { token } = await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
+      workspaces.inviteMember(ctx, { email, role: 'recruiter', title: null, jobIds: [], clientIds: [] }),
+    );
+    await workspaces.acceptInvitation({ userId, email }, token);
+    await workspaces.withWorkspace({ userId }, workspaceId, async (ctx) => {
+      const summary = await assessment.startCalibration(ctx, jobId);
+      if (summary.status !== 'started') throw new Error('Calibration has not started.');
+      for (const candidateId of summary.candidateIds)
+        await assessment.recordView(ctx, { calibrationId: summary.calibrationId, candidateId, view: 'agree' });
+    });
+  } finally {
+    await db.$client.end();
+  }
+}
+
 const cards = (page: Page) =>
   page
     .getByRole('list')
@@ -181,6 +208,13 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(skip).toHaveAttribute('href', `/app/jobs/${jobId}/interviews`);
   // AIV-P2-142: the page's one primary button, with its words (its flow is the test below).
   await expect(page.getByRole('button', { name: 'Calibrate with AI' })).toBeVisible();
+  // AIV-P1-513: the Credalent Blue head and Kpis. Nobody has double-scored yet: no figure, and an Empty state.
+  await expect(page.getByRole('link', { name: 'Open the scoring guide' })).toHaveAttribute(
+    'href',
+    `/app/jobs/${jobId}/rubric`,
+  );
+  await expect(page.getByText('Scorers agree', { exact: true }).locator('xpath=..')).toContainText('Not yet available');
+  await expect(page.getByRole('heading', { name: 'Nobody has double-scored yet' })).toBeVisible();
 
   // Scenario: the page for Senior AI Engineer: six cards in rank order.
   const six = cards(page);
@@ -268,6 +302,29 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
       .first()
       .getByLabel(/^Why should .* rank higher\?/),
   ).toHaveValue(REASON);
+
+  // Scenario: Calibrate shows agreement with its basis (AIV-P1-513). A second recruiter agrees with all six: the first
+  // card (higher) and the last (lower) differ, the other four agree, so 4 of 6 double-scored agree.
+  await secondScorerAgrees(workspaceId, creatorUserId, jobId, `hassan+calibrate-${stamp}@example.com`);
+  await page.reload();
+  const kpi = (label: string) => page.getByText(label, { exact: true }).locator('xpath=..');
+  await expect(kpi('Scorers agree')).toContainText('67%Observed');
+  await expect(kpi('Scorers agree')).toContainText('On 6 double-scored candidates');
+  await expect(kpi('Biggest gap')).toContainText('Should be higher · Agree');
+  await expect(kpi('Scoring guide version')).toContainText('1Observed');
+  const differ = page.getByRole('table', { name: 'Where scorers differ' });
+  await expect(differ.getByRole('columnheader')).toHaveText([
+    'Candidate',
+    'You',
+    `hassan+calibrate-${stamp}`,
+    'Credalent',
+    'Agreement',
+  ]);
+  const rows = differ.getByRole('row');
+  await expect(rows.nth(1)).toContainText('Should be higherAgree');
+  await expect(rows.nth(1).getByRole('cell').last()).toHaveText('Discuss');
+  await expect(rows.nth(2).getByRole('cell').last()).toHaveText('Agree');
+  await expect(rows.nth(6).getByRole('cell').last()).toHaveText('Discuss');
 
   // Scenario: Nothing changes in the ranking: the same order and scores as before.
   await page.goto(`/app/jobs/${jobId}/candidates`);

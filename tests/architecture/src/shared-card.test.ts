@@ -31,7 +31,6 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
     'the raised hero card; shortcut: no Card variant yet, until the candidate journey is ported (after the pilot gate)',
   ],
   ['candidate-shell/components/AccountMenu.tsx', 1, 'a popover menu'],
-  ['compare/components/Compare.tsx', 1, 'the ink-filled callout; shortcut: the Compare port (AIV-P1-513) replaces it'],
   ['connected-apps/components/ConnectedAppsSection.tsx', 1, 'an empty-state box'],
   ['decision-pack/components/ClientGlance.tsx', 1, 'a raised preview of the client page'],
   ['decision-pack/components/EmailResults.tsx', 1, 'a recipient row'],
