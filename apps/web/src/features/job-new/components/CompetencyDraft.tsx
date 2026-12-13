@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  Card,
   IconButton,
   Chip,
   DataTable,
@@ -173,7 +174,12 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
   const alert = ['failed', 'budget', 'copyFailed', 'saveFailed', 'saveForbidden'].includes(result.status);
 
   return (
-    <section aria-labelledby="job-draft-heading" aria-busy={props.drafting} className="mt-8 flex flex-col gap-3">
+    <Card
+      as="section"
+      aria-labelledby="job-draft-heading"
+      aria-busy={props.drafting}
+      contentClassName="flex flex-col gap-3"
+    >
       <h2 id="job-draft-heading" className="font-display text-section text-text">
         {t('heading')}
       </h2>
@@ -429,7 +435,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         onConfirm={props.onConfirmCopy}
         onCancel={props.onCancelCopy}
       />
-    </section>
+    </Card>
   );
 }
 
