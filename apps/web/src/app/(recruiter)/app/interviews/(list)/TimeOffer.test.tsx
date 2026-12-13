@@ -85,7 +85,11 @@ type Props = {
   reminded?: Record<string, 'set' | 'used'>;
 };
 function Harness({ of = row, offers = {}, now = '2026-12-07T05:00:00.000Z', outbound = true, reminded = {} }: Props) {
-  const offer = useTimeOfferController([{ value: LINA, label: 'Lina Interviewer' }], offers, services);
+  const offer = useTimeOfferController(
+    [{ value: LINA, label: 'Lina Interviewer', jobIds: ['j-ai'] }],
+    offers,
+    services,
+  );
   const reminder = useReminderController({ canInvite: outbound, reminded }, new Date(now), services);
   return (
     <TimeOfferActions value={{ offer, reminder }}>

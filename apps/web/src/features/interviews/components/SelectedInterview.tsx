@@ -139,6 +139,8 @@ function When({ entry, view }: { entry: CalendarEntry; view: CalendarView }) {
     const until = untilStart(entry.start, view.now);
     return c(`selected.starts.${until.unit}`, { when, value: until.value });
   }
+  // Scored before its time: say so before the scheduled shortcut (AIV-P1-487).
+  if (entry.early) return c('selected.state', { when, state: c('looks.early') });
   if (isRunning(entry, view.now)) return c('selected.running', { when });
   if (entry.look === 'scorecard_due') return c('selected.done', { when });
   return entry.status === 'scheduled' ? when : c('selected.state', { when, state: c(`looks.${entry.look}`) });
@@ -156,7 +158,8 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
     entry.rows.find((r) => r.interviewer === null && r.status === entry.status) ??
     entry.rows.find((r) => r.status === entry.status);
   if (!row || entry.status === 'cancelled') return null;
-  const booked = entry.status === 'scheduled';
+  // Scored before its time: nothing is left to change, move or invite to (AIV-P1-487).
+  const booked = entry.status === 'scheduled' && !entry.early;
   const live = entry.look === 'next' || entry.status === 'in_progress' || isRunning(entry, now);
   const call =
     entry.status === 'completed'
@@ -180,7 +183,7 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
       {t('schedule.move')}
     </Button>
   );
-  const openRows = entry.rows.filter((r) => r.status !== 'completed' && r.status !== 'cancelled');
+  const openRows = entry.rows.filter((r) => r.status !== 'completed' && r.status !== 'cancelled' && !r.early);
   const starts = openRows.filter((r) => start && startable(r, schedule !== null));
   return (
     <>

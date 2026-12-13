@@ -4946,7 +4946,7 @@
       "onShortlist": "On the Round 2 shortlist by the hiring owner’s decision, so not chosen again",
       "notAdvanced": "Not advanced by the hiring owner’s decision, so not chosen again",
       "round": "Round 1",
-      "interviewer": "Interviewers: you, until you schedule. Add more interviewers there: members on this job, or a guest you invite.",
+      "interviewer": "Interviewers: you, until you schedule. Add more interviewers when you schedule, or later from the round.",
       "reason": "Reason",
       "defaultReason": "First shortlist",
       "reasonRequired": "Give a reason for this choice",
@@ -5382,7 +5382,8 @@
       "withdrawFor": "Not taking part: {interviewer}, in the round with {name}",
       "addTitle": "Add an interviewer to {round} with {name}",
       "withdrawTitle": "{interviewer} is not taking part in {round}",
-      "addConsequence": "They get their own scorecard for this interview.",
+      "addConsequence": "They get their own scorecard for this interview. A guest who has not accepted yet joins the round when they do.",
+      "waiting": "Waiting for {name} to accept",
       "withdrawConsequence": "Their interview is cancelled. The round completes when the other scorecards are in.",
       "interviewer": "Interviewer",
       "choose": "Choose an interviewer",
@@ -5460,8 +5461,10 @@
       "in_progress": "In progress",
       "scorecard_due": "Scorecard due",
       "completed": "Completed",
+      "early": "Scorecard submitted before the scheduled time",
       "cancelled": "Cancelled"
     },
+    "guestPending": "{name} (Invited · not accepted yet)",
     "scorecardDueFor": "{days, plural, =0 {Due today} one {Overdue by # day} other {Overdue by # days}}",
     "schedule": {
       "open": "Schedule",
@@ -5591,8 +5594,10 @@
     },
     "calendar": {
       "title": "Interview calendar",
-      "summary": "This week: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in.",
-      "summaryPeople": "This week: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in, {people, plural, =0 {nobody} one {# person} other {# people}} to schedule.",
+      "thisWeek": "This week",
+      "weekOf": "Week of {first, date, dayMonth}",
+      "summary": "{week}: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in.",
+      "summaryPeople": "{week}: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in, {people, plural, =0 {nobody} one {# person} other {# people}} to schedule.",
       "schedule": "Schedule",
       "next": {
         "label": "Up next",
@@ -5658,6 +5663,7 @@
         "in_progress": "In progress",
         "scorecard_due": "Scorecard due",
         "completed": "Completed",
+        "early": "Scorecard submitted before the scheduled time",
         "cancelled": "Cancelled",
         "suggested": "Suggested time",
         "booked": "New",
@@ -5670,6 +5676,7 @@
         "in_progress": "Now",
         "scorecard_due": "Due",
         "completed": "Done",
+        "early": "Early",
         "cancelled": "Off",
         "withdrawn": "Out"
       },
@@ -5950,6 +5957,11 @@
     },
     "noteCount": "{count, number} of {max, number} characters",
     "rateOrMark": "Rate at least one competency before submitting, or mark its questions Not asked or Not answered. Leave the rest unrated: they stay gaps.",
+    "early": {
+      "ask": "This interview is scheduled for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}. Submit the scorecard now?",
+      "notYet": "Not yet",
+      "submitNow": "Submit now"
+    },
     "unrated": {
       "ask": "{count, plural, one {# of {of} competencies is not rated} other {# of {of} competencies are not rated}}. Submit anyway?",
       "rateThem": "Rate them",

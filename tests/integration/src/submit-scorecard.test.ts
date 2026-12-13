@@ -13,7 +13,7 @@ import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
 import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
-import type { InterviewsContract, ScorecardDraft } from '@credalent/interviews';
+import { InterviewError, type InterviewsContract, type ScorecardDraft } from '@credalent/interviews';
 import { createInterviews } from '@credalent/interviews/composition';
 import type { Competency, JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
@@ -74,8 +74,8 @@ const competency = (name: string, weightPercent: number, levelNeeded: number): C
 });
 
 /** The interviews module as apps/web wires it, with the assessment's apply replaceable to make it fail. */
-const wire = (apply: AssessmentContract['applyScoreChange']) =>
-  createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, () => NOW, {
+const wire = (apply: AssessmentContract['applyScoreChange'], clock = () => NOW) =>
+  createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, clock, {
     latestAssessment: (ctx, candidateId, jobId) => assessment.getLatestAssessment(ctx, candidateId, jobId),
     previewScoreChange: (ctx, input) => assessment.previewScoreChange(ctx, input),
     applyScoreChange: apply,
@@ -585,6 +585,45 @@ describe('Scenario: A competency not assessed in this round stays a gap', () => 
     expect(await submit(d.interviewId, await prepared(d.interviewId, untested))).toEqual({ updated: false });
     expect(await written(d.candidateId, d.interviewId)).toEqual({ ...before, status: 'completed', completed: 1 });
     expect((await latest(d.candidateId))?.backedScore).toBe(55);
+  });
+});
+
+// AIV-P1-487: a scorecard submitted before the interview's scheduled start does not count as a held interview.
+describe('Scenario: Submitting before the scheduled time', () => {
+  const START = new Date('2026-11-30T07:00:00.000Z');
+  // SAFETY: mutation check: effectiveStatus without submittedEarly -> this test failed (it listed as completed)
+  it('is not completed until its time has passed: not in Completed, not in the pack, no next round', async () => {
+    const d = await daniel();
+    await as(AYESHA, w1, (ctx) =>
+      interviews.scheduleInterview(ctx, { interviewId: d.interviewId, scheduledAt: START, interviewerUserId: LINA }),
+    );
+    await as(LINA, w1, (ctx) => interviews.startInterview(ctx, d.interviewId));
+    // Rated, so the assessment applies the change: an early scorecard is still a submitted one for the assessment.
+    await submit(d.interviewId, await prepared(d.interviewId, rated()));
+    // Stored as completed (the scorecard is in), but read as scheduled, and not counted anywhere that counts held ones.
+    expect((await written(d.candidateId, d.interviewId)).status).toBe('completed');
+    const view = await as(AYESHA, w1, (ctx) => interviews.getInterview(ctx, d.interviewId));
+    expect(view).toMatchObject({ status: 'scheduled', scorecardEarly: true });
+    const ids = (filter: 'ongoing' | 'completed') =>
+      as(AYESHA, w1, async (ctx) => (await interviews.listInterviews(ctx, filter)).map((i) => i.id));
+    expect(await ids('completed')).not.toContain(d.interviewId);
+    expect(await ids('ongoing')).toContain(d.interviewId);
+    expect(await as(AYESHA, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).not.toHaveProperty(
+      d.interviewId,
+    );
+    await expect(as(AYESHA, w1, (ctx) => interviews.planNextRound(ctx, d.interviewId))).rejects.toEqual(
+      new InterviewError('interview_not_held'),
+    );
+    // Once its time has passed it is an ordinary completed interview.
+    const later = wire(
+      (ctx, input) => assessment.applyScoreChange(ctx, input),
+      () => new Date('2026-11-30T08:00:00.000Z'),
+    );
+    expect(await as(AYESHA, w1, (ctx) => later.getInterview(ctx, d.interviewId))).toMatchObject({
+      status: 'completed',
+      scorecardEarly: false,
+    });
+    expect(await as(AYESHA, w1, (ctx) => later.submittedRecommendations(ctx, sae))).toHaveProperty(d.interviewId);
   });
 });
 

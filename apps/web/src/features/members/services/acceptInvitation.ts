@@ -16,6 +16,7 @@ import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { DESK, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { queueApprovalRequest } from '@/features/rubric/server.ts';
+import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { sessionEntry } from '@/server/publicEntry';
 import { getWorkspaces } from '@/server/workspace';
@@ -28,13 +29,15 @@ const ERRORS: Partial<Record<WorkspaceErrorCode, AcceptError>> = {
 };
 
 /**
- * A one-job hiring-owner invitation (AIV-P1-280) makes its invitee that job's hiring owner as they accept, when the job
+ * An accepted guest interviewer joins the rounds they were put on (AIV-P1-486). A one-job hiring-owner invitation (AIV-P1-280) makes its invitee that job's hiring owner as they accept, when the job
  * has none (AIV-P1-297): inviting was the recruiter's assignment. Any other invitation changes no job.
  */
-async function becomeInvitedOwner(ctx: WorkspaceContext, invitation: Invitation): Promise<void> {
+async function onAccepted(ctx: WorkspaceContext, invitation: Invitation): Promise<void> {
   // The name the inviter typed names a person who has none yet (AIV-P1-381); their own, from sign-in, is never replaced.
   if (invitation.name)
     await getIdentity().setDisplayName(ctx.userId, invitation.name, { tx: ctx.tx, onlyIfEmpty: true });
+  // A guest interviewer put on a round before accepting joins it now (AIV-P1-486).
+  if (invitation.role === 'interviewer') await getInterviews().activatePendingInterviewers(ctx, invitation.id);
   const [jobId] = invitation.jobIds;
   if (!jobId || !invitesOwnerOf(invitation, jobId)) return;
   const assigned = await getJobs().assignInvitedOwner(ctx, jobId, {
@@ -64,7 +67,7 @@ export const acceptInvitation = sessionEntry(
     const user = await getIdentity().getUser(userId);
     if (!user) redirect(NO_ACCESS);
     try {
-      await getWorkspaces().acceptInvitation({ userId, email: user.email }, token.data, becomeInvitedOwner);
+      await getWorkspaces().acceptInvitation({ userId, email: user.email }, token.data, onAccepted);
     } catch (error) {
       if (error instanceof WorkspacePausedError) return { error: 'paused' };
       const known = error instanceof WorkspaceError ? ERRORS[error.code] : undefined;

@@ -2,14 +2,25 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Label, PreviewConfirmCard, Select, Textarea } from '@credalent/ui';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { PANEL_REASON_MAX, type PanelView } from '../domain/interviews.ts';
-import type { InterviewerOption } from '../domain/schedule.ts';
+import { interviewersFor, type InterviewerOption } from '../domain/schedule.ts';
 
+// AIV-P1-486: the list is the job's members who may interview and its guests not accepted yet, and "Invite a guest"
+// opens from here too.
 // AIV-P1-281: "Add interviewer" to a scheduled round, and "Not taking part" for one of a round's interviewers. No
 // artboard draws either; both take the shared preview-confirm card with a reason, which the audit log records.
 
-export function PanelDialog({ view, interviewers }: { view: PanelView; interviewers: InterviewerOption[] }) {
+export function PanelDialog({
+  view,
+  interviewers,
+  guest,
+}: {
+  view: PanelView;
+  interviewers: InterviewerOption[];
+  /** "Invite a guest interviewer" for the row's job (AIV-P1-486). */
+  guest?: ReactNode;
+}) {
   const t = useTranslations('interviews.panel');
   const tr = useTranslations('interviews');
   const id = useId();
@@ -48,16 +59,21 @@ export function PanelDialog({ view, interviewers }: { view: PanelView; interview
               onChange={(event) => view.onInterviewerChange(event.target.value)}
             >
               <option value="">{t('choose')}</option>
-              {interviewers
+              {interviewersFor(interviewers, row?.jobId)
                 .filter((option) => option.value !== row?.interviewerUserId)
+                // A guest already waiting on this round is not offered again.
+                .filter(
+                  (option) => !(option.pending && row?.guestsWaiting?.some((g) => g.invitationId === option.value)),
+                )
                 .map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {option.pending ? tr('guestPending', { name: option.label }) : option.label}
                   </option>
                 ))}
             </Select>
           </div>
         )}
+        {adding && guest}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-reason`}>{t('reason')}</Label>
           <Textarea
