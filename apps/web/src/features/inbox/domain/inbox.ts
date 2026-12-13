@@ -12,7 +12,18 @@ export const PAGE_SIZE = 25;
 
 /** A first pass as a row shows it, or why there is none yet. */
 export type RowFirstPass =
-  | { status: 'done'; backed: number; of: number; nextStep: NextStep; restsOn: RestsOn }
+  | {
+      status: 'done';
+      backed: number;
+      of: number;
+      /**
+       * Each shown must-have in the first pass's order, named from the job's approved scoring guide (null when it cannot
+       * be read): backed counts, a claim counts zero (AGENTS.md 1.6).
+       */
+      mustHaves: { name: string | null; status: 'backed' | 'claim' | 'none' }[];
+      nextStep: NextStep;
+      restsOn: RestsOn;
+    }
   | { status: 'awaiting_rubric' | 'pending' };
 
 export type InboxRow = {
@@ -63,6 +74,8 @@ export type InboxJob = {
   needsLook?: ReadonlySet<string>;
   /** The people who answered this job's open evidence request (AIV-P1-276); absent: none. */
   answered?: ReadonlySet<string>;
+  /** The approved scoring guide's competency names by id, for the must-haves' names; absent: they are numbered. */
+  competencyNames?: ReadonlyMap<string, string>;
 };
 
 const backed = (row: Pick<InboxRow, 'firstPass'>) => (row.firstPass.status === 'done' ? row.firstPass.backed : -1);
@@ -82,7 +95,11 @@ const sameCv = (applications: NewApplication[]) => {
   return hashes.every((h) => h.size > 0) && new Set(hashes.flatMap((h) => [...h])).size === 1;
 };
 
-const shown = (firstPasses: JobFirstPasses, candidateId: string): RowFirstPass => {
+const shown = (
+  firstPasses: JobFirstPasses,
+  candidateId: string,
+  names: ReadonlyMap<string, string> | undefined,
+): RowFirstPass => {
   if (firstPasses.status === 'awaiting_rubric') return { status: 'awaiting_rubric' };
   const found: FirstPass | undefined = firstPasses.firstPasses.find((f) => f.candidateId === candidateId);
   return found
@@ -90,6 +107,7 @@ const shown = (firstPasses: JobFirstPasses, candidateId: string): RowFirstPass =
         status: 'done',
         backed: found.backed,
         of: found.mustHaves.length,
+        mustHaves: found.mustHaves.map((m) => ({ name: names?.get(m.competencyId) ?? null, status: m.status })),
         nextStep: found.nextStep,
         restsOn: found.restsOn,
       }
@@ -119,7 +137,7 @@ export function toInbox(
         sameCv: false,
         applicationId: application.applicationId,
         applicationIds: [],
-        firstPass: shown(job.firstPasses, application.personId),
+        firstPass: shown(job.firstPasses, application.personId, job.competencyNames),
         submittedAt: null,
         latest: new Date(Math.max(...application.arrivals.map((a) => a.receivedAt.getTime()))),
         needsLook: job.needsLook?.has(application.personId) ?? false,

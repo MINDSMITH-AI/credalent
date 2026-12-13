@@ -57,7 +57,6 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
   ],
   ['evidence-portal/components/PortalPage.tsx', 2, 'the preview frame of the whole page and an info note'],
   ['gallery/components/BrandSection.tsx', 1, 'a swatch tile in the gallery'],
-  ['import/components/AddCvs.tsx', 1, 'a dashed drop zone'],
   ['insights/components/ValueLegend.tsx', 1, 'a legend strip'],
   [
     'interviews/components/SummaryCards.tsx',

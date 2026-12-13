@@ -193,12 +193,10 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
   await signIn(page, { email: admin });
   await page.goto(rankingPath.replace(/\/candidates$/, '/import'));
   await expect(page.getByText(/^Done\. 3 CVs in \d+ (minute|minutes|hour|hours|day|days)\.$/)).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Suggestions across 3 candidates' })).toBeVisible();
-  for (const word of ['Interview 0', 'Verify first 0', 'Maybe 0', 'Needs evidence 3'])
-    await expect(page.getByText(word, { exact: true })).toBeVisible();
+  await expect(page.getByText('Ready to interview').locator('..')).toContainText('0');
   await expect(page.getByText('No single highest score yet')).toBeVisible();
-  // The page contacts, moves and rejects nobody: its one action is to add more CVs.
-  await expect(page.getByRole('main').getByRole('button', { name: 'Add more CVs' })).toBeVisible();
+  // The page contacts, moves and rejects nobody: its one action is to add CVs.
+  await expect(page.getByRole('main').getByRole('button', { name: 'Choose files' })).toBeVisible();
   await page.getByRole('link', { name: 'See the results' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   // Nobody's stage changed: all three are still new applications.

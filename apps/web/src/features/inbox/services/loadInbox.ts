@@ -6,7 +6,7 @@ import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
-import { getJobs } from '@/server/jobs';
+import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { toInbox, type InboxData, type InboxJob } from '../domain/inbox.ts';
 
@@ -21,11 +21,12 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
   const result = await inActiveWorkspace(async (ctx) => {
     const jobs = (await getJobs().listJobs(ctx)).filter((job) => job.stage !== 'closed');
     const loaded: InboxJob[] = [];
-    // shortcut: two reads per open job (three, and the whole read twice, on the Inbox page: the sidebar's count reads it
+    // shortcut: two reads per open job (five, and the whole read twice, on the Inbox page: the sidebar's count reads it
     // without CV statuses), and every new application is read at once (the client pages through them 25 at a time), on
     // every full load of the recruiter app since the sidebar counts it; add one cross-job, cursor-paged read to intake and
     // assessment (and a count-only read for the sidebar) when a workspace runs dozens of open jobs or thousands of new
-    // applications.
+    // applications. The approved rubric names are one read per open job too: make it one rubric read for all open
+    // jobs when that grows.
     for (const job of jobs) {
       const applications = await getIntake().listNewApplications(ctx, job.id);
       // AIV-P1-267: whose CV a person must read, for "CV needs a look", linked from Add CVs.
@@ -37,6 +38,9 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
       // the profile still lists the answers; read the newest sent request per candidate (as `getRequestAnswers` does) if
       // recruiters close requests before acting on them.
       const requests = needsLook ? await getEvidence().listOpenRequests(ctx, job.id) : [];
+      // The must-haves' names, from the approved scoring guide (the page's read; the sidebar's count skips it). Read only
+      // after listNewApplications authorised the job: approvedRubric lifts the job scope.
+      const rubric = needsLook ? await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, job.id) : null;
       loaded.push({
         id: job.id,
         title: job.title,
@@ -44,6 +48,7 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
         firstPasses: await getAssessment().listFirstPasses(ctx, job.id),
         needsLook: new Set(statuses.filter(needsPerson).map((s) => s.candidateId)),
         answered: new Set(requests.filter((r) => r.status === 'answered').map((r) => r.candidateId)),
+        ...(rubric && { competencyNames: new Map(rubric.competencies.map((c) => [c.id, c.name])) }),
       });
     }
     return loaded;

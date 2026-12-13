@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, UploadIcon } from '@credalent/ui';
+import { Button, Card, Tile, UploadIcon } from '@credalent/ui';
 import type { ComponentProps } from 'react';
 import { AddApplicantsDialog } from '@/features/add-applicants';
 
@@ -27,9 +27,9 @@ export function CvSourceCard({
   return (
     <Card className={className}>
       <div className="flex flex-col gap-2.5">
-        <span className="grid size-8 flex-none place-items-center rounded-control bg-surface-subtle text-text-2">
+        <Tile className="self-start">
           <UploadIcon className="size-4 stroke-[1.75]" />
-        </span>
+        </Tile>
         <Heading className="text-card text-text">{t('title')}</Heading>
         <p className="text-meta text-text-2">{body}</p>
         <div>

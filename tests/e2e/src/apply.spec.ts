@@ -118,7 +118,11 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   const recruiter = await (await browser.newContext()).newPage();
   await signIn(recruiter, { email: EMPLOYER });
   await recruiter.goto('/app/inbox');
-  const row = recruiter.getByRole('row').filter({ has: recruiter.getByText(name, { exact: true }) });
+  const row = recruiter
+    .getByRole('region', { name: 'New applications, strongest first pass first' })
+    .getByRole('listitem')
+    .filter({ has: recruiter.getByText(name, { exact: true }) });
+  await recruiter.getByRole('button', { name: `Show details for ${name}` }).click();
   await expect(row).toContainText('Careers page');
   await recruiter.context().close();
 

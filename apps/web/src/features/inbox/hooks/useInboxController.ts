@@ -13,6 +13,8 @@ export function useInboxController(data: InboxData) {
     status: 'ready' as const,
     data,
     view,
+    /** Everyone in the open view, for "Assess all"; `rows` is the page shown. */
+    allRows: rows,
     rows: rows.slice(0, shown),
     total: rows.length,
     onViewChange(next: string) {
