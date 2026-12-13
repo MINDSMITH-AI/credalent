@@ -267,15 +267,8 @@ for (const [width, height] of [
   test(`the value dashboard's two rows share column x positions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openValue(page);
-    const x = async (name: string) =>
-      (
-        await (
-          name === 'Supporting metrics'
-            ? // Not a landmark (axe landmark-unique): its card is the table's parent section.
-              page.getByRole('table', { name }).locator('xpath=ancestor::section[1]')
-            : page.getByRole('region', { name })
-        ).boundingBox()
-      )?.x;
+    // Credalent Blue: Supporting metrics is a region of Kpi cards, no longer a table.
+    const x = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.x;
     const second = await x('Where evidence is thin');
     expect(await x('Supporting metrics')).toBe(second);
     if (width >= 1024) expect(await x('Interviews per hire')).toBe(await x('Needs a human decision'));
