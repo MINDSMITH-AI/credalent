@@ -111,6 +111,21 @@ describe('Card', () => {
     expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: 'Evidence' })).toBeTruthy();
   });
+
+  // SAFETY: mutation check: Card ignored `as` -> failed; kept p-6 under `flush` -> failed; dropped contentClassName -> failed
+  it('renders as the element asked for, without padding when flush, with body layout', () => {
+    render(
+      <ul>
+        <Card as="li" flush contentClassName="flex gap-2">
+          <p>Row</p>
+        </Card>
+      </ul>,
+    );
+    const card = screen.getByRole('listitem');
+    expect(card.className).toContain('rounded-card');
+    expect(card.className).not.toContain('p-6');
+    expect(screen.getByText('Row').parentElement?.className).toBe('flex gap-2');
+  });
 });
 
 describe('IconButton', () => {

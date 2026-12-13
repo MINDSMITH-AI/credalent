@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { StatusBadge } from '@credalent/ui';
+import { StatusBadge, Card } from '@credalent/ui';
 import { useId } from 'react';
 import type { ApprovalModeView } from '../domain/workspaces.ts';
 import { ReasonedChange } from './ReasonedChange.tsx';
@@ -16,10 +16,7 @@ export function ApprovalMode(view: ApprovalModeView) {
   const next = view.required ? 'off' : 'on';
   const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-border bg-surface p-4 shadow-1"
-    >
+    <Card as="section" aria-labelledby={titleId} contentClassName="flex flex-wrap items-center gap-x-6 gap-y-3">
       <div className="flex min-w-0 grow flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 id={titleId} className="text-card text-text">
@@ -51,6 +48,6 @@ export function ApprovalMode(view: ApprovalModeView) {
         onConfirm={view.onConfirm}
         done={view.done === null ? null : view.done ? t('doneOn') : t('doneOff')}
       />
-    </section>
+    </Card>
   );
 }

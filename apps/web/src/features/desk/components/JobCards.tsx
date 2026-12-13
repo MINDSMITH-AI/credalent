@@ -24,7 +24,7 @@
 //   is a button posting the audited switch, never a link carrying a workspace id.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
+import { ReviewBadge, ValueBasis, buttonClassName, Card as SharedCard } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Score } from '@/features/ranking';
@@ -81,14 +81,14 @@ function Card({ job }: { job: JobCard }) {
   );
   if (total === 0 || job.best === null)
     return (
-      <li className="flex flex-col gap-2 rounded-card border border-border bg-surface p-5 shadow-1">
+      <SharedCard as="li" contentClassName="flex flex-col gap-2">
         <h3 className="text-card font-bold">{job.title}</h3>
         <span className="text-meta text-text-2">{t('noBest')}</span>
         <div className="mt-1">{link}</div>
-      </li>
+      </SharedCard>
     );
   return (
-    <li className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5 shadow-1">
+    <SharedCard as="li" contentClassName="flex flex-col gap-3.5">
       <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-card font-bold">{job.title}</h3>
         <span className="text-meta text-text-2">
@@ -119,7 +119,7 @@ function Card({ job }: { job: JobCard }) {
         </span>
         {link}
       </div>
-    </li>
+    </SharedCard>
   );
 }
 

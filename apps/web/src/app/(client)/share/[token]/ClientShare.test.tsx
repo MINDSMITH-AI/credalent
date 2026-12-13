@@ -95,7 +95,10 @@ const card = (name: string) => screen.getByRole('article', { name });
 const badges = () =>
   screen
     .getAllByRole('article')
-    .map((a) => `${a.querySelector('h2')?.textContent}: ${a.firstElementChild?.textContent}`);
+    .map(
+      (a) =>
+        `${a.querySelector('h2')?.textContent}: ${within(a).getByText(/^(?:Recommended|Option \d+)$/).textContent}`,
+    );
 const answer = (name: string, choice: string) =>
   within(screen.getByRole('radiogroup', { name: `Your answer for ${name}` })).getByRole('radio', { name: choice });
 

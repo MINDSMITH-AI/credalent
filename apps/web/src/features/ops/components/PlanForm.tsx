@@ -323,7 +323,7 @@ export function PlanForm(view: PlanFormView) {
             className="flex flex-col gap-3 rounded-control border border-text p-4"
           >
             <h2 className="text-body font-semibold text-text">{t('new.previewTitle')}</h2>
-            <div className="flex max-w-80 flex-col gap-2 rounded-card border border-border bg-surface p-5">
+            <Card className="max-w-80" contentClassName="flex flex-col gap-2">
               <span className="text-[18px] font-bold text-text">{plan.name}</span>
               <span className="text-meta text-text-2">{plan.description}</span>
               <span>
@@ -331,7 +331,7 @@ export function PlanForm(view: PlanFormView) {
                 <span className="text-meta text-text-2">{card.rest}</span>
               </span>
               <span className="text-meta text-text-2">{card.includes}</span>
-            </div>
+            </Card>
             <p className="text-meta text-text-2">{t('new.draftNote')}</p>
             {view.failure && (
               <p role="alert" className="text-meta font-semibold text-err-text">

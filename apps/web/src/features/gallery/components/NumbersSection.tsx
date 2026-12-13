@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Mix, Pipeline, Ring, Stat, Vbar } from '@credalent/ui';
+import { Card, Mix, Pipeline, Ring, Stat, Vbar } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
@@ -67,9 +67,9 @@ export function NumbersSection() {
       </State>
       <State title={n.pipeline}>
         <Pipeline stages={stages} current={1} />
-        <div className="max-w-lg rounded-card border border-border bg-surface p-4">
+        <Card className="max-w-lg">
           <Pipeline stages={stages} current={1} mini />
-        </div>
+        </Card>
       </State>
     </Section>
   );

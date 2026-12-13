@@ -2,7 +2,7 @@
 
 import { FEEDBACK_MAX } from '@credalent/decisions';
 import { useTranslations } from '@credalent/i18n/react';
-import { BrandStrip, BrandTile, Button, Label, SegmentedControl, Textarea } from '@credalent/ui';
+import { BrandStrip, BrandTile, Button, Label, SegmentedControl, Textarea, Card as SharedCard } from '@credalent/ui';
 import Image from 'next/image';
 import { useId, type ReactNode } from 'react';
 import { Score } from '@/features/ranking';
@@ -112,9 +112,11 @@ export function ClientPage({
             </h1>
           </div>
           {page.note && (
-            <section
+            <SharedCard
+              as="section"
               aria-label={t('noteLabel')}
-              className="flex max-w-105 items-start gap-3 rounded-card border border-border bg-surface px-4.5 py-4"
+              className="max-w-105"
+              contentClassName="flex items-start gap-3"
             >
               {page.recruiter && (
                 <span
@@ -129,7 +131,7 @@ export function ClientPage({
                 <br />
                 <span className="whitespace-pre-line">{page.note}</span>
               </p>
-            </section>
+            </SharedCard>
           )}
         </div>
         <ol className="grid gap-4.5 md:grid-cols-3">
@@ -139,7 +141,7 @@ export function ClientPage({
             </li>
           ))}
         </ol>
-        <section className="grid gap-7 rounded-card border border-border bg-surface p-5.5 md:grid-cols-2">
+        <SharedCard as="section" contentClassName="grid gap-7 md:grid-cols-2">
           <div className="flex flex-col gap-3">
             <h2 className="font-display text-section font-semibold">{t('sideBySide')}</h2>
             {page.members.map((m) => (
@@ -166,7 +168,7 @@ export function ClientPage({
             <p>{t.rich('verified', { b: term })}</p>
             <p>{t('contact')}</p>
           </div>
-        </section>
+        </SharedCard>
         <p className="flex items-center justify-center gap-2 text-meta text-text-2">
           <Image src="/brand/credalent-mark.png" alt="" width={14} height={14} className="rounded-xs" />
           {t('prepared')}
@@ -236,9 +238,11 @@ function Card({
   const missing = choices?.missing.includes(m.candidateId) ?? false;
   const noText = choices?.needsText.includes(m.candidateId) ?? false;
   return (
-    <article
+    <SharedCard
+      as="article"
       aria-labelledby={`${id}-name`}
-      className={`flex w-full flex-col gap-4 rounded-card border border-border bg-surface p-5.5 ${m.recommended ? 'ring-2 ring-text' : ''}`}
+      className={m.recommended ? 'w-full ring-2 ring-text' : 'w-full'}
+      contentClassName="flex flex-col gap-4"
     >
       {/* SAFETY: "Recommended" only from the recruiter's choice, never the first position (AIV-P1-471, AGENTS.md 1.5). */}
       <span
@@ -312,6 +316,6 @@ function Card({
           />
         )}
       </div>
-    </article>
+    </SharedCard>
   );
 }

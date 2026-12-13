@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { LevelMeter } from '@credalent/ui';
+import { LevelMeter, Card } from '@credalent/ui';
 import Link from 'next/link';
 import { type CSSProperties, type ReactNode } from 'react';
 import { JobCard, JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
@@ -98,7 +98,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
         </ul>
       </section>
 
-      <section aria-labelledby="new-jobs" className="min-w-0 rounded-card border border-border bg-surface shadow-1">
+      <Card as="section" flush aria-labelledby="new-jobs" className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3.5">
           <h2 id="new-jobs" className={`${display} text-[20px] leading-[1.15]`}>
             {t('candidate.home.newTitle')}
@@ -126,7 +126,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
       {/* An ink panel (dark tokens in either theme), like the website's pilot band. */}
       <div

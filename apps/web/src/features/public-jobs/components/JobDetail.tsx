@@ -1,6 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { dayAsDate, type Contract, type WorkPattern } from '@credalent/jobs';
-import { Button, buttonClassName, LevelMeter } from '@credalent/ui';
+import { Button, buttonClassName, LevelMeter, Card } from '@credalent/ui';
 import Link from 'next/link';
 import { candidateEvidenceText } from '../domain/jobs-list.ts';
 
@@ -45,7 +45,6 @@ export type JobDetailProps = {
 };
 
 const section = 'font-display text-section tracking-tight';
-const card = 'flex flex-col gap-3 rounded-card border border-border bg-surface p-6 shadow-1';
 
 export function JobDetail(props: JobDetailProps) {
   const t = useTranslations();
@@ -75,7 +74,7 @@ export function JobDetail(props: JobDetailProps) {
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-6 lg:flex-[7]">
-          <section aria-labelledby="about" className={card}>
+          <Card as="section" aria-labelledby="about" contentClassName="flex flex-col gap-3">
             <h2 id="about" className={section}>
               {t('candidate.job.aboutTitle')}
             </h2>
@@ -92,7 +91,7 @@ export function JobDetail(props: JobDetailProps) {
                 </div>
               ))}
             </dl>
-          </section>
+          </Card>
 
           <section aria-labelledby="needs" className="flex flex-col gap-3">
             <h2 id="needs" className={section}>

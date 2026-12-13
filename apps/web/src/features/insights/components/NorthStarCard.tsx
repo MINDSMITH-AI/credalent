@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogClose, DialogFooter, Input, Label, ValueBasis } from '@credalent/ui';
+import { Button, Dialog, DialogClose, DialogFooter, Input, Label, ValueBasis, Card } from '@credalent/ui';
 import { useId, type CSSProperties } from 'react';
 import {
   barWidths,
@@ -106,9 +106,11 @@ export function NorthStarCard({
   const [wBase, wPass, wProj, wObs] = barWidths([base, passLine, projection, actual]);
   const hires = hiresOf(reading);
   return (
-    <section
+    <Card
+      as="section"
       aria-labelledby="north-star-title"
-      className="flex min-w-0 flex-col lg:col-span-5 justify-between gap-6 rounded-card border border-border bg-surface p-6 shadow-1"
+      className="flex min-w-0 flex-col lg:col-span-5"
+      contentClassName="flex flex-1 flex-col justify-between gap-6"
     >
       <h2 id="north-star-title" className="font-display text-section text-text">
         {t('title')}
@@ -155,7 +157,7 @@ export function NorthStarCard({
         </p>
         {baseline && <BaselineDialog view={baseline} />}
       </div>
-    </section>
+    </Card>
   );
 }
 

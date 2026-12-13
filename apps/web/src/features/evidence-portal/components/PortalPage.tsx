@@ -1,5 +1,6 @@
 'use client';
 
+import { Card } from '@credalent/ui';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
   BrandTile,
@@ -255,7 +256,7 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
         <p className="max-w-[62ch] text-[16px] leading-6 text-text-2">{t('sentLead', { jobTitle: page.jobTitle })}</p>
       </div>
       {!deleted && (
-        <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-6 shadow-1">
+        <Card contentClassName="flex flex-col gap-3">
           <p className="max-w-[62ch]">{t('deleteLead', { jobTitle: page.jobTitle })}</p>
           {phase === 'confirming' || phase === 'deleting' ? (
             <fieldset className="flex flex-col gap-3">
@@ -290,7 +291,7 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
               </span>
             )}
           </output>
-        </div>
+        </Card>
       )}
       {/* Mounted with the page: a status region that mounts with its text already in it is often not announced. */}
       <SuccessBanner>{deleted && t('deleted')}</SuccessBanner>
@@ -325,10 +326,7 @@ function Item({
   const error = state.tooLarge ? t('portal.tooLarge') : upload.phase === 'error' ? t(`files.${upload.message}`) : null;
   const claim = item.listedProfile ? t('portal.listedProfile.claim', { login: item.claim }) : item.claim;
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-6 shadow-1"
-    >
+    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
       <h2 id={`${id}-title`} className="font-display text-section text-text">
         {/* A claim on two competencies is one item naming both (AIV-P1-172). */}
         {item.listedProfile
@@ -406,7 +404,7 @@ function Item({
         checked={state.interview}
         onChange={(event) => model.onInterview(item.competencyId, event.target.checked)}
       />
-    </section>
+    </Card>
   );
 }
 
@@ -415,10 +413,7 @@ function LoginItem({ n, model }: { n: number; model: PortalModel }) {
   const t = useTranslations('portal.login');
   const id = useId();
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-6 shadow-1"
-    >
+    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
       <h2 id={`${id}-title`} className="font-display text-section text-text">
         {t('title', { n })}
       </h2>
@@ -445,7 +440,7 @@ function LoginItem({ n, model }: { n: number; model: PortalModel }) {
           </span>
         )}
       </div>
-    </section>
+    </Card>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Checkbox, FilePicker, Input, Label } from '@credalent/ui';
+import { Button, buttonClassName, Checkbox, FilePicker, Input, Label, Card } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
@@ -38,7 +38,6 @@ type Props = {
   model: ApplyModel;
 };
 
-const card = 'flex flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-1';
 const sectionTitle = 'font-display text-section text-text';
 
 /** The word that marks a field the candidate may leave blank; required fields carry no mark. */
@@ -138,7 +137,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             )}
           </p>
         )}
-        <section aria-labelledby={`${id}-about`} className={card}>
+        <Card as="section" aria-labelledby={`${id}-about`} contentClassName="flex flex-col gap-4">
           <h2 id={`${id}-about`} className={sectionTitle}>
             {t('about')}
           </h2>
@@ -177,8 +176,8 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
               />
             </div>
           </div>
-        </section>
-        <section aria-labelledby={`${id}-cv`} className={card}>
+        </Card>
+        <Card as="section" aria-labelledby={`${id}-cv`} contentClassName="flex flex-col gap-4">
           <h2 id={`${id}-cv`} className={sectionTitle}>
             {t('cv')}
           </h2>
@@ -202,8 +201,8 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             error={cvError}
             onSelect={([file]) => file && model.onFile(file)}
           />
-        </section>
-        <section aria-labelledby={`${id}-work`} className={card}>
+        </Card>
+        <Card as="section" aria-labelledby={`${id}-work`} contentClassName="flex flex-col gap-4">
           <h2 id={`${id}-work`} className={sectionTitle}>
             {t('work')}
           </h2>
@@ -232,7 +231,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             </div>
           ))}
           {errors.workLinks && <Message id={`${id}-links-error`}>{t(`errors.${errors.workLinks}`)}</Message>}
-        </section>
+        </Card>
         <div className="flex flex-col gap-1.5">
           <Checkbox
             className="min-h-11! items-start py-2"

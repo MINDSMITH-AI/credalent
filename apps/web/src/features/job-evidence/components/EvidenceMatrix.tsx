@@ -36,6 +36,7 @@
 // - AIV-P1-468: the "CV covers" tile states how many CVs were read against the competencies and how many could not be
 //   read ("3 of 4 read against the 8 competencies · 1 could not be read"); the artboard's tile has no detail line.
 
+import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, DataTable, FilterTabs, IconButton, Kpi, buttonClassName, type DataTableColumn } from '@credalent/ui';
 import { FileText, MailQuestion } from 'lucide-react';
@@ -230,9 +231,11 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
         })}
       />
       {ready && ready.unbacked > 0 ? (
-        <section
+        <Card
+          as="section"
           aria-labelledby="evidence-next-step"
-          className="flex max-w-[60ch] flex-col gap-2.5 rounded-card border border-border bg-surface p-5 shadow-1"
+          className="max-w-[60ch]"
+          contentClassName="flex flex-col gap-2.5"
         >
           <h2 id="evidence-next-step" className="font-display text-card text-text">
             {t('next.unbacked', { count: ready.unbacked })}
@@ -246,12 +249,14 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
               </Button>
             </div>
           )}
-        </section>
+        </Card>
       ) : (
         ready?.topReady && (
-          <section
+          <Card
+            as="section"
             aria-labelledby="evidence-next-step"
-            className="flex max-w-[60ch] flex-col gap-2.5 rounded-card border border-border bg-surface p-5 shadow-1"
+            className="max-w-[60ch]"
+            contentClassName="flex flex-col gap-2.5"
           >
             <h2 id="evidence-next-step" className="font-display text-card text-text">
               {t('next.title')}
@@ -263,7 +268,7 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
                 {t('next.ranking')}
               </Link>
             </div>
-          </section>
+          </Card>
         )
       )}
     </section>

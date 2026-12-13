@@ -1,5 +1,6 @@
 'use client';
 
+import { Card } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
@@ -305,9 +306,11 @@ function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<ty
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section
+    <Card
+      as="section"
       aria-labelledby={id}
-      className="flex items-start gap-4.5 rounded-card border border-border bg-surface p-5.5 shadow-1 max-sm:flex-col max-sm:gap-3 max-sm:p-3"
+      className="max-sm:p-3"
+      contentClassName="flex items-start gap-4.5 max-sm:flex-col max-sm:gap-3"
     >
       <span
         aria-hidden="true"
@@ -321,7 +324,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
         </h3>
         {children}
       </div>
-    </section>
+    </Card>
   );
 }
 

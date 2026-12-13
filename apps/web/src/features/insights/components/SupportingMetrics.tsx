@@ -2,7 +2,7 @@
 
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
-import { DataTable, ValueBasis, type DataTableColumn } from '@credalent/ui';
+import { DataTable, ValueBasis, type DataTableColumn, Card } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { basisKind, figure, isApproximate, splitEmpty, type MetricReading, type NextStep } from '../domain/value.ts';
@@ -135,9 +135,7 @@ export function SupportingMetrics({ view }: { view: SupportingView }) {
   const { filled, empty } = splitEmpty(view.status === 'ready' ? view.rows : []);
   return (
     // Not a named landmark: a scrolling table names its scroll box after the caption, the same text as the heading (axe landmark-unique).
-    <section
-      className={`min-w-0 rounded-card border border-border bg-surface shadow-1 ${view.status === 'error' ? 'lg:col-span-full' : 'lg:col-span-7'}`}
-    >
+    <Card as="section" flush className={`min-w-0 ${view.status === 'error' ? 'lg:col-span-full' : 'lg:col-span-7'}`}>
       <div className="flex flex-col gap-0.5 px-5 pt-5 pb-3.5">
         <h2 className="font-display text-section text-text">{t('title')}</h2>
       </div>
@@ -159,6 +157,6 @@ export function SupportingMetrics({ view }: { view: SupportingView }) {
           {empty.map((r) => t(`metrics.${r.reading.key as Key}`)).join(', ')}
         </p>
       )}
-    </section>
+    </Card>
   );
 }

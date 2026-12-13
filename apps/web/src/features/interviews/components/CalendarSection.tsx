@@ -14,7 +14,7 @@
 // - the days follow the workspace's work week (Mon to Fri, Sun to Thu or 7 days, AIV-P1-354); a day outside it that
 //   holds an interview is drawn with the note "Outside your work week".
 import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, SegmentedControl, Tooltip } from '@credalent/ui';
+import { Button, SegmentedControl, Tooltip, Card } from '@credalent/ui';
 import dynamic from 'next/dynamic';
 import { use, useRef, type RefObject } from 'react';
 import { LOOKS, SHOWS, type CalendarLook, type CalendarView } from '../domain/calendar.ts';
@@ -36,7 +36,6 @@ function Loading() {
   return <p className="p-4 text-body text-text-2">{t('loading')}</p>;
 }
 
-const panel = 'flex flex-col rounded-card border border-border bg-surface p-4.5 shadow-1';
 /** Named where the state is always explained; the other two only when one is on show. */
 const ALWAYS: CalendarLook[] = ['next', 'today', 'upcoming', 'scorecard_due', 'completed'];
 
@@ -91,11 +90,7 @@ export function CalendarSection({
         <div
           className={`grid grid-cols-1 items-start gap-5 ${isList ? '' : '@min-[68rem]:grid-cols-[minmax(0,1fr)_22.5rem]'}`}
         >
-          <section
-            ref={calendar}
-            aria-label={c('title')}
-            className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-1"
-          >
+          <Card as="section" flush ref={calendar} aria-label={c('title')} className="min-w-0 overflow-hidden">
             <Toolbar view={view} heading={heading} />
             {!view.ready ? (
               <Loading />
@@ -140,26 +135,33 @@ export function CalendarSection({
                 <Legend view={view} />
               </>
             )}
-          </section>
+          </Card>
           <div
             className={`grid grid-cols-1 items-start gap-4 ${isList ? 'md:grid-cols-2' : 'md:grid-cols-2 @min-[68rem]:grid-cols-1'}`}
           >
-            <section
+            <Card
+              as="section"
               ref={selected}
               id={selectedId}
               tabIndex={-1}
               aria-labelledby={`${selectedId}-title`}
-              className={`${panel} gap-2.5`}
+              contentClassName="flex flex-col gap-2.5"
             >
               <h2 id={`${selectedId}-title`} className="text-meta font-semibold text-text-2">
                 {c('selected.title')}
               </h2>
               <SelectedInterview key={view.selected?.id} view={view} schedule={schedule} />
-            </section>
+            </Card>
             {(schedule || view.untimed.length > 0) && (
-              <section ref={queue} tabIndex={-1} aria-label={c('queue.title')} className={`${panel} gap-3.5`}>
+              <Card
+                as="section"
+                ref={queue}
+                tabIndex={-1}
+                aria-label={c('queue.title')}
+                contentClassName="flex flex-col gap-3.5"
+              >
                 <ToSchedule view={view} schedule={schedule} />
-              </section>
+              </Card>
             )}
           </div>
         </div>
