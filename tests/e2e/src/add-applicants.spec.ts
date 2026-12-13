@@ -275,7 +275,7 @@ test('Scenario: Filter by missing evidence', async ({ page }) => {
 
 test('Scenario: Job without an approved scoring guide, and no applicants', async ({ page }) => {
   await signIn(page, { email: AP });
-  await page.goto('/app/jobs');
+  await page.goto('/app/jobs?filter=drafts');
   // Senior Product Designer has no applicants (seed.ts); its scoring guide is a draft, so it opens on the scoring guide.
   await page.getByRole('link', { name: 'Senior Product Designer' }).click();
   await page.getByRole('link', { name: /^4\. Ranking/ }).click();
@@ -367,7 +367,7 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: AP });
-    await page.goto('/app/jobs');
+    await page.goto('/app/jobs?filter=drafts');
     await page.getByRole('link', { name: 'Senior Product Designer' }).click();
     await page.getByRole('link', { name: /^4\. Ranking/ }).click();
     await expect(page).toHaveTitle('Ranking · Senior Product Designer · Credalent');

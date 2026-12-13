@@ -55,7 +55,7 @@ test.beforeAll(async () => {
 
 /** Opens the job from the Jobs list, then its Evidence stage; returns the job id. */
 async function openEvidence(page: Page, title = 'Senior AI Engineer') {
-  await page.goto('/app/jobs');
+  await page.goto(title === 'Senior Product Designer' ? '/app/jobs?filter=drafts' : '/app/jobs');
   await page.getByRole('link', { name: title }).click();
   await page
     .getByRole('navigation', { name: 'Stages of this job' })
