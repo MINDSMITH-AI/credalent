@@ -114,5 +114,5 @@ export {
   assistantAnswerSchema,
 } from './prompts/assistant.answer.ts';
 export { aiServiceFromEnv, fakeService, type AiService } from './service.ts';
-export { draftWithoutProxies } from './proxyGuard.ts';
+export { draftWithoutProxies, type GuardNote } from './proxyGuard.ts';
 export { regionsNotAboutPeople } from './regionGuard.ts';

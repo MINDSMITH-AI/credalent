@@ -19,12 +19,12 @@ expected:
       - Arabic and right-to-left design
       - Accessibility
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 471ed1a81ad6
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: ce8697834c6f
   output:
     competencies:
-      - name: Checkout Flow Design
-        evidenceExpected: Designed and shipped checkout flows for e-commerce platforms used by customers.
+      - name: Checkout flow design
+        evidenceExpected: Designs or prototypes of checkout flows for customer use
         weight: 40
         level: 4
         type: mandatory
@@ -34,8 +34,8 @@ recorded:
             start: 0
             end: 53
         claim: false
-      - name: User Research Integration
-        evidenceExpected: Translated user research findings into actionable design decisions and improvements.
+      - name: User research integration
+        evidenceExpected: Design documents or prototypes showing design decisions based on research
         weight: 25
         level: 4
         type: mandatory
@@ -45,8 +45,8 @@ recorded:
             start: 54
             end: 94
         claim: false
-      - name: Prototyping and Testing
-        evidenceExpected: Created prototypes and conducted user testing to validate design ideas before development.
+      - name: Prototyping and testing
+        evidenceExpected: Prototypes and test reports of design ideas before development
         weight: 25
         level: 4
         type: mandatory
@@ -56,10 +56,10 @@ recorded:
             start: 95
             end: 145
         claim: false
-      - name: Bilingual Design (Arabic and English)
-        evidenceExpected: Designed user interfaces supporting both Arabic and English languages, including right-to-left layouts.
+      - name: Bilingual design for Arabic and English
+        evidenceExpected: Designs or prototypes supporting both Arabic and English languages
         weight: 10
-        level: 4
+        level: 3
         type: mandatory
         citations:
           - sourceId: S1
@@ -71,36 +71,38 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: E-commerce Industry Knowledge
-        evidenceExpected: Demonstrated understanding of e-commerce business models and customer behavior in online shopping.
-        weight: 30
+      - name: E-commerce industry knowledge
+        evidenceExpected: Designs or projects related to e-commerce platforms or retail environments
+        weight: 15
         level: 3
         type: desirable
-        why: The job involves designing checkout flows for customers shopping online, implying the need for e-commerce domain knowledge, which the description does not explicitly state.
+        why: The job involves designing checkout flows for customers shopping online, implying e-commerce knowledge is
+          beneficial, but the description does not explicitly state it.
         citations:
           - sourceId: S1
             quote: You will design the checkout flows our customers use.
             start: 0
             end: 53
         claim: false
-      - name: Accessibility Design
-        evidenceExpected: Built accessible user interfaces that comply with accessibility standards to ensure usability for all users.
-        weight: 20
+      - name: Accessibility design
+        evidenceExpected: Designs or guidelines ensuring accessibility compliance and usability
+        weight: 10
         level: 3
         type: desirable
-        why: Designing checkout flows and bilingual interfaces implies the need for accessibility considerations, but the description does not mention it explicitly.
+        why: Designing checkout flows for diverse customers in multiple languages implies a need for accessibility
+          considerations, though not explicitly mentioned.
         citations:
           - sourceId: S1
-            quote: You will design the checkout flows our customers use.
-            start: 0
-            end: 53
+            quote: Our customers shop in Arabic and English across the UAE and Saudi Arabia.
+            start: 146
+            end: 219
         claim: false
   matches:
-    Interaction design craft: Checkout Flow Design
-    Research to decisions: User Research Integration
-    Prototyping: Prototyping and Testing
+    Interaction design craft: Checkout flow design
+    Research to decisions: User research integration
+    Prototyping: Prototyping and testing
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      E-commerce Industry Knowledge: null
-      Accessibility Design: null
+      E-commerce industry knowledge: null
+      Accessibility design: null

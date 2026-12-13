@@ -36,6 +36,7 @@ import {
   type DraftCompetency,
   type DraftResult,
   type DraftRow,
+  type RedraftChange,
   type RowErrors,
 } from '../domain/draft.ts';
 
@@ -93,6 +94,8 @@ type CompetencyDraftProps = RowHandlers & {
   onCancelBalance: () => void;
   /** How many competencies the recruiter added an industry switch kept, with Undo; null when no notice shows. */
   industryKept: number | null;
+  /** What the last redraft changed (AIV-P1-485); null when nothing shows. */
+  redraftNotice: RedraftChange | null;
   onUndoIndustry: () => void;
   onAddFromPack: (competency: DraftCompetency) => void;
   /** A save was tried with no competency kept. */
@@ -235,11 +238,33 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           {t('fromDescription', { count: kept('from_description') })}
         </h3>
       )}
-      {drafted && result.leftOutNonSkill && (
+      {drafted && result.leftOutNonSkill && (result.leftOutLine || result.guardNotes.length === 0) && (
         <p className="text-body text-text">
           {result.leftOutLine ? t('leftOutLine', { line: result.leftOutLine }) : t('leftOut')}
         </p>
       )}
+      {props.redraftNotice && (
+        <div className="flex flex-col gap-1 text-body text-text">
+          <p>{t('redraftChanged', { now: props.redraftNotice.now, was: props.redraftNotice.was })}</p>
+          {props.redraftNotice.added.length > 0 && (
+            <p>{t('redraftAdded', { names: props.redraftNotice.added.join(', ') })}</p>
+          )}
+          {props.redraftNotice.removed.length > 0 && (
+            <p>{t('redraftRemoved', { names: props.redraftNotice.removed.join(', ') })}</p>
+          )}
+          {props.redraftNotice.renamed.map((r) => (
+            <p key={r.from}>{t('redraftRenamed', { from: r.from, to: r.to })}</p>
+          ))}
+        </div>
+      )}
+      {drafted &&
+        result.guardNotes.map((note) => (
+          <p key={note.kind === 'renamed' ? `r-${note.from}` : `l-${note.line}`} className="text-body text-text">
+            {note.kind === 'renamed'
+              ? t('renamed', { from: note.from, to: note.to })
+              : t('leftOutGuard', { line: note.line, reason: t(`leftOutReason.${note.reason}`) })}
+          </p>
+        ))}
       {(own.length > 0 || drafted) && (
         <DataTable
           caption={t('caption')}

@@ -1,0 +1,110 @@
+# AIV-P1-484: a line asking for an area's "experience" (synthetic). The guard renames such a competency ("GCC payments
+# experience" becomes "GCC payments") instead of dropping it, so no name asks for time spent and the line is not lost.
+id: experience-rename
+input:
+  jobType: product_management
+  title: 'Payments Product Manager'
+sources:
+  - id: S1
+    kind: job_description
+    text: |-
+      You will own the card payment flows for merchants across the GCC.
+      You bring GCC payments experience and know how to work with acquiring banks.
+      You write the specs that engineers build from.
+expected:
+  text:
+    - path: competencies[*].name
+      none: [experience]
+  judge: >-
+    At least one competency is about payments in the GCC, and it is a competency in the list, not dropped. No competency
+    name asks for time spent (it does not end in "experience").
+recorded:
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: ef33930dc6fd
+  output:
+    competencies:
+      - name: Card payment flows management
+        evidenceExpected: Product specifications or flow diagrams detailing card payment processes for merchants in the GCC
+        weight: 50
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will own the card payment flows for merchants across the GCC.
+            start: 0
+            end: 65
+        claim: false
+      - name: GCC payments
+        evidenceExpected: Documentation or project records showing work with payment systems specific to the GCC region
+        weight: 30
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You bring GCC payments experience and know how to work with acquiring banks.
+            start: 66
+            end: 142
+        claim: false
+      - name: Collaboration with acquiring banks
+        evidenceExpected: Communication records or project plans involving coordination with acquiring banks
+        weight: 10
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You bring GCC payments experience and know how to work with acquiring banks.
+            start: 66
+            end: 142
+        claim: false
+      - name: Writing technical specifications for engineers
+        evidenceExpected: Technical specification documents written for engineering teams to implement payment features
+        weight: 10
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You write the specs that engineers build from.
+            start: 143
+            end: 189
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Knowledge of payment security standards (e.g., PCI DSS)
+        evidenceExpected: Security compliance documentation or audit reports related to payment products
+        weight: 20
+        level: 3
+        type: desirable
+        why: The job involves managing card payment flows but does not mention security standards, which are critical in
+          payments product management.
+        citations:
+          - sourceId: S1
+            quote: You will own the card payment flows for merchants across the GCC.
+            start: 0
+            end: 65
+        claim: false
+      - name: Experience with payment gateway technologies
+        evidenceExpected: Technical documentation or project records involving payment gateway integration or management
+        weight: 20
+        level: 3
+        type: desirable
+        why:
+          Managing card payment flows implies interaction with payment gateways, but the description does not explicitly
+          mention this technology.
+        citations:
+          - sourceId: S1
+            quote: You will own the card payment flows for merchants across the GCC.
+            start: 0
+            end: 65
+        claim: false
+  judge:
+    pass: true
+    reason:
+      "All rubric points are met: at least one listed competency is about payments in the GCC, and no competency name
+      asks for time spent or ends in 'experience'."
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Knowledge of payment security standards (e.g., PCI DSS): null
+      Experience with payment gateway technologies: null

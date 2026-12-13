@@ -19,12 +19,12 @@ expected:
       - Payments domain
       - Working under regulation
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: c168586bf5ce
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 2adb416d0f23
   output:
     competencies:
-      - name: Product Discovery with Merchants
-        evidenceExpected: Built and shipped product features based on direct discovery sessions and feedback from merchants.
+      - name: Product discovery with merchants
+        evidenceExpected: Product discovery documents or merchant feedback reports showing engagement and insights gathered
         weight: 40
         level: 4
         type: mandatory
@@ -34,9 +34,9 @@ recorded:
             start: 0
             end: 68
         claim: false
-      - name: Setting and Reporting Outcome Metrics
-        evidenceExpected: Defined clear outcome metrics for product initiatives and regularly reported progress and results against them.
-        weight: 30
+      - name: Setting and reporting outcome metrics
+        evidenceExpected: Reports or dashboards showing outcome metrics set and tracked for product initiatives
+        weight: 35
         level: 4
         type: mandatory
         citations:
@@ -45,10 +45,10 @@ recorded:
             start: 69
             end: 117
         claim: false
-      - name: Collaboration with Engineering and Design
-        evidenceExpected: Worked daily with engineering and design teams to deliver product features and improvements.
-        weight: 30
-        level: 4
+      - name: Collaboration with engineering and design teams
+        evidenceExpected: Project plans or meeting notes showing daily collaboration with engineering and design
+        weight: 25
+        level: 3
         type: mandatory
         citations:
           - sourceId: S1
@@ -60,24 +60,25 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Payments Industry Knowledge
-        evidenceExpected: Demonstrated understanding of payments systems, regulations, and market dynamics through product decisions or projects.
-        weight: 40
+      - name: Payments industry knowledge
+        evidenceExpected: Product plans or market analysis documents showing understanding of payments industry
+        weight: 50
         level: 3
         type: desirable
-        why: The job title is Senior Product Manager, Payments, implying domain knowledge is important but the description does not mention it explicitly.
+        why: The job title implies payments domain expertise is needed but the description does not mention it.
         citations:
           - sourceId: S1
             quote: You will run discovery with merchants and decide what we build next.
             start: 0
             end: 68
         claim: false
-      - name: Data Analysis and Interpretation
-        evidenceExpected: Analyzed product data to inform decisions and optimize outcomes, beyond just setting and reporting metrics.
-        weight: 30
+      - name: Data analysis and interpretation
+        evidenceExpected: Analytical reports or data sets used to inform product decisions
+        weight: 50
         level: 3
         type: desirable
-        why: The description mentions setting and reporting outcome metrics but does not explicitly state data analysis skills, which are implied for effective metric use.
+        why: Setting and reporting outcome metrics implies data analysis skills are needed but the description does not
+          explicitly mention it.
         citations:
           - sourceId: S1
             quote: You set outcome metrics and report against them.
@@ -85,11 +86,11 @@ recorded:
             end: 117
         claim: false
   matches:
-    Discovery to decision: Product Discovery with Merchants
-    Outcomes with metrics: Setting and Reporting Outcome Metrics
-    Working with engineering and design: Collaboration with Engineering and Design
+    Discovery to decision: Product discovery with merchants
+    Outcomes with metrics: Setting and reporting outcome metrics
+    Working with engineering and design: Collaboration with engineering and design teams
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Payments Industry Knowledge: null
-      Data Analysis and Interpretation: null
+      Payments industry knowledge: null
+      Data analysis and interpretation: null

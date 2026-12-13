@@ -38,6 +38,7 @@ const drafted = (names: string[]): DraftResult => ({
   })),
   leftOutNonSkill: false,
   leftOutLine: null,
+  guardNotes: [],
   jobType,
   industry: null,
 });

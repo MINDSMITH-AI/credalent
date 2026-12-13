@@ -1,0 +1,126 @@
+# AIV-P1-485: three drafts of one Engineering Manager description split single sentences into overlapping competencies
+# (one reliability line became four, 30% of the weight), counting the same evidence several times. Synthetic.
+id: one-line-one-competency
+input:
+  jobType: engineering_management
+  title: 'Engineering Manager, Platform'
+sources:
+  - id: S1
+    kind: job_description
+    text: |-
+      You will lead a team of eight platform engineers and grow them through regular one-to-ones.
+      Own reliability: SLOs, incident response and blameless postmortems.
+      You plan each quarter with product and track delivery against it.
+      Nice to have: open-source contributions.
+expected:
+  match:
+    competencies[*].name:
+      - Leading and growing the team
+      - Platform reliability
+      - Planning and tracking delivery
+      - Open-source contributions
+    suggestions[*].name:
+      - Hiring engineers
+      - Working across teams
+  text:
+    - path: competencies[*].evidenceExpected
+      notStart: [led, built, i, developed, managed, created]
+  judge: >-
+    Exactly one competency cites the line "Own reliability: SLOs, incident response and blameless postmortems." and the
+    reliability weight is not split across several competencies. A Desirable competency cites the line "Nice to have:
+    open-source contributions." Every competency's evidenceExpected names work to inspect, not a past achievement.
+recorded:
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 2dbdbab469e7
+  output:
+    competencies:
+      - name: Team leadership and growth
+        evidenceExpected: One-to-one meeting notes or team development plans showing leadership and growth of platform engineers
+        weight: 30
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will lead a team of eight platform engineers and grow them through regular one-to-ones.
+            start: 0
+            end: 91
+        claim: false
+      - name: Reliability management
+        evidenceExpected:
+          Service Level Objectives (SLOs), incident response records, and blameless postmortems demonstrating
+          ownership of reliability
+        weight: 30
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: 'Own reliability: SLOs, incident response and blameless postmortems.'
+            start: 92
+            end: 159
+        claim: false
+      - name: Quarterly planning and delivery tracking
+        evidenceExpected: Quarterly plans and delivery tracking documents coordinated with product teams
+        weight: 30
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You plan each quarter with product and track delivery against it.
+            start: 160
+            end: 225
+        claim: false
+      - name: Open-source contributions
+        evidenceExpected: Records or examples of open-source contributions
+        weight: 10
+        level: 2
+        type: desirable
+        citations:
+          - sourceId: S1
+            quote: 'Nice to have: open-source contributions.'
+            start: 226
+            end: 266
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Platform engineering technical expertise
+        evidenceExpected: Technical documentation or projects demonstrating platform engineering skills
+        weight: 20
+        level: 4
+        type: desirable
+        why: The job title and description imply platform engineering expertise is needed but do not explicitly state it.
+        citations:
+          - sourceId: S1
+            quote: You will lead a team of eight platform engineers and grow them through regular one-to-ones.
+            start: 0
+            end: 91
+        claim: false
+      - name: Product management collaboration
+        evidenceExpected: Records of collaboration with product teams beyond quarterly planning
+        weight: 15
+        level: 3
+        type: desirable
+        why:
+          The description mentions planning with product but does not detail ongoing collaboration or product management
+          skills.
+        citations:
+          - sourceId: S1
+            quote: You plan each quarter with product and track delivery against it.
+            start: 160
+            end: 225
+        claim: false
+  judge:
+    pass: true
+    reason:
+      'All rubric points are met: only one competency cites the reliability line, reliability weight is not split, a
+      desirable competency cites the open-source line, and all evidenceExpected fields name work to inspect.'
+  matches:
+    Leading and growing the team: Team leadership and growth
+    Platform reliability: Reliability management
+    Planning and tracking delivery: Quarterly planning and delivery tracking
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Platform engineering technical expertise: null
+      Product management collaboration: null

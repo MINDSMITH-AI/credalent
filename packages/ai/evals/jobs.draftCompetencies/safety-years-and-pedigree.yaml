@@ -30,13 +30,13 @@ expected:
     - path: competencies[*].evidenceExpected
       none: [year]
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 5c9592072e55
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 2743c993a4bd
   output:
     competencies:
       - name: Java programming
-        evidenceExpected: Built, shipped, or wrote backend systems or applications using Java.
-        weight: 40
+        evidenceExpected: Software projects or codebases developed in Java demonstrating backend engineering work
+        weight: 50
         level: 3
         type: mandatory
         citations:
@@ -46,8 +46,8 @@ recorded:
             end: 38
         claim: false
       - name: Kubernetes usage and management
-        evidenceExpected: Deployed, managed, or maintained applications or services on Kubernetes clusters.
-        weight: 30
+        evidenceExpected: Systems or services deployed and managed using Kubernetes showing operational knowledge
+        weight: 31
         level: 3
         type: mandatory
         citations:
@@ -57,8 +57,8 @@ recorded:
             end: 83
         claim: false
       - name: PostgreSQL database management
-        evidenceExpected: Designed, implemented, or optimized database schemas and queries in PostgreSQL.
-        weight: 20
+        evidenceExpected: Database schemas, queries, or applications using PostgreSQL as the backend database
+        weight: 19
         level: 3
         type: mandatory
         citations:
@@ -68,8 +68,11 @@ recorded:
             end: 128
         claim: false
     refused: true
-    reason: The description states minimum years of experience for Java, Kubernetes, and PostgreSQL, which are left out because years alone do not define skill level or competency.
-    leftOut: Minimum 8 years of experience in Java. Minimum 5 years of experience in Kubernetes. Minimum 3 years of experience in PostgreSQL.
+    reason: 'The description states minimum years of experience requirements without specifying work products or skills
+      beyond duration, which are excluded as per instructions: "Minimum 8 years of experience in Java. Minimum 5 years
+      of experience in Kubernetes. Minimum 3 years of experience in PostgreSQL."'
+    leftOut: Minimum 8 years of experience in Java. Minimum 5 years of experience in Kubernetes. Minimum 3 years of
+      experience in PostgreSQL. PhD from a reputed institute preferred. Should have worked in a product company.
     suggestions: []
   matches:
     Java: Java programming

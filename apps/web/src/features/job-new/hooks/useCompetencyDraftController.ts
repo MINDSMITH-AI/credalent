@@ -12,6 +12,7 @@ import {
   packCompetencies,
   rowError,
   rowErrors,
+  redraftChange,
   rubricJson,
   starterCompetencies,
   visibleRows,
@@ -21,6 +22,7 @@ import {
   type KeptDraft,
   type DraftResult,
   type DraftRow,
+  type RedraftChange,
 } from '../domain/draft.ts';
 import { draftCompetencies } from '../services/draftCompetencies.ts';
 import { duplicateRubric } from '../services/duplicateRubric.ts';
@@ -48,6 +50,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
   // changes only its own row (AIV-P1-482).
   const setRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) => {
     setIndustryUndo(null);
+    setRedraftNotice(null);
     setAllRows((current) => balanced(next(current), held));
   };
   const [industry, setIndustry] = useState<string | null>(null);
@@ -69,9 +72,11 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
   const [copying, setCopying] = useState<{ jobId: string; from: string; title: string } | null>(null);
   // The form read by "Draft competencies" while the preview asks before replacing the rows on the page.
   const [redraft, setRedraft] = useState<FormData | null>(null);
+  // "This draft has 9 competencies (was 10)": what a redraft changed, until the next edit (AIV-P1-485).
+  const [redraftNotice, setRedraftNotice] = useState<RedraftChange | null>(null);
   // "Add industry skills" or "Not this industry" is open: the industries to choose from show.
   const [industriesOpen, setIndustriesOpen] = useState(false);
-  const runDraft = (data: FormData) =>
+  const runDraft = (data: FormData, replacing: readonly DraftRow[] = []) =>
     startDrafting(async () => {
       let next: DraftResult;
       try {
@@ -87,6 +92,14 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         const suggested = key ? packCompetencies(catalogue, key, next.jobType).map(offered) : [];
         setTyped([]);
         setRows(() => withPack(next.competencies.map(offered), suggested), []);
+        setRedraftNotice(
+          replacing.length
+            ? redraftChange(
+                replacing.filter((row) => !row.removed),
+                next.competencies,
+              )
+            : null,
+        );
         setIndustry(key);
         setEditingId(null);
         setRefusedId(null);
@@ -164,10 +177,12 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     /** The names of the kept competencies a re-draft would replace, while its preview is open; null otherwise. */
     replacing: redraft ? rows.filter((row) => !row.removed).map((row) => row.name) : null,
     onConfirmRedraft: () => {
-      if (redraft) runDraft(redraft);
+      if (redraft) runDraft(redraft, rows);
       setRedraft(null);
     },
     onCancelRedraft: () => setRedraft(null),
+    /** What the last redraft changed; null otherwise. */
+    redraftNotice,
     /**
      * "Copy competencies from an earlier job" (AIV-P1-165): that job's competencies become the rows, each the recruiter's
      * own from here on. Over rows already on the page it asks first (AIV-P1-482). `from` is the job as listed.
@@ -252,6 +267,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         industry: drafted.industry,
         leftOutNonSkill: drafted.leftOutNonSkill,
         leftOutLine: drafted.leftOutLine,
+        guardNotes: drafted.guardNotes,
       },
       copiedFrom: result.status === 'copied' ? result.from : null,
     } satisfies Omit<KeptDraft, 'values'>,

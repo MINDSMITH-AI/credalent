@@ -54,6 +54,8 @@ export type DraftResult =
       competencies: DraftCompetency[];
       leftOutNonSkill: boolean;
       leftOutLine: string | null;
+      /** What the fairness guard renamed or left out besides, each with its reason (AIV-P1-484). */
+      guardNotes: GuardNote[];
       /** The job type drafted for, which picks each pack's suggestions. */
       jobType: string;
       /** The hiring company's industry and the description sentence it rests on; null when none is clear. */
@@ -70,6 +72,8 @@ export type DraftResult =
   /** The call threw in the browser (a 403, the network); the rows already on the page stay (AIV-P2-064). */
   | { status: SaveFailure };
 
+// A list item's opening marker ("- ", "* ", "• ", "1. ") at the start of a line.
+const LIST_ITEM = /(?:^|\n)[ \t]*(?:[-*•]|\d+[.)])[ \t]+/g;
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
 
 /** The sentence or list line of `text` holding [start, end), with the span's offsets within it. */
@@ -78,7 +82,14 @@ export function excerptOf(text: string, start: number, end: number): Excerpt {
   const first = segments.findLast((s) => s.index <= start) ?? { index: 0, segment: '' };
   const last = segments.findLast((s) => s.index < end) ?? first;
   const from = first.index;
-  return { text: text.slice(from, last.index + last.segment.length).trimEnd(), start: start - from, end: end - from };
+  const sentence = text.slice(from, last.index + last.segment.length).trimEnd();
+  // A list marker is layout, not the author's words (AIV-P1-484): the excerpt is the line holding the span, without it.
+  let [a, b] = [0, sentence.length];
+  for (const m of sentence.matchAll(LIST_ITEM)) {
+    if (m.index + m[0].length <= start - from) a = m.index + m[0].length;
+    else if (m.index >= end - from) b = Math.min(b, m.index);
+  }
+  return { text: sentence.slice(a, b).trimEnd(), start: start - from - a, end: end - from - a };
 }
 
 /** A drafted or suggested competency as the step shows it: its cited spans become excerpts of the description. */
@@ -96,6 +107,45 @@ export const toDraftCompetency = (
   excerpts: c.citations.map((citation) => excerptOf(description, citation.start, citation.end)),
   pack: null,
 });
+
+/** What a redraft changed in the competencies drawn from the description (AIV-P1-485); null when nothing differs. */
+export type RedraftChange = {
+  was: number;
+  now: number;
+  added: string[];
+  removed: string[];
+  renamed: { from: string; to: string }[];
+};
+
+/**
+ * The names a new draft added, removed or renamed against the kept rows it replaces. A removed and an added row citing
+ * the same first span of the description are one competency renamed.
+ */
+export function redraftChange(
+  before: readonly DraftCompetency[],
+  after: readonly DraftCompetency[],
+): RedraftChange | null {
+  const [was, now] = [
+    before.filter((c) => c.origin === 'from_description'),
+    after.filter((c) => c.origin === 'from_description'),
+  ];
+  const span = (c: DraftCompetency) => `${c.excerpts[0]?.text}|${c.excerpts[0]?.start}`;
+  const gone = was.filter((c) => !now.some((n) => n.name === c.name));
+  const fresh = now.filter((c) => !was.some((w) => w.name === c.name));
+  const renamed = gone.flatMap((g) => {
+    const to = g.excerpts.length ? fresh.find((f) => span(f) === span(g)) : undefined;
+    return to ? [{ from: g.name, to: to.name }] : [];
+  });
+  const isRenamed = (name: string) => renamed.some((r) => r.from === name || r.to === name);
+  const change = {
+    was: was.length,
+    now: now.length,
+    added: fresh.map((c) => c.name).filter((n) => !isRenamed(n)),
+    removed: gone.map((c) => c.name).filter((n) => !isRenamed(n)),
+    renamed,
+  };
+  return change.added.length || change.removed.length || renamed.length || change.was !== change.now ? change : null;
+}
 
 /** The detected industry with its cited sentences; no detection (it failed) is no industry. */
 export const toDetectedIndustry = (description: string, detection: DomainDetection | null) => ({
@@ -343,6 +393,12 @@ export const balanceProposal = (rows: readonly DraftRow[], typed: readonly strin
   };
 };
 
+const guardNote = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('renamed'), from: z.string(), to: z.string() }),
+  z.object({ kind: z.literal('left_out'), line: z.string(), reason: z.enum(['pedigree', 'years']) }),
+]);
+export type GuardNote = z.infer<typeof guardNote>;
+
 const excerpt = z.object({ text: z.string(), start: z.number(), end: z.number() });
 const draftRow = z.object({
   id: z.string(),
@@ -376,6 +432,8 @@ export const keptDraftSchema = z.object({
       industry: z.object({ key: z.string(), excerpts: z.array(excerpt) }).nullable(),
       leftOutNonSkill: z.boolean(),
       leftOutLine: z.string().nullable(),
+      // A draft kept before AIV-P1-484 has none.
+      guardNotes: z.array(guardNote).default([]),
     })
     .nullable(),
   copiedFrom: z.string().nullable(),

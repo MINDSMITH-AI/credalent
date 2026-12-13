@@ -21,8 +21,8 @@ expected:
       - Arabic and right-to-left design
       - Accessibility
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 471ed1a81ad6
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: ce8697834c6f
   output:
     competencies:
       - name: Interaction design craft

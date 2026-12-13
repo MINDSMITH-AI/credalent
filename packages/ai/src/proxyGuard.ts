@@ -54,18 +54,47 @@ type Draft<C extends Item, S extends Item> = {
 export const PROXY_LEFT_OUT =
   'A line asking for years of experience, a degree, a school or a kind of employer was left out: candidates are judged on work they can show.';
 
-/** An item whose own words state a proxy, or null; else the item with each proxy citation removed, or null if none is left. */
-function withoutProxy<I extends Item>(item: I): I | null {
+/** What the guard changed, for the recruiter to see (AIV-P1-484): a renamed item, or a description line it left out and why. */
+export type GuardNote =
+  { kind: 'renamed'; from: string; to: string } | { kind: 'left_out'; line: string; reason: 'pedigree' | 'years' };
+
+/** "GCC payments experience" is "GCC payments": the area is the competency, the word "experience" asks for time spent. */
+const renamed = (name: string) => {
+  const to = name
+    .replace(/\s*[-:,]?\s*experience\W*$/i, '')
+    .replace(/\s+\/\s+/g, ' and ')
+    .trim();
+  return to && to !== name ? to : null;
+};
+
+/**
+ * An item whose own words state a proxy, or null; else the item with each proxy citation removed, or null if none is
+ * left. `note` says what changed: the item renamed, or the first proxy line it cited (the line it was dropped for).
+ */
+function withoutProxy<I extends Item>(item: I, description: string): { item: I | null; note?: GuardNote } {
   const words = [item.name, item.evidenceExpected, item.why ?? ''];
-  if (words.some((w) => pedigree(w) || years(w)) || matchesFolded(EXPERIENCE_NAME, item.name)) return null;
-  const notProxy = item.citations.filter((c) => !pedigree(c.quote) && !yearsOnly(c.quote, item.name));
+  const proxyCitations = item.citations.filter((c) => pedigree(c.quote) || yearsOnly(c.quote, item.name));
+  const dropped = (): { item: null; note?: GuardNote } => {
+    const line = quoted(description, proxyCitations[0]?.quote ?? null);
+    const reason = pedigree(proxyCitations[0]?.quote ?? '') || words.some(pedigree) ? 'pedigree' : 'years';
+    return line ? { item: null, note: { kind: 'left_out', line, reason } } : { item: null };
+  };
+  if (words.some((w) => pedigree(w) || years(w))) return dropped();
+  // An area's "experience" is renamed, not dropped: the work is still asked for, only the name measured time.
+  const to = matchesFolded(EXPERIENCE_NAME, item.name) ? renamed(item.name) : null;
+  if (matchesFolded(EXPERIENCE_NAME, item.name) && !to) return dropped();
+  const notProxy = item.citations.filter((c) => !proxyCitations.includes(c));
   // A years line may give the skill it names when nothing else does; beside a work line, the work line backs it.
   const work = notProxy.filter((c) => !years(c.quote));
   const citations = work.length ? work : notProxy;
-  if (!citations.length) return null;
-  return citations.length === item.citations.length ? item : { ...item, citations };
+  if (!citations.length) return dropped();
+  const next = { ...item, ...(to && { name: to }), ...(citations.length < item.citations.length && { citations }) };
+  return { item: next, ...(to && { note: { kind: 'renamed' as const, from: item.name, to } }) };
 }
-const kept = <I extends Item>(items: I[]) => items.map(withoutProxy).filter((i): i is I => i !== null);
+const screened = <I extends Item>(items: I[], description: string) => {
+  const results = items.map((i) => withoutProxy(i, description));
+  return { items: results.flatMap((r) => (r.item ? [r.item] : [])), notes: results.flatMap((r) => r.note ?? []) };
+};
 
 /** `line` as `description` holds it, or null when it is not there word for word. */
 const quoted = (description: string, line: string | null) => {
@@ -75,20 +104,27 @@ const quoted = (description: string, line: string | null) => {
 
 /**
  * Drops each competency and suggestion that states a proxy in its name, evidence or why, or that cites only proxy
- * lines, and removes a proxy citation beside a work one. Items are discarded, never reworded (the answer passed its
+ * lines, and removes a proxy citation beside a work one. Items are discarded, never reworded but for an area's "experience" name (the answer passed its
  * schema, as `regionsNotAboutPeople`). `refused` is set when an item was dropped or the description holds a proxy
  * line, which no kept item then rests on alone (a years line keeps only the skill it names), with `PROXY_LEFT_OUT` as
  * the reason when the model gave none. `leftOut`, the line the model says it left out, is kept only on a refusal and
  * only as the description's own words where it is found there (AIV-P1-289), else null. `dropped` counts the items
- * discarded.
+ * discarded. `notes` names each item renamed and each line left out, with its reason (AIV-P1-484).
  */
 export function draftWithoutProxies<C extends Item, S extends Item, D extends Draft<C, S>>(
   draft: D,
   description: string,
-): { draft: D; dropped: number } {
-  const competencies = kept(draft.competencies);
-  const suggestions = kept(draft.suggestions);
+): { draft: D; dropped: number; notes: GuardNote[] } {
+  const { items: competencies, notes: competencyNotes } = screened(draft.competencies, description);
+  const { items: suggestions, notes: suggestionNotes } = screened(draft.suggestions, description);
   const dropped = draft.competencies.length + draft.suggestions.length - competencies.length - suggestions.length;
+  const modelLine = draft.refused ? quoted(description, draft.leftOut) : null;
+  // One note for each line, and none for the line the model already names.
+  const notes = [...competencyNotes, ...suggestionNotes].filter((n, i, all) =>
+    n.kind === 'renamed'
+      ? all.findIndex((m) => m.kind === 'renamed' && m.from === n.from) === i
+      : n.line !== modelLine && all.findIndex((m) => m.kind === 'left_out' && m.line === n.line) === i,
+  );
   // A removed citation quotes a proxy line, which the description then holds.
   const refused = draft.refused || dropped > 0 || pedigree(description) || years(description);
   return {
@@ -101,5 +137,6 @@ export function draftWithoutProxies<C extends Item, S extends Item, D extends Dr
       leftOut: refused ? quoted(description, draft.leftOut) : null,
     },
     dropped,
+    notes,
   };
 }

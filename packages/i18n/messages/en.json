@@ -1124,6 +1124,16 @@
     "none": "Credalent found no competencies stated in the description. Add them yourself or use the starter competencies.",
     "leftOut": "Credalent left out a line of your description that asks for something other than a competency, such as a nationality or an age. Candidates are judged on evidence of their work.",
     "leftOutLine": "Left out: “{line}” It asks for something other than a competency. Candidates are judged on evidence of their work.",
+    "redraftChanged": "This draft has {now, plural, one {# competency} other {# competencies}} (was {was}).",
+    "redraftAdded": "Added: {names}.",
+    "redraftRemoved": "Removed: {names}.",
+    "redraftRenamed": "Renamed “{from}” to “{to}”.",
+    "renamed": "Renamed “{from}” to “{to}”, so it is judged on work shown, not time spent.",
+    "leftOutGuard": "Left out: “{line}” {reason}",
+    "leftOutReason": {
+      "pedigree": "It asks for a kind of employer or school, not a competency.",
+      "years": "It asks for years, not work."
+    },
     "noRows": "No competencies yet.",
     "suggestions": "Missing from your description · {count, plural, one {# suggestion} other {# suggestions}}",
     "suggestionsCaption": "Suggested competencies",

@@ -155,6 +155,22 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await expect(jobs.getByText('Bug Reporting')).toHaveCount(0);
 });
 
+// AIV-P1-485: a redraft says what changed (the fake answers "eval dashboards" with one competency, ai-fixtures.json).
+test('Scenario: A redraft says what changed', async ({ page }) => {
+  await fill(page, 'Senior AI Engineer', DESCRIPTION);
+  await draftButton(page).click();
+  await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
+
+  await page.getByLabel('Job description').fill('You will build the eval dashboards our team reads every morning.');
+  await draftButton(page).click();
+  await page.getByRole('button', { name: 'Replace and draft' }).click();
+
+  await expect(page.getByText('This draft has 1 competency (was 4).')).toBeVisible();
+  await expect(page.getByText('Added: Eval dashboards.')).toBeVisible();
+  await expect(page.getByText(/^Removed: LLM systems in production/)).toBeVisible();
+  await expectAccessible(page);
+});
+
 // Each run is three failed attempts, and five in a row open the client's circuit breaker for every other test on this server.
 test('Scenario: Drafting in progress, then the AI service fails', async ({ page }) => {
   await fill(page, 'Flaky AI Engineer', FAILING);

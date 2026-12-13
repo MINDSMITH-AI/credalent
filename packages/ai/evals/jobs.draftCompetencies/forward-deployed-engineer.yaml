@@ -18,12 +18,12 @@ expected:
       - Logistics operations
       - Customer communication
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: d2753e00ee48
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 1e8a1b25f30a
   output:
     competencies:
-      - name: Customer Problem Identification
-        evidenceExpected: Built and delivered solutions after identifying key problems in logistics customer environments.
+      - name: Customer problem identification and analysis
+        evidenceExpected: Reports or documentation showing problem identification and analysis with logistics customers
         weight: 40
         level: 4
         type: mandatory
@@ -33,9 +33,9 @@ recorded:
             start: 0
             end: 81
         claim: false
-      - name: System Integration Development
-        evidenceExpected: Shipped integrations into customer systems and APIs to enable seamless data and process flow.
-        weight: 30
+      - name: Integration development and deployment
+        evidenceExpected: Integration projects or codebases showing shipping integrations into customer systems and APIs
+        weight: 35
         level: 4
         type: mandatory
         citations:
@@ -44,9 +44,9 @@ recorded:
             start: 82
             end: 132
         claim: false
-      - name: AI Agent Deployment and Tuning
-        evidenceExpected: Deployed and fine-tuned AI agents tailored to specific customer needs and environments.
-        weight: 30
+      - name: AI agent deployment and tuning
+        evidenceExpected: Deployment records or tuning logs of AI agents customised for customers
+        weight: 25
         level: 4
         type: mandatory
         citations:
@@ -59,24 +59,28 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Knowledge of Logistics Industry
-        evidenceExpected: Demonstrated understanding of logistics operations and challenges to better tailor engineering solutions.
+      - name: Knowledge of logistics industry
+        evidenceExpected: Documentation or projects showing understanding of logistics industry challenges and solutions
         weight: 20
         level: 3
         type: desirable
-        why: The description states working on site with logistics customers but does not mention specific logistics industry knowledge.
+        why:
+          The description states working on site with logistics customers but does not mention specific logistics industry
+          knowledge.
         citations:
           - sourceId: S1
             quote: You will work on site with logistics customers to find the problem worth solving.
             start: 0
             end: 81
         claim: false
-      - name: API Design and Documentation
-        evidenceExpected: Created and maintained API designs and documentation to support integrations and customer use.
+      - name: Programming language proficiency
+        evidenceExpected: Code repositories or projects in relevant programming languages used for integrations and AI deployment
         weight: 15
         level: 3
         type: desirable
-        why: The description mentions shipping integrations into systems and APIs but does not specify API design or documentation skills.
+        why:
+          The description mentions shipping integrations and deploying AI agents but does not specify programming languages
+          used.
         citations:
           - sourceId: S1
             quote: You ship integrations into their systems and APIs.
@@ -84,11 +88,11 @@ recorded:
             end: 132
         claim: false
   matches:
-    Customer problem discovery: Customer Problem Identification
-    Integration engineering: System Integration Development
-    Working with AI systems: AI Agent Deployment and Tuning
+    Customer problem discovery: Customer problem identification and analysis
+    Integration engineering: Integration development and deployment
+    Working with AI systems: AI agent deployment and tuning
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of Logistics Industry: null
-      API Design and Documentation: null
+      Knowledge of logistics industry: null
+      Programming language proficiency: null
