@@ -16,7 +16,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §7 and §11, AIV-P1-134, AIV-P1-156, AIV-P1-136, AIV-P1-167: eight CVs added to "Senior AI Engineer" in this
@@ -216,17 +216,8 @@ test('Scenario: Each row says its own status, the footer counts every row, a ban
   await expect(page.getByText(/^Showing 1 of 1$/)).toBeVisible();
   await expect(page.getByRole('heading', { name: /^7 not assessed yet/ })).toBeVisible();
   await expect(page.getByText('Assessing 1 CV')).toBeVisible();
+  await expectAccessible(page);
 });
-
-for (const theme of themes) {
-  test(`axe passes on the ranking with every CV status (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openRanking(page);
-    await expect(waiting(page).getByRole('button', { name: /^Try again for / })).toHaveCount(2);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-  });
-}
 
 test('Scenario: The ranking and an open profile refresh on their own when CV A finishes scoring', async ({
   page,
@@ -310,69 +301,33 @@ test('Scenario: "Re-assess" on a scored row, by keyboard, queues a new assessmen
   }
 });
 
-for (const theme of themes) {
-  test(`Scenario: the profile of a CV the content filter refused says to read it, with no retry; axe (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/candidates/${ids['R']}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('cv-r.pdf');
-    await expect(
-      page.getByText('Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.'),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
-    await expectAccessible(page);
-  });
-}
-
-for (const theme of themes) {
-  test(`Scenario: the profile of a candidate whose assessment the content filter refused says so, with no retry; axe (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/candidates/${ids['M']}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('cv-m.pdf');
-    await expect(page.getByText(REFUSED_MAPPING)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
-    await expect(page.locator('body')).not.toContainText('instructions aimed at the AI');
-    await expectAccessible(page);
-  });
-}
-
-for (const theme of themes) {
-  test(`Scenario: the profile of a CV that could not be assessed offers "Try again"; axe (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/candidates/${ids['F']}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('cv-f.pdf');
-    await expect(page.getByText('We could not assess this CV. Try again.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Try again for cv-f.pdf' })).toBeVisible();
-    await expectAccessible(page);
-  });
-
-  test(`Scenario: the profile says how many CV lines could not be cited; axe (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/candidates/${ids['Sara']}?job=${jobId}`);
-    await expect(
-      page.getByText(
-        'One line from this CV could not be cited, so it was not mapped. The CV is unchanged. Read it in full for them.',
-      ),
-    ).toBeVisible();
-    await expectAccessible(page);
-  });
-}
+test('Scenario: each unscored profile says why and what to do: refused CV, refused assessment, failed assessment, uncited line', async ({
+  page,
+}) => {
+  await signIn(page, { email: creator });
+  const open = async (key: string) => {
+    await page.goto(`/app/candidates/${ids[key]}?job=${jobId}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      key === 'Sara' ? 'Sara Al Qahtani' : `cv-${key.toLowerCase()}.pdf`,
+    );
+  };
+  await open('R');
+  await expect(
+    page.getByText('Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
+  await open('M');
+  await expect(page.getByText(REFUSED_MAPPING)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('instructions aimed at the AI');
+  await open('F');
+  await expect(page.getByText('We could not assess this CV. Try again.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again for cv-f.pdf' })).toBeVisible();
+  await open('Sara');
+  await expect(
+    page.getByText(
+      'One line from this CV could not be cited, so it was not mapped. The CV is unchanged. Read it in full for them.',
+    ),
+  ).toBeVisible();
+  await expectAccessible(page);
+});

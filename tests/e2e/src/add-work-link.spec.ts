@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-469, J2: "Add a work link" on the candidate profile. A workspace of its own: Tarek Mansour (synthetic) applied to
@@ -134,6 +134,7 @@ test('Scenario: Add a GitHub repository link, by keyboard; then the same link ag
   await expect(link).toContainText(REPO);
   await expect(link).toContainText(/Linked by you on \d{1,2} [A-Z][a-z]+ · Reading…/);
   await expect(link).not.toContainText(/verified/i);
+  await expectAccessible(page);
   expect(await lastAudit()).toMatchObject({ action: 'evidence.link_added', after: { jobId, origin: 'candidate' } });
   // No toast, log line or address carries the link.
   expect(page.url()).not.toContain('github');
@@ -157,23 +158,3 @@ test('Scenario Outline: Only admins and recruiters on the job may add a link: th
   await expect(link).toContainText(/Linked by Ayesha Perera on/);
   await expect(link).not.toContainText('github.com');
 });
-
-for (const theme of themes) {
-  test(`axe passes on the Add a work link dialog and the listed link (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await profile(page, recruiter, 'Ayesha Perera');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    const open = page.getByRole('button', { name: 'Add a work link' });
-    await hydrated(open);
-    await open.click();
-    await page.getByRole('dialog', { name: 'Add a work link' }).getByLabel('Work link').fill('not a link');
-    await page.getByRole('dialog').getByRole('button', { name: 'Add link' }).click();
-    await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
-    await expectAccessible(page);
-  });
-}

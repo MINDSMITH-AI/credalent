@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { BrandStrip, BrandTile } from '@credalent/ui';
+import { BrandStrip, BrandTile, Card } from '@credalent/ui';
 import { ACCENTS } from '@/features/branding/domain/branding.ts';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
@@ -16,16 +16,13 @@ export function BrandSection() {
       <State title={sample.brand.accents}>
         <div className="flex flex-wrap gap-4">
           {ACCENTS.map((accent) => (
-            <div
-              key={accent}
-              className="flex w-40 flex-col overflow-hidden rounded-card border border-border bg-surface"
-            >
+            <Card key={accent} flush className="w-40">
               <BrandStrip accent={accent} />
               <div className="flex items-center gap-3 p-3">
                 <BrandTile label={label} initials={initials} accent={accent} />
                 <span className="text-meta text-text">{t(`accents.${accent}`)}</span>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       </State>

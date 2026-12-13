@@ -7,7 +7,6 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-038, a step of J2: "Request evidence" on Sara Al Qahtani's profile drafts a message for her and Senior AI
 // Engineer and shows it as a preview. In AP's workspace "Demo" (seed.ts) her two open claims are the Gulf Arabic
@@ -97,18 +96,3 @@ test('Scenario: Cancel sends nothing: opened and cancelled by keyboard, the draf
   await expect(page.getByRole('button', { name: 'Request evidence', exact: true })).toBeFocused();
   expect(await leftBehind(sara.candidateId, sara.jobId)).toEqual({ statuses: ['draft'], events: 0, emails: 0 });
 });
-
-for (const theme of themes) {
-  test(`Scenario: Sara's preview: drafted for her and the role, axe passes (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await openSara(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await openPreview(page);
-    await expectAccessible(page);
-  });
-}

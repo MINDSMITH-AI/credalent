@@ -38,17 +38,14 @@ const state = (candidateId: string, jobId: string) =>
     };
   });
 
-test('Scenario: Send one request: the template is rewritten, follow-up turned off, sent once by keyboard (light and dark, axe)', async ({
+test('Scenario: Send one request: the template is rewritten, follow-up turned off, sent once by keyboard (axe)', async ({
   page,
-  context,
-  baseURL,
 }) => {
   // Daniel's email on record, as an applicant's would be once intake reads it.
   await inDemo((tx) =>
     tx.execute(sql`update candidates.person set emails = array['daniel.novak@example.com']
     where display_name = ${DANIEL}`),
   );
-  await context.addCookies([{ name: 'theme', value: 'light', url: baseURL ?? '' }]);
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
@@ -65,20 +62,12 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
       where candidate_id = ${ids[0]} and job_id = ${ids[1]} and status = 'draft'`);
   });
 
-  for (const theme of ['light', 'dark'] as const) {
-    if (theme === 'dark') {
-      await context.addCookies([{ name: 'theme', value: 'dark', url: baseURL ?? '' }]);
-      await page.reload();
-    }
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
-    await page.keyboard.press('Enter');
-    await expect(preview(page).getByRole('textbox', { name: 'Message' })).toBeFocused();
-    // SAFETY: mutation check: dropped `|| unedited` from confirmDisabled in EvidenceRequestPreview.tsx -> this test failed
-    await expect(preview(page).getByRole('button', { name: 'Send request' })).toBeDisabled();
-    await expect(preview(page)).toContainText('it cannot be sent as it stands');
-    await expectAccessible(page);
-  }
+  await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(preview(page).getByRole('textbox', { name: 'Message' })).toBeFocused();
+  // SAFETY: mutation check: dropped `|| unedited` from confirmDisabled in EvidenceRequestPreview.tsx -> this test failed
+  await expect(preview(page).getByRole('button', { name: 'Send request' })).toBeDisabled();
+  await expect(preview(page)).toContainText('it cannot be sent as it stands');
   const before = await state(...ids);
   expect(before).toMatchObject({ status: 'draft', emails: 0, tokens: 0 });
 

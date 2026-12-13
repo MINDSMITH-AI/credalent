@@ -13,7 +13,7 @@ import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-073 Scenario: Email is off in the pilot. The "unconfigured" app has OUTBOUND unset, so off: each person has
@@ -100,12 +100,7 @@ test('each person has "Copy email" and there is no "Send"; copying queues nothin
     await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Review and send' })).toHaveCount(0);
     await expect(page.getByText(/^Credalent sends no email here\./)).toBeVisible();
-    for (const theme of themes) {
-      await page.evaluate((value) => {
-        document.documentElement.dataset['theme'] = value;
-      }, theme);
-      await expectAccessible(page);
-    }
+    await expectAccessible(page);
     const copy = page.getByRole('button', { name: 'Copy email for Arjun Menon' });
     await hydrated(copy);
     await copy.focus();

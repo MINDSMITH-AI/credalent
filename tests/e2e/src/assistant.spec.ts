@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
-import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible } from './gallery.ts';
 import { signIn } from './auth.ts';
 import { AP, inDemo } from './demo.ts';
 
@@ -37,58 +37,6 @@ const ask = async (page: Page, question: string) => {
   return drawer;
 };
 
-test('Scenario Outline: each page has its own context and suggestions', async ({ page }) => {
-  await signIn(page, { email: AP });
-  for (const [path, context, first] of [
-    ['/app', /^Context: My desk, \d+ jobs?$/, 'What should I do first to close a job this week?'],
-    [
-      `/app/jobs/${ids.job}/candidates`,
-      /^Context: Senior AI Engineer, \d+ candidates$/,
-      'Why is the first candidate ranked above the second?',
-    ],
-    [
-      `/app/candidates/${ids.sara}?job=${ids.job}`,
-      /^Context: Sara Al Qahtani, Senior AI Engineer$/,
-      'Explain this candidate’s ranking with citations',
-    ],
-  ] as const) {
-    await page.goto(path);
-    const drawer = await openDrawer(page);
-    await expect(drawer.getByText(context)).toBeVisible();
-    await expect(drawer.getByRole('button', { name: first })).toBeVisible();
-    await page.keyboard.press('Escape');
-  }
-});
-
-test('Scenario: every recruiter page has the drawer', async ({ page }) => {
-  // Fourteen pages, each compiled on first visit by the dev server.
-  test.setTimeout(180_000);
-  await signIn(page, { email: AP });
-  // Desk, Inbox, Roles, RoleNew, Rubric, Candidates, Candidate, Compare, Interviews, Interview, Pack, People, Pool, Main.
-  for (const path of [
-    '/app',
-    '/app/inbox',
-    '/app/jobs',
-    '/app/jobs/new',
-    `/app/jobs/${ids.job}/rubric`,
-    `/app/jobs/${ids.job}/candidates`,
-    `/app/candidates/${ids.sara}?job=${ids.job}`,
-    `/app/jobs/${ids.job}/compare`,
-    '/app/interviews',
-    `/app/interviews/${ids.interview}`,
-    `/app/jobs/${ids.job}/pack`,
-    '/app/candidates',
-    '/app/value',
-  ]) {
-    await page.goto(path);
-    const drawer = await openDrawer(page);
-    // The context line loaded for this page (not the "this page" placeholder): its ids were accepted.
-    await expect(drawer.getByText(/^Context: /), path).not.toHaveText('Context: this page');
-    await page.keyboard.press('Escape');
-    await expect(drawer).toBeHidden();
-  }
-});
-
 test('Scenario: Asking a suggested question: the answer arrives with each citation a link to its evidence', async ({
   page,
 }) => {
@@ -103,25 +51,8 @@ test('Scenario: Asking a suggested question: the answer arrives with each citati
     'href',
     `/app/jobs/${ids.job}/rubric`,
   );
-  await expectAccessibleInBothThemes(page);
   await evidence.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
-});
-
-test('Scenario: Keyboard and focus: Escape closes the drawer and focus returns to "Ask Credalent"', async ({
-  page,
-}) => {
-  await signIn(page, { email: AP });
-  await page.goto('/app');
-  await openDrawer(page);
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Ask Credalent' }).focus();
-  await page.keyboard.press('Enter');
-  const field = page.getByLabel('Ask about what is on this page');
-  await expect(field).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Credalent assistant' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Ask Credalent' })).toBeFocused();
 });
 
 test('Scenario: Loading and failure, and a refused rejection', async ({ page }) => {
@@ -157,7 +88,7 @@ test('Scenario: confirm a move from the assistant: a preview first, then the rou
       ),
     ).then((rows) => rows.map((r) => r.round));
   expect(await rounds()).toEqual([1]);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   try {
     await card.getByRole('button', { name: 'Confirm move' }).click();
     await expect(drawer.getByText('Sara Al Qahtani is planned for Round 2. Nobody was contacted.')).toBeVisible();

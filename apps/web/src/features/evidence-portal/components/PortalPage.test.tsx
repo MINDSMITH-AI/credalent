@@ -256,6 +256,9 @@ describe('Feature: Branded candidate pages', () => {
       expect(main.querySelector('mark')?.className).toContain('bg-hl');
       expect(main.querySelector(ACCENTS.map((a) => `[class*="accent-${a}"]`).join())).toBeNull();
       expect(screen.queryByText('Credalent', { exact: true })).toBeNull();
+      // The accent scope for the primary button and links (styles.css); the claim mark is outside it.
+      // SAFETY: mutation check: dropped data-accent from PortalFrame -> this test failed
+      expect(document.querySelector(`[data-accent="${accent}"]`)?.contains(main)).toBe(true);
     });
 
   it('draws the stored logo through the link, and the answered page keeps the branding', () => {
@@ -274,6 +277,7 @@ describe('Feature: Branded candidate pages', () => {
 
   it("with no branding, and on a dead link, the header is Credalent's and names no workspace", () => {
     branded(null);
+    expect(document.querySelector('[data-accent]')).toBeNull();
     expect(screen.getByRole('link', { name: 'Credalent' }).getAttribute('href')).toBe('/');
     expect(screen.queryByText('powered by Credalent')).toBeNull();
     cleanup();
@@ -294,6 +298,20 @@ describe('Feature: Branded candidate pages', () => {
 });
 
 // AIV-P1-455, AIV-P1-466: a competency ask is the job's own words, never the candidate's: stated plainly, unmarked.
+// AIV-P1-512: the artboard's reassurances.
+describe('the portal page: the reassuring lines', () => {
+  it('says declining costs nothing, offers a drop zone and shows the three trust lines', () => {
+    show(model());
+    expect(screen.getByText('Choosing not to share costs you nothing.')).toBeTruthy();
+    expect(
+      screen.getByText(/How your work is read stays as it is\. The interviewer may ask about it instead\./),
+    ).toBeTruthy();
+    expect(screen.getByText('Or drop a file')).toBeTruthy();
+    for (const line of ['Only the hiring team sees it', 'Stored in the UAE', 'You can ask for it to be deleted'])
+      expect(screen.getByText(line)).toBeTruthy();
+  });
+});
+
 describe('the portal page: a competency ask', () => {
   it('lists the ask by its competency and rubric line, under "What would show it:", with no "in your words" mark', () => {
     const ask = {

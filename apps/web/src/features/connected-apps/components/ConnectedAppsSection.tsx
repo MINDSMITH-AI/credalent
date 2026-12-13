@@ -14,6 +14,7 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
   buttonClassName,
+  Card,
   DataTable,
   Dialog,
   DialogFooter,
@@ -80,12 +81,12 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
       </output>
       {rows.length === 0 ? (
         // The Packs empty state (AIV-P1-382): a bordered card with one line and one way forward.
-        <div className="flex flex-col items-start gap-3 rounded-card border border-border p-5 text-body text-text-2">
+        <Card contentClassName="flex flex-col items-start gap-3 text-body text-text-2">
           <p>{t('empty')}</p>
           <Link href="/app/settings#integrations" className={buttonClassName('secondary')}>
             {t('toIntegrations')}
           </Link>
-        </div>
+        </Card>
       ) : (
         <DataTable
           caption={t('caption')}

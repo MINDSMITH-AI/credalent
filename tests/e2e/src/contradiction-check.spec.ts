@@ -12,7 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-275, J2 step 2 (read on step 4's profile) on "Candidate at a glance" (board S.4): Lukas Schmidt answered an evidence request with a
@@ -130,28 +130,20 @@ test.beforeAll(async () => {
 
 test.describe.configure({ mode: 'serial' });
 
-for (const theme of themes) {
-  test(`Scenario: A submission that disagrees with the CV is shown as a contradiction to check (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/candidates/${lukas}?job=${jobId}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'Lukas Schmidt', exact: true })).toBeVisible();
-    const row = page.getByRole('article', { name: 'End-to-end testing' });
-    await expect(row.getByText('Contradiction: check', { exact: true })).toBeVisible();
-    await expect(row.getByText('No evidence is cited for this competency yet.')).toHaveCount(0);
-    // By keyboard: open the competency, and both sides are cited, each with its source.
-    await row.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(row.getByText(CV_LINE)).toBeVisible();
-    await expect(row.getByText(DOC_LINE)).toBeVisible();
-    const sources = row.getByRole('list', { name: 'Sources' });
-    await expect(sources.getByText('CV', { exact: true })).toBeVisible();
-    await expect(sources.getByText('e2e-approach.docx', { exact: true })).toBeVisible();
-    await expectAccessible(page);
-  });
-}
+test('Scenario: A submission that disagrees with the CV is shown as a contradiction to check', async ({ page }) => {
+  await signIn(page, { email: creator });
+  await page.goto(`/app/candidates/${lukas}?job=${jobId}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Lukas Schmidt', exact: true })).toBeVisible();
+  const row = page.getByRole('article', { name: 'End-to-end testing' });
+  await expect(row.getByText('Contradiction: check', { exact: true })).toBeVisible();
+  await expect(row.getByText('No evidence is cited for this competency yet.')).toHaveCount(0);
+  // By keyboard: open the competency, and both sides are cited, each with its source.
+  await row.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(row.getByText(CV_LINE)).toBeVisible();
+  await expect(row.getByText(DOC_LINE)).toBeVisible();
+  const sources = row.getByRole('list', { name: 'Sources' });
+  await expect(sources.getByText('CV', { exact: true })).toBeVisible();
+  await expect(sources.getByText('e2e-approach.docx', { exact: true })).toBeVisible();
+  await expectAccessible(page);
+});

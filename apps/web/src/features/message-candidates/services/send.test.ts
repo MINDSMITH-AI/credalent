@@ -47,7 +47,7 @@ vi.mock('@/server/people', () => ({
   getCandidates: () => ({ contactEmails: async (_: unknown, id: string) => [`${id}@example.com`] }),
 }));
 
-const { sendIn } = await import('./send.ts');
+const { sendIn, sendAllIn } = await import('./send.ts');
 const ctx = { tx: {}, workspaceId: 'w1', userId: 'u1' } as unknown as WorkspaceContext;
 const input = {
   jobId: 'job-1',
@@ -89,5 +89,26 @@ describe('sendIn', () => {
     }
     const nine = new Date('2026-11-19T05:00:00.000Z');
     expect(sendTimes).toEqual([nine, nine, undefined, undefined]);
+  });
+});
+
+// AIV-P1-515: "Send all N" is the same send per group, with one audit entry per email, all after the last email is queued.
+describe('sendAllIn', () => {
+  // SAFETY: mutation check: moved auditQueued inside the loop -> "queues every group, then audits every email once" failed
+  it('queues every group, then audits every email once: the audit writes are last', async () => {
+    const { sendId, ...message } = input;
+    expect(
+      await sendAllIn(ctx, { jobId: 'job-1', packId: 'pack-1', sendId, when: 'now', messages: [message, message] }),
+    ).toBe(4);
+    expect(calls).toEqual([
+      'queue p1',
+      'queue p2',
+      'queue p1',
+      'queue p2',
+      'audit p1',
+      'audit p2',
+      'audit p1',
+      'audit p2',
+    ]);
   });
 });

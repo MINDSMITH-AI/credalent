@@ -1,9 +1,11 @@
-// The SignUp artboard (docs/01-design/artboards/SignUp.dc.html) on the shared AuthPage. Deviations: no form fields, no
-// "Create workspace and add a job" or single sign-on button (the workspace is made after sign-up; AIV-P1-057 adds single
-// sign-on); no Google option (Google goes direct from /sign-in, AIV-P0-928); the proof cards are the SignIn design's, so
-// both doors look alike. The button is a link to the flow-start route, which refuses prefetches so a visit never
-// overwrites a sign-in's PKCE cookies (AIV-P0-009).
-import { buttonClassName } from '@credalent/ui';
+// Create your workspace (AIV-P1-516), the form of R-SignUp on the shared AuthPage, whose header lists the page's shared
+// deviations. Also: no "Workspace name", "Work email" or "We are" fields, no "An agency" or "An in-house team" choice and
+// no "Continue with Google or Microsoft" here: the tenant's page holds the email, the workspace is named and made after
+// sign-up (every workspace starts in-house; an admin sets an agency, AIV-P0-906), and Google goes direct from /sign-in
+// (AIV-P0-928). The button reads "Continue with email", not "Create workspace": it starts the tenant's sign-up, and the
+// workspace is created after it. The button is a link to the flow-start route, which refuses prefetches so a visit never overwrites a
+// sign-in's PKCE cookies (AIV-P0-009).
+import { buttonClassName, Link as TextLink, Note } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -15,6 +17,7 @@ type Props = {
   signInHref: string;
   labels: {
     wordmark: string;
+    panelLabel: string;
     headline: ReactNode;
     panelLead: string;
     proof: ProofLabels;
@@ -32,6 +35,7 @@ export function SignUpForm({ startHref, signInHref, labels: l }: Props) {
   return (
     <AuthPage
       wordmark={l.wordmark}
+      panelLabel={l.panelLabel}
       headline={l.headline}
       panelLead={l.panelLead}
       proof={l.proof}
@@ -42,12 +46,9 @@ export function SignUpForm({ startHref, signInHref, labels: l }: Props) {
       <Link href={startHref as Route} prefetch={false} className={`${buttonClassName('primary', 'large')} w-full`}>
         {l.start}
       </Link>
-      <p className="rounded-[10px] bg-surface-subtle p-3.5 text-meta text-text-2">{l.next}</p>
-      <p className="text-body text-text-2">
-        {l.haveAccount}{' '}
-        <Link href={signInHref as Route} className="font-semibold text-text underline decoration-1 underline-offset-3">
-          {l.signIn}
-        </Link>
+      <Note>{l.next}</Note>
+      <p className="text-meta text-text-3">
+        {l.haveAccount} <TextLink href={signInHref}>{l.signIn}</TextLink>
       </p>
     </AuthPage>
   );

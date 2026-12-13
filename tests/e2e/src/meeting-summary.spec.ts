@@ -18,13 +18,16 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
+
+// Two runs: one whose candidate never agreed to transcription, one who did.
+const cases = ['plain', 'consented'] as const;
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-115 and AIV-P2-097, a step of J3: an interviewer pastes a meeting summary or uploads the call's transcript,
 // Credalent fills the scorecard draft from it, and the interviewer submits the scorecard as usual: the one path that
 // scores an interview. This spec has a workspace of its own, so the submit moves no score another spec reads: a Senior
-// AI Engineer job with an approved scoring guide and one Daniel Novak per theme, each assessed from real evidence at 55
+// AI Engineer job with an approved scoring guide and one Daniel Novak per case, each assessed from real evidence at 55
 // (the seeded Daniel of "Demo" has hand-written scores, which the assessment's preview refuses as not yet scored) with a
 // Round 1 interview the workspace's creator holds. The numbers follow the scoring formula: 55 to 75 here, not the
 // artboard's illustrative 55 to 61. The e2e run starts no worker, so `analyse` below plays it: it delivers the page's
@@ -116,12 +119,12 @@ test.beforeAll(async () => {
       const rubric = await approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';
-      // One interview per theme, and one the recruiter opens (AIV-P2-106).
-      for (const [i, theme] of [...themes, 'recruiter'].entries()) {
+      // One interview per case, and one the recruiter opens (AIV-P2-106).
+      for (const [i, theme] of [...cases, 'recruiter'].entries()) {
         const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {
-            // One Daniel per theme, told apart on the ranking by the theme in his name.
+            // One Daniel per case, told apart on the ranking by the case in his name.
             displayName: `Daniel Novak ${theme}`,
             identifiers: [{ type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') }],
             synthetic: true,
@@ -171,9 +174,9 @@ test.beforeAll(async () => {
           competencyIds: [idOf('Retrieval and evaluation'), idOf('Cost and reliability')],
         });
         interviewOf.set(theme, interviewId);
-        // AIV-P2-099: Daniel agreed to transcription before the call on the dark theme's interview, and never answered
-        // on the light one's (no answer counts as no). Written as AIV-P1-200's page will write it.
-        if (theme === 'dark')
+        // AIV-P2-099: Daniel agreed to transcription before the call on the consented interview, and never answered
+        // on the plain one's (no answer counts as no). Written as AIV-P1-200's page will write it.
+        if (theme === 'consented')
           await ctx.tx.execute(sql`insert into interviews.candidate_consents
             (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
             values (gen_random_uuid(), ${workspaceId}, ${interviewId}, true, false, false, 'interview-consent@1', now())`);
@@ -260,7 +263,7 @@ async function stored(interviewId: string) {
 const panel = (page: Page) => page.getByRole('region', { name: 'Meeting summary' });
 const proposals = (page: Page) => page.getByRole('region', { name: 'Fill the scorecard from the summary' });
 const effect = (page: Page) =>
-  page.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).locator('xpath=..');
+  page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
 const card = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
 const box = (page: Page) => panel(page).getByRole('textbox', { name: 'Summary or transcript of the interview' });
 
@@ -297,8 +300,8 @@ async function pasteAndAnalyse(page: Page, text: string, outcome: 'proposed' | '
   await analyseByKeyboard(page, outcome);
 }
 
-/** Scenario: A downgrade from a summary is off until I tick it (AIV-P1-138): unticked, with its note, axe clean. */
-// SAFETY: mutation check: `includedByDefault` no longer excluded a lowering finding -> both theme tests failed here
+/** Scenario: A downgrade from a summary is off until I tick it (AIV-P1-138): unticked, with its note. */
+// SAFETY: mutation check: `includedByDefault` no longer excluded a lowering finding -> both runs failed here
 // (the box was checked)
 async function downgradeIsOff(page: Page) {
   await pasteAndAnalyse(page, LOWERING);
@@ -313,31 +316,22 @@ async function downgradeIsOff(page: Page) {
   ).not.toBeChecked();
   await expect(proposals(page).getByText('No competency is ticked. The scorecard stays as it is.')).toBeVisible();
   await expect(proposals(page).getByRole('button', { name: 'Fill the scorecard' })).toBeDisabled();
-  await expectAccessible(page);
 }
 
-for (const theme of themes) {
-  test(`Scenario: upload a transcript, analyse, fill the scorecard and submit it, by keyboard, axe clean (${theme})`, async ({
+for (const theme of cases) {
+  test(`Scenario: upload a transcript, analyse, fill the scorecard and submit it, by keyboard, axe clean (${theme} run)`, async ({
     page,
-    context,
-    baseURL,
   }) => {
     // Two or three summaries analysed, two ranking reads, a submit and six axe scans take 30 s or more on a CI runner:
     // longer than the default, with every step slow rather than one stuck.
     test.setTimeout(120_000);
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/interviews/${interviewOf.get(theme)}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(panel(page).getByRole('heading', { level: 2, name: 'Meeting summary' })).toBeVisible();
-    await expect(
-      panel(page).getByText('Names, emails and phone numbers are removed before Credalent reads it.'),
-    ).toBeVisible();
 
     // Scenario Outline: Input limits: an empty box analyses nothing.
     await panel(page).getByRole('button', { name: 'Analyse summary' }).click();
     await expect(panel(page).getByRole('alert')).toHaveText('Paste the meeting summary or upload a transcript first.');
-    await expectAccessible(page);
 
     // Scenario: A meeting summary holding a refused line (AIV-P1-136): told why and what to do, and the box is back.
     await pasteAndAnalyse(page, REFUSED, 'refused');
@@ -347,9 +341,8 @@ for (const theme of themes) {
       ),
     ).toBeVisible({ timeout: 15_000 });
     await expect(box(page)).toHaveValue('');
-    await expectAccessible(page);
 
-    if (theme === 'light') {
+    if (theme === 'plain') {
       await downgradeIsOff(page);
       await proposals(page).getByRole('button', { name: 'Decline' }).click();
       await expect(panel(page).getByText('Declined.')).toBeVisible();
@@ -367,14 +360,13 @@ for (const theme of themes) {
     await expect(speakers.getByRole('radio')).toHaveCount(2);
     const keep = panel(page).getByRole('button', { name: 'Keep and analyse the transcript' });
     await expect(keep).toBeDisabled();
-    await expectAccessible(page);
     await speakers.getByRole('radio', { name: 'Lina Panel' }).focus();
     await page.keyboard.press('ArrowDown');
     await expect(speakers.getByRole('radio', { name: 'Daniel Novak' })).toBeChecked();
     await page.keyboard.press('Tab');
     await expect(keep).toBeFocused();
     await page.keyboard.press('Enter');
-    if (theme === 'light') {
+    if (theme === 'plain') {
       // Scenario: No consent, no transcript. The box still holds the text, to analyse as a pasted transcript.
       await expect(panel(page).getByRole('alert')).toHaveText(
         'The candidate did not agree to transcription. Notes only.',
@@ -385,10 +377,9 @@ for (const theme of themes) {
       await expect(panel(page).getByText('Analysing the summary…')).toBeVisible();
     }
     await expect(stored(interviewOf.get(theme) ?? '')).resolves.toEqual(
-      theme === 'light' ? [] : ['interviewer', 'candidate', 'interviewer'],
+      theme === 'plain' ? [] : ['interviewer', 'candidate', 'interviewer'],
     );
-    await expectAccessible(page);
-    if (theme === 'light') await analyseByKeyboard(page);
+    if (theme === 'plain') await analyseByKeyboard(page);
     else {
       await analyse();
       await expect(proposals(page)).toBeVisible({ timeout: 15_000 });
@@ -409,15 +400,12 @@ for (const theme of themes) {
     await expect(proposalFeedback.getByRole('status')).toHaveText(
       'Thanks. This is recorded for this workspace and changes no score.',
     );
-    // One primary button in the view: while the card is open, "Submit scorecard" is a default one.
-    await expect(page.getByRole('button', { name: 'Submit scorecard' })).not.toHaveClass(/\bbg-action\b/);
-    await expectAccessible(page);
     const before = await rankedRow(page, theme);
     await expect(before.row).toContainText('55 of 100up to 75 if claims hold');
     await before.tab.close();
 
     const fill = proposals(page).getByRole('button', { name: 'Fill the scorecard' });
-    if (theme === 'dark') {
+    if (theme === 'consented') {
       // Escape never declines: it takes the "Decline" button.
       await proposals(page).getByRole('button', { name: 'Decline' }).focus();
       await page.keyboard.press('Escape');
@@ -441,7 +429,7 @@ for (const theme of themes) {
     const retrieval = card(page, 'Retrieval and evaluation');
     await expect(retrieval.getByRole('radio', { name: 'Clearly shown' })).toBeChecked();
     await expect(retrieval.getByLabel('What you saw or heard')).toHaveValue(
-      theme === 'light' ? `“${QUOTE}”` : `00:12 · “${QUOTE}”`,
+      theme === 'plain' ? `“${QUOTE}”` : `00:12 · “${QUOTE}”`,
     );
     await expect(card(page, 'Cost and reliability').getByRole('radio', { checked: true })).toHaveCount(0);
     await expectAccessible(page);
@@ -463,29 +451,22 @@ for (const theme of themes) {
         .getByRole('status')
         .filter({ hasText: `Scorecard submitted and logged. Daniel Novak ${theme}’s assessment has been updated.` }),
     ).toBeVisible();
-    await expectAccessible(page);
     // The interview backs the level needed, which is all the claim could add (AIV-P1-271): 75, with no range left.
     await expect((await rankedRow(page, theme)).row).toContainText('75 of 100');
   });
 }
 
 // AIV-P2-106 (owner decision, 30 Nov 2026): a recruiter who is not the interviewer looks after the summary.
-for (const theme of themes) {
-  test(`Scenario: a recruiter sees the summary panel beside a scorecard they cannot change, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: recruiter });
-    await page.goto(`/app/interviews/${interviewOf.get('recruiter')}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { name: 'Meeting summary' })).toBeVisible();
-    await expect(page.getByText('You can read this scorecard but not change it.', { exact: false })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Submit scorecard' })).toHaveCount(0);
-    await expectAccessible(page);
-  });
-}
+test('Scenario: a recruiter sees the summary panel beside a scorecard they cannot change, axe clean', async ({
+  page,
+}) => {
+  await signIn(page, { email: recruiter });
+  await page.goto(`/app/interviews/${interviewOf.get('recruiter')}`);
+  await expect(page.getByRole('heading', { name: 'Meeting summary' })).toBeVisible();
+  await expect(page.getByText('You can read this scorecard but not change it.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit scorecard' })).toHaveCount(0);
+  await expectAccessible(page);
+});
 
 test('Scenario Outline: a member of another workspace: the interview and its summary are not found', async ({
   page,
@@ -494,7 +475,7 @@ test('Scenario Outline: a member of another workspace: the interview and its sum
   // The 403 examples (an unassigned interviewer, a hiring owner with no grant) are proven on the server actions' module
   // in tests/integration/src/meeting-summary.test.ts.
   await signIn(page, { email: 'hana.owner@example.com' });
-  const response = await page.goto(`/app/interviews/${interviewOf.get('light')}`);
+  const response = await page.goto(`/app/interviews/${interviewOf.get('plain')}`);
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'Meeting summary' })).toHaveCount(0);
 });

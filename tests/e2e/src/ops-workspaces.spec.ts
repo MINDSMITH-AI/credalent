@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P2-036 (ADR-012): the operator console's workspaces list and detail. seed.ts gives Demo Hiring Co (3 members,
 // synthetic), Gulf Talent Partners (an agency, 4 active members, 2 jobs) and Nadia Freelance; every seeded workspace is
@@ -34,7 +34,6 @@ async function search(page: Page, name: string) {
 
 test('Scenario: Listing workspaces', async ({ page }) => {
   await openList(page);
-  await expect(page).toHaveTitle('Workspaces · Credalent operations');
   await expect(table(page).getByRole('columnheader')).toHaveText([
     'Workspace',
     'Type',
@@ -63,6 +62,7 @@ test('Scenario: Listing workspaces', async ({ page }) => {
     '1,500',
     'Active',
   ]);
+  await expectAccessible(page);
 });
 
 test('Scenario: Searching by name', async ({ page }) => {
@@ -78,12 +78,6 @@ test('Scenario: Searching by name', async ({ page }) => {
   // The search went in the request body: neither the page URL nor any request URL holds it.
   expect(page.url()).not.toContain('gulf');
   expect(requested.filter((url) => /gulf/i.test(decodeURIComponent(url)))).toEqual([]);
-});
-
-test('Scenario Outline: States: the search matches nothing', async ({ page }) => {
-  await openList(page);
-  await search(page, 'zzz');
-  await expect(table(page)).toContainText('No workspace matches “zzz”.');
 });
 
 test('Scenario: Opening a workspace, by keyboard', async ({ page }) => {
@@ -160,16 +154,3 @@ test('Scenario: Non-operators are refused', async ({ page, context }) => {
     expect(html).not.toMatch(/Gulf Talent Partners|Demo Hiring Co|Coming soon|Created \(/);
   }
 });
-
-for (const theme of themes) {
-  test(`axe passes on the workspaces list and a detail page (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openList(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await search(page, 'Demo Hiring Co');
-    await expectAccessible(page);
-    await rowOf(page, 'Demo Hiring Co').getByRole('link').click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Platform facts' })).toBeVisible();
-    await expectAccessible(page);
-  });
-}

@@ -7,7 +7,6 @@ import {
   barWidths,
   basisKind,
   figure,
-  hiresOf,
   isApproximate,
   projectionNote,
   type BaselineView,
@@ -22,7 +21,8 @@ import {
 //   reads "—" for "n/a" (a dash with the value-basis marker beside it is not read as a number);
 // - each row's value carries its value-basis marker (the pass line is a baseline: it is cut from one), where the artboard
 //   relies on the bar's drawing alone; the scenario asks for each value "with its marker" (AGENTS.md 1.7);
-// - the observed row draws a solid bar once a hire completes, with "1 hire, small sample" under the figure;
+// - the observed row draws a solid bar once a hire completes; its figure and sample ("1 hire, small sample") are the
+//   headline of NorthStarPanel above (AIV-P1-516);
 // - "What it means." is written from the figures: the projection against the baseline in words and the interviews it
 //   rests on, and whether the baseline is the illustrative figure or the workspace's own (with its source); before a
 //   projection is counted it says which rounds are under way or held, from the interviews themselves (AIV-P1-326), and
@@ -98,13 +98,10 @@ export function NorthStarCard({
   baseline: BaselineView | null;
 }) {
   const t = useTranslations('value.northStar');
-  const tBasis = useTranslations('insights.basis');
   const { actual, baseline: base, projection } = reading;
-  const observed = figure(KEY, actual);
   const own = base.basis === 'baseline' && base.source !== undefined;
   const note = projectionNote(projection, base, rounds);
   const [wBase, wPass, wProj, wObs] = barWidths([base, passLine, projection, actual]);
-  const hires = hiresOf(reading);
   return (
     <Card
       as="section"
@@ -115,28 +112,6 @@ export function NorthStarCard({
       <h2 id="north-star-title" className="font-display text-section text-text">
         {t('title')}
       </h2>
-      <div className="flex flex-col gap-1.5">
-        {observed === null ? (
-          <>
-            <span className="font-display text-[26px] leading-8 font-bold tracking-tight">
-              {tBasis('not_yet_available')}
-            </span>
-            <p className="text-body text-text-2">{t('noHire')}</p>
-          </>
-        ) : (
-          <>
-            <span className="flex flex-wrap items-center gap-3">
-              <span className="font-display text-[26px] leading-8 font-bold tracking-tight tabular-nums">
-                {observed}
-              </span>
-              <ValueBasis basis="observed" label={tBasis('observed')} />
-            </span>
-            <p className="text-body text-text-2">
-              {t('hires', { count: hires, small: String('note' in actual && actual.note === 'small_sample') })}
-            </p>
-          </>
-        )}
-      </div>
       <div className="flex flex-col gap-4">
         <Row label={own ? t('yourBaseline') : t('baseline')} value={base} width={wBase ?? 0} bar="outline" />
         <Row label={t('target')} value={passLine} width={wPass ?? 0} bar="pass" />

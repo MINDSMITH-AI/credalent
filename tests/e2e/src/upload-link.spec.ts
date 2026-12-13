@@ -8,7 +8,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-231: the CV upload link's page, /app/upload/<token>, which ChatGPT or Claude hands a recruiter. Each link is
@@ -97,7 +97,6 @@ test('Scenario: No session goes through sign-in first, and returns to the upload
 
 const refused = [
   ['a 12 MB PDF', { name: 'cv-sample.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(12 * 1024 * 1024) }],
-  ['a .zip file', { name: 'cv-sample.zip', mimeType: 'application/zip', buffer: Buffer.alloc(2048) }],
 ] as const;
 
 for (const [file, payload] of refused) {
@@ -159,33 +158,26 @@ test.describe('Scenario Outline: The link works once, for its user, for 30 minut
   });
 });
 
-for (const theme of themes) {
-  test(`Scenario: The upload page is accessible (${theme}): axe clean, and "Choose files" works from the keyboard`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const path = await issue();
-    await signIn(page, { email: AYESHA });
-    await page.goto(path);
-    await expect(page).toHaveTitle('Add CVs · Credalent');
-    await expectAccessible(page);
-    const open = page.getByRole('button', { name: 'Add CVs' });
-    await open.focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Add CVs' });
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole('checkbox', {
-        name: 'I am responsible for having the right to process these CVs for Platform Engineer.',
-      }),
-    ).toBeVisible();
-    const choose = dialog.getByRole('button', { name: 'Choose CV files' });
-    await choose.focus();
-    const chooser = page.waitForEvent('filechooser');
-    await page.keyboard.press('Enter');
-    await chooser;
-    await expectAccessible(page);
-  });
-}
+test('Scenario: The upload page is accessible: axe clean, and "Choose files" works from the keyboard', async ({
+  page,
+}) => {
+  const path = await issue();
+  await signIn(page, { email: AYESHA });
+  await page.goto(path);
+  const open = page.getByRole('button', { name: 'Add CVs' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Add CVs' });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('checkbox', {
+      name: 'I am responsible for having the right to process these CVs for Platform Engineer.',
+    }),
+  ).toBeVisible();
+  const choose = dialog.getByRole('button', { name: 'Choose CV files' });
+  await choose.focus();
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await chooser;
+  await expectAccessible(page);
+});

@@ -1,7 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { OPENED_COOKIE, signIn } from './auth.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P2-035 (ADR-012): the operator console at /ops. playwright.config.ts sets PLATFORM_OPERATOR_EMAILS to
 // "pia.platform@example.com,Theo.Platform@example.com" (the Background); the fail-closed app is ops.unconfigured.spec.ts.
@@ -61,7 +60,7 @@ test('Scenario: An operator signed in with Google opens the console', async ({ p
   await signIn(page, { email: 'theo.platform@example.com', button: 'Continue with Google' });
   await expect(page).toHaveURL(/\/ops$/);
   await expectConsole(page);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 });
 
 // The list still decides: Alex, admin of "Demo Hiring Co" and not an operator, gets the ordinary 403 after Google.
@@ -69,7 +68,6 @@ test('Scenario: A Google sign-in is no way into the console for someone not on t
   await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter', button: 'Continue with Google' });
   await expectRefused(page);
   await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 });
 
 test('Scenario: An operator with no workspace who opens /app goes to the console', async ({ page }) => {
@@ -161,57 +159,11 @@ test('Scenario: No operator email reaches URLs', async ({ page }) => {
   expect(urls.filter((url) => /pia\.platform|example\.com/i.test(decodeURIComponent(url)))).toEqual([]);
 });
 
-test('the keyboard path: skip link to the page, the theme, then Overview, Workspaces, Approvals, Competency library, Audit log, Scoring quality and Sign out', async ({
-  page,
-}) => {
-  await signIn(page, { email: PIA });
-  await page.goto('/ops');
-  await expectConsole(page);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('main#content')).toBeFocused();
-  await page.goto('/ops');
-  await expectConsole(page);
-  // The shared shell: the bar's theme switch comes first, then the sidebar's logo link, then its sections.
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Overview', exact: true })).toBeFocused();
-  await expect(page.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Workspaces', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Moderation', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Competency library', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Audit log', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Scoring quality', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/sign-in/);
-  // Signing out also ended the console's once-per-session marker.
-  expect(await cookie(page.context(), OPENED_COOKIE)).toBeUndefined();
+// SAFETY: mutation check: removed `await platformOperator()` from the /ops layout and page -> the 403 test failed.
+test('Scenario: a non-operator gets the 403 page and no workspace name on the workspaces list', async ({ page }) => {
+  await signIn(page, { email: 'alex@example.com' });
+  const response = await page.goto('/ops/workspaces');
+  expect(response?.status()).toBe(403);
+  expect((await response?.text()) ?? '').not.toContain('Gulf Talent Partners');
+  await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
 });
-
-for (const theme of themes) {
-  test(`axe passes on the console and its 403 page (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: PIA });
-    await page.goto('/ops');
-    await expectConsole(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await context.clearCookies({ name: '__Host-credalent-session' });
-    await signIn(page, { email: 'alex@example.com' });
-    await expectRefused(page);
-    await expectAccessible(page);
-  });
-}

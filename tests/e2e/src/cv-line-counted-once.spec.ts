@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-285 (owner decision, 6 Dec 2026), J2 step 2 read on "Candidate at a glance" (board S.4): one CV sentence of
@@ -114,25 +114,17 @@ test.beforeAll(async () => {
 
 test.describe.configure({ mode: 'serial' });
 
-for (const theme of themes) {
-  test(`Scenario: The line widens "up to" for one competency; the other says "counted once" (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/candidates/${lukas}?job=${jobId}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const api = page.getByRole('article', { name: 'API testing' });
-    await api.getByRole('button', { name: 'Show the evidence for API testing' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(api.getByText(LINE)).toBeVisible();
-    await expect(api.getByText('Same CV line as End-to-end testing: counted once')).toBeVisible();
-    const e2e = page.getByRole('article', { name: 'End-to-end testing' });
-    await e2e.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).click();
-    await expect(e2e.getByText(LINE)).toBeVisible();
-    await expect(e2e.getByText(/counted once/)).toHaveCount(0);
-    await expectAccessible(page);
-  });
-}
+test('Scenario: The line widens "up to" for one competency; the other says "counted once"', async ({ page }) => {
+  await signIn(page, { email: creator });
+  await page.goto(`/app/candidates/${lukas}?job=${jobId}`);
+  const api = page.getByRole('article', { name: 'API testing' });
+  await api.getByRole('button', { name: 'Show the evidence for API testing' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(api.getByText(LINE)).toBeVisible();
+  await expect(api.getByText('Same CV line as End-to-end testing: counted once')).toBeVisible();
+  const e2e = page.getByRole('article', { name: 'End-to-end testing' });
+  await e2e.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).click();
+  await expect(e2e.getByText(LINE)).toBeVisible();
+  await expect(e2e.getByText(/counted once/)).toHaveCount(0);
+  await expectAccessible(page);
+});

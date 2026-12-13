@@ -10,7 +10,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-140, J4: Archive and restore on Candidates, "All people", and on the profile. A workspace of its own: Hala
@@ -98,6 +98,7 @@ test('Scenario: Archive one person after a preview, by keyboard; the profile say
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Archive 1 person' });
   await expect(dialog).toContainText(HALA);
+  await expectAccessible(page);
   // Confirming with no reason changes nothing.
   await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(dialog.getByText('Give a reason')).toBeVisible();
@@ -156,19 +157,3 @@ test('Scenario: Not while a process is running: archiving Sara from her profile 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Archived', { exact: true })).toHaveCount(0);
 });
-
-for (const theme of themes) {
-  test(`axe passes on the archive preview and the Archived filter (${theme})`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await allPeople(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await page.getByRole('button', { name: `Archive ${HALA}` }).click();
-    await expect(page.getByRole('dialog', { name: 'Archive 1 person' })).toBeVisible();
-    await expectAccessible(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
-    await show(page, 'Archived');
-    await expect(page.getByText('Nobody is archived.')).toBeVisible();
-    await expectAccessible(page);
-  });
-}

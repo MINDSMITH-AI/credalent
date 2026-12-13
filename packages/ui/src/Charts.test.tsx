@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Mix, Pipeline, Vbar } from './Charts.tsx';
+import { Mix, Pipeline, ScoreKey, Vbar } from './Charts.tsx';
 
 afterEach(cleanup);
 const keyLabels = { backed: 'Backed by evidence', claim: 'Rests on a claim', unknown: 'Unknown' };
@@ -38,6 +38,18 @@ describe('Scenario: The evidence mix keeps claims apart from backed scores', () 
   });
 });
 
+describe('ScoreKey', () => {
+  it('draws the claim swatch hatched, never solid, beside its word, in a row or a column', () => {
+    const { container, rerender } = render(<ScoreKey labels={keyLabels} />);
+    expect(container.textContent).toBe('Backed by evidenceRests on a claimUnknown');
+    const swatches = container.querySelectorAll('[aria-hidden="true"]');
+    expect(swatches[1]?.classList.contains('score-hatch')).toBe(true);
+    expect(swatches[1]?.classList.contains('score-solid')).toBe(false);
+    rerender(<ScoreKey labels={keyLabels} column />);
+    expect(container.firstElementChild?.classList.contains('flex-col')).toBe(true);
+  });
+});
+
 describe('Vbar', () => {
   const bars = [
     { label: 'M', value: 52, text: '52' },
@@ -59,6 +71,16 @@ describe('Vbar', () => {
     expect(() =>
       render(<Vbar bars={[{ label: 'W1', value: 21, text: '21' }]} max={20} unavailableLabel="x" />),
     ).toThrow('Vbar: values out of range');
+  });
+});
+
+describe('Pipeline countLabel', () => {
+  it('speaks the label for a dash and hides the dash', () => {
+    render(
+      <Pipeline mini stages={[{ label: 'Interview', count: '—', countLabel: 'Not yet available', href: '#i' }]} />,
+    );
+    expect(screen.getByRole('link').textContent).toBe('—Not yet available Interview');
+    expect(screen.getByText('—').getAttribute('aria-hidden')).toBe('true');
   });
 });
 

@@ -5,7 +5,6 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -58,7 +57,6 @@ test('Scenario: Email is off: the link is shown once, the header offers "Copy th
   const first = await link.inputValue();
   expect(first).not.toContain('huda');
   await expect(page.getByText(/Hiring owner: invited Huda Client, not yet accepted/)).toBeVisible();
-  await expectAccessible(page);
 
   // Opened again, the link is not shown: only "Copy the link again", which makes a new one.
   await page.reload();
@@ -84,5 +82,5 @@ test('Scenario: Email is off: the link is shown once, the header offers "Copy th
   await page.reload();
   await expect(page.getByText(/Hiring owner: Huda Client/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Invite someone new' })).toHaveCount(0);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 });

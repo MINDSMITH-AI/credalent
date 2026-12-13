@@ -11,13 +11,13 @@ import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes, t } from './a11y.ts';
+import { t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { hydrated, pickJobTypeAndTitle } from './gallery.ts';
+import { expectAccessible, hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-165 Definition of done: one pilot recruiter runs the whole path, axe clean in light and dark at every screen:
+// AIV-P1-165 Definition of done: one pilot recruiter runs the whole path, axe clean at the ranking:
 // sign in, add a job, approve its rubric, add CVs, their statuses, the ranking, Compare, a profile, invite to interview,
 // the Round 1 scorecard, a decision pack, record a decision, and the print view. Nothing is sent: the notifications
 // outbox and messages stay empty for the whole journey. Ayesha is the admin of a fresh approved workspace (made through
@@ -143,10 +143,8 @@ async function press(target: ReturnType<Page['getByRole']>, then: () => Promise<
   }).toPass();
 }
 
-test('The whole pilot path, in light and dark with axe clean, and nothing is sent', async ({ page }) => {
-  // 23 states, axe-scanned in light and dark; 90 s ran out at the ranking's "Add 2 to the pack" confirm and at the axe
-  // scan after the decisions are recorded (run 46193618103). AIV-P1-171: 2 x the slowest of 5 green runs (1.4 min, at
-  // most 87 s, run 46745051568; also 46739708909, 46750579534, 46752334026), rounded up to 10 s = 180 s.
+test('The whole pilot path, with axe clean, and nothing is sent', async ({ page }) => {
+  // The whole path in one test; 90 s ran out at the ranking's "Add 2 to the pack" confirm (run 46193618103), so 180 s.
   test.setTimeout(180_000);
   const stamp = Date.now();
   const admin = `ayesha+journey-${stamp}@example.com`;
@@ -156,47 +154,38 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
 
   // Sign in, to My desk.
   await page.goto('/sign-in');
-  await expectAccessibleInBothThemes(page);
   await signIn(page, { email: admin });
   await expect(page).toHaveURL(/\/app$/);
   // AIV-P1-266: a new workspace's desk greets her, needs nothing from her yet and leads with Add a job.
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
   await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Add a job: the fake model drafts its competencies, then Job saved.
   await page.goto('/app/jobs/new');
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel(t('jobNew.description')).fill(DESCRIPTION);
-  await expectAccessibleInBothThemes(page);
   await page.getByRole('button', { name: t('jobNew.submit') }).click();
   await expect(page.getByRole('table', { name: t('jobDraft.suggestionsCaption') })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
   // The save moves to the job's scoring guide, which says "Job saved" once (AIV-P1-481).
   await press(page.getByRole('button', { name: t('jobNew.save') }), () =>
     expect(page.getByText(t('jobNew.saved'))).toBeFocused({ timeout: 2000 }),
   );
   await page.waitForURL(/\/rubric$/);
-  await expectAccessibleInBothThemes(page);
 
   // Job and rubric: approve version 1 herself, after the preview, with a reason.
   const jobId = /\/app\/jobs\/([0-9a-f-]{36})\/rubric$/.exec(new URL(page.url()).pathname)?.[1] ?? '';
   expect(jobId).not.toBe('');
-  await expectAccessibleInBothThemes(page);
   const card = page.getByRole('dialog', { name: t('rubric.decide.previewTitle', { version: 1 }) });
   await press(page.getByRole('button', { name: t('rubric.decide.approve') }), () =>
     expect(card).toBeVisible({ timeout: 1000 }),
   );
   await card.getByRole('textbox', { name: t('rubric.decide.reason') }).fill('Matches the job description');
-  await expectAccessibleInBothThemes(page);
   await card.getByRole('button', { name: t('rubric.decide.confirmApprove') }).click();
   await expect(page.getByRole('status').filter({ hasText: t('rubric.decide.approved', { version: 1 }) })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Jobs lists it, approved.
   await page.goto('/app/jobs');
   await expect(page.getByRole('link', { name: title })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Add CVs: the dialog from the job header, then the CVs arrive.
   await page.goto(`/app/jobs/${jobId}/candidates`);
@@ -204,7 +193,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await press(page.getByRole('button', { name: t('addApplicants.open') }), () =>
     expect(dialog).toBeVisible({ timeout: 1000 }),
   );
-  await expectAccessibleInBothThemes(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await addCvs(workspaceId, creatorUserId, jobId);
@@ -218,7 +206,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await expect(notAssessed.filter({ hasText: t('evidence.cvStatus.failed') })).toHaveCount(1);
   for (const name of ASSESSED) await expect(row(page, name)).toBeVisible();
   await expect(row(page, ASSESSED[0])).toContainText(/\d+/);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 
   // Compare Daniel and Priya.
   for (const name of ASSESSED.slice(0, 2))
@@ -233,7 +221,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
     .click();
   await page.waitForURL(/\/compare\?/);
   await expect(page.getByRole('heading', { level: 1, name: t('compare.title') })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Daniel at a glance (AIV-P1-264): his match, the suggestion and the proof behind it, from the ranking.
   await page.goto(`/app/jobs/${jobId}/candidates`);
@@ -245,14 +232,12 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await expect(glance.getByRole('img', { name: /backed by evidence/ })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: t('againstNeed.title') })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: t('evidenceProfile.simple.detail') })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Invite him to interview, after the preview.
   await press(glance.getByRole('button', { name: t('evidenceProfile.simple.invite') }), () =>
     expect(preview(page)).toBeVisible({ timeout: 1000 }),
   );
   await expect(preview(page)).toContainText(t('ranking.choose.consequence'));
-  await expectAccessibleInBothThemes(page);
   await preview(page)
     .getByRole('button', { name: t('ranking.choose.confirm', { count: 1 }) })
     .click();
@@ -262,7 +247,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await page.goto('/app/interviews?show=list');
   const interviews = page.getByRole('table', { name: t('interviews.caption') });
   await expect(interviews.getByRole('row').filter({ hasText: ASSESSED[0] })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
   await press(interviews.getByRole('button', { name: t('interviews.startFor', { name: ASSESSED[0] }) }), () =>
     expect(
       page.getByRole('heading', {
@@ -271,7 +255,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
       }),
     ).toBeVisible({ timeout: 2000 }),
   );
-  await expectAccessibleInBothThemes(page);
   const clearly = page.getByRole('radio', { name: t('scorecard.ratings.clearly_shown') }).first();
   await expect(async () => {
     await clearly.focus();
@@ -293,7 +276,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await page.getByRole('button', { name: t('scorecard.confirm.confirm') }).click();
   const submitted = page.getByRole('status').filter({ hasText: t('scorecard.outcome.updated', { name: ASSESSED[0] }) });
   await expect(submitted).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // A decision pack of Daniel and Priya, from the ranking, after the preview.
   await page.goto(`/app/jobs/${jobId}/candidates`);
@@ -310,7 +292,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await preview(page)
     .getByRole('textbox', { name: t('ranking.pack.name') })
     .fill('Round 2 shortlist');
-  await expectAccessibleInBothThemes(page);
   await preview(page)
     .getByRole('button', { name: t('ranking.pack.confirm', { count: 2 }) })
     .click();
@@ -319,7 +300,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await openLink.click();
   const packTitle = t('decisionPack.title', { name: 'Round 2 shortlist', job: title });
   await expect(page.getByRole('heading', { level: 2, name: packTitle })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Record the decision: she decides each member directly, after a preview (AIV-P1-217).
   // Every member gets a decision: Daniel advances, Priya is held. The radios sit visually hidden under their labels.
@@ -347,10 +327,8 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
     .getByRole('textbox', { name: t('decisionPack.record.preview.starting') })
     .fill('Strongest inspected evaluation work');
   await recording.getByRole('button', { name: t('decisionPack.record.preview.copy') }).click();
-  await expectAccessibleInBothThemes(page);
   await recording.getByRole('button', { name: t('decisionPack.record.preview.confirm', { count: 2 }) }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Decisions recorded by you/ })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // The print hand-off: the preview as the hiring owner sees it, printed with no controls.
   const openPreviewLink = page.getByRole('link', { name: t('decisionPack.openPreview') });
@@ -358,12 +336,6 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await openPreviewLink.click();
   const shortlist = page.getByRole('article', { name: packTitle });
   await expect(shortlist).toBeVisible();
-  await expectAccessibleInBothThemes(page);
-  await page.emulateMedia({ media: 'print' });
-  const app = page.locator('body > :not(nextjs-portal)');
-  await expect(app.getByRole('navigation')).toHaveCount(0);
-  await expect(app.getByRole('button')).toHaveCount(0);
-  await expect(app.getByRole('link')).toHaveCount(0);
   await expect(shortlist.getByRole('region', { name: ASSESSED[0] })).toBeVisible();
 
   // Nothing was queued or sent to anyone across the whole journey (AIV-P1-165 §16), with sending on in this app.

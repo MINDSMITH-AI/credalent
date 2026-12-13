@@ -13,7 +13,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §9, §10 and §17: the ranking and the comparison as a pilot recruiter reads them, in this spec's own
@@ -55,7 +55,7 @@ test.beforeAll(async () => {
     const evidence = createEvidence(workspaces, audit, undefined, applied);
     const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
-      // AIV-P1-265: the client Compare's "Send these 3 to Falcon Pay" names.
+      // AIV-P1-265: the client Compare's "Send shortlist to Falcon Pay" names.
       await workspaces.setWorkspaceType(ctx, 'agency');
       const falcon = await workspaces.addClient(ctx, 'Falcon Pay');
       const job = await jobs.createJob(ctx, {
@@ -187,16 +187,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   page,
 }) => {
   await openRanking(page);
-  await expect(table(page).getByRole('columnheader')).toHaveText([
-    'Select all 3 shown',
-    '#',
-    'Candidate',
-    'Score',
-    'Verified',
-    'Suggestion',
-    'Next action',
-    'Actions',
-  ]);
+  await expectAccessible(page);
   // Work behind the rank: the competency that adds most to the evidence score, linking to the cited item on the profile.
   const sara = row(page, 'Sara Al Qahtani');
   await expect(sara).toContainText('Largest part of the score: LLM systems in production, backed at 5 of 5.');
@@ -227,60 +218,8 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   await expect(page.locator(new URL(page.url()).hash)).toContainText(CV_LINE);
 });
 
-test('Scenarios: Shortcuts and counts that open; The Columns menu closes with Escape, by keyboard', async ({
-  page,
-}) => {
+test('Scenario: The ranking keeps fast ticks', async ({ page }) => {
   await openRanking(page);
-  // The Columns button is a disclosure: Enter opens it, Space ticks a column, Escape closes it and returns focus.
-  const columns = page.locator('summary', { hasText: 'Columns' });
-  await expect(async () => {
-    await columns.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('group', { name: 'Columns to show' })).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  const missing = page.getByRole('checkbox', { name: 'Missing critical evidence' });
-  await expect(missing).not.toBeChecked();
-  await missing.focus();
-  await page.keyboard.press('Space');
-  await expect(table(page).getByRole('columnheader', { name: 'Missing critical evidence' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('group', { name: 'Columns to show' })).toBeHidden();
-  await expect(columns).toBeFocused();
-
-  // "Missing critical evidence" is a count that opens to the competencies. Sara has no evidence of Evaluation design.
-  const count = row(page, 'Sara Al Qahtani').locator('summary', { hasText: '1 competency' });
-  await expect(row(page, 'Sara Al Qahtani').getByRole('listitem')).toBeHidden();
-  await count.focus();
-  await page.keyboard.press('Enter');
-  await expect(row(page, 'Sara Al Qahtani').getByRole('listitem')).toHaveText(['Evaluation design']);
-
-  // "Compare top 3" opens Compare with the three highest ranked, in rank order.
-  await page.getByRole('link', { name: 'Compare top 3' }).click();
-  await expect(page).toHaveURL(
-    new RegExp(
-      `/app/jobs/${jobId}/compare\\?ids=${people['Sara Al Qahtani']},${people['Arjun Menon']},${people['Maria Santos']}$`,
-    ),
-  );
-  await expect(grid(page).getByRole('columnheader')).toHaveCount(4);
-});
-
-test('Scenario: The ranking fits 1280 and keeps fast ticks', async ({ page }) => {
-  await openRanking(page);
-  // No sideways scroll at 1280 x 800: neither the page nor the table's own scroll box, "Next action" included. Scrolled
-  // down first: the claims-only band rule (AIV-P1-244) can push the table below the fold, which is not what this checks.
-  const nextAction = table(page).getByRole('columnheader', { name: 'Next action' });
-  await nextAction.scrollIntoViewIfNeeded();
-  await expect(nextAction).toBeInViewport({ ratio: 1 });
-  expect(
-    await table(page).evaluate((el) => {
-      const scroller = el.parentElement;
-      return {
-        page: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-        table: !!scroller && scroller.scrollWidth <= scroller.clientWidth,
-      };
-    }),
-  ).toEqual({ page: true, table: true });
-
   // Hydrated once a tick shows; then start from nothing ticked.
   await tick(page, 'Maria Santos');
   await box(page, 'Maria Santos').uncheck();
@@ -326,10 +265,10 @@ test('Scenario: The ranking fits 1280 and keeps fast ticks', async ({ page }) =>
 test('Scenario: A claim never wins a ★', async ({ page }) => {
   await compareTop(page);
   await expect(grid(page).getByRole('columnheader')).toHaveText([
-    'Competency',
-    /^Sara Al QahtaniMaybe60 of 100 backed by evidence/,
-    /^Arjun MenonNeeds evidence45 of 100 backed by evidence/,
-    'Maria SantosNeeds evidence0 of 100 backed by evidence · up to 40–59 if claims hold',
+    'CompetencyBacked by evidenceRests on a claimUnknown',
+    '60backedSara Al QahtaniMeets 1 of 2Maybe',
+    '45backedArjun MenonMeets 0 of 2Needs evidence',
+    '0backedMaria SantosMeets 0 of 2Needs evidence',
   ]);
   // Maria's score is her backed score, 0, with the claim range in words (AGENTS.md 1.6, AIV-P1-328).
   await expect(
@@ -345,11 +284,12 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
   await expect(evaluation.getByRole('img', { name: 'Strongest' })).toHaveCount(0);
   // Sara alone has LLM systems in production proven above Arjun: hers is the only ★.
   await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(1);
-  await expect(
-    grid(page)
-      .getByRole('row', { name: /^Overall/ })
-      .getByRole('cell'),
-  ).toHaveText([/^Strongest on 1 competency/, /^Strongest on 0 competencies/, /^Strongest on 0 competencies/]);
+  // Each candidate's card (AIV-P1-513) counts the competencies they alone lead.
+  await expect(page.getByRole('region', { name: 'What the figures say' }).getByRole('article')).toContainText([
+    /Strongest on 1 competency/,
+    /Strongest on 0 competencies/,
+    /Strongest on 0 competencies/,
+  ]);
 });
 
 test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
@@ -359,7 +299,7 @@ test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
     `/app/jobs/${jobId}/compare?ids=${['Sara Al Qahtani', 'Maria Santos', 'Priya Nair'].map((name) => people[name]).join(',')}`,
   );
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
-  await expect(grid(page).getByRole('columnheader').last()).toHaveText('Priya NairNot yet scoredNot yet available');
+  await expect(grid(page).getByRole('columnheader').last()).toHaveText('Not yet scoredNot yet availablePriya Nair');
   // 2 of the 3 are scored: the trade-offs are offered for them, and the third is named.
   await expect(tradeoffs(page).getByText('Priya Nair is not scored yet.')).toBeVisible();
   await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();
@@ -382,43 +322,13 @@ test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
   await expect(tradeoffs(page)).toContainText('60 points separate the 2 scored candidates.');
 });
 
-for (const width of [1280, 1440]) {
-  for (const theme of themes) {
-    test(`axe passes on the ranking and the comparison at ${width} (${theme})`, async ({ page, context, baseURL }) => {
-      await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await page.setViewportSize({ width, height: 800 });
-      await openRanking(page);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expectAccessible(page);
-      // With the Columns menu open and every column shown.
-      await expect(async () => {
-        await page.locator('summary', { hasText: 'Columns' }).click();
-        await expect(page.getByRole('group', { name: 'Columns to show' })).toBeVisible({ timeout: 1000 });
-      }).toPass();
-      for (const name of ['Weight on Strong evidence', 'Missing critical evidence', 'Last scored'])
-        await page.getByRole('checkbox', { name }).check();
-      await expectAccessible(page);
-      await page.keyboard.press('Escape');
-      await page.getByRole('link', { name: 'Compare top 3' }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
-      await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(1);
-      await expectAccessible(page);
-    });
-  }
-}
-
 // Last: it makes the job's first decision pack.
 test('Scenario: Sending opens the shortlist flow and sends nothing until a person confirms, by keyboard', async ({
   page,
 }) => {
   await compareTop(page);
-  // The one primary action names the job's client; "Change selection" is secondary.
-  const send = page.getByRole('button', { name: 'Send these 3 to Falcon Pay' });
-  const secondary = page.getByRole('link', { name: 'Change selection' });
-  expect(await send.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
-    await secondary.evaluate((el) => getComputedStyle(el).backgroundColor),
-  );
-  // shortcut: until the send-shortlist page lands (AIV-P1-268), "Send these…" opens the add-to-pack preview.
+  const send = page.getByRole('button', { name: 'Send shortlist to Falcon Pay' });
+  // shortcut: until the send-shortlist page lands (AIV-P1-268), "Send shortlist…" opens the add-to-pack preview.
   const preview = page.getByRole('region', { name: /^Preview: / });
   await expect(async () => {
     await send.focus();

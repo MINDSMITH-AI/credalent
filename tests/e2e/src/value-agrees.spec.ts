@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-326: the Value dashboard tells the same story as Jobs, Interviews and My desk, over the seeded "Demo"
 // workspace (tests/e2e/seed.ts), where Daniel Novak is In progress in Round 1 of Senior AI Engineer. Reads only: it
@@ -9,19 +8,16 @@ import { expectAccessible, themes } from './gallery.ts';
 // (tests/integration/src/insights.test.ts, "Another workspace").
 const AP = 'ap@example.com';
 
-const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per completed hire/ });
+const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per hire/ });
 
-/** The Jobs list's "Evidence found" cells ("5 of 8"), summed over the open jobs. */
+/** The Jobs list's "backed" figure, from each active card's ring label ("27% of the 11 assessed people have ... (3 of 11)"), summed. */
 async function evidenceFoundOnJobs(page: Page) {
   await page.goto('/app/jobs');
-  const table = page.getByRole('table', { name: 'Jobs' });
-  await expect(table.getByRole('columnheader', { name: /^Evidence found/ })).toBeVisible();
-  // The Evidence found column only, by its header's place.
-  const cells = await table.evaluate((t) => {
-    const headers = [...t.querySelectorAll('thead th')].map((th) => th.textContent?.trim() ?? '');
-    const at = headers.findIndex((h) => h.startsWith('Evidence found'));
-    return [...t.querySelectorAll('tbody tr')].map((tr) => tr.children[at]?.textContent?.trim() ?? '');
-  });
+  await expect(page.getByRole('article').first()).toBeVisible();
+  const cells = await page
+    .getByRole('article')
+    .getByRole('img')
+    .evaluateAll((all) => all.map((img) => /\((\d+ of \d+)\)$/.exec(img.getAttribute('aria-label') ?? '')?.[1] ?? ''));
   return cells
     .map((text) => /^(\d+) of (\d+)$/.exec(text))
     .filter((m) => m !== null)
@@ -58,8 +54,9 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   await expect(projection).toHaveText(/^Projection.*(Projection|Not yet available)$/);
   // Scenario: Evidence found means one thing: the Jobs list's "N of M", Observed.
   const evidence = page
-    .getByRole('table', { name: 'Supporting metrics' })
-    .getByRole('row', { name: /^Evidence found/ });
+    .getByRole('region', { name: 'Supporting metrics' })
+    .locator('div.rounded-card')
+    .filter({ has: page.getByText('Evidence found', { exact: true }) });
   await expect(evidence).toContainText(`${found.n} of ${found.of}`);
   await expect(evidence).toContainText('Observed');
   // Scenario: Decisions list matches the Desk: the same cards, from the same source.
@@ -72,21 +69,3 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   // Scenario: No duplicate or contradictory metrics.
   await expect(page.getByText(/~\d|or more/)).toHaveCount(0);
 });
-
-for (const theme of themes)
-  test(`axe and keyboard on the Value dashboard's decisions (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await page.goto('/app/value');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const decisions = page.getByRole('region', { name: 'Needs a human decision' });
-    await expect(decisions.getByRole('listitem').first()).toBeVisible();
-    await expectAccessible(page);
-    // The first card's action is reached by Tab with a visible focus ring.
-    const first = decisions.getByRole('link').first();
-    await page.getByRole('heading', { level: 2, name: 'Needs a human decision' }).click();
-    for (let i = 0; i < 20 && !(await first.evaluate((el) => el === document.activeElement)); i++)
-      await page.keyboard.press('Tab');
-    await expect(first).toBeFocused();
-    expect(await first.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
-  });

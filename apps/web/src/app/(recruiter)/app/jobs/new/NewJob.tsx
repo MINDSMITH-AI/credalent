@@ -84,6 +84,8 @@ function AddJob({
         draftHelp={job.title.trim() ? t('jobDraft.before', { title: job.title.trim() }) : t('jobDraft.beforeUntitled')}
         restored={unsaved.restored}
         onStartAgain={unsaved.onStartAgain}
+        onSaveDraft={unsaved.onSaveDraft}
+        draftSaved={unsaved.draftSaved}
         leaving={unsaved.leaving}
         onStay={unsaved.onStay}
         onLeave={unsaved.onLeave}

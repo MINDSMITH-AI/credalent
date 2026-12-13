@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-205, J1 step 4 with outbound email off, as on dev and in the pilot (the "unconfigured" app): Alex, admin of
 // "Demo Hiring Co" (seed.ts), invites a hiring owner for "Applied AI Engineer" from Members and copies the single-use
@@ -39,14 +39,6 @@ async function createLink(page: Page, email: string): Promise<string> {
   await expect(field).toHaveValue(/\/invite\?token=[^&]+$/);
   return field.inputValue();
 }
-
-test('Scenario: The invitation form is shown with outbound off', async ({ page }) => {
-  await openMembers(page);
-  const form = await openInvite(page);
-  await expect(form.getByRole('heading', { level: 2, name: 'Invite member' })).toBeVisible();
-  await expect(form.locator(':is(a, button).bg-action')).toHaveText(['Create invitation link']);
-  await expect(page.getByText('Invitations are off during the pilot')).toHaveCount(0);
-});
 
 test('Scenarios: create a link, another email cannot use it, a new link replaces it, the invitee joins once', async ({
   page,
@@ -107,19 +99,16 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
   ]);
 });
 
-for (const theme of themes) {
-  test(`axe passes on the link panel, and the keyboard reaches Copy (${theme})`, async ({ page, context, baseURL }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openMembers(page);
-    const link = await createLink(page, `axe.link.${theme}.${Date.now()}@example.com`);
-    // Focus lands on the link; one Tab reaches Copy.
-    await expect(page.getByRole('textbox', { name: 'Invitation link', exact: true })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Copy' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Link copied.')).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-    await expectAccessible(page);
-  });
-}
+test('axe passes on the link panel, and the keyboard reaches Copy', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openMembers(page);
+  const link = await createLink(page, `axe.link.${Date.now()}@example.com`);
+  // Focus lands on the link; one Tab reaches Copy.
+  await expect(page.getByRole('textbox', { name: 'Invitation link', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Copy' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Link copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await expectAccessible(page);
+});

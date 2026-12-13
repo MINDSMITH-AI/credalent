@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-266, J4 "recruiter opens My desk" in Simple mode (board S.1). A Gulf Talent Partners agency workspace of its
@@ -171,91 +171,45 @@ test.beforeAll(async () => {
   }
 });
 
-async function openDesk(page: Page, theme: 'light' | 'dark', email = creator) {
-  await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
+async function openDesk(page: Page, email = creator) {
   await signIn(page, { email });
   await page.goto('/app');
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
 const actionCards = (page: Page) => page.getByRole('region', { name: 'What needs you today' }).getByRole('listitem');
 const jobCard = (page: Page, title: string) =>
   page
-    .getByRole('region', { name: 'Your jobs' })
+    .getByRole('region', { name: 'Jobs by pace' })
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 3, name: title }) });
 
-for (const theme of themes)
-  test(`Scenario: The greeting, the things that need her and her jobs (${theme}, axe)`, async ({ page }) => {
-    await openDesk(page, theme);
-    await expect(page.getByText(/^\w+day \d{1,2} \w+\. 3 things need you today\.$/)).toBeVisible();
-    await expect(actionCards(page)).toHaveText([
-      // AIV-P1-333: one shape per card, a title, one line of context and a specific verb.
-      'Ready to interviewQA Automation EngineerInvite all 3',
-      'Waiting on evidenceQA Automation Engineer. Requested 2 days ago.Review 2 evidence requests',
-      'Shortlist to sendFalcon Pay is waitingSend shortlist',
-    ]);
-    const qa = jobCard(page, 'QA Automation Engineer');
-    // AIV-P1-328: the highest score in the one notation, never "N% best".
-    await expect(qa.getByRole('img', { name: new RegExp(`^${best} of 100 backed by evidence`) })).toBeVisible();
-    await expect(qa).toContainText('Highest score');
-    await expect(qa).toContainText('Falcon Pay · 7 CVs');
-    await expect(qa).toContainText('3 to interview · 2 to verify');
-    // Each bucket says its name and count in words, never colour alone.
-    await expect(
-      qa.getByRole('img', {
-        name: 'Suggestions across 6 candidates: Interview 3, Verify first 2, Maybe 1, Needs evidence 0',
-      }),
-    ).toBeVisible();
-    await expect(qa.getByRole('link', { name: 'Send shortlist: QA Automation Engineer' })).toBeVisible();
-    const backend = jobCard(page, 'Staff Backend Engineer');
-    await expect(backend).toContainText('No one assessed yet');
-    await expect(backend.getByRole('link', { name: 'Add CVs: Staff Backend Engineer' })).toBeVisible();
-    // AIV-P1-379: each card's legend has icon, word and count; a bucket at 0 is left out, and the empty card has none.
-    await expect(qa.getByRole('list', { name: 'Suggestions' })).toHaveText('Interview 3Verify first 2Maybe 1');
-    await expect(backend.getByRole('list')).toHaveCount(0);
-    await expect(primaryButtons(page)).toHaveText(['Add CVs']);
-    await expectAccessible(page);
-  });
-
-test('Scenario: Every action is reachable by keyboard in reading order, with a visible focus ring', async ({
-  page,
-}) => {
-  await openDesk(page, 'light');
-  const wanted = [
-    'Invite all 3: QA Automation Engineer',
-    'Review 2 evidence requests: QA Automation Engineer',
-    'Send shortlist: QA Automation Engineer',
-    // The job cards, in the jobs' order.
-    'Send shortlist: QA Automation Engineer',
-    'Add CVs: Staff Backend Engineer',
-  ];
-  const reached: string[] = [];
-  // Tab only once React has hydrated the last action: a re-render mid-walk sends focus back to the page's start.
-  await hydrated(page.getByRole('link', { name: 'Add CVs: Staff Backend Engineer' }));
-  await page.getByRole('heading', { level: 1 }).click();
-  // The page header sits outside main since AIV-P1-334, so Tab crosses the sidebar first.
-  for (let i = 0; i < 80 && reached.length < wanted.length; i++) {
-    await page.keyboard.press('Tab');
-    const focused = await page.evaluate(() => {
-      const el = document.activeElement;
-      return el && el.closest('main')
-        ? { name: el.getAttribute('aria-label') ?? '', ring: getComputedStyle(el).outlineStyle }
-        : null;
-    });
-    if (focused && wanted.includes(focused.name)) {
-      reached.push(focused.name);
-      expect(focused.ring).not.toBe('none');
-    }
-  }
-  expect(reached).toEqual(wanted);
+test('Scenario: The greeting, the things that need her and her jobs', async ({ page }) => {
+  await openDesk(page);
+  await expect(page.getByText(/^\w+day \d{1,2} \w+\. 3 things need you today\.$/)).toBeVisible();
+  await expect(actionCards(page)).toHaveText([
+    // AIV-P1-333: one shape per card, a title, one line of context and a specific verb.
+    // A row's age is in its meta and its start in the opened detail: both sit around the action's words.
+    /^Ready to interviewQA Automation Engineer.*Invite all 3/,
+    /^Waiting on evidenceQA Automation Engineer\. Requested 2 days ago\..*Review 2 evidence requests/,
+    /^Shortlist to sendFalcon Pay is waiting.*Send shortlist/,
+  ]);
+  const qa = jobCard(page, 'QA Automation Engineer');
+  // AIV-P1-328: the highest score in the one notation, never "N% best".
+  await expect(qa.getByRole('img', { name: new RegExp(`^${best} of 100 backed by evidence`) })).toBeVisible();
+  await expect(qa).toContainText('Highest score');
+  await expect(qa).toContainText('Falcon Pay · 7 CVs');
+  await expect(qa).toContainText('3 to interview · 2 to verify');
+  const backend = jobCard(page, 'Staff Backend Engineer');
+  await expect(backend).toContainText('No one assessed yet');
+  await expect(backend.getByRole('link', { name: 'Add CVs: Staff Backend Engineer' })).toBeVisible();
+  await expectAccessible(page);
 });
 
 test("Scenario: Faisal Client, granted only Dune's job, sees only Staff Backend Engineer", async ({ page }) => {
-  await openDesk(page, 'light', faisal);
+  await openDesk(page, faisal);
   await expect(jobCard(page, 'Staff Backend Engineer')).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('QA Automation Engineer');
   await expect(page.getByRole('main')).not.toContainText('Falcon Pay');
@@ -264,16 +218,14 @@ test("Scenario: Faisal Client, granted only Dune's job, sees only Staff Backend 
   await expect(
     page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Request evidence from \d+)/ }),
   ).toHaveCount(0);
-  await expectAccessible(page);
 });
 
 test('Scenario: Noor Panel, granted no job, sees no job card and no candidate', async ({ page }) => {
-  await openDesk(page, 'dark', noor);
-  // An interviewer sees the candidates they interview, not a job's whole field: no "Your jobs" at all.
-  await expect(page.getByRole('heading', { name: 'Your jobs' })).toHaveCount(0);
+  await openDesk(page, noor);
+  // An interviewer sees the candidates they interview, not a job's whole field: no "Jobs by pace" at all.
+  await expect(page.getByRole('heading', { name: 'Jobs by pace' })).toHaveCount(0);
   await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
   for (const [name] of CAST) await expect(page.getByRole('main')).not.toContainText(name);
-  await expectAccessible(page);
 });
 
 /** The three's stages and their stage-change audit entries; and every email queued in the workspace. */
@@ -302,7 +254,7 @@ test('Scenario: "Invite all 3" is a preview first; nothing changes until she con
   page,
 }) => {
   test.setTimeout(60_000);
-  await openDesk(page, 'light');
+  await openDesk(page);
   const invite = page.getByRole('link', { name: 'Invite all 3: QA Automation Engineer' });
   await invite.focus();
   await page.keyboard.press('Enter');

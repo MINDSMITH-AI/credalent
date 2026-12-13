@@ -200,9 +200,8 @@ jobs:
             }
           # AIV-P2-094: the closed candidate site and the recruiter journey on the PILOT_MODE=on app, on its own database.
           - { name: pilot-mode, args: --project=pilot-mode }
-    # The image the Linux baselines are made in (`pnpm e2e:update`), so screenshots compare pixel for pixel. It ships
-    # Chromium and its system deps. Pinned by digest; keep the tag equal to @playwright/test in tests/e2e/package.json
-    # (tests/e2e/docker.sh reads the image from this line).
+    # The Playwright image: it ships Chromium and its system deps. Pinned by digest; keep the tag equal to
+    # @playwright/test in tests/e2e/package.json.
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --ipc=host

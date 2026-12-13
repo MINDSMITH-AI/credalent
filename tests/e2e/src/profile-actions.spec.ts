@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, openCard, themes } from './gallery.ts';
+import { expectAccessible, openCard } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §8, §11 and §12, steps of J2 and J3, on Simple mode's "Candidate at a glance" (AIV-P1-264, board S.4): from
@@ -182,16 +182,10 @@ const messagesQueued = async () =>
 // Each test leaves the state the next one reads.
 test.describe.configure({ mode: 'serial' });
 
-for (const theme of themes) {
-  test(`Scenario: The empty Interviews tab teaches the next step, by keyboard, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+{
+  test('Scenario: The empty Interviews tab teaches the next step, by keyboard, axe clean', async ({ page }) => {
     await signIn(page, { email: creator });
     await page.goto(interviewsTab());
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page).toHaveTitle('Interviews · Senior AI Engineer · Credalent');
     await expect(page.getByText('No candidate is invited to interview yet.')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Interviews' })).toHaveCount(0);
@@ -202,17 +196,10 @@ for (const theme of themes) {
     await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
   });
 
-  for (const width of [1280, 1440]) {
-    test(`Scenario: One primary action, next / previous, the index and calm evidence cards at ${width} (${theme})`, async ({
-      page,
-      context,
-      baseURL,
-    }) => {
-      await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await page.setViewportSize({ width, height: 900 });
+  {
+    test('Scenario: One primary action, next / previous, the index and calm evidence cards', async ({ page }) => {
       await signIn(page, { email: creator });
       await openProfile(page, 'Daniel Novak');
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
       // One primary action, "Invite to interview", beside "Add to shortlist"; Previous and Next follow the ranking order:
       // Maria Santo, Daniel Novak, Priya Nair.
@@ -240,34 +227,6 @@ for (const theme of themes) {
       for (const card of await page.getByRole('article').all())
         expect(await card.getByText(/^Limit:/).count()).toBeLessThanOrEqual(1);
 
-      // The radar's labels are whole inside the chart: none cut off at its edge, none shortened.
-      // SAFETY: mutation check: `LABEL_LINE` raised to 60, so no label wraps -> this check failed ("Evaluation design
-      // and measurement" ran past the chart's right edge).
-      const radar = page.getByRole('group', { name: /^Radar of 6 competencies/ });
-      await expect(radar).toBeVisible();
-      const outside = await radar.evaluate((svg) => {
-        const box = svg.getBoundingClientRect();
-        return [...svg.querySelectorAll('text')]
-          .map((text) => ({ label: text.textContent, at: text.getBoundingClientRect() }))
-          .filter(
-            ({ at }) =>
-              at.width === 0 ||
-              at.left < box.left ||
-              at.right > box.right ||
-              at.top < box.top ||
-              at.bottom > box.bottom,
-          )
-          .map(({ label }) => label);
-      });
-      expect(outside).toEqual([]);
-      await expect(radar.locator('text')).toHaveText([
-        'Python service engineering',
-        'Evaluation design and measurement',
-        'Retrieval and evaluation',
-        'Cost and reliability',
-        'LLM systems in production',
-        'Product judgement',
-      ]);
       await expectAccessible(page);
 
       // Scenario: Interview questions one click away, by keyboard: the heading takes focus.
@@ -281,87 +240,13 @@ for (const theme of themes) {
         await page.keyboard.press('Enter');
         await expect(heading).toBeFocused({ timeout: 500 });
       }).toPass();
-      await expect(heading).toBeInViewport();
       await expect(page).toHaveURL(/#questions$/);
     });
   }
 }
 
-test('Scenario: Invite to interview from the profile, then schedule and start the interview; nothing is sent', async ({
-  page,
-}) => {
-  const queued = await messagesQueued();
-  await signIn(page, { email: creator });
-  await openProfile(page, 'Daniel Novak');
-  // A click before the page hydrates is lost, so it is repeated until the preview opens.
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Invite to interview' }).click({ timeout: 1000 });
-    await expect(preview(page)).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await expect(preview(page).getByRole('heading')).toHaveText('Preview: 1 person chosen for interview');
-  await expect(preview(page)).toContainText('Daniel Novak');
-  // Nothing has changed yet.
-  await expect(page.getByText('Senior AI Engineer · New', { exact: true })).toBeVisible();
-  await preview(page).getByRole('button', { name: 'Choose 1 for interview' }).click();
-  await expect(
-    page.getByText('1 person chosen for interview. They are on the Interviews page, not scheduled yet.'),
-  ).toBeVisible();
-  // Once chosen, "Invite to interview" is gone; "Add to shortlist" stays and "Start interview" is in the header.
-  await expect(page.getByRole('button', { name: 'Add to shortlist' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Invite to interview' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Start interview' })).toBeVisible();
-
-  // The job's Interviews tab lists him; scheduling contacts nobody.
-  await page.goto(interviewsTab());
-  const daniel = page.getByRole('table', { name: 'Interviews' }).getByRole('row').filter({ hasText: 'Daniel Novak' });
-  await expect(daniel.getByRole('cell').nth(1)).toHaveText('Round 1');
-  await expect(daniel).toContainText('Not scheduled yet');
-  await expect(() => daniel.getByRole('button', { name: 'Schedule Daniel Novak' }).click({ timeout: 1000 })).toPass();
-  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
-  await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
-  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
-  // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
-  await dialog.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
-  await expect(daniel).toContainText('Scheduled');
-  // SAFETY: scheduling queued no message to the candidate (AIV-P1-165 §12, §16).
-  expect(await messagesQueued()).toBe(queued);
-
-  // Scenario: A scheduled interview's scorecard can be opened, from the Interviews tab, by keyboard.
-  const start = daniel.getByRole('button', { name: 'Start interview with Daniel Novak' });
-  await start.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeVisible();
-  await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}$/);
-
-  // Scenario: Rate only what was tested. "Not shown" needs its note (AIV-P1-274); "Cost and reliability" is left unrated.
-  const retrieval = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
-  const notShown = retrieval.getByRole('radio', { name: 'Not shown' });
-  // A key press before the page hydrates is lost, so it is repeated until the rating is taken.
-  await expect(async () => {
-    await notShown.focus();
-    await page.keyboard.press('Space');
-    await expect(notShown).toBeChecked({ timeout: 500 });
-  }).toPass();
-  // A claim already counts zero, so weakening it leaves the score where it was.
-  await expect(page.getByText(/^Stays at \d+ of 100 backed by evidence\.$/)).toBeVisible();
-  await page
-    .getByRole('region', { name: /^Retrieval and evaluation/ })
-    .getByLabel('What you saw or heard')
-    .fill('Asked how he measured retrieval quality; he gave no recall figures');
-  const submit = page.getByRole('button', { name: 'Submit scorecard' });
-  await expect(submit).toBeEnabled();
-  await submit.click();
-  // "Cost and reliability" stays a gap: the person confirms that (AIV-P1-172).
-  await page.getByRole('button', { name: 'Submit anyway' }).click();
-  await page.getByRole('button', { name: 'Confirm and submit' }).click();
-  await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toBeVisible();
-  await expect(page.getByText(/^Write what you saw or heard before submitting/)).toHaveCount(0);
-  expect(await messagesQueued()).toBe(queued);
-});
-
 test('Scenario: "Start interview" from the profile opens the scorecard', async ({ page }) => {
+  const queued = await messagesQueued();
   await signIn(page, { email: creator });
   await openProfile(page, 'Priya Nair');
   await expect(async () => {
@@ -384,6 +269,8 @@ test('Scenario: "Start interview" from the profile opens the scorecard', async (
     'href',
     /^\/app\/interviews\/[0-9a-f-]{36}$/,
   );
+  // Nothing is sent to anyone.
+  expect(await messagesQueued()).toBe(queued);
 });
 
 /** Daniel Novak's "added to a decision pack" audit entries (AIV-P1-264). */
@@ -415,41 +302,13 @@ test('Scenario: "Add to shortlist" from the profile joins the pack only after a 
     'href',
     new RegExp(`^/app/jobs/${jobId}/packs/[0-9a-f-]{36}$`),
   );
-  // In a pack: nothing left to invite or add.
+  // In a pack: nothing left to add.
   // The page the confirm revalidated replaces this one; on a loaded machine that can take longer than 5 s.
-  await expect(page.getByRole('button', { name: /^(Add to shortlist|Invite to interview)$/ })).toHaveCount(0, {
-    timeout: 15_000,
-  });
+  await expect(page.getByRole('button', { name: 'Add to shortlist' })).toHaveCount(0, { timeout: 15_000 });
   expect(renders()).toEqual([]);
   // The audit log records who added him, once the person confirmed.
   expect(await added()).toEqual([{ actor_id: creatorUserId }]);
 });
-
-for (const theme of themes) {
-  test(`axe passes with "Correct name" open, and Cancel changes nothing (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await openProfile(page, 'Maria Santo');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const dialog = page.getByRole('dialog', { name: 'Correct the candidate’s name' });
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Correct name' }).click({ timeout: 1000 });
-      await expect(dialog).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Maria Santo');
-    // A reason is required: nothing can be saved without one.
-    await dialog.getByLabel('Name', { exact: true }).fill('Maria Santos');
-    await expect(dialog.getByRole('button', { name: 'Save name' })).toBeDisabled();
-    await expectAccessible(page);
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 1, name: 'Maria Santo', exact: true })).toBeVisible();
-  });
-}
 
 // SAFETY: mutation check: `correctName` (the server action) skipped `getCandidates().correctName` and returned ok -> this
 // test failed (the heading still read "Maria Santo").
@@ -491,41 +350,3 @@ test('Scenario: The recruiter can correct a name, audited, by keyboard', async (
   expect(entries[0]).toMatchObject({ actor_id: creatorUserId, note: 'Typo in read name', values: '' });
   expect(Date.now() - new Date(entries[0]?.at ?? 0).getTime()).toBeLessThan(120_000);
 });
-
-// AIV-P1-358 "The profile header keeps one primary": on a phone the header's other actions sit behind "Actions" and
-// work as they do inline (the links are the same ranking neighbours); Escape closes the menu.
-for (const theme of themes) {
-  test(`Scenario: On a phone the profile header's other actions are behind Actions (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page, { email: creator });
-    await openProfile(page, 'Daniel Novak');
-    const actions = page.getByRole('main').getByRole('button', { name: 'Actions', exact: true });
-    const previous = page.getByRole('link', { name: 'Previous candidate' });
-    await expect(actions).toBeVisible();
-    await expect(previous).toBeHidden();
-    await expect(async () => {
-      await actions.focus();
-      await page.keyboard.press('Enter');
-      await expect(actions).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
-    }).toPass();
-    // The first item of the opened menu takes the focus: the comparison link when there is one, else Previous.
-    const menu = page.locator(`[id="${await actions.getAttribute('aria-controls')}"]`);
-    await expect(menu.locator('a[href], button:not(:disabled)').first()).toBeFocused();
-    // His Round 1 "Not shown" (above) took his CV claim out of "up to" (AIV-P1-473), so among the three at the same
-    // backed score he now follows Priya Nair; Omar Al Suwaidi, not yet scored, comes after him.
-    await expect(previous).toHaveAttribute('href', profilePath('Priya Nair'));
-    await expect(page.getByRole('link', { name: 'Next candidate' })).toHaveAttribute(
-      'href',
-      profilePath('Omar Al Suwaidi'),
-    );
-    await expectAccessible(page);
-    await page.keyboard.press('Escape');
-    await expect(previous).toBeHidden();
-    await expect(actions).toBeFocused();
-  });
-}

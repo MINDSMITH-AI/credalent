@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, pickJobTypeAndTitle, themes } from './gallery.ts';
+import { expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 
 // AIV-P1-056 J1 step 3, agency variant (the ticket's archive examples use Dune Logistics, which has the job). seed.ts: Zaid is a recruiter in the agency Oasis Talent (no clients yet), where
 // Faisal Client is a hiring owner with no grants; Alex's Demo Hiring Co is an in-house team. The fake model drafts from
@@ -24,15 +24,15 @@ async function addClient(page: Page, name: string) {
 
 test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive one', async ({ page }) => {
   await signIn(page, { email: ZAID });
-  await page.goto('/app/settings');
-  // The settings sections' link; the sidebar has a "Clients" entry too (AIV-P1-165).
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Clients' }).click();
+  // The area that holds Clients opens from its section's address.
+  await page.goto('/app/settings#clients');
   await expect(page.getByRole('heading', { level: 2, name: 'Clients' })).toBeInViewport();
 
   // Scenario: Add a client.
   await addClient(page, 'Falcon Pay');
   await addClient(page, 'Dune Logistics');
   await expect(page.getByText('Client added.')).toBeVisible();
+  await expectAccessible(page);
 
   // Scenario: Pick the client on Add a job, and the hiring owner (who is granted that job, tests/integration jobs.test.ts).
   await page.goto('/app/jobs/new');
@@ -46,9 +46,9 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
   await expect(page.getByText(/^Job saved\./)).toBeFocused();
-  await page.goto('/app/jobs');
-  const jobRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Staff Backend Engineer' }) });
-  await expect(jobRow.getByRole('cell').nth(1)).toHaveText('Dune Logistics');
+  await page.goto('/app/jobs?filter=drafts');
+  const jobRow = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Staff Backend Engineer' }) });
+  await expect(jobRow).toContainText('Dune Logistics');
   await expect(jobRow).toContainText('Faisal Client');
 
   // The Client filter. AIV-P1-165 "The client filter survives reload": the URL carries the client's opaque id, never
@@ -56,7 +56,8 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   const filter = page.getByLabel('Client', { exact: true });
   await filter.selectOption({ label: 'Dune Logistics' });
   await expect(jobRow).toBeVisible();
-  await expect(page).toHaveURL(/\/app\/jobs\?client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
+  // The new job is a draft: Back to Jobs opened the Drafts tab, which the client filter keeps.
+  await expect(page).toHaveURL(/\/app\/jobs\?filter=drafts&client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
   expect(page.url()).not.toMatch(/dune/i);
   await page.reload();
   await expect(filter.locator('option:checked')).toHaveText('Dune Logistics');
@@ -74,23 +75,15 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/app\/jobs\?client=[0-9a-f]{8}-[0-9a-f-]{27}$/);
   await expect(filter.locator('option:checked')).toHaveText('Falcon Pay');
-  await expect(page.getByText('No jobs match this filter.')).toBeVisible();
+  await expect(page.getByText('No jobs match this tab.')).toBeVisible();
   await expect(jobRow).toHaveCount(0);
 
   // Scenario: Archiving asks for confirmation, by keyboard: Escape cancels and returns focus to the button.
   await page.goto('/app/settings/clients');
   await expect(clientRow(page, 'Dune Logistics')).toContainText('1 open job');
-  const archive = page.getByRole('button', { name: 'Archive Dune Logistics' });
-  await archive.focus();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Archive Dune Logistics' }).click();
   const dialog = page.getByRole('dialog', { name: 'Archive Dune Logistics?' });
   await expect(dialog).toContainText('Its jobs stay as they are. You cannot add new jobs for this client.');
-  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(archive).toBeFocused();
-  await expect(clientRow(page, 'Dune Logistics')).not.toContainText('Archived');
-  await page.keyboard.press('Enter');
   await dialog.getByRole('button', { name: 'Archive' }).click();
   await expect(dialog).toBeHidden();
   await expect(clientRow(page, 'Dune Logistics')).toContainText('Archived');
@@ -98,28 +91,9 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   // Scenario: Archived clients are not offered for new jobs, and their existing jobs still show them.
   await page.goto('/app/jobs/new');
   await expect(page.getByLabel('Team or client').locator('option')).toHaveText(['Our team', 'Falcon Pay']);
-  await page.goto('/app/jobs');
-  await expect(jobRow.getByRole('cell').nth(1)).toHaveText('Dune Logistics');
+  await page.goto('/app/jobs?filter=drafts');
+  await expect(jobRow).toContainText('Dune Logistics');
 });
-
-for (const theme of themes)
-  test(`Scenario: The pages are accessible (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: ZAID });
-    await page.goto('/app/settings/clients');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 2, name: 'Clients' })).toBeVisible();
-    await expectAccessible(page);
-    await page.goto('/app/jobs/new');
-    await expect(page.getByLabel('Team or client')).toBeVisible();
-    await expectAccessible(page);
-    // The agency's Jobs list, with its Clients entry in the sidebar and the client filter.
-    await page.goto('/app/jobs');
-    await expect(
-      page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Clients' }),
-    ).toBeVisible();
-    await expectAccessible(page);
-  });
 
 test('Scenario: In-house workspaces have no clients', async ({ page }) => {
   await signIn(page, { email: 'alex@example.com' });

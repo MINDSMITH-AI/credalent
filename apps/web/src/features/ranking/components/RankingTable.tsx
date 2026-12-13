@@ -1,13 +1,13 @@
 'use client';
 // AIV-P1-465 deviation: no artboard draws Remove from job or Restore to job here; placed as the ticket says until the canvas does.
-// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: each candidate is a card (name first, then rank, score with its basis, and the other columns), none hidden; the next action is the card's last button. The match chart keeps its width and scrolls sideways in a named region with an edge fade (MatchChart).
+// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: each candidate is a card (name first, then rank, score with its basis, and the other columns), none hidden; the next action is the card's last button.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", provenance in plain words, and since
 // AIV-P1-328 one score notation, "68 of 100"), not the artboard's terms.
 // Deviations from Simple mode's board S.3 (AIV-P1-263, docs/01-design/artboards/SimpleResults.dc.html):
 // - the Score cell is the shared ScoreWithUncertainty, "68 of 100", its bar and "up to 84 if claims hold" (AIV-P1-328),
 //   not the board's "82%": one notation on every page. It holds no button (AIV-P1-332): "Show competencies", which
-//   opens the side panel, and "Re-assess" are in the row's "More actions" menu, an icon button with a tooltip;
-// - the page's one primary button is "Compare top 3" (or, with no top 3, "Request evidence"); every row's next step is
+//   opens the row in the ranked list above, and "Re-assess" are in the row's "More actions" menu, an icon button with a tooltip;
+// - the page's one primary button is the head's "Request evidence" (or "Compare top 3", AIV-P1-510); every row's next step is
 //   secondary (AIV-P1-332, DESIGN.md: one primary per view);
 // - the Verified cell is "72% verified" in words, not the board's five-segment meter: a meter of a percentage reads as
 //   a rating, and the words say the same with no second encoding to keep in step;
@@ -21,6 +21,7 @@ import {
   ArchiveIcon,
   BulkActionBar,
   Button,
+  Card,
   Checkbox,
   IconChip,
   DataTable,
@@ -28,6 +29,7 @@ import {
   Input,
   Label,
   LevelMeter,
+  Note,
   Select,
   ReviewBadge,
   StatusBadge,
@@ -78,7 +80,7 @@ import { StageLine } from './StageLine.tsx';
 //   StatusBadge: icon, words and colour), the same as on the profile's Fit card; the artboard draws none. When it says
 //   "nothing inspected yet", the reason line drops its repeated lead and reads "Largest claim: …, claimed at N of 5. A
 //   claim counts 0.", still called a claim (AGENTS.md 1.6). Never a verdict, the error or the amber status (1.5);
-// - no "Who is ahead, and how sure are we?" proof map chart: AIV-P1-035 (#99);
+// - the "Who is ahead" proof map chart is StageChart (AIV-P1-035), titled "Who is ahead at each stage" (AIV-P1-510);
 // - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar is its own region above
 //   the table, shown only while rows are selected, not the table card's top strip; the checkbox column has a
 //   "Select all N shown" box where the artboard has a hidden "Compare" header; a row's box is named "Select <name>",
@@ -336,13 +338,13 @@ export function RankingTable({
         </details>
       </div>
       {ready?.awaitingRubric && (
-        <p className="flex max-w-none flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border bg-surface-subtle px-3.5 py-3 text-body text-text">
-          <span className="font-semibold">{t('awaitingRubric')}</span>
+        <Note className="max-w-none">
+          <span className="font-semibold">{t('awaitingRubric')}</span>{' '}
           {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
           <Link href={jobPageHref(ready.jobId, 'rubric') as Route} className="underline underline-offset-3">
             {t('sendRubric')}
           </Link>
-        </p>
+        </Note>
       )}
       {duplicates && <SuccessBanner>{duplicates.done && t(`duplicates.done.${duplicates.done}`)}</SuccessBanner>}
       {ready && ready.assessed > 0 && (
@@ -538,10 +540,7 @@ function NotAssessed({
 }) {
   const t = useTranslations('ranking');
   return (
-    <section
-      aria-labelledby="not-assessed"
-      className="flex flex-col gap-2 rounded-card border border-border bg-surface-subtle px-3.5 py-3"
-    >
+    <Card as="section" tone="inset" aria-labelledby="not-assessed" contentClassName="flex flex-col gap-2">
       <h2 id="not-assessed" className="flex flex-wrap items-center gap-x-3 text-body text-text">
         <span className="font-semibold">{t('notAssessed.count', { count: rows.length })}</span>
         {/* Before the scoring guide is approved nothing can be assessed: the banner above says so instead. */}
@@ -562,7 +561,7 @@ function NotAssessed({
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
@@ -813,7 +812,7 @@ function NameCell({
  * tagged a claim and said to count 0: it never reads as backing (AGENTS.md 1.6). Under a status that already says
  * nothing was inspected (AIV-P1-256) the claim's line is short: "Largest claim: …, claimed at N of 5. A claim counts 0."
  */
-function ReasonLine({
+export function ReasonLine({
   reason,
   glance,
   personId,
@@ -849,11 +848,15 @@ function ReasonLine({
  * A shared claims-only band reads "Tied #4–6" and a claims-only row alone in its band "Claims only": never a rank that
  * reads as a lead on claims (AIV-P1-277, AGENTS.md 1.6). Only backed candidates show a bare rank.
  */
-function RankCell({ score }: { score: CandidateScore }) {
+export function RankWords({ score }: { score: Pick<CandidateScore, 'rank' | 'tiedTo' | 'band'> }) {
   const t = useTranslations('ranking');
+  return score.tiedTo ? t('tied', { from: score.rank, to: score.tiedTo }) : score.band ? t('claimsOnly') : score.rank;
+}
+
+function RankCell({ score }: { score: CandidateScore }) {
   return (
     <span className="whitespace-nowrap text-text-2 tabular-nums">
-      {score.tiedTo ? t('tied', { from: score.rank, to: score.tiedTo }) : score.band ? t('claimsOnly') : score.rank}
+      <RankWords score={score} />
     </span>
   );
 }

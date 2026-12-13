@@ -89,7 +89,7 @@ const show = (
   view: CandidateProfileView,
   linkCandidates = false,
   retry?: CvRetryView,
-  more: Partial<Pick<Parameters<typeof CandidateProfile>[0], 'actions' | 'rename' | 'children'>> = {},
+  more: Partial<Pick<Parameters<typeof CandidateProfile>[0], 'actions' | 'rename' | 'children' | 'ask'>> = {},
 ) =>
   render(
     <IntlProvider {...intl}>
@@ -982,5 +982,27 @@ describe('CandidateProfile: competency by competency', () => {
     const line = screen.getByText('CV · Some text is not visible on the page (3 places)');
     expect(line.closest('li')?.querySelector('blockquote')).toBeNull();
     expect(line.closest('li')?.outerHTML).not.toMatch(/warn|err|ok-|info|bg-hl/);
+  });
+});
+
+// AIV-P1-511: the assistant strip is drawn only where the shell lets the member ask, and the grid has no empty column.
+const view = () => ready({ status: 'not_scored' });
+describe('Scenario: The assistant strip and the proof grid', () => {
+  it('shows the strip with its tool; its suggestion asks the drawer the question', async () => {
+    const ask = vi.fn();
+    show(view(), false, undefined, { ask });
+    screen.getByText('get_candidate_evidence');
+    await userEvent.click(screen.getByRole('button', { name: 'What is the weakest part of this profile?' }));
+    expect(ask).toHaveBeenCalledWith('What is the weakest part of this profile?');
+  });
+
+  it('draws no strip for a member who may not ask', () => {
+    show(view(), false, undefined, { ask: null });
+    expect(screen.queryByText('get_candidate_evidence')).toBeNull();
+  });
+
+  it('with no score, no interview questions and no notes there is no two-column grid and no empty column', () => {
+    show(view());
+    expect(document.querySelector('.lg\\:grid-cols-2')).toBeNull();
   });
 });

@@ -40,7 +40,7 @@ You review one change to Credalent, an evidence-based hiring platform that holds
 - No literals: every string a key in `packages/i18n/messages/en.json`; logical utilities.
 - **Screen fidelity:** for every screen the diff touches, open its artboard in `docs/01-design/artboards/` (map: `docs/01-design/screens.md`) and compare section by section: elements, layout, panels, logo, copy, type sizes, control heights, highlighter and ink. Anything missing that the component's deviation comment and the PR body do not list with a reason is a blocker.
 - One primary button per view; highlighter only on cited evidence (except the website, candidate home and sign-in page places DESIGN.md names); status with icon and word; preview-confirm card for assistant and bulk actions.
-- States: empty, loading, error, 403. Keyboard path, focus ring, axe clean, light and dark, proven by Playwright tests (not a manual browser session).
+- States: empty, loading, error, 403. Keyboard path, focus ring and axe clean, proven at the lowest layer that can (AGENTS.md 2.8: component test for a component, one journey step for a flow). Flag end-to-end tests for CSS values, sizes, theme, zoom or viewport variants, screenshots or a single component: they should not exist.
 
 **Ponytail (smallest complete change)**
 

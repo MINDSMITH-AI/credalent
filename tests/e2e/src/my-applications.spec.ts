@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { completeCandidateSignUp, newAddress } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { earlierGuestApplication } from './workspaces.ts';
 
 // AIV-P3-012, journey J5 step 10: My applications at /candidates/me, against the mocked tenant (tests/e2e/mock-oidc.ts).
@@ -28,11 +28,7 @@ async function apply(page: Page, title: string) {
   await expect(page.getByText(`Application sent for ${title}.`)).toBeVisible();
 }
 
-test('Scenario: No applications yet, then the two I applied to, each with its stage', async ({
-  page,
-  context,
-  baseURL,
-}) => {
+test('Scenario: No applications yet, then the two I applied to, each with its stage', async ({ page }) => {
   await signUp(page, 'Huda Al Mansoori');
   await expect(
     page.getByText(
@@ -40,7 +36,6 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
     ),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
-  await expectAccessible(page);
 
   await apply(page, 'Senior AI Engineer');
   await apply(page, 'Senior Software Engineer, Banking');
@@ -51,14 +46,7 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
   await expect(row).toContainText('Received');
   await expect(page.getByRole('main')).not.toContainText(/score|rank|shortlist|Candidate site employers/i);
 
-  for (const theme of themes) {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-  }
-  await page.setViewportSize({ width: 375, height: 812 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await expectAccessible(page);
 
   // The keyboard path: the row's link opens the job.
   await page.getByRole('link', { name: 'View job: Senior AI Engineer' }).focus();

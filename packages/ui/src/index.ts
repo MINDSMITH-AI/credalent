@@ -30,8 +30,8 @@ export { StrengthMeter } from './StrengthMeter.tsx';
 export type { Strength, StrengthMeterProps } from './StrengthMeter.tsx';
 export { Kpi, Stat } from './Kpi.tsx';
 export type { KpiProps, StatProps } from './Kpi.tsx';
-export { Mix, Pipeline, Vbar } from './Charts.tsx';
-export type { MixProps, PipelineProps, PipelineStage, VbarBar, VbarProps } from './Charts.tsx';
+export { Mix, Pipeline, ScoreKey, Vbar } from './Charts.tsx';
+export type { MixProps, ScoreKeyProps, PipelineProps, PipelineStage, VbarBar, VbarProps } from './Charts.tsx';
 export { NotAvailable, ValueBasis } from './ValueBasis.tsx';
 export type { ValueBasisKind, ValueBasisProps } from './ValueBasis.tsx';
 
@@ -70,6 +70,8 @@ export { CompetencyRow } from './CompetencyRow.tsx';
 export type { CompetencyRowProps } from './CompetencyRow.tsx';
 export { NeedLevelBar, NeedVsProvenBar, ScoreWithUncertainty } from './ScoreBar.tsx';
 export type { NeedLevelBarProps, NeedVsProvenBarProps, ScoreWithUncertaintyProps } from './ScoreBar.tsx';
+export { Rank } from './Rank.tsx';
+export type { RankProps } from './Rank.tsx';
 export { Ring } from './Ring.tsx';
 export type { RingProps } from './Ring.tsx';
 

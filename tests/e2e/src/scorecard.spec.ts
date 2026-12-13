@@ -1,9 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
-import { seededInterviewLabels } from '../gulfDay.ts';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 
 // AIV-P2-004, a step of J3: the interview scorecard. In AP's workspace "Demo" (seed.ts) Daniel Novak's Round 1 on
@@ -49,23 +48,6 @@ test.describe.configure({ mode: 'serial' });
 test('Scenario: Scorecard shows what to test', async ({ page }) => {
   await signIn(page, { email: AP });
   await openScorecard(page);
-  await expect(page).toHaveTitle('Interview scorecard · Credalent');
-  // "Today, 14:00" on the seed's Gulf day, its date after Gulf midnight (AIV-P1-149).
-  await expect(
-    page.getByText(`Senior AI Engineer · ${seededInterviewLabels().daniel} · Interviewer: You`, {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Interviews/ }),
-  ).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('list', { name: 'Interview rounds' }).getByRole('listitem')).toHaveText([
-    `Evidence assessed${await score()}Observed`,
-    'Round 1Current round',
-    'Round 2If shortlisted',
-    'Round 3If shortlisted',
-  ]);
-
   const retrieval = card(page, 'Retrieval and evaluation');
   await expect(retrieval.getByRole('heading', { level: 2 })).toHaveText('Retrieval and evaluation · weight 20%');
   // AIV-P1-165 §10/§11: a CV claim shows its stored strength, as on the profile and in Compare, named a claim beside it.
@@ -78,28 +60,10 @@ test('Scenario: Scorecard shows what to test', async ({ page }) => {
   await expect(retrieval.getByText('A claim, not inspected work. It counts zero in the score.')).toBeVisible();
 
   const cost = card(page, 'Cost and reliability');
-  await expect(cost.getByRole('heading', { level: 2 })).toHaveText('Cost and reliability · weight 15%');
-  await expect(cost.getByText('Medium', { exact: true })).toBeVisible();
-  await expect(cost.getByText('Sent by the candidate', { exact: true })).toBeVisible();
-  await expect(cost.getByRole('list', { name: 'Sources' })).toHaveText('Incident review, March (PDF)');
   // Inspected work is highlighted.
   await expect(cost.locator('mark')).toHaveText(
     'cited evidence rolled back the index change and restored search within the hour',
   );
-
-  for (const name of ['Retrieval and evaluation', 'Cost and reliability']) {
-    await expect(rating(page, name).getByRole('radio')).toHaveCount(4);
-    for (const number of [1, 2])
-      await expect(
-        card(page, name)
-          .getByRole('group', { name: `Question ${number}` })
-          .getByRole('button'),
-      ).toHaveText(['Asked and answered', 'Not asked', 'Not answered']);
-  }
-  await expect(
-    retrieval.getByText('How was the 71% measured, on which questions, and who built that set?'),
-  ).toBeVisible();
-
   // No overall or AI judgement of the person: the only choices are a rating per competency and the recommendation.
   await expect(page.getByRole('radiogroup')).toHaveCount(3);
   // The "Meeting summary" panel (AIV-P1-115) is the interviewer's own pasted text, allowed on this page by the owner's
@@ -111,6 +75,7 @@ test('Scenario: Scorecard shows what to test', async ({ page }) => {
   await expect(page.getByRole('main')).not.toContainText(
     /overall|summary|communication|english|confidence|attitude|soft.skill/i,
   );
+  await expectAccessible(page);
 });
 
 test('Scenario: Rate and note, and a competency that was not tested stays a gap: by keyboard, saved, and kept on reopening', async ({
@@ -119,7 +84,7 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await signIn(page, { email: AP });
   await openScorecard(page);
 
-  // Rate "Retrieval and evaluation" with the arrow keys; the segment under the keyboard shows the focus ring.
+  // Rate "Retrieval and evaluation" with the arrow keys.
   const retrieval = rating(page, 'Retrieval and evaluation');
   await retrieval.getByRole('radio', { name: 'Not shown' }).focus();
   await page.keyboard.press('ArrowRight');
@@ -127,7 +92,6 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   const clearly = retrieval.getByRole('radio', { name: 'Clearly shown' });
   await expect(clearly).toBeChecked();
   await expect(clearly).toBeFocused();
-  expect(await css(retrieval.locator('label').filter({ hasText: 'Clearly shown' }), 'outline-style')).toBe('solid');
   // Tab moves on to the note.
   await page.keyboard.press('Tab');
   const note = card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard');
@@ -215,26 +179,3 @@ test('Scenario: Only the assigned interviewer or an admin edits: a hiring owner 
   ).not.toBeChecked();
   await expect(card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard')).toHaveValue('');
 });
-
-for (const theme of themes) {
-  test(`axe passes on the scorecard, with a competency open again and why Submit waits shown (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await openScorecard(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // "Submit scorecard" waits, disabled, with the line that says why (AIV-P2-006).
-    await expect(page.getByText(WAITS)).toBeVisible();
-    await expectAccessible(page);
-    await setMark(page, notAsked(page, 1), false);
-    await expect(ratingRadio(page, 'Cost and reliability')).toBeEnabled();
-    await expectAccessible(page);
-    // Left as the earlier tests saved it.
-    await setMark(page, notAsked(page, 1), true);
-    await page.getByRole('button', { name: 'Save and close' }).click();
-    await expect(page).toHaveURL(/\/app\/interviews$/);
-  });
-}

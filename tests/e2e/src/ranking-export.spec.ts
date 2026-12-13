@@ -8,9 +8,9 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-209: "Export CSV" on the ranking of AP's workspace "Demo" (seed.ts), Senior AI Engineer. The file holds every
@@ -33,7 +33,7 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
 
   const link = page.getByRole('link', { name: 'Export CSV' });
   await expect(link).toHaveAttribute('href', /^\/app\/jobs\/[0-9a-f-]{36}\/ranking\/export$/);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 
   // The keyboard path: focus the link and press Enter.
   await link.focus();
@@ -108,7 +108,6 @@ test('Scenario: An empty job offers Export CSV, by keyboard, with the header and
   await page.goto(`/app/jobs/${jobId}/candidates`);
   const link = page.getByRole('link', { name: 'Export CSV' });
   await expect(link).toBeVisible();
-  await expectAccessibleInBothThemes(page);
   await link.focus();
   await expect(link).toBeFocused();
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);

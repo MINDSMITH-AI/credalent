@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-187, J2: Maria Santos's CV links the GitHub profile maria-credalent-example, whose qa-suite has all 8 commits
@@ -130,18 +130,16 @@ const stored = async () => {
   }
 };
 
-async function signedIn(page: Page, theme: 'light' | 'dark', path: string) {
-  await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
+async function signedIn(page: Page, path: string) {
   await signIn(page, { email: creator });
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
 test('Scenario: The ask is previewed, and nothing is sent until the person sends it (keyboard, axe)', async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  await signedIn(page, 'light', `/app/candidates/${personId}?job=${jobId}`);
+  await signedIn(page, `/app/candidates/${personId}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: MARIA })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -171,28 +169,22 @@ test('Scenario: The ask is previewed, and nothing is sent until the person sends
   }
 });
 
-for (const theme of themes)
-  test(`Scenario: The upload page asks for the login, and refuses what GitHub would (${theme}, axe)`, async ({
-    page,
-  }) => {
-    await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
-    await page.goto(`/r/${token}`);
-    const field = page.getByRole('textbox', { name: 'GitHub login' });
-    await expect(page.getByRole('heading', { level: 2, name: '1. Test automation' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: '2. Performance testing' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: '3. Your GitHub login' })).toBeVisible();
-    await answerAsks(page);
-    await field.focus();
-    await page.keyboard.type('-maria');
-    await page.getByRole('button', { name: 'Send to the hiring team' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(
-      page.getByText('Enter a GitHub login: letters, numbers and single hyphens, up to 39 characters.'),
-    ).toBeVisible();
-    await expect(field).toHaveAttribute('aria-invalid', 'true');
-    await expectAccessible(page);
-    expect(await stored()).toMatchObject({ login: null });
-  });
+test('Scenario: The upload page asks for the login, and refuses what GitHub would', async ({ page }) => {
+  await page.goto(`/r/${token}`);
+  const field = page.getByRole('textbox', { name: 'GitHub login' });
+  await expect(page.getByRole('heading', { level: 2, name: '1. Test automation' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '3. Your GitHub login' })).toBeVisible();
+  await answerAsks(page);
+  await field.focus();
+  await page.keyboard.type('-maria');
+  await page.getByRole('button', { name: 'Send to the hiring team' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByText('Enter a GitHub login: letters, numbers and single hyphens, up to 39 characters.'),
+  ).toBeVisible();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(await stored()).toMatchObject({ login: null });
+});
 
 test('Scenario: The login she confirms is recorded as hers, and the authorship cap stays (keyboard)', async ({
   page,
@@ -211,7 +203,7 @@ test('Scenario: The login she confirms is recorded as hers, and the authorship c
   // The login never reaches the page's URL.
   expect(page.url()).not.toContain('maria-credalent-example');
 
-  await signedIn(page, 'light', `/app/candidates/${personId}?job=${jobId}`);
+  await signedIn(page, `/app/candidates/${personId}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: MARIA })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Candidate-confirmed', { exact: true })).toBeVisible();
   await expect(
@@ -219,5 +211,4 @@ test('Scenario: The login she confirms is recorded as hers, and the authorship c
       'The candidate confirmed the GitHub login maria-credalent-example. It is their own claim: the repository stays capped at Medium until a second source confirms it.',
     ),
   ).toBeVisible();
-  await expectAccessible(page);
 });

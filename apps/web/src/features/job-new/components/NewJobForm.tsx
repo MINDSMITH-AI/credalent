@@ -1,3 +1,6 @@
+// AIV-P1-507 (R-JobNew): the shared Steps, and "The job" beside the competencies as two cards. Not ported, each its own
+// ticket: the assistant strip (Ask Credalent is not wired here), the "Drop the job description" zone (reading a PDF or
+// Word file is not built), and a page-header "Continue to approval" (the save stays below the competencies).
 // Deviations from the RoleNew artboard:
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide", competencies explained), not the artboard's terms.
 // - Re-drafting over edited competencies first shows the shared preview-confirm card listing what will be replaced
@@ -9,11 +12,14 @@
 // - The help before drafting sits above "Draft competencies", and "Discard" is drawn only once something was typed.
 // - "Save job and rubric" is drawn only once there is a draft to save; the artboard draws it from the start (#677).
 // - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
+// - "Save draft" keeps the half-made job in this browser tab only, until it is closed (the AIV-P1-481 keep, sessionStorage): no job record, nothing assessed;
+//   it is drawn once something was typed, and a plain line says where it is kept.
 // - "We restored what you typed." with "Start again", and "Leave without saving?", are not on the artboard: they keep a
 //   half-made job through a refresh or a click away (AIV-P1-481).
 import type { ReactNode } from 'react';
 import {
   Button,
+  Card,
   Dialog,
   DialogClose,
   DialogFooter,
@@ -21,6 +27,7 @@ import {
   Label,
   PreviewConfirmCard,
   Select,
+  Steps,
   Textarea,
 } from '@credalent/ui';
 import {
@@ -33,6 +40,8 @@ import {
 
 type NewJobLabels = {
   steps: string;
+  stepDone: string;
+  theJob: string;
   stepList: readonly [string, string, string, string];
   jobType: string;
   jobTypeHint: string;
@@ -67,6 +76,9 @@ type NewJobLabels = {
   close: string;
   restored: string;
   startAgain: string;
+  saveDraft: string;
+  /** Says the draft is kept in this browser tab until it is closed, not shared, and that no job exists yet. */
+  draftSaved: string;
   leaveTitle: string;
   leaveBody: string;
   stay: string;
@@ -113,6 +125,9 @@ type NewJobFormProps = {
   /** The draft this tab kept was restored after a refresh (AIV-P1-481); "Start again" empties the page. */
   restored: boolean;
   onStartAgain: () => void;
+  /** "Save draft": keeps the half-made job in this browser tab (sessionStorage); creates no job (AIV-P1-507). */
+  onSaveDraft: () => void;
+  draftSaved: boolean;
   /** A link to another page was chosen with work unsaved: "Leave without saving?" asks (AIV-P1-481). */
   leaving: boolean;
   onStay: () => void;
@@ -145,19 +160,13 @@ export function NewJobForm(props: NewJobFormProps) {
   const collapsed = props.drafted && !props.detailsOpen && !errors.title && !errors.jobType;
   return (
     <>
-      <nav aria-label={labels.steps} className="mb-6">
-        <ol className="flex flex-wrap gap-x-6 gap-y-1 text-meta text-text-2">
-          {labels.stepList.map((step, i) => (
-            <li
-              key={step}
-              aria-current={i === (props.drafted ? 1 : 0) ? 'step' : undefined}
-              className={i === (props.drafted ? 1 : 0) ? 'font-semibold text-text' : ''}
-            >
-              {step}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <Steps
+        className="mb-6"
+        label={labels.steps}
+        steps={labels.stepList}
+        current={props.drafted ? 1 : 0}
+        doneLabel={labels.stepDone}
+      />
       {state.error && (
         <p role="alert" className="mb-4 text-body text-text">
           {labels.errors[state.error]}
@@ -171,184 +180,202 @@ export function NewJobForm(props: NewJobFormProps) {
           </Button>
         </output>
       )}
-      {/* Keyed on the result, so a refused submit shows the fields again with what was typed. */}
-      <form
-        id={id('form')}
-        key={JSON.stringify(state)}
-        action={props.action}
-        // Draft is the form's first submit button, so Enter in a field drafts; only Save posts the action.
-        onSubmit={(e) => {
-          if ((e.nativeEvent as SubmitEvent).submitter?.id === id('save')) {
-            if (!props.onSaving()) e.preventDefault();
-            return;
-          }
-          e.preventDefault();
-          props.onDraft(e.currentTarget);
-        }}
-        onInput={(e) => props.onInput(e.currentTarget)}
-        noValidate
-        className="flex max-w-2xl flex-col gap-3"
-      >
-        <input type="hidden" name="rubric" value={props.rubric} />
-        {props.drafted && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p tabIndex={-1} ref={focusOnMount} className="text-body font-semibold text-text">
-              {[props.title.trim(), chosen?.label].filter(Boolean).join(' · ')}
-            </p>
-            <Button
-              size="compact"
-              aria-expanded={!collapsed}
-              aria-controls={id('fields')}
-              onClick={() => props.onDetailsOpenChange(collapsed)}
-            >
-              {labels.editDetails}
-            </Button>
-          </div>
-        )}
-        {/* Hidden, not removed: Save posts the fields and Draft reads them while they are collapsed. */}
-        <div id={id('fields')} hidden={collapsed} className="flex flex-col gap-3">
-          <Label htmlFor={id('type')}>{labels.jobType}</Label>
-          <Select
-            id={id('type')}
-            name="jobType"
-            value={jobType}
-            onChange={(e) => props.onJobTypeChange(e.target.value)}
-            aria-required="true"
-            aria-invalid={errors.jobType || undefined}
-            aria-describedby={`${id('type-hint')}${errors.jobType ? ` ${id('type-error')}` : ''}`}
+      {/* R-JobNew: "The job" beside the competencies, each a card. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(300px,1fr)_minmax(380px,1.76fr)]">
+        <Card as="section" aria-labelledby={id('the-job')} contentClassName="flex flex-col gap-3">
+          <h2 id={id('the-job')} className="font-display text-section text-text">
+            {labels.theJob}
+          </h2>
+          {/* Keyed on the result, so a refused submit shows the fields again with what was typed. */}
+          <form
+            id={id('form')}
+            key={JSON.stringify(state)}
+            action={props.action}
+            // Draft is the form's first submit button, so Enter in a field drafts; only Save posts the action.
+            onSubmit={(e) => {
+              if ((e.nativeEvent as SubmitEvent).submitter?.id === id('save')) {
+                if (!props.onSaving()) e.preventDefault();
+                return;
+              }
+              e.preventDefault();
+              props.onDraft(e.currentTarget);
+            }}
+            onInput={(e) => props.onInput(e.currentTarget)}
+            noValidate
+            className="flex flex-col gap-3"
           >
-            <option value="" disabled>
-              {labels.chooseJobType}
-            </option>
-            {props.jobTypes.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <p id={id('type-hint')} className="text-meta text-text-2">
-            {labels.jobTypeHint}
-            {chosen?.evidence && ` ${labels.evidence} ${chosen.evidence}`}
-          </p>
-          {errors.jobType && (
-            <p id={id('type-error')} role="alert" className="text-meta font-semibold text-err-text">
-              {labels.errors.jobType}
-            </p>
-          )}
+            <input type="hidden" name="rubric" value={props.rubric} />
+            {props.drafted && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p tabIndex={-1} ref={focusOnMount} className="text-body font-semibold text-text">
+                  {[props.title.trim(), chosen?.label].filter(Boolean).join(' · ')}
+                </p>
+                <Button
+                  size="compact"
+                  aria-expanded={!collapsed}
+                  aria-controls={id('fields')}
+                  onClick={() => props.onDetailsOpenChange(collapsed)}
+                >
+                  {labels.editDetails}
+                </Button>
+              </div>
+            )}
+            {/* Hidden, not removed: Save posts the fields and Draft reads them while they are collapsed. */}
+            <div id={id('fields')} hidden={collapsed} className="flex flex-col gap-3">
+              <Label htmlFor={id('title')}>{labels.title}</Label>
+              <Input
+                id={id('title')}
+                name="title"
+                maxLength={TEXT_MAX}
+                defaultValue={state.values.title}
+                onChange={(e) => props.onTitleChange(e.target.value)}
+                aria-required="true"
+                aria-invalid={errors.title || undefined}
+                aria-describedby={errors.title ? id('title-error') : undefined}
+              />
+              {errors.title && (
+                <p id={id('title-error')} role="alert" className="text-meta font-semibold text-err-text">
+                  {labels.errors.title}
+                </p>
+              )}
 
-          <Label htmlFor={id('title')}>{labels.title}</Label>
-          <Input
-            id={id('title')}
-            name="title"
-            maxLength={TEXT_MAX}
-            defaultValue={state.values.title}
-            onChange={(e) => props.onTitleChange(e.target.value)}
-            aria-required="true"
-            aria-invalid={errors.title || undefined}
-            aria-describedby={errors.title ? id('title-error') : undefined}
-          />
-          {errors.title && (
-            <p id={id('title-error')} role="alert" className="text-meta font-semibold text-err-text">
-              {labels.errors.title}
-            </p>
-          )}
-
-          <Label htmlFor={id('description')}>{labels.description}</Label>
-          <Textarea
-            id={id('description')}
-            name="description"
-            rows={8}
-            maxLength={DESCRIPTION_MAX}
-            defaultValue={state.values.description}
-            placeholder={descriptionPlaceholder(labels.placeholderIntro, chosen?.starters ?? [])}
-            aria-describedby={id('description-hint')}
-          />
-          <p id={id('description-hint')} className="text-meta text-text-2">
-            {labels.descriptionHint}
-          </p>
-
-          {props.clients ? (
-            <>
-              <Label htmlFor={id('client')}>{labels.client}</Label>
-              <Select id={id('client')} name="clientId" defaultValue={state.values.clientId}>
-                <option value="">{labels.ourTeam}</option>
-                {props.clients.map(({ value, label }) => (
+              <Label htmlFor={id('type')}>{labels.jobType}</Label>
+              <Select
+                id={id('type')}
+                name="jobType"
+                value={jobType}
+                onChange={(e) => props.onJobTypeChange(e.target.value)}
+                aria-required="true"
+                aria-invalid={errors.jobType || undefined}
+                aria-describedby={`${id('type-hint')}${errors.jobType ? ` ${id('type-error')}` : ''}`}
+              >
+                <option value="" disabled>
+                  {labels.chooseJobType}
+                </option>
+                {props.jobTypes.map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
               </Select>
-            </>
-          ) : (
-            <>
-              <Label htmlFor={id('team')}>
-                {labels.team}
+              <p id={id('type-hint')} className="text-meta text-text-2">
+                {labels.jobTypeHint}
+                {chosen?.evidence && ` ${labels.evidence} ${chosen.evidence}`}
+              </p>
+              {errors.jobType && (
+                <p id={id('type-error')} role="alert" className="text-meta font-semibold text-err-text">
+                  {labels.errors.jobType}
+                </p>
+              )}
+
+              <Label htmlFor={id('description')}>{labels.description}</Label>
+              <Textarea
+                id={id('description')}
+                name="description"
+                rows={8}
+                maxLength={DESCRIPTION_MAX}
+                defaultValue={state.values.description}
+                placeholder={descriptionPlaceholder(labels.placeholderIntro, chosen?.starters ?? [])}
+                aria-describedby={id('description-hint')}
+              />
+              <p id={id('description-hint')} className="text-meta text-text-2">
+                {labels.descriptionHint}
+              </p>
+
+              {props.clients ? (
+                <>
+                  <Label htmlFor={id('client')}>{labels.client}</Label>
+                  <Select id={id('client')} name="clientId" defaultValue={state.values.clientId}>
+                    <option value="">{labels.ourTeam}</option>
+                    {props.clients.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              ) : (
+                <>
+                  <Label htmlFor={id('team')}>
+                    {labels.team}
+                    {optional}
+                  </Label>
+                  <Input id={id('team')} name="team" maxLength={TEXT_MAX} defaultValue={state.values.team} />
+                </>
+              )}
+
+              <Label htmlFor={id('location')}>
+                {labels.location}
                 {optional}
               </Label>
-              <Input id={id('team')} name="team" maxLength={TEXT_MAX} defaultValue={state.values.team} />
-            </>
-          )}
+              <Input id={id('location')} name="location" maxLength={TEXT_MAX} defaultValue={state.values.location} />
 
-          <Label htmlFor={id('location')}>
-            {labels.location}
-            {optional}
-          </Label>
-          <Input id={id('location')} name="location" maxLength={TEXT_MAX} defaultValue={state.values.location} />
-
-          {props.hiringOwners.length ? (
-            <>
-              <Label htmlFor={id('owner')}>
-                {labels.hiringOwner}
-                {optional}
-              </Label>
-              <Select id={id('owner')} name="hiringOwnerUserId" defaultValue={state.values.hiringOwnerUserId}>
-                <option value="">{labels.notChosen}</option>
-                {props.hiringOwners.map(({ value, label }) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <p className="text-meta font-semibold text-text">
-                {labels.hiringOwner}
-                {optional}
-              </p>
-              <p className="text-body text-text-2">
-                {labels.noHiringOwner} {labels.inviteAfterSave}
-              </p>
+              {props.hiringOwners.length ? (
+                <>
+                  <Label htmlFor={id('owner')}>
+                    {labels.hiringOwner}
+                    {optional}
+                  </Label>
+                  <Select id={id('owner')} name="hiringOwnerUserId" defaultValue={state.values.hiringOwnerUserId}>
+                    <option value="">{labels.notChosen}</option>
+                    {props.hiringOwners.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <p className="text-meta font-semibold text-text">
+                    {labels.hiringOwner}
+                    {optional}
+                  </p>
+                  <p className="text-body text-text-2">
+                    {labels.noHiringOwner} {labels.inviteAfterSave}
+                  </p>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* Outside the collapsing fields: a new draft is one Tab from the summary. */}
-        {!props.drafted && (
-          <p id={id('draft-help')} className="mt-3 text-body text-text-2">
-            {props.draftHelp}
-          </p>
-        )}
-        <div className={collapsed ? 'flex flex-wrap gap-2' : 'mt-3 flex flex-wrap gap-2'}>
-          <Button
-            type="submit"
-            variant={props.drafted ? 'secondary' : 'primary'}
-            disabled={props.drafting}
-            aria-describedby={props.drafted ? undefined : id('draft-help')}
-          >
-            {props.drafting ? labels.drafting : labels.submit}
-          </Button>
+            {/* Outside the collapsing fields: a new draft is one Tab from the summary. */}
+            {!props.drafted && (
+              <p id={id('draft-help')} className="mt-3 text-body text-text-2">
+                {props.draftHelp}
+              </p>
+            )}
+            <div className={collapsed ? 'flex flex-wrap gap-2' : 'mt-3 flex flex-wrap gap-2'}>
+              <Button
+                type="submit"
+                variant={props.drafted ? 'secondary' : 'primary'}
+                disabled={props.drafting}
+                aria-describedby={props.drafted ? undefined : id('draft-help')}
+              >
+                {props.drafting ? labels.drafting : labels.submit}
+              </Button>
+            </div>
+          </form>
+        </Card>
+        <div className="flex flex-col gap-4">
+          {props.draftSection}
+          <div className="flex flex-wrap gap-2">
+            {/* Only once there is a draft to save (AIV-P1-165): until then "Draft competencies" is the one primary. */}
+            {props.drafted && (
+              <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
+                {pending ? labels.submitting : labels.save}
+              </Button>
+            )}
+            {(props.dirty || props.drafted) && (
+              <Button onClick={props.onSaveDraft} disabled={pending}>
+                {labels.saveDraft}
+              </Button>
+            )}
+            {(props.dirty || props.drafted) && <Button onClick={props.onCancel}>{labels.cancel}</Button>}
+          </div>
+          <div aria-live="polite">
+            {props.draftSaved && <p className="text-meta text-text-2">{labels.draftSaved}</p>}
+          </div>
         </div>
-      </form>
-      {props.draftSection}
-      <div className="mt-6 flex flex-wrap gap-2">
-        {/* Only once there is a draft to save (AIV-P1-165): until then "Draft competencies" is the one primary. */}
-        {props.drafted && (
-          <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
-            {pending ? labels.submitting : labels.save}
-          </Button>
-        )}
-        {(props.dirty || props.drafted) && <Button onClick={props.onCancel}>{labels.cancel}</Button>}
       </div>
       <PreviewConfirmCard
         open={props.replacing !== null}

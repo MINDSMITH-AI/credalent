@@ -2,17 +2,24 @@
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
+  Accordion,
+  Agent,
+  ArrowRightIcon,
   Button,
   buttonClassName,
   Card,
   CheckIcon,
+  Chip,
+  ClockIcon,
   Input,
   Label,
   PageHeader,
   PreviewBanner,
+  PreviewConfirmCard,
   SegmentedControl,
   SuccessBanner,
   Textarea,
+  Tile,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -21,6 +28,24 @@ import { WHEN, type Kind, type MessagePage, type MessageView, type When } from '
 import { MessagePreview } from './MessagePreview.tsx';
 import { Recipients } from './Recipients.tsx';
 
+// AIV-P1-515: ported to the Credalent Blue artboard R-Message 6.5 (docs/01-design/artboards/R-Message.dc.html): "Drafted
+// from your decisions. Nothing is sent until you press Send." in the head, the assistant strip, and the card of
+// messages by group ("Through to the next round", "Not taken forward"), each row with its tile, the people, their
+// count and its draft quoted, opening that message below. Deviations, each with its reason:
+// - "Send all N" (AIV-P1-515) opens the shared PreviewConfirmCard listing each group, its people, subject and message,
+//   and sends only on Confirm, which marks the request `confirmed` (the server re-checks every recipient, the pack decision,
+//   authorisation and the OUTBOUND gate); it runs the single send's checks and audit per group
+//   (`sendAllIn`). No per-group "Send": each message keeps its own "Review and send" below (AIV-P2-074); the group's
+//   button, "Write this message", opens it; the card says when the emails go ("Send now" or tomorrow at 09:00, the
+//   workspace's zone), as the single message's "When" does;
+// - "Still deciding" lists the people recorded as Hold, not drawn with a quoted draft or "Send": a Hold has no decision
+//   email (AIV-P2-073, AGENTS.md 1.5) and no use case changes a decided pack's decision, so there is no "Hold/Pass"
+//   button either (a decided pack is final, `pack_decided`); the artboard's "still reviewing" draft is not invented;
+// - no "Drafted by Credalent" chip: the drafts are the workspace's templates, not the assistant's, and violet is for
+//   the assistant only;
+// - the strip's question opens Ask Credalent (`onAsk`, from useAskAssistant; no strip for a member who may not ask); its
+//   tool is the artboard's `send_interview_invitation`, shown as drawn beside "Make the rejection warmer", though that
+//   MCP tool sends interview invitations, not decision emails: no MCP tool drafts or sends a decision email yet.
 // Message candidates (AIV-P2-073, AIV-P2-074), board 6.5: docs/01-design/artboards/Message.dc.html. Deviations:
 // - "Edit branding" (to the workspace settings' branding) is shown to admins only: settings are theirs;
 // - "What are you sending?" and "When" are the shared SegmentedControl (a radio group), not pressed buttons; the kinds
@@ -38,7 +63,16 @@ import { Recipients } from './Recipients.tsx';
 //   the pack's "Email the results" preview), and "Preview as" names people in full;
 // - no assistant panel: AI wording help is AIV-P2-E06.
 
-export function MessageCandidates({ page, view }: { page: MessagePage; view: MessageView | null }) {
+export function MessageCandidates({
+  page,
+  view,
+  onAsk,
+}: {
+  page: MessagePage;
+  view: MessageView | null;
+  /** Opens Ask Credalent with the strip's question; without it (a member who may not ask) no strip is drawn. */
+  onAsk?: ((question: string) => void) | undefined;
+}) {
   const t = useTranslations('messageCandidates');
   const tNav = useTranslations();
   const breadcrumb = (
@@ -68,7 +102,12 @@ export function MessageCandidates({ page, view }: { page: MessagePage; view: Mes
       <PageHeader
         breadcrumb={breadcrumb}
         title={t('title')}
-        description={t('lead', { job: page.job, workspace: page.workspace })}
+        description={
+          <>
+            {t('drafted', { job: page.job })}
+            <span className="block">{t('lead', { workspace: page.workspace })}</span>
+          </>
+        }
         actions={
           page.mayBrand && (
             <Link href="/app/settings#branding" className={buttonClassName('secondary')}>
@@ -77,6 +116,15 @@ export function MessageCandidates({ page, view }: { page: MessagePage; view: Mes
           )
         }
       />
+      {onAsk && (
+        <Agent
+          prompt={t('agent.prompt')}
+          suggestions={[{ id: t('agent.warmer'), label: t('agent.warmer') }]}
+          onSelect={onAsk}
+          tool="send_interview_invitation"
+        />
+      )}
+      {view && page.decisions && <Groups page={page} view={view} sender={page.sender} />}
       {!view ? (
         <p className="text-body text-text">
           {t('nothing')} {back}
@@ -85,6 +133,104 @@ export function MessageCandidates({ page, view }: { page: MessagePage; view: Mes
         <Form page={page} view={view} back={back} />
       )}
     </>
+  );
+}
+
+/** R-Message's card of messages by group: one row per decision email with someone in it, its draft quoted. */
+function Groups({ page, view, sender }: { page: MessagePage; view: MessageView; sender: string }) {
+  const t = useTranslations('messageCandidates');
+  const zone = zoneLabel(useTimeZone());
+  const groups = (['advance', 'not_advanced'] as const).flatMap((kind) => {
+    const people = page.decisions?.[kind] ?? [];
+    return people.length ? [{ kind, people }] : [];
+  });
+  const holding = page.decisions?.hold ?? [];
+  if (!groups.length && !holding.length) return null;
+  const all = view.all;
+  // The artboard's order: through, still deciding, not taken forward.
+  const row = (want: 'advance' | 'not_advanced') =>
+    groups
+      .filter((g) => g.kind === want)
+      .map(({ kind, people }) => (
+        <Accordion
+          key={kind}
+          title={<h3>{t(`groups.${kind}`)}</h3>}
+          meta={people.map((p) => p.name ?? t('unnamed')).join(' · ')}
+          toggleLabel={t('groups.show', { group: t(`groups.${kind}`) })}
+          leading={
+            <Tile tone={kind === 'advance' ? 'ok' : 'brand'}>
+              {kind === 'advance' ? <CheckIcon className="size-4.5" /> : <ArrowRightIcon className="size-4.5" />}
+            </Tile>
+          }
+          action={<Chip>{t('groups.people', { count: people.length })}</Chip>}
+        >
+          <p className="whitespace-pre-line text-body text-text">
+            {t('groups.quote', { text: view.drafts[kind].text })}
+          </p>
+          {view.kind !== kind && (
+            <Button size="compact" className="self-start" onClick={() => view.onKind(kind)}>
+              {t('groups.write')}
+            </Button>
+          )}
+        </Accordion>
+      ));
+  return (
+    <Card as="section" flush aria-labelledby="message-groups">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6 pb-4">
+        <h2 id="message-groups" className="text-section text-text">
+          {t('groups.title', { messages: groups.length, people: groups.reduce((n, g) => n + g.people.length, 0) })}
+        </h2>
+        {all.canSend && (
+          <PreviewConfirmCard
+            open={all.open}
+            onOpenChange={all.onOpenChange}
+            trigger={<Button variant="secondary">{t('groups.sendAll', { count: all.count })}</Button>}
+            closeLabel={t('confirm.close')}
+            title={t('groups.sendAllTitle', { count: all.count })}
+            consequence={t('groups.sendAllConsequence', { sender, workspace: page.workspace })}
+            confirmLabel={t('groups.sendAllConfirm', { count: all.count })}
+            pendingLabel={t('confirm.pending')}
+            cancelLabel={t('confirm.back')}
+            errorMessage={t(`errors.${all.error ?? 'failed'}`)}
+            onConfirm={all.onSend}
+            onCancel={() => undefined}
+          >
+            <p className="mb-4 text-meta text-text-2">
+              {t('groups.sendAllWhen', { when: t(`when.${view.when}`, { zone }) })}
+            </p>
+            <ul className="flex flex-col gap-4">
+              {all.groups.map((g) => (
+                <li key={g.kind} className="flex flex-col gap-1">
+                  <h3 className="text-card text-text">{t(`groups.${g.kind}`)}</h3>
+                  <p className="text-meta text-text-2">
+                    {t('groups.recipients', { names: g.people.map((p) => p.name ?? t('unnamed')).join(' · ') })}
+                  </p>
+                  <p className="text-meta text-text-2">{g.subject}</p>
+                  <p className="whitespace-pre-line text-body text-text">{t('groups.quote', { text: g.text })}</p>
+                </li>
+              ))}
+            </ul>
+          </PreviewConfirmCard>
+        )}
+      </div>
+      {row('advance')}
+      {holding.length > 0 && (
+        <Accordion
+          title={<h3>{t('groups.hold')}</h3>}
+          meta={holding.map((p) => p.name ?? t('unnamed')).join(' · ')}
+          toggleLabel={t('groups.show', { group: t('groups.hold') })}
+          leading={
+            <Tile tone="brand">
+              <ClockIcon className="size-4.5" />
+            </Tile>
+          }
+          action={<Chip>{t('groups.people', { count: holding.length })}</Chip>}
+        >
+          <p className="text-body text-text">{t('groups.holdNote')}</p>
+        </Accordion>
+      )}
+      {row('not_advanced')}
+    </Card>
   );
 }
 

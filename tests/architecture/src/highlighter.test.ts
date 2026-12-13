@@ -13,22 +13,12 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
 export const ALLOWED: readonly (readonly [RegExp, string])[] = [
   [/^packages\/ui\/src\/(?:styles\.css|EvidenceHighlight\.tsx)$/, 'the token itself, selection and cited evidence'],
   [/^apps\/web\/src\/app\/globals\.css$/, 'the pen-stroke sweep and the print rules for cited evidence'],
-  [
-    /^apps\/web\/src\/app\/\(marketing\)\/(?:page\.tsx|marketing\.css)$/,
-    'the website headline and claims-tests-work line',
-  ],
-  [/^apps\/web\/src\/features\/marketing-home\/components\/ScrollSweep\.tsx$/, 'the website claims-tests-work line'],
+  [/^apps\/web\/src\/app\/\(marketing\)\/marketing\.css$/, 'the website hero card: the sweep over its cited words'],
   [
     /^apps\/web\/src\/features\/candidate-home\/components\/CandidateHome\.tsx$/,
     'the candidate home hero and Plus button',
   ],
-  [/^apps\/web\/src\/features\/sign-in\/components\/AuthPage\.tsx$/, 'the sign-in and sign-up ink panel'],
-  [/^apps\/web\/src\/features\/ranking\/components\/SimpleSummary\.tsx$/, 'Simple mode: the top pick'],
   [/^apps\/web\/src\/features\/compare\/components\/Compare\.tsx$/, 'Simple mode: the strongest on a skill'],
-  [
-    /^apps\/web\/src\/features\/interviews\/(?:components\/SummaryCards\.tsx|calendar\.css)$/,
-    'the Interviews calendar',
-  ],
   [/^apps\/web\/src\/features\/mcp-widgets\/generated\//, 'generated widget bundles carry the same tokens'],
 ];
 

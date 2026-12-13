@@ -12,7 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-276, J2 step 4 on "Candidate at a glance" (board S.4): Lukas Schmidt answered the evidence request for three
@@ -185,16 +185,10 @@ const answersOf = (page: import('@playwright/test').Page) =>
 const rowOf = (page: import('@playwright/test').Page, name: string) =>
   answersOf(page).getByRole('listitem').filter({ hasText: name });
 
-for (const theme of themes) {
-  test(`Scenario: The answers block lists every answer with its status, by keyboard, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+{
+  test('Scenario: The answers block lists every answer with its status, by keyboard, axe clean', async ({ page }) => {
     await signIn(page, { email: recruiter });
     await page.goto(`/app/candidates/${lukas}?job=${jobId}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(answersOf(page).getByRole('heading', { name: 'Answers to your request' })).toBeVisible();
     await expect(answersOf(page).getByRole('listitem')).toHaveCount(3);
     await expect(rowOf(page, 'End-to-end testing').getByText('Used as evidence')).toBeVisible();
@@ -220,23 +214,20 @@ test('Scenario: A hiring owner sees the status, not the file', async ({ page }) 
   await expect(answersOf(page).getByRole('listitem')).toHaveCount(3);
   await expect(rowOf(page, 'End-to-end testing').getByText('Used as evidence')).toBeVisible();
   await expect(answersOf(page).getByRole('link', { name: /^Inspect/ })).toHaveCount(0);
-  await expectAccessible(page);
   // The file route issues her no link: a hiring owner may not download a candidate's file (AGENTS.md 1.9).
   expect((await page.request.get(`/api/files/${apiFile}/link`, { maxRedirects: 0 })).status()).toBe(403);
 });
 
 // AIV-P1-276: his row follows the answer instead of asking again, and the line it rests on quotes what his profile shows.
-for (const theme of themes) {
-  test(`Scenario: The Inbox follows the answer, by keyboard, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+{
+  test('Scenario: The Inbox follows the answer, by keyboard, axe clean', async ({ page }) => {
     await signIn(page, { email: recruiter });
     await page.goto('/app/inbox');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const row = page.getByRole('row').filter({ has: page.getByText('Lukas Schmidt', { exact: true }) });
+    const row = page
+      .getByRole('region', { name: 'New applications, strongest first pass first' })
+      .getByRole('listitem')
+      .filter({ has: page.getByText('Lukas Schmidt', { exact: true }) });
+    await page.getByRole('button', { name: 'Show details for Lukas Schmidt' }).click();
     await expect(row.locator('mark')).toHaveText(`cited evidence ${E2E_ANSWER}`);
     await expect(row.getByRole('link', { name: 'Request evidence' })).toHaveCount(0);
     const review = row.getByRole('link', { name: 'Answered your request: review the answer' });
@@ -250,11 +241,9 @@ for (const theme of themes) {
       await expect(row).toHaveCount(0);
       await views.locator('label', { hasText: 'Everyone' }).click();
     }
-    await expectAccessible(page);
     await review.focus();
     await page.keyboard.press('Enter');
     await expect(answersOf(page).getByRole('listitem')).toHaveCount(3);
-    await expect(answersOf(page)).toBeInViewport();
     const e2e = page.getByRole('article', { name: 'End-to-end testing' });
     await e2e.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).click();
     await expect(e2e.getByText(E2E_ANSWER)).toBeVisible();

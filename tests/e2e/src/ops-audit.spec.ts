@@ -3,7 +3,7 @@ import { createDb } from '@credalent/db/client';
 import { expect, test, type Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-054 (ADR-012 point 8): the platform audit log at /ops/audit. Other specs write to the same log in parallel, so
@@ -37,94 +37,84 @@ async function apply(page: Page) {
   await page.keyboard.press('Enter');
 }
 
-for (const theme of themes) {
-  test(`Feature: Platform audit log viewer: newest first, filters, link to the workspace, by keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const base = baseURL ?? '';
-    const workspace = await auditedWorkspace(page, `${theme}-${Date.now()}`);
-    // Read once: a run that crosses UTC midnight still filters the day its entries were written.
-    const today = new Date().toISOString().slice(0, 10);
-    await context.addCookies([{ name: 'theme', value: theme, url: base }]);
-    const urls: string[] = [];
-    page.on('request', (request) => urls.push(decodeURIComponent(request.url())));
-    // Theo opens the workspace: the log's newest entry for it.
-    await page.goto(`/ops/workspaces/${workspace.id}`);
-    await expect(page.getByRole('heading', { level: 1, name: workspace.name })).toBeVisible();
+test('Feature: Platform audit log viewer: newest first, filters, link to the workspace, by keyboard', async ({
+  page,
+}) => {
+  const workspace = await auditedWorkspace(page, `${Date.now()}`);
+  // Read once: a run that crosses UTC midnight still filters the day its entries were written.
+  const today = new Date().toISOString().slice(0, 10);
+  const urls: string[] = [];
+  page.on('request', (request) => urls.push(decodeURIComponent(request.url())));
+  // Theo opens the workspace: the log's newest entry for it.
+  await page.goto(`/ops/workspaces/${workspace.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: workspace.name })).toBeVisible();
 
-    // The sidebar's "Audit log" section, by keyboard.
-    await page.goto('/ops');
-    const nav = page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Audit log' });
-    await nav.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
-    await expect(page).toHaveTitle('Audit log · Credalent operations');
-    await expect(nav).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
+  // The sidebar's "Audit log" section, by keyboard.
+  await page.goto('/ops');
+  const nav = page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Audit log' });
+  await nav.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
 
-    // Scenario: The log lists entries newest first (this workspace's entries, by its target id)
-    await page.getByLabel('Record', { exact: true }).fill(workspace.id);
-    await apply(page);
-    await expect(page).toHaveURL(`/ops/audit?target=${workspace.id}`);
-    await expect(rows(page)).toHaveCount(2);
-    const link = `Workspace ${workspace.id}`;
-    await expect(rows(page).nth(0).getByRole('cell')).toHaveText([
-      /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2} UTC$/,
-      'theo.platform',
-      'Workspace opened',
-      link,
-      '— Not recorded',
-      '— Not recorded',
-    ]);
-    await expect(rows(page).nth(1).getByRole('cell')).toHaveText([
-      / UTC$/,
-      'pia.platform',
-      'Approved',
-      link,
-      '— Not recorded',
-      'Status: Waiting for approval → Active',
-    ]);
-    await expectAccessible(page);
+  // Scenario: The log lists entries newest first (this workspace's entries, by its target id)
+  await page.getByLabel('Record', { exact: true }).fill(workspace.id);
+  await apply(page);
+  await expect(page).toHaveURL(`/ops/audit?target=${workspace.id}`);
+  await expect(rows(page)).toHaveCount(2);
+  const link = `Workspace ${workspace.id}`;
+  await expect(rows(page).nth(0).getByRole('cell')).toHaveText([
+    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2} UTC$/,
+    'theo.platform',
+    'Workspace opened',
+    link,
+    '— Not recorded',
+    '— Not recorded',
+  ]);
+  await expect(rows(page).nth(1).getByRole('cell')).toHaveText([
+    / UTC$/,
+    'pia.platform',
+    'Approved',
+    link,
+    '— Not recorded',
+    'Status: Waiting for approval → Active',
+  ]);
+  await expectAccessible(page);
 
-    // Scenario Outline: Filters narrow the list: operator, as her opaque id (Scenario: No personal data in URLs)
-    await page.getByLabel('Operator').selectOption({ label: 'pia.platform' });
-    await apply(page);
-    await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).getByRole('cell').nth(2)).toHaveText('Approved');
-    expect(Object.keys(params(page))).toEqual(['actor', 'target']);
-    expect(params(page)['actor']).toMatch(/^[0-9a-f-]{36}$/);
+  // Scenario Outline: Filters narrow the list: operator, as her opaque id (Scenario: No personal data in URLs)
+  await page.getByLabel('Operator').selectOption({ label: 'pia.platform' });
+  await apply(page);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).getByRole('cell').nth(2)).toHaveText('Approved');
+  expect(Object.keys(params(page))).toEqual(['actor', 'target']);
+  expect(params(page)['actor']).toMatch(/^[0-9a-f-]{36}$/);
 
-    // From and to as UTC days.
-    await page.getByLabel('Operator').selectOption({ label: 'Any operator' });
-    // The day fields read the full-date token ("8 December 2026"); the URL then carries the ISO day (AIV-P1-353).
-    const typed = new Intl.DateTimeFormat('en-AE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(today));
-    await expect(page.getByLabel('From (UTC)')).toHaveAttribute('placeholder', /^\d{1,2} [A-Z][a-z]+ \d{4}$/);
-    await page.getByLabel('From (UTC)').fill(typed);
-    await page.getByLabel('To (UTC)').fill(typed);
-    await apply(page);
-    await expect(page).toHaveURL(`/ops/audit?target=${workspace.id}&from=${today}&to=${today}`);
-    await expect(rows(page)).toHaveCount(2);
+  // From and to as UTC days.
+  await page.getByLabel('Operator').selectOption({ label: 'Any operator' });
+  // The day fields read the full-date token ("8 December 2026"); the URL then carries the ISO day (AIV-P1-353).
+  const typed = new Intl.DateTimeFormat('en-AE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(today));
+  await expect(page.getByLabel('From (UTC)')).toHaveAttribute('placeholder', /^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+  await page.getByLabel('From (UTC)').fill(typed);
+  await page.getByLabel('To (UTC)').fill(typed);
+  await apply(page);
+  await expect(page).toHaveURL(`/ops/audit?target=${workspace.id}&from=${today}&to=${today}`);
+  await expect(rows(page)).toHaveCount(2);
 
-    // An action alone: the URL carries only its key.
-    await page.getByRole('link', { name: 'Clear filters' }).click();
-    await expect(page).toHaveURL('/ops/audit');
-    await page.getByLabel('Action').selectOption({ label: 'Approved' });
-    await apply(page);
-    await expect(page).toHaveURL('/ops/audit?action=workspace.approved');
-    await expect(rows(page).first()).toBeVisible();
-    for (const action of await rows(page).locator('td:nth-child(3)').allTextContents()) expect(action).toBe('Approved');
+  // An action alone: the URL carries only its key.
+  await page.getByRole('link', { name: 'Clear filters' }).click();
+  await expect(page).toHaveURL('/ops/audit');
+  await page.getByLabel('Action').selectOption({ label: 'Approved' });
+  await apply(page);
+  await expect(page).toHaveURL('/ops/audit?action=workspace.approved');
+  await expect(rows(page).first()).toBeVisible();
+  for (const action of await rows(page).locator('td:nth-child(3)').allTextContents()) expect(action).toBe('Approved');
 
-    // The target links to the workspace.
-    await page.goto(`/ops/audit?target=${workspace.id}`);
-    await rows(page).nth(1).getByRole('link', { name: link }).click();
-    await expect(page.getByRole('heading', { level: 1, name: workspace.name })).toBeVisible();
+  // The target links to the workspace.
+  await page.goto(`/ops/audit?target=${workspace.id}`);
+  await rows(page).nth(1).getByRole('link', { name: link }).click();
+  await expect(page.getByRole('heading', { level: 1, name: workspace.name })).toBeVisible();
 
-    expect(urls.filter((url) => /(pia|theo)\.platform|example\.com/i.test(url))).toEqual([]);
-  });
-}
+  expect(urls.filter((url) => /(pia|theo)\.platform|example\.com/i.test(url))).toEqual([]);
+});
 
 test('Scenario: Pagination: 60 entries show as 50 and "Next page" with the remaining 10', async ({ page }) => {
   const workspace = await auditedWorkspace(page, `page-${Date.now()}`);

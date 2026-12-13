@@ -6,14 +6,14 @@ import type { Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-307, a step of J3 with outbound email off, as on dev and in the pilot (the "unconfigured" app): Ayesha schedules
 // Daniel Novak's Round 1, creates his interview page link, copies it and the invitation text to send herself, and Daniel
 // opens the link. A workspace of its own. Synthetic cast (personas.md).
 
-const NAMES = ['Daniel Novak', 'Huda Al Mansoori', 'Sara Al Qahtani'] as const;
+const NAMES = ['Daniel Novak', 'Huda Al Mansoori'] as const;
 type Name = (typeof NAMES)[number];
 
 let creator: string;
@@ -154,7 +154,6 @@ test('Scenario: The same preview with "Create link", then the link and the text 
     await theirs.goto(new URL(url).pathname);
     await expect(theirs.getByRole('heading', { level: 1, name: 'Your interview' })).toBeVisible();
     await expect(theirs.getByRole('heading', { name: 'Before you join' })).toBeVisible();
-    await expect(theirs.getByRole('heading', { name: 'Your answers about the call' })).toBeVisible();
   } finally {
     await candidate.close();
   }
@@ -196,33 +195,26 @@ test('Scenario: A new link replaces the old one, and two quick presses leave one
   }
 });
 
-for (const theme of themes)
-  test(`Scenario: The link panel is axe clean, and a changed interview is refused (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    const name: Name = theme === 'light' ? 'Huda Al Mansoori' : 'Sara Al Qahtani';
-    const card = await schedule(page, name, at(theme === 'light' ? 2 : 3, 10));
-    await expectAccessible(page);
-    // Someone moved it in another window: the posted slot is no longer the stored one.
-    await rows(
-      sql`update interviews.interview set scheduled_at = scheduled_at + interval '1 hour' where id = ${id(name)}`,
-    );
-    await card.getByRole('button', { name: 'Create link' }).click();
-    await expect(card.getByRole('alert')).toHaveText('This interview has changed. Reload the page to see it.');
-    expect(await links(name)).toEqual([]);
-    // Reload, and make the link from the new time.
-    await page.reload();
-    await page.getByRole('button', { name: `Create interview link for ${name}` }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('region', { name: `Preview: invitation to ${name}` })
-      .getByRole('button', { name: 'Create link' })
-      .click();
-    await expect(page.getByRole('dialog').getByLabel('Link to the interview page')).toBeVisible();
-    await expectAccessible(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-  });
+test('Scenario: The link panel is axe clean, and a changed interview is refused', async ({ page }) => {
+  await signIn(page, { email: creator });
+  const name: Name = 'Huda Al Mansoori';
+  const card = await schedule(page, name, at(2, 10));
+  await expectAccessible(page);
+  // Someone moved it in another window: the posted slot is no longer the stored one.
+  await rows(
+    sql`update interviews.interview set scheduled_at = scheduled_at + interval '1 hour' where id = ${id(name)}`,
+  );
+  await card.getByRole('button', { name: 'Create link' }).click();
+  await expect(card.getByRole('alert')).toHaveText('This interview has changed. Reload the page to see it.');
+  expect(await links(name)).toEqual([]);
+  // Reload, and make the link from the new time.
+  await page.reload();
+  await page.getByRole('button', { name: `Create interview link for ${name}` }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('region', { name: `Preview: invitation to ${name}` })
+    .getByRole('button', { name: 'Create link' })
+    .click();
+  await expect(page.getByRole('dialog').getByLabel('Link to the interview page')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+});

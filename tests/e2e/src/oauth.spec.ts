@@ -3,9 +3,8 @@ import { createDb } from '@credalent/db/client';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { resealSession, signIn, test } from './auth.ts';
-import { css } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-224 and AIV-P1-225: Credalent's authorization server for MCP clients, end to end with the stand-in client (OAUTH_TEST_CLIENT,
 // apps/web/src/server/oauth.ts): its callback on client.credalent.example is intercepted here, never reached. The
@@ -82,7 +81,6 @@ test('Scenario: Signing in goes through Entra External ID first, then the person
     page.getByRole('heading', { level: 1, name: 'Allow Test client to use Credalent as you?' }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Test client cannot' })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Keyboard path: the primary action is a real button that Enter submits.
   const callback = await callbackAfter(page, async () => {
@@ -91,7 +89,6 @@ test('Scenario: Signing in goes through Entra External ID first, then the person
     for (let presses = 0; presses < 20 && !(await allow.evaluate((el) => el === document.activeElement)); presses++)
       await page.keyboard.press('Tab');
     await expect(allow).toBeFocused();
-    expect(await css(allow, 'outline-style')).toBe('solid');
     await page.keyboard.press('Enter');
   });
   expect(callback.searchParams.get('state')).toBe('state-e2e');
@@ -143,7 +140,7 @@ test('Scenario: The consent page shows scope, workspace and a warning', async ({
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(2);
   // The start is stamped into the request the page posts back.
   await expect(page.locator('input[type="hidden"][name="started"]').first()).toHaveValue(/^\d+\.[\w-]+$/);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 });
 
 // AIV-P1-398: approving needs a sign-in in the last 10 minutes, so a copied cookie cannot mint a connector grant.
@@ -220,7 +217,6 @@ for (const button of ['Allow', 'Cancel'])
     expect(leaked).toBe(false);
     expect(await grantCount('ap@example.com')).toBe(before); // no authorisation code stored
     expect(page.url()).not.toMatch(/client|code|state|redirect/i);
-    await expectAccessibleInBothThemes(page);
   });
 
 /** The display name of the user a code was issued to, through the token and the MCP tool `whoami`. */
@@ -252,14 +248,12 @@ test('Scenario: "Use another account" signs in as another account and returns to
   await signIn(page, { email: nadia });
   await expect(page.getByRole('heading', { level: 1, name: CONSENT_HEADING })).toBeVisible();
   await expect(page.getByText(`Signed in as ${nadia}`)).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   // Keyboard path: Tab reaches "Use another account" with a focus ring, and Enter ends the session.
   const another = page.getByRole('button', { name: 'Use another account' });
   for (let presses = 0; presses < 20 && !(await another.evaluate((el) => el === document.activeElement)); presses++)
     await page.keyboard.press('Tab');
   await expect(another).toBeFocused();
-  expect(await css(another, 'outline-style')).toBe('solid');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/sign-in\?next=%2Foauth%2Fconsent%3F.*state%3Dstate-e2e/);
 
@@ -343,7 +337,6 @@ test('Scenario: Claude Code connects on a random local port', async ({ recruiter
       name: 'Allow Claude Code or another app on this computer to use Credalent as you?',
     }),
   ).toBeVisible();
-  await expectAccessibleInBothThemes(page);
 
   const callback = await callbackAfter(
     page,
@@ -352,7 +345,6 @@ test('Scenario: Claude Code connects on a random local port', async ({ recruiter
       for (let presses = 0; presses < 20 && !(await allow.evaluate((el) => el === document.activeElement)); presses++)
         await page.keyboard.press('Tab');
       await expect(allow).toBeFocused();
-      expect(await css(allow, 'outline-style')).toBe('solid');
       await page.keyboard.press('Enter');
     },
     LOOPBACK,

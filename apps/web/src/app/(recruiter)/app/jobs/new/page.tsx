@@ -48,6 +48,8 @@ export default async function NewJobPage() {
         draftScope={draftScope}
         labels={{
           steps: t('jobNew.steps'),
+          stepDone: t('jobNew.stepDone'),
+          theJob: t('jobNew.theJob'),
           stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3'), t('jobNew.step4')],
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
@@ -79,6 +81,8 @@ export default async function NewJobPage() {
           close: t('jobNew.close'),
           restored: t('jobNew.restored'),
           startAgain: t('jobNew.startAgain'),
+          saveDraft: t('jobNew.saveDraft'),
+          draftSaved: t('jobNew.draftSaved'),
           leaveTitle: t('jobNew.leaveTitle'),
           leaveBody: t('jobNew.leaveBody'),
           stay: t('jobNew.stay'),

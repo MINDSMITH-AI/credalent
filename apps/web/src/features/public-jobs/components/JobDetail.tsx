@@ -98,23 +98,28 @@ export function JobDetail(props: JobDetailProps) {
               {t('candidate.job.needsTitle')}
             </h2>
             <p className="text-text-2">{t('candidate.job.needsIntro')}</p>
-            <ul className="divide-y divide-border rounded-card border border-border bg-surface">
-              {competencies.map((c, i) => (
-                <li key={i} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                  <div className="min-w-0">
-                    <h3 className="text-card text-text">{c.name}</h3>
-                    <p className="mt-1 text-text-2">
-                      <span className="sr-only">{t('candidate.job.evidence')} </span>
-                      {candidateEvidenceText(c, (name) => t('candidate.job.evidenceFallback', { name }))}
+            <Card flush>
+              <ul className="divide-y divide-border">
+                {competencies.map((c, i) => (
+                  <li
+                    key={i}
+                    className="flex flex-col gap-1 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="text-card text-text">{c.name}</h3>
+                      <p className="mt-1 text-text-2">
+                        <span className="sr-only">{t('candidate.job.evidence')} </span>
+                        {candidateEvidenceText(c, (name) => t('candidate.job.evidenceFallback', { name }))}
+                      </p>
+                    </div>
+                    <p className="shrink-0">
+                      <span className="sr-only">{t('candidate.job.levelLabel')} </span>
+                      <LevelMeter level={c.levelNeeded} label={t('candidate.job.level', { level: c.levelNeeded })} />
                     </p>
-                  </div>
-                  <p className="shrink-0">
-                    <span className="sr-only">{t('candidate.job.levelLabel')} </span>
-                    <LevelMeter level={c.levelNeeded} label={t('candidate.job.level', { level: c.levelNeeded })} />
-                  </p>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </Card>
           </section>
 
           <section aria-labelledby="judged" className="flex flex-col gap-3">

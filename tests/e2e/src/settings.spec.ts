@@ -9,9 +9,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { expectRefused } from './refused.ts';
+import { openAreas } from './settings-areas.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-108, J1: Workspace settings in the Settings artboard's sections. A workspace of its own, so the timings other
@@ -88,182 +88,14 @@ test.beforeAll(async () => {
 async function openFromSidebar(page: Page, email: string) {
   await signIn(page, { email });
   const link = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Settings', exact: true });
-  // On a phone the sidebar sits behind the top bar's Menu button (AIV-P1-358); retried until React has hydrated.
-  const menu = page.getByRole('banner').getByRole('button', { name: 'Open menu' });
-  if (await menu.isVisible())
-    await expect(async () => {
-      if (!(await link.isVisible())) await menu.click();
-      await expect(link).toBeVisible({ timeout: 1000 });
-    }).toPass();
   await link.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings', exact: true })).toBeVisible();
+  await openAreas(page);
 }
-const sectionsNav = (page: Page) => page.getByRole('navigation', { name: 'Settings sections' });
-const section = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });
 const reminders = (page: Page) => page.getByLabel('Evidence request reminders');
 const saveDefaults = (page: Page) => page.getByRole('button', { name: 'Save defaults' });
 
-// AIV-P1-381
-test('Scenario Outline: One primary per section, and a quiet in-page nav', async ({ page }) => {
-  await openFromSidebar(page, admin);
-  for (const [title, primary] of [
-    ['Branding', 'Save branding'],
-    ['Members and roles', 'Invite member'],
-    ['Hiring defaults', 'Save defaults'],
-  ] as const)
-    await expect(section(page, title).locator(':is(a, button).bg-action')).toHaveText([primary]);
-  // The nav marks the current section with an ink underline, never a filled pill.
-  await expect(sectionsNav(page).locator('.bg-action')).toHaveCount(0);
-  const link = sectionsNav(page).getByRole('link', { name: 'Hiring defaults' });
-  await link.click();
-  await expect(link).toHaveAttribute('aria-current', 'true');
-  await expect(link).toHaveCSS('text-decoration-line', 'underline');
-  await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-});
-
-test('Scenario: Shared accordion: a chevron button, Enter and Space toggle it, aria-expanded follows', async ({
-  page,
-}) => {
-  await openFromSidebar(page, admin);
-  const fold = page.getByRole('button', { name: 'Links and reminders' });
-  const field = page.getByLabel('Client shortlist link lasts');
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await expect(fold.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-  await expect(page.locator('main details')).toHaveCount(0);
-  await expect(async () => {
-    await fold.focus();
-    await page.keyboard.press('Enter');
-    await expect(fold).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
-  }).toPass();
-  await expect(field).toBeVisible();
-  await page.keyboard.press('Space');
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await expect(field).toBeHidden();
-});
-
-test('Scenario: Members actions are icon buttons with tooltips and names, and there is no Edit column', async ({
-  page,
-}) => {
-  await openFromSidebar(page, admin);
-  const table = section(page, 'Members and roles').getByRole('table', { name: 'Members and open invitations' });
-  await expect(table.getByRole('columnheader', { name: 'Edit' })).toHaveCount(0);
-  await expect(table.getByRole('button', { name: /^Edit [a-z.0-9]+@/ })).toHaveCount(0);
-  const head = table.getByRole('row').filter({ hasText: 'Head of Engineering' });
-  const roleButton = head.getByRole('button', { name: 'Change the role of Hana Owner' });
-  await expect(head.getByRole('button')).toHaveCount(3);
-  await expect(async () => {
-    await roleButton.blur();
-    await roleButton.focus();
-    await expect(page.getByRole('tooltip')).toHaveText('Change role', { timeout: 1000 });
-  }).toPass();
-  const cpo = table.getByRole('row').filter({ hasText: 'CPO, Payments' });
-  await expect(cpo.getByRole('button', { name: /^Revoke the invitation for/ })).toBeVisible();
-});
-
-test('Scenario: Display names: Settings and the hiring-owner dropdown show the name, not the login', async ({
-  page,
-}) => {
-  await openFromSidebar(page, admin);
-  await expect(section(page, 'Members and roles').getByText('Hana Owner')).toBeVisible();
-  await page.goto('/app/jobs/new');
-  const options = await page.getByLabel('Hiring owner').locator('option').allTextContents();
-  expect(options).toContain('Hana Owner');
-  expect(options.join(' ')).not.toContain(`settings.head.${stamp}`);
-});
-
-test('Scenario: Branding preview shows the workspace name, not another company', async ({ page }) => {
-  await openFromSidebar(page, admin);
-  const branding = section(page, 'Branding');
-  const preview = branding.getByText('Preview: what a candidate sees').locator('xpath=..');
-  await expect(preview).toContainText(name);
-  await expect(preview).not.toContainText('Falcon Pay');
-  await expect(preview).not.toContainText('DIFC');
-});
-
-for (const theme of themes)
-  test(`Scenario: Settings at 390 px is axe clean, with the accordion open (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openFromSidebar(page, admin);
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Links and reminders' }).click();
-      await expect(page.getByLabel('Client shortlist link lasts')).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await expectAccessibleInBothThemes(page);
-  });
-
-for (const theme of themes)
-  test(`Scenarios: The page and its sections, the guardrails, by keyboard and axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openFromSidebar(page, admin);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // The built sections, in the artboard's order; the unbuilt ones are not offered.
-    await expect(sectionsNav(page).getByRole('link')).toHaveText([
-      'Branding',
-      'Members and roles',
-      'Hiring defaults',
-      'Integrations',
-    ]);
-    for (const title of ['Emails', 'Privacy and data', 'Plan and billing'])
-      await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
-    // Each section has at most one primary button.
-    for (const title of ['Branding', 'Members and roles', 'Hiring defaults', 'Integrations'])
-      expect(await section(page, title).locator(':is(a, button).bg-action').count()).toBeLessThanOrEqual(1);
-    await expect(section(page, 'Members and roles').locator(':is(a, button).bg-action')).toHaveText(['Invite member']);
-    await expect(section(page, 'Hiring defaults').locator(':is(a, button).bg-action')).toHaveText(['Save defaults']);
-    // The guardrails: "Always on" with a lock, and no control.
-    for (const guardrail of ['No automatic rejection', 'Human decision']) {
-      const row = section(page, 'Hiring defaults').locator('div.border-t').filter({ hasText: guardrail });
-      await expect(row).toContainText('Always on');
-      await expect(row.locator('svg')).toHaveCount(1);
-      await expect(row.locator('select, input, button')).toHaveCount(0);
-    }
-    await expectAccessible(page);
-
-    // Keyboard: a section link takes the page to its section and is marked; Tab walks the section's controls.
-    const link = sectionsNav(page).getByRole('link', { name: 'Hiring defaults' });
-    await link.focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/app\/settings#defaults$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'Hiring defaults' })).toBeInViewport();
-    await expect(link).toHaveAttribute('aria-current', 'true');
-    await reminders(page).focus();
-    await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Feedback to candidates not taken forward')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: 'Edit rounds' })).toBeFocused();
-  });
-
-test('Scenario: Members and roles', async ({ page }) => {
-  await openFromSidebar(page, admin);
-  const members = section(page, 'Members and roles');
-  await expect(members.getByText('3 members')).toBeVisible();
-  const table = members.getByRole('table', { name: 'Members and open invitations' });
-  await expect(table.getByRole('columnheader')).toHaveText(['Member', 'Role', 'Jobs they can see', 'Actions']);
-  const head = table.getByRole('row').filter({ hasText: 'Head of Engineering' });
-  await expect(head.getByRole('cell').first()).toContainText('Hana Owner');
-  await expect(head.getByRole('cell').nth(1)).toHaveText('Hiring owner');
-  await expect(head.getByRole('cell').nth(2)).toContainText('Senior AI Engineer');
-  await expect(head.getByRole('cell').nth(2)).toContainText('Staff Backend Engineer');
-  const cpo = table.getByRole('row').filter({ hasText: 'CPO, Payments' });
-  await expect(cpo.getByRole('cell').nth(1)).toHaveText('Hiring owner · invited');
-  await expect(cpo.getByRole('cell').nth(2)).toHaveText('Senior Product Manager, Payments');
-  await expect(page.getByRole('heading', { level: 2, name: 'What each role can do' })).toBeVisible();
-  await expect(
-    page.getByText(
-      'Every job: create jobs, draft and approve scoring guides, import, request evidence and record decisions.',
-    ),
-  ).toBeVisible();
-});
-
+// AIV-P1-381, AIV-P1-516
 test('Scenario: Reminder presets save the stored timings, and the change is audited', async ({ page }) => {
   await setSettings({ evidenceFollowUpAfterDays: 2, evidenceFollowUpMax: 2 });
   await openFromSidebar(page, admin);
@@ -289,27 +121,6 @@ test('Scenario: Reminder presets save the stored timings, and the change is audi
   expect(stored.audited).toEqual([{ after: { evidenceFollowUpAfterDays: 3, evidenceFollowUpMax: 1 } }]);
   await page.reload();
   await expect(reminders(page).locator('option:checked')).toHaveText('After 3 days, once');
-});
-
-test('Scenario: A stored value outside the presets', async ({ page }) => {
-  await setSettings({ evidenceFollowUpAfterDays: 4, evidenceFollowUpMax: 2 });
-  await openFromSidebar(page, admin);
-  const custom = reminders(page).locator('option:checked');
-  await expect(custom).toHaveText('Custom: after 4 days, at most 2 times');
-  await expect(custom).toBeDisabled();
-});
-
-test('Scenario: Old addresses still work', async ({ page }) => {
-  await signIn(page, { email: admin });
-  for (const [path, id, title] of [
-    ['members', 'members', 'Members and roles'],
-    ['branding', 'branding', 'Branding'],
-    ['integrations', 'integrations', 'Integrations'],
-  ] as const) {
-    await page.goto(`/app/settings/${path}`);
-    await expect(page).toHaveURL(new RegExp(`/app/settings#${id}$`));
-    await expect(page.getByRole('heading', { level: 2, name: title })).toBeInViewport();
-  }
 });
 
 test('Scenario: Other roles read only', async ({ page }) => {

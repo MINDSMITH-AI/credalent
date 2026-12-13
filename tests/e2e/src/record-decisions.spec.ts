@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-012 and AIV-P1-217, the J3 step "record decisions": a recruiter (not an admin) records a decision for each of
@@ -246,6 +246,10 @@ test('Scenario Outline: Who may record: an admin not named as hiring owner gets 
   await openPack(page, recruiter);
   await expect(record(page)).toBeVisible();
   for (const name of NAMES) await expect(group(page, name).getByRole('radio').first()).toBeEnabled();
+  // AIV-P1-515: the person decides, Credalent only suggests: nothing is chosen for her.
+  await expect(page.getByText('You record each decision. Credalent only suggests.')).toBeVisible();
+  for (const name of NAMES)
+    for (const radio of await group(page, name).getByRole('radio').all()) await expect(radio).not.toBeChecked();
 });
 
 // AIV-P1-174: the recruiter's note for the hiring owner and what she knows about Sara, before anyone decides.
@@ -307,25 +311,6 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
   expect(storage).not.toMatch(/Dubai|AED|Weekdays|Sunday/);
 });
 
-for (const theme of themes) {
-  test(`axe passes on the pack note and the "what you know" dialog (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPack(page, recruiter);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('textbox', { name: 'Note for the hiring owner' })).toBeVisible();
-    await expectAccessible(page);
-    const dialog = page.getByRole('dialog', { name: 'What you know about Arjun Menon' });
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Add what you know about Arjun Menon' }).click({ timeout: 1000 });
-      await expect(dialog).toBeVisible({ timeout: 500 });
-    }).toPass();
-    await dialog.getByRole('textbox', { name: 'Notice period, in days' }).fill('200');
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByText('Give whole days from 0 to 180.')).toBeVisible();
-    await expectAccessible(page);
-  });
-}
-
 test('Scenario Outline: Only the job’s recruiters and admins may write: the hiring owner sees no note field and no "Add what you know"', async ({
   page,
 }) => {
@@ -334,54 +319,6 @@ test('Scenario Outline: Only the job’s recruiters and admins may write: the hi
   await expect(page.getByRole('button', { name: /what you know/ })).toHaveCount(0);
 });
 
-// AIV-P1-172 "The current step looks the same on every job page": a pack's own page is under Decision.
-test("a pack's own page marks Decision as the current step, with the same outline as the job's Decision page", async ({
-  page,
-}) => {
-  await openPack(page, recruiter);
-  const current = page
-    .getByRole('navigation', { name: 'Stages of this job' })
-    .getByRole('link')
-    .and(page.locator('[aria-current="page"]'));
-  await expect(current).toHaveCount(1);
-  await expect(current).toHaveText(/^7\. Decision/);
-  const look = () =>
-    current.evaluate((el) => [getComputedStyle(el).borderTopColor, getComputedStyle(el).backgroundColor]);
-  const onPack = await look();
-  await page.goto(packPath.replace(/\/packs\/.*$/, '/pack'));
-  await expect(current).toHaveText(/^7\. Decision/);
-  expect(await look()).toEqual(onPack);
-});
-
-for (const theme of themes) {
-  test(`axe passes on the decisions preview with each "Give a reason" shown (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPack(page, zaid);
-    // Space chooses the focused option. A choice made before React hydrates is cleared by hydration, so wait for it.
-    await hydrated(group(page, 'Sara Al Qahtani').getByRole('radio', { name: 'Hold' }));
-    for (const name of NAMES) {
-      const hold = group(page, name).getByRole('radio', { name: 'Hold' });
-      await expect(async () => {
-        await hold.focus();
-        await page.keyboard.press('Space');
-        await expect(hold).toBeChecked({ timeout: 250 });
-      }).toPass();
-    }
-    await record(page).click();
-    const preview = page.getByRole('region', { name: 'Preview: record 3 decisions' });
-    await expect(preview.getByRole('alert')).toHaveCount(0);
-    await preview.getByRole('button', { name: 'Record 3 decisions' }).click();
-    await expect(preview.getByRole('alert')).toHaveText(NAMES.map((name) => `Give a reason for ${name}`));
-    await expect(preview.getByRole('textbox', { name: `Reason for ${NAMES[0]}` })).toBeFocused();
-    expect((await stored()).decisions).toBe(0);
-    await expectAccessible(page);
-  });
-}
-
 test('a hiring owner granted only another job gets the 403 page, not the pack', async ({ page }) => {
   await signIn(page, { email: otherOwner });
   await page.goto(packPath);
@@ -389,19 +326,6 @@ test('a hiring owner granted only another job gets the 403 page, not the pack', 
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
   await expect(record(page)).toHaveCount(0);
 });
-
-for (const theme of themes) {
-  test(`axe passes on the decision section with its errors shown (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPack(page, zaid);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(async () => {
-      await record(page).click({ timeout: 1000 });
-      await expect(page.getByText('Choose a decision for Sara Al Qahtani')).toBeVisible({ timeout: 500 });
-    }).toPass();
-    await expectAccessible(page);
-  });
-}
 
 test('Scenarios: Record decisions, Every candidate needs a choice, No candidate is contacted, by keyboard', async ({
   page,

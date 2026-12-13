@@ -1,7 +1,6 @@
 import { signIn } from './auth.ts';
-import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expect, test } from './csp.ts';
-import { hydrated } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-312 with outbound email off, as in the pilot (the "unconfigured" app): the recruiter copies the link to choose a
@@ -28,7 +27,7 @@ test('Scenario: Email is off: the link is copied, and the candidate books throug
   await dialog.getByRole('button', { name: 'Make the link' }).click();
   const field = dialog.getByLabel('Link to choose a time');
   await expect(field).toBeFocused();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Copy' }).click();
   await expect(dialog.getByText('Copied.')).toBeVisible();
   const link = await page.evaluate(() => navigator.clipboard.readText());

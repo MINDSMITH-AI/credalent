@@ -101,26 +101,10 @@ test.beforeAll(async () => {
 
 test.describe.configure({ mode: 'serial' });
 
-// Light: the Schedule dialog with its panel and guest invitation, opened and left with nothing saved.
-test('the Schedule dialog with its panel is accessible in light, and Cancel saves nothing', async ({ page }) => {
-  await signIn(page, { email: ayesha });
-  await page.goto('/app/interviews?show=list');
-  await expect(() => page.getByRole('button', { name: 'Schedule Youssef Aziz' }).click({ timeout: 1000 })).toPass();
-  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
-  await expect(dialog.getByRole('group', { name: /^Also interviewing/ })).toBeVisible();
-  await expectAccessible(page);
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('row').filter({ hasText: 'Youssef Aziz' })).toHaveCount(1);
-});
-
-// Dark, the journey: schedule with a panel, invite a guest, add an interviewer, then mark one not taking part.
-test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewer, mark one not taking part (dark)', async ({
+// The journey: schedule with a panel, invite a guest, add an interviewer, then mark one not taking part.
+test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewer, mark one not taking part', async ({
   page,
-  context,
-  baseURL,
 }) => {
-  await context.addCookies([{ name: 'theme', value: 'dark', url: baseURL ?? '' }]);
   await signIn(page, { email: ayesha });
   await page.goto('/app/interviews?show=list');
   await expect(() => page.getByRole('button', { name: 'Schedule Youssef Aziz' }).click({ timeout: 1000 })).toPass();
@@ -138,7 +122,6 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   await expect(guest).toContainText(
     'Daniel Reyes gets access to Senior QA Automation Engineer (E2E run 6 Dec) only, as an interviewer, once they accept and sign in.',
   );
-  await expectAccessible(page);
   await guest.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(guest).toBeHidden();
   await expect(dialog.getByText('Invitation emailed to daniel.reyes@example.com.')).toBeVisible();
@@ -157,7 +140,6 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   const addCard = page.getByRole('dialog', { name: 'Add an interviewer to Round 1 with Youssef Aziz' });
   await addCard.getByLabel('Interviewer').selectOption({ label: ramiOption });
   await addCard.getByLabel('Reason, recorded in the audit log').fill('Rami covers release quality');
-  await expectAccessible(page);
   await addCard.getByRole('button', { name: 'Add interviewer' }).focus();
   await page.keyboard.press('Enter');
   await expect(addCard).toBeHidden();

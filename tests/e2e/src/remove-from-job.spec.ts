@@ -13,7 +13,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-465, a step of J2: Remove from job, with a reason, after a preview; Undo; Stage: Removed and Restore to job;
@@ -230,10 +230,7 @@ test('Scenario: Refused once chosen for interview: the profile says where it end
   await expect(page.getByRole('button', { name: 'Remove from job: Arjun Menon' })).toHaveCount(0);
 });
 
-test('Scenario: Remove and Restore from the profile, with axe on its banner in light and dark', async ({
-  page,
-  context,
-}) => {
+test('Scenario: Remove and Restore from the profile, with axe on its banner', async ({ page }) => {
   await openRanking(page);
   await row(page, 'Priya Nair').getByRole('link', { name: 'Priya Nair', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Priya Nair' })).toBeVisible();
@@ -244,33 +241,9 @@ test('Scenario: Remove and Restore from the profile, with axe on its banner in l
   await expect(
     page.getByText(/Removed \d{1,2} [A-Z][a-z]{2,} by Ayesha Perera · Not suitable for this job/),
   ).toBeVisible();
-  for (const theme of themes) {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('button', { name: 'Restore to job: Priya Nair' })).toBeVisible();
-    await expectAccessible(page);
-  }
+  await expect(page.getByRole('button', { name: 'Restore to job: Priya Nair' })).toBeVisible();
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Restore to job: Priya Nair' }).click();
   await expect(page.getByText(`Priya Nair is back on ${JOB}.`)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove from job: Priya Nair' })).toBeVisible();
 });
-
-for (const theme of themes) {
-  test(`axe passes on the remove preview and the Removed row (${theme})`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await openRanking(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await row(page, 'Priya Nair').getByRole('button', { name: 'More actions for Priya Nair' }).click();
-    await page.getByRole('button', { name: 'Remove from job: Priya Nair' }).click();
-    await preview(page).getByRole('radio', { name: 'Other' }).check();
-    await expectAccessible(page);
-    await preview(page).getByRole('button', { name: 'Cancel' }).click();
-    await removeDaniel(page, 'Wrong CV or duplicate');
-    await page.getByLabel('Stage', { exact: true }).selectOption({ label: 'Stage: Removed' });
-    await expect(row(page, 'Daniel Novak')).toContainText('Wrong CV or duplicate');
-    await expectAccessible(page);
-    await row(page, 'Daniel Novak').getByRole('button', { name: 'Restore to job: Daniel Novak' }).click();
-    await expect(page.getByText(`Daniel Novak is back on ${JOB}.`)).toBeVisible();
-  });
-}

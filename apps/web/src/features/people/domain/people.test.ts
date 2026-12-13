@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
-import { ALL_JOBS, parseTab, peopleOnTab, toPeople } from './people.ts';
+import { ALL_JOBS, onStage, onStatusTab, parseTab, peopleOnTab, statusOf, toPeople } from './people.ts';
 
 // AIV-P1-048: the Gherkin scenarios "All jobs", "One job tab", "Sorted furthest along first" and "Pool and Inbox are
 // not mixed in". Synthetic cast only (docs/00-product/personas.md).
@@ -116,5 +116,30 @@ describe('peopleOnTab', () => {
     expect(parseTab('j-qa', data)).toBe('j-qa');
     expect(parseTab('j-gone', data)).toBe(ALL_JOBS);
     expect(parseTab(null, data)).toBe(ALL_JOBS);
+  });
+});
+
+// AIV-P1-516: the status tabs and the pipeline's stages (R-People).
+describe('status tabs and stages', () => {
+  const data = toPeople([
+    {
+      ...ai,
+      rows: [
+        row('hessa', 'Hessa Al Mazrouei', 72, { inPack: true }),
+        row('tarek', 'Tarek Mansour', 5, { noEvidence: true, score: null }),
+        row('karim', 'Karim Nasser', 40, { stage: 'interview' }),
+      ],
+    },
+  ]);
+  it('puts a person with a step to take in Ready, a gap to close in Awaiting evidence, and a booked round in All only', () => {
+    const status = Object.fromEntries(data.people.map((p) => [p.personId, statusOf(p)]));
+    expect(status).toEqual({ hessa: 'ready', karim: null });
+    expect(onStatusTab(data.people, 'ready').map((p) => p.personId)).toEqual(['hessa']);
+    expect(onStatusTab(data.people, 'all')).toHaveLength(2);
+  });
+  it('groups by where they stand now: a pack is Decision, a chosen candidate Interview', () => {
+    expect(onStage(data.people, 'decision').map((p) => p.personId)).toEqual(['hessa']);
+    expect(onStage(data.people, 'interview').map((p) => p.personId)).toEqual(['karim']);
+    expect(onStage(data.people, null)).toHaveLength(2);
   });
 });

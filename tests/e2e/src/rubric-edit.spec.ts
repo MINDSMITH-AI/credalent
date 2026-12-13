@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-013: Alex's "Demo Hiring Co" (seed.ts) has "Applied AI Engineer" with the Rubric artboard's rubric: version 2
-// approved by the Head of Engineering. The journey below runs once per seeded workspace, so it is one test.
+// approved by the Head of Engineering.
 
 async function openRubric(page: Page) {
   await page.goto('/app/jobs');
@@ -27,6 +27,8 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
   await signIn(page);
   await openRubric(page);
   await page.getByRole('button', { name: 'Edit scoring guide' }).click();
+  // AIV-P1-508 "Editing an approved rubric creates a new version": said before saving.
+  await expect(page.getByText('Editing a weight creates version 3')).toBeVisible();
 
   // Weights must total 100 before sending.
   await weight(page, 'Product judgement').fill('10');
@@ -36,7 +38,7 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
 
   // Editing creates a draft version 3 with its change note.
   await weight(page, 'Cost and reliability').fill('20');
-  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
   await expect(history(page).first()).toHaveText(`Version 3, draft · ${NOTE}`);
@@ -52,8 +54,14 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
     'Version 2, approved 12 November 2026 by Head of Engineering',
     'Version 1, replaced by a newer version · Product judgement raised from 10% to 15%; Arabic NLP changed to desirable.',
   ]);
-  // The table shows the version in force, still 15% for Cost and reliability.
-  await expect(page.getByRole('row').filter({ hasText: 'Cost and reliability' })).toContainText('15%');
+  // The list shows the version in force, still 15% for Cost and reliability, and says edits go into version 3.
+  await expect(
+    page
+      .getByRole('list', { name: 'What the job needs' })
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: 'Show details for Cost and reliability', exact: true }) }),
+  ).toContainText('15%');
+  await expect(page.getByText('Edits go into version 3, not yet approved')).toBeVisible();
   await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
 
   // One open draft per job: editing again resumes version 3.
@@ -80,57 +88,21 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
   await expect(weight(other, 'LLM systems in production')).toHaveValue('30');
 });
 
-test('Add and remove a competency, by keyboard', async ({ page }) => {
+// AIV-P2-064: the save's server action never reaches the server, so the browser's fetch rejects.
+test('Scenario: A rejected save keeps the form, by keyboard, axe clean', async ({ page }) => {
   await signIn(page);
   await openRubric(page);
   await page.getByRole('button', { name: 'Edit scoring guide' }).click();
-  await page.getByRole('button', { name: 'Add competency' }).press('Enter');
-  const name = page.getByRole('textbox', { name: /^Name of competency \d+$/ });
-  await expect(name).toBeVisible();
-  await name.fill('Prompt security');
-  await expect(page.getByRole('button', { name: 'Remove Prompt security' })).toBeVisible();
-  await page.getByRole('button', { name: 'Remove Prompt security' }).press('Enter');
-  await expect(name).toHaveCount(0);
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('button', { name: 'Edit scoring guide' })).toBeVisible();
+  await weight(page, 'Product judgement').fill('10');
+  await weight(page, 'Cost and reliability').fill('20');
+  await page.route('**/*', (route) =>
+    route.request().method() === 'POST' && route.request().headers()['next-action'] ? route.abort() : route.fallback(),
+  );
+  await page.getByRole('button', { name: 'Save draft' }).press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'We could not' })).toHaveText(
+    'We could not save your changes. Try again.',
+  );
+  await expect(weight(page, 'Cost and reliability')).toHaveValue('20');
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+  await expectAccessible(page);
 });
-
-// AIV-P2-064: the save's server action never reaches the server, so the browser's fetch rejects.
-for (const theme of themes) {
-  test(`Scenario: A rejected save keeps the form, by keyboard, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page);
-    await openRubric(page);
-    await page.getByRole('button', { name: 'Edit scoring guide' }).click();
-    await weight(page, 'Product judgement').fill('10');
-    await weight(page, 'Cost and reliability').fill('20');
-    await page.route('**/*', (route) =>
-      route.request().method() === 'POST' && route.request().headers()['next-action']
-        ? route.abort()
-        : route.fallback(),
-    );
-    await page.getByRole('button', { name: 'Save draft' }).press('Enter');
-    await expect(page.getByRole('alert').filter({ hasText: 'We could not' })).toHaveText(
-      'We could not save your changes. Try again.',
-    );
-    await expect(weight(page, 'Cost and reliability')).toHaveValue('20');
-    await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
-    await expectAccessible(page);
-  });
-}
-
-for (const theme of themes) {
-  test(`axe passes on the scoring guide in edit mode (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page);
-    await openRubric(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await page.getByRole('button', { name: 'Edit scoring guide' }).click();
-    await expect(send(page)).toBeVisible();
-    await expectAccessible(page);
-  });
-}

@@ -1,3 +1,4 @@
+import { Card } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { column, sectionTitle } from '../domain/layout.ts';
 import { Reveal } from './Reveal.tsx';
@@ -30,44 +31,43 @@ export function RoleFamilies(p: RoleFamiliesProps) {
         <p className="max-w-[44ch] text-body text-text-2">{p.noPublicWork}</p>
       </Reveal>
       {/* A reading table with row headers, not the app's DataTable (sorting, selection, dense cells). */}
-      <Reveal
-        index={1}
-        className="min-w-0 flex-[7_1_480px] overflow-hidden rounded-card border border-border bg-surface shadow-1"
-      >
-        {/* No min width: cells wrap on a phone, so there is no scroll region axe would need focusable. */}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-start">
-            <thead>
-              <tr className="border-b border-border text-meta font-semibold text-text-2">
-                <th scope="col" className="px-5 py-3 text-start">
-                  {p.familyHeader}
-                </th>
-                <th scope="col" className="px-5 py-3 text-start">
-                  {p.evidenceHeader}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.rows.map((r) => (
-                <tr key={r.key} className="border-b border-border last:border-b-0">
-                  <th
-                    scope="row"
-                    className="min-w-50 px-5 py-4 text-start align-top text-[16px] font-semibold text-text"
-                  >
-                    {r.family}
+      <Reveal index={1} className="min-w-0 flex-[7_1_480px]">
+        <Card flush>
+          {/* No min width: cells wrap on a phone, so there is no scroll region axe would need focusable. */}
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-start">
+              <thead>
+                <tr className="border-b border-border text-meta font-semibold text-text-2">
+                  <th scope="col" className="px-5 py-3 text-start">
+                    {p.familyHeader}
                   </th>
-                  <td className="px-5 py-4 text-[16px] leading-6 text-text-2">{r.evidence}</td>
+                  <th scope="col" className="px-5 py-3 text-start">
+                    {p.evidenceHeader}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-4.5">
-          <p className="max-w-[46ch] text-[16px] leading-6 text-text-2 [&_strong]:font-semibold [&_strong]:text-text">
-            {p.more}
-          </p>
-          {p.request}
-        </div>
+              </thead>
+              <tbody>
+                {p.rows.map((r) => (
+                  <tr key={r.key} className="border-b border-border last:border-b-0">
+                    <th
+                      scope="row"
+                      className="min-w-50 px-5 py-4 text-start align-top text-[16px] font-semibold text-text"
+                    >
+                      {r.family}
+                    </th>
+                    <td className="px-5 py-4 text-[16px] leading-6 text-text-2">{r.evidence}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-4.5">
+            <p className="max-w-[46ch] text-[16px] leading-6 text-text-2 [&_strong]:font-semibold [&_strong]:text-text">
+              {p.more}
+            </p>
+            {p.request}
+          </div>
+        </Card>
       </Reveal>
     </section>
   );

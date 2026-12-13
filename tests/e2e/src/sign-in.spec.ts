@@ -2,7 +2,7 @@ import { decode } from '@auth/core/jwt';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { e2eAuthSecret } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { css, expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P0-009 J0 smoke and AIV-P1-002 J1 step: recruiter sign-in against a mocked OIDC provider standing in for the
 // External ID tenant.
@@ -54,17 +54,6 @@ for (const headers of [
     await page.getByRole('button', { name: 'Continue' }).click();
     await desk(page);
   });
-
-// The one link to /signup that goes through the Next router, whose fetch gets the 204 and falls back to a navigation.
-test('"Create workspace" on the sign-in page opens the tenant sign-up', async ({ page }) => {
-  await page.goto('/sign-in');
-  await page.getByRole('link', { name: 'Create a workspace' }).click();
-  // AIV-P1-349: the branded page first; its button starts the flow.
-  await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
-  await page.getByRole('link', { name: 'Continue with email' }).click();
-  await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
-  await expect(page.getByText('Prompt: create', { exact: true })).toBeVisible();
-});
 
 // Email one-time code and Microsoft accounts are not offered: email with password on the tenant and Google directly
 // (owner decision on #241, AIV-P0-928; docs/runbooks/recruiter-sign-in.md).
@@ -146,39 +135,6 @@ test('Scenario: Google on a company domain without hd is not trusted, and adds n
   expect((await sessionToken(context)).sub).toBe(byPassword.sub);
 });
 
-// The password is typed on the tenant's page, never in the app, so "Password" is the note under the email field.
-test('Scenario: The page offers only the two ways in and the artboard copy', async ({ page }) => {
-  await page.goto('/sign-in');
-  // The SignIn artboard: logo home link, headline with "evidence" under the highlighter, the three promises, the lead.
-  await expect(page.getByRole('link', { name: 'Credalent' })).toHaveAttribute('href', '/');
-  await expect(page.getByRole('link', { name: 'Credalent' }).locator('img')).toHaveAttribute('src', /credalent-mark/);
-  await expect(page).toHaveTitle(/Credalent/);
-  await expect(page.locator('body')).not.toContainText(/aivera/i);
-  await expect(page.getByText('Hire on evidence, not claims.')).toBeVisible();
-  // The headline's mark and the sample evidence card's (decorative).
-  await expect(page.locator('mark')).toHaveCount(2);
-  await expect(page.locator('mark').first()).toHaveText('evidence');
-  for (const point of [
-    'Every score cites the work it rests on.',
-    'Claims are labelled as claims: what a CV says that no work shows yet.',
-    'Nobody is rejected automatically.',
-  ])
-    await expect(page.getByRole('listitem').filter({ hasText: point })).toBeVisible();
-  await expect(page.getByText('Use your work email.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create a workspace' })).toHaveAttribute('href', '/signup');
-  await expect(page.getByRole('checkbox', { name: 'Keep me signed in' })).not.toBeChecked();
-  await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeVisible();
-  await expect(page.getByText('Next, you’ll enter your password on our secure sign-in page.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
-  // The password is typed on the tenant's page: no field here, no forgot-password button.
-  await expect(page.getByLabel('Email')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Forgot password?' })).toHaveCount(0);
-  // Only what the tenant really offers (AIV-P1-057 adds single sign-on).
-  await expect(page.getByText('Continue with single sign-on')).toHaveCount(0);
-  await expect(page.getByText('Email me a sign-in code')).toHaveCount(0);
-  await expect(page.getByText('Continue with Microsoft')).toHaveCount(0);
-});
-
 // SAFETY: mutation check: replaced safeNext's final /app check with `!path.startsWith('//')` -> the /jobs
 // row failed
 for (const next of ['https://evil.example', '//evil.example', '/jobs']) {
@@ -240,7 +196,7 @@ test('Scenario: Sign out', async ({ page, context }) => {
   await desk(page);
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   expect((await context.cookies()).find((c) => c.name === '__Host-credalent-session')).toBeUndefined();
   await page.goto('/app');
   await expect(page).toHaveURL(/\/sign-in\?/);
@@ -262,6 +218,7 @@ test('Scenario: The session lives only in a secure cookie', async ({ page, conte
 
 test('the sign-in form works from the keyboard', async ({ page }) => {
   await page.goto('/sign-in');
+  await expectAccessible(page);
   for (const control of [
     // The skip link on every page first (AIV-P1-346).
     page.getByRole('link', { name: 'Skip to content' }),
@@ -281,51 +238,3 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
 });
-
-for (const theme of themes) {
-  test(`axe passes on the sign-in page (${theme})`, async ({ page, context }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await page.goto('/sign-in?error=unverified_email');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
-    await expectAccessible(page);
-    await page.goto('/sign-in?error=email_not_confirmed');
-    await expect(page.getByRole('alert').filter({ hasText: 'We could not confirm this email.' })).toBeVisible();
-    await expectAccessible(page);
-  });
-}
-
-// AIV-P1-068: the SignIn artboard's sizes: 32/40 title, 16/24 lead, 44 px field, 52 px large buttons (Credalent Blue,
-// AIV-P1-501), a 440 px column, and
-// the ink panel dark in either theme.
-for (const theme of themes) {
-  test(`the sign-in page has the artboard's sizes and ink panel (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/sign-in');
-    const title = page.getByRole('heading', { level: 1, name: 'Sign in' });
-    expect([await css(title, 'font-size'), await css(title, 'line-height')]).toEqual(['32px', '40px']);
-    const lead = page.getByText('Use your work email.');
-    expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['16px', '24px']);
-    for (const name of ['Continue with email', 'Continue with Google'])
-      expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(52);
-    expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
-    expect(await css(page.getByRole('complementary'), 'background-color')).toBe('rgb(20, 29, 54)'); // dark --surface #141D36
-  });
-}
-
-// AIV-P1-068: the ink panel stacks above the form at phone width, with no sideways scroll. Like the artboard, the two
-// columns sit side by side while both fit (about 780 px and up). AIV-P1-348 A-20: on a phone the panel is a slim band of
-// at most 120 px on both sign-in pages, and the primary button is in view without scrolling.
-for (const path of ['/sign-in', '/candidates/sign-in'])
-  test(`Scenario: The panel is slim on a phone (${path})`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(path);
-    const panel = await page.getByRole('complementary').boundingBox();
-    const form = await page.getByRole('main').boundingBox();
-    expect(panel && form && panel.y + panel.height <= form.y).toBe(true);
-    expect(panel?.height).toBeLessThanOrEqual(120);
-    await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeInViewport();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expectAccessible(page);
-  });

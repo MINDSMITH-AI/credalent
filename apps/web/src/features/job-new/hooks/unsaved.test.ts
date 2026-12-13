@@ -6,6 +6,7 @@ import { useUnsavedJobController } from './useUnsavedJobController.ts';
 
 // AIV-P1-481: unsaved work on Add a job is kept through a refresh and guarded against a click away.
 const push = vi.fn();
+const addJob = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 // The tab's kept draft, in memory (the browser storage itself is services/draftStorage.test.ts).
 const tab = vi.hoisted(() => ({ draft: null as unknown }));
@@ -14,6 +15,8 @@ vi.mock('../services/draftStorage.ts', () => ({
   writeDraft: (_scope: string, draft: unknown) => void (tab.draft = draft),
   clearDraft: () => void (tab.draft = null),
 }));
+
+vi.mock('../services/addJob.ts', () => ({ addJob }));
 
 const values = {
   jobType: 'product_management',
@@ -94,5 +97,27 @@ describe('Add a job keeps unsaved work (AIV-P1-481)', () => {
     const { result } = renderHook(() => useUnsavedJobController(parts(false)));
     expect(clickLink('/app/jobs').defaultPrevented).toBe(false);
     expect([result.current.leaving, tab.draft]).toEqual([false, null]);
+  });
+
+  // SAFETY: mutation check: onSaveDraft also called addJob -> this test failed (a server job was created)
+  it('Save draft keeps the half-made job in this browser tab at once and creates no job on the server', () => {
+    const { result } = renderHook(() => useUnsavedJobController(parts(true)));
+    tab.draft = null; // the automatic keep, so only "Save draft" can write it again
+    expect(result.current.draftSaved).toBe(false);
+    act(() => result.current.onSaveDraft());
+    expect(tab.draft).toEqual({ values, ...kept });
+    expect(result.current.draftSaved).toBe(true);
+    expect(addJob).not.toHaveBeenCalled();
+  });
+
+  it('a saved draft is resumed on the next mount, and the status goes once something changes', () => {
+    const first = renderHook(() => useUnsavedJobController(parts(true)));
+    act(() => first.result.current.onSaveDraft());
+    first.rerender();
+    first.unmount();
+    const next = parts(false);
+    const { result } = renderHook(() => useUnsavedJobController(next));
+    expect(next.restoreValues).toHaveBeenCalledWith(values);
+    expect(result.current.draftSaved).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-470, J2: the work links in Tarek Mansour's CV (synthetic) on his profile for Engineering Manager, Platform, whose
@@ -111,6 +111,7 @@ test('Scenario: An unreadable link counts zero and can be asked about, by keyboa
   await expect(link).toContainText('Claim only');
   await expect(link).not.toContainText(/verified/i);
   await expect(page.getByText('3 more links in the CV were not read')).toBeVisible();
+  await expectAccessible(page);
   const ask = link.getByRole('button', { name: 'Ask the candidate for this work another way' });
   await hydrated(ask);
   await ask.focus();
@@ -123,13 +124,3 @@ test('Scenario: An unreadable link counts zero and can be asked about, by keyboa
   await preview.getByRole('button', { name: 'Cancel' }).click();
   await expect(preview).toBeHidden();
 });
-
-for (const theme of themes) {
-  test(`axe passes on the unread CV link (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await profile(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(unread(page)).toBeVisible();
-    await expectAccessible(page);
-  });
-}

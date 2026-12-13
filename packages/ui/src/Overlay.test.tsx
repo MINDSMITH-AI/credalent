@@ -81,6 +81,24 @@ describe('Tooltip', () => {
 });
 
 describe('Card', () => {
+  // SAFETY: mutation check: tone ignored -> failed; legend rendered after the body -> failed
+  it('draws each tone with its own padding, and a fieldset card keeps its legend first', () => {
+    render(
+      <>
+        <Card tone="ink">ink</Card>
+        <Card tone="inset">inset</Card>
+        <Card as="fieldset" tone="inset" legend="Person 1">
+          field
+        </Card>
+      </>,
+    );
+    expect(screen.getByText('ink').parentElement?.className).toContain('border-text');
+    expect(screen.getByText('ink').parentElement?.className).toContain('max-sm:p-3');
+    expect(screen.getByText('inset').parentElement?.className).toContain('p-3');
+    const group = screen.getByRole('group', { name: 'Person 1' });
+    expect(group.firstElementChild?.tagName).toBe('LEGEND');
+  });
+
   // SAFETY: mutation check: Card ignored loading -> failed; moved aria-busy off the body region -> failed
   it('Scenario: Loading uses a skeleton, not a spinner over content', () => {
     render(
@@ -98,6 +116,28 @@ describe('Card', () => {
     expect(status.textContent).toBe('Loading evidence');
     expect(body?.contains(status)).toBe(false); // a label inside a busy region may never be read
     expect(screen.getByRole('heading', { level: 3, name: 'Evidence' })).toBeTruthy();
+  });
+
+  it.each([
+    ['default', 'shadow-1', 'p-6'],
+    ['raised', 'shadow-pop', 'p-6'],
+    ['page', 'bg-bg', 'p-6'],
+    ['menu', 'bg-surface-raised', 'p-1'],
+  ] as const)('the %s tone draws its box and padding, and flush drops only the padding', (tone, box, pad) => {
+    render(
+      <>
+        <Card tone={tone}>padded</Card>
+        <Card tone={tone} flush>
+          flush
+        </Card>
+      </>,
+    );
+    const padded = screen.getByText('padded').parentElement?.className ?? '';
+    const flush = screen.getByText('flush').parentElement?.className ?? '';
+    expect(padded).toContain(box);
+    expect(padded).toContain(pad);
+    expect(flush).toContain(box);
+    expect(flush).not.toContain(pad);
   });
 
   it('shows its body when loaded and empties the status', () => {

@@ -1,10 +1,10 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, ValueBasis } from '@credalent/ui';
+import { Card, Ring, ValueBasis } from '@credalent/ui';
 import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 
-// AIV-P2-005: "Effect on the assessment", the Interview artboard's card at the top of the right column
+// AIV-P2-005: "Effect on the assessment" (now "Score if you submit now", AIV-P1-514), the Interview artboard's card at the top of the right column
 // (docs/01-design/artboards/Interview.dc.html): the empty line, a heading and a strength line per rating, the backed
 // score line and "Every change is logged with your name, the time and your note."
 // Deviations, each for the ticket, a rule, the data or another component:
@@ -17,7 +17,11 @@ import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 //   Clearly shown beside stronger checked work, reads "No change";
 // - every rated competency gets its heading and strength line (the artboard draws one), and the backed score line is
 //   one line under them all, with "Before: Observed" and "After: Observed" (AGENTS.md 1.7): the marker the result
-//   carries once submitted, as a submitted scorecard's score is observed, not projected (AIV-P1-472);
+//   carries once submitted, as a submitted scorecard's score is observed, not projected (AIV-P1-472; AIV-P1-514's
+//   Gherkin asked for "Projection", which AIV-P1-472 pins against);
+// AIV-P1-514 (R-Scorecard.dc.html, Credalent Blue): "Score if you submit now" heads the card, with the backed score
+// "now" and "after" as two shared Rings (backed arcs only: no claim range is previewed) once the preview is ready; the
+// artboard's "+8 backed. The performance testing claim becomes evidence." is the lines under them, from the preview.
 // - the score line is a polite live region, asked for 400 ms after the last rating, so a run of clicks is announced
 //   once; "Previewing…" (until the answer for the current ratings arrives) and "Preview unavailable…" are the ticket's
 //   and X4's states, which the artboard does not draw;
@@ -84,12 +88,30 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
   );
 }
 
-export function ScoreEffect({ state, first }: { state: EffectState; first: string }) {
+/** `live`: the live page's "Score as you rate", the score before the interview and now (R-Live.dc.html). */
+export function ScoreEffect({ state, first, live = false }: { state: EffectState; first: string; live?: boolean }) {
   const t = useTranslations();
+  const ring = (value: number, unit: string) => (
+    <Ring
+      size="summary"
+      value={value}
+      unit={unit}
+      label={t('scorecard.effect.ring', { score: value, when: unit })}
+      unavailableLabel={t('ranking.notYetAvailable')}
+    />
+  );
   return (
     <Card>
       <div className="flex flex-col gap-3">
-        <h2 className="font-display text-section text-text">{t('interviewSummary.effect')}</h2>
+        <h2 className="text-eyebrow uppercase text-text-3">
+          {t(live ? 'scorecard.live.scoreTitle' : 'scorecard.effect.title')}
+        </h2>
+        {state.status === 'ready' && (
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            {ring(state.backedScore.from, t(live ? 'scorecard.effect.before' : 'scorecard.effect.now'))}
+            {ring(state.backedScore.to, t(live ? 'scorecard.effect.withRatings' : 'scorecard.effect.after'))}
+          </div>
+        )}
         {state.status === 'empty' && (
           <p className="text-body text-text-2">{t('scorecard.effect.empty', { name: first })}</p>
         )}

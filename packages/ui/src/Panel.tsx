@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { cx } from './cx.ts';
 
 export type PanelProps = {
-  /** Mint, small caps. The only place brand-mint is text, and only on this ink ground. */
+  /** Mint, small caps: brand-mint is text only on this ink ground. */
   eyebrow?: string;
   /** The headline. */
   title: ReactNode;

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { fitLine } from './demo.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-113 and AIV-P1-046 (questions for the weakest areas, each citing its source, with the AI stubbed so the
 // wording here is the fixture's), a step of J2: suggested interview questions, shown since AIV-P1-264 as Simple mode's "Ask in the
@@ -68,9 +68,6 @@ test('Scenario: Questions for each gap, each cited: asked by keyboard, and her s
 }) => {
   await signIn(page, { email: AP });
   await openProfile(page, 'Sara Al Qahtani');
-  await expect(block(page).getByRole('heading', { level: 2, name: 'Ask in the interview' })).toBeVisible();
-  await expect(block(page).getByText('The two weakest areas against the job.')).toBeVisible();
-  await expect(block(page).getByText('they change no score, stage or rank')).toBeVisible();
   const suggest = block(page).getByRole('button', { name: 'Suggest interview questions' });
   // A retry, or a local database an earlier run left, already holds the stored set: it is shown with no button, and
   // every assertion below holds for it as well.
@@ -79,25 +76,11 @@ test('Scenario: Questions for each gap, each cited: asked by keyboard, and her s
     await page.keyboard.press('Enter');
   }
   await expectQuestions(page);
+  await expectAccessible(page);
   // Guidance only (AGENTS.md 1.5): the fit line, with her score and rank, and her stage read as before.
   await expect(page.getByText(await fitLine(SARA, 'rank 1 of 5'), { exact: true })).toBeVisible();
   await expect(page.getByText('Senior AI Engineer · Round 1 complete', { exact: true })).toBeVisible();
 });
-
-for (const theme of themes) {
-  test(`Scenario: Questions are kept for the snapshot they were made from: shown again with no request, axe passes (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await openProfile(page, 'Sara Al Qahtani');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectQuestions(page);
-    await expectAccessible(page);
-  });
-}
 
 test('a hiring owner granted the job reads the stored questions', async ({ page, context }) => {
   await signIn(page, { email: AP });

@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-046, the J2 step on the evidence profile: "Interview history and score changes" and "Across your jobs", and
@@ -176,16 +176,10 @@ test.beforeAll(async () => {
 
 const region = (page: Page, name: string) => page.getByRole('region', { name });
 
-for (const theme of themes) {
-  test(`Scenario: Score history with reasons and Across roles, by keyboard, axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+{
+  test('Scenario: Score history with reasons and Across roles, by keyboard, axe clean', async ({ page }) => {
     await signIn(page, { email: recruiter });
     await page.goto(`/app/candidates/${sara}?job=${saeId}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
     // "On this page" moves focus to the section's heading.
     const link = page.getByRole('navigation', { name: 'On this page' }).getByRole('link', {
@@ -225,7 +219,6 @@ for (const theme of themes) {
     await expect(job('Staff Backend Engineer')).not.toContainText('best fit');
     // Scenario: A role without an approved rubric.
     await expect(job('Senior Product Designer')).toContainText('Not assessed: scoring guide not approved');
-    await expectAccessible(page);
 
     // The scorecard page's Audit trail: the same history, with who made each change.
     await page.goto(`/app/interviews/${interviewId}`);

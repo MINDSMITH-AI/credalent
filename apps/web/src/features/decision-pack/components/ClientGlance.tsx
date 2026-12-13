@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { BrandStrip, BrandTile } from '@credalent/ui';
+import { BrandStrip, BrandTile, Card } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
@@ -33,7 +33,7 @@ export function ClientGlance({
   const t = useTranslations('decisionPack.send');
   const tr = useTranslations();
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-surface shadow-pop">
+    <Card tone="raised" flush>
       <BrandStrip accent={branding.accent}>
         <div className="flex items-center gap-2.5 px-4.5 py-4">
           <span className="rounded-control ring-2 ring-on-accent">
@@ -76,6 +76,6 @@ export function ClientGlance({
           ))}
         </ul>
       </div>
-    </div>
+    </Card>
   );
 }

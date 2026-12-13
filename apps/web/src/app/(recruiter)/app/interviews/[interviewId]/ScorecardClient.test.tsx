@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
+import { AskAssistantProvider } from '@/features/assistant';
 import { ScorecardClient } from './ScorecardClient.tsx';
 
 // AIV-P2-004: the scorecard form with its controller, the server action and the router faked. Daniel Novak’s Round 1
@@ -135,6 +136,23 @@ const show = (over: Partial<ScorecardData> = {}) =>
 
 const card = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
 const rating = (name: string) => within(card(name)).getByRole('radiogroup', { name: `Your assessment: ${name}` });
+
+describe('The assistant strip (AIV-P1-514)', () => {
+  it("shows inside the shell's AskAssistantProvider and draws nothing without it", () => {
+    const { unmount } = show();
+    expect(screen.queryByText('Ask Credalent, or let your agent do it')).toBeNull();
+    unmount();
+    render(
+      <IntlProvider {...intl}>
+        <AskAssistantProvider value={() => {}}>
+          <ScorecardClient data={data()} />
+        </AskAssistantProvider>
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Ask Credalent, or let your agent do it')).toBeTruthy();
+    expect(screen.getByText('get_interview_links')).toBeTruthy();
+  });
+});
 
 describe('Scenario: Scorecard shows what to test', () => {
   it('draws the header, the rounds and each competency with its evidence, source, questions, rating and note', () => {
@@ -733,11 +751,11 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
   });
 });
 
-// AIV-P2-005: "Effect on the assessment", with the assessment’s preview faked as it answers for Daniel (55, Supporting).
+// AIV-P2-005, AIV-P1-514: "Score if you submit now", with the assessment’s preview faked as it answers for Daniel (55, Supporting).
 const EMPTY = 'Rate Retrieval and evaluation to preview how the score would change.';
 const UNAVAILABLE = 'Preview unavailable. Your rating is kept and will be applied when you submit.';
 const effectCard = () =>
-  screen.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).parentElement as HTMLElement;
+  screen.getByRole('heading', { level: 2, name: 'Score if you submit now' }).parentElement as HTMLElement;
 const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 const state = (strength: string | null, provenLevel = 0) => ({ strength, provenLevel });
 const answer = (from: ReturnType<typeof state>, to: ReturnType<typeof state>, score: [number, number]) => ({
@@ -802,6 +820,7 @@ describe('Scenario Outline: Rating previews the change', () => {
     expect(within(effectCard()).getByText('Before: Observed')).toBeTruthy();
     // AIV-P1-472: the marker the submitted result carries, never "Projection".
     expect(within(effectCard()).getByText('After: Observed')).toBeTruthy();
+    expect(within(effectCard()).queryByText('After: Projection')).toBeNull();
     expect(fake.preview).toHaveBeenCalledWith({
       interviewId: data().interviewId,
       ratings: [{ competencyId: RETRIEVAL, rating: label.toLowerCase().replace(' ', '_') }],
@@ -877,7 +896,7 @@ describe('a member who may not change the scorecard (AIV-P2-005)', () => {
       competencies: draft.competencies.map((c) => ({ ...c, rating: 'clearly_shown' as const })),
     };
     show({ canEdit: false, draft: rated });
-    expect(screen.queryByRole('heading', { name: 'Effect on the assessment' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Score if you submit now' })).toBeNull();
     await wait(500);
     expect(fake.preview).not.toHaveBeenCalled();
   });

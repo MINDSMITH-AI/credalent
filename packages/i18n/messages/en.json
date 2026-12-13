@@ -26,16 +26,16 @@
   },
   "home": {
     "seo": {
-      "title": "Credalent · Hire on evidence, not claims.",
+      "title": "Credalent · See the work behind every score.",
       "ogScore": "{backed} · up to {upTo}",
       "ogCaption": "backed by evidence, up to the second number if claims hold",
       "ogSynthetic": "Synthetic example"
     },
-    "headline": "Hire on <mark>evidence</mark>, not claims.",
-    "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
+    "headline": "See the work behind <mark>every score.</mark>",
+    "lead": "Compare a candidate’s work with the skills your team agreed on. See what is backed by evidence and what to ask in the interview.",
     "createWorkspace": "Create your workspace",
     "seeProduct": "See the product",
-    "reassurance": "No tests to sit. No automatic rejections. A person makes every hiring decision.",
+    "reassurance": "Your team makes every hiring decision.",
     "signIn": "Sign in",
     "nav": {
       "label": "Site",
@@ -67,35 +67,29 @@
       "sourceCi": "CI history, checked 12 Nov",
       "synthetic": "Illustrative candidate, synthetic data."
     },
-    "contrast": {
-      "claims": "A CV tells you what someone claims.",
-      "tests": "A test tells you how they do on a test.",
-      "work": "Their work tells you <mark>what they have done</mark>."
-    },
     "how": {
       "title": "From job description to a decision you can defend",
       "steps": {
-        "agree": {
-          "title": "Agree what matters",
-          "body": "Paste the job description. Credalent drafts the competencies with weights and the evidence that would prove each. Nothing is assessed until the scoring guide is approved."
+        "define": {
+          "title": "1. Define",
+          "caption": "Competencies, weighted"
         },
         "collect": {
-          "title": "Collect the work",
-          "body": "Repositories, test suites, design files, documents, shipped products. Where a candidate has nothing to show, Credalent asks for a short work sample and labels it as one."
+          "title": "2. Collect",
+          "caption": "Evidence per competency"
         },
-        "rank": {
-          "title": "See why each person ranks where they do",
-          "body": "Every score cites its source and says how strong the evidence is. Claims are marked as claims, and count for nothing until something supports them."
-        },
-        "interview": {
-          "title": "Interview only what is not yet backed",
-          "body": "Each interview gets questions tied to the gaps in that candidate’s evidence. Scorecards move the score, with the reason recorded."
+        "score": {
+          "title": "3. Score",
+          "caption": "Backed versus claimed"
         },
         "decide": {
-          "title": "Decide with the pack in front of you",
-          "body": "Strengths, risks and open questions for each shortlisted candidate, on one page. Credalent recommends. You decide."
+          "title": "4. Decide",
+          "caption": "Your team records the outcome"
         }
-      }
+      },
+      "unit": "backed",
+      "mixLabel": "{backed} backed, {claim} claim, {unknown} unknown",
+      "illustrative": "Illustrative figures from the sample candidate above. Synthetic data."
     },
     "roleFamilies": {
       "title": "Not only software engineers",
@@ -150,12 +144,28 @@
       }
     },
     "pilot": {
-      "title": "One number to judge us on: interviews per completed hire",
-      "body": "Run a pilot on one job. It passes if you hold 30% fewer interviews per hire than your own baseline. You bring the baseline, Credalent shows how the number was worked out."
+      "eyebrow": "For recruiters and hiring teams",
+      "title": "Fewer interviews. <mark>Better-backed hires.</mark>",
+      "body": "Run one live job and one demo job in your own branding. Measure interviews per hire before and after."
     },
     "footer": {
       "label": "Footer",
       "copyright": "© {year} Credalent"
+    },
+    "eyebrow": "Evidence-based hiring",
+    "values": {
+      "criteria": {
+        "title": "Agree on the criteria",
+        "body": "Approve the job’s competencies and weights before reviewing anyone."
+      },
+      "sources": {
+        "title": "Check the sources",
+        "body": "Open the work sample, document or interview record behind a score."
+      },
+      "interview": {
+        "title": "Focus the interview",
+        "body": "Turn open claims into questions. Fewer interviews per hire."
+      }
     }
   },
   "candidate": {
@@ -651,29 +661,32 @@
   },
   "signIn": {
     "title": "Sign in",
-    "headline": "Hire on <mark>evidence</mark>, not claims.",
+    "headline": "A clearer view of <mark>every hire.</mark>",
     "points": {
       "cites": "Every score cites the work it rests on.",
       "claims": "Claims are labelled as claims: what a CV says that no work shows yet.",
       "people": "Nobody is rejected automatically."
     },
-    "heading": "Sign in to Credalent",
-    "lead": "Use your work email. Your password goes only to our secure sign-in page.",
+    "heading": "Welcome back",
+    "lead": "Sign in to your workspace.",
     "panelLead": "Sign in to see who can actually do the job, and what still rests on their word.",
     "proof": {
       "name": "Sample candidate",
       "role": "Senior AI Engineer · sample ranking",
-      "score": "68",
-      "source": "Evidence",
-      "evidence": "Wrote most of her evaluation harness: <mark>412 of 460 commits</mark>."
+      "sample": "Sample",
+      "unit": "backed",
+      "upTo": "Up to {upTo} if the claim holds",
+      "evidence": "Wrote most of her evaluation harness: 412 of 460 commits.",
+      "cited": "412 of 460 commits",
+      "markLabel": "cited evidence",
+      "source": "Evidence · commit history"
     },
     "continue": "Continue with email",
     "passwordNote": "Next, you’ll enter your password on our secure sign-in page.",
     "remember": "Keep me signed in",
     "signIn": "Sign in",
-    "or": "or",
     "google": "Continue with Google",
-    "newHere": "New to Credalent?",
+    "newHere": "New here?",
     "createWorkspace": "Create a workspace",
     "candidateNotice": "You are signed in as a candidate. To hire, sign in as a recruiter below.",
     "goToMyApplications": "Go to My applications",
@@ -685,7 +698,10 @@
       "mfaRequired": "Sign in again with Google, or with your password and a second factor, such as a code sent to your email.",
       "signInAgain": "To connect an app, sign in again. It keeps your account safe if someone else has your browser.",
       "failed": "Sign-in did not finish. Try again."
-    }
+    },
+    "errorLead": "Not signed in.",
+    "or": "or",
+    "panelLabel": "Why Credalent"
   },
   "oauthConsent": {
     "pageTitle": "Connect an app",
@@ -972,10 +988,10 @@
   },
   "signUp": {
     "title": "Create your workspace",
-    "lead": "Start with your work email. You can invite your team afterwards.",
+    "lead": "Two minutes. No card needed for a pilot.",
     "panelLead": "Set up Credalent for your hiring team. Your first job takes about ten minutes to define.",
     "start": "Continue with email",
-    "haveAccount": "Already have a workspace?",
+    "haveAccount": "Already have one?",
     "signIn": "Sign in"
   },
   "signup": {
@@ -1004,10 +1020,12 @@
     "title": "Add a job",
     "breadcrumb": "Breadcrumb",
     "steps": "Steps",
-    "step1": "1. Describe",
-    "step2": "2. Draft",
-    "step3": "3. Review",
-    "step4": "4. Approve",
+    "stepDone": "done",
+    "theJob": "The job",
+    "step1": "Job",
+    "step2": "Competencies",
+    "step3": "Approve scoring guide",
+    "step4": "Publish",
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
     "chooseJobType": "Choose a job type",
@@ -1037,6 +1055,8 @@
     "keepEditing": "Keep editing",
     "restored": "We restored what you typed.",
     "startAgain": "Start again",
+    "saveDraft": "Save draft",
+    "draftSaved": "Draft kept in this browser tab until you close it. It is not shared, and no job exists until you save the job.",
     "leaveTitle": "Leave without saving?",
     "leaveBody": "What you typed is not saved.",
     "stay": "Stay",
@@ -1057,10 +1077,15 @@
       "failed": "We could not save the job. Your edits are still here."
     },
     "catalogueError": "We could not load job types. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "intro": "Two minutes. Credalent drafts the competencies, and you agree the weights.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "draft": "Draft this job from a description"
+    }
   },
   "jobDraft": {
-    "heading": "Competencies",
+    "heading": "Competencies and weights",
     "before": "Choose Draft competencies to draft them from the description for {title}.",
     "beforeUntitled": "Choose Draft competencies to draft them from this job’s description.",
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",
@@ -1148,7 +1173,10 @@
     "replace": "Replace",
     "keepMine": "Keep mine",
     "copied": "Competencies copied from {job}. No candidate, note or decision was copied.",
-    "copyFailed": "That scoring guide was not copied. Choose another job, or draft the competencies."
+    "copyFailed": "That scoring guide was not copied. Choose another job, or draft the competencies.",
+    "draftChip": "Draft · {total}%",
+    "draftedLead": "Drafted from the title and job type.",
+    "draftedNote": "Review the weights with the hiring owner before you approve."
   },
   "search": {
     "title": "Search",
@@ -1174,11 +1202,12 @@
     "filterLabel": "Filter by job",
     "allJobs": "All jobs",
     "columns": {
-      "person": "Person",
-      "job": "Job and stage",
-      "score": "Score for that job",
-      "meetsNeed": "At the needed level",
-      "nextStep": "Next step"
+      "person": "Candidate",
+      "job": "Jobs",
+      "score": "Score backed by evidence",
+      "stage": "Stage",
+      "nextStep": "Next step",
+      "open": "Open"
     },
     "inJobs": "In {count} jobs",
     "otherJob": "{job} · {stage} · {backed} of 100 backed by evidence · up to {upTo} if claims hold",
@@ -1286,7 +1315,29 @@
         "restore": "{count, plural, =0 {Nobody was restored.} one {# person restored.} other {# people restored.}}"
       },
       "unnamed": "Name not read yet"
-    }
+    },
+    "description": "{people, plural, one {# person} other {# people}} across {jobs, plural, one {# job} other {# jobs}}. One row per person.",
+    "descriptionAll": "Everyone in the workspace. One row per person.",
+    "tabs": {
+      "all": "All",
+      "ready": "Ready",
+      "awaiting": "Awaiting evidence"
+    },
+    "jobFilter": "Job",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "waiting": "Who has been waiting longest?"
+    },
+    "pipeline": {
+      "applied": "Applied",
+      "evidence": "Evidence",
+      "interview": "Interview",
+      "decision": "Decision",
+      "hired": "Hired · not yet available"
+    },
+    "open": "Open",
+    "openFor": "Open {name}",
+    "jobOption": "{title} ({count})"
   },
   "inbox": {
     "import": "Add CVs",
@@ -1301,14 +1352,34 @@
       "everyone": "Everyone"
     },
     "caption": "New applications, strongest first pass first",
-    "columns": {
-      "person": "Person and sources",
-      "appliedTo": "Applied to",
-      "firstPass": "First pass",
-      "restsOn": "What it rests on",
-      "flags": "Flags",
-      "nextStep": "Suggested next step"
+    "title": "Inbox",
+    "description": "{count, plural, one {# new application} other {# new applications}}. One person per row. The bar shows the must-haves.",
+    "listTitle": "{view} · {count}",
+    "showDetails": "Show details for {name}",
+    "mustHaves": "Must-haves",
+    "mustHave": "{name} · {status}",
+    "mustHaveNumber": "Must-have {n}",
+    "metaLine": "{sources} · {job}{jobs, plural, one {} other { · # jobs · best fit shown}}",
+    "listSeparator": " · ",
+    "mustHaveStatus": {
+      "backed": "backed",
+      "claim": "claim",
+      "none": "unknown"
     },
+    "firstPassOnly": "First pass only. A full assessment collects evidence for every competency.",
+    "mix": {
+      "label": "{backed} backed, {claim} claim, {unknown} unknown",
+      "backed": "Backed by evidence",
+      "claim": "Rests on a claim",
+      "unknown": "Unknown",
+      "unavailable": "Not yet available"
+    },
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "first": "Who should I assess first?",
+      "confirmNote": "Nothing changes until you confirm."
+    },
+    "emptyBody": "New applications appear here, one person per row, with a first pass on the job’s must-haves.",
     "jobs": "{count, plural, one {# job} other {# jobs}}",
     "jobsBestFit": "{count} jobs · best fit shown",
     "bulk": {
@@ -1322,6 +1393,7 @@
         "assessing": "Assess fully",
         "in_pool": "Add to talent pool"
       },
+      "assessAll": "Assess all {count}",
       "preview": {
         "assessing": "Assess {count, plural, one {# person} other {# people}} fully for their best-fit job. Nothing is sent to them.",
         "in_pool": "{count, plural, one {# person leaves the Inbox and joins} other {# people leave the Inbox and join}} the talent pool with their evidence. They are not contacted.",
@@ -1405,20 +1477,16 @@
     "caption": "Jobs",
     "filterLabel": "Filter jobs",
     "filters": {
-      "all": "All",
-      "needsAction": "Needs your action",
-      "rubricNotApproved": "Scoring guide not approved",
+      "active": "Active",
+      "drafts": "Drafts",
       "closed": "Closed"
     },
     "columns": {
-      "job": "Job",
-      "client": "Client",
       "hiringOwner": "Hiring owner",
       "stage": "Stage",
       "assessed": "Assessed",
-      "coverage": "Evidence found",
-      "rubric": "Scoring guide",
-      "nextAction": "Next action"
+      "nextAction": "Next action",
+      "rubric": "Scoring guide"
     },
     "stage": {
       "defining_rubric": "Writing the scoring guide",
@@ -1439,14 +1507,11 @@
       "decide_shortlist": "Decide on the Round 2 shortlist",
       "chase_evidence": "Chase {count, plural, one {# evidence request} other {# evidence requests}}"
     },
-    "count": "{count, number}",
-    "backedOf": "{backed, number} of {assessed, number}",
     "observed": "Observed",
     "notYetAvailable": "Not yet available",
     "noHiringOwner": "Not assigned",
-    "coverageAfterApproval": "Starts after scoring guide approval",
-    "empty": "No jobs yet.",
-    "emptyFiltered": "No jobs match this filter.",
+    "empty": "Add a job and Credalent drafts the competencies from its title.",
+    "emptyFiltered": "No jobs match this tab.",
     "loading": "Loading jobs…",
     "error": "We could not load your jobs. Try again.",
     "retry": "Try again",
@@ -1454,6 +1519,31 @@
     "allClients": "All clients",
     "ourTeam": "Our team",
     "topScore": "Highest {score}",
+    "pipeline": {
+      "applied": "Applied",
+      "evidence": "Evidence",
+      "interview": "Interview",
+      "decision": "Decision"
+    },
+    "pace": {
+      "rubricFirst": "Scoring guide not approved",
+      "needsYou": "Needs your action",
+      "justOpened": "Just opened",
+      "onPace": "Nothing waiting on you"
+    },
+    "backedByEvidence": "backed by evidence",
+    "backedLabel": "{percent}% of the {assessed, plural, one {# assessed person has} other {# assessed people have}} a competency backed by evidence ({backed, number} of {assessed, number})",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "furthest": "Which job is furthest behind?"
+    },
+    "emptyTitle": "No jobs yet",
+    "emptyFilteredTitle": "No jobs here",
+    "errorLead": "Jobs did not load.",
+    "intro": "Each card shows where candidates are and how much is backed by evidence.",
+    "introCount": "{count, plural, one {# active job} other {# active jobs}}. Each card shows where candidates are and how much is backed by evidence.",
+    "notYetAvailableStage": "Not yet available",
+    "percentSign": "%",
     "reopen": "Reopen job"
   },
   "ops": {
@@ -2561,7 +2651,8 @@
       "lowContrast": "Your logo may be hard to see on a white page. Upload a version for light backgrounds."
     },
     "accent": {
-      "label": "Accent colour"
+      "label": "Accent colour",
+      "note": "Scores, evidence and status colours always stay Credalent’s."
     },
     "accents": {
       "teal": "Deep teal",
@@ -2588,14 +2679,6 @@
     "loading": "Loading settings…",
     "error": "We could not load the settings. Try again.",
     "retry": "Try again",
-    "sections": "Settings sections",
-    "nav": {
-      "branding": "Branding",
-      "members": "Members and roles",
-      "clients": "Clients",
-      "defaults": "Hiring defaults",
-      "integrations": "Integrations"
-    },
     "saving": "Saving settings…",
     "saved": "Settings saved. New links, invitations and sessions use them. Existing ones keep their expiry.",
     "failed": "Settings were not saved. Try again.",
@@ -2721,6 +2804,46 @@
       "monthlyCloseTarget": {
         "label": "Monthly target: jobs closed",
         "help": "0 means no target."
+      }
+    },
+    "description": "Six areas. Open one to change it.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "invite": "Invite a recruiter to this workspace"
+    },
+    "areas": {
+      "toggle": "Show details, {name}",
+      "workspace": {
+        "title": "Workspace",
+        "meta": "{name} · {type}",
+        "type": {
+          "in_house": "In-house team",
+          "agency": "Agency"
+        }
+      },
+      "branding": {
+        "title": "Branding",
+        "meta": "Logo and accent colour on candidate pages and client views"
+      },
+      "people": {
+        "title": "People and jobs",
+        "meta": "Who can do what in this workspace"
+      },
+      "agents": {
+        "title": "Agents and MCP",
+        "meta": "Connect Claude or ChatGPT to this workspace",
+        "note": "An agent can do what you can do. Every change still waits for your confirmation."
+      },
+      "data": {
+        "title": "Data and privacy",
+        "meta": "Hosted in the UAE",
+        "region": "UAE North",
+        "body": "Candidate data is stored in UAE North, and candidates can ask for their data to be deleted. A ChatGPT or Claude connector, if an admin turns it on, receives only what the connector settings say."
+      },
+      "billing": {
+        "title": "Plan and billing",
+        "meta": "Not yet available",
+        "body": "Plans and billing are not available yet."
       }
     }
   },
@@ -2949,7 +3072,8 @@
   },
   "calibrate": {
     "title": "Calibrate",
-    "intro": "Optional. Check six candidates. Reasons never change a score silently.",
+    "intro": "Check that everyone reads the scoring guide the same way. Optional. Check six candidates. Reasons never change a score silently.",
+    "openGuide": "Open the scoring guide",
     "skip": "Skip to Interviews",
     "ai": "Calibrate with AI",
     "aiPending": "Drafting your views…",
@@ -3030,6 +3154,34 @@
       "stale": "The scoring guide changed since this suggestion. Reload the page to see it.",
       "failed": "Nothing was recorded. Try again.",
       "unnamed": "Unnamed applicant"
+    },
+    "scorers": {
+      "agree": "Scorers agree",
+      "agreeDetail": "On {count, plural, one {# double-scored candidate} other {# double-scored candidates}}",
+      "agreeNone": "Shows once two people give a view of the same candidate",
+      "gap": "Biggest gap",
+      "noGap": "None",
+      "noGapDetail": "Everyone gave the same view",
+      "version": "Scoring guide version",
+      "versionDetail": "Approved {at, date, dayMonth}",
+      "versionChanged": "Changed",
+      "versionChangedDetail": "The six were ranked on an earlier version",
+      "observed": "Observed",
+      "notAvailable": "Not yet available",
+      "title": "Where scorers differ",
+      "candidate": "Candidate",
+      "you": "You",
+      "credalent": "Credalent",
+      "agreement": "Agreement",
+      "states": {
+        "agree": "Agree",
+        "discuss": "Discuss",
+        "single": "One view so far",
+        "none": "No views yet"
+      },
+      "noView": "No view",
+      "emptyTitle": "Nobody has double-scored yet",
+      "emptyBody": "When two people give their view of the same candidate, where they agree and where they differ shows here."
     }
   },
   "auditTrail": {
@@ -3135,7 +3287,6 @@
     }
   },
   "rubric": {
-    "competencies": "Agreed competencies",
     "tableCaption": "Competencies, levels and weights",
     "columns": {
       "competency": "Competency and evidence expected",
@@ -3237,7 +3388,8 @@
       "stale": "This version changed since you opened it. Reload to see the latest.",
       "failed": "That did not go through.",
       "newer": "A newer version is waiting for you",
-      "newerBody": "The link you opened was for an earlier copy of this scoring guide. Review version {version} below instead. Nothing from the earlier copy was approved."
+      "newerBody": "The link you opened was for an earlier copy of this scoring guide. Review version {version} below instead. Nothing from the earlier copy was approved.",
+      "problemLead": "Not done."
     },
     "publish": {
       "title": "Publish on Credalent jobs",
@@ -3262,7 +3414,35 @@
       "unpublished": "Unpublished. The listing is off the candidate site. Applications already received stay in your Inbox.",
       "descriptorError": "Describe the employer for candidates, without its name, in up to {max} characters.",
       "failed": "That did not go through."
-    }
+    },
+    "tagline": "The scoring guide every candidate is scored against.",
+    "needs": "What the job needs",
+    "state": {
+      "approved": "Approved",
+      "awaiting_approval": "Awaiting approval",
+      "draft": "Draft, needs approval",
+      "returned": "Returned, needs changes",
+      "superseded": "Replaced by a newer version"
+    },
+    "summary": {
+      "competencies": "{count, plural, =1 {1 competency} other {# competencies}}",
+      "mandatory": "{count} mandatory · weights total {total}%",
+      "version": "Version {version}",
+      "nextVersion": "Editing a weight creates version {version}",
+      "openVersion": "Edits go into version {version}, not yet approved",
+      "ownerReview": "Optional review before you approve"
+    },
+    "details": "Show details for {name}",
+    "target": "Target level",
+    "counts": "Counts as evidence",
+    "notCounted": "Does not count",
+    "notCountedList": "Years of experience, certificates alone, tool lists.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "compare": "Compare with our last scoring guide for a similar job"
+    },
+    "errorLead": "Not loaded.",
+    "noRubricBody": "The competencies every candidate is scored against appear here once the scoring guide is drafted."
   },
   "emails": {
     "layout": {
@@ -3779,7 +3959,6 @@
     "clientWaiting": "Client to respond",
     "clientWaitingFor": "{job} shortlist. Waiting for {client}.",
     "simple": {
-      "greeting": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}",
       "lead": "{today, date, weekdayLong} {today, date, dayMonthLong}. {count, plural, =0 {Nothing needs you today.} one {# thing needs you today.} other {# things need you today.}}",
       "addCvs": "Add CVs",
       "needsYou": "What needs you today",
@@ -3800,7 +3979,7 @@
       "openCandidates": "Open candidates",
       "askProof": "Request evidence from {count}",
       "nextLabel": "{action}: {job}",
-      "jobs": "Your jobs",
+      "jobs": "Jobs by pace",
       "noJobs": "No open jobs yet.",
       "demoWorkspace": "See a filled job in the demo workspace {name}",
       "legend": "Suggestions",
@@ -3810,8 +3989,12 @@
       "cvs": "{count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "toInterview": "{interview} to interview · {verify} to verify",
-      "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs evidence {moreEvidence}",
-      "moving": "Moving on its own ({count})"
+      "moving": "Moving on its own ({count})",
+      "title": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}{named, select, yes {, {name}} other {}}",
+      "waiting": "Waiting {days, plural, =0 {since today} one {# day} other {# days}}",
+      "waitingOnYou": "Waiting on you",
+      "noJobsBody": "Add a job and its scoring guide, then take in CVs. Its candidates appear here.",
+      "since": "Since {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}"
     },
     "timePicked": "{named, select, yes {{name}} other {An applicant}} chose an interview time",
     "timePickedContext": "{job}. Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}.",
@@ -3819,7 +4002,34 @@
     "timesGoneContext": "{job}. The times you offered are no longer available.",
     "openInterviews": "Open interviews",
     "openInterviewsFor": "Open interviews: {named, select, yes {{name}} other {an applicant}}, {job}",
-    "timesUndeliveredContext": "{job}. The email with the times was not delivered."
+    "timesUndeliveredContext": "{job}. The email with the times was not delivered.",
+    "showDetail": "Show detail: {title}",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "decideFirst": "What should I decide first?",
+      "chaseEvidence": "Chase open evidence requests"
+    },
+    "kpi": {
+      "ready": "Ready for you",
+      "oldest": "{days, plural, =0 {Oldest arrived today} one {Oldest has waited # day} other {Oldest has waited # days}}",
+      "nothing": "Nothing is waiting for you.",
+      "seeTasks": "See what needs you",
+      "coverage": "Evidence behind scores",
+      "coverageNone": "No one is assessed yet.",
+      "assessed": "{count, plural, one {# assessed application} other {# assessed applications}}",
+      "backedShare": "of scores are backed by evidence",
+      "mix": "{backed} backed, {claim} claim, {unknown} unknown",
+      "keyBacked": "Backed by evidence",
+      "keyClaim": "Rests on a claim",
+      "keyUnknown": "Unknown",
+      "hires": "Interviews per hire",
+      "hiresNone": "No hire has completed yet.",
+      "hiresError": "We could not load interviews per hire. Try again.",
+      "hiresErrorLead": "Not loaded.",
+      "before": "Before",
+      "now": "Now",
+      "target": "Target"
+    }
   },
   "files": {
     "upload": "Upload a file",
@@ -3904,7 +4114,28 @@
     "simple": {
       "title": "Add CVs",
       "drop": "Drop all the CVs here",
-      "dropHint": "PDF or Word, as many as you have.",
+      "dropHint": "Up to 10 MB each.",
+      "subtitle": "Three ways in. They all end in the same inbox.",
+      "wayDrop": "Drop CVs",
+      "wayDropHint": "PDF or Word, up to 200 at once.",
+      "waySheet": "Import an export",
+      "chooseFile": "Choose a file",
+      "agent": {
+        "prompt": "Ask Credalent, or let your agent do it",
+        "email": "Add the CVs from my last email",
+        "confirmNote": "Nothing changes until you confirm."
+      },
+      "stepRead": "Read",
+      "stepMerge": "Merge duplicates",
+      "stepEvidence": "Find evidence",
+      "stepScore": "Score against scoring guide",
+      "stepDone": "done",
+      "cvsRead": "CVs read",
+      "people": "People in the latest save",
+      "duplicatesMerged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
+      "evidenceLinks": "Evidence links found",
+      "scoredSoFar": "Scored so far",
+      "openInbox": "Open the inbox",
       "choose": "Choose files",
       "fromSheet": "From a CSV or Excel file",
       "awaitingRubric": "CVs are taken in now. Scoring starts once the scoring guide is approved.",
@@ -3919,20 +4150,15 @@
       "justScored": "Just scored",
       "match": "{value} of 100",
       "unnamed": "Unnamed applicant",
-      "steps": "What happens to each CV",
-      "step1": "{skills, plural, one {Read against the one competency of this job} other {Read against the # competencies of this job}}",
-      "step1NoGuide": "Read against the competencies of this job",
-      "step2": "Links to work opened and checked",
-      "step3": "Duplicates merged or flagged for you",
-      "step4": "One score and one suggestion",
+      "steps": "Progress of each CV",
       "done": "Done. {count, plural, one {# CV} other {# CVs}} in {unit, select, minute {{value, plural, one {# minute} other {# minutes}}} hour {{value, plural, one {# hour} other {# hours}}} other {{value, plural, one {# day} other {# days}}}}.",
       "doneNone": "Done.",
-      "buckets": "Suggestions across {count, plural, one {# candidate} other {# candidates}}",
-      "bucket": "{label} {count}",
       "ready": "Ready to interview",
       "readyDetail": "Strong match, enough of it verified",
       "verifyFirst": "To verify first",
       "verifyFirstDetail": "Strong match, little of it verified",
+      "moreEvidence": "Needs evidence",
+      "moreEvidenceDetail": "{maybe, plural, =0 {No maybes.} one {# maybe.} other {# maybes.}} Everyone stays in the ranking.",
       "best": "Highest score",
       "noBest": "No single highest score yet",
       "observed": "Observed",
@@ -3941,7 +4167,6 @@
       "batch": "{people, plural, one {# person} other {# people}}",
       "batchMerged": " · {merged} merged in this batch",
       "batchMatched": " · <results>{matched, plural, one {# possible duplicate} other {# possible duplicates}} to check</results>",
-      "addMore": "Add more CVs",
       "loading": "Loading Add CVs…",
       "failed": "We could not load this page. Try again.",
       "retry": "Try again"
@@ -4099,7 +4324,7 @@
       "risks": "Outstanding risks",
       "round1": "Round 1 finding",
       "none": "None stated in this summary.",
-      "suggestion": "Credalent’s suggestion:",
+      "suggestion": "Credalent suggests",
       "interviewer": "{round} interviewer: {recommendation}",
       "preparedWith": "Prepared with Credalent · A person decides.",
       "sources": "Sources",
@@ -4478,7 +4703,29 @@
       "notAssessedYet": "Not assessed yet: request evidence or re-assess first",
       "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first"
     },
-    "reason": "Reason, recorded in the audit log"
+    "reason": "Reason, recorded in the audit log",
+    "youDecide": "You record each decision. Credalent only suggests.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "draftNote": "Draft the note to the {agency, select, yes {client} other {hiring owner}}"
+    },
+    "summaryCards": {
+      "label": "Pack summary",
+      "competencies": "{count, plural, one {# competency} other {# competencies}} · {mustHaves, plural, =0 {no must-haves} one {# must-have} other {# must-haves}}",
+      "candidates": "{count, plural, one {# candidate} other {# candidates}}",
+      "decisions": "Recorded: {advance} advance · {hold} hold · {no} do not advance",
+      "undecided": "No decisions recorded yet",
+      "clientSees": "{agency, select, yes {Client} other {Hiring owner}} sees scores and evidence"
+    },
+    "member": {
+      "backed": "backed",
+      "strengths": "{count, plural, one {# strength} other {# strengths}}",
+      "risks": "{count, plural, one {# risk} other {# risks}}",
+      "round": "{round}: {count, plural, one {# scorecard} other {# scorecards}}",
+      "why": "Why",
+      "whyMeta": "Strengths, risks and the {round} finding",
+      "showWhy": "Show why for {name}"
+    }
   },
   "ranking": {
     "duplicates": {
@@ -4601,71 +4848,25 @@
       "moreEvidence": "Needs evidence"
     },
     "simple": {
-      "lead": "{count, plural, one {# CV read} other {# CVs read}}.",
       "counts": "At a glance",
-      "analysed": "CVs analysed",
       "analysedDetail": "{all, select, yes {{skills, plural, one {All read against the one competency} other {All read against the # competencies}}} other {{count} of {total} read against the {skills, plural, one {one competency} other {# competencies}}{unread, plural, =0 {} other { · # could not be read}}}}",
       "ready": "Ready to interview",
       "readyDetail": "Strong match, enough verified",
-      "verifyFirst": "Verify first",
-      "verifyFirstDetail": "Strong match, little of it verified",
-      "best": "Highest score",
-      "noBest": "No single highest score yet",
-      "topThree": "Your top 3",
-      "noTopThree": "No top 3 yet: request evidence to separate them",
       "requestFirst": "Request evidence from the first {count}",
       "topPick": "#1 · Top pick",
-      "rank": "#{rank}",
-      "matchUnit": "match",
       "percent": "{value}%",
-      "percentSign": "%",
-      "meets": "Meets the need on {meets} of {count} competencies",
-      "verifiedShare": "{percent}% of this score is verified",
       "verifiedUnavailable": "Verified share not yet available",
-      "strengthProven": "{name} · inspected",
-      "strengthCv": "{name} · from the CV, not yet checked",
-      "gap": "{name} below need",
       "invite": "Invite to interview",
       "inviteFor": "Invite to interview, {name}",
-      "breakdown": "See breakdown",
-      "breakdownFor": "See breakdown, {name}",
-      "chart": {
-        "title": "Match against evidence",
-        "label": "Scatter of {count, plural, one {# candidate} other {# candidates}}: score on the horizontal axis, verified share on the vertical",
-        "dot": "{name}: {match} of 100 backed by evidence, {verified}% verified",
-        "interviewZone": "Interview now",
-        "proofZone": "Strong match · request evidence",
-        "interviewZoneEmpty": "No one yet meets the bar on every must-have",
-        "interviewZoneNote": "Interview now: a score of 70 or more with at least half of it verified.",
-        "proofZoneNote": "Strong match · request evidence: a score of 60 or more with less than half of it verified.",
-        "hatchNote": "The striped bar after a dot is what claims could add. It is not backed by evidence yet.",
-        "topNote": "Filled dots are your top 3 with a score.",
-        "topNotPlotted": "{names} {count, plural, one {is} other {are}} in your top 3 but not plotted: no verified share yet.",
-        "upToColumn": "Up to if claims hold",
-        "asTable": "The chart as a table",
-        "xAxis": "Score, of 100",
-        "yAxis": "Verified",
-        "notPlotted": "{count, plural, one {# candidate has} other {# candidates have}} no verified share yet and {count, plural, one {is} other {are}} not plotted.",
-        "nothing": "Nothing to plot yet: no one has evidence backing a competency"
-      },
       "everyone": "{count, number} assessed for this job, highest first",
       "filterLabel": "Show by suggestion",
       "filterAll": "All",
       "bestAt": "Best at {skill}",
       "verifiedCell": "{percent}% verified",
       "panel": {
-        "title": "Selected",
-        "rankOf": "#{rank} of {total}",
-        "tiedOf": "Tied #{from}–{to} of {total}",
-        "atNeed": "{meets} / {count}",
-        "atNeedLabel": "competencies at the need",
-        "verifiedLabel": "verified",
-        "legend": "Solid: backed by evidence. Striped: from the CV, not yet checked. Tick: what the job needs.",
         "barText": "{proven} / {needed}",
         "bar": "{name}: {proven} backed, need {needed}",
-        "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, need {needed}",
-        "fullProfile": "Full profile",
-        "none": "Open a candidate’s More actions, then Show competencies, to see their competencies here."
+        "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, need {needed}"
       }
     },
     "lastScoredIn": "Last scored ({timeZone})",
@@ -4674,7 +4875,7 @@
     "nameNotReadFile": "Name not read yet, {file}",
     "stageChart": {
       "caption": "The dashed line is how high the score could go if open claims hold.",
-      "title": "Who is ahead, and how sure are we?",
+      "title": "Who is ahead at each stage",
       "label": "Who is ahead: {count, plural, one {# candidate} other {# candidates}} by stage, each with what the evidence backs and how high open claims could take it.",
       "stage": "{stage, select, 0 {Evidence assessed} 1 {Round 1 complete} 2 {Round 2 complete} other {Round 3 complete}}",
       "nobody": "Nobody yet",
@@ -4753,7 +4954,7 @@
       "reason": "Reason",
       "defaultReason": "First shortlist",
       "reasonRequired": "Give a reason for this choice",
-      "consequence": "Each appears on the Interviews page as “Not scheduled yet”.",
+      "consequence": "Nothing changes until you confirm. Each appears on the Interviews page as “Not scheduled yet”.",
       "confirm": "{count, plural, =0 {Nobody to choose} other {Choose # for interview}}",
       "pending": "Choosing…",
       "cancel": "Cancel",
@@ -4821,6 +5022,39 @@
       "showFor": "Show {name}’s competencies",
       "addToPack": "Add to decision pack",
       "addToPackFor": "Add {name} to a decision pack"
+    },
+    "board": {
+      "title": "Who is ahead, and how sure are we?",
+      "lead": "{job} · Ranked by the score that is backed by evidence.",
+      "leadNoJob": "Ranked by the score that is backed by evidence.",
+      "agent": {
+        "prompt": "Ask Credalent, or let your agent do it",
+        "ahead": "Why is {first} ahead of {second}?",
+        "evidence": "Who needs one more piece of evidence?"
+      },
+      "assessed": "Candidates assessed",
+      "of": "of {total}",
+      "openClaims": "Open claims",
+      "openClaimsDetail": "Competencies claimed above what the evidence shows. A claim counts 0.",
+      "sure": "How sure are we",
+      "backedUnit": "% backed",
+      "sureDetail": "How much of the possible score evidence backs",
+      "list": "Ranked candidates",
+      "keyBacked": "Backed by evidence",
+      "keyClaim": "Rests on a claim",
+      "keyNone": "Unknown",
+      "meets": "Meets {meets} of {count}",
+      "details": "Show details, {name}",
+      "strongest": "Strongest evidence",
+      "nothingCited": "No cited item to show here yet.",
+      "openProfile": "Open profile",
+      "openProfileFor": "Open profile, {name}",
+      "emptyTitle": "No one is assessed yet",
+      "emptyBody": "Assessed candidates appear here, highest first, each with the evidence behind their score.",
+      "emptyAction": "Bring in candidates",
+      "nothingBacked": "Nothing backed yet",
+      "requestNeeded": "{total, plural, one {Request evidence from # who needs it} other {Request evidence from # who need it}}",
+      "requestFirstNeeded": "Request evidence from the first {asked} of {total} who need it"
     }
   },
   "evidenceProfile": {
@@ -4844,6 +5078,8 @@
       "atNeedLabel": "skills at the need",
       "rankLabel": "for this job",
       "ofHundred": "of 100",
+      "upToStat": "Up to {upTo}",
+      "upToCaption": "if the claims hold",
       "topPick": "Top pick",
       "why": "Why",
       "strengthProven": "{name}, inspected",
@@ -4859,6 +5095,10 @@
     }
   },
   "candidateProfile": {
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "weakest": "What is the weakest part of this profile?"
+    },
     "title": "Candidate profile",
     "backToRanking": "Back to the {job} ranking",
     "actions": "Actions",
@@ -4899,6 +5139,16 @@
     "sameLine": "Same CV line as {competency}: counted once",
     "contradictionCheck": "Contradiction: check",
     "showEvidence": "Show the evidence for {competency}",
+    "chain": {
+      "label": "How this evidence got here",
+      "claim": "Claim",
+      "claimLine": "In the candidate’s own words",
+      "cited": "Cited work",
+      "citedLine": "Shown in the work",
+      "source": "Source",
+      "verified": "Verified",
+      "verifiedLine": "A second, independent source agrees"
+    },
     "hideEvidence": "Hide the evidence for {competency}",
     "sources": "Sources",
     "checked": "{method}, checked {at, date, fullDate}",
@@ -5347,7 +5597,7 @@
       "title": "Interview calendar",
       "summary": "This week: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in.",
       "summaryPeople": "This week: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in, {people, plural, =0 {nobody} one {# person} other {# people}} to schedule.",
-      "schedule": "Schedule interview",
+      "schedule": "Schedule",
       "next": {
         "label": "Up next",
         "at": "Up next · {at, time, clock} {zone}",
@@ -5357,7 +5607,7 @@
         "join": "Join",
         "joinFor": "Join the call with {name} in {tool}",
         "none": "Nothing booked ahead",
-        "noneHelp": "Find a time for someone under To schedule.",
+        "noneHelp": "Find a time for someone under Waiting on you.",
         "units": {
           "min": "min",
           "hour": "{value, plural, one {hour} other {hours}}",
@@ -5365,20 +5615,10 @@
         },
         "from": "{name} from {client}",
         "now": "Now",
-        "nowAt": "Now · {at, time, clock} {zone}"
-      },
-      "due": {
-        "label": "{count, plural, one {scorecard due} other {scorecards due}}",
-        "who": "{name}, {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
-        "whoToday": "{name}, today, {at, time, clock} {zone}",
-        "more": "{first} and {count} more",
-        "none": "Every scorecard is in."
-      },
-      "waiting": {
-        "label": "to schedule",
-        "job": "{count} for {job}",
-        "more": "{jobs} and {count, plural, one {# more job} other {# more jobs}}",
-        "none": "Everyone has a time."
+        "nowAt": "Now · {at, time, clock} {zone}",
+        "tests": "{count, plural, one {# competency} other {# competencies}} to test",
+        "scorecard": "Open scorecard",
+        "underWay": "under way"
       },
       "showLabel": "Calendar view",
       "shows": {
@@ -5480,25 +5720,30 @@
         "youWithdrawn": "You are not taking part. The interview goes on without you."
       },
       "queue": {
-        "title": "To schedule",
+        "title": "Waiting on you",
         "people": "{count, plural, one {# person} other {# people}}",
         "job": "{job} · {count}",
         "planned": "{round} · Planned {at, date, weekday} {at, date, dayMonth}",
         "joins": "{round} · {client} will join",
-        "find": "Find a time",
         "findFor": "Find a time for {name}",
         "times": "Suggested times for {name}",
         "free": "No other interview in Credalent then.",
-        "noneFree": "No free time in the next four weeks. Choose another time.",
+        "noneFree": "No free time in the next four weeks. Pick another time.",
         "slot": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
         "offered": "{slot} · {client} offered this",
-        "another": "Choose another time",
+        "another": "Pick another time",
         "limit": "Credalent cannot see Outlook or Google calendars.",
         "none": "Everyone has a time.",
         "in_progress": "Started without a booked time",
         "completed": "Done without a booked time",
         "cancelled": "Cancelled without a booked time",
-        "alsoDrawn": "Also shown on the calendar."
+        "alsoDrawn": "Also shown on the calendar.",
+        "due": "Scorecards due",
+        "dueMeta": "{round} · {job}",
+        "dueChip": "Scorecard due",
+        "open": "Open scorecard",
+        "openFor": "Open scorecard for {name}",
+        "chip": "To schedule"
       },
       "at": "{at, time, clock} {zone}",
       "justBooked": "Just booked",
@@ -5577,6 +5822,10 @@
       "renew": "Make a new link",
       "renewFor": "Make a new link for {name}",
       "status": "Link created, not emailed"
+    },
+    "agent": {
+      "ask": "Ask Credalent, or let your agent do it",
+      "scheduleReady": "Schedule everyone who is ready"
     }
   },
   "roundPlan": {
@@ -5757,26 +6006,42 @@
       "stays": "{name} stays at {strength}.",
       "score": "From {from} to {to} of 100 backed by evidence.",
       "scoreStays": "Stays at {score} of 100 backed by evidence.",
-      "unavailable": "Preview unavailable. Your rating is kept and will be applied when you submit."
+      "unavailable": "Preview unavailable. Your rating is kept and will be applied when you submit.",
+      "title": "Score if you submit now",
+      "now": "now",
+      "after": "after",
+      "ring": "{score} of 100 backed by evidence {when}",
+      "before": "before",
+      "withRatings": "with these ratings"
     },
     "startLive": "Start video interview",
     "live": {
       "pageTitle": "Live interview",
       "crumb": "Live",
-      "title": "{round} with {name}",
-      "status": "Live view",
       "end": "End interview and review",
-      "callTitle": "Video call",
       "callEmpty": "No meeting link yet. Join the call from your calendar invitation and keep this page open beside it.",
       "callPrivacy": "Nothing is recorded here. Ratings and notes save as you go.",
       "coverageTitle": "Coverage",
       "coverage": "{covered} of {of, plural, one {# competency} other {# competencies}} rated",
       "questionsMarked": "{marked} of {of, plural, one {# question} other {# questions}} marked",
-      "join": "Join the call in {tool}",
-      "newWindow": "(opens in a new window)",
-      "ownWindow": "The call opens in its own window. Keep this page beside it."
+      "ownWindow": "The call opens in its own window. Keep this page beside it.",
+      "lead": "The call runs in your meeting software. This page keeps the questions and the score beside it.",
+      "openMeeting": "Open meeting",
+      "openIn": "in {tool} (opens in a new window)",
+      "eyebrow": "Live · {round}",
+      "question": "Question {n} of {of} · {name}",
+      "others": "The other questions",
+      "show": "Show the question on {name}",
+      "next": "Next: {name}",
+      "askNow": "Ask this now",
+      "evidence": "Evidence so far",
+      "scoreTitle": "Score as you rate",
+      "askNowFor": "Ask this now: {name}"
     },
-    "linkSaved": "{tool} meeting link saved"
+    "linkSaved": "{tool} meeting link saved",
+    "claimToTest": "Claim to test",
+    "unassessed": "Unassessed",
+    "yourCall": "You record the outcome. Submitting is logged."
   },
   "interviewSummary": {
     "title": "Meeting summary",
@@ -5799,7 +6064,6 @@
     "failed": "The summary could not be analysed. The scorecard can still be rated by hand.",
     "refused": "The summary could not be analysed: the AI declined to read it. Rate on the scorecard instead.",
     "unusual": "Unusual content in this summary",
-    "effect": "Effect on the assessment",
     "before": "Before: Observed",
     "after": "After: Observed",
     "fillTitle": "Fill the scorecard from the summary",
@@ -5937,8 +6201,9 @@
   "compare": {
     "title": "Compare candidates",
     "crumb": "Compare",
+    "subtitle": "{job} · Same scoring guide, side by side.",
     "awaitingRubric": "{job}. Jobs without an approved scoring guide are not assessed, so there is nothing to compare yet.",
-    "changeSelection": "Change selection",
+    "changeSelection": "Change candidates",
     "tooFew": "Choose {min} to {max} candidates to compare",
     "loading": "Loading the comparison…",
     "error": "We could not load this comparison. Try again.",
@@ -5956,7 +6221,7 @@
       "couldChange": "If the open claims hold, they can change this order."
     },
     "simple": {
-      "send": "Send these {count} to {client}",
+      "send": "Send shortlist to {client}",
       "shortlist": "Add these to a shortlist",
       "recommendations": "What the figures say",
       "safest": "{name} is the safest pick",
@@ -5969,10 +6234,20 @@
       "skill": "Competency",
       "rowMeta": "weight {weight}% · needs {needed}",
       "strongest": "Strongest",
-      "overall": "Overall",
       "won": "Strongest on {count, plural, one {# competency} other {# competencies}}",
       "belowNeed": "{name}: {proven} of 5, below the need of {needed}",
-      "verified": "{percent}% verified"
+      "verified": "{percent}% verified",
+      "key": {
+        "backed": "Backed by evidence",
+        "claim": "Rests on a claim",
+        "unknown": "Unknown"
+      },
+      "backedUnit": "backed",
+      "topPick": "Top pick",
+      "meets": "Meets {meets} of {count}",
+      "strengthWon": "Strongest on {skill}",
+      "strengthMet": "Meets target on {skill}",
+      "gap": "{skill}: needs evidence"
     }
   },
   "evidenceRequests": {
@@ -6068,6 +6343,19 @@
       "status": "Candidate-confirmed",
       "line": "The candidate confirmed the GitHub login {login}. It is their own claim: the repository stays capped at Medium until a second source confirms it."
     },
+    "nothingSent": "Nothing is sent until you confirm. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
+    "nothingSentLink": "Nothing is created until you confirm. Credalent sends nothing: you send the link.",
+    "nothingSentMany": "Nothing is sent until you confirm.",
+    "twoMinutes": "Two minutes for the candidate. Declining costs nothing.",
+    "kpi": {
+      "now": "Open claims now",
+      "ifAnswered": "{count, plural, one {Open claims if they answer} other {Open claims if all # answer}}",
+      "unit": "{count, plural, one {claim} other {claims}}",
+      "observed": "Observed",
+      "projection": "Projection",
+      "notAvailable": "Not yet available",
+      "ifDetail": "A reply counts only once it is inspected and backs the claim."
+    },
     "reason": "Reason, recorded in the audit log"
   },
   "portal": {
@@ -6140,10 +6428,19 @@
       "failed": "That did not go through. Try again in a moment."
     },
     "askedFor": "What would show it:",
-    "askGuidance": "Nothing you sent us shows this yet. A link to work that does, a sample of it, or a short note on how you did it."
+    "askGuidance": "Nothing you sent us shows this yet. A link to work that does, a sample of it, or a short note on how you did it.",
+    "drop": "Or drop a file",
+    "noPenaltyLead": "Choosing not to share costs you nothing.",
+    "noPenalty": "How your work is read stays as it is. The interviewer may ask about it instead.",
+    "trust": {
+      "private": "Only the hiring team sees it",
+      "region": "Stored in the UAE",
+      "delete": "You can ask for it to be deleted"
+    }
   },
   "assistant": {
     "open": "Ask Credalent",
+    "strip": "Ask Credalent, or let your agent do it",
     "title": "Credalent assistant",
     "close": "Close assistant",
     "inputLabel": "Ask about what is on this page",
@@ -6382,7 +6679,19 @@
       "send": "Send my answers to {name}",
       "sendNoName": "Send my answers to your recruiter",
       "sent": "Sent. Thank you, {name} will be in touch.",
-      "sentNoName": "Sent. Thank you, your recruiter will be in touch."
+      "sentNoName": "Sent. Thank you, your recruiter will be in touch.",
+      "title": "Your shortlist: {count, plural, one {# candidate} other {# candidates}}",
+      "lead": "Each score shows what is backed by evidence. Choose Interview, Not now or Question.",
+      "backed": "backed",
+      "evidence": "See the evidence",
+      "showEvidence": "Show the evidence for {name}",
+      "confirm": {
+        "title": "Your answers",
+        "line": "{name}: {choice}",
+        "consequence": "Your recruiter gets these answers. No candidate is contacted by sending them.",
+        "send": "Send my choices",
+        "back": "Change answers"
+      }
     },
     "notContacted": "Candidates are not contacted from this page."
   },
@@ -6399,7 +6708,7 @@
       "projection": "an estimate, not yet observed"
     },
     "northStar": {
-      "title": "Interviews per completed hire",
+      "title": "Interviews per hire",
       "noHire": "No hire has completed, so there is no actual figure. It appears when the first hire closes.",
       "hires": "{count, plural, one {# hire} other {# hires}}{small, select, true {, small sample} other {}}",
       "baseline": "Baseline",
@@ -6414,13 +6723,14 @@
       "counting": "{state, select, under_way {Interviews are under way} other {Interviews have been held}} on {jobs, plural, one {# job} other {# jobs}}. The projection appears once they are counted.",
       "noProjection": "No interviews are scheduled on an open job yet, so there is no projection.",
       "illustrative": "The baseline is an illustrative typical figure, not your own history.",
-      "own": "The baseline is your own: {source}."
+      "own": "The baseline is your own: {source}.",
+      "headline": "Interviews per hire: {value}"
     },
     "baseline": {
       "open": "Add your baseline",
       "title": "Add your baseline",
-      "description": "Interviews per completed hire before Credalent, from your own records.",
-      "value": "Interviews per completed hire",
+      "description": "Interviews per hire before Credalent, from your own records.",
+      "value": "Interviews per hire",
       "valueError": "Enter a number above 0.",
       "source": "Where it comes from",
       "sourceHint": "For example: Last 6 hires, last year",
@@ -6433,13 +6743,6 @@
     },
     "supporting": {
       "title": "Supporting metrics",
-      "caption": "Supporting metrics",
-      "columns": {
-        "metric": "Metric",
-        "value": "Value",
-        "basis": "Basis",
-        "next": "Next step"
-      },
       "metrics": {
         "shortlist_acceptance_rate": "Shortlist acceptance rate",
         "evidence_coverage": "Evidence found",
@@ -6471,7 +6774,13 @@
       },
       "error": "We could not load these metrics. Try again.",
       "retry": "Try again",
-      "empty": "No metrics yet."
+      "industry": "Industry figure, not yours yet",
+      "yourBaseline": "Your baseline: {source}",
+      "errorLead": "Not loaded.",
+      "performing": {
+        "label": "Hires performing at 6 months",
+        "detail": "After the first hire reaches 6 months"
+      }
     },
     "decisions": {
       "title": "Needs a human decision",
@@ -6484,6 +6793,10 @@
       "draft": "Request evidence",
       "draftLabel": "Request evidence for {competency}, {job}",
       "none": "No thin competencies on jobs with an approved scoring guide."
+    },
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "measured": "Explain how interviews per hire is measured"
     }
   },
   "insights": {
@@ -6732,7 +7045,7 @@
   },
   "messageCandidates": {
     "title": "Message candidates",
-    "lead": "{job} · emails go out under {workspace}, with your logo and colour.",
+    "lead": "Emails go out under {workspace}, with your logo and colour.",
     "kindLegend": "What are you sending?",
     "kinds": {
       "advance": "Decision: through to the next round",
@@ -6795,7 +7108,8 @@
       "consequence": "Each person gets their own email from {sender} via {workspace}. A copy is kept on each candidate’s timeline. You cannot unsend an email once it has gone.",
       "send": "Send",
       "pending": "Sending…",
-      "back": "Back to edit"
+      "back": "Back to edit",
+      "close": "Close"
     },
     "sent": "Sent. Replies will come to your inbox, and each candidate’s timeline shows the email.",
     "scheduled": "Scheduled for tomorrow at 09:00, {zone}. Until then you can cancel it on each candidate’s profile.",
@@ -6828,7 +7142,29 @@
     "nothing": "There is no one to message yet. Record the decisions on a decision pack, or select people on the ranking.",
     "loading": "Loading the message…",
     "loadFailed": "We could not load Message candidates. Try again.",
-    "editBranding": "Edit branding"
+    "editBranding": "Edit branding",
+    "drafted": "{job} · Drafted from your decisions. Nothing is sent until you press Send.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "warmer": "Make the rejection warmer"
+    },
+    "groups": {
+      "title": "{messages, plural, one {# message} other {# messages}}, {people, plural, one {# person} other {# people}}",
+      "advance": "Through to the next round",
+      "not_advanced": "Not taken forward",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "show": "Show the draft for {group}",
+      "quote": "“{text}”",
+      "write": "Write this message",
+      "hold": "Still deciding",
+      "holdNote": "You recorded Hold for them. Credalent sends no email for a Hold: they hear from you when you decide.",
+      "sendAll": "Send all {count}",
+      "sendAllTitle": "Send {count, plural, one {# email} other {# emails}}?",
+      "sendAllConsequence": "Each person gets their own email from {sender} via {workspace}. Hold and anyone without an email on record get none. You cannot unsend an email once it has gone.",
+      "sendAllConfirm": "Send all {count}",
+      "sendAllWhen": "When: {when}",
+      "recipients": "To: {names}"
+    }
   },
   "removeFromJob": {
     "action": "Remove from job",
@@ -6864,5 +7200,33 @@
     "restored": "{name} is back on {job}.",
     "restoredCount": "{count, plural, one {# person is} other {# people are}} back on {job}.",
     "unnamed": "Name not read yet"
+  },
+  "pool": {
+    "description": "People you have assessed before.",
+    "agent": {
+      "prompt": "Ask Credalent, or let your agent do it",
+      "fit": "Who in the pool fits my open job?"
+    },
+    "basis": {
+      "observed": "Observed",
+      "notAvailable": "Not yet available"
+    },
+    "kpi": {
+      "inPool": "In the pool",
+      "inPoolDetail": "Moved to the pool from a job",
+      "fit": "Fit this job",
+      "fitDetail": "Needs the pool matched to a job",
+      "reused": "Evidence reused",
+      "reusedDetail": "Counted once the pool is matched to a job"
+    },
+    "empty": {
+      "title": "Nobody is in the pool yet",
+      "body": "People you move to the talent pool from the Inbox appear here, with their evidence."
+    },
+    "listLabel": "People in the talent pool",
+    "unnamed": "Name not read yet",
+    "from": "From {job}",
+    "profile": "Profile",
+    "profileFor": "Open the profile of {name}"
   }
 }

@@ -31,7 +31,13 @@ Credalent ranks job candidates on evidence of their work and holds their CVs, do
 5. **Tests prove behaviour.** New logic (branch, parser, score, money, security, tenancy, consent) ships with a test. A safety-critical test must be shown to **fail when the protection is removed** (mutation check) before the PR, recorded next to the test as `// SAFETY: mutation check: <what was removed> -> <test> failed`. A test that cannot fail proves nothing.
 6. **Shortcuts are written down.** A known limit gets a code comment `shortcut: <the limit>, <when to upgrade>`. Untracked shortcuts are bugs.
 7. **Never weaken a guard to get green.** Do not disable lint rules, tests, audit or CI checks, or lower thresholds, to make a change pass. Fix the code. A justified, narrow suppression needs a comment with the reason.
-8. **Verify for real, with Playwright.** UI changes are proven by Playwright tests that run in CI: the journey step or component story, keyboard path, `@axe-core/playwright` with no violations, and light and dark. An agent does not hand-drive a browser to verify (it costs tokens and leaves no regression test); it writes or extends the Playwright test instead, and drives a browser only to debug a failing one. Database changes: run against real PostgreSQL (Testcontainers). Never claim "done" from a passing build alone.
+8. **Verify at the lowest layer that can prove it; end-to-end tests are for journeys.** Follow the test pyramid:
+   - **Component and domain behaviour** (a dialog's focus, a control's states, a hook, a rule, forced colours, reduced motion, themes, responsive layout of one component) is a Vitest + Testing Library test. It runs in seconds, with no server or database.
+   - **Authorisation, tenancy, data and API behaviour** is an integration test on real PostgreSQL (Testcontainers), or a direct API call. A role or tenant rule gets one end-to-end case at most.
+   - **Playwright end-to-end tests cover user journeys and feature outcomes only:** a recruiter or candidate completes a real task against the running app, and the test asserts what they see and what was stored (role, text, URL, API or database result). Cover a journey once, in light theme at desktop width. Run `@axe-core/playwright` once at the journey's main state; the dark-theme sweep is the one shared test (`dark-sweep`), not a per-page copy.
+   - **Never write an end-to-end test for:** CSS values, sizes, colours, spacing, fonts or layout; a pixel or screenshot comparison (`toHaveScreenshot`); zoom, viewport, theme, forced-colours or reduced-motion variants of a page; "page X matches artboard Y"; a component in isolation; or anything a lower layer already proves. A page is checked against its artboard by eye in the PR (section 4).
+   - **Budget.** One spec file per journey or feature, not per page or state. Keep the whole suite under 15 minutes in CI. Adding an end-to-end test means saying in the PR why no lower layer can prove it, and deleting one it replaces.
+   - An agent does not hand-drive a browser to verify (it costs tokens and leaves no regression test); it writes or extends the right test, and drives a browser only to debug a failing one. Database changes: run against real PostgreSQL (Testcontainers). Never claim "done" from a passing build alone.
 9. **Comments explain why**, in one line, only where the code cannot.
 10. **Parallel agents.** Each agent works in its own git worktree on its own branch, with non-overlapping files; check `git branch --show-current` before committing. A ticket that depends on an unmerged ticket is built as a stacked PR on top of it (7.1). One agent at a time drives the Playwright browser. Never restart Docker or prune volumes on a shared machine. Details: [`docs/runbooks/parallel-agents.md`](docs/runbooks/parallel-agents.md).
 
@@ -82,13 +88,13 @@ src/features/<feature>/components/ presentational .tsx only: props in, events ou
 
 **Design rules** ([DESIGN.md](DESIGN.md)). New code follows them.
 
-- **Cobalt acts, ink reads.** Text is ink; primary actions, links, selection and the backed part of a score are the fixed cobalt brand (`--action`, `--score-fill`), a claim is the `--claim-a`/`--claim-b` hatch. **Violet (`--ai-*`) is the assistant and nothing else.** **The highlight (`--hl`) marks cited evidence and nothing else**, except the website, candidate home and sign-in page places DESIGN.md names, and emails, where it marks what the recipient must do or provide, by role, always with an ink underline and a plain-text mark (never a candidate's own quoted claim), and Simple mode's recruiter pages, where it may also mark the top pick and the strongest candidate per skill, always with an ink outline and a word or ★ (owner, 5 Dec 2026), and the Interviews calendar, where its artboard draws it (DESIGN.md, owner, 7 Dec 2026).
+- **Cobalt acts, ink reads.** Text is ink; primary actions, links, selection and the backed part of a score are the fixed cobalt brand (`--action`, `--score-fill`), a claim is the `--claim-a`/`--claim-b` hatch. **Violet (`--ai-*`) is the assistant and nothing else.** **The highlight (`--hl`) marks cited evidence and nothing else**, except the website, candidate home and sign-in page places DESIGN.md names, and emails, where it marks what the recipient must do or provide, by role, always with an ink underline and a plain-text mark (never a candidate's own quoted claim), and Simple mode's recruiter pages, where it may also mark the top pick and the strongest candidate per skill, always with an ink outline and a word or ★ (owner, 5 Dec 2026).
 - **Status colour always travels with an icon and a word.** Never colour alone.
 - **Every metric shows its value-basis marker** (observed, baseline, projection, not yet available).
 - **Evidence provenance and strength** use the shared `ProvenanceTag` and `StrengthMeter` (neutral ink, so strength is not read as pass/fail).
 - **Scores use `ScoreWithUncertainty`**: solid backed score, hatched claim range, "N of 100 backed by evidence · up to M if claims hold".
 - **One primary button per view.** The assistant and bulk actions use the shared preview-confirm card (nothing changes until you confirm; the card does not say so).
-- **Use the shared component; never build a local copy.** A new shared component is not done until it is in the `@credalent/ui` gallery in light and dark.
+- **Use the shared component; never build a local copy.** A new shared component is not done until it is in the `@credalent/ui` gallery and has a component test (its states, keyboard path and axe).
 - Motion: 150 ms from the `--motion-duration` token (`duration-motion`, never a hard-coded duration), `cubic-bezier(.16,1,.3,1)`, named properties, never `transition-all`, off under `prefers-reduced-motion`. The website alone may sequence longer entrances in 150 ms steps (DESIGN.md).
 
 ## 5 · Definition of Done (every PR)
@@ -98,7 +104,7 @@ The only Definition of Done; the PR template links here.
 - [ ] Every Gherkin scenario of the ticket passes and is demonstrated
 - [ ] Locally: `pnpm lint`, `pnpm typecheck`, the tests your change affects, `pnpm build` for touched apps; CI runs the full suite
 - [ ] New or changed behaviour tested; safety tests mutation-checked (2.5)
-- [ ] UI verified in a browser in light and dark, keyboard path, axe clean
+- [ ] UI behaviour proven at the lowest layer that can (2.8): component test for a component, one journey step for a flow; keyboard path and axe on the journey's main state
 - [ ] Cross-cutting X1–X8 considered: X1 security, X2 privacy, X3 fairness and human decision (rules 1.5–1.8), X4 states (empty, loading, error, 403), X5 accessibility and language, X6 performance, X7 migrations and idempotent retries, X8 quality
 - [ ] Docs, ADRs, README structure table and translations updated in the same PR when behaviour or decisions change
 - [ ] Database change: migration generated with `pnpm db:generate`, reviewed, forward-only

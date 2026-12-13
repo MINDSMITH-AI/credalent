@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-165, the pilot path on a fresh job: CVs only, so every evidence score is 0 (a claim counts zero, AGENTS.md 1.6),
@@ -193,12 +193,11 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
   await signIn(page, { email: admin });
   await page.goto(rankingPath.replace(/\/candidates$/, '/import'));
   await expect(page.getByText(/^Done\. 3 CVs in \d+ (minute|minutes|hour|hours|day|days)\.$/)).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Suggestions across 3 candidates' })).toBeVisible();
-  for (const word of ['Interview 0', 'Verify first 0', 'Maybe 0', 'Needs evidence 3'])
-    await expect(page.getByText(word, { exact: true })).toBeVisible();
+  await expect(page.getByText('Ready to interview').locator('..')).toContainText('0');
   await expect(page.getByText('No single highest score yet')).toBeVisible();
-  // The page contacts, moves and rejects nobody: its one action is to add more CVs.
-  await expect(page.getByRole('main').getByRole('button', { name: 'Add more CVs' })).toBeVisible();
+  await expectAccessible(page);
+  // The page contacts, moves and rejects nobody: its one action is to add CVs.
+  await expect(page.getByRole('main').getByRole('button', { name: 'Choose files' })).toBeVisible();
   await page.getByRole('link', { name: 'See the results' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   // Nobody's stage changed: all three are still new applications.
@@ -207,16 +206,6 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
     await expect(table.getByRole('row').filter({ hasText: name })).toContainText(`${name}New`);
 });
 
-for (const theme of themes) {
-  test(`axe passes on the done summary of Add CVs (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: admin });
-    await page.goto(rankingPath.replace(/\/candidates$/, '/import'));
-    await expect(page.getByText(/^Done\. 3 CVs/)).toBeVisible();
-    await expectAccessible(page);
-  });
-}
-
 // SAFETY: mutation check: filtered rows with evidence score 0 out of useRankingController's matching rows -> this test
 // failed (0 of 3 rows listed)
 test('Scenario: When every evidence score is 0, one plain banner says so, and every candidate stays visible', async ({
@@ -224,6 +213,7 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
 }) => {
   const table = await openRanking(page);
   await expect(page.getByText(BANNER, { exact: true })).toHaveCount(1);
+  await expectAccessible(page);
   // AIV-P1-255: one line, "Not verified", its sentence and the "Observed" marker; the rest is behind the disclosure.
   const line = page.getByText(BANNER, { exact: true }).locator('..');
   await expect(line.getByText('Not verified', { exact: true })).toBeVisible();
@@ -251,8 +241,8 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   }
 });
 
-const NO_TOP = 'No top 3 yet: request evidence to separate them';
-const NOTHING = 'Nothing to plot yet: no one has evidence backing a competency';
+// AIV-P1-510: with nothing backed, the ranked list names no top pick and "How sure are we" reads 0 % backed.
+const SURE = 'How sure are we0% backed';
 
 // AIV-P1-278: with nothing backed, every page points to asking for evidence. Before the AIV-P1-277 test below, which
 // drafts requests: here nobody has one yet.
@@ -308,25 +298,6 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   expect(await requestStatuses()).toEqual(['draft', 'draft', 'draft']);
 });
 
-for (const theme of themes) {
-  test(`axe passes on a profile and the Evidence tab with nothing backed (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const table = await openRanking(page);
-    await table.getByRole('link', { name: 'Maria Santos', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'At a glance' }).locator('button.bg-action')).toHaveText([
-      'Request evidence',
-    ]);
-    await expectAccessible(page);
-    await page.goto(rankingPath.replace(/\/candidates$/, '/evidence'));
-    await expect(page.getByRole('heading', { name: /^Next: request evidence from \d candidates/ })).toBeVisible();
-    await expectAccessible(page);
-  });
-}
-
 /** The statuses of this spec's evidence requests. */
 async function requestStatuses() {
   const db = createDb(databaseUrl, { max: 1 });
@@ -341,9 +312,7 @@ async function requestStatuses() {
 
 // AIV-P1-277: CV-only candidates told apart honestly. Priya and Daniel (both up to 100) share the band 80–100, Maria
 // (67) is alone in 60–79 on this one-competency guide (bands of 20).
-test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request evidence" previews and sends nothing', async ({
-  page,
-}) => {
+test('Scenarios: Tied bands and no top pick; "Request evidence" previews and sends nothing', async ({ page }) => {
   const before = await stored();
   const table = await openRanking(page);
   await expect(page.getByText(BANNER, { exact: true })).toBeVisible();
@@ -357,12 +326,11 @@ test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request eviden
     await expect(row(name)).toContainText(`0 of 100up to ${range} if claims hold`);
   }
   await expect(page.getByText('All read against the one competency')).toBeVisible();
-  const top = page.getByRole('region', { name: 'Your top 3' });
-  await expect(top.getByText(NO_TOP, { exact: true })).toBeVisible();
-  await expect(top.getByText(/^#1/)).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Match against evidence' }).getByText(NOTHING)).toBeVisible();
-  // By keyboard: the preview opens with the first candidates' drafts, and Cancel sends nothing.
-  await top.getByRole('button', { name: 'Request evidence' }).focus();
+  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
+  await expect(ranked.getByText(/^#1/)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'At a glance' })).toContainText(SURE);
+  // By keyboard: the head's "Request evidence" opens the preview with the first candidates' drafts; Cancel sends nothing.
+  await page.getByRole('button', { name: 'Request evidence from 3 who need it' }).focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
   await expect(preview.getByText('Not sent yet')).toBeVisible();
@@ -371,42 +339,6 @@ test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request eviden
   await expect(preview).toHaveCount(0);
   expect(await stored()).toEqual(before);
 });
-
-for (const theme of themes) {
-  test(`axe passes on the ranking with the all-zero banner (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openRanking(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByText(BANNER, { exact: true })).toBeVisible();
-    // AIV-P1-277: the empty top 3 and the chart's empty state are on the page axe checks.
-    await expect(page.getByText(NO_TOP, { exact: true })).toBeVisible();
-    await expect(page.getByText(NOTHING, { exact: true })).toBeVisible();
-    await expectAccessible(page);
-  });
-}
-
-// AIV-P1-217 "The Record decisions yourself offer is gone": on a job with no hiring owner a recruiter or an admin decides.
-test('Scenario: The "Record decisions yourself" offer is gone: a recruiter sees the choices directly', async ({
-  page,
-}) => {
-  await openPack(page, recruiter);
-  await expect(record(page)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Record decisions yourself' })).toHaveCount(0);
-});
-
-for (const theme of themes) {
-  test(`axe passes on the decision section of a job with no hiring owner (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPack(page, admin);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(record(page)).toBeVisible();
-    await expectAccessible(page);
-  });
-}
 
 test('Scenario: A decision can be recorded on the pilot path, by keyboard, and nobody is contacted', async ({
   page,

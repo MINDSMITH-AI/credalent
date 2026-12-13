@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-010, a step of J3: the recruiter builds a decision pack from the ranking, after a preview, and opens it. This
@@ -329,7 +329,6 @@ test('Scenarios: With no pack yet the Decision tab starts the shortlist, and the
   await expect(page.getByRole('heading', { level: 2, name: 'Send the shortlist to Falcon Pay' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'Who goes in' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Earlier shortlists' })).toHaveCount(0);
-  await expectAccessible(page);
 });
 
 test('Scenario: Preview, then add, by keyboard; then add to the existing pack', async ({ page }) => {
@@ -402,6 +401,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
 
   await page.getByRole('link', { name: 'Open the pack' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
+  await expectAccessible(page);
   packPath = new URL(page.url()).pathname;
   await expect(
     page.getByText(/^Decision pack · prepared \d{1,2} [A-Z][a-z]+ \d{4} · scoring guide version 1$/),
@@ -464,7 +464,7 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
     'Retrieval and evaluation rests on a claim with nothing to inspect.',
   );
   // AIV-P1-165: an empty "Round 1 finding" is left out.
-  await expect(sara.getByText('Round 1 finding')).toHaveCount(0);
+  await expect(sara.getByText('Round 1 finding', { exact: true })).toHaveCount(0);
   // Her CV's words are a claim: labelled so, never highlighted as cited evidence (AGENTS.md 1.6).
   const claim = sara.getByText('raised answer accuracy from 71% to 88%');
   await expect(claim).toBeVisible();
@@ -480,8 +480,8 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   // AIV-P1-471: the AI summary is Credalent's suggestion, never "Your recommendation", and a person decides.
   // AIV-P1-270: work meets the need on 55% of the weight, but two mandatory competencies are short of it, so the card
   // recommends holding and names the mandatory evidence to look into: what would lift it, never a rejection.
-  await expect(sara.getByText('Credalent’s suggestion:')).toHaveText(
-    'Credalent’s suggestion: hold, and look into Cost and reliability next [1]',
+  await expect(sara.locator('p', { hasText: 'Credalent suggests' })).toHaveText(
+    'Credalent suggests hold, and look into Cost and reliability next [1]',
   );
   await expect(sara.getByText('Prepared with Credalent · A person decides.')).toBeVisible();
   await expect(sara).not.toContainText('Your recommendation');
@@ -502,7 +502,7 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   await expect(arjun.getByRole('list', { name: 'Strengths shown by evidence' }).getByRole('listitem')).toHaveText([
     /^Python service engineering/,
   ]);
-  await expect(arjun.getByText('Credalent’s suggestion:')).toHaveCount(0);
+  await expect(arjun.locator('p', { hasText: 'Credalent suggests' })).toHaveCount(0);
   // Each sentence links to the evidence item it rests on: by keyboard, to the item on Sara's profile.
   const source = sara.getByRole('link', { name: 'Source: rag-service' });
   // From her name, the stop before her card's sources. From the top of the page Tab crosses the sidebar, the job's
@@ -513,7 +513,6 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
     await page.keyboard.press('Tab');
     await expect(source).toBeFocused({ timeout: 250 });
   }).toPass();
-  expect(await css(source, 'outline-style')).toBe('solid');
   await page.keyboard.press('Enter');
   // The profile's first render through a client-side navigation: `next dev` compiled it for over 5 s on a CI runner
   // (runs 45884971232 and 45887025808), and the URL changes only when that render arrives. Its heading comes with it.
@@ -565,20 +564,6 @@ test('AIV-P2-011 Scenario: Access: a member of another workspace who opens the p
   expect((await page.goto(packPath))?.status()).toBe(404);
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
 });
-
-for (const theme of themes) {
-  test(`axe passes on the decision pack page (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: creator });
-    await page.goto(`/app/jobs/${jobId}/pack`);
-    const shortlist = page.getByRole('link', { name: 'Round 2 shortlist' });
-    await hydrated(shortlist); // a click before React has hydrated the link is lost
-    await shortlist.click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-  });
-}
 
 test('an interviewer granted the job gets the 403 page on its Decision tab, not its packs', async ({ page }) => {
   await signIn(page, { email: interviewer });
@@ -654,8 +639,8 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
     await expect(card.getByText('Source: rag-service')).toBeVisible();
     // AIV-P1-270, "A hiring owner sees the same recommendation": hold, naming the mandatory evidence to look into,
     // labelled Credalent's suggestion, never the workspace's own (AIV-P1-471).
-    await expect(card.getByText('Credalent’s suggestion:')).toHaveText(
-      'Credalent’s suggestion: hold, and look into Cost and reliability next [1]',
+    await expect(card.locator('p', { hasText: 'Credalent suggests' })).toHaveText(
+      'Credalent suggests hold, and look into Cost and reliability next [1]',
     );
     await expect(card).not.toContainText(`${workspaceName} recommends`);
     await expect(card.getByText('Prepared with Credalent · A person decides.')).toBeVisible();
@@ -688,63 +673,6 @@ test('AIV-P1-116 Scenarios: No private data is shown, and Nothing leaves Credale
   expect(await sentAndStored()).toEqual(before);
 });
 
-// AIV-P1-165: the browser's own print of the preview is the hand-off. Light ink in either theme: the dark tokens are
-// screen-only, so a printout from the dark theme is not pale text on paper.
-for (const theme of themes) {
-  test(`AIV-P1-165 Scenarios: The print view is a clean, safe hand-off, and Printing creates and sends nothing (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const before = await sentAndStored();
-    await openPreview(page);
-    const marks = await shortlist(page).locator('mark').count();
-    const sources = await shortlist(page)
-      .getByText(/^Source: /)
-      .count();
-    const sent: string[] = [];
-    page.on('request', (request) => {
-      if (request.method() !== 'GET') sent.push(request.method());
-    });
-    let downloads = 0;
-    page.on('download', () => downloads++);
-    await page.emulateMedia({ media: 'print' });
-    // The app, not the Next.js dev tools the e2e server shows.
-    const app = page.locator('body > :not(nextjs-portal)');
-
-    // No sidebar, top bar, job header, buttons or other controls.
-    await expect(app.getByRole('navigation')).toHaveCount(0);
-    await expect(app.getByRole('banner')).toHaveCount(0);
-    await expect(app.getByRole('heading', { level: 1 })).toHaveCount(0);
-    await expect(app.getByRole('button')).toHaveCount(0);
-    await expect(app.getByRole('link')).toHaveCount(0);
-    // The job, the date prepared and "Confidential", in ink.
-    await expect(shortlist(page).getByText('Shortlist · Senior AI Engineer', { exact: true })).toBeVisible();
-    const title = shortlist(page).getByRole('heading', { level: 2 });
-    await expect(title).toHaveText('Who should you interview?');
-    expect(await css(title, 'color')).toBe('rgb(20, 35, 67)');
-    await expect(shortlist(page).getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
-    // The top summary and each card, with every citation and value-basis marker shown on screen.
-    await expect(shortlist(page).getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();
-    await expect(shortlist(page).getByRole('region', { name: 'Summary' }).getByRole('listitem')).toHaveCount(4);
-    for (const name of ASSESSED) await expect(shortlist(page).getByRole('region', { name })).toBeVisible();
-    await expect(shortlist(page).locator('mark:visible')).toHaveCount(marks);
-    await expect(shortlist(page).getByText(/^Source: /)).toHaveCount(sources);
-    await expect(shortlist(page).getByText('Observed', { exact: true }).last()).toBeVisible();
-    // No email, phone or other contact detail.
-    const text = await page.locator('body').innerText();
-    expect(text).not.toContain(SARA_EMAIL);
-    expect(text.replace(/\D/g, '')).not.toContain(SARA_PHONE.slice(1));
-    expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
-    expect(text).not.toMatch(/\+\d[\d\s().-]{7,}\d/);
-    // Nothing generated, downloaded, queued or sent.
-    expect(sent).toEqual([]);
-    expect(downloads).toBe(0);
-    expect(await sentAndStored()).toEqual(before);
-  });
-}
-
 // AIV-P1-175: the top of the shortlist on this spec's agency job: three competencies (Python service engineering needs
 // 4, Cost and reliability 3, Retrieval and evaluation 3), each member backed at 5 on the first and claimed at 4 on the
 // last, so 1 of 3 is met and the claim never counts.
@@ -755,9 +683,6 @@ test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a b
   const view = shortlist(page);
   const header = view.locator('header');
   await expect(header.getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();
-  await expect(
-    header.getByText('Not shared yet. The link and how long it works are set when you share.', { exact: true }),
-  ).toBeVisible();
   await expect(view.getByRole('heading', { level: 2 })).toHaveText('Who should you interview?');
   const glance = view.getByRole('region', { name: 'At a glance' });
   await expect(glance.getByText('Observed', { exact: true })).toHaveCount(4);
@@ -774,21 +699,6 @@ test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a b
   const claimed = 'Backed 0 of 5. Up to 4 if claims hold. The job needs 3: 3 short.';
   const claimedBar = table.getByRole('img', { name: claimed }).first();
   await expect(claimedBar).toHaveText('0 / 4');
-  // Keyboard: Tab from the top reaches the first bar, scrolling it into view, and its sentence opens and stays.
-  const first = table.getByRole('img').first();
-  // No wait between Tabs: toPass's default waits up to a second each, past the test's 30 s on a slow runner (run 47697417265).
-  await expect(async () => {
-    await page.keyboard.press('Tab');
-    await expect(first).toBeFocused({ timeout: 250 });
-  }).toPass({ intervals: [0] });
-  await expect(page.getByRole('tooltip')).toHaveText(
-    'Backed 5 of 5. Up to 5 if claims hold. The job needs 4: above the level needed.',
-  );
-  // The 4 Python and 4 Cost cells, then the first Retrieval one: the claimed bar.
-  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');
-  await expect(claimedBar).toBeFocused();
-  await expect(page.getByRole('tooltip')).toHaveText(claimed);
-  expect(await css(claimedBar, 'outline-style')).toBe('solid');
   await expect(view.getByText(/ is backed at the level needed on 1 of 3: Python service engineering\.$/)).toBeVisible();
 });
 
@@ -870,125 +780,6 @@ test('AIV-P1-176 Scenarios: cards in order with cited evidence, the recruiter bo
   expect(await sentAndStored()).toEqual(before);
 });
 
-test.describe('AIV-P1-176 Scenario: A phone layout for the hiring owner', () => {
-  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
-  test('375 px: no sideways scroll, the table as one block per competency, columns stacked, 44 px controls', async ({
-    page,
-  }) => {
-    await openPreview(page);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const table = shortlist(page).getByRole('table');
-    // No column headers: each competency's block names every member beside their "proven / if claims hold".
-    await expect(table.locator('thead')).toBeHidden();
-    const first = table.locator('tbody tr').first();
-    expect(await css(first, 'display')).toBe('block');
-    await expect(first.locator('td')).toHaveCount(4);
-    await expect(first.locator('td').first()).toHaveText(/^\S.+\d \/ \d$/);
-    // The explicit roles keep it a table for assistive technology as blocks; axe passes at this width.
-    await expect(table.getByRole('rowheader')).toHaveCount(3);
-    await expectAccessible(page);
-    const sara = candidates(page).getByRole('region', { name: 'Sara Al Qahtani' });
-    const tops = await Promise.all(
-      ['Backed by their work', 'Still their word: test in the interview', 'Questions worth asking'].map(
-        async (title) => (await sara.getByText(title, { exact: true }).boundingBox())?.y ?? 0,
-      ),
-    );
-    expect(tops).toEqual([...tops].toSorted((a, b) => a - b));
-    expect(new Set(tops).size).toBe(3);
-    // The preview's own controls; the job header above it is not this page's (its inline links are text links).
-    const short = [];
-    const controls = [
-      page.getByRole('link', { name: 'Back to the pack' }),
-      ...(await shortlist(page).locator(':is(a, button, textarea):visible').all()),
-    ];
-    expect(controls.length).toBeGreaterThan(12);
-    for (const control of controls) {
-      const height = (await control.boundingBox())?.height ?? 0;
-      if (height < 44) short.push([await control.evaluate((el) => el.outerHTML.slice(0, 160)), height]);
-    }
-    expect(short).toEqual([]);
-  });
-});
-
-for (const theme of themes) {
-  test(`AIV-P1-176 Scenario: Print matches the screen: band, tiles, table and every card, unsplit, no controls (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPreview(page);
-    const names = await candidates(page).getByRole('heading', { level: 4 }).allTextContents();
-    await page.emulateMedia({ media: 'print' });
-    const band = shortlist(page).locator(':scope > div').first();
-    expect(await css(band, 'background-color')).not.toBe('rgba(0, 0, 0, 0)');
-    await expect(band.locator('header')).toContainText('Confidential');
-    await expect(
-      shortlist(page).getByRole('region', { name: 'At a glance' }).getByText('Observed', { exact: true }),
-    ).toHaveCount(4);
-    const table = shortlist(page).getByRole('table');
-    await expect(table.locator('thead')).toBeVisible();
-    await expect(table.getByRole('img').first()).toHaveText(/^\d \/ \d$/);
-    await expect(table.locator('.score-hatch:visible').first()).toBeAttached();
-    // Every card, in screen order, none split across pages.
-    await expect(candidates(page).getByRole('heading', { level: 4 })).toHaveText(names);
-    for (const card of await candidates(page).getByRole('region').all())
-      expect(await css(card, 'break-inside')).toBe('avoid');
-    // Left out: the line above the frame, "Back to the pack" and the disabled choices.
-    await expect(page.getByRole('link', { name: 'Back to the pack' })).toBeHidden();
-    await expect(page.getByText('The hiring owner chooses here.')).toHaveCount(4);
-    for (const hint of await page.getByText('The hiring owner chooses here.').all()) await expect(hint).toBeHidden();
-    await expect(candidates(page).getByRole('button')).toHaveCount(0);
-  });
-}
-
-for (const theme of themes) {
-  test(`AIV-P1-175 Scenario: Accent contrast and dark mode: axe passes with the tiles and table, no page scroll at 200 % (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPreview(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    // Hover shows a bar's sentence as focus and tap do; Escape closes it, and axe runs on the page itself.
-    const firstBar = shortlist(page).getByRole('table').getByRole('img').first();
-    // One hover only: the pointer then stays still, so before React listens it is lost for good.
-    await hydrated(firstBar);
-    await firstBar.hover();
-    await expect(page.getByRole('tooltip')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('tooltip')).toHaveCount(0);
-    await expectAccessible(page);
-    // 200 % zoom: half the CSS width; the table scrolls in its own frame, the page does not.
-    await page.setViewportSize({ width: 640, height: 800 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-}
-
-for (const theme of themes) {
-  test(`AIV-P1-116 Scenario: Keyboard and contrast: Tab reaches "Back to the pack" with a visible focus, axe passes (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPreview(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    const back = page.getByRole('link', { name: 'Back to the pack' });
-    // No wait between Tabs: toPass's default waits up to a second each, past the test's 30 s on a slow runner (run 47697417265).
-    await expect(async () => {
-      await page.keyboard.press('Tab');
-      await expect(back).toBeFocused({ timeout: 250 });
-    }).toPass({ intervals: [0] });
-    expect(await css(back, 'outline-style')).toBe('solid');
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL((url) => url.pathname === packPath);
-    await expect(page.getByRole('link', { name: 'Preview the client view' })).toBeVisible();
-  });
-}
-
 // SAFETY: mutation check: the job layout returned its children instead of forbidden() for a job not granted -> this test failed (no 403 page)
 test("AIV-P1-116 Scenario: Only the recruiter's jobs: a hiring owner granted another job is refused the preview", async ({
   page,
@@ -1000,26 +791,18 @@ test("AIV-P1-116 Scenario: Only the recruiter's jobs: a hiring owner granted ano
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
 });
 
-for (const theme of themes) {
-  test(`axe passes with the pack preview open, and Cancel changes nothing (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openRanking(page);
-    // AIV-P1-322: the table lists the assessed only, so the preview opens on Daniel, already in the pack above.
-    await tick(page, 'Daniel Novak');
-    await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-    await preview(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(preview(page)).toHaveCount(0);
-    // Cancel keeps the selection (AIV-P1-149).
-    await expect(row(page, 'Daniel Novak').getByRole('checkbox')).toBeChecked();
-    await expect(bar(page).getByRole('status')).toHaveText('1 selected');
-  });
-}
+test('Scenario: Cancel on the pack preview changes nothing', async ({ page }) => {
+  await openRanking(page);
+  // AIV-P1-322: the table lists the assessed only, so the preview opens on Daniel, already in the pack above.
+  await tick(page, 'Daniel Novak');
+  await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
+  await expectAccessible(page);
+  await preview(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(preview(page)).toHaveCount(0);
+  // Cancel keeps the selection (AIV-P1-149).
+  await expect(row(page, 'Daniel Novak').getByRole('checkbox')).toBeChecked();
+  await expect(bar(page).getByRole('status')).toHaveText('1 selected');
+});
 
 /** Sets the job's title in the database: a change the ranking shows only once a server refresh has arrived. */
 async function retitle(title: string) {
@@ -1035,67 +818,58 @@ async function retitle(title: string) {
   }
 }
 
-for (const theme of themes) {
-  // SAFETY: mutation check: useRankingController read the selection from useSearchParams() on every render, as before
-  // AIV-P1-149 -> this test failed (Sara's box stayed unticked while the refresh was held: Next's useSearchParams does
-  // not follow the URL until the refresh lands, so a second tick started from the stale selection and lost the first)
-  test(`AIV-P1-149 Scenario: A server refresh in flight does not wipe a tick (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const table = await openRanking(page);
-    // Hydrated: a tick and its undo both took. From here one key press is one tick, with no retry to hide a lost one.
-    // click(), not uncheck(): the mutation check must reach the held refresh, and uncheck() fails the old code here.
-    await tick(page, 'Daniel Novak');
-    await table.getByRole('checkbox', { name: 'Select Daniel Novak' }).click();
-    await expect(bar(page)).toHaveCount(0);
+// SAFETY: mutation check: useRankingController read the selection from useSearchParams() on every render, as before
+// AIV-P1-149 -> this test failed (Sara's box stayed unticked while the refresh was held: Next's useSearchParams does
+// not follow the URL until the refresh lands, so a second tick started from the stale selection and lost the first)
+test('AIV-P1-149 Scenario: A server refresh in flight does not wipe a tick', async ({ page }) => {
+  const table = await openRanking(page);
+  // Hydrated: a tick and its undo both took. From here one key press is one tick, with no retry to hide a lost one.
+  // click(), not uncheck(): the mutation check must reach the held refresh, and uncheck() fails the old code here.
+  await tick(page, 'Daniel Novak');
+  await table.getByRole('checkbox', { name: 'Select Daniel Novak' }).click();
+  await expect(bar(page)).toHaveCount(0);
 
-    const held = Promise.withResolvers<void>();
-    const released = Promise.withResolvers<void>();
-    // The refresh's response (React Server Components payload), fetched from the server and then held back.
-    await page.route(
-      (url) => url.pathname === `/app/jobs/${jobId}/candidates`,
-      async (route) => {
-        const headers = route.request().headers();
-        if (headers['rsc'] !== '1' || headers['next-router-prefetch']) return route.fallback();
-        const response = await route.fetch();
-        held.resolve();
-        await released.promise;
-        await route.fulfill({ response });
-      },
-    );
-    await retitle('Senior AI Engineer, refreshed');
-    try {
-      // The router Next exposes on the page: the same refresh a confirmed bulk action or a merge starts.
-      await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh());
-      await held.promise;
-      await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
-      const sara = table.getByRole('checkbox', { name: 'Select Sara Al Qahtani' });
-      await expect(async () => {
-        await page.keyboard.press('Tab');
-        await expect(sara).toBeFocused({ timeout: 250 });
-      }).toPass();
-      await page.keyboard.press('Space');
-      await expect(sara).toBeChecked();
-      released.resolve();
-      // The refresh has arrived: the page shows the title it was rendered with.
-      await expect(page).toHaveTitle('Ranking · Senior AI Engineer, refreshed · Credalent');
-      await expect(sara).toBeChecked();
-      await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(1);
-      await expect(bar(page).getByRole('status')).toHaveText('1 selected');
-      await expect(bar(page).getByRole('button', { name: 'Add to decision pack' })).toBeVisible();
-      // One opaque application id and nothing else: no name, email or score (AGENTS.md 1.2).
-      await expect(page).toHaveURL((url) => /^\?selected=[0-9a-f-]{36}$/.test(url.search));
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expectAccessible(page);
-    } finally {
-      released.resolve();
-      await retitle('Senior AI Engineer');
-    }
-  });
-}
+  const held = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  // The refresh's response (React Server Components payload), fetched from the server and then held back.
+  await page.route(
+    (url) => url.pathname === `/app/jobs/${jobId}/candidates`,
+    async (route) => {
+      const headers = route.request().headers();
+      if (headers['rsc'] !== '1' || headers['next-router-prefetch']) return route.fallback();
+      const response = await route.fetch();
+      held.resolve();
+      await released.promise;
+      await route.fulfill({ response });
+    },
+  );
+  await retitle('Senior AI Engineer, refreshed');
+  try {
+    // The router Next exposes on the page: the same refresh a confirmed bulk action or a merge starts.
+    await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh());
+    await held.promise;
+    await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
+    const sara = table.getByRole('checkbox', { name: 'Select Sara Al Qahtani' });
+    await expect(async () => {
+      await page.keyboard.press('Tab');
+      await expect(sara).toBeFocused({ timeout: 250 });
+    }).toPass();
+    await page.keyboard.press('Space');
+    await expect(sara).toBeChecked();
+    released.resolve();
+    // The refresh has arrived: the page shows the title it was rendered with.
+    await expect(page).toHaveTitle('Ranking · Senior AI Engineer, refreshed · Credalent');
+    await expect(sara).toBeChecked();
+    await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(1);
+    await expect(bar(page).getByRole('status')).toHaveText('1 selected');
+    await expect(bar(page).getByRole('button', { name: 'Add to decision pack' })).toBeVisible();
+    // One opaque application id and nothing else: no name, email or score (AGENTS.md 1.2).
+    await expect(page).toHaveURL((url) => /^\?selected=[0-9a-f-]{36}$/.test(url.search));
+  } finally {
+    released.resolve();
+    await retitle('Senior AI Engineer');
+  }
+});
 
 test('AIV-P1-149 Scenario: The selection still survives a reload and the filters; an id not on this ranking is ignored', async ({
   page,

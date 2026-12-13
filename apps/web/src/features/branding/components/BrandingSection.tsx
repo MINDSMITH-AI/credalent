@@ -16,7 +16,17 @@
 //   white page is warned about, not refused (AIV-P1-291). The artboard draws one tile.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { BrandTile, Button, FilePicker, Input, Label, SegmentedControl, SuccessBanner } from '@credalent/ui';
+import {
+  BrandTile,
+  Button,
+  Card,
+  FilePicker,
+  Input,
+  Label,
+  Note,
+  SegmentedControl,
+  SuccessBanner,
+} from '@credalent/ui';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { ACCENTS, type Accent, type BrandingSectionView } from '../domain/branding.ts';
 
@@ -124,21 +134,9 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
         {/* Mounted empty, so the warning is announced when it appears (AIV-P1-291). */}
         <output className="block basis-full empty:hidden">
           {view.logoHardToSee && (
-            <span className="flex items-start gap-2 rounded-card border border-warn-border bg-warn-bg p-3 text-body text-warn-text">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="mt-0.5 size-4 shrink-0"
-              >
-                <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-              </svg>
-              <span>
-                <span className="font-semibold">{t('logo.warning')}</span> {t('logo.lowContrast')}
-              </span>
-            </span>
+            <Note tone="warn" lead={t('logo.warning')}>
+              {t('logo.lowContrast')}
+            </Note>
           )}
         </output>
       </div>
@@ -146,6 +144,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
       <div className={row}>
         <div className={titleCol}>
           <span className="font-semibold text-text">{t('accent.label')}</span>
+          <span className="text-meta text-text-2">{t('accent.note')}</span>
         </div>
         <SegmentedControl
           legend={<span className="sr-only">{t('accent.label')}</span>}
@@ -166,7 +165,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
 
       <div className="flex flex-col gap-2.5 border-t border-border pt-4">
         <span className="text-meta font-semibold text-text-2">{t('preview.label')}</span>
-        <div className="max-w-140 overflow-hidden rounded-card border border-border bg-surface">
+        <Card flush className="max-w-140">
           <div className="flex items-center gap-3 border-b border-border px-4.5 py-3.5">
             {tile}
             <span className="text-card font-bold text-text">{view.name}</span>
@@ -181,7 +180,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
               {t('preview.apply')}
             </span>
           </div>
-        </div>
+        </Card>
       </div>
 
       {canEdit && (

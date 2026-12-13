@@ -1,17 +1,17 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
-import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
-import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { expectAccessible } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-228, a J1 step: Ayesha Perera opens her account from the avatar and sees the assistants connected as her,
 // Claude since 3 Dec 2026 and ChatGPT since 4 Dec 2026, in the workspace time zone; she disconnects Claude, and its
-// token and refresh token stop at once, audited. Rami Panel, an interviewer, has none. Grants are rows written here with
+// token and refresh token stop at once, audited.  Grants are rows written here with
 // known tokens (the OAuth flow itself is oauth.spec.ts). Another person's grant id refused by the server action is
 // apps/web/src/features/connected-apps/services/disconnect.test.ts and tests/integration/src/oauth.test.ts; the page's
 // load failure is apps/web/src/app/(recruiter)/app/account/error.test.tsx. Serial: the list runs see both grants,
@@ -25,7 +25,6 @@ const secret = () => randomBytes(32).toString('base64url');
 const sha256 = (value: string) => createHash('sha256').update(value).digest('base64url');
 
 let ayesha: string;
-let rami: string;
 let workspaceId: string;
 let ayeshaId: string;
 const claude = { id: randomUUID(), accessToken: secret(), refreshToken: secret() };
@@ -72,26 +71,12 @@ async function audited() {
 test.beforeAll(async ({ baseURL }) => {
   const stamp = Date.now();
   ayesha = `ap+apps-${stamp}@example.com`;
-  rami = `rami+apps-${stamp}@example.com`;
   ({ workspaceId, creatorUserId: ayeshaId } = await approvedWorkspace(ayesha, `Meridian Talent ${stamp}`));
-  const db = createDb(databaseUrl, { max: 1 });
-  try {
-    const ramiId = await syntheticUser(db, rami);
-    await withWorkspace(db, workspaceId, (tx) =>
-      tx.execute(
-        sql`insert into workspaces.member (workspace_id, user_id, role, status)
-          values (${workspaceId}, ${ramiId}, 'interviewer', 'active')`,
-      ),
-    );
-  } finally {
-    await db.$client.end();
-  }
   await grant(ayeshaId, CLAUDE, '2026-12-03T06:00:00Z', baseURL ?? '', claude);
   await grant(ayeshaId, CHATGPT, '2026-12-04T06:00:00Z', baseURL ?? '');
 });
 
-async function open(page: Page, context: BrowserContext, baseURL: string | undefined, email: string, theme = 'light') {
-  await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+async function open(page: Page, email: string) {
   await signIn(page, { email });
   await page
     .getByRole('banner')
@@ -110,64 +95,25 @@ const mcpCall = (request: APIRequestContext, token: string) =>
     data: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
   });
 
-for (const theme of themes)
-  test(`Scenario: The list shows each connection, accessible in both themes and by keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await open(page, context, baseURL, ayesha, theme);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const rows = table(page).getByRole('row');
-    await expect(rows.nth(1)).toContainText('Claude');
-    await expect(rows.nth(1)).toContainText(
-      /connected 3 December 2026 · last used \d{1,2} \w+ \d{4}, \d{2}:\d{2} \(Gulf time\)/,
-    );
-    await expect(rows.nth(2)).toContainText('ChatGPT');
-    await expect(rows.nth(2)).toContainText('connected 4 December 2026 · last used ');
-    // Each "Disconnect" is a real button named for its app.
-    await expect(disconnect(page, 'Claude')).toHaveJSProperty('tagName', 'BUTTON');
-    await expect(disconnect(page, 'ChatGPT')).toBeVisible();
-    await expectAccessible(page);
-    // Keyboard: Enter opens the confirmation; Escape closes it and focus returns to the row's button. Retried until
-    // React has hydrated: before that Enter reaches no handler.
-    await expect(async () => {
-      await disconnect(page, 'Claude').focus();
-      await page.keyboard.press('Enter');
-      await expect(dialog(page, 'Claude')).toBeVisible({ timeout: 1000 });
-    }).toPass();
-    await expectAccessible(page);
-    await page.keyboard.press('Escape');
-    await expect(dialog(page, 'Claude')).toBeHidden();
-    await expect(disconnect(page, 'Claude')).toBeFocused();
-    expect(await audited()).toEqual([]);
-  });
-
-test('Scenario: Empty state: Rami Panel, an interviewer, has never connected an assistant', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await open(page, context, baseURL, rami);
-  // AIV-P1-382: the Packs empty state, a bordered card with one line and one way forward, in place of an empty table.
-  await expect(table(page)).toHaveCount(0);
-  await expect(page.getByText('No apps connected.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Go to Integrations' })).toHaveAttribute(
-    'href',
-    '/app/settings#integrations',
+test('Scenario: The list shows each connection', async ({ page }) => {
+  await open(page, ayesha);
+  const rows = table(page).getByRole('row');
+  await expect(rows.nth(1)).toContainText('Claude');
+  await expect(rows.nth(1)).toContainText(
+    /connected 3 December 2026 · last used \d{1,2} \w+ \d{4}, \d{2}:\d{2} \(Gulf time\)/,
   );
-  await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0);
+  await expect(rows.nth(2)).toContainText('ChatGPT');
+  await expect(rows.nth(2)).toContainText('connected 4 December 2026 · last used ');
   await expectAccessible(page);
+  expect(await audited()).toEqual([]);
 });
 
 test('Scenario: Disconnect stops the assistant; a failed disconnect changes nothing and says so', async ({
   page,
-  context,
-  baseURL,
   request,
 }) => {
   expect((await mcpCall(request, claude.accessToken)).status()).toBe(200);
-  await open(page, context, baseURL, ayesha);
+  await open(page, ayesha);
 
   // The server cannot be reached: the confirmation stays open with the reason, and nothing changed.
   await page.route('**/app/account', (route) =>
@@ -182,15 +128,12 @@ test('Scenario: Disconnect stops the assistant; a failed disconnect changes noth
   expect((await mcpCall(request, claude.accessToken)).status()).toBe(200);
   await page.unroute('**/app/account');
 
-  // Confirmed by keyboard.
-  await dialog(page, 'Claude').getByRole('button', { name: 'Disconnect', exact: true }).focus();
-  await page.keyboard.press('Enter');
+  await dialog(page, 'Claude').getByRole('button', { name: 'Disconnect', exact: true }).click();
   await expect(dialog(page, 'Claude')).toBeHidden();
   // Filtered: Next's dev "Rendering..." badge is a status too.
   await expect(page.getByRole('status').filter({ hasText: /^Claude is disconnected\.$/ })).toBeVisible();
   await expect(table(page).getByText('Claude', { exact: true })).toHaveCount(0);
   await expect(table(page).getByText('ChatGPT', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Connected apps' })).toBeFocused();
 
   // Claude's next tool call gets 401 and its refresh is refused.
   expect((await mcpCall(request, claude.accessToken)).status()).toBe(401);

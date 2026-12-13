@@ -1,7 +1,7 @@
 'use client';
 
 import { PlusIcon } from '@/features/interviews/components/CalendarIcons.tsx';
-import { CalendarSection } from '@/features/interviews/components/CalendarSection.tsx';
+import { CalendarSection, ShowControl } from '@/features/interviews/components/CalendarSection.tsx';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
 import { TimeOfferActions, TimeOfferDialog } from '@/features/interviews/components/TimeOffer.tsx';
 import { atNow } from '@/features/interviews/domain/calendar.ts';
@@ -18,8 +18,9 @@ import { useStartController } from '@/features/interviews/hooks/useStartControll
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Button, PageHeader } from '@credalent/ui';
+import { Agent, Button, PageHeader } from '@credalent/ui';
 import type { ReactNode } from 'react';
+import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
 /** `empty` stands in for the table while there is no interview at all (a job's Interviews tab, AIV-P1-165 §12). */
@@ -53,6 +54,8 @@ export function InterviewsClient({
   const offer = useTimeOfferController(data.interviewers ?? [], data.timeOffers);
   const reminder = useReminderController(data, clock.now);
   const t = useTranslations();
+  // Null for members who may not ask: no assistant strip then (AIV-P1-514).
+  const ask = useAskAssistant();
   // A guest interviewer is invited as a job-scoped interviewer who signs in (owner's option (b), AIV-P1-281).
   const guest = useInviteOwnerController(schedule.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
   const canSchedule = data.interviewers && schedule;
@@ -65,18 +68,34 @@ export function InterviewsClient({
   return (
     <TimeOfferActions value={{ offer: data.interviewers && offer, reminder }}>
       {withCalendar && (
-        <PageHeader
-          title={t('shell.nav.interviews')}
-          description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
-          actions={
-            canSchedule && (
-              <Button variant="primary" onClick={() => schedule.onPick(waiting)}>
-                <PlusIcon />
-                {t('interviews.calendar.schedule')}
-              </Button>
-            )
-          }
-        />
+        <>
+          <PageHeader
+            title={t('shell.nav.interviews')}
+            description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
+            actions={
+              <>
+                <ShowControl view={calendar} />
+                {canSchedule && (
+                  <Button variant="primary" onClick={() => schedule.onPick(waiting)}>
+                    <PlusIcon />
+                    {t('interviews.calendar.schedule')}
+                  </Button>
+                )}
+              </>
+            }
+          />
+          {/* The assistant strip (R-Interviews.dc.html), for who may ask. */}
+          {ask && (
+            <Agent
+              className="mb-6"
+              prompt={t('interviews.agent.ask')}
+              suggestions={[{ id: 'ready', label: t('interviews.agent.scheduleReady') }]}
+              onSelect={() => ask(t('interviews.agent.scheduleReady'))}
+              tool={['list_interviews_to_schedule', 'schedule_interview', 'send_interview_invitation']}
+              confirmNote={t('mcp.confirm.nothingChanges')}
+            />
+          )}
+        </>
       )}
       <InterviewsList
         view={{

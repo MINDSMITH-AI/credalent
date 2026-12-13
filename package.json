@@ -14,7 +14,6 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test --concurrency=1",
     "e2e": "pnpm --filter @credalent/tests-e2e e2e",
-    "e2e:update": "pnpm --filter @credalent/tests-e2e e2e:update",
     "ai:eval": "pnpm --filter @credalent/ai eval",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

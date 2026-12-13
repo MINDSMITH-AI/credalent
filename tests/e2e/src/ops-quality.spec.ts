@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, PIA } from './workspaces.ts';
 
 // AIV-P1-127 (ADR-012): "Scoring quality" at /ops/quality, aggregates only. Other specs rate AI output in parallel, so
@@ -31,38 +31,28 @@ test.beforeAll(async () => {
   }
 });
 
-for (const theme of themes) {
-  test(`Scenario: An operator reads the signals, and a small workspace reads "Too few to show", axe clean (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: PIA });
-    const response = await page.goto('/ops/quality');
-    expect(response?.status()).toBe(200);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page).toHaveTitle('Scoring quality · Credalent operations');
-    await expect(page.getByRole('heading', { level: 1, name: 'Scoring quality' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Scoring quality' })).toHaveAttribute('aria-current', 'page');
-    for (const label of ['Helpful', 'Corrected', 'Interviews confirming prior evidence'])
-      await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('table', { name: 'AI feedback by prompt version and deployment' })).toBeVisible();
+test('Scenario: An operator reads the signals, and a small workspace reads "Too few to show", axe clean', async ({
+  page,
+}) => {
+  await signIn(page, { email: PIA });
+  const response = await page.goto('/ops/quality');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1, name: 'Scoring quality' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'AI feedback by prompt version and deployment' })).toBeVisible();
 
-    // Scenario: Small numbers are hidden: 3 signals show no number, not even the count.
-    const row = page.getByRole('table', { name: 'AI quality signals by workspace' }).getByRole('row', { name: NAME });
-    await expect(row).toContainText('Too few to show');
-    await expect(row).not.toContainText(/\d+%|\b3\b/);
+  // Scenario: Small numbers are hidden: 3 signals show no number, not even the count.
+  const row = page.getByRole('table', { name: 'AI quality signals by workspace' }).getByRole('row', { name: NAME });
+  await expect(row).toContainText('Too few to show');
+  await expect(row).not.toContainText(/\d+%|\b3\b/);
 
-    // Scenario: Aggregates only: nothing on the page names a person, a job or a question (the message catalogue the
-    // page ships holds sample job titles, so the rendered text is checked, not the HTML).
-    const text = await page.getByRole('main').innerText();
-    expect(
-      text.match(/omar\.agency|@example\.com|Senior AI Engineer|Daniel Novak|Sara Al Qahtani|\?/)?.[0],
-    ).toBeUndefined();
-    await expectAccessible(page);
-  });
-}
+  // Scenario: Aggregates only: nothing on the page names a person, a job or a question (the message catalogue the
+  // page ships holds sample job titles, so the rendered text is checked, not the HTML).
+  const text = await page.getByRole('main').innerText();
+  expect(
+    text.match(/omar\.agency|@example\.com|Senior AI Engineer|Daniel Novak|Sara Al Qahtani|\?/)?.[0],
+  ).toBeUndefined();
+  await expectAccessible(page);
+});
 
 test('Scenario: Only platform operators: a workspace admin gets the 403 page and no data', async ({ page }) => {
   await signIn(page, { email: creator });

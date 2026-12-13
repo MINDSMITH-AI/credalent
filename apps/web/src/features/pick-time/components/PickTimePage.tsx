@@ -5,7 +5,7 @@
 // Deviations: no name in the heading (the page names nobody), and a time that is gone stays listed, greyed and said in
 // words, so the candidate sees that it was offered.
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, RadioGroup, SuccessBanner, Card } from '@credalent/ui';
+import { Button, Card, Note, RadioGroup, SuccessBanner } from '@credalent/ui';
 import { useId } from 'react';
 import type { PickModel } from '../domain/pickTime.ts';
 
@@ -73,9 +73,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
               }))}
             />
           </Card>
-          <p className="rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
-            {t('note')}
-          </p>
+          <Note>{t('note')}</Note>
           {/* Mounted empty, so a message that appears is announced. */}
           <p id={errorId} role="alert" className="text-meta font-semibold text-err-text empty:hidden">
             {problem && t(problem)}

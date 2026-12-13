@@ -9,6 +9,7 @@ import {
   parseIds,
   recommendations,
   skillsWon,
+  strengthAndGap,
   tradeoffsInput,
   type CompareRow,
 } from './compare.ts';
@@ -209,6 +210,28 @@ describe('Scenario: No safest pick when the top match is tied or not an Intervie
     const { strongest, picks } = recommendations([daniel, unscored], ROWS);
     expect(skillsWon(strongest, 'Huda Rahman')).toBe(0);
     expect(picks.map((p) => p.row.personId)).not.toContain('Huda Rahman');
+  });
+});
+
+describe('Scenario: One strength and one gap in words under each candidate (AIV-P1-513)', () => {
+  const { strongest } = recommendations([priya, daniel, hessa], ROWS);
+
+  it('names the heaviest skill they alone lead, and the heaviest below its need', () => {
+    expect(strengthAndGap(priya, ROWS, strongest)).toEqual({
+      strength: { skill: 'Test frameworks', won: true },
+      gap: 'Programming',
+    });
+  });
+
+  // SAFETY: mutation check: `meets` read `claimed` for `proven` -> this test failed (the claim closed Daniel's gap)
+  it('never lets a claim close a gap: Daniel claims Test frameworks at the need and it stays his gap', () => {
+    const claimed = row('Daniel Novak', 2, 75, 42, skills(4, { 'Test frameworks': 4 }));
+    expect(strengthAndGap(claimed, ROWS, strongest).gap).toBe('Test frameworks');
+  });
+
+  it('falls back to the heaviest need met when they lead nothing, and says nothing for someone not scored', () => {
+    expect(strengthAndGap(priya, ROWS, new Map()).strength).toEqual({ skill: 'Automated test suites', won: false });
+    expect(strengthAndGap(unscored, ROWS, strongest)).toEqual({ strength: null, gap: null });
   });
 });
 

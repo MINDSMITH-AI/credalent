@@ -11,14 +11,18 @@ export type PageHeaderProps = {
   actions?: ReactNode;
   /** The title's element: a page uses the H1; the gallery demo sits under its own headings and uses h2. */
   as?: 'h1' | 'h2';
+  /** Pin the actions to the title's top, so they stay put when the line under it wraps (job pages, AIV-P1-337). */
+  actionsTop?: boolean;
 };
 
 /** The header every recruiter page starts with (AIV-P1-338): back link, H1, one line, actions. */
-export function PageHeader({ breadcrumb, title, description, actions, as: Title = 'h1' }: PageHeaderProps) {
+export function PageHeader({ breadcrumb, title, description, actions, as: Title = 'h1', actionsTop }: PageHeaderProps) {
   return (
     <div className="mb-6 flex flex-col gap-2.5">
       {breadcrumb}
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-4">
+      <div
+        className={`flex flex-col gap-3 md:flex-row ${actionsTop ? 'md:items-start' : 'md:items-end'} md:justify-between md:gap-4`}
+      >
         <div className="flex min-w-0 flex-col gap-1.5">
           <Title className="font-display text-title tracking-tight">{title}</Title>
           {description && <div className="max-w-prose text-body text-text-2">{description}</div>}

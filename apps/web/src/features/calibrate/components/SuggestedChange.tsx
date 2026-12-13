@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { CloseIcon, IconButton, SendIcon, SuccessBanner } from '@credalent/ui';
+import { Card, CloseIcon, IconButton, SendIcon, SuccessBanner } from '@credalent/ui';
 import { Fragment, useEffect, useRef } from 'react';
 import type { SuggestionController } from '../domain/suggestion.ts';
 
@@ -25,10 +25,12 @@ export function SuggestedChange({ controller, canPropose }: { controller: Sugges
     offered.current = view.status === 'suggested';
   }, [chosen, view.status]);
   return (
-    <section
+    <Card
+      as="section"
+      tone="ink"
       aria-labelledby="calibrate-suggestion"
       aria-busy={view.status === 'loading' || pending}
-      className="flex flex-col gap-3 rounded-card border border-text bg-surface p-5 shadow-1"
+      contentClassName="flex flex-col gap-3"
     >
       <h2 id="calibrate-suggestion" ref={heading} tabIndex={-1} className="font-display text-section text-text">
         {t('title')}
@@ -85,6 +87,6 @@ export function SuggestedChange({ controller, canPropose }: { controller: Sugges
             : t('sentNoOwner', { version: view.version, inForce: view.inForce }))}
         {view.status === 'kept' && t('kept', { version: view.version })}
       </SuccessBanner>
-    </section>
+    </Card>
   );
 }

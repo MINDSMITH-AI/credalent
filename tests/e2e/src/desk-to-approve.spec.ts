@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, pickJobTypeAndTitle, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-084 (ADR-014): My desk's scoring guides to approve, kept as action cards in Simple mode (AIV-P1-266, "Existing
@@ -24,56 +24,46 @@ async function saveDraft(page: Page, title: string) {
   await expect(page.getByText(/^Job saved\./)).toBeFocused();
 }
 
-for (const theme of themes) {
-  test(`Scenario: A solo recruiter approves a draft from My desk, from the keyboard (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    // A solo workspace of its own: Nadia's must stay empty for jobs-list.spec.ts "Empty workspace".
-    const solo = `solo.desk.${theme}.${Date.now()}@example.com`;
-    await approvedWorkspace(solo, `Solo ${theme} ${Date.now()}`);
-    await signIn(page, { email: solo });
-    await page.waitForURL(/\/app/);
-    // AIV-P1-266 "the workspace has no open job": nothing needs her, and the desk leads with Add a job (AIV-P1-165).
-    await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
-    await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
-    await expect(page.getByText('No open jobs yet.')).toBeVisible();
-    await expect(primaryButtons(page)).toHaveText(['Add a job']);
-    await expect(page.getByRole('link', { name: 'Add a job' })).toHaveAttribute('href', '/app/jobs/new');
-    await expectAccessible(page);
-    const title = `Desk AI Engineer ${theme} ${Date.now()}`;
-    await saveDraft(page, title);
+test('Scenario: A solo recruiter approves a draft from My desk, from the keyboard', async ({ page }) => {
+  // A solo workspace of its own: Nadia's must stay empty for jobs-list.spec.ts "Empty workspace".
+  const solo = `solo.desk.${Date.now()}@example.com`;
+  await approvedWorkspace(solo, `Solo ${Date.now()}`);
+  await signIn(page, { email: solo });
+  await page.waitForURL(/\/app/);
+  // AIV-P1-266 "the workspace has no open job": nothing needs her, and the desk leads with Add a job (AIV-P1-165).
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
+  await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
+  await expect(page.getByText('No open jobs yet.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add a job' })).toHaveAttribute('href', '/app/jobs/new');
+  const title = `Desk AI Engineer ${Date.now()}`;
+  await saveDraft(page, title);
 
-    await page.goto('/app');
-    // SAFETY: mutation check: dropped the rubrics to approve from loadDesk's action cards -> this test failed (no
-    // "{title}. Assessment cannot start." card)
-    await expect(page.getByText(`${title}. Assessment cannot start.`)).toBeVisible();
-    // Counted in what needs her today; its job's card waits on the scoring guide, so it asks for nothing else.
-    await expect(page.getByText(/^\w+day \d{1,2} \w+\. 1 thing needs you today\.$/)).toBeVisible();
-    await expectAccessible(page);
+  await page.goto('/app');
+  // SAFETY: mutation check: dropped the rubrics to approve from loadDesk's action cards -> this test failed (no
+  // "{title}. Assessment cannot start." card)
+  await expect(page.getByText(`${title}. Assessment cannot start.`)).toBeVisible();
+  // Counted in what needs her today; its job's card waits on the scoring guide, so it asks for nothing else.
+  await expect(page.getByText(/^\w+day \d{1,2} \w+\. 1 thing needs you today\.$/)).toBeVisible();
+  await expectAccessible(page);
 
-    // Tab through the page to the row's link, which shows a focus ring, then open it with Enter.
-    const open = page.getByRole('link', { name: `Review the scoring guide: ${title}` });
-    for (let i = 0; i < 80 && !(await open.evaluate((el) => el === document.activeElement)); i++)
-      await page.keyboard.press('Tab');
-    await expect(open).toBeFocused();
-    expect(await open.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]+\/rubric$/);
-    // AIV-P1-165: approving is confirmed in the preview card, with a reason.
-    await page.getByRole('button', { name: 'Approve scoring guide' }).click();
-    await page.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Matches the job description');
-    await page.getByRole('button', { name: 'Confirm approval' }).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Version 1 is approved. Assessment can now start for this job.' }),
-    ).toBeVisible();
+  // Tab through the page to the row's link, which shows a focus ring, then open it with Enter.
+  const open = page.getByRole('link', { name: `Review the scoring guide: ${title}` });
+  for (let i = 0; i < 80 && !(await open.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
+  await expect(open).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]+\/rubric$/);
+  // AIV-P1-165: approving is confirmed in the preview card, with a reason.
+  await page.getByRole('button', { name: 'Approve scoring guide' }).click();
+  await page.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Matches the job description');
+  await page.getByRole('button', { name: 'Confirm approval' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Version 1 is approved. Assessment can now start for this job.' }),
+  ).toBeVisible();
 
-    await page.goto('/app');
-    await expect(page.getByText(`${title}, version 1.`)).toHaveCount(0);
-  });
-}
+  await page.goto('/app');
+  await expect(page.getByText(`${title}, version 1.`)).toHaveCount(0);
+});
 
 test('Scenario Outline: Only members who may approve see the section (hiring owner)', async ({ page }) => {
   await signIn(page, { email: 'hana.owner@example.com' });

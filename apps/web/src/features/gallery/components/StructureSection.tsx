@@ -14,6 +14,7 @@ import {
   SourceLine,
   Steps,
   TaskList,
+  Rank,
   Tile,
 } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
@@ -30,6 +31,9 @@ export function StructureSection() {
           <Tile key={tone} tone={tone}>
             {x.tileLabel}
           </Tile>
+        ))}
+        {[1, 2, 3].map((n) => (
+          <Rank key={n} n={n} />
         ))}
         <Link href="#structure">{x.link}</Link>
       </div>
@@ -53,6 +57,16 @@ export function StructureSection() {
         tool={['get_ranking', 'choose_for_interview']}
         confirmNote={x.agentNote}
       />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {(['default', 'ink', 'raised', 'page', 'inset', 'menu'] as const).map((tone) => (
+          <Card key={tone} tone={tone}>
+            {tone}
+          </Card>
+        ))}
+        <Card as="fieldset" tone="inset" legend={x.tileLabel}>
+          {x.note}
+        </Card>
+      </div>
       <Card flush>
         <TaskList
           tasks={x.tasks.map((task) => ({

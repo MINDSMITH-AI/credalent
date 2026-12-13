@@ -67,6 +67,16 @@ let sendIn: (
   ctx: WorkspaceContext,
   input: MessageInput & { sendId: string; when?: 'now' | 'tomorrow' },
 ) => Promise<number>;
+let sendAllIn: (
+  ctx: WorkspaceContext,
+  input: {
+    jobId: string;
+    packId: string;
+    sendId: string;
+    when?: 'now';
+    messages: (Omit<MessageInput, 'jobId' | 'packId'> & { kind: 'advance' | 'not_advanced' })[];
+  },
+) => Promise<number>;
 let previewIn: (ctx: WorkspaceContext, input: One) => Promise<{ subject: string; text: string }>;
 let copyIn: (ctx: WorkspaceContext, input: One) => Promise<{ subject: string; text: string }>;
 let recordDecisions: (input: unknown) => Promise<unknown>;
@@ -146,7 +156,7 @@ beforeAll(async () => {
   });
   app = createDb(urlFor('aivera_app'), { max: 4 });
   web.db = () => app;
-  ({ sendIn, previewIn, copyIn } = await import(webFile('message-candidates/services/send.ts')));
+  ({ sendIn, sendAllIn, previewIn, copyIn } = await import(webFile('message-candidates/services/send.ts')));
   ({ recordDecisions } = await import(webFile('decision-pack/services/recordDecisions.ts')));
   const audit = createAudit(app, now);
   workspaces = createWorkspaces(app, audit);
@@ -462,6 +472,79 @@ describe('Overlapping and crafted sends', () => {
     const byPack = (await queued()).filter((r) => r.caused_by === packId);
     expect(byPack.filter((r) => r.template === 'decision-advance')).toHaveLength(3);
     expect(byPack.filter((r) => r.template === 'recruiter-message')).toHaveLength(3);
+  });
+});
+
+const group = (kind: 'advance' | 'not_advanced', names: string[]) => ({
+  kind,
+  applicationIds: names.map((n) => String(apps[n])),
+  subject: SUBJECT,
+  text: kind === 'advance' ? 'Good news about [Job].' : 'Thank you for applying for [Job].',
+});
+
+const sendAll = (messages: ReturnType<typeof group>[], pack: string, userId = AYESHA) =>
+  as(userId, w1, (ctx) => sendAllIn(ctx, { jobId, packId: pack, sendId: uuidv7(), messages }));
+
+// AIV-P1-515: "Send all N" is the single send per group in one transaction (the server's `confirmed` check is
+// services/message.test.ts). Written against the same fixtures as the sends above, not run where Docker is absent.
+// The main pack's three advance people and Maria were already emailed by the scenarios above (a decision email is keyed
+// by its pack), so these run on a fresh decided pack: nobody on it has had an email.
+describe('Scenario: Send all N', () => {
+  let fresh: string;
+  const emailed = async () => ({
+    rows: (await queued()).filter((r) => r.caused_by === fresh),
+    audits: (await audits('candidate.emailed')).length,
+  });
+
+  beforeAll(async () => {
+    fresh = await as(AYESHA, w1, async (ctx) => {
+      const created = await decisions.createPack(ctx, {
+        reason: 'Send all: a pack nobody has been emailed for',
+        jobId,
+        name: 'Round 2 shortlist, send all',
+        members: ['Sara', 'Arjun', 'Maria'].map((n) => ({ candidateId: String(people[n]) })),
+      });
+      await decisions.recordDecisions(ctx, {
+        packId: created.packId,
+        decisions: [
+          { candidateId: String(people['Sara']), decision: 'advance', note: 'Strong evaluation work' },
+          { candidateId: String(people['Arjun']), decision: 'advance', note: 'Clear production record' },
+          { candidateId: String(people['Maria']), decision: 'do_not_advance', note: 'No production evidence' },
+        ],
+      });
+      return created.packId;
+    });
+  });
+
+  it('a group naming someone with another decision refuses the whole send, an earlier valid group included', async () => {
+    // The advance group is valid and first: it is queued before the second group is checked, then rolled back.
+    await refuses(() => sendAll([group('advance', ['Sara']), group('not_advanced', ['Arjun'])], fresh), 'recipients');
+    expect((await emailed()).rows).toEqual([]);
+  });
+
+  it('a hiring owner is refused and nothing is queued or audited', async () => {
+    const before = await written();
+    await expect(
+      sendAll([group('advance', ['Sara', 'Arjun']), group('not_advanced', ['Maria'])], fresh, HASSAN),
+    ).rejects.toThrow();
+    expect(await written()).toEqual(before);
+    expect((await emailed()).rows).toEqual([]);
+  });
+
+  it('queues each group once, one candidate.emailed audit entry per email, and a repeat queues nothing more', async () => {
+    const audited = (await emailed()).audits;
+    expect(await sendAll([group('advance', ['Sara', 'Arjun']), group('not_advanced', ['Maria'])], fresh)).toBe(3);
+    const after = await emailed();
+    expect(after.rows.map((r) => [r.template, r.candidate_id]).toSorted()).toEqual(
+      [
+        ['decision-advance', people['Sara']],
+        ['decision-advance', people['Arjun']],
+        ['decision-not-advanced', people['Maria']],
+      ].toSorted(),
+    );
+    expect(after.audits).toBe(audited + 3);
+    expect(await sendAll([group('advance', ['Sara', 'Arjun']), group('not_advanced', ['Maria'])], fresh)).toBe(0);
+    expect(await emailed()).toEqual(after);
   });
 });
 

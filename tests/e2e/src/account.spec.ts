@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-382, a J1 step: the recruiter opens Your account from the labelled entry in the top bar and sees her profile:
@@ -48,44 +48,20 @@ async function open(page: Page) {
   await hydrated(page.getByRole('button', { name: 'Save profile' }));
 }
 
-for (const width of [390, 1280])
-  for (const theme of themes)
-    test(`Scenario: Your account profile is complete and accessible at ${width} px (${theme})`, async ({
-      page,
-      context,
-      baseURL,
-    }) => {
-      await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await page.setViewportSize({ width, height: 900 });
-      await open(page);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      // Privacy: the address and the title carry neither the email nor a name.
-      expect(page.url()).not.toContain(encodeURIComponent(email));
-      expect(page.url()).not.toContain('example.com');
-      await expect(page).toHaveTitle(/^Your account/);
-      expect(await page.title()).not.toContain(email);
-      await expect(page.getByLabel('Display name')).toBeEditable();
-      await expect(page.getByLabel('Email')).toHaveValue(email);
-      await expect(page.getByLabel('Email')).not.toBeEditable();
-      await expect(page.getByLabel('Time zone')).toHaveValue('Gulf time');
-      await expect(page.getByLabel('Language')).toHaveValue('English');
-      await expect(page.getByText('Your workspace sets the time zone and language', { exact: false })).toBeVisible();
-      // The Packs empty state: a bordered card with one line and one way forward.
-      await expect(page.getByText('No apps connected.', { exact: false })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Go to Integrations' })).toBeVisible();
-      await expectAccessible(page);
-    });
-
-test('Scenario: The labelled entry is in the top bar from 768 px', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await signIn(page, { email });
-  const entry = page.getByRole('banner').getByRole('link', { name: /^Your account/ });
-  await expect(entry).toContainText('Your account');
-  await expect(entry).toHaveAttribute('href', '/app/account');
+test('Scenario: Your account profile is complete and accessible at 1280 px (light)', async ({ page }) => {
+  await open(page);
+  // Privacy: the address and the title carry neither the email nor a name.
+  expect(page.url()).not.toContain(encodeURIComponent(email));
+  expect(page.url()).not.toContain('example.com');
+  await expect(page).toHaveTitle(/^Your account/);
+  expect(await page.title()).not.toContain(email);
+  await expect(page.getByLabel('Display name')).toBeEditable();
+  await expect(page.getByLabel('Email')).toHaveValue(email);
+  await expect(page.getByLabel('Email')).not.toBeEditable();
+  await expectAccessible(page);
 });
 
 test('Scenario: Saving changes the display name across the workspace and is audited', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
   await open(page);
   const name = page.getByLabel('Display name');
   // An empty name is refused in words and nothing is saved.

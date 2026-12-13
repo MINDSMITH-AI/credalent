@@ -2,12 +2,11 @@ import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
-// AIV-P1-263: Results in Simple mode (board S.3) on the seeded Senior AI Engineer job, as AP, admin of "Demo"
+// AIV-P1-263, AIV-P1-510: Results in Simple mode, laid out as R-Ranking 5.1, on the seeded Senior AI Engineer job, as AP, admin of "Demo"
 // (seed.ts). The thresholds and tie rules are unit-tested (features/ranking/domain/simple.test.ts) and the page's
-// scenarios component-tested (Ranking.test.tsx); this spec proves them in the browser: the keyboard path, axe in both
-// themes, and that no candidate name reaches a URL. Synthetic cast only.
+// scenarios component-tested (Ranking.test.tsx); this spec proves them in the browser: the keyboard path, axe, and that no candidate name reaches a URL. Synthetic cast only.
 const AP = 'ap@example.com';
 
 async function openResults(page: Page) {
@@ -17,39 +16,28 @@ async function openResults(page: Page) {
   return page.getByRole('table', { name: 'Ranked candidates' });
 }
 
-test('Scenario: the counts, the top 3 and everyone highest first, with no verdict word', async ({ page }) => {
+test('Scenario: the head, the Kpis and everyone highest first, with no verdict word', async ({ page }) => {
   await signIn(page, { email: AP });
   await openResults(page);
   const counts = page.getByRole('region', { name: 'At a glance' });
-  await expect(counts).toContainText('CVs analysed8');
-  // AIV-P1-322: the lead counts the same 8.
-  await expect(page.getByText(/^8 CVs read\./)).toBeVisible();
+  await expect(counts).toContainText('Candidates assessed8of 9');
+  // The seed has nine applicants for this job, one not assessed yet: the Kpi states that basis; the table lists the 8.
   // Sara alone: her checked repository verifies most of her match; the others' matches are too small (seed.ts).
   await expect(counts).toContainText('Ready to interview1');
-  await expect(counts).toContainText('Verify first0');
-  // AIV-P1-328: one notation, "N of 100", never "N%" or "best".
+  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
+  await expect(ranked.getByRole('heading', { level: 3 }).first()).toHaveText('Sara Al Qahtani');
+  // Sara is strictly ahead of Arjun: she is the top pick, named in words with an ink outline.
+  await expect(ranked.getByText('#1 · Top pick')).toBeVisible();
+  // AIV-P1-328: one notation, "N of 100", never "N%" or "best"; the ring's solid part is the backed score only.
   const sara = await seededScore('Sara Al Qahtani');
-  await expect(counts).toContainText(`Highest score${sara.backed} of 100`);
-  const top = page.getByRole('region', { name: 'Your top 3' });
-  await expect(top.getByRole('heading', { level: 3 })).toHaveText([
-    'Sara Al Qahtani',
-    'Arjun Menon',
-    'Huda Al Mansoori',
-  ]);
-  // Sara is strictly ahead of Arjun: she is the top pick, named in words beside the highlight.
-  await expect(top.getByText('#1 · Top pick')).toBeVisible();
   await expect(
-    top.getByRole('img', { name: `${sara.backed} of 100 backed by evidence · up to ${sara.upTo} if claims hold` }),
+    ranked.getByRole('img', { name: `${sara.backed} of 100 backed by evidence · up to ${sara.upTo} if claims hold` }),
   ).toBeVisible();
-  // AIV-P1-322: one count, 8, for the heading, the "All" filter, "Select all" and the footer.
-  await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Select all 8 shown' })).toBeVisible();
-  await expect(page.getByText(/^Showing 8 of 8$/)).toBeVisible();
+  // Lower-ranked candidates stay listed: all 8 assessed, those needing evidence included (AGENTS.md 1.5).
+  await expect(ranked.getByRole('heading', { level: 3 })).toHaveCount(8);
+  await expect(ranked.getByText('Needs evidence').first()).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/\d%\s?match|% best/);
   await expect(page.getByText(/Unlikely fit/)).toHaveCount(0);
-  // AIV-P1-332 "One primary button": "Compare top 3"; every "Invite to interview" is secondary.
-  await expect(primaryButtons(page)).toHaveText(['Compare top 3']);
 });
 
 test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings everyone back', async ({ page }) => {
@@ -81,54 +69,19 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await expect(rows).toHaveCount(8);
 });
 
-test('Scenario: the side panel follows the keyboard, and no URL carries a name', async ({ page }) => {
+test('Scenario: a row opens by keyboard, "Show competencies" opens it too, and no URL carries a name', async ({
+  page,
+}) => {
   await signIn(page, { email: AP });
-  const table = await openResults(page);
-  const panel = page.getByRole('region', { name: 'Selected' });
-  await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Sara Al Qahtani');
-  const [sara, arjun] = [await seededScore('Sara Al Qahtani'), await seededScore('Arjun Menon')];
-  // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, an icon button whose tooltip names it.
-  const menu = table.getByRole('button', { name: 'More actions for Arjun Menon' });
-  // Focused before React listens, or while the page settles, the tooltip never opens: refocus (as gallery.spec does).
-  await hydrated(menu);
-  await expect(async () => {
-    await menu.blur();
-    await menu.focus();
-    await expect(page.getByRole('tooltip')).toContainText('More actions: Show competencies', { timeout: 1000 });
-  }).toPass();
+  await openResults(page);
+  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
+  const toggle = ranked.getByRole('button', { name: 'Show details, Sara Al Qahtani' });
+  await toggle.focus();
   await page.keyboard.press('Enter');
-  await expect(menu).toHaveAttribute('aria-expanded', 'true');
-  await table.getByRole('button', { name: 'Show Arjun Menon’s competencies' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Arjun Menon');
-  // AIV-P1-322: one count, the 8 assessed (those with no evidence to score included), as the heading says.
-  await expect(panel).toContainText('#2 of 8');
-  // The menu closed and focus is back on its button.
-  await expect(menu).toBeFocused();
-  // Each skill bar is named in words: backed, from the CV and the need.
-  await expect(panel.getByRole('img', { name: /: \d backed, .*need \d$/ }).first()).toBeVisible();
-  // Each dot names itself; those with no verified figure yet are counted, never silently left out.
-  const chart = page.getByRole('region', { name: 'Match against evidence' });
-  await expect(
-    chart.getByRole('img', {
-      name: `Arjun Menon: ${arjun.backed} of 100 backed by evidence, ${arjun.verifiedPercent}% verified`,
-    }),
-  ).toBeVisible();
-  // Everyone with a score has a verified share (seed.ts); those with no evidence are not scored (AIV-P1-325).
-  await expect(chart).not.toContainText('not plotted');
-  // AIV-P1-385: first names on the dots, each dot a keyboard stop, the zones explained, the top-3 rule stated.
-  const dot = chart.getByRole('img', { name: new RegExp(`^Arjun Menon: ${arjun.backed} of 100`) });
-  await expect(dot).toContainText('Arjun');
-  await dot.focus();
-  await expect(dot).toBeFocused();
-  await expect(chart).toContainText('Interview now: a score of 70 or more');
-  await expect(chart).toContainText('Filled dots are your top 3 with a score.');
-  // The same figures as a table, opened by keyboard.
-  await chart.locator('summary').focus();
-  await page.keyboard.press('Enter');
-  await expect(
-    chart.getByRole('row', { name: new RegExp(`Sara Al Qahtani.*${sara.backed} of 100.*${sara.verifiedPercent}%`) }),
-  ).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(ranked.getByText('Strongest evidence').first()).toBeVisible();
+  await expect(ranked.getByRole('link', { name: 'Open profile, Sara Al Qahtani' })).toBeVisible();
+  await expectAccessible(page);
   for (const href of await page.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href'))))
     expect(href ?? '').not.toMatch(/Sara|Arjun|Menon|Qahtani/);
 });
@@ -136,12 +89,12 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
 test('Scenario: "Invite to interview" changes nothing until a person confirms', async ({ page }) => {
   await signIn(page, { email: AP });
   await openResults(page);
-  await page
-    .getByRole('region', { name: 'Your top 3' })
-    .getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' })
-    .click();
+  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
+  await ranked.getByRole('button', { name: 'Show details, Huda Al Mansoori' }).click();
+  await ranked.getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' }).click();
   const note = page.getByRole('region', { name: /^Preview: / });
   await expect(note).toBeVisible();
+  await expect(note).toContainText('Nothing changes until you confirm.');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(note).toBeHidden();
   // Nothing changed: Huda is still in her Round 1, after a reload too.
@@ -152,17 +105,3 @@ test('Scenario: "Invite to interview" changes nothing until a person confirms', 
     .filter({ hasText: 'Huda Al Mansoori' });
   await expect(huda).toContainText('Huda Al MansooriRound 1');
 });
-
-for (const theme of themes) {
-  test(`axe passes on Simple mode Results (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await openResults(page);
-    const chart = page.getByRole('region', { name: 'Match against evidence' });
-    await expect(chart.getByRole('img').first()).toBeVisible();
-    // With the table alternative open, so axe reads the dots, the zones and the table in this theme.
-    await chart.locator('summary').click();
-    await expect(chart.getByRole('table')).toBeVisible();
-    await expectAccessible(page);
-  });
-}

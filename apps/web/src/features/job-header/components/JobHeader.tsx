@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { IconButton, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
+import { IconButton, Note, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
@@ -110,6 +110,8 @@ export function JobHeader({
     // An agency job ends on its client (Import, Evidence and Calibrate artboards), in-house on the assessed count
     // (Rubric artboard); the artboards disagree, so open question 5 of AIV-P1-100 stands.
     view.client ? t('jobHeader.client', { name: view.client }) : t('jobHeader.assessed', { count: view.assessed }),
+    // The R-Rubric artboard's line under the H1 says what the page is for (AIV-P1-508).
+    current === 'rubric' && !onDescription && t('rubric.tagline'),
   ].filter(Boolean);
   const marked = onDescription ? null : current;
   const heading = onDescription ? t('jobHeader.descriptionPage') : current && t(`jobHeader.stages.${current}`);
@@ -137,6 +139,7 @@ export function JobHeader({
           </nav>
         }
         title={view.title}
+        actionsTop
         description={
           <div className="flex flex-wrap items-baseline gap-x-1">
             {meta.map((part, index) => (
@@ -163,8 +166,8 @@ export function JobHeader({
       />
       {/* AIV-P1-478: every tab says the job is closed; "Reopen job" is the header's own action, for admins and recruiters. */}
       {view.closed && (
-        <output className="mb-4 flex flex-wrap items-center gap-2 rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-meta text-text-2">
-          {t('jobHeader.closedBanner')}
+        <output className="mb-4 block">
+          <Note className="max-w-none">{t('jobHeader.closedBanner')}</Note>
         </output>
       )}
       <nav aria-label={t('jobHeader.stagesLabel')}>

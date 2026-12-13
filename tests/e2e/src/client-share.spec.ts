@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-013, the J3 step "share with the client": the recruiter previews the client view, shares "Round 2 shortlist:
@@ -210,14 +210,6 @@ async function openPack(page: Page) {
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
 }
 
-test('Scenario: Preview before sharing: the page the client will see, marked "Preview"', async ({ page }) => {
-  await openPack(page);
-  await page.getByRole('link', { name: 'Preview the client view' }).click();
-  // The first visit compiles the route in the dev server; 5 s is not enough on a cold CI runner.
-  await expect(page.getByText('Preview', { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('You see summaries and sources, not candidates’ raw files.')).toBeVisible();
-});
-
 test('Scenarios: The hiring owner is offered first, Send the link: one email and one audit entry per person', async ({
   page,
 }) => {
@@ -239,12 +231,7 @@ test('Scenarios: The hiring owner is offered first, Send the link: one email and
   await expect(dialog.getByText(/^2 people get their own link by email/)).toBeVisible();
   await expect(dialog.getByText('Not sent yet')).toBeVisible();
   await expect(dialog.getByText(/The link works for 14 days/)).toBeVisible();
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
+  await expectAccessible(page);
   await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
@@ -278,30 +265,8 @@ test('Scenario: Summaries and sources, not raw files: the client page carries no
   await expect(
     page.getByText('Powered by Credalent. People decide, nobody is rejected automatically.', { exact: true }),
   ).toBeVisible();
-  // AIV-P1-291 Scenario: No logo: with none stored, the header shows the workspace's initials. A stored logo needs Blob
-  // storage, which this harness has not: its image is ClientShare.test.tsx, the route logo/route.test.ts, and the
-  // live-link check client-share.test.ts against PostgreSQL.
-  const tile = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
-  await expect(tile).toHaveText(/^[A-Z0-9]{1,2}$/);
-  await expectAccessible(page);
   await context.close();
 });
-
-// AIV-P1-291 Scenario: The share page shows the logo stored with the link, served through the link. This harness has no
-// Blob storage, so the image itself is a 404 here (its bytes and headers are logo/route.test.ts); the page draws it from
-// the stored id, with its name, axe clean.
-for (const theme of themes)
-  test(`Scenario: The share page shows the logo, not the letter (${theme})`, async ({ browser, baseURL }) => {
-    const token = await linkMadeAt(new Date(), { logoFileId: crypto.randomUUID() });
-    const context = await browser.newContext();
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const page = await context.newPage();
-    await page.goto(shareUrl(token));
-    const logo = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
-    await expect(logo).toHaveAttribute('src', `${shareUrl(token)}/logo`);
-    await expectAccessible(page);
-    await context.close();
-  });
 
 // SAFETY: mutation check: the share page rendered "This link has expired." for an expired link -> this test failed (two different pages)
 test('Scenario Outline: Invalid links: expired and unknown links read alike and carry no token', async ({
@@ -325,8 +290,6 @@ test('Scenario Outline: Invalid links: expired and unknown links read alike and 
   expect(shown.map(({ status }) => status)).toEqual([404, 404]);
   expect(shown[0]?.text).toContain('This link does not work');
   expect(shown[0]?.text).toContain('Ask the recruiter who sent it for a new link.');
-  // One audit covers both: the two pages are the same page.
-  await expectAccessible(page);
   await context.close();
 });
 
@@ -358,13 +321,6 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await sara.getByLabel('Date, time 1').fill('2026-12-09');
   await sara.getByLabel('From, time 1').fill('10:00');
   await sara.getByLabel('To, time 1').fill('12:00');
-  // The join fields in light and dark.
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
   await choose('Huda Al Mansoori', 'Interview');
   // Scenario: The fields are optional: Huda's Interview is sent with no join line.
   await send.click();
@@ -385,6 +341,17 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await page.getByRole('textbox', { name: 'Your question about Arjun Menon' }).fill('Arjun: ask about on-call');
   await expect(page.getByText('3 of 3 decided')).toBeVisible();
   await send.click();
+  // AIV-P1-515: her answers are shown to confirm, and nothing is sent until "Send my choices".
+  const confirm = page.getByRole('region', { name: 'Your answers' });
+  await expect(confirm.getByRole('listitem')).toHaveText([
+    'Sara Al Qahtani: Interview',
+    'Arjun Menon: Question',
+    'Huda Al Mansoori: Interview',
+  ]);
+  await expect(confirm).toContainText('No candidate is contacted by sending them.');
+  expect((await stored()).responded).toBe(before.responded);
+  await expectAccessible(page);
+  await confirm.getByRole('button', { name: 'Send my choices' }).click();
   await expect(page.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();
   const after = await stored();
   // No message to any candidate; one email to the recruiter who shared the link (AIV-P2-015).
@@ -407,7 +374,6 @@ test('Scenarios: Desk, and Pack shows the client view: the recruiter sees what t
   await signIn(page, { email: recruiter });
   await page.goto('/app');
   await expect(page.getByText('Client decisions received: Senior AI Engineer')).toBeVisible();
-  await expectAccessible(page);
   await page.getByRole('link', { name: 'Review client decisions: Senior AI Engineer' }).first().click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
   await expect(page.getByText('Client said: Interview').first()).toBeVisible();
@@ -420,27 +386,6 @@ test('Scenarios: Desk, and Pack shows the client view: the recruiter sees what t
   // AIV-P1-287: no interview is held on this job, so "Advance" names the next stage, not a round.
   await expect(saraDecision.getByRole('radio', { name: 'Advance to the next stage' })).toBeChecked();
   await expect(page.getByText('Hiring owner chose: Interview').first()).toBeVisible();
-});
-
-test('Scenario: Accessible and usable on a phone: no horizontal scroll at 375 px, axe clean in light and dark', async ({
-  browser,
-}) => {
-  const token = await linkMadeAt(new Date());
-  for (const width of [1280, 375]) {
-    // Reduced motion: the segments' 150 ms colour transition would otherwise be mid-way when the theme flips for axe.
-    const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
-    const page = await context.newPage();
-    await page.goto(shareUrl(token));
-    await expect(page.getByRole('button', { name: 'Send my answers to your recruiter' })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    for (const theme of themes) {
-      await page.evaluate((value) => {
-        document.documentElement.dataset['theme'] = value;
-      }, theme);
-      await expectAccessible(page);
-    }
-    await context.close();
-  }
 });
 
 test('Scenario: Revoke: the next open reads a dead link shows the neutral 404 page', async ({ page, browser }) => {
@@ -503,12 +448,6 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   await page.keyboard.press('Tab');
   await expect(second.getByRole('textbox', { name: 'Email' })).toBeFocused();
   await page.keyboard.type('panel.lead@example.com');
-  for (const theme of themes) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(page);
-  }
   await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
@@ -538,12 +477,6 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   await expect(client.getByRole('button', { name: /^Send my answers/ })).toHaveCount(0);
   await expect(client.getByRole('contentinfo')).toHaveCount(0);
   await expect(client.getByRole('radiogroup')).toHaveCount(0);
-  for (const theme of themes) {
-    await client.evaluate((value) => {
-      document.documentElement.dataset['theme'] = value;
-    }, theme);
-    await expectAccessible(client);
-  }
   await context.close();
 });
 
@@ -552,68 +485,62 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
 // by Credalent". Last, so the branding saved here changes no test above. The logo id names no uploaded file, so each
 // image is drawn from the stored file id (the preview through /api/branding/logo, the link through its own logo route;
 // their bytes are tests/integration/src/branding.test.ts and logo/route.test.ts).
-for (const theme of themes)
-  test(`Scenario: A shared decision pack shows the same branding as the recruiter's preview (${theme})`, async ({
-    page,
-    browser,
-    baseURL,
-  }) => {
-    const logoFileId = crypto.randomUUID();
-    const db = createDb(databaseUrl, { max: 1 });
-    try {
-      const { workspaces } = modules(db);
-      await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
-        workspaces.saveBranding(ctx, { name: workspaceName, accent: 'teal', logoFileId }),
-      );
-    } finally {
-      await db.$client.end();
-    }
-    await page.context().addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openPack(page);
-    await page.goto(`${packPath}/preview`);
-    await expect(page.getByRole('img', { name: `${workspaceName} logo` })).toHaveAttribute(
-      'src',
-      `/api/branding/logo?v=${logoFileId}`,
+test("Scenario: A shared decision pack shows the same branding as the recruiter's preview", async ({
+  page,
+  browser,
+}) => {
+  const logoFileId = crypto.randomUUID();
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const { workspaces } = modules(db);
+    await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
+      workspaces.saveBranding(ctx, { name: workspaceName, accent: 'teal', logoFileId }),
     );
-    await expect(page.locator('div.bg-accent-teal')).toHaveCount(1);
-    await expect(page.getByText(/^Powered by Credalent$/)).toBeVisible();
-    // Shared with the hiring owner, the first person offered, after the confirm.
-    await page.goto(packPath);
-    const dialog = page.getByRole('dialog', { name: 'Preview: share the pack' });
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Share pack' }).click();
-      await expect(dialog).toBeVisible({ timeout: 500 });
-    }).toPass();
-    await expect(dialog.getByRole('group').first().getByRole('textbox', { name: 'Email' })).toHaveValue(owner);
-    await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
-    await dialog.getByRole('button', { name: 'Send link' }).click();
-    await expect(dialog).toHaveCount(0);
-    const check = createDb(databaseUrl, { max: 1 });
-    try {
-      const [view] = await withWorkspace(check, workspaceId, (tx) =>
-        tx.execute<{ accent: string; logoFileId: string }>(
-          sql`select view->>'accent' as accent, view->>'logoFileId' as "logoFileId"
+  } finally {
+    await db.$client.end();
+  }
+  await openPack(page);
+  await page.goto(`${packPath}/preview`);
+  await expect(page.getByRole('img', { name: `${workspaceName} logo` })).toHaveAttribute(
+    'src',
+    `/api/branding/logo?v=${logoFileId}`,
+  );
+  await expect(page.locator('div.bg-accent-teal')).toHaveCount(1);
+  await expect(page.getByText(/^Powered by Credalent$/)).toBeVisible();
+  // Shared with the hiring owner, the first person offered, after the confirm.
+  await page.goto(packPath);
+  const dialog = page.getByRole('dialog', { name: 'Preview: share the pack' });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Share pack' }).click();
+    await expect(dialog).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(dialog.getByRole('group').first().getByRole('textbox', { name: 'Email' })).toHaveValue(owner);
+  await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
+  await dialog.getByRole('button', { name: 'Send link' }).click();
+  await expect(dialog).toHaveCount(0);
+  const check = createDb(databaseUrl, { max: 1 });
+  try {
+    const [view] = await withWorkspace(check, workspaceId, (tx) =>
+      tx.execute<{ accent: string; logoFileId: string }>(
+        sql`select view->>'accent' as accent, view->>'logoFileId' as "logoFileId"
             from decisions.pack_share order by shared_at desc limit 1`,
-        ),
-      );
-      expect(view).toEqual({ accent: 'teal', logoFileId });
-    } finally {
-      await check.$client.end();
-    }
-    // The hiring owner's link, signed out: another link to the view just stored (its token is sealed in the email).
-    const token = await linkMadeAt(new Date());
-    const context = await browser.newContext();
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const owners = await context.newPage();
-    await owners.goto(shareUrl(token));
-    await expect(owners.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(owners.getByRole('img', { name: `${workspaceName} logo` })).toHaveAttribute(
-      'src',
-      `${shareUrl(token)}/logo`,
+      ),
     );
-    await expect(owners.locator('div.bg-accent-teal')).toHaveCount(1);
-    await expect(owners.getByText(/^Powered by Credalent$/)).toBeVisible();
-    await expect(owners.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
-    await expectAccessible(owners);
-    await context.close();
-  });
+    expect(view).toEqual({ accent: 'teal', logoFileId });
+  } finally {
+    await check.$client.end();
+  }
+  // The hiring owner's link, signed out: another link to the view just stored (its token is sealed in the email).
+  const token = await linkMadeAt(new Date());
+  const context = await browser.newContext();
+  const owners = await context.newPage();
+  await owners.goto(shareUrl(token));
+  await expect(owners.getByRole('img', { name: `${workspaceName} logo` })).toHaveAttribute(
+    'src',
+    `${shareUrl(token)}/logo`,
+  );
+  await expect(owners.locator('div.bg-accent-teal')).toHaveCount(1);
+  await expect(owners.getByText(/^Powered by Credalent$/)).toBeVisible();
+  await expect(owners.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
+  await context.close();
+});

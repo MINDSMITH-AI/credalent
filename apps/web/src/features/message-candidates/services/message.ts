@@ -6,9 +6,16 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import type { z } from 'zod';
 import { inActiveWorkspace } from '@/server/workspace';
-import { oneSchema, sendSchema, type MessageError, type OneResult, type SendResult } from '../domain/message.ts';
+import {
+  oneSchema,
+  sendAllSchema,
+  sendSchema,
+  type MessageError,
+  type OneResult,
+  type SendResult,
+} from '../domain/message.ts';
 import { MessageRefused } from './recipients.ts';
-import { copyIn, previewIn, sendIn } from './send.ts';
+import { copyIn, previewIn, sendAllIn, sendIn } from './send.ts';
 
 // The server actions of Message candidates (AIV-P2-073, AIV-P2-074). Each validates its input (AGENTS.md 3.7) and runs
 // in the member's active workspace; `recipientsOf` authorises `candidate.message` on the job (403 for anyone else).
@@ -46,6 +53,17 @@ async function run<S extends z.ZodType, T>(
 /** "Send" in the confirm card: one email per person, audited last (`sendIn`). */
 export async function sendMessage(input: unknown): Promise<SendResult> {
   const sent = await run(sendSchema, input, sendIn, 'message send failed');
+  return typeof sent === 'number' ? { status: 'sent', count: sent } : sent;
+}
+
+/**
+ * "Send all N" in its confirm card (AIV-P1-515): every decision group's emails in one transaction. `confirmed` only marks
+ * the request as coming from the confirm card (the schema refuses one without it); the server re-checks every
+ * recipient (each must hold that recorded decision on the pack), the job and the member's authorisation, and the
+ * OUTBOUND gate, as for one send.
+ */
+export async function sendAllMessages(input: unknown): Promise<SendResult> {
+  const sent = await run(sendAllSchema, input, sendAllIn, 'message send all failed');
   return typeof sent === 'number' ? { status: 'sent', count: sent } : sent;
 }
 

@@ -1,5 +1,13 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, ProvenanceTag, ScoreWithUncertainty, StatusBadge, StrengthMeter, ValueBasis } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  ProvenanceTag,
+  ScoreWithUncertainty,
+  StatusBadge,
+  StrengthMeter,
+  ValueBasis,
+} from '@credalent/ui';
 import type { CandidateView, CardEvidence, RequestReply } from '../domain/candidate.ts';
 
 // The candidate card for ChatGPT and Claude (AIV-P1-239): get_candidate_evidence's result condensed from the Candidate
@@ -136,7 +144,7 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
           <div aria-live="polite" className="flex flex-col gap-2">
             {requesting && <p className="text-meta text-text-2">{t('mcpWidgets.candidate.requesting')}</p>}
             {reply && (
-              <div className="flex flex-col gap-1 rounded-card border border-border p-3">
+              <Card tone="inset" contentClassName="flex flex-col gap-1">
                 {reply.preview && <p className="font-semibold">{t('mcpWidgets.candidate.preview')}</p>}
                 <p className="text-meta whitespace-pre-line">{reply.text}</p>
                 {reply.preview && reply.link && (
@@ -153,7 +161,7 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
                     </a>
                   </p>
                 )}
-              </div>
+              </Card>
             )}
           </div>
           {failed && (

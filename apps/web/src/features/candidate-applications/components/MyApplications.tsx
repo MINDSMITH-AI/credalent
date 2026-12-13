@@ -38,10 +38,12 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
         )}
       </div>
       {waiting.map(({ id, title, request }, i) => (
-        <section
+        <Card
+          as="section"
+          tone="ink"
           key={id}
           aria-labelledby={`request-${request.id}`}
-          className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-card border border-text bg-surface px-6 py-5 shadow-1"
+          contentClassName="flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
         >
           <div className="flex flex-1 basis-90 flex-col gap-1">
             <h2 id={`request-${request.id}`} className="text-[16px] leading-6 font-semibold">
@@ -64,7 +66,7 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
           >
             {t('myApplications.addEvidence')}
           </Link>
-        </section>
+        </Card>
       ))}
       {applications.length === 0 ? (
         <div className="flex flex-col items-start gap-3">

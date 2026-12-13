@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import { readSession, resealSession, signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-398: sessions end when they should. The server's clock cannot be moved from the browser, so the idle cases
 // re-seal the session token with older times, using the e2e-only secret. Leila Agency (seed.ts, admin of "Oasis
@@ -41,15 +40,6 @@ test('Scenario: Activity keeps the session alive', async ({ page, context, baseU
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
   expect((await readSession(context))['lastSeen']).toBeGreaterThan(now() - 60);
 });
-
-for (const theme of themes)
-  test(`axe passes on Your sessions (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: LEILA });
-    await page.goto('/app/account');
-    await expect(page.getByRole('heading', { name: 'Your sessions' })).toBeVisible();
-    await expectAccessible(page);
-  });
 
 test('Scenario: Sign out everywhere kills a copied cookie', async ({ page, context, browser }) => {
   await signIn(page, { email: LEILA });

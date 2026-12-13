@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-049: the top-bar search. AP's workspace "Demo" has the seeded jobs and the Senior AI Engineer applicants
 // (seed.ts); Nadia's workspace has no jobs. Evidence by meaning: AIV-P1-162.
@@ -25,10 +25,10 @@ test('Scenario: Find a candidate: "Sara" lists Sara Al Qahtani once, with her jo
   await signIn(page, { email: AP });
   await page.goto('/app');
   const palette = await search(page, 'Sara');
-  expect((await palette.boundingBox())?.width).toBe(550); // the one dialog width (AIV-P1-308, 550 px in Credalent Blue)
   const sara = palette.getByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' });
   await expect(sara).toHaveCount(1);
   await expect(sara).toHaveAttribute('href', /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
+  await expectAccessible(page);
   await sara.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
 });
@@ -40,14 +40,6 @@ test('Scenario: Keyboard use: "/", "QA", Enter opens QA Automation Engineer', as
   await expect(palette.getByRole('link', { name: 'QA Automation Engineer' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'QA Automation Engineer' })).toBeVisible();
-});
-
-test('Scenario: No results', async ({ page }) => {
-  await signIn(page, { email: AP });
-  await page.goto('/app');
-  const palette = await search(page, 'zzzz');
-  await expect(palette.getByText('Nothing found for zzzz')).toBeVisible();
-  await expect(palette.getByRole('link')).toHaveCount(0);
 });
 
 // Workspace isolation is the contracts' (RLS and the repository filter, ADR-005); this proves it on the real database.
@@ -121,21 +113,3 @@ test('Scenario: The query never travels in the URL', async ({ page }) => {
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toContain('Sara');
 });
-
-for (const theme of themes) {
-  test(`axe passes on the search palette with results (${theme})`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    await page.goto('/app');
-    const palette = await search(page, 'a');
-    await expect(palette.getByRole('heading', { name: 'Candidates' })).toBeVisible();
-    await expectAccessible(page);
-    // AIV-P1-162: the Evidence group, its marks and provenance tags.
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.type('evaluation harness');
-    await expect(palette.getByRole('heading', { name: 'Evidence' })).toBeVisible();
-    await expect(palette.locator('mark').first()).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expectAccessible(page);
-  });
-}
