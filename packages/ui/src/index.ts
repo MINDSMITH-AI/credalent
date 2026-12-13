@@ -1,4 +1,4 @@
-export { Accordion } from './Accordion.tsx';
+export { Accordion, AccordionGroup } from './Accordion.tsx';
 export type { AccordionProps } from './Accordion.tsx';
 export { Button, buttonClassName } from './Button.tsx';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button.tsx';
@@ -12,8 +12,8 @@ export { IconButton } from './IconButton.tsx';
 export { IconChip } from './IconChip.tsx';
 export type { IconChipProps } from './IconChip.tsx';
 export type { IconButtonProps } from './IconButton.tsx';
-export { Input, Label, Select, Textarea } from './Field.tsx';
-export type { InputProps, LabelProps, SelectProps, TextareaProps } from './Field.tsx';
+export { Field, Input, Label, Select, Textarea } from './Field.tsx';
+export type { FieldControlProps, FieldProps, InputProps, LabelProps, SelectProps, TextareaProps } from './Field.tsx';
 export { IconRadioGroup, RadioGroup, SegmentedControl } from './RadioGroup.tsx';
 export type { ChoiceOption, RadioGroupProps } from './RadioGroup.tsx';
 export { Toast, ToastProvider } from './Toast.tsx';

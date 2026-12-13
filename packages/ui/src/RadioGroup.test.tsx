@@ -102,3 +102,11 @@ describe('RadioGroup', () => {
     }
   });
 });
+
+describe('RadioGroup size', () => {
+  // SAFETY: mutation check: size-4.5 -> size-4 -> failed
+  it('the radio input is 18 px', () => {
+    render(<RadioGroup legend="Shown in evidence" options={shown} />);
+    expect(screen.getByRole('radio', { name: 'Not shown' }).className.split(' ')).toContain('size-4.5');
+  });
+});

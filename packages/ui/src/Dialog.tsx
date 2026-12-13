@@ -110,7 +110,7 @@ export function Dialog({
                 ? 'max-w-md border-s'
                 : 'max-w-137.5 rounded-dialog border max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0',
               'pb-8 has-data-dialog-footer:pb-0',
-              'transition-[opacity,translate] duration-motion ease-case starting:opacity-0 max-sm:starting:translate-y-8 motion-reduce:transition-none',
+              'transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none',
               className,
             )}
             {...(description ? {} : { 'aria-describedby': undefined })}
