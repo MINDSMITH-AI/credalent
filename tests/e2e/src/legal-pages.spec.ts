@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-492: Privacy, Terms and Contact exist, the site promises no CV check, and no public link is a 404.
@@ -49,7 +50,7 @@ test('Scenario: candidate signup does not promise a CV check', async ({ page }) 
 test('Scenario: every link on the public pages resolves', async ({ page, request }) => {
   const hrefs = new Set<string>();
   for (const path of ['/', '/candidates', '/candidates/signup', '/jobs']) {
-    await page.goto(path);
+    expect((await page.goto(path))?.ok(), path).toBe(true);
     for (const href of await links(page)) hrefs.add(href);
   }
   expect(hrefs.size).toBeGreaterThan(0);

@@ -2,7 +2,9 @@
 // and footer, one 720 px reading column). Deviation: the header carries the three notices as its links, not the website's
 // section anchors, so a reader can move between them.
 import { buttonClassName, Logo, PublicFooter, PublicHeader } from '@credalent/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
+import { column } from '@/features/marketing-home/domain/layout.ts';
 import type { ReactNode } from 'react';
 
 export type LegalPageProps = {
@@ -23,7 +25,6 @@ export type LegalPageProps = {
   themeControl: ReactNode;
 };
 
-const column = 'mx-auto w-full max-w-300 px-[clamp(20px,4vw,40px)]';
 const navLink =
   'inline-flex min-h-11 items-center px-1.5 font-medium text-text-2 hover:text-text aria-[current=page]:text-text aria-[current=page]:underline aria-[current=page]:underline-offset-8';
 
@@ -42,7 +43,7 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
         navClassName="md:gap-x-4"
       >
         {nav.map((n) => (
-          <Link key={n.key} href={n.href as never} aria-current={n.current ? 'page' : undefined} className={navLink}>
+          <Link key={n.key} href={n.href as Route} aria-current={n.current ? 'page' : undefined} className={navLink}>
             {n.label}
           </Link>
         ))}

@@ -3,12 +3,13 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { LegalPage } from '@/features/legal-pages/components/LegalPage.tsx';
 import { isLegalDoc, legalDocs, legalUpdated } from '@/features/legal-pages/domain/documents.ts';
+import { policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { env } from '@/server/env';
 import { ThemeControl } from '../../ThemeControl.tsx';
 
 // Only the three notices exist under this segment; every other address is the app's 404.
 export const dynamicParams = false;
-export const generateStaticParams = () => Object.keys(legalDocs).map((doc) => ({ doc }));
+export const generateStaticParams = () => policyLinks.map(({ key }) => ({ doc: key }));
 
 export async function generateMetadata({ params }: PageProps<'/[doc]'>): Promise<Metadata> {
   const { doc } = await params;
@@ -22,7 +23,7 @@ export default async function LegalDocPage({ params }: PageProps<'/[doc]'>) {
   const { doc } = await params;
   if (!isLegalDoc(doc)) notFound();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  // The contact address is the team inbox, set per environment; without it the page still tells the reader to ask their pilot contact.
+  // The contact address is the team inbox, set per environment; without it the page says to ask the hiring team (not set on Azure yet).
   const inbox = env().TEAM_INBOX;
   return (
     <LegalPage
@@ -36,7 +37,7 @@ export default async function LegalDocPage({ params }: PageProps<'/[doc]'>) {
         copyright: t('publicShell.footer.copyright', { year: new Date().getUTCFullYear() }),
         residency: t('publicShell.footer.residency'),
       }}
-      nav={(Object.keys(legalDocs) as (keyof typeof legalDocs)[]).map((key) => ({
+      nav={policyLinks.map(({ key }) => ({
         key,
         label: t(`publicShell.footer.${key}`),
         href: `/${key}`,
@@ -48,7 +49,9 @@ export default async function LegalDocPage({ params }: PageProps<'/[doc]'>) {
         key,
         // The cast: the key is a doc's section, never another doc's; documents.test.ts checks every pair exists.
         title: t(`legal.${doc}.${key}.title` as 'legal.privacy.collect.title'),
-        body: t(`legal.${doc}.${key}.body` as 'legal.privacy.collect.body'),
+        body: t(
+          `legal.${doc}.${key}.${doc === 'contact' && key === 'general' && !inbox ? 'bodyNoInbox' : 'body'}` as 'legal.privacy.collect.body',
+        ),
         mailto: doc === 'contact' && key === 'general' ? inbox : undefined,
       }))}
       themeControl={<ThemeControl />}

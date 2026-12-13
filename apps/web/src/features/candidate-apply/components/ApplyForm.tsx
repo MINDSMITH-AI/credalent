@@ -22,6 +22,7 @@ import { candidateEvidenceText } from '@/features/public-jobs/domain/jobs-list.t
 // - no GitHub login field: the artboard has none, so a repository link is read by its address alone;
 // - error and failure lines (words in ink, never colour alone) are not drawn by the artboard, nor the refusal of a form
 //   sent after the job's close day (AIV-P3-017: no artboard draws the dates);
+// - the consent line links the privacy notice, which the artboard does not draw (AIV-P1-492);
 // - the sent state keeps the breadcrumb and heading but drops the lead, which describes the form it replaces;
 // - the heading uses the product type token (text-title), not the artboard's 32 px;
 // - the sent copy names the job's own competency count in words (the artboard says "six"); the email is the

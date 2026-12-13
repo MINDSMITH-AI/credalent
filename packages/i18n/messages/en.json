@@ -25,7 +25,7 @@
       "title": "Privacy",
       "collect": {
         "title": "What we collect",
-        "body": "When you apply for a job, Credalent holds what you give it: your name, contact details, CV, the links to your work and any files you add, and your answers to a recruiter’s evidence requests. When a recruiter uses Credalent, it also holds their name, work email and the jobs they manage."
+        "body": "When you apply for a job, or a recruiter adds you from a CV they received, Credalent holds what you give it: your name, contact details, CV, the links to your work and any files you add, and your answers to a recruiter’s evidence requests. When a recruiter uses Credalent, it also holds their name, work email and the jobs they manage."
       },
       "why": {
         "title": "Why we use it",
@@ -33,7 +33,7 @@
       },
       "where": {
         "title": "Where it is stored",
-        "body": "Your data is stored in the UAE, in Microsoft Azure UAE North, and stays there. Your contact details stay private from a client or hiring owner until you accept an introduction."
+        "body": "Credalent’s database and files are in Microsoft Azure UAE North, in the UAE. Recruiters’ sign-in details are held by Microsoft’s directory service, which may be outside the UAE. If a recruiter’s workspace turns on the ChatGPT or Claude connector, what that recruiter asks their assistant for goes to OpenAI or Anthropic outside the UAE; the connector’s settings list exactly what. Your contact details stay private from a client or hiring owner until you accept an introduction."
       },
       "ai": {
         "title": "How we use AI",
@@ -45,15 +45,15 @@
       },
       "keep": {
         "title": "How long we keep it",
-        "body": "For as long as the job’s hiring team needs it, and no longer than the retention period agreed with them. We delete it sooner when you ask."
+        "body": "For as long as the hiring team needs it for the job. We delete it when you ask."
       },
       "rights": {
         "title": "Your rights",
-        "body": "You can ask for a copy of your data or for it to be deleted at any time. Use the Contact page, say which job you applied to, and we will confirm it by email once it is done."
+        "body": "You can ask for a copy of your data or for it to be deleted at any time. Use the Contact page, tell us the email address we hold for you, and we will confirm by email once it is done."
       },
       "processors": {
         "title": "Who processes it for us",
-        "body": "Microsoft Azure hosts Credalent and runs its AI models, in the UAE. We name any other company that handles your data here before it does."
+        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above."
       }
     },
     "terms": {
@@ -87,11 +87,12 @@
       "title": "Contact",
       "general": {
         "title": "Write to us",
-        "body": "For questions about Credalent, or help with the pilot, write to the address below. If you are in the pilot, your Credalent contact can also help."
+        "body": "For questions about Credalent, or help with the pilot, write to the address below. If you are in the pilot, your Credalent contact can also help.",
+        "bodyNoInbox": "Our contact address is shared with pilot teams. If you applied for a job, ask the hiring team that received your application, and they will pass your request to us."
       },
       "data": {
         "title": "Ask about your data",
-        "body": "To ask for a copy of your data or to have it deleted, write to the same address. Tell us the job you applied to and the email you used. We will reply by email, and confirm once it is done."
+        "body": "To ask for a copy of your data or to have it deleted, use the contact above and tell us the email address you used. We will reply by email, and confirm once it is done."
       }
     }
   },
