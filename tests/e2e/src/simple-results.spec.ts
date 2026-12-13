@@ -26,7 +26,8 @@ test('Scenario: the head, the Kpis and everyone highest first, with no verdict w
   await expect(page.getByText('get_ranking', { exact: true })).toBeVisible();
   await expect(page.getByText('choose_for_interview', { exact: true })).toBeVisible();
   const counts = page.getByRole('region', { name: 'At a glance' });
-  await expect(counts).toContainText('Candidates assessed8of 8');
+  await expect(counts).toContainText('Candidates assessed8of 9');
+  // The seed has nine applicants for this job, one not assessed yet: the Kpi states that basis; the table lists the 8.
   // Sara alone: her checked repository verifies most of her match; the others' matches are too small (seed.ts).
   await expect(counts).toContainText('Ready to interview1');
   await expect(counts).toContainText('Open claims');
@@ -153,7 +154,8 @@ for (const theme of themes) {
       .getByRole('region', { name: 'Ranked candidates' })
       .getByRole('button', { name: 'Show details, Sara Al Qahtani' })
       .click();
-    await expect(page.getByText('Strongest evidence')).toBeVisible();
+    // Credalent Blue: every row's closed panel stays in the page, hidden; only the opened row's shows.
+    await expect(page.getByText('Strongest evidence').filter({ visible: true })).toBeVisible();
     await expectAccessible(page);
   });
 }

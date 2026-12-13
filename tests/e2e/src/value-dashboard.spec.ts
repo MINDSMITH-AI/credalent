@@ -232,7 +232,7 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   );
   await expect(northStar(page)).toContainText('12.6');
   await expect(northStar(page)).toContainText('—');
-  await expect(metric(page, 'Hiring owner hours per hire')).toContainText('Baseline: about 24 h');
+  await expect(metric(page, 'Hiring owner hours per hire')).toContainText(/about 24 hBaseline/);
   await expect(metric(page, 'Hires performing at 6 months')).toContainText('Not yet available');
   const thin = page.getByRole('region', { name: 'Where evidence is thin' });
   await expect(thin.getByRole('listitem').filter({ hasText: 'Arabic and bilingual NLP' })).toContainText(
@@ -267,15 +267,8 @@ for (const [width, height] of [
   test(`the value dashboard's two rows share column x positions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openValue(page);
-    const x = async (name: string) =>
-      (
-        await (
-          name === 'Supporting metrics'
-            ? // Not a landmark (axe landmark-unique): its card is the table's parent section.
-              page.getByRole('table', { name }).locator('xpath=ancestor::section[1]')
-            : page.getByRole('region', { name })
-        ).boundingBox()
-      )?.x;
+    // Credalent Blue: Supporting metrics is a region of Kpi cards, no longer a table.
+    const x = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.x;
     const second = await x('Where evidence is thin');
     expect(await x('Supporting metrics')).toBe(second);
     if (width >= 1024) expect(await x('Interviews per hire')).toBe(await x('Needs a human decision'));

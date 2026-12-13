@@ -75,12 +75,12 @@ export function JobCard({
           <Briefcase aria-hidden="true" className="size-4.5" />
         </Tile>
         <div className="min-w-0 flex-1">
-          <h3 className="text-card text-text">
+          <h2 className="text-card text-text">
             {/* jobHref builds the path from the job id, which typed routes cannot check. */}
             <Link href={jobHref(row) as Route} className="underline-offset-2 hover:underline">
               {row.title}
             </Link>
-          </h3>
+          </h2>
           <span className="block text-meta text-text-2">
             {[row.client ?? (agency ? t('ourTeam') : row.team), row.location].filter(Boolean).join(' · ')}
           </span>

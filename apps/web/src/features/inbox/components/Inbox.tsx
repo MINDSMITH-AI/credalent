@@ -117,6 +117,7 @@ export function Inbox({
           </div>
         ) : ready && ready.rows.length === 0 ? (
           <Empty
+            level={2}
             title={ready.data.rows.length > 0 ? t('emptyView') : t('empty')}
             action={
               ready.data.rows.length === 0 ? (
