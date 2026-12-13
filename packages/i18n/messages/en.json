@@ -1423,8 +1423,6 @@
       "pending": "First pass not run yet"
     },
     "restsOn": {
-      "markLabel": "cited evidence",
-      "source": "Cited from the application",
       "cvOnly": "CV only. Every must-have rests on a claim.",
       "sameCv": "The same CV sent to {count, plural, =2 {both jobs} =3 {all three jobs} =4 {all four jobs} =5 {all five jobs} other {all # jobs}}. Nothing to inspect yet.",
       "unavailable": "Summary not available yet"
@@ -3088,8 +3086,7 @@
       "edit": "Edit your view of {name}",
       "leaveOut": "Leave out the draft for {name}",
       "sources": "Cited sources",
-      "mark": "cited evidence",
-      "unlabelled": "Evidence"
+      "mark": "cited evidence"
     },
     "go": "Go to Interviews",
     "six": "Six candidates to check",

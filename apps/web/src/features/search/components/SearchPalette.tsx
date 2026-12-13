@@ -170,7 +170,7 @@ export function SearchPalette({ view }: { view: SearchView }) {
                         onClick={view.onChosen}
                       >
                         {item.name && <span>{item.name}</span>}
-                        <span className="line-clamp-2 font-normal text-text-2">
+                        <span className="font-normal text-text-2">
                           {marked(item.excerpt, marks.excerpt, item.itemId, t('marked'), item.label)}
                         </span>
                         <ProvenanceTag provenance={item.provenance} label={provenance} />

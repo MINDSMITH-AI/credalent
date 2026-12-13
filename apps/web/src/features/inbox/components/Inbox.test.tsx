@@ -125,15 +125,11 @@ describe('Inbox', () => {
     ]);
   });
 
-  it('marks a cited line with the highlighter, and never a claim', () => {
+  it('draws no highlight without a source label, and never marks a claim', () => {
     show(<Inbox view={ready()} />);
-    // Only the quoted phrase is marked, never the rest of the AI's line.
-    expect(within(rowOf('Fatima Al Hammadi')).getByText('148 of 171 test cases').closest('mark')).not.toBeNull();
-    expect(
-      within(rowOf('Fatima Al Hammadi'))
-        .getByText(/in checkout-e2e are hers\./)
-        .closest('mark'),
-    ).toBeNull();
+    // The citation carries no source label, so the line is plain text rather than a highlight with an invented source.
+    expect(within(rowOf('Fatima Al Hammadi')).getByText(/148 of 171 test cases/)).toBeTruthy();
+    expect(rowOf('Fatima Al Hammadi').querySelector('mark')).toBeNull();
     expect(within(rowOf('Fatima Al Hammadi')).getByRole('link', { name: 'Assess fully' }).getAttribute('href')).toBe(
       '/app/candidates/p-fatima?job=j-qa',
     );

@@ -9,7 +9,6 @@ import {
   Checkbox,
   Chip,
   ClockIcon,
-  EvidenceHighlight,
   Mix,
   Note,
   PeopleIcon,
@@ -201,17 +200,6 @@ function RestsOn({ row }: { row: InboxRow }) {
         <ProvenanceTag provenance="claim" label={t('evidence.provenance.claim')} /> {restsOn.text}
       </p>
     );
-  const cited = restsOn.citations.find(({ quote }) => quote !== '' && restsOn.text.includes(quote));
-  if (!cited) return <p>{restsOn.text}</p>;
-  const start = restsOn.text.indexOf(cited.quote);
-  return (
-    <p>
-      <EvidenceHighlight
-        text={restsOn.text}
-        citations={[{ start, end: start + cited.quote.length, sourceId: cited.itemId }]}
-        markLabel={t('inbox.restsOn.markLabel')}
-        source={t('inbox.restsOn.source')}
-      />
-    </p>
-  );
+  // shortcut: the citation carries no source label, so the line is plain text, never a highlight with an invented source; carry the label into restsOn to highlight it again.
+  return <p>{restsOn.text}</p>;
 }

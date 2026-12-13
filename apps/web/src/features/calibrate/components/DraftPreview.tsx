@@ -156,7 +156,7 @@ function DraftCard({
                   text={c.quote}
                   citations={[{ start: 0, end: c.quote.length, sourceId: c.itemId }]}
                   markLabel={t('draft.mark')}
-                  source={c.label || t('draft.unlabelled')}
+                  source={c.label}
                 />
               </li>
             ))}

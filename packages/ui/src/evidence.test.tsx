@@ -290,6 +290,12 @@ describe('Scenario: A highlight always carries its source (AIV-P1-520)', () => {
     warn.mockRestore();
   });
 
+  // SAFETY: mutation check: dropped `sorted.length > 0` from `sourced` -> this test failed (a source line with nothing cited)
+  it('no citation drawn, no source line', () => {
+    const { container } = render(<EvidenceHighlight text="plain words" citations={[]} markLabel="m" source="repo" />);
+    expect(container.textContent).toBe('plain words');
+  });
+
   it('typecheck: source is required', () => {
     // @ts-expect-error source is a required prop: a highlight with nothing to inspect does not compile
     const element = <EvidenceHighlight text="a" citations={[]} markLabel="m" />;

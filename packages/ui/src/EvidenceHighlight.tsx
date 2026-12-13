@@ -32,7 +32,7 @@ export function EvidenceHighlight({ text, citations, markLabel, source }: Eviden
       !splitsPair(text, c.end),
   );
   // An empty source is as good as none: a highlight nobody can inspect is never drawn (AGENTS.md 1.6).
-  const sourced = source !== null && source !== undefined && source !== false && source !== '';
+  const sourced = sorted.length > 0 && source !== null && source !== undefined && source !== false && source !== '';
   if (!valid || !sourced) {
     if (!valid && process.env['NODE_ENV'] !== 'production') {
       // Offsets only: the text is candidate evidence and never goes to a log (AGENTS.md 1.2).
