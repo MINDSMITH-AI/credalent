@@ -215,7 +215,7 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
       </IntlProvider>,
     );
     expect(screen.getByText('Ask Credalent, or let your agent do it')).toBeTruthy();
-    expect(screen.getByText('get_interview_links')).toBeTruthy();
+    expect(screen.getByText('Show a job’s interviews and decision pack')).toBeTruthy();
   });
 
   it('shows "Unassessed" with its icon on a row, and not again inside the opened card', async () => {

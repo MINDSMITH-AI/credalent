@@ -280,7 +280,7 @@ function Ask({ onAsk }: { onAsk: (question: string) => void }) {
       prompt={t('assistant.strip')}
       suggestions={[{ id: question, label: question }]}
       onSelect={onAsk}
-      tool="get_ranking"
+      actions={[t('mcp.titles.get_ranking')]}
     />
   );
 }

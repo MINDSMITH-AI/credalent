@@ -74,6 +74,7 @@ export type AddCvsProps = {
 
 export function AddCvs({ view, hrefs, onFiles, upload, onAsk }: AddCvsProps) {
   const t = useTranslations('importPage.simple');
+  const titles = useTranslations('mcp.titles');
   // Focus returns to "Choose files" when the dialog closes, else to the heading.
   const chooser = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -98,7 +99,7 @@ export function AddCvs({ view, hrefs, onFiles, upload, onAsk }: AddCvsProps) {
           prompt={t('agent.prompt')}
           suggestions={[{ id: 'email', label: t('agent.email') }]}
           onSelect={() => onAsk(t('agent.email'))}
-          tool={['add_cvs_from_chat', 'get_cv_upload_link']}
+          actions={[titles('add_cvs_from_chat'), titles('get_cv_upload_link')]}
           confirmNote={t('agent.confirmNote')}
         />
       )}
