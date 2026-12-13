@@ -920,7 +920,8 @@ for (const theme of themes) {
     await openPreview(page);
     const names = await candidates(page).getByRole('heading', { level: 4 }).allTextContents();
     await page.emulateMedia({ media: 'print' });
-    const band = shortlist(page).locator(':scope > div').first();
+    // The accent band is the header's parent: the Card wraps the pack in its own unpainted body div.
+    const band = shortlist(page).locator('header').first().locator('xpath=..');
     expect(await css(band, 'background-color')).not.toBe('rgba(0, 0, 0, 0)');
     await expect(band.locator('header')).toContainText('Confidential');
     await expect(

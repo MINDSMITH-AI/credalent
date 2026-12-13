@@ -29,7 +29,7 @@ export function Agent({ prompt, suggestions, onSelect, tool, confirmNote, classN
         className,
       )}
     >
-      <p className="min-w-50 flex-1 text-label font-bold">
+      <p className="min-w-0 flex-1 basis-50 text-label font-bold">
         {prompt}
         {confirmNote && <span className="block text-meta font-normal">{confirmNote}</span>}
       </p>

@@ -290,14 +290,14 @@ test('Scenario: Remind me about a scorecard: by keyboard, whatever the hour', as
   const open = async () => {
     await page.goto('/app/interviews');
     await hydrated(page.getByRole('radio', { name: 'List' }));
-    // The list row of the due interview opens it in "Selected" (the old "N scorecards due" button is gone).
-    await page.getByRole('button', { name: /Omar Al Suwaidi, Round 1/ }).click();
+    // "Up next" while it runs, the "Waiting on you" row once it is due: either opens it in "Selected".
+    await page.getByRole('button', { name: /Omar Al Suwaidi.*Round 1/ }).click();
   };
   // While it ran: its scorecard can be opened, and no reminder is offered yet.
   await page.clock.setFixedTime(new Date(`${gulfDay(1)}T10:20:00+04:00`));
   await page.goto('/app/interviews');
   await hydrated(page.getByRole('radio', { name: 'List' }));
-  await page.getByRole('button', { name: /Omar Al Suwaidi, Round 1/ }).click();
+  await page.getByRole('button', { name: /Omar Al Suwaidi.*Round 1/ }).click();
   await expect(selected.getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
   await expect(remind).toHaveCount(0);
   // The button follows the browser's clock, which stands before 17:00. The server keeps its own: what it answers decides

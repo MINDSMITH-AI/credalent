@@ -323,6 +323,8 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await preview.getByRole('button', { name: 'Send 2 requests' }).click();
   await expect(page.getByText('2 evidence requests sent. My desk will tell you if anyone goes quiet.')).toBeVisible();
   expect(await queued()).toBe(2);
+  // The refresh after the send re-streams the page's metadata; axe needs the title back (every page has one, WCAG 2.4.2).
+  await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
   await expectAccessibleInBothThemes(page);
 
   // Maria's request is sent through the module; she opens its link and answers with a link to her work.

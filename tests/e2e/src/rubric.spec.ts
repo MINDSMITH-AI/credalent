@@ -120,7 +120,9 @@ test('Scenario: Hiring owner can read; an interviewer not on this job gets 403',
   expect(refused?.status()).toBe(403);
   // Nothing of the job reaches the response: no competency, and opaque ids only in the URL.
   const body = (await refused?.text()) ?? '';
-  expect(body).not.toContain('LLM systems in production');
+  // Not "LLM systems in production": the message catalogue every page ships holds it as static sample copy.
+  expect(body).not.toContain('Cost and reliability');
+  expect(body).not.toContain('Arabic and bilingual NLP');
   // Nor a candidate seeded on the job.
   expect(body).not.toContain('Sara Al Qahtani');
   expect(url).toMatch(/\/app\/jobs\/[0-9a-f-]{36}\/rubric$/);

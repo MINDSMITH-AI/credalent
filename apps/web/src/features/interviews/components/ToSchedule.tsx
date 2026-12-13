@@ -48,7 +48,7 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
       {due.length > 0 && (
         <Group label={c('due')}>
           {due.map((row) => (
-            <Due key={row.id} row={row} />
+            <Due key={row.id} row={row} onSelect={view.onSelect} />
           ))}
         </Group>
       )}
@@ -98,7 +98,7 @@ function Who({ row }: { row: InterviewRow }) {
   const c = useTranslations('interviews.calendar.queue');
   const round = row.roundName ?? t('roundNumber', { n: row.round });
   return (
-    <span className="min-w-0 flex-1">
+    <span className="min-w-0 flex-1 basis-40">
       <b className="block">{row.candidate ?? t('unnamed')}</b>
       <span className="block text-meta text-text-2">
         {row.ownerJoin
@@ -111,18 +111,23 @@ function Who({ row }: { row: InterviewRow }) {
 }
 
 /** A scorecard that is due: its chip and "Open scorecard". */
-function Due({ row }: { row: InterviewRow }) {
+function Due({ row, onSelect }: { row: InterviewRow; onSelect: (id: string) => void }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar.queue');
   const name = row.candidate ?? t('unnamed');
   return (
     <li className={ROW}>
-      <span className="min-w-0 flex-1">
+      {/* Shows it in "Selected", where "Remind me" is; a due interview has no event to click in the list. */}
+      <button
+        type="button"
+        onClick={() => onSelect(row.id)}
+        className="min-w-0 flex-1 basis-40 cursor-pointer text-start"
+      >
         <b className="block">{name}</b>
         <span className="block text-meta text-text-2">
           {c('dueMeta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}
         </span>
-      </span>
+      </button>
       <Chip tone="err" icon={<PenIcon className="size-3.5" />}>
         {c('dueChip')}
       </Chip>
@@ -230,7 +235,7 @@ function Record({ row }: { row: InterviewRow }) {
   const c = useTranslations('interviews.calendar');
   return (
     <li className={ROW}>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-40">
         <b className="block">{row.candidate ?? t('unnamed')}</b>
         <span className="block text-meta text-text-2">
           {c('meta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}
