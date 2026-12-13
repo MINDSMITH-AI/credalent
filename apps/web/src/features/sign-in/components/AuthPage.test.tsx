@@ -25,9 +25,9 @@ const proof = {
       text="Wrote it: 412 of 460 commits."
       citations={[{ start: 10, end: 29, sourceId: 's' }]}
       markLabel="cited evidence"
+      source="Evidence · commit history"
     />
   ),
-  source: 'Evidence · commit history',
 };
 
 describe('AuthPage', () => {

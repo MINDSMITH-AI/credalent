@@ -220,6 +220,13 @@
     stroke: CanvasText;
   }
 }
+@utility ring-ok {
+  stroke: var(--data-teal);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+  }
+}
 @utility ring-claim {
   stroke: var(--claim-b);
   @media (forced-colors: active) {

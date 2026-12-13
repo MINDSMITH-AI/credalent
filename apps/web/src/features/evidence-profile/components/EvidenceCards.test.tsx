@@ -32,7 +32,16 @@ const card = (competencyId: string, name: string): EvidenceCard => ({
   name,
   weightPercent: 50,
   lead: { strength: 'medium', provenance: 'submitted' },
-  items: [{ id: 'i1', excerpt: 'In week 1 the harness measured recall.', date: null, highlighted: true, own: null }],
+  items: [
+    {
+      id: 'i1',
+      excerpt: 'In week 1 the harness measured recall.',
+      date: null,
+      source: 'Test source',
+      highlighted: true,
+      own: null,
+    },
+  ],
   sources: [{ key: 's1', kind: 'text', text: 'Evaluating retrieval' }],
   claimOnly: false,
   limits: ['Shows the write-up, not who did the work.'],
@@ -90,7 +99,16 @@ describe('EvidenceCards: a flagged source cited on two competencies', () => {
 // AIV-P1-251: a CV role reads with its dates, each its own excerpt; a highlighted item marks both, a claim neither.
 const role = (highlighted: boolean): EvidenceCard => ({
   ...card('c1', 'Test automation'),
-  items: [{ id: 'r1', excerpt: 'Test Automation Lead', date: 'Mar 2022 – Present', highlighted, own: null }],
+  items: [
+    {
+      id: 'r1',
+      excerpt: 'Test Automation Lead',
+      date: 'Mar 2022 – Present',
+      ...(highlighted && { source: 'Test source' }),
+      highlighted,
+      own: null,
+    },
+  ],
   sources: [{ key: 's1', kind: 'text', text: 'CV, page 1' }],
 });
 const drawRole = (highlighted: boolean) => {
@@ -224,8 +242,22 @@ describe('EvidenceCards: a contradiction to check', () => {
       ...card('c4', 'End-to-end testing'),
       lead: { strength: 'supporting', provenance: 'claim' },
       items: [
-        { id: 'cv', excerpt: 'Led a team of 4 engineers', date: null, highlighted: false, own: null },
-        { id: 'doc', excerpt: 'built by a team of 9 engineers', date: null, highlighted: false, own: null },
+        {
+          id: 'cv',
+          excerpt: 'Led a team of 4 engineers',
+          date: null,
+          source: 'Test source',
+          highlighted: false,
+          own: null,
+        },
+        {
+          id: 'doc',
+          excerpt: 'built by a team of 9 engineers',
+          date: null,
+          source: 'Test source',
+          highlighted: false,
+          own: null,
+        },
       ],
       sources: [
         { key: 'cv', kind: 'text', text: 'CV' },
@@ -305,7 +337,9 @@ describe("EvidenceCards: an interviewer's Not shown is a finding", () => {
   const claimed: EvidenceCard = {
     ...plain,
     lead: { strength: 'supporting', provenance: 'claim' },
-    items: [{ id: 'i-cv', excerpt: 'Led a team of 12.', date: null, highlighted: false, own: null }],
+    items: [
+      { id: 'i-cv', excerpt: 'Led a team of 12.', date: null, source: 'Test source', highlighted: false, own: null },
+    ],
     claimOnly: true,
     limits: [],
     claims: true,

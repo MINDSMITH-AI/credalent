@@ -210,6 +210,7 @@ function RestsOn({ row }: { row: InboxRow }) {
         text={restsOn.text}
         citations={[{ start, end: start + cited.quote.length, sourceId: cited.itemId }]}
         markLabel={t('inbox.restsOn.markLabel')}
+        source={t('inbox.restsOn.source')}
       />
     </p>
   );

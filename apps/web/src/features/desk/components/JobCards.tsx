@@ -29,7 +29,7 @@
 //   is a button posting the audited switch, never a link carrying a workspace id.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Empty, Mix, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Card, CardHead, Empty, Mix, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Score } from '@/features/ranking';
@@ -141,9 +141,7 @@ export function JobCards({
   return (
     <section aria-labelledby="your-jobs">
       <Card flush>
-        <h2 id="your-jobs" className="px-6 py-4 text-card text-text">
-          {t('jobs')}
-        </h2>
+        <CardHead id="your-jobs" level={2} title={t('jobs')} />
         {jobs.length === 0 ? (
           <Empty
             title={t('noJobs')}

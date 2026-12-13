@@ -214,7 +214,12 @@ export function EvidenceSections() {
 
       <Section id="evidence" title={s.evidence}>
         <p className="max-w-prose text-body text-text">
-          <EvidenceHighlight text={evidenceText} citations={citations} markLabel={sample.markLabel} />
+          <EvidenceHighlight
+            text={evidenceText}
+            citations={citations}
+            markLabel={sample.markLabel}
+            source={sample.evidenceSource}
+          />
         </p>
       </Section>
 

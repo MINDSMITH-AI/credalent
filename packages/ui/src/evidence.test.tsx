@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contrast, resolveColour, type Theme } from '../test/theme.ts';
 import { EvidenceHighlight } from './EvidenceHighlight.tsx';
@@ -142,6 +142,7 @@ describe('Scenario: The highlighter marks cited evidence only', () => {
           text={text}
           citations={[{ start, end: start + cited.length, sourceId: 'src_1' }]}
           markLabel="cited evidence"
+          source="checkout-suite · CI logs"
         />
       </p>,
     );
@@ -151,7 +152,7 @@ describe('Scenario: The highlighter marks cited evidence only', () => {
     const label = mark.querySelector('.sr-only');
     expect(label?.textContent).toBe('cited evidence ');
     expect(mark.textContent).toBe(`cited evidence ${cited}`);
-    expect(container.textContent).toBe(text.replace(cited, `cited evidence ${cited}`));
+    expect(container.textContent).toBe(text.replace(cited, `cited evidence ${cited}`) + 'checkout-suite · CI logs');
     expect(mark.dataset['sourceId']).toBe('src_1');
     expect(classesOf(mark)).toEqual(expect.arrayContaining(['bg-hl', 'text-hl-text']));
     // SAFETY: mutation check: removed underline -> this test failed
@@ -175,6 +176,7 @@ describe('Scenario: The highlighter marks cited evidence only', () => {
           { start, end: start + cited.length, sourceId: 'a' },
         ]}
         markLabel="cited evidence"
+        source="checkout-suite · CI logs"
       />,
     );
     expect([...container.querySelectorAll('mark')].map((m) => m.dataset['sourceId'])).toEqual(['a', 'b']);
@@ -195,7 +197,14 @@ describe('Scenario: The highlighter marks cited evidence only', () => {
     ],
   ])('accepts a citation %s', (_, citations, expected) => {
     const warn = vi.spyOn(console, 'warn');
-    const { container } = render(<EvidenceHighlight text={text} citations={citations} markLabel="cited evidence" />);
+    const { container } = render(
+      <EvidenceHighlight
+        text={text}
+        citations={citations}
+        markLabel="cited evidence"
+        source="checkout-suite · CI logs"
+      />,
+    );
     expect([...container.querySelectorAll('mark')].map((m) => m.textContent?.replace('cited evidence ', ''))).toEqual(
       expected,
     );
@@ -224,12 +233,66 @@ describe('Scenario: A citation outside the text is rejected', () => {
     ['splitting a character', 'a😀b', [{ start: 2, end: 4, sourceId: 'a' }]],
   ])('%s: renders the plain text and warns without the text content', (_, body, citations) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { container } = render(<EvidenceHighlight text={body} citations={citations} markLabel="cited evidence" />);
+    const { container } = render(
+      <EvidenceHighlight
+        text={body}
+        citations={citations}
+        markLabel="cited evidence"
+        source="checkout-suite · CI logs"
+      />,
+    );
     expect(container.querySelector('mark')).toBeNull();
     expect(container.textContent).toBe(body);
     expect(warn).toHaveBeenCalledOnce();
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).not.toContain('repository');
     expect(logged).not.toContain('😀');
+  });
+});
+
+describe('Scenario: A highlight always carries its source (AIV-P1-520)', () => {
+  // SAFETY: mutation check: removed the `sourced` test -> the empty-source row failed (a mark with no source line)
+  it.each([
+    ['empty', ''],
+    ['false', false as const],
+  ])('a %s source draws plain text, no mark and no source line', (_n, source) => {
+    const { container } = render(
+      <EvidenceHighlight
+        text={text}
+        citations={[{ start, end: start + cited.length, sourceId: 's' }]}
+        markLabel="cited evidence"
+        source={source}
+      />,
+    );
+    expect(container.querySelector('mark')).toBeNull();
+    expect(container.textContent).toBe(text);
+  });
+
+  it('draws the source line in mono after the text, and omits the source when a citation is invalid', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const ok = render(
+      <EvidenceHighlight
+        text={text}
+        citations={[{ start, end: start + cited.length, sourceId: 's' }]}
+        markLabel="cited evidence"
+        source="checkout-suite · CI logs"
+      />,
+    );
+    const line = ok.getByText('checkout-suite · CI logs');
+    expect(line.className).toContain('font-mono');
+    expect(line.className).toContain('text-text-2');
+    cleanup();
+    const bad = render(
+      <EvidenceHighlight text={text} citations={[{ start: 5, end: 999, sourceId: 's' }]} markLabel="m" source="SRC" />,
+    );
+    expect(bad.container.textContent).toBe(text);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('SRC');
+    warn.mockRestore();
+  });
+
+  it('typecheck: source is required', () => {
+    // @ts-expect-error source is a required prop: a highlight with nothing to inspect does not compile
+    const element = <EvidenceHighlight text="a" citations={[]} markLabel="m" />;
+    expect(element).toBeTruthy();
   });
 });

@@ -378,6 +378,7 @@ function Item({
             text={claim}
             citations={[{ start: 0, end: claim.length, sourceId: item.itemId }]}
             markLabel={t('portal.claimMark')}
+            source={t('portal.claimSource')}
           />
         </p>
       )}

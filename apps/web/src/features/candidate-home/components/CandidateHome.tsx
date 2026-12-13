@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { LevelMeter, Card } from '@credalent/ui';
+import { LevelMeter, Card, CardHead } from '@credalent/ui';
 import Link from 'next/link';
 import { type CSSProperties, type ReactNode } from 'react';
 import { JobCard, JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
@@ -30,7 +30,6 @@ const step = (n: number) => ({ '--mk-step': n }) as CSSProperties;
 const mark = (chunks: ReactNode) => (
   <mark className="mk-sweep rounded-tag bg-hl px-2 text-hl-text box-decoration-clone">{chunks}</mark>
 );
-const display = 'font-display font-bold tracking-[-0.025em] text-balance';
 
 /** The candidate home page (artboard CHome): hero and sample job, principles, New this week and the Plus teaser. */
 export function CandidateHome({ newJobs }: CandidateHomeProps) {
@@ -96,17 +95,19 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
       </section>
 
       <Card as="section" flush aria-labelledby="new-jobs" className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-3.5">
-          <h2 id="new-jobs" className={`${display} text-[20px] leading-[1.15]`}>
-            {t('candidate.home.newTitle')}
-          </h2>
-          <Link
-            href="/jobs"
-            className="inline-flex min-h-10 items-center font-medium text-text underline underline-offset-4"
-          >
-            {t('candidate.home.allJobs')}
-          </Link>
-        </div>
+        <CardHead
+          id="new-jobs"
+          level={2}
+          title={t('candidate.home.newTitle')}
+          action={
+            <Link
+              href="/jobs"
+              className="inline-flex min-h-10 items-center font-medium text-text underline underline-offset-4"
+            >
+              {t('candidate.home.allJobs')}
+            </Link>
+          }
+        />
         {newJobs === null ? (
           <p role="alert" className="border-t border-border px-5 py-4.5 text-text-2">
             {t('candidate.jobs.failed')}

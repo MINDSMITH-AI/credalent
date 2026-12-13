@@ -86,11 +86,9 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
                                       text={cited.quote}
                                       citations={[{ start: 0, end: cited.quote.length, sourceId: cited.key }]}
                                       markLabel={tAll('candidateProfile.markLabel')}
+                                      source={tAll('candidateProfile.source', { label: cited.label })}
                                     />
                                   </Link>
-                                  <span className="text-meta text-text-2">
-                                    {tAll('candidateProfile.source', { label: cited.label })}
-                                  </span>
                                 </span>
                               ))}
                             </>

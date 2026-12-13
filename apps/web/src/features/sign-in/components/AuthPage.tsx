@@ -1,4 +1,4 @@
-import { Card, Chip, Logo, Panel, Ring, SourceLine } from '@credalent/ui';
+import { Card, Chip, Logo, Panel, Ring } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -43,25 +43,12 @@ export type ProofLabels = {
   upToLine: string;
   unavailable: string;
   evidence: ReactNode;
-  source: string;
 };
 
 /** The headline's last words, in the mint of the ink panel (brand-mint is text only on that ground). */
 export const mintMark = (chunks: ReactNode) => <span className="text-brand-mint">{chunks}</span>;
 
-function Proof({
-  name,
-  role,
-  sample,
-  backed,
-  upTo,
-  ringLabel,
-  unit,
-  upToLine,
-  unavailable,
-  evidence,
-  source,
-}: ProofLabels) {
+function Proof({ name, role, sample, backed, upTo, ringLabel, unit, upToLine, unavailable, evidence }: ProofLabels) {
   return (
     // data-theme light: a white card on the ink panel in either theme, as the artboard draws it.
     <Card data-theme="light" contentClassName="flex flex-col gap-3" className="w-full max-w-85 shadow-float">
@@ -77,7 +64,6 @@ function Proof({
         <span className="text-meta text-text-3">{upToLine}</span>
       </div>
       <p className="text-body text-text">{evidence}</p>
-      <SourceLine>{source}</SourceLine>
     </Card>
   );
 }

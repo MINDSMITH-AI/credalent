@@ -139,7 +139,7 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
           <ProvenanceTag provenance="corroborated" label={l.provenance} />
         </div>
         <p className="text-[15px] leading-6 text-text">
-          <EvidenceHighlight text={evidence} citations={citations} markLabel={l.markLabel} />
+          <EvidenceHighlight text={evidence} citations={citations} markLabel={l.markLabel} source={l.sourceRepo} />
         </p>
         <ul aria-label={l.sources} className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2">
           <li className="inline-flex items-center gap-1.5 font-mono">

@@ -41,6 +41,7 @@ function Sources({ citations, hrefFor }: { citations: Citations; hrefFor: HrefFo
               text={shown.quote}
               citations={[{ start: 0, end: shown.quote.length, sourceId: shown.itemId ?? '' }]}
               markLabel={t('candidateProfile.markLabel')}
+              source={t('decisionPack.summary.source', { label: shown.label })}
             />
           )}
           <span className="text-meta text-text-2">{`[${sources.indexOf(shown) + 1}]`}</span>

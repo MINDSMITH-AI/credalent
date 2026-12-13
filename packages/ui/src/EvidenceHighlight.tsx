@@ -10,12 +10,16 @@ export type EvidenceHighlightProps = {
   citations: Citation[];
   /** Read before each cited span, e.g. "cited evidence", from i18n. */
   markLabel: string;
+  /** Where the cited words come from ("checkout-suite · CI logs"), drawn in mono under the text. No source, no highlight: plain text. */
+  source: ReactNode;
 };
+
+const sourceClass = 'block font-mono text-meta font-normal text-text-2';
 
 const splitsPair = (text: string, i: number) => /[\uDC00-\uDFFF]/.test(text[i] ?? '');
 
 /** The highlighter (--hl) marks cited evidence and nothing else, so this takes offsets, never styling. */
-export function EvidenceHighlight({ text, citations, markLabel }: EvidenceHighlightProps) {
+export function EvidenceHighlight({ text, citations, markLabel, source }: EvidenceHighlightProps) {
   const sorted = citations.toSorted((a, b) => a.start - b.start);
   const valid = sorted.every(
     (c, i) =>
@@ -27,8 +31,10 @@ export function EvidenceHighlight({ text, citations, markLabel }: EvidenceHighli
       !splitsPair(text, c.start) &&
       !splitsPair(text, c.end),
   );
-  if (!valid) {
-    if (process.env['NODE_ENV'] !== 'production') {
+  // An empty source is as good as none: a highlight nobody can inspect is never drawn (AGENTS.md 1.6).
+  const sourced = source !== null && source !== undefined && source !== false && source !== '';
+  if (!valid || !sourced) {
+    if (!valid && process.env['NODE_ENV'] !== 'production') {
       // Offsets only: the text is candidate evidence and never goes to a log (AGENTS.md 1.2).
       console.warn('EvidenceHighlight: citation out of range, overlapping or splitting a character; plain text', {
         textLength: text.length,
@@ -57,11 +63,16 @@ export function EvidenceHighlight({ text, citations, markLabel }: EvidenceHighli
     );
     at = c.end;
   }
-  parts.push(text.slice(at));
+  parts.push(
+    text.slice(at),
+    <span key="source" className={sourceClass}>
+      {source}
+    </span>,
+  );
   return <>{parts}</>;
 }
 
 /** Credalent Blue `.cr-source`: the line after a highlighted fact: where it is, what was counted, when last checked. No source, no highlight. */
 export function SourceLine({ children }: { children: ReactNode }) {
-  return <p className="font-mono text-chip font-normal text-text-3">{children}</p>;
+  return <p className={sourceClass}>{children}</p>;
 }
