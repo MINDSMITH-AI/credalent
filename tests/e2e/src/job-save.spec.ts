@@ -63,7 +63,7 @@ for (const theme of themes) {
     await expectAccessible(page);
 
     // Scenario: Nothing is assessed from a draft.
-    await page.goto('/app/jobs');
+    await page.goto('/app/jobs?filter=drafts');
     await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
   });
 }

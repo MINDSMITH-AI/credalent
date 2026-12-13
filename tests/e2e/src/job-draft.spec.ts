@@ -32,7 +32,7 @@ for (const theme of themes) {
     baseURL,
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await fill(page, 'Senior AI Engineer', DESCRIPTION);
     // AIV-P1-165 "Save appears only when there is a draft to save".
     const saveButton = page.getByRole('button', { name: 'Save job and scoring guide' });
@@ -47,7 +47,7 @@ for (const theme of themes) {
     );
     await expect(saveButton).toBeVisible();
     // AIV-P1-165 "After drafting, the job fields collapse and the list leads": one line to expand, which takes the
-    // focus, and at 1280 x 800 the stepper, the summary and the first competencies share the screen.
+    // focus, and at 1440 x 900 (the Blue shell's 240 px sidebar narrows the table) the stepper, the summary and the first competencies share the screen.
     const details = page.getByRole('button', { name: 'Edit job details' });
     const summary = page.getByText('Senior AI Engineer · AI and LLM engineering');
     await expect(summary).toBeFocused();
@@ -234,7 +234,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   );
   await jobs.getByRole('link', { name: title }).click();
   await expect(jobs.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
-  const rows = jobs.getByRole('row').filter({ hasText: /\d+%/ });
+  const rows = jobs.getByRole('list', { name: 'What the job needs' }).getByRole('listitem').filter({ hasText: /\d+%/ });
   await expect(rows).toHaveCount(9);
   const weights = (await rows.allInnerTexts()).map((text) => Number(/(\d+)%/.exec(text)?.[1]));
   expect(weights.reduce((sum, weight) => sum + weight, 0)).toBe(100);
