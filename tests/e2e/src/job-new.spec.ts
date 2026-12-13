@@ -47,7 +47,7 @@ for (const theme of themes) {
     await expect(draft(page)).toBeFocused();
     // AIV-P1-165 "Save appears only when there is a draft to save": until then Draft is the one primary button.
     // Drafting is job-draft.spec.ts (AIV-P1-008) and saving job-save.spec.ts (AIV-P1-010).
-    await expect(page.getByRole('button', { name: 'Continue to approval' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save job and scoring guide' })).toHaveCount(0);
     await expect(steps(page).last()).toContainText('Publish');
     await expect(page).toHaveURL(/\/app\/jobs\/new$/);
   });
