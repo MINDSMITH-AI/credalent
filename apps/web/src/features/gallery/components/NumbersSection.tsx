@@ -31,6 +31,7 @@ export function NumbersSection() {
             </span>
           ))}
           <Ring {...ring} size="summary" />
+          <Ring {...ring} size="compact" />
           <Ring {...ring} size="inline" />
         </div>
       </State>
