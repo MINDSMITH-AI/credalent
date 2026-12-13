@@ -271,7 +271,7 @@ test('Scenario: The page answers the first questions', async ({ page }) => {
   const due = queue(page).getByRole('region', { name: 'Scorecards due' });
   await expect(due).toContainText('Daniel Novak');
   await expect(due).toContainText('Scorecard due');
-  await expect(due.getByRole('link', { name: 'Open the scorecard for Daniel Novak' })).toBeVisible();
+  await expect(due.getByRole('link', { name: 'Open scorecard for Daniel Novak' })).toBeVisible();
   await expect(queue(page).getByRole('button', { name: /^Find a time for / })).toHaveCount(2);
   await expect(page.getByRole('radio', { name: 'Day' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Month' })).toBeVisible();

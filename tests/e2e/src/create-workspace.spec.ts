@@ -194,7 +194,8 @@ for (const theme of themes) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, { email: `nadia+panel-${theme}-${Date.now()}@example.com` });
     const panel = page.getByRole('complementary');
-    await expect(panel.getByRole('link', { name: 'Credalent' })).toHaveAttribute('href', '/');
+    // R-SignUp: the logo link heads the form column, not the ink panel (AuthPage.tsx, AIV-P1-516).
+    await expect(page.getByRole('main').getByRole('link', { name: 'Credalent' })).toHaveAttribute('href', '/');
     await expect(panel.locator('mark')).toHaveText('evidence');
     for (const point of [
       'Define a job and agree its competencies with the hiring owner, the person who signs off the hire.',
@@ -203,15 +204,15 @@ for (const theme of themes) {
     ])
       await expect(panel.getByRole('listitem').filter({ hasText: point })).toBeVisible();
     expect(await css(panel, 'background-color')).toBe('rgb(20, 29, 54)');
-    const title = page.getByRole('heading', { level: 1, name: 'Create workspace' });
-    expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
+    expect(await css(page.getByRole('button', { name: 'Create workspace' }).locator('..'), 'max-width')).toBe('440px');
     expect((await page.getByLabel('Company').boundingBox())?.height).toBe(44);
     expect((await page.getByLabel('What do you hire for most?').boundingBox())?.height).toBe(44);
     expect((await page.getByRole('button', { name: 'Create workspace' }).boundingBox())?.height).toBe(52);
 
     await page.setViewportSize({ width: 390, height: 800 });
     const [top, form] = [await panel.boundingBox(), await page.getByRole('main').boundingBox()];
-    expect(top && form && top.y + top.height <= form.y).toBe(true);
+    // The form stacks first on a phone, the panel below it (AuthPage.tsx).
+    expect(top && form && form.y + form.height <= top.y).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

@@ -5739,7 +5739,7 @@
         "dueMeta": "{round} · {job}",
         "dueChip": "Scorecard due",
         "open": "Open scorecard",
-        "openFor": "Open the scorecard for {name}",
+        "openFor": "Open scorecard for {name}",
         "chip": "To schedule"
       },
       "at": "{at, time, clock} {zone}",
@@ -7105,7 +7105,8 @@
       "consequence": "Each person gets their own email from {sender} via {workspace}. A copy is kept on each candidate’s timeline. You cannot unsend an email once it has gone.",
       "send": "Send",
       "pending": "Sending…",
-      "back": "Back to edit"
+      "back": "Back to edit",
+      "close": "Close"
     },
     "sent": "Sent. Replies will come to your inbox, and each candidate’s timeline shows the email.",
     "scheduled": "Scheduled for tomorrow at 09:00, {zone}. Until then you can cancel it on each candidate’s profile.",

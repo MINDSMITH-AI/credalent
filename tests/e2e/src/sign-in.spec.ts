@@ -243,7 +243,7 @@ test('Scenario: Sign out', async ({ page, context }) => {
   await desk(page);
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   expect((await context.cookies()).find((c) => c.name === '__Host-credalent-session')).toBeUndefined();
   await page.goto('/app');
   await expect(page).toHaveURL(/\/sign-in\?/);
@@ -298,21 +298,22 @@ for (const theme of themes) {
   });
 }
 
-// AIV-P1-068: the SignIn artboard's sizes: 32/40 title, 16/24 lead, 44 px field, 52 px large buttons (Credalent Blue,
-// AIV-P1-501), a 440 px column, and
-// the ink panel dark in either theme.
+// AIV-P1-068, AIV-P1-516: the R-SignIn sizes on the shared tokens: the page title (34/40.8, 1.2 leading), 16/24 lead, 52 px
+// large buttons (Credalent Blue, AIV-P1-501), a 440 px form column, and the ink panel dark in either theme.
 for (const theme of themes) {
   test(`the sign-in page has the artboard's sizes and ink panel (${theme})`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/sign-in');
-    const title = page.getByRole('heading', { level: 1, name: 'Sign in' });
-    expect([await css(title, 'font-size'), await css(title, 'line-height')]).toEqual(['32px', '40px']);
-    const lead = page.getByText('Use your work email.');
+    const title = page.getByRole('heading', { level: 1, name: 'Welcome back' });
+    expect([await css(title, 'font-size'), await css(title, 'line-height')]).toEqual(['34px', '40.8px']);
+    const lead = page.getByText('Sign in to your workspace.');
     expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['16px', '24px']);
     for (const name of ['Continue with email', 'Continue with Google'])
       expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(52);
-    expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
+    expect(
+      await css(page.getByRole('button', { name: 'Continue with email', exact: true }).locator('..'), 'max-width'),
+    ).toBe('440px');
     expect(await css(page.getByRole('complementary'), 'background-color')).toBe('rgb(20, 29, 54)'); // dark --surface #141D36
   });
 }
@@ -328,17 +329,15 @@ for (const theme of themes) {
   });
 }
 
-// AIV-P1-068: the ink panel stacks above the form at phone width, with no sideways scroll. Like the artboard, the two
-// columns sit side by side while both fit (about 780 px and up). AIV-P1-348 A-20: on a phone the panel is a slim band of
-// at most 120 px on both sign-in pages, and the primary button is in view without scrolling.
+// AIV-P1-068, AIV-P1-516: on a phone the form stacks first and the ink panel below it (R-SignIn deviation, AuthPage.tsx),
+// so the primary button is in view without scrolling and the page has no sideways scroll.
 for (const path of ['/sign-in', '/candidates/sign-in'])
-  test(`Scenario: The panel is slim on a phone (${path})`, async ({ page }) => {
+  test(`Scenario: The form comes first on a phone (${path})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     const panel = await page.getByRole('complementary').boundingBox();
     const form = await page.getByRole('main').boundingBox();
-    expect(panel && form && panel.y + panel.height <= form.y).toBe(true);
-    expect(panel?.height).toBeLessThanOrEqual(120);
+    expect(panel && form && form.y + form.height <= panel.y).toBe(true);
     await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expectAccessible(page);

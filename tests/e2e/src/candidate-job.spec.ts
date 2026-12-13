@@ -136,7 +136,7 @@ test('the page states how candidates are judged and links to no unbuilt page', a
   await expect(page.getByRole('main').getByRole('link')).toHaveText(['Apply for this job']);
   // Signed out, Apply asks for the free account (AIV-P3-016).
   await page.getByRole('link', { name: 'Apply for this job' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
 });
 
 test('Scenario: Closed job: a job that is no longer open answers 404 with a link to all jobs', async ({ page }) => {
