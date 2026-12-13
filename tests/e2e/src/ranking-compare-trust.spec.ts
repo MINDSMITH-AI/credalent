@@ -360,7 +360,7 @@ test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
     `/app/jobs/${jobId}/compare?ids=${['Sara Al Qahtani', 'Maria Santos', 'Priya Nair'].map((name) => people[name]).join(',')}`,
   );
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
-  await expect(grid(page).getByRole('columnheader').last()).toHaveText('Priya NairNot yet scoredNot yet available');
+  await expect(grid(page).getByRole('columnheader').last()).toHaveText('Not yet scoredNot yet availablePriya Nair');
   // 2 of the 3 are scored: the trade-offs are offered for them, and the third is named.
   await expect(tradeoffs(page).getByText('Priya Nair is not scored yet.')).toBeVisible();
   await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();

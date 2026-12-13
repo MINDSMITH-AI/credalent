@@ -254,7 +254,7 @@ test('Scenario: Meaning does not depend on the theme: hatched claim range, solid
     const s = getComputedStyle(el);
     return `${s.backgroundImage} ${s.strokeDasharray}`;
   });
-  expect(pattern).toMatch(/gradient|\d[ ,]+\d/);
+  expect(pattern).toMatch(/gradient|\d(px)?[ ,]+\d/);
   // The backed part is solid: a plain fill on the bar, a stroke on the ring.
   const solid = page.locator('[data-part="solid"], .score-solid, [data-part="backed"]').first();
   await expect(solid).toBeVisible();
