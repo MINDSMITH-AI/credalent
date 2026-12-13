@@ -232,7 +232,7 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   );
   await expect(northStar(page)).toContainText('12.6');
   await expect(northStar(page)).toContainText('—');
-  await expect(metric(page, 'Hiring owner hours per hire')).toContainText('Baseline: about 24 h');
+  await expect(metric(page, 'Hiring owner hours per hire')).toContainText(/about 24 hBaseline/);
   await expect(metric(page, 'Hires performing at 6 months')).toContainText('Not yet available');
   const thin = page.getByRole('region', { name: 'Where evidence is thin' });
   await expect(thin.getByRole('listitem').filter({ hasText: 'Arabic and bilingual NLP' })).toContainText(

@@ -157,10 +157,10 @@ function ItemChain({
       nodes={[
         {
           caption: t(word ? 'candidateProfile.chain.claim' : 'candidateProfile.chain.cited'),
-          line: t(`evidence.provenance.${provenance ?? 'claim'}`),
+          line: t(word ? 'candidateProfile.chain.claimLine' : 'candidateProfile.chain.citedLine'),
         },
         { caption: t('candidateProfile.chain.source'), line: source },
-        { caption: t('candidateProfile.chain.verified'), line: t('evidence.provenance.corroborated') },
+        { caption: t('candidateProfile.chain.verified'), line: t('candidateProfile.chain.verifiedLine') },
       ]}
     />
   );

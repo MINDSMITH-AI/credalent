@@ -239,7 +239,8 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   const northStar = page.getByRole('region', { name: /Interviews per hire/ });
   await expect(northStar.getByText('Not yet available').first()).toBeVisible();
   await expect(
-    northStar.getByText('No hire has completed, so there is no actual figure. It appears when the first hire closes.'),
+    // Credalent Blue: the sentence sits in the ink panel above the card, not in the card's region.
+    page.getByText('No hire has completed, so there is no actual figure. It appears when the first hire closes.'),
   ).toBeVisible();
   await expect(page.getByText(/no completed hires yet\. As of /)).toBeVisible();
   await expectAccessible(page);

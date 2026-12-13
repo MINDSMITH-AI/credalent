@@ -378,13 +378,13 @@ describe('EvidenceCards: Score bar and Chain', () => {
     cleanup();
     drawChain('corroborated', 2, 2);
     expect(screen.getByRole('list', { name: 'How this evidence got here' }).textContent).toContain(
-      'VerifiedConfirmed by a second source',
+      'VerifiedA second, independent source agrees',
     );
   });
 
   it('a claim reads as a Claim with its source, and no Verified step', () => {
     drawChain('claim', 0, 3);
     const chain = screen.getByRole('list', { name: 'How this evidence got here' });
-    expect(chain.textContent).toBe('ClaimClaim, not yet shown in workSourceCV, page 1');
+    expect(chain.textContent).toBe("ClaimIn the candidate's own wordsSourceCV, page 1");
   });
 });
