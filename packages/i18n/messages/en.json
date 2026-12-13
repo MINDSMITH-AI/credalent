@@ -1132,7 +1132,9 @@
     "leftOutGuard": "Left out: “{line}” {reason}",
     "leftOutReason": {
       "pedigree": "It asks for a kind of employer or school, not a competency.",
-      "years": "It asks for years, not work."
+      "years": "It asks for years, not work.",
+      "time": "It asks for time spent, not work.",
+      "place": "It names a place, not work."
     },
     "noRows": "No competencies yet.",
     "suggestions": "Missing from your description · {count, plural, one {# suggestion} other {# suggestions}}",

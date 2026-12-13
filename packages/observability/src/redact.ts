@@ -54,6 +54,8 @@ const ALLOWED = [
   'credalent.ai.citation_failures',
   // Drafted competencies and suggestions the proxy guard discarded (AIV-P1-152): a count, never a name or a quote.
   'credalent.ai.proxies_dropped',
+  // Drafted competencies the same-line check joined into one (AIV-P1-485): a count, never a name or a quote.
+  'credalent.ai.same_line_merged',
   // Meeting-summary findings dropped for resting on hearsay that names no work (AIV-P1-153): a count, never a quote.
   'credalent.ai.hearsay_dropped',
   // Which schema rules a rejected answer broke (AIV-P1-082): `path:code` pairs, pattern-checked by packages/ai

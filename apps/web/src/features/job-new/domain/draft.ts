@@ -395,7 +395,7 @@ export const balanceProposal = (rows: readonly DraftRow[], typed: readonly strin
 
 const guardNote = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('renamed'), from: z.string(), to: z.string() }),
-  z.object({ kind: z.literal('left_out'), line: z.string(), reason: z.enum(['pedigree', 'years']) }),
+  z.object({ kind: z.literal('left_out'), line: z.string(), reason: z.enum(['pedigree', 'years', 'time', 'place']) }),
 ]);
 export type GuardNote = z.infer<typeof guardNote>;
 

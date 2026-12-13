@@ -56,33 +56,61 @@ export const PROXY_LEFT_OUT =
 
 /** What the guard changed, for the recruiter to see (AIV-P1-484): a renamed item, or a description line it left out and why. */
 export type GuardNote =
-  { kind: 'renamed'; from: string; to: string } | { kind: 'left_out'; line: string; reason: 'pedigree' | 'years' };
+  | { kind: 'renamed'; from: string; to: string }
+  | { kind: 'left_out'; line: string; reason: 'pedigree' | 'years' | 'time' | 'place' };
 
-/** "GCC payments experience" is "GCC payments": the area is the competency, the word "experience" asks for time spent. */
-const renamed = (name: string) => {
+// What is left of a name once "experience" goes. If every word is one of these, nothing names work, so the item is
+// dropped, not renamed: "UAE experience" is a place, "Startup experience" a kind of employer, "Relevant experience" time.
+// shortcut: English word lists, not a classifier; add a word when a draft shows a name that slips through.
+const WORDS = {
+  pedigree:
+    'startup startups start-up government public private sector enterprise corporate agency agencies consultancy company companies firm firms employer employers big large small tier',
+  place:
+    'uae gcc gulf mena ksa saudi arabia emirates dubai abu dhabi riyadh qatar kuwait bahrain oman middle east regional local international global market markets region country',
+  time: 'relevant work working industry prior previous professional similar total overall hands-on proven related practical domain direct strong solid good extensive',
+  glue: 'and or the of in a an with at for',
+};
+const set = (words: string) => new Set(words.split(' '));
+const PEDIGREE_WORDS = set(WORDS.pedigree);
+const PLACE_WORDS = set(WORDS.place);
+const TIME_WORDS = set(WORDS.time);
+const GLUE_WORDS = set(WORDS.glue);
+
+/**
+ * "GCC payments experience" is "GCC payments": the area is the competency, "experience" asks for time spent. When
+ * nothing but filler, a place or a kind of employer is left, it names no work: `reason` says which.
+ */
+function renamed(name: string): { to: string } | { reason: 'pedigree' | 'time' | 'place' } {
   const to = name
     .replace(/\s*[-:,]?\s*experience\W*$/i, '')
     .replace(/\s+\/\s+/g, ' and ')
     .trim();
-  return to && to !== name ? to : null;
-};
+  const tokens = wordsOf(to).filter((w) => !GLUE_WORDS.has(w));
+  if (tokens.every((w) => PEDIGREE_WORDS.has(w) || PLACE_WORDS.has(w) || TIME_WORDS.has(w))) {
+    const hit = (words: Set<string>) => tokens.some((w) => words.has(w));
+    return { reason: hit(PEDIGREE_WORDS) ? 'pedigree' : hit(PLACE_WORDS) ? 'place' : 'time' };
+  }
+  return { to };
+}
 
 /**
  * An item whose own words state a proxy, or null; else the item with each proxy citation removed, or null if none is
- * left. `note` says what changed: the item renamed, or the first proxy line it cited (the line it was dropped for).
+ * left. `note` says what changed: the item renamed, or the description line it was dropped for (its first proxy
+ * citation, else its first citation) with the reason.
  */
 function withoutProxy<I extends Item>(item: I, description: string): { item: I | null; note?: GuardNote } {
   const words = [item.name, item.evidenceExpected, item.why ?? ''];
   const proxyCitations = item.citations.filter((c) => pedigree(c.quote) || yearsOnly(c.quote, item.name));
-  const dropped = (): { item: null; note?: GuardNote } => {
-    const line = quoted(description, proxyCitations[0]?.quote ?? null);
-    const reason = pedigree(proxyCitations[0]?.quote ?? '') || words.some(pedigree) ? 'pedigree' : 'years';
-    return line ? { item: null, note: { kind: 'left_out', line, reason } } : { item: null };
+  const dropped = (reason?: 'pedigree' | 'time' | 'place'): { item: null; note?: GuardNote } => {
+    const line = quoted(description, (proxyCitations[0] ?? item.citations[0])?.quote ?? null);
+    const why = reason ?? (pedigree(proxyCitations[0]?.quote ?? '') || words.some(pedigree) ? 'pedigree' : 'years');
+    return line ? { item: null, note: { kind: 'left_out', line, reason: why } } : { item: null };
   };
   if (words.some((w) => pedigree(w) || years(w))) return dropped();
   // An area's "experience" is renamed, not dropped: the work is still asked for, only the name measured time.
-  const to = matchesFolded(EXPERIENCE_NAME, item.name) ? renamed(item.name) : null;
-  if (matchesFolded(EXPERIENCE_NAME, item.name) && !to) return dropped();
+  const rename = matchesFolded(EXPERIENCE_NAME, item.name) ? renamed(item.name) : null;
+  if (rename && 'reason' in rename) return dropped(rename.reason);
+  const to = rename?.to;
   const notProxy = item.citations.filter((c) => !proxyCitations.includes(c));
   // A years line may give the skill it names when nothing else does; beside a work line, the work line backs it.
   const work = notProxy.filter((c) => !years(c.quote));
@@ -91,9 +119,17 @@ function withoutProxy<I extends Item>(item: I, description: string): { item: I |
   const next = { ...item, ...(to && { name: to }), ...(citations.length < item.citations.length && { citations }) };
   return { item: next, ...(to && { note: { kind: 'renamed' as const, from: item.name, to } }) };
 }
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const screened = <I extends Item>(items: I[], description: string) => {
   const results = items.map((i) => withoutProxy(i, description));
-  return { items: results.flatMap((r) => (r.item ? [r.item] : [])), notes: results.flatMap((r) => r.note ?? []) };
+  // A renamed item whose new name another item already has is that item, said twice: it goes, with its note.
+  const out = results.filter(
+    (r, i) =>
+      !(
+        r.note?.kind === 'renamed' && results.some((o, j) => j !== i && o.item && same(o.item.name, r.item?.name ?? ''))
+      ),
+  );
+  return { items: out.flatMap((r) => (r.item ? [r.item] : [])), notes: results.flatMap((r) => r.note ?? []) };
 };
 
 /** `line` as `description` holds it, or null when it is not there word for word. */
@@ -120,13 +156,27 @@ export function draftWithoutProxies<C extends Item, S extends Item, D extends Dr
   const dropped = draft.competencies.length + draft.suggestions.length - competencies.length - suggestions.length;
   const modelLine = draft.refused ? quoted(description, draft.leftOut) : null;
   // One note for each line, and none for the line the model already names.
-  const notes = [...competencyNotes, ...suggestionNotes].filter((n, i, all) =>
+  const notes: GuardNote[] = [...competencyNotes, ...suggestionNotes].filter((n, i, all) =>
     n.kind === 'renamed'
       ? all.findIndex((m) => m.kind === 'renamed' && m.from === n.from) === i
       : n.line !== modelLine && all.findIndex((m) => m.kind === 'left_out' && m.line === n.line) === i,
   );
   // A removed citation quotes a proxy line, which the description then holds.
   const refused = draft.refused || dropped > 0 || pedigree(description) || years(description);
+  // A proxy line the description holds that no note and no kept item covers is named too (AIV-P1-484), so the recruiter
+  // never reads a left-out notice with no line.
+  const kept = [...competencies, ...suggestions].flatMap((i) => i.citations.map((c) => c.quote));
+  const named = [...notes.flatMap((n) => (n.kind === 'left_out' ? [n.line] : [])), ...(modelLine ? [modelLine] : [])];
+  const uncovered = (description.match(/[^.!?\n]+(?:[.!?]+|$)/g) ?? [])
+    .map((sentence) => sentence.trim())
+    .filter(
+      (sentence) =>
+        (pedigree(sentence) || years(sentence)) && !named.some((n) => findQuote(sentence, n) || findQuote(n, sentence)),
+    )
+    .filter((sentence) => !kept.some((q) => findQuote(sentence, q)));
+  notes.push(
+    ...uncovered.map((line): GuardNote => ({ kind: 'left_out', line, reason: pedigree(line) ? 'pedigree' : 'years' })),
+  );
   return {
     draft: {
       ...draft,

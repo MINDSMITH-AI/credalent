@@ -1,4 +1,4 @@
-import type { Citation } from '@credalent/ai';
+import type { Citation } from './citations.ts';
 
 // What code settles after the model drafts (AIV-P1-485): British spelling, and one competency for one line.
 
@@ -23,12 +23,21 @@ type Tidy = {
 };
 
 const sameSpan = (a: Citation, b: Citation) => a.start === b.start && a.end === b.end;
-const words = (name: string) => new Set(name.toLowerCase().match(/\p{L}{4,}/gu));
+// Words that fit many competencies, so sharing one says nothing ("Data design" and "Testing design" are not one need).
+const GENERIC = new Set(
+  (
+    'and the for with proficiency system systems management knowledge design testing data skills skill experience ' +
+    'development engineering analysis planning support service services tools process processes'
+  ).split(' '),
+);
+const words = (name: string) => new Set((name.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !GENERIC.has(w)));
+const within = (a: Set<string>, b: Set<string>) => a.size > 0 && [...a].every((w) => b.has(w));
 
 /**
- * Items citing the same line with a word of their names in common are one need counted twice: the later joins the
+ * Items citing the same line whose names are one inside the other (every distinctive word of the shorter is in the
+ * longer, so "Python" and "Python services" join, "Python" and "SQL" do not) are one need counted twice: the later joins the
  * earlier (weights added to 100 at most, the higher level, mandatory if either, both citations). Returns the items and
- * how many joined. shortcut: names with no word in common are never joined, so "SLOs" and "Postmortems" from one line
+ * how many joined. shortcut: names that are not one inside the other are never joined, so "SLOs" and "Postmortems" from one line
  * stay two; the prompt asks the model to give one competency a need, tighten this when a live draft shows it.
  */
 export function oneCompetencyPerLine<T extends Tidy>(items: T[]): { items: T[]; merged: number } {
@@ -38,7 +47,7 @@ export function oneCompetencyPerLine<T extends Tidy>(items: T[]): { items: T[]; 
     const into = out.findIndex(
       (kept) =>
         kept.citations.some((c) => item.citations.some((d) => sameSpan(c, d))) &&
-        [...words(kept.name)].some((w) => words(item.name).has(w)),
+        (within(words(kept.name), words(item.name)) || within(words(item.name), words(kept.name))),
     );
     const kept = out[into];
     if (!kept) {

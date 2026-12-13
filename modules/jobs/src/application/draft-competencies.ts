@@ -4,10 +4,11 @@ import {
   type AiClient,
   type Citation,
   type GuardNote,
+  britishSpelling,
+  oneCompetencyPerLine,
 } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { offeredJobTypes, offFamily, type CatalogueVersion } from '../domain/catalogue.ts';
-import { britishSpelling, oneCompetencyPerLine } from '../domain/draftTidy.ts';
 import { JobError, newSuggestions, rebalanceWeights, roundWeightsToFives, type Competency } from '../domain/job.ts';
 
 // "Draft competencies" (AIV-P1-008, ADR-006): the model drafts the competencies the job description states, and
@@ -96,7 +97,11 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
         );
       if (merged)
         log.warn(
-          { 'credalent.ai.task': 'jobs.draftCompetencies', 'credalent.ai.same_line_merged': merged },
+          {
+            'credalent.ai.task': 'jobs.draftCompetencies',
+            'credalent.ai.template_version': request.promptVersion,
+            'credalent.ai.same_line_merged': merged,
+          },
           'ai same line merged',
         );
       // The model weighs each competency on its own (jobs.draftCompetencies@3). AIV-P1-289: only the drafted ones start
@@ -118,7 +123,10 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
           : rebalanceWeights(suggested),
         leftOutNonSkill: refused,
         leftOut,
-        notes,
+        // A rename is named only while its item is in the draft (an off-family or merged item is gone).
+        notes: notes.filter(
+          (n) => n.kind === 'left_out' || [...competencies, ...suggestions].some((c) => c.name === n.to),
+        ),
       };
     },
   };

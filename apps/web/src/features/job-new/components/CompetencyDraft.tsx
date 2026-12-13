@@ -9,11 +9,16 @@
 // - AIV-P1-289, AIV-P1-482: weights rebalance to 100% on a tick, a removal or a new row, holding the weights the
 //   recruiter typed; a typed weight changes only its row, and "Balance the others" proposes the rest. The artboard's
 //   "Weights rebalance when you save" is not shown: the total is stated, and Save waits for 100%.
+// - AIV-P1-484: the fairness guard's notes ("Renamed ...", "Left out: ... It asks for ...") are not on the artboard: each
+//   renamed item and each description line left out is named under the list, with its reason, so a person sees what
+//   the guard changed (AGENTS.md 1.5). The artboard shows one generic left-out line.
+// - AIV-P1-485: after "Replace and draft" a plain notice lists the competencies added, removed and renamed; the
+//   artboard has none.
 // - AIV-P1-482: switching industry keeps the competencies the recruiter added, says so and offers Undo.
 // - AIV-P1-507: the "Draft · N%" chip and its note show while there are kept competencies; N is their weight total.
 // - AIV-P1-289: the left-out note quotes the line it left out, which the artboard does not show.
 import type { ReactNode } from 'react';
-import { useTranslations } from '@credalent/i18n/react';
+import { useLocale, useTranslations } from '@credalent/i18n/react';
 import {
   Button,
   Card,
@@ -131,6 +136,7 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'competency' | 'weigh
 /** Add a job, step 2 "Competencies, drafted and suggested" (RoleNew artboard, AIV-P1-008, AIV-P1-009). */
 export function CompetencyDraft(props: CompetencyDraftProps) {
   const t = useTranslations('jobDraft');
+  const names = new Intl.ListFormat(useLocale(), { type: 'conjunction' });
   const tJob = useTranslations('jobNew');
   const ta = useTranslations('access');
   const { result, rows, industry } = props;
@@ -238,19 +244,21 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           {t('fromDescription', { count: kept('from_description') })}
         </h3>
       )}
-      {drafted && result.leftOutNonSkill && (result.leftOutLine || result.guardNotes.length === 0) && (
-        <p className="text-body text-text">
-          {result.leftOutLine ? t('leftOutLine', { line: result.leftOutLine }) : t('leftOut')}
-        </p>
-      )}
+      {drafted &&
+        result.leftOutNonSkill &&
+        (result.leftOutLine || !result.guardNotes.some((n) => n.kind === 'left_out')) && (
+          <p className="text-body text-text">
+            {result.leftOutLine ? t('leftOutLine', { line: result.leftOutLine }) : t('leftOut')}
+          </p>
+        )}
       {props.redraftNotice && (
         <div className="flex flex-col gap-1 text-body text-text">
           <p>{t('redraftChanged', { now: props.redraftNotice.now, was: props.redraftNotice.was })}</p>
           {props.redraftNotice.added.length > 0 && (
-            <p>{t('redraftAdded', { names: props.redraftNotice.added.join(', ') })}</p>
+            <p>{t('redraftAdded', { names: names.format(props.redraftNotice.added) })}</p>
           )}
           {props.redraftNotice.removed.length > 0 && (
-            <p>{t('redraftRemoved', { names: props.redraftNotice.removed.join(', ') })}</p>
+            <p>{t('redraftRemoved', { names: names.format(props.redraftNotice.removed) })}</p>
           )}
           {props.redraftNotice.renamed.map((r) => (
             <p key={r.from}>{t('redraftRenamed', { from: r.from, to: r.to })}</p>

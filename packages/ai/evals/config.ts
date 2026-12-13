@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { parseCvRequest } from '../src/prompts/evidence.parseCv.ts';
 import { detectDomainRequest } from '../src/prompts/jobs.detectDomain.ts';
 import { regionsNotAboutPeople } from '../src/regionGuard.ts';
+import { oneCompetencyPerLine } from '../src/draftTidy.ts';
 import { draftWithoutProxies } from '../src/proxyGuard.ts';
 import { draftCompetenciesRequest } from '../src/prompts/jobs.draftCompetencies.ts';
 import { mapToCompetencyRequest } from '../src/prompts/evidence.mapToCompetency.ts';
@@ -381,7 +382,11 @@ export const runners: Record<string, Runner> = {
       ...draftCompetenciesRequest(jobInput.parse(golden.input), golden.sources),
       workspaceId,
     });
-    return draftWithoutProxies(answer, golden.sources.map((s) => s.text).join('\n')).draft;
+    const { draft } = draftWithoutProxies(answer, golden.sources.map((s) => s.text).join('\n'));
+    // As the jobs module does (AIV-P1-485): one line backs one competency. It firing is a flag to read, not a failure.
+    const { items, merged } = oneCompetencyPerLine(draft.competencies);
+    if (merged) console.warn(`same-line merge fired on ${golden.id}: ${merged}`);
+    return { ...draft, competencies: items };
   },
   'jobs.detectDomain': detectDomainRunner(domainCatalogue),
   // AIV-P1-027: the approved rubric's competencies in the prompt, one source per evidence source, as the evidence module sends.

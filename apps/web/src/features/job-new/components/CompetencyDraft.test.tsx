@@ -103,6 +103,32 @@ describe('Feature: The fairness guard says what it changed (AIV-P1-484)', () => 
     expect(screen.getByText(/such as a nationality or an age/)).toBeTruthy();
   });
 
+  // SAFETY: mutation check: the guardNotes.some(left_out) test replaced by guardNotes.length === 0 -> this test failed
+  it('keeps the generic text when the model refused with no line and the guard only renamed an item', () => {
+    show(
+      drafted({
+        leftOutNonSkill: true,
+        guardNotes: [{ kind: 'renamed', from: 'GCC payments experience', to: 'GCC payments' }],
+      }),
+    );
+    expect(screen.getByText(/such as a nationality or an age/)).toBeTruthy();
+    expect(screen.getByText(/Renamed “GCC payments experience” to “GCC payments”/)).toBeTruthy();
+  });
+
+  it('names a place or time reason', () => {
+    show(
+      drafted({
+        leftOutNonSkill: true,
+        guardNotes: [
+          { kind: 'left_out', line: 'UAE experience is required.', reason: 'place' },
+          { kind: 'left_out', line: 'Relevant experience.', reason: 'time' },
+        ],
+      }),
+    );
+    expect(screen.getByText('Left out: “UAE experience is required.” It names a place, not work.')).toBeTruthy();
+    expect(screen.getByText('Left out: “Relevant experience.” It asks for time spent, not work.')).toBeTruthy();
+  });
+
   it("still names the model's own refusal line", () => {
     show(drafted({ leftOutNonSkill: true, leftOutLine: 'Must be under 40 and a UAE national.' }));
     expect(
