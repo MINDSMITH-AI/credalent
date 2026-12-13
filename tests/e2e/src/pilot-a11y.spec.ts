@@ -212,7 +212,8 @@ test('Add a job, then Job saved', async ({ page }) => {
   await expect(page.getByRole('table', { name: t('jobDraft.suggestionsCaption') })).toBeVisible();
   await expectScreenAccessible(page);
   await page.getByRole('button', { name: t('jobNew.save') }).click();
-  await expect(page.getByRole('heading', { level: 1, name: t('jobNew.savedTitle') })).toBeVisible();
+  // The save moves to the job's scoring guide, which says "Job saved" once (AIV-P1-481).
+  await expect(page.getByText(t('jobNew.saved'))).toBeFocused();
   await expectScreenAccessible(page);
 });
 

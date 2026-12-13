@@ -60,7 +60,10 @@ import { slugFor } from '../domain/public-job.ts';
  * the transaction's job scope (ADR-005 point 6), so a hiring owner's query returns only granted jobs.
  */
 export type JobStore = {
-  insertJob(job: Job): Promise<void>;
+  /** `createRequestId`: the Add a job page's id for this save (AIV-P1-481); null for any other job. */
+  insertJob(job: Job, createRequestId?: string): Promise<void>;
+  /** The job a save with this request id created, once that save committed; null when none did. */
+  jobForRequest(workspaceId: string, requestId: string): Promise<Job | null>;
   getJob(workspaceId: string, jobId: string, opts?: { lock: boolean | 'share' }): Promise<Job | null>;
   listJobs(workspaceId: string): Promise<Job[]>;
   /** Per job with any rubric version: whether one is approved, and the latest version's status. */
@@ -165,8 +168,11 @@ export type CreateJobInput = Pick<Job, 'title' | 'jobType' | 'description' | 'sy
 /** The assistant ("Claude") and MCP tool a change came through (AIV-P1-230, ADR-021 point 5), for its audit entry. */
 export type Connector = { client: string; tool: string };
 
-/** A new job with its first rubric's competencies, in display order (AIV-P1-010). */
-export type CreateJobWithDraftRubricInput = CreateJobInput & { competencies: Competency[] };
+/**
+ * A new job with its first rubric's competencies, in display order (AIV-P1-010). `requestId`: the page's id for this
+ * save (AIV-P1-481); the same id again returns the job it created and writes nothing.
+ */
+export type CreateJobWithDraftRubricInput = CreateJobInput & { competencies: Competency[]; requestId?: string };
 
 /**
  * A rubric as the recruiter saves it; competencies in display order. `base` is the version the editor opened (the open
@@ -347,7 +353,12 @@ export function jobsUseCases({
    * Validates and inserts a new job at stage "defining rubric"; the caller has authorised `job.create` and audits. The
    * job type must be one the published catalogue offers: a retired one stays on old jobs but starts no new one.
    */
-  async function insertNewJob(ctx: WorkspaceContext, input: CreateJobInput, catalogue: CatalogueVersion): Promise<Job> {
+  async function insertNewJob(
+    ctx: WorkspaceContext,
+    input: CreateJobInput,
+    catalogue: CatalogueVersion,
+    requestId?: string,
+  ): Promise<Job> {
     const title = input.title.trim();
     if (!title) throw new JobError('title');
     if (!offeredJobTypes(catalogue).some((t) => t.key === input.jobType)) throw new JobError('job_type');
@@ -384,7 +395,7 @@ export function jobsUseCases({
       applicationsOpenOn: null,
       applicationsCloseOn: null,
     };
-    await storeFor(ctx.tx).insertJob(job);
+    await storeFor(ctx.tx).insertJob(job, requestId);
     return job;
   }
 
@@ -423,10 +434,15 @@ export function jobsUseCases({
       input: CreateJobWithDraftRubricInput,
     ): Promise<{ job: Job; rubricVersion: RubricVersion }> {
       await authorize(ctx, 'job.create');
+      const store = storeFor(ctx.tx);
+      // A double submit or a retry of a save that went through (AIV-P1-481): the job it created, nothing written again.
+      const earlier = input.requestId ? await store.jobForRequest(ctx.workspaceId, input.requestId) : null;
+      const first = earlier && (await store.listVersions(ctx.workspaceId, earlier.id)).at(-1);
+      if (earlier && first) return { job: earlier, rubricVersion: first };
       const competencies = rebalanceWeights(input.competencies);
       const catalogue = await publishedCatalogue(ctx);
       assertValidCompetencies(competencies, catalogue);
-      const job = await insertNewJob(ctx, input, catalogue);
+      const job = await insertNewJob(ctx, input, catalogue, input.requestId);
       const rubricVersion: RubricVersion = {
         id: newId(),
         workspaceId: ctx.workspaceId,
@@ -445,7 +461,7 @@ export function jobsUseCases({
         revision: 0,
         catalogueVersion: catalogue.version,
       };
-      await storeFor(ctx.tx).insertVersion(rubricVersion, competencies);
+      await store.insertVersion(rubricVersion, competencies);
       await grantOwner(ctx, job);
       await audit(ctx, {
         action: 'job.created',

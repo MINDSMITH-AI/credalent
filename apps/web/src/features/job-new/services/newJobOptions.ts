@@ -1,9 +1,10 @@
 import 'server-only';
+import { defaultLocale, formatDate } from '@credalent/i18n';
 import { personLabel } from '@credalent/identity';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
-import { getWorkspaces } from '@/server/workspace';
+import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 
 type Option = { value: string; label: string };
 type NewJobOptions = {
@@ -48,20 +49,30 @@ export async function newJobOptions(ctx: WorkspaceContext): Promise<NewJobOption
 }
 
 /**
- * The jobs "Duplicate an earlier job or rubric" offers (AIV-P1-165): each job of the workspace that has a rubric, newest
- * first, named by its title and, for an agency, its client. Admins and recruiters only, as `newJobOptions`.
+ * The jobs "Copy competencies from an earlier job" offers (AIV-P1-165): each job of the workspace that has a rubric,
+ * newest first, told apart by its client (an agency) or team and the day it was added, in the workspace's time zone:
+ * "QA Automation Engineer · Payments platform · 3 December 2026" (AIV-P1-482). Admins and recruiters only, as
+ * `newJobOptions`.
  */
-export async function earlierJobOptions(ctx: WorkspaceContext): Promise<Option[]> {
+export async function earlierJobOptions(ctx: WorkspaceContext): Promise<(Option & { title: string })[]> {
   const workspaces = getWorkspaces();
   await workspaces.authorize(ctx, 'job.create');
   const jobs = (await getJobs().listJobsForDesk(ctx)).filter((job) => job.rubric.latest);
   if (jobs.length === 0) return [];
   // Archived clients too: an earlier job keeps its client's name.
-  const clients = new Map((await workspaces.listClients(ctx)).map((c) => [c.id, c.name]));
+  const [clientList, timeZone] = await Promise.all([workspaces.listClients(ctx), workspaceTimeZone(ctx)]);
+  const clients = new Map(clientList.map((c) => [c.id, c.name]));
   return jobs
     .map((job) => ({
       value: job.id,
-      label: [job.title, job.clientId && clients.get(job.clientId)].filter(Boolean).join(' · '),
+      title: job.title,
+      label: [
+        job.title,
+        job.clientId ? clients.get(job.clientId) : job.team,
+        formatDate(job.createdAt, defaultLocale, timeZone),
+      ]
+        .filter(Boolean)
+        .join(' · '),
     }))
     .toReversed();
 }

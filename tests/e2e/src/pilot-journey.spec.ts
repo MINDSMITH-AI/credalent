@@ -172,16 +172,14 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await page.getByRole('button', { name: t('jobNew.submit') }).click();
   await expect(page.getByRole('table', { name: t('jobDraft.suggestionsCaption') })).toBeVisible();
   await expectAccessibleInBothThemes(page);
+  // The save moves to the job's scoring guide, which says "Job saved" once (AIV-P1-481).
   await press(page.getByRole('button', { name: t('jobNew.save') }), () =>
-    expect(page.getByRole('heading', { level: 1, name: t('jobNew.savedTitle') })).toBeVisible({ timeout: 2000 }),
+    expect(page.getByText(t('jobNew.saved'))).toBeFocused({ timeout: 2000 }),
   );
+  await page.waitForURL(/\/rubric$/);
   await expectAccessibleInBothThemes(page);
 
   // Job and rubric: approve version 1 herself, after the preview, with a reason.
-  const reviewRubricLink = page.getByRole('link', { name: t('jobNew.reviewRubric') });
-  await hydrated(reviewRubricLink);
-  await reviewRubricLink.click();
-  await page.waitForURL(/\/rubric$/);
   const jobId = /\/app\/jobs\/([0-9a-f-]{36})\/rubric$/.exec(new URL(page.url()).pathname)?.[1] ?? '';
   expect(jobId).not.toBe('');
   await expectAccessibleInBothThemes(page);

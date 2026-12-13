@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { loadRoundPlan } from '@/features/round-plan/services/loadRoundPlan.ts';
 import { PageHeader } from '@credalent/ui';
+import { settingsLocked } from '@/server/workspace';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { RoundPlanClient } from './RoundPlanClient.tsx';
 
@@ -15,6 +16,8 @@ export const generateMetadata = async (): Promise<Metadata> => ({
 // module refuses anyone else (`workspace.settings`), which shows the 403 page. Deviation: no artboard draws it.
 export default async function RoundsSettingsPage() {
   await requireScreen('settings');
+  // The layout says why (AIV-P1-480); without a second factor the plan is not read.
+  if (await settingsLocked()) return null;
   const data = await loadRoundPlan(null);
   if (!data) notFound();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
