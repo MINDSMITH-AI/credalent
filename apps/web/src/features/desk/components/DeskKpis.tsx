@@ -62,6 +62,7 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
           />
         ) : (
           <Card
+            level={2}
             contentClassName="flex flex-col gap-3"
             title={
               <span className="flex items-center justify-between gap-3">
@@ -86,7 +87,7 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
         ))}
       {hires &&
         (hires.status === 'error' ? (
-          <Card title={t('hires')} contentClassName="flex flex-col items-start gap-3">
+          <Card level={2} title={t('hires')} contentClassName="flex flex-col items-start gap-3">
             <Note tone="err" lead={t('hiresErrorLead')}>
               {t('hiresError')}
             </Note>
@@ -139,7 +140,7 @@ function HiresCard({ before, now, target }: { before: MetricValue; now: MetricVa
       : [{ ...r, text, number: r.value.value, basis: r.value.basis, note: r.value.note }];
   });
   return (
-    <Card title={t('hires')} contentClassName="flex flex-col gap-3">
+    <Card level={2} title={t('hires')} contentClassName="flex flex-col gap-3">
       <Vbar
         max={Math.max(...rows.map((r) => r.number))}
         unavailableLabel={basis('not_yet_available')}

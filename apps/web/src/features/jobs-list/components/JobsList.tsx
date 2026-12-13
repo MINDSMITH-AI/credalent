@@ -104,6 +104,7 @@ export function JobsList({ view, canImport = false }: { view: JobsListView; canI
       {view.rows.length === 0 ? (
         <Card>
           <Empty
+            level={2}
             tile={
               <Tile>
                 <Briefcase aria-hidden="true" className="size-4.5" />
