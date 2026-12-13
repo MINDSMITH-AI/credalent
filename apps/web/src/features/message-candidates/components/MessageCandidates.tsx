@@ -155,7 +155,7 @@ function Groups({ page, view }: { page: MessagePage; view: MessageView }) {
           action={<Chip>{t('groups.people', { count: people.length })}</Chip>}
         >
           <p className="whitespace-pre-line text-body text-text">
-            {t('groups.quote', { text: page.drafts[kind].text })}
+            {t('groups.quote', { text: view.drafts[kind].text })}
           </p>
           {view.kind !== kind && (
             <Button size="compact" className="self-start" onClick={() => view.onKind(kind)}>

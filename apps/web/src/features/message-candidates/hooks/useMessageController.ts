@@ -99,6 +99,7 @@ export function useMessageController(
     people,
     subject: draft.subject,
     text: draft.text,
+    drafts,
     onSubject: (subject: string) => edit({ subject }),
     onText: (text: string) => edit({ text }),
     fields: FIELDS[kind],

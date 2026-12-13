@@ -365,7 +365,11 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
     await expect(page).toHaveScreenshot(`calibrate-${theme}.png`, {
       fullPage: true,
       // The member's name carries this run's timestamp; the workspace name is fixed, so the header's width is too.
-      mask: [page.locator('nextjs-portal'), page.getByText(/agreed by ap\+calibrate/)],
+      mask: [
+        page.locator('nextjs-portal'),
+        page.getByText(/agreed by ap\+calibrate/),
+        page.getByText(/hassan\+calibrate/),
+      ],
     });
   }
 

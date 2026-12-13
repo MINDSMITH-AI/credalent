@@ -50,7 +50,7 @@ export function RowMenu({
   if (empty) return null;
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape bubbles up from the menu's buttons
-    <span
+    <div
       className="flex flex-col items-end gap-1"
       onKeyDown={onKeyDown}
       // Focus leaving the menu (Tab past it, a click elsewhere) closes it, as a menu does.
@@ -141,6 +141,6 @@ export function RowMenu({
       )}
       {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
       {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
-    </span>
+    </div>
   );
 }

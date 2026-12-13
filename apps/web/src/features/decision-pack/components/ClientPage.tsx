@@ -248,7 +248,7 @@ export function ClientPage({
             </output>
           ) : (
             <Button
-              variant="primary"
+              variant={choices.confirming ? 'secondary' : 'primary'}
               size="large"
               className="ms-auto"
               disabled={choices.pending}

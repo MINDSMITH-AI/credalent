@@ -76,7 +76,7 @@ export const JOB_FILTERS = ['active', 'drafts', 'closed'] as const;
 export type JobFilter = (typeof JOB_FILTERS)[number];
 
 // The earlier tabs' values (AIV-P1-165, AIV-P1-283) still open the tab that holds those jobs.
-const RETIRED_FILTERS: Record<string, JobFilter> = { rubricNotApproved: 'drafts', needsAction: 'drafts' };
+const RETIRED_FILTERS: Record<string, JobFilter> = { rubricNotApproved: 'drafts' };
 
 export const parseFilter = (value: string | null): JobFilter =>
   JOB_FILTERS.find((filter) => filter === value) ?? (value === null ? undefined : RETIRED_FILTERS[value]) ?? 'active';

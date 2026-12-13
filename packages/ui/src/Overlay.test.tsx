@@ -118,6 +118,28 @@ describe('Card', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Evidence' })).toBeTruthy();
   });
 
+  it.each([
+    ['default', 'shadow-1', 'p-6'],
+    ['raised', 'shadow-pop', 'p-6'],
+    ['page', 'bg-bg', 'p-6'],
+    ['menu', 'bg-surface-raised', 'p-1'],
+  ] as const)('the %s tone draws its box and padding, and flush drops only the padding', (tone, box, pad) => {
+    render(
+      <>
+        <Card tone={tone}>padded</Card>
+        <Card tone={tone} flush>
+          flush
+        </Card>
+      </>,
+    );
+    const padded = screen.getByText('padded').parentElement?.className ?? '';
+    const flush = screen.getByText('flush').parentElement?.className ?? '';
+    expect(padded).toContain(box);
+    expect(padded).toContain(pad);
+    expect(flush).toContain(box);
+    expect(flush).not.toContain(pad);
+  });
+
   it('shows its body when loaded and empties the status', () => {
     render(
       <Card title="Evidence" level={2} loadingLabel="Loading evidence">

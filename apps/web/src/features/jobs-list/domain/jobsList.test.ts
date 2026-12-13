@@ -82,7 +82,7 @@ describe('Jobs list filters', () => {
 
   it('the retired filter values open Drafts, an unknown one reads as "Active"', () => {
     expect(parseFilter('rubricNotApproved')).toBe('drafts');
-    expect(parseFilter('needsAction')).toBe('drafts');
+    expect(parseFilter('needsAction')).toBe('active');
     expect(parseFilter('drafts')).toBe('drafts');
     expect(parseFilter('anything')).toBe('active');
     expect(parseFilter(null)).toBe('active');

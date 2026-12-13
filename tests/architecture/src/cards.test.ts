@@ -35,13 +35,18 @@ const BORDER = /(?:^|[\s:"'`])border(?:-|[\s"'`])/;
 /** A class text that draws a card: rounded-card (or rounded-[..]) and a border, anywhere in it. */
 export const isHandBuilt = (text: string) => ROUNDED.test(text) && BORDER.test(text);
 
-/** The text of each `className=` value: a string, or a `{...}` expression with its braces balanced. */
+/** The text of each `className=` or `contentClassName=` value (a string, or a `{...}` expression with its braces balanced) and each `cn(...)`/`cx(...)` call. */
 export function classNameExpressions(source: string): { text: string; line: number }[] {
   const found: { text: string; line: number }[] = [];
-  for (const match of source.matchAll(/\bclassName=/g)) {
+  for (const match of source.matchAll(/\b\w*[cC]lassName=|\b(?:cn|cx)\(/g)) {
     const start = (match.index ?? 0) + match[0].length;
     let end = start;
-    if (source[start] === '{') {
+    if (match[0].endsWith('(')) {
+      for (let depth = 1; end < source.length; end++) {
+        if (source[end] === '(') depth++;
+        else if (source[end] === ')' && --depth === 0) break;
+      }
+    } else if (source[start] === '{') {
       for (let depth = 0; end < source.length; end++) {
         if (source[end] === '{') depth++;
         else if (source[end] === '}' && --depth === 0) break;
@@ -103,6 +108,8 @@ describe('Every card is the shared Card (AIV-P1-505, AIV-P1-524)', () => {
     ['cn() with a conditional border', '<div className={cn("rounded-card", active && "border border-border")} />'],
     ['a template literal', '<div className={`rounded-card ${tone} border`} />'],
     ['two literals in one cn()', '<div className={cn("rounded-card", "border")} />'],
+    ['a cn() kept in a constant', 'const box = cn("rounded-card", "border");'],
+    ['contentClassName', '<Card contentClassName={cn("rounded-card", "border")} />'],
   ])('sees the whole className expression: %s', (_name, source) => {
     expect(handBuiltLines(source)).toEqual([1]);
   });

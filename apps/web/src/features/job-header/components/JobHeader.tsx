@@ -166,7 +166,7 @@ export function JobHeader({
       {/* AIV-P1-478: every tab says the job is closed; "Reopen job" is the header's own action, for admins and recruiters. */}
       {view.closed && (
         <output className="mb-4 block">
-          <Note>{t('jobHeader.closedBanner')}</Note>
+          <Note className="max-w-none">{t('jobHeader.closedBanner')}</Note>
         </output>
       )}
       <nav aria-label={t('jobHeader.stagesLabel')}>

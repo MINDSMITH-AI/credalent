@@ -163,6 +163,8 @@ export type MessageView = {
   people: Recipient[];
   subject: string;
   text: string;
+  /** The draft of each kind as it stands now, with the recruiter's edits. */
+  drafts: Record<Kind, { text: string }>;
   onSubject: (subject: string) => void;
   onText: (text: string) => void;
   fields: readonly Field[];

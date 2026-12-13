@@ -1046,7 +1046,7 @@
     "editDetails": "Edit job details",
     "submit": "Draft competencies",
     "drafting": "Drafting competencies…",
-    "save": "Continue to approval",
+    "save": "Save job and scoring guide",
     "submitting": "Saving the job and scoring guide…",
     "cancel": "Discard",
     "discardTitle": "Discard this job?",
@@ -1077,8 +1077,6 @@
     "catalogueError": "We could not load job types. Try again.",
     "retry": "Try again",
     "intro": "Two minutes. Credalent drafts the competencies, and you agree the weights.",
-    "stepDone": "done",
-    "theJob": "The job",
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
       "draft": "Draft this job from a description"

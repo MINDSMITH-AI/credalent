@@ -45,7 +45,9 @@ test('Scenario: The seeded workspace draws a card per active job', async ({ page
     sae.getByRole('img', { name: /^\d+% of the \d+ assessed people? (has|have) a competency backed by evidence/ }),
   ).toBeVisible();
   // The pace chip always carries a word.
-  await expect(sae.getByText(/^(On pace|Needs your action|Just opened|Scoring guide not approved)$/)).toBeVisible();
+  await expect(
+    sae.getByText(/^(Nothing waiting on you|Needs your action|Just opened|Scoring guide not approved)$/),
+  ).toBeVisible();
   // AIV-P1-283: the job header's current step; Round 1's interviews are under way (seed.ts).
   await expect(sae).toContainText(/Stage\s*Round \d/);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
@@ -111,7 +113,7 @@ for (const theme of themes) {
         page.getByRole('article').locator('dl'),
         page.getByRole('article').getByRole('img'),
         page.getByRole('article').getByRole('listitem'),
-        page.getByRole('article').getByText(/^(On pace|Needs your action|Just opened)$/),
+        page.getByRole('article').getByText(/^(Nothing waiting on you|Needs your action|Just opened)$/),
         page.getByRole('radio', { name: /^Active / }),
       ],
     });

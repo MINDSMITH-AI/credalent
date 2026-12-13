@@ -123,7 +123,7 @@ function Due({ row }: { row: InterviewRow }) {
           {c('dueMeta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}
         </span>
       </span>
-      <Chip tone="warn" icon={<PenIcon className="size-3.5" />}>
+      <Chip tone="err" icon={<PenIcon className="size-3.5" />}>
         {c('dueChip')}
       </Chip>
       {/* scorecardHref builds the path from an opaque id, which typed routes cannot check. */}

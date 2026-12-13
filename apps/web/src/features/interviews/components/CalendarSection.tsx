@@ -156,7 +156,9 @@ export function CalendarSection({
               </h2>
               <SelectedInterview key={view.selected?.id} view={view} schedule={schedule} />
             </Card>
-            {(schedule || view.untimed.length > 0) && (
+            {(schedule ||
+              view.untimed.length > 0 ||
+              view.due.some((entry) => entry.rows.some((row) => row.status === 'scorecard_due'))) && (
               <Card as="section" flush ref={queue} tabIndex={-1} aria-label={c('queue.title')} contentClassName="pb-2">
                 <ToSchedule view={view} schedule={schedule} />
               </Card>

@@ -142,7 +142,7 @@ export function GlanceSummary({
             <p className="flex flex-wrap items-center gap-2">
               {top && (
                 // The top pick is a Chip with its word: the highlighter exception list is frozen (AIV-P1-384).
-                <Chip>{t('evidenceProfile.simple.topPick')}</Chip>
+                <Chip tone="ink">{t('evidenceProfile.simple.topPick')}</Chip>
               )}
               {/* SAFETY: a suggestion orders attention; it rejects, contacts and hides no one (AGENTS.md 1.5). */}
               <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
