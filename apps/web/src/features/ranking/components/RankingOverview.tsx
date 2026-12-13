@@ -12,8 +12,6 @@ import { assessedRows, backedShare, openClaims, scored, suggestionCounts, topPic
 
 const TOP = 3;
 // The tools an agent calls for the same questions (the MCP connector, ADR-021).
-const TOOLS = ['get_ranking', 'choose_for_interview'] as const;
-
 export function RankingOverview({
   jobTitle,
   rows,
@@ -40,6 +38,7 @@ export function RankingOverview({
   onAsk?: ((question: string) => void) | undefined;
 }) {
   const t = useTranslations('ranking');
+  const titles = useTranslations('mcp.titles');
   const ranked = scored(rows);
   const counts = suggestionCounts(rows);
   const competencies = ranked[0]?.score.competencyCount ?? skills ?? 0;
@@ -95,7 +94,7 @@ export function RankingOverview({
           prompt={t('board.agent.prompt')}
           suggestions={suggestions}
           onSelect={(id) => onAsk(suggestions.find((s) => s.id === id)?.label ?? '')}
-          tool={TOOLS}
+          actions={[titles('get_ranking'), titles('choose_for_interview')]}
         />
       )}
 

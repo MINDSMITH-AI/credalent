@@ -91,7 +91,11 @@ export function InterviewsClient({
               prompt={t('interviews.agent.ask')}
               suggestions={[{ id: 'ready', label: t('interviews.agent.scheduleReady') }]}
               onSelect={() => ask(t('interviews.agent.scheduleReady'))}
-              tool={['list_interviews_to_schedule', 'schedule_interview', 'send_interview_invitation']}
+              actions={[
+                t('mcp.titles.list_interviews_to_schedule'),
+                t('mcp.titles.schedule_interview'),
+                t('mcp.titles.send_interview_invitation'),
+              ]}
               confirmNote={t('mcp.confirm.nothingChanges')}
             />
           )}

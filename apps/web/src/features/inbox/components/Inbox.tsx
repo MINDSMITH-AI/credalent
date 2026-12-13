@@ -70,6 +70,7 @@ export function Inbox({
   onAsk?: ((question: string) => void) | null | undefined;
 }) {
   const t = useTranslations('inbox');
+  const titles = useTranslations('mcp.titles');
   const ready = view.status === 'ready' ? view : null;
   const selected = bulk?.selectedIds ?? [];
   // The legend shows once, under the first bar that is drawn.
@@ -81,7 +82,7 @@ export function Inbox({
           prompt={t('agent.prompt')}
           suggestions={[{ id: 'first', label: t('agent.first') }]}
           onSelect={() => onAsk(t('agent.first'))}
-          tool="add_cvs_from_chat"
+          actions={[titles('add_cvs_from_chat')]}
           confirmNote={t('agent.confirmNote')}
         />
       )}

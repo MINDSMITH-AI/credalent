@@ -8,7 +8,6 @@ import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { screenMetadata } from '../../Placeholder.tsx';
-import { JobsHeader, jobsHints } from './JobsHeader.tsx';
 import { JobsListClient } from './JobsListClient.tsx';
 
 export const generateMetadata = screenMetadata('jobs');
@@ -75,13 +74,12 @@ export default async function JobsPage() {
   });
   return (
     <>
-      <JobsHeader
-        title={t('shell.nav.jobs')}
-        intro={t('jobsList.introCount', { count: filterJobs(rows, 'active').length })}
-        hints={jobsHints(t)}
-        add={canAdd ? t('jobsList.add') : null}
-      />
       <JobsListClient
+        header={{
+          title: t('shell.nav.jobs'),
+          intro: t('jobsList.introCount', { count: filterJobs(rows, 'active').length }),
+          add: canAdd ? t('jobsList.add') : null,
+        }}
         rows={rows}
         // The filter offers every active client, and an archived one while a job still names it; null for an in-house team.
         clients={

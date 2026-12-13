@@ -121,7 +121,7 @@ export function MessageCandidates({
           prompt={t('agent.prompt')}
           suggestions={[{ id: t('agent.warmer'), label: t('agent.warmer') }]}
           onSelect={onAsk}
-          tool="send_interview_invitation"
+          actions={[tNav('mcp.titles.send_interview_invitation')]}
         />
       )}
       {view && page.decisions && <Groups page={page} view={view} sender={page.sender} />}

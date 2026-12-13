@@ -2,15 +2,29 @@
 // Deviations from the R-Jobs artboard (AIV-P1-507; the card's own are at the top of JobCard.tsx):
 // - Active is the open jobs with an approved scoring guide, Drafts the open jobs without one, Closed the closed ones
 //   (AIV-P1-206); the old "Needs your action" filter is the pace chip on each card.
-// - An agency's client filter (AIV-P1-056), the two definitions under the heading (AIV-P1-383) and the card stack below
-//   640 px are kept; the artboard draws none of them.
+// - An agency's client filter (AIV-P1-056) and the card stack below 640 px are kept; the artboard draws neither.
+// - Active, Drafts and Closed is a segmented control in the page heading beside "Add a job", not tabs under it, and the
+//   two definition links of AIV-P1-383 are gone (owner, 13 Dec 2026, AIV-P1-525).
+// - The assistant strip names what an agent can do in plain words, not the artboard's tool ids (owner, 13 Dec 2026).
 // - The assistant strip is drawn for members who may ask (admins and recruiters); its question opens the Ask Credalent
-//   drawer, and "create_job_draft" is the tool an agent would call to add a job.
+//   drawer.
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide", "evidence"), not the artboard's "rubric".
 import { useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, Card, Empty, FilterTabs, Label, Note, Select, Tile, buttonClassName } from '@credalent/ui';
+import {
+  Agent,
+  Button,
+  Card,
+  Empty,
+  Label,
+  Note,
+  SegmentedControl,
+  Select,
+  Tile,
+  buttonClassName,
+} from '@credalent/ui';
 import { Briefcase, Plus } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { JOB_FILTERS, parseFilter, type ClientOption, type JobFilter, type JobRow } from '../domain/jobsList.ts';
 import { JobCard } from './JobCard.tsx';
 
@@ -33,9 +47,40 @@ export type JobsListView =
       onAsk: ((question: string) => void) | null;
     };
 
-/** Every job as a card, where it stands and what it needs (AIV-P1-006). Every figure shows its basis (AGENTS.md 1.7). */
-export function JobsList({ view, canImport = false }: { view: JobsListView; canImport?: boolean }) {
+/** Active, Drafts and Closed with their counts; the page draws them in its heading, beside "Add a job". */
+export function JobsTabs({ view }: { view: JobsListView }) {
   const t = useTranslations('jobsList');
+  if (view.status !== 'ready' || view.total === 0) return null;
+  return (
+    <SegmentedControl
+      legend={<span className="sr-only">{t('filterLabel')}</span>}
+      options={JOB_FILTERS.map((filter) => ({
+        value: filter,
+        label: (
+          <>
+            {t(`filters.${filter}`)} <span className="tabular-nums">{view.counts[filter]}</span>
+          </>
+        ),
+      }))}
+      value={view.filter}
+      onValueChange={(value) => view.onFilterChange(parseFilter(value))}
+    />
+  );
+}
+
+/** Every job as a card, where it stands and what it needs (AIV-P1-006). Every figure shows its basis (AGENTS.md 1.7). */
+export function JobsList({
+  view,
+  canImport = false,
+  header,
+}: {
+  view: JobsListView;
+  canImport?: boolean;
+  /** The page's heading, which holds `JobsTabs`; without one the tabs lead the list. */
+  header?: ReactNode;
+}) {
+  const t = useTranslations('jobsList');
+  const titles = useTranslations('mcp.titles');
   if (view.status === 'loading')
     return (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
@@ -64,12 +109,13 @@ export function JobsList({ view, canImport = false }: { view: JobsListView; canI
   );
   return (
     <div className="flex flex-col gap-4">
+      {header ?? <JobsTabs view={view} />}
       {view.onAsk && (
         <Agent
           prompt={t('agent.prompt')}
           suggestions={[{ id: 'furthest', label: t('agent.furthest') }]}
           onSelect={() => view.onAsk?.(t('agent.furthest'))}
-          tool={['list_jobs', 'create_job_draft']}
+          actions={[titles('list_jobs'), titles('create_job_draft')]}
         />
       )}
       {view.clients && view.clients.length > 0 && (
@@ -88,18 +134,6 @@ export function JobsList({ view, canImport = false }: { view: JobsListView; canI
             ))}
           </Select>
         </div>
-      )}
-      {view.total > 0 && (
-        <FilterTabs
-          label={t('filterLabel')}
-          tabs={JOB_FILTERS.map((filter) => ({
-            value: filter,
-            label: t(`filters.${filter}`),
-            count: view.counts[filter],
-          }))}
-          value={view.filter}
-          onValueChange={(value) => view.onFilterChange(parseFilter(value))}
-        />
       )}
       {view.rows.length === 0 ? (
         <Card>
