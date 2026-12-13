@@ -385,6 +385,6 @@ describe('EvidenceCards: Score bar and Chain', () => {
   it('a claim reads as a Claim with its source, and no Verified step', () => {
     drawChain('claim', 0, 3);
     const chain = screen.getByRole('list', { name: 'How this evidence got here' });
-    expect(chain.textContent).toBe("ClaimIn the candidate's own wordsSourceCV, page 1");
+    expect(chain.textContent).toBe('ClaimIn the candidate’s own wordsSourceCV, page 1');
   });
 });
