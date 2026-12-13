@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx.ts';
 
-export type ChipTone = 'neutral' | 'ok' | 'warn' | 'err' | 'info' | 'ai';
+export type ChipTone = 'neutral' | 'ink' | 'ok' | 'warn' | 'err' | 'info' | 'ai';
 
-const tones: Record<ChipTone, string> = {
+/** Each tone's border, ground and text; IconChip draws the same tones. */
+export const chipTones: Record<ChipTone, string> = {
   neutral: 'border-border bg-surface-subtle text-text-2',
+  // An ink outline that marks without a status colour: Simple mode's top pick (DESIGN.md); always with its words.
+  ink: 'border-text bg-surface text-text',
   ok: 'border-ok-border bg-ok-bg text-ok-text',
   warn: 'border-warn-border bg-warn-bg text-warn-text',
   err: 'border-err-border bg-err-bg text-err-text',
@@ -28,7 +31,7 @@ export function Chip({ children, tone = 'neutral', icon, className }: ChipProps)
       className={cx(
         // min-h and max-w-full: a long flag wraps inside a narrow cell instead of overflowing it.
         'inline-flex min-h-6.5 max-w-full items-center gap-1.5 rounded-tag border px-2.25 py-1.25 text-chip [&>svg]:size-3.5',
-        tones[tone],
+        chipTones[tone],
         className,
       )}
     >

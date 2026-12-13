@@ -4,17 +4,17 @@ import type { FollowUpPolicy } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
+import { useAskAssistant } from '@/features/assistant';
 import { useCvRetryController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
-import { MatchChart } from '@/features/ranking/components/MatchChart.tsx';
+import { RankedList } from '@/features/ranking/components/RankedList.tsx';
+import { RankingOverview } from '@/features/ranking/components/RankingOverview.tsx';
 import { RankingTable } from '@/features/ranking/components/RankingTable.tsx';
-import { SimpleSummary } from '@/features/ranking/components/SimpleSummary.tsx';
-import { SkillPanel } from '@/features/ranking/components/SkillPanel.tsx';
 import { StageChart } from '@/features/ranking/components/StageChart.tsx';
 import { liveRows, scoredAtOf, type RankingData } from '@/features/ranking/domain/ranking.ts';
 import { parseSelected } from '@/features/ranking/domain/selection.ts';
-import { firstUnbacked } from '@/features/ranking/domain/simple.ts';
+import { needingEvidence } from '@/features/ranking/domain/simple.ts';
 import { useChooseController } from '@/features/ranking/hooks/useChooseController.ts';
 import { useDuplicatesController } from '@/features/ranking/hooks/useDuplicatesController.ts';
 import { usePackController } from '@/features/ranking/hooks/usePackController.ts';
@@ -29,6 +29,8 @@ export function Ranking({
 }: RankingData & { canSendEvidence: boolean; followUpPolicy: FollowUpPolicy }) {
   const t = useTranslations('ranking');
   const view = useRankingController(data);
+  // Null for members who may not ask: the head then draws no assistant strip.
+  const ask = useAskAssistant();
   const clearSelection = () => view.selection?.onSelectedIdsChange([]);
   // My desk's "Invite all N" (AIV-P1-266) opens the preview for those of the job's applications: nothing changes until a
   // person confirms with a reason.
@@ -43,7 +45,7 @@ export function Ranking({
   );
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
-  // Removed applications (AIV-P1-465) leave the summary, the chart and the panel; the table's Stage filter shows them.
+  // Removed applications (AIV-P1-465) leave the head and the ranked list; the table's Stage filter shows them.
   const live = liveRows(data.rows);
   const target = (row: (typeof data.rows)[number]) => ({
     applicationId: row.id,
@@ -65,49 +67,50 @@ export function Ranking({
   // "Invite to interview" puts one application into the shared choose preview (AIV-P1-114): nothing changes until a
   // person confirms with a reason, and nobody is contacted.
   const onInvite = canChoose ? (id: string) => choose.onPreview([id]) : undefined;
-  const anyScored = !data.awaitingRubric && live.some((row) => row.score);
   // The drafts are the selected people's, in rank order; nothing is sent until a person confirms (AGENTS.md 1.5).
   const openRequest =
     data.bulkActions.includes('requestEvidence') && data.jobTitle !== undefined
       ? (rows: typeof data.rows) => request.onOpen(rows.map((row) => ({ candidateId: row.personId, name: row.name })))
       : undefined;
-  // "No top 3 yet" (AIV-P1-277). The other previews close first, as the bulk bar does, so the view never has two
-  // Confirm buttons.
-  const requestUnbacked =
-    openRequest &&
-    (() => {
-      choose.onCancel();
-      pack.onCancel();
-      void openRequest(firstUnbacked(live));
-    });
+  // The head's "Request evidence" (AIV-P1-510, AIV-P1-277) asks those needing more evidence. The other previews close
+  // first, as the bulk bar does, so the view never has two Confirm buttons.
+  const asked = needingEvidence(live);
+  const requestNeeded =
+    openRequest && asked.length > 0
+      ? () => {
+          choose.onCancel();
+          pack.onCancel();
+          void openRequest(asked);
+        }
+      : undefined;
 
-  // AIV-P1-263, board S.3: the counts and top 3, the chart beside the selected candidate's panel, then the table.
-  // The "Who is ahead" card of Candidates.dc.html (AIV-P1-035) sits above the table; S.3 draws none.
-  // Deviation: the board runs the panel beside the table too; here it sits beside the chart only, so the table keeps
-  // its full width and has no sideways scroll at 1280 (AIV-P1-165 §9).
+  // AIV-P1-510, R-Ranking 5.1: the head, the assistant strip and the Kpis, the ranked candidates, then the full table
+  // with its filters and bulk actions (deviations on RankedList).
   return (
     <div className="flex min-w-0 flex-col gap-6 self-stretch">
-      {!data.awaitingRubric && live.length > 0 && (
-        <SimpleSummary
-          jobId={data.jobId}
-          rows={live}
-          compareTopHref={view.compareTopHref}
-          onInvite={onInvite}
-          onRequestEvidence={requestUnbacked}
-          skills={data.competencies?.length}
-          // One primary button per view: while a preview is open, its Confirm is (AIV-P1-332).
-          primary={
-            choose.preview === null && pack.preview === null && request.status === 'idle' && removal.preview === null
-          }
-        />
-      )}
-      {anyScored && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
-          <MatchChart rows={live} />
-          <aside>
-            <SkillPanel rows={live} personId={view.panelId} jobId={data.jobId} onInvite={onInvite} />
-          </aside>
-        </div>
+      {!data.awaitingRubric && (
+        <>
+          <RankingOverview
+            jobTitle={data.jobTitle}
+            rows={live}
+            compareTopHref={view.compareTopHref}
+            onRequestEvidence={requestNeeded}
+            asked={asked.length}
+            skills={data.competencies?.length}
+            // One primary button per view: while a preview is open, its Confirm is (AIV-P1-332).
+            primary={
+              choose.preview === null && pack.preview === null && request.status === 'idle' && removal.preview === null
+            }
+            onAsk={ask ?? undefined}
+          />
+          <RankedList
+            jobId={data.jobId}
+            rows={live}
+            openId={view.panelId}
+            onOpenChange={view.onPanelChange}
+            onChoose={onInvite}
+          />
+        </>
       )}
       {/* The table's own rows and filters. With nobody assessed it says so, as the table does; "the filters match nobody" needs someone assessed (no rows then means filtered out). */}
       {data.canRemove && <RemoveFromJob view={removal} />}

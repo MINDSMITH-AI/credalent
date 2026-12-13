@@ -354,3 +354,6 @@ export const topRanked = (rows: readonly CandidateRow[]): string[] | null => {
   // page says "No top 3 yet"); once someone leads on evidence, the three highest ranked compare as before.
   return top.length === TOP_COMPARED && (top[0]?.score?.backedScore ?? 0) > 0 ? top.map((row) => row.personId) : null;
 };
+
+/** A ranked row's element id on the page, for "Show competencies" to bring it into view (AIV-P1-510). Opaque id only. */
+export const rankedRowId = (personId: string) => `ranked-${personId}`;

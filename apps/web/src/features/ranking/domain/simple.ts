@@ -65,23 +65,27 @@ export function topPick(rows: readonly CandidateRow[]): string | null {
 }
 
 /**
- * "Your top 3" (AIV-P1-277): the three highest ranked with a backed score above 0, in rank order. Empty while nobody
- * has one: a claims-only order is tied bands, not a top 3.
+ * Who the ranking's "Request evidence" asks (AIV-P1-510): in rank order, everyone whose suggestion is "Needs more
+ * evidence", those assessed with nothing to score included, as many as one request preview takes. A backed-0 candidate
+ * always needs it, so while nobody is backed this is the first candidates on claims (AIV-P1-277).
+ * shortcut: at most MAX_REQUEST at a time; asking everyone at once is AIV-P2-119.
  */
-export const topThree = (rows: readonly CandidateRow[]) =>
-  // SAFETY: a claim never lifts a backed-0 candidate into the top 3 (AGENTS.md 1.6).
-  scored(rows)
-    .filter((r) => r.score.backedScore > 0)
-    .slice(0, 3);
+export const needingEvidence = (rows: readonly CandidateRow[]) =>
+  rows.filter((r) => r.noEvidence || (r.score && suggestion(r.score) === 'moreEvidence')).slice(0, MAX_REQUEST);
+
+/** "Open claims": the competencies, over every scored candidate, whose claimed level is above the proven one. */
+export const openClaims = (rows: readonly CandidateRow[]) =>
+  scored(rows).reduce((n, r) => n + r.score.skills.filter((s) => s.claimed > s.proven).length, 0);
 
 /**
- * Who "No top 3 yet"'s Request evidence asks (AIV-P1-277): the first candidates with nothing backed, in rank order, as
- * many as one request preview takes. shortcut: at most MAX_REQUEST at a time; asking everyone at once is AIV-P2-119.
+ * "How sure are we": the share of the scored candidates' combined "up to" that evidence backs, a whole percent; null
+ * ("not yet available") with nobody scored or nothing possible. Claims count zero in it (AGENTS.md 1.6).
  */
-export const firstUnbacked = (rows: readonly CandidateRow[]) =>
-  scored(rows)
-    .filter((r) => r.score.backedScore === 0)
-    .slice(0, MAX_REQUEST);
+export function backedShare(rows: readonly CandidateRow[]): number | null {
+  const all = scored(rows);
+  const possible = all.reduce((n, r) => n + r.score.upperBound, 0);
+  return possible > 0 ? Math.round((100 * all.reduce((n, r) => n + r.score.backedScore, 0)) / possible) : null;
+}
 
 /**
  * The one candidate with the strictly highest proven level on the skill; a tie, nothing proven, or a best level below

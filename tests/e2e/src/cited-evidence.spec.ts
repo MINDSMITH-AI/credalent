@@ -41,14 +41,18 @@ for (const theme of themes)
 
 test('Scenario: Meets need agrees with the bars: Arjun meets the need on 1 of 6', async ({ page }) => {
   const table = await openRanking(page);
-  // On the Ranking: his side panel counts 1 of 6, and exactly one of its bars (Python, 5 against 3) is at the need.
+  // On the Ranking: his row in the ranked list (AIV-P1-510) counts 1 of 6, and exactly one of its bars (Python, 5
+  // against 3) is at the need.
   // AIV-P1-332: "Show competencies" is in his row's "More actions" menu.
   await expect(async () => {
     await table.getByRole('button', { name: 'More actions for Arjun Menon' }).click({ timeout: 1000 });
     await table.getByRole('button', { name: 'Show Arjun Menon’s competencies' }).click({ timeout: 1000 });
   }).toPass();
-  const panel = page.getByRole('region', { name: 'Selected' });
-  await expect(panel).toContainText('competencies at the need1 / 6');
+  const panel = page
+    .getByRole('region', { name: 'Ranked candidates' })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: 'Arjun Menon' }) });
+  await expect(panel).toContainText('Meets 1 of 6');
   await expect(panel).toContainText('Python service engineering5 / 3');
   await table.getByRole('link', { name: 'Arjun Menon', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible({ timeout: 30_000 });
