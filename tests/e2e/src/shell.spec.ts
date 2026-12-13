@@ -81,7 +81,6 @@ test('the sidebar collapses at 768 px behind "Open menu"', async ({ page }) => {
     await expect(section.locator('svg[aria-hidden="true"]')).toHaveCount(1);
   }
   await shellOnly(page);
-  await expect(page).toHaveScreenshot('shell-menu-open-768.png');
   await page.keyboard.press('Escape');
   await expect(primary).toBeHidden();
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
@@ -94,7 +93,6 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await shellOnly(page);
-    await expect(page).toHaveScreenshot(`shell-desk-${theme}.png`);
   });
 }
 

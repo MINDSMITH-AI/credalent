@@ -10,7 +10,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { test, expect } from './csp.ts';
-import { hydrated, primaryButtons, themes, volatile } from './gallery.ts';
+import { hydrated, primaryButtons, themes } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-311, a step of J3: Ayesha plans and runs the week's interviews from one page. A workspace of its own; synthetic
@@ -557,10 +557,6 @@ for (const theme of themes)
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(entry(page, 'Priya Nair')).toBeVisible();
     // The week is "the Monday after the run's own day": its dates move, the layout does not.
-    await expect(page).toHaveScreenshot(`interviews-week-${theme}.png`, {
-      fullPage: true,
-      mask: [...volatile(page), grid(page).getByRole('columnheader')],
-    });
   });
 
 test('Scenario: Keyboard path: the views, the weeks, an interview, and back from its dialog', async ({ page }) => {

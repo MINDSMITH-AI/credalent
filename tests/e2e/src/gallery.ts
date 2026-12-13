@@ -106,11 +106,3 @@ export async function pickJobTypeAndTitle(page: Page, title: string, label = 'AI
     await expect(type).not.toHaveValue('', { timeout: 500 });
   }).toPass();
 }
-
-/** What a page-level screenshot masks because it moves per run: a timestamped name or email, a date or time, an "ago", the dev overlay. */
-export const volatile = (page: Page): Locator[] => [
-  page.locator('nextjs-portal'),
-  page.getByText(
-    /\bago\b|\d{13}|\b\d{1,2}:\d{2}\b|\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/,
-  ),
-];

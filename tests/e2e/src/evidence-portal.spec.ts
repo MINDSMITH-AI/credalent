@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes, volatile } from './gallery.ts';
+import { expectAccessible, themes } from './gallery.ts';
 import { AP, asAp, sendToYoussef, statusOf } from './portalRequest.ts';
 
 // AIV-P1-041, a step of J2: the candidate answers an evidence request on the upload portal, with no account. Youssef
@@ -84,7 +84,6 @@ for (const theme of themes)
     await expect(
       page.getByRole('heading', { level: 1, name: 'Youssef, show us the work behind two things you told us' }),
     ).toBeVisible();
-    await expect(page).toHaveScreenshot(`evidence-portal-${theme}.png`, { fullPage: true, mask: volatile(page) });
   });
 
 test('Scenario: Choosing to discuss in the interview, by keyboard only: that item needs no link, and the request counts as answered', async ({

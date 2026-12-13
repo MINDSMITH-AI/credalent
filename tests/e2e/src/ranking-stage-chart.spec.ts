@@ -109,6 +109,5 @@ for (const theme of themes) {
     const chart = page.getByRole('region', { name: 'Who is ahead at each stage' });
     await expect(chart.getByRole('img').first()).toBeVisible();
     await expectAccessible(page);
-    await expect(chart).toHaveScreenshot(`stage-chart-${theme}.png`);
   });
 }

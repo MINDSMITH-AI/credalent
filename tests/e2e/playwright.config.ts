@@ -50,10 +50,6 @@ export default defineConfig({
   // Each shard's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
   // budget such as pilot-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
   reportSlowTests: { max: 5, threshold: 30_000 },
-  // Baselines are Linux only (CI on ubuntu, or the Playwright Docker image through `pnpm e2e:update`): macOS renders
-  // text differently, so elsewhere screenshot assertions are skipped and every other check still runs.
-  ignoreSnapshots: process.platform !== 'linux',
-  expect: { toHaveScreenshot: { animations: 'disabled', stylePath: './hide-dev-overlay.css' } },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   // CI shards by project (AIV-P0-929, pr.yml "e2e-shard"): "gallery" in twenty (AIV-P1-299), then "publish" and

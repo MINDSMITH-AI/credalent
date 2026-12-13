@@ -60,19 +60,11 @@ Recruiter sign-in needs the External ID settings ([recruiter-sign-in.md](recruit
 | `pnpm --filter @credalent/tests-e2e exec playwright install chromium` | Once per machine: the browser Playwright drives                                                                    |
 | `pnpm e2e`                                                            | Starts `next dev` on port 3200 (never 3000) and runs `tests/e2e`: axe in light and dark, browser checks, snapshots |
 | `pnpm e2e -g "forced colours"`                                        | Only the tests whose title matches                                                                                 |
-| `pnpm e2e:update`                                                     | Regenerates every baseline in the Playwright image, removing orphans; add `-g "<title>"` for only some             |
 
-**Visual baselines are Linux only.** macOS renders text differently, so on a Mac `pnpm e2e` skips every screenshot comparison and runs everything else. Baselines are made and compared in `mcr.microsoft.com/playwright:v<version>-noble`, the same image the CI `e2e` job runs in, on `linux/amd64` like the runner (emulated on Apple Silicon, so the update takes a few minutes; arm64 Chromium antialiases differently).
-
-To approve a visual change: run `pnpm e2e:update` (needs Docker), look at every changed PNG under `tests/e2e/src/*-snapshots/` in the diff, and commit them with the change. Never commit a `*-darwin.png`. When CI fails on a snapshot, download the failing shard's `playwright-report-<shard>` artifact from the run (`gallery-1` to `gallery-10`, `publish-unconfigured` or `pilot-mode`) and open `index.html` to see the expected, actual and diff images.
-
-When `@playwright/test` is upgraded, change the image tag in `.github/workflows/pr.yml` to the same version and rerun `pnpm e2e:update`.
+**No screenshot baselines.** End-to-end tests assert behaviour (roles, text, URLs, axe, keyboard, computed sizes), not pixels: a restyle never needs a baseline refresh. Check a page against its artboard by eye in the PR (AGENTS.md section 4). Keep the image tag in `.github/workflows/pr.yml` equal to `@playwright/test`'s version when it is upgraded.
 
 ### Known quirks
 
-- **`pnpm e2e:update` starts no database.** `tests/e2e/docker.sh` passes no `E2E_DATABASE_URL`, so pages behind sign-in cannot render in it. For those baselines, run by hand: a `pgvector` container on a private Docker network with `packages/db/sql/roles.sql` mounted as an initdb script; in the Playwright image `pnpm install --frozen-lockfile --ignore-scripts` (inside the container leave `CI` unset: with it, the later `pnpm e2e` reinstalls and lefthook fails with no `.git`); `node src/cli.ts migrate` in `packages/db` with `DATABASE_MIGRATOR_URL`; then `pnpm e2e --project=gallery --workers=1 --update-snapshots=changed <specs>` with `E2E_DATABASE_URL` set (the flag needs `=mode` before spec arguments).
-- **Some baselines depend on spec order.** `shell-desk-*` and `shell-menu-open-768` show "Applied AI Engineer, version 3" only when `rubric-edit.spec.ts` ran first. A partial update includes it, on one worker, before `shell.spec.ts`.
-- **A sidebar change** touches eight Linux baselines (`shell-desk-{light,dark}`, `shell-menu-open-768`, `jobs-list-{light,dark}`, `import-{light,dark}`, `pilot-sidebar-scrolled-1280`; `import-{light,dark}` also show the job step bar, so a step change touches them too) and `apps/web/src/app/(recruiter)/app/RecruiterShell.test.tsx`, which lists the sidebar sections: run `vitest run src` in `apps/web`, not only `src/features`.
 - **Platform-only and flaky specs.** `import.spec.ts` "ArrowDown" fails on macOS by design (Linux Chromium only). `clients.spec.ts` "add clients… archive one" has flaked once in CI (the archive dialog not found, then its retry fails on leftover state); rerun the failed shard before treating it as a fault.
 - **Running every suite at once** times out `tests/architecture`'s whole-repo scans and Testcontainers start-up. Rerun the suite alone before calling it a failure.
 

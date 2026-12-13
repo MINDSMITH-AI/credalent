@@ -362,15 +362,6 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   for (const theme of themes.toReversed()) {
     await setTheme(page, theme);
     await expectAccessible(page);
-    await expect(page).toHaveScreenshot(`calibrate-${theme}.png`, {
-      fullPage: true,
-      // The member's name carries this run's timestamp; the workspace name is fixed, so the header's width is too.
-      mask: [
-        page.locator('nextjs-portal'),
-        page.getByText(/agreed by ap\+calibrate/),
-        page.getByText(/hassan\+calibrate/),
-      ],
-    });
   }
 
   // No URL carries a reason or a name (#512: reasons stay in the database).

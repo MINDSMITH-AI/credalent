@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes, volatile } from './gallery.ts';
+import { expectAccessible, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -177,7 +177,6 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('heading', { level: 1, name: 'Live interview' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Evidence so far' })).toBeVisible();
-    await expect(page).toHaveScreenshot(`live-interview-${theme}.png`, { fullPage: true, mask: volatile(page) });
   });
 }
 

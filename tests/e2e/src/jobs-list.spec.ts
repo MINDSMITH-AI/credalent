@@ -105,18 +105,6 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('radio', { name: 'Active 4' })).toBeVisible();
     await expectAccessible(page);
-    // The stage, evidence and pace figures move with what other specs on this database do (AIV-P1-283), and so does a
-    // next action read from My desk (AIV-P1-321): the cards' facts and rings are masked, the layout stays.
-    await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
-      fullPage: true,
-      mask: [
-        page.getByRole('article').locator('dl'),
-        page.getByRole('article').getByRole('img'),
-        page.getByRole('article').getByRole('listitem'),
-        page.getByRole('article').getByText(/^(Nothing waiting on you|Needs your action|Just opened)$/),
-        page.getByRole('radio', { name: /^Active / }),
-      ],
-    });
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: 'nadia@example.com' });
     await page.goto('/app/jobs');

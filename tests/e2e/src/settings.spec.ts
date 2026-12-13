@@ -10,7 +10,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
-import { expectAccessible, themes, volatile } from './gallery.ts';
+import { expectAccessible, themes } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 import { openAreas } from './settings-areas.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
@@ -240,7 +240,6 @@ for (const theme of themes)
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(section(page, 'Hiring defaults')).toBeVisible();
     // The workspace name and the members' logins carry this run's timestamp.
-    await expect(page).toHaveScreenshot(`settings-${theme}.png`, { fullPage: true, mask: volatile(page) });
   });
 
 test('Scenario: Members and roles', async ({ page }) => {

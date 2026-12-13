@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes, volatile } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-073 and AIV-P2-074, journey J3 after the decisions: the recruiter records them on the pack (nothing is sent),
@@ -330,10 +330,6 @@ for (const theme of themes) {
     await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'To 3 people' })).toBeVisible();
     // The sender's name carries this run's timestamp.
-    await expect(page).toHaveScreenshot(`message-candidates-${theme}.png`, {
-      fullPage: true,
-      mask: [...volatile(page), page.getByText(/ayesha\+message/)],
-    });
   });
 }
 

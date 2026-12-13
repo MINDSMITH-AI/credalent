@@ -60,7 +60,6 @@ test.describe('reduced motion', () => {
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectAccessible(page);
-      await expect(card(page)).toHaveScreenshot(`website-hero-card-${theme}.png`);
     });
   }
 });

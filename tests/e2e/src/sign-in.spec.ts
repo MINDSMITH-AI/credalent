@@ -326,7 +326,6 @@ for (const theme of themes) {
     await page.goto('/sign-in');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
-    await expect(page).toHaveScreenshot(`sign-in-${theme}.png`, { fullPage: true });
   });
 }
 

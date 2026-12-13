@@ -9,8 +9,7 @@
     "e2e:production": "playwright test -c playwright.production.config.ts",
     "e2e:deployed": "playwright test -c playwright.deployed.config.ts --project=journeys",
     "e2e:stage": "playwright test -c playwright.deployed.config.ts --project=journeys --project=stage",
-    "e2e:nightly": "playwright test -c playwright.deployed.config.ts --project=nightly",
-    "e2e:update": "sh docker.sh"
+    "e2e:nightly": "playwright test -c playwright.deployed.config.ts --project=nightly"
   },
   "devDependencies": {
     "@auth/core": "0.41.3",

@@ -270,8 +270,6 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('link', { name: 'See the results' })).toBeVisible();
     await expectAccessible(page);
-    // For comparing with docs/01-design/artboards/R-Intake.dc.html (AGENTS.md section 4).
-    await expect(page).toHaveScreenshot(`import-${theme}.png`, { fullPage: true });
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: creator });
     await openFromJobs(page, 'Data Engineer');

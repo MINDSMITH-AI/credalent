@@ -3,7 +3,7 @@ import { seededInterviewLabels } from '../gulfDay.ts';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, themes, volatile } from './gallery.ts';
+import { css, expectAccessible, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 
 // AIV-P2-004, a step of J3: the interview scorecard. In AP's workspace "Demo" (seed.ts) Daniel Novak's Round 1 on
@@ -248,6 +248,5 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByText(WAITS)).toBeVisible();
     // The interview's day and time and Daniel's score caption move with the seed's Gulf day and other specs.
-    await expect(page).toHaveScreenshot(`scorecard-${theme}.png`, { fullPage: true, mask: volatile(page) });
   });
 }

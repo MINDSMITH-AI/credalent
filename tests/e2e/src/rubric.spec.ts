@@ -183,6 +183,5 @@ for (const theme of themes) {
     await expectKeyboardPath(page);
     await toggles(page).first().click();
     await expectAccessible(page);
-    await expect(page).toHaveScreenshot(`rubric-${theme}.png`, { fullPage: true });
   });
 }

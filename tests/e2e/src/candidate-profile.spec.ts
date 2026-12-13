@@ -13,7 +13,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { fitLine, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, hydrated, openCard, themes, volatile } from './gallery.ts';
+import { css, expectAccessible, hydrated, openCard, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -906,9 +906,5 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('heading', { level: 2, name: 'Fit for Senior AI Engineer' })).toBeVisible();
     // Her rank and score move with what other specs assess in "Demo".
-    await expect(page).toHaveScreenshot(`candidate-profile-${theme}.png`, {
-      fullPage: true,
-      mask: [...volatile(page), page.locator('section:has(> #fit)')],
-    });
   });
 }

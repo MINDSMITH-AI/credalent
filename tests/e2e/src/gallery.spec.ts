@@ -137,26 +137,17 @@ for (const theme of themes) {
       await expectAccessible(page);
     });
 
-    // Scenario: A visual change fails until approved. Each section is its own baseline, so a diff names the component.
-    for (const id of sections) {
-      test(`snapshot: ${id}`, async ({ page }) => {
-        await expect(page.locator(`section#${id}`)).toHaveScreenshot(`${id}-${theme}.png`);
-      });
-    }
-
     test('open overlays: dialog, side panel, toast, drawer, previews', async ({ page }) => {
       await page.getByRole('button', { name: 'Open dialog' }).click();
       const dialog = page.getByRole('dialog', { name: 'Rename job' });
       await expect(dialog).toBeVisible();
       await expectAccessible(page);
-      await expect(dialog).toHaveScreenshot(`dialog-${theme}.png`);
       await page.keyboard.press('Escape');
 
       await page.getByRole('button', { name: 'Open side panel' }).click();
       const side = page.getByRole('dialog', { name: 'Round 1 with Priya Nair' });
       await side.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       await expectAccessible(page);
-      await expect(side).toHaveScreenshot(`dialog-side-${theme}.png`);
       await page.keyboard.press('Escape');
 
       await page.getByRole('button', { name: 'Show toast' }).click();
@@ -171,7 +162,6 @@ for (const theme of themes) {
       // Its 150 ms fade-in reads as low contrast to axe until it ends.
       await drawer.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       await expectAccessible(page);
-      await expect(drawer).toHaveScreenshot(`assistant-open-${theme}.png`);
       await page.keyboard.press('Escape');
 
       await page.getByRole('button', { name: 'Request evidence' }).click();
@@ -179,17 +169,14 @@ for (const theme of themes) {
       await bulk.getByRole('button', { name: 'Send 2 requests' }).click();
       await expect(bulk.getByRole('button', { name: 'Sending…' })).toHaveAttribute('aria-busy', 'true');
       await expectAccessible(page);
-      await expect(bulk).toHaveScreenshot(`preview-pending-${theme}.png`);
     });
 
     test('preview card fails, banner confirms into the success message', async ({ page }) => {
       await page.getByRole('button', { name: 'Preview a move (confirm fails)' }).click();
       const card = page.getByRole('dialog', { name: 'Preview: move Sara Al Qahtani to Round 2' });
-      await expect(card).toHaveScreenshot(`preview-open-${theme}.png`);
       await card.getByRole('button', { name: 'Confirm move' }).click();
       await expect(card.getByRole('alert')).toHaveText('That did not go through.');
       await expectAccessible(page);
-      await expect(card).toHaveScreenshot(`preview-failed-${theme}.png`);
       await card.getByRole('button', { name: 'Cancel' }).click();
 
       await page.getByRole('button', { name: 'Preview a bulk request' }).click();
@@ -199,7 +186,6 @@ for (const theme of themes) {
       // The gallery's send settles after 3 s (useGalleryController), so the pending state can be checked.
       await expect(page.locator('#preview output')).toHaveText(/2 evidence requests sent/, { timeout: 10_000 });
       await expectAccessible(page);
-      await expect(page.locator('section#preview')).toHaveScreenshot(`preview-sent-${theme}.png`);
     });
 
     // AIV-P1-308: a long preview scrolls inside the dialog; its title, close button and actions stay in view, and the

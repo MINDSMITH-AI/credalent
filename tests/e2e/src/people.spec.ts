@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { seededScore } from './demo.ts';
-import { expectAccessible, hydrated, themes, volatile } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // AIV-P1-048: Candidates (all jobs). AP's workspace "Demo" has the seeded Senior AI Engineer ranking (seed.ts); Nadia's
 // workspace has no jobs. Other specs add packs and interview choices in AP's workspace, so the next step and stage are
@@ -178,9 +178,5 @@ for (const theme of themes) {
     await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     // Other specs add people and move their steps in "Demo": the rows and the view counts are masked, the layout stays.
-    await expect(page).toHaveScreenshot(`candidates-${theme}.png`, {
-      fullPage: true,
-      mask: [...volatile(page), page.getByRole('table'), page.getByRole('radio', { name: /^\w[\w ]* \d+$/ })],
-    });
   });
 }

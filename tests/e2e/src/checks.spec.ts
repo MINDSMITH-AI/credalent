@@ -26,7 +26,6 @@ test('the score track stays visible under forced colours', async ({ page }) => {
   // Forced colours drop the track's background and inset ring; the outline keeps the empty part up to 100 visible.
   await expect.poll(() => css(track, 'outline-style')).toBe('solid');
   await expect.poll(() => css(track, 'outline-width')).toBe('1px');
-  await expect(page.locator('section#score')).toHaveScreenshot('score-forced-colours.png');
 });
 
 for (const theme of themes) {

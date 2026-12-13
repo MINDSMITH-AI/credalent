@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated, themes, volatile } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // AIV-P1-021 J2 step: the Inbox. Rania's workspace "Inbox Co" (seed.ts) has the Inbox artboard's applicants on five
 // jobs with their first passes, and 24 synthetic applicants the worker has not reached: 31 people from 38 arrivals and
@@ -196,7 +196,6 @@ for (const theme of themes) {
     await page.goto('/app/inbox');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(personRow(page, 'Fatima Al Hammadi')).toBeVisible();
-    await expect(page).toHaveScreenshot(`inbox-${theme}.png`, { fullPage: true, mask: volatile(page) });
   });
 }
 
