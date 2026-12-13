@@ -91,13 +91,98 @@ describe('Scenario: Years never set the level, and a years line is never a compe
   });
 
   it.each([
-    ['Frontend experience', 'Frontend work they shipped'],
     ['Java', 'Eight years of Java services'],
     ['5+ years of React', 'React components they shipped'],
     ['Java', '3-5 yrs building Java services'],
   ])('drops an item named "%s" with evidence "%s": a duration or "experience" restated', (name, evidence) => {
     const { draft: kept } = draftWithoutProxies(draft([item(name, evidence, 'Build and ship React components.')]), 'x');
     expect(kept.competencies).toEqual([]);
+  });
+
+  // SAFETY: mutation check: renamed() made to return null (the item is dropped) -> this test failed
+  it('renames an area\'s "experience" and says so, keeping its citation (AIV-P1-484)', () => {
+    const line = 'Nice to have: GCC payments experience, Arabic.';
+    const {
+      draft: kept,
+      dropped,
+      notes,
+    } = draftWithoutProxies(
+      draft([
+        item('GCC payments experience', 'Payments work in the Gulf', line),
+        item('3DS2 / chargeback experience', 'Disputes they handled', line),
+      ]),
+      line,
+    );
+    expect(kept.competencies.map((c) => c.name)).toEqual(['GCC payments', '3DS2 and chargeback']);
+    expect(kept.competencies[0]?.citations).toEqual([{ sourceId: 'S1', quote: line }]);
+    expect(dropped).toBe(0);
+    expect(kept.refused).toBe(false);
+    expect(notes).toEqual([
+      { kind: 'renamed', from: 'GCC payments experience', to: 'GCC payments' },
+      { kind: 'renamed', from: '3DS2 / chargeback experience', to: '3DS2 and chargeback' },
+    ]);
+  });
+
+  // SAFETY: mutation check: the filler/place/employer check in renamed() removed (every "X experience" renamed) -> these failed
+  it.each([
+    ['UAE experience', 'UAE experience is required.', 'place'],
+    ['GCC experience', 'GCC experience is required.', 'place'],
+    ['Relevant work experience', 'Relevant work experience is required.', 'time'],
+    ['Prior industry experience', 'Prior industry experience is required.', 'time'],
+    ['Startup experience', 'Startup experience is required.', 'pedigree'],
+    ['Government sector experience', 'Government sector experience is required.', 'pedigree'],
+  ] as const)('drops "%s" and names its line, not a rename (AIV-P1-484)', (name, line, reason) => {
+    const {
+      draft: kept,
+      notes,
+      dropped,
+    } = draftWithoutProxies(
+      draft([java, item(name, 'Work they did', line)]),
+      `You will build Java services for card payments. ${line}`,
+    );
+    expect(kept.competencies).toEqual([java]);
+    expect(dropped).toBe(1);
+    expect(notes).toEqual([{ kind: 'left_out', line, reason }]);
+  });
+
+  it('names a proxy line of the description that no note covers, and not one a kept item cites', () => {
+    const work = 'You will build Java services for card payments.';
+    const proxy = 'Candidates need a degree from a good university.';
+    const { notes } = draftWithoutProxies(draft([java]), `${work} ${proxy}`);
+    expect(notes).toEqual([{ kind: 'left_out', line: proxy, reason: 'pedigree' }]);
+  });
+
+  it('says a renamed item once when another item already has the new name', () => {
+    const line = 'You bring GCC payments experience.';
+    const { draft: kept, notes } = draftWithoutProxies(
+      draft([item('GCC payments', 'Payments work', line), item('GCC payments experience', 'More', line)]),
+      line,
+    );
+    expect(kept.competencies.map((c) => c.name)).toEqual(['GCC payments']);
+    expect(notes).toEqual([{ kind: 'renamed', from: 'GCC payments experience', to: 'GCC payments' }]);
+  });
+
+  it("names each line it drops, in the description's words, with its reason (AIV-P1-484)", () => {
+    const pedigreeLine = 'Must have worked at a big tech company.';
+    const yearsLine = '5+ years experience.';
+    const description = `You will build Java services for card payments. ${pedigreeLine} ${yearsLine}`;
+    const { notes } = draftWithoutProxies(
+      draft([java, item('Big company work', 'Products they shipped', pedigreeLine), item('Sales', 'Deals', yearsLine)]),
+      description,
+    );
+    expect(notes).toEqual([
+      { kind: 'left_out', line: pedigreeLine, reason: 'pedigree' },
+      { kind: 'left_out', line: yearsLine, reason: 'years' },
+    ]);
+  });
+
+  it('does not repeat a line the model already named', () => {
+    const line = 'Must have worked at a big tech company.';
+    const { notes } = draftWithoutProxies(
+      { ...draft([item('Big company work', 'Products they shipped', line)]), refused: true, leftOut: line },
+      line,
+    );
+    expect(notes).toEqual([]);
   });
 
   it('keeps a skill a years line names when nothing else backs it, and sets refused for the years', () => {

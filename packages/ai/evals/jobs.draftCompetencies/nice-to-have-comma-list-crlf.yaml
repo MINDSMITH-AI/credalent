@@ -23,13 +23,13 @@ expected:
       - Payments domain testing
       - Accessibility testing
 recorded:
-  promptVersion: jobs.draftCompetencies@13
-  promptHash: 39164d2f95d6
+  promptVersion: jobs.draftCompetencies@15
+  promptHash: 46050bd58aeb
   output:
     competencies:
       - name: Design and maintain automated end-to-end and API test suites
-        evidenceExpected: Built, shipped, or maintained automated end-to-end and API test suites for a payments web application.
-        weight: 30
+        evidenceExpected: Automated test suites for payments web applications showing design and maintenance work
+        weight: 25
         level: 4
         type: mandatory
         citations:
@@ -38,8 +38,8 @@ recorded:
             start: 40
             end: 123
         claim: false
-      - name: Keep CI test runs fast and reliable and track down flaky tests
-        evidenceExpected: Improved continuous integration test runs by optimizing speed and reliability, and identified and fixed flaky tests.
+      - name: Maintain fast and reliable CI test runs and track flaky tests
+        evidenceExpected: CI pipelines or test reports demonstrating fast, reliable test runs and flaky test tracking
         weight: 20
         level: 4
         type: mandatory
@@ -50,7 +50,7 @@ recorded:
             end: 190
         claim: false
       - name: Write clear bug reports and collaborate with developers
-        evidenceExpected: Wrote clear and detailed bug reports and worked with developers to reproduce and resolve issues.
+        evidenceExpected: Bug reports and issue tracking records showing clear communication and collaboration with developers
         weight: 15
         level: 3
         type: mandatory
@@ -60,8 +60,8 @@ recorded:
             start: 194
             end: 262
         claim: false
-      - name: Decide what to test manually versus automate based on risk
-        evidenceExpected: Made informed decisions on which tests to automate and which to perform manually based on risk assessment.
+      - name: Decide manual versus automated testing based on risk
+        evidenceExpected: Test plans or risk assessments showing decisions on manual versus automated testing
         weight: 15
         level: 3
         type: mandatory
@@ -71,10 +71,10 @@ recorded:
             start: 266
             end: 325
         claim: false
-      - name: Experience with Playwright or Cypress
-        evidenceExpected: Used Playwright or Cypress frameworks to create automated tests for web applications.
-        weight: 5
-        level: 2
+      - name: Use Playwright or Cypress for test automation
+        evidenceExpected: Test automation scripts or projects using Playwright or Cypress
+        weight: 8
+        level: 3
         type: desirable
         citations:
           - sourceId: S1
@@ -83,9 +83,9 @@ recorded:
             end: 362
         claim: false
       - name: Contract testing
-        evidenceExpected: Implemented contract testing to ensure interactions between services meet agreed contracts.
-        weight: 5
-        level: 2
+        evidenceExpected: Test suites or documentation demonstrating contract testing practices
+        weight: 8
+        level: 3
         type: desirable
         citations:
           - sourceId: S1
@@ -94,9 +94,9 @@ recorded:
             end: 380
         claim: false
       - name: Performance testing
-        evidenceExpected: Conducted performance testing to evaluate the responsiveness and stability of applications under load.
-        weight: 5
-        level: 2
+        evidenceExpected: Performance test plans or results showing performance testing activities
+        weight: 9
+        level: 3
         type: desirable
         citations:
           - sourceId: S1
@@ -109,11 +109,11 @@ recorded:
     leftOut: null
     suggestions:
       - name: Knowledge of payments industry
-        evidenceExpected: Demonstrated understanding of payments industry standards and workflows through work on payments web applications.
+        evidenceExpected: Documentation or projects showing understanding of payments domain and regulations
         weight: 10
         level: 3
         type: desirable
-        why: The description states work on a payments web app but does not mention knowledge of the payments industry explicitly.
+        why: The job involves a payments web app, implying domain knowledge is important but not explicitly stated
         citations:
           - sourceId: S1
             quote: Design and maintain automated end-to-end and API test suites for a payments web app
@@ -121,23 +121,25 @@ recorded:
             end: 123
         claim: false
       - name: JavaScript or TypeScript programming
-        evidenceExpected: Developed automated tests or test frameworks using JavaScript or TypeScript.
+        evidenceExpected: Code samples or projects in JavaScript or TypeScript used for test automation
         weight: 10
         level: 3
         type: desirable
-        why: The description implies web app testing and mentions Playwright or Cypress, which are JavaScript-based tools, but does not explicitly mention JavaScript or TypeScript.
+        why:
+          Playwright and Cypress are JavaScript/TypeScript based tools, implying knowledge of these languages is needed
+          though not explicitly stated
         citations:
           - sourceId: S1
-            quote: Design and maintain automated end-to-end and API test suites for a payments web app
-            start: 40
-            end: 123
+            quote: Playwright or Cypress
+            start: 341
+            end: 362
         claim: false
   matches:
     End-to-end and API test automation: Design and maintain automated end-to-end and API test suites
-    Fast and reliable CI test runs: Keep CI test runs fast and reliable and track down flaky tests
+    Fast and reliable CI test runs: Maintain fast and reliable CI test runs and track flaky tests
     Bug reporting and reproduction: Write clear bug reports and collaborate with developers
-    Risk-based test planning: Decide what to test manually versus automate based on risk
-    Playwright or Cypress: Experience with Playwright or Cypress
+    Risk-based test planning: Decide manual versus automated testing based on risk
+    Playwright or Cypress: Use Playwright or Cypress for test automation
   suggestions:
     judge: evals.suggestion@3
     verdicts:

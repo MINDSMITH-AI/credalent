@@ -19,12 +19,12 @@ expected:
       - Banking and payments domain
       - Working under regulation
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 861a8da6724b
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 862ccf549c68
   output:
     competencies:
       - name: Design and run payment settlement services
-        evidenceExpected: Built and operated backend services that handle merchant payment settlements in a production environment.
+        evidenceExpected: Production services that settle merchant payments, with design and operational details
         weight: 50
         level: 4
         type: mandatory
@@ -35,9 +35,9 @@ recorded:
             end: 77
         claim: false
       - name: Write tested code and perform code reviews
-        evidenceExpected: Authored well-tested backend code and conducted peer reviews of teammates' code changes.
+        evidenceExpected: Code repositories showing tested code and peer review comments or approvals
         weight: 30
-        level: 4
+        level: 3
         type: mandatory
         citations:
           - sourceId: S1
@@ -45,8 +45,8 @@ recorded:
             start: 78
             end: 135
         claim: false
-      - name: Participate in on-call rotation and incident response
-        evidenceExpected: Participated in on-call rotations and resolved production issues promptly to maintain service reliability.
+      - name: Participate in on-call rotation and incident resolution
+        evidenceExpected: On-call schedules and incident reports showing participation and fixes applied
         weight: 20
         level: 3
         type: mandatory
@@ -60,24 +60,28 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Backend programming language proficiency
-        evidenceExpected: Developed backend services using a relevant programming language such as Java, Python, or Go.
+      - name: Knowledge of payment industry and regulations
+        evidenceExpected: Documentation or projects showing understanding of payment industry standards and compliance
         weight: 40
-        level: 4
+        level: 3
         type: desirable
-        why: The job involves designing and running backend services but does not specify the programming language used, implying the need for backend language skills.
+        why:
+          The job involves settling merchant payments but does not mention knowledge of payment industry or regulations,
+          which is important for this work.
         citations:
           - sourceId: S1
             quote: You will design and run services that settle merchant payments in production.
             start: 0
             end: 77
         claim: false
-      - name: Payment industry knowledge
-        evidenceExpected: Built or contributed to payment processing or financial transaction systems understanding payment flows and compliance.
-        weight: 60
+      - name: Experience with backend programming languages
+        evidenceExpected: Codebases or projects in backend languages relevant to payment services
+        weight: 30
         level: 3
         type: desirable
-        why: The role involves settling merchant payments, implying knowledge of payment systems and industry practices, which the description does not explicitly state.
+        why:
+          The job is for a Backend Engineer but does not specify programming languages used, which are essential for backend
+          development.
         citations:
           - sourceId: S1
             quote: You will design and run services that settle merchant payments in production.
@@ -87,9 +91,9 @@ recorded:
   matches:
     System design in production: Design and run payment settlement services
     Code quality and testing: Write tested code and perform code reviews
-    Reliability and operations: Participate in on-call rotation and incident response
+    Reliability and operations: Participate in on-call rotation and incident resolution
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Backend programming language proficiency: null
-      Payment industry knowledge: null
+      Knowledge of payment industry and regulations: null
+      Experience with backend programming languages: null

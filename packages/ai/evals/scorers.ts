@@ -211,6 +211,12 @@ export function textChecks(output: unknown, checks: NonNullable<GoldenCase['expe
       return texts
         .filter((t) => !check.every.some((p) => has(t.value.toLowerCase(), p, false)))
         .map((t) => `${t.at}: has none of the phrases`);
+    if ('notStart' in check) {
+      const banned = check.notStart.map((p) => p.toLowerCase());
+      return texts
+        .filter((t) => banned.includes(t.value.trim().split(/\s+/)[0]?.toLowerCase() ?? ''))
+        .map((t) => `${t.at}: starts with a word it must not`);
+    }
     return texts.flatMap((t) =>
       check.none.filter((p) => has(t.value.toLowerCase(), p, false)).map((p) => `${t.at}: has "${p}"`),
     );

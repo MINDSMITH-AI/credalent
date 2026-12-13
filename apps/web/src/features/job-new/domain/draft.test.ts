@@ -4,6 +4,7 @@ import {
   blankCompetency,
   changeRow,
   excerptOf,
+  redraftChange,
   isSuggestion,
   morePackCompetencies,
   packCompetencies,
@@ -38,14 +39,53 @@ describe('excerptOf', () => {
     const list = 'Needs:\n- Python services in production\n- Eval sets';
     const start = list.indexOf('Python');
     const excerpt = excerptOf(list, start, start + 6);
-    expect(excerpt.text).toBe('- Python services in production');
+    // AIV-P1-484: the list marker is layout, not the author's words, and the next item is not part of this one.
+    expect(excerpt.text).toBe('Python services in production');
     expect(excerpt.text.slice(excerpt.start, excerpt.end)).toBe('Python');
+  });
+
+  // SAFETY: mutation check: the LIST_ITEM strip removed -> this test failed (the excerpt began "- ")
+  it.each(['-', '*', '•', '1.'])('does not start with the list marker "%s"', (marker) => {
+    const list = `${marker} Own the payments roadmap\n${marker} Lead the team`;
+    const excerpt = excerptOf(list, list.indexOf('payments'), list.indexOf('payments') + 8);
+    expect(excerpt.text).toBe('Own the payments roadmap');
+    expect(excerpt.text.slice(excerpt.start, excerpt.end)).toBe('payments');
   });
 
   it('spans every sentence a quote crosses', () => {
     const start = description.indexOf('merchants');
     const end = description.indexOf('latency') + 'latency'.length;
     expect(excerptOf(description, start, end).text).toBe(description);
+  });
+});
+
+const redraftRow = (name: string, text: string, origin: DraftRow['origin'] = 'from_description') =>
+  ({ name, origin, excerpts: [{ text, start: 0, end: text.length }] }) as DraftRow;
+
+describe('redraftChange', () => {
+  it('says how many there are now and were, and names what was added, removed and renamed', () => {
+    const before = [
+      redraftRow('Reliability', 'A'),
+      redraftRow('SLOs', 'B'),
+      redraftRow('Hiring', 'C'),
+      redraftRow('Suggested', 'D', 'suggested_by_aivera'),
+    ];
+    const after = [
+      redraftRow('Reliability and incident response', 'A'),
+      redraftRow('Roadmap', 'E'),
+      redraftRow('Hiring', 'C'),
+    ];
+    expect(redraftChange(before, after)).toEqual({
+      was: 3,
+      now: 3,
+      added: ['Roadmap'],
+      removed: ['SLOs'],
+      renamed: [{ from: 'Reliability', to: 'Reliability and incident response' }],
+    });
+  });
+
+  it('is null when the same competencies come back', () => {
+    expect(redraftChange([redraftRow('Hiring', 'C')], [redraftRow('Hiring', 'C')])).toBeNull();
   });
 });
 

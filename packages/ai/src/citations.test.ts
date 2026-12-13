@@ -158,6 +158,12 @@ describe('Scenario: A cited answer passes and gets offsets', () => {
   it('matches a quote with collapsed whitespace, and never an empty quote', () => {
     expect(findQuote('a  b\n\tc', ' a b c ')).toEqual({ start: 0, end: 7 });
     expect(findQuote('  lead  text', 'lead text')).toEqual({ start: 2, end: 12 });
+    // AIV-P1-484: a list marker the model copied is not part of the quote.
+    for (const marker of ['-', '*', '1.', '2)'])
+      expect(findQuote('Needs:\n- Own the roadmap', `${marker} Own the roadmap`), marker).toEqual({
+        start: 9,
+        end: 24,
+      });
     expect(findQuote('abc', '   ')).toBeUndefined();
     expect(findQuote('abc', 'ABC')).toBeUndefined();
     // AIV-P1-148: what a PDF's layout leaves in a CV's text. The span is the source's own characters.

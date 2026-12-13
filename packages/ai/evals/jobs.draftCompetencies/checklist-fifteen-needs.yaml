@@ -40,12 +40,12 @@ expected:
       - Payments domain
       - CI pipelines
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: b4ae95199d4d
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 971edebf0add
   output:
     competencies:
       - name: Playwright end-to-end test suite development
-        evidenceExpected: Built and maintained an end-to-end test suite using Playwright that runs efficiently within time limits.
+        evidenceExpected: An end-to-end test suite in Playwright showing comprehensive coverage and maintenance
         weight: 15
         level: 4
         type: mandatory
@@ -55,8 +55,8 @@ recorded:
             start: 0
             end: 50
         claim: false
-      - name: API testing for payment services
-        evidenceExpected: Developed and executed API tests specifically targeting payment service endpoints to ensure reliability.
+      - name: API testing for payments service
+        evidenceExpected: API test cases and results for the payments service demonstrating thorough validation
         weight: 10
         level: 4
         type: mandatory
@@ -67,7 +67,7 @@ recorded:
             end: 101
         claim: false
       - name: Contract testing between services
-        evidenceExpected: Owned and maintained contract tests to verify interactions and agreements between microservices.
+        evidenceExpected: Contract test implementations and reports ensuring service integration correctness
         weight: 10
         level: 4
         type: mandatory
@@ -78,7 +78,7 @@ recorded:
             end: 147
         claim: false
       - name: Load testing with k6 and capacity reporting
-        evidenceExpected: Designed and ran load tests using k6 and reported system capacity based on results.
+        evidenceExpected: Load test scripts and capacity reports generated using k6
         weight: 10
         level: 4
         type: mandatory
@@ -89,7 +89,7 @@ recorded:
             end: 200
         claim: false
       - name: Accessibility testing integration in CI
-        evidenceExpected: Added automated accessibility checks into continuous integration pipelines to ensure compliance.
+        evidenceExpected: CI pipeline configurations and test results including accessibility checks
         weight: 8
         level: 3
         type: mandatory
@@ -100,7 +100,7 @@ recorded:
             end: 241
         claim: false
       - name: Mobile app testing with Appium
-        evidenceExpected: Tested mobile applications using Appium to ensure functionality across devices.
+        evidenceExpected: Test scripts and reports for mobile app testing using Appium
         weight: 8
         level: 4
         type: mandatory
@@ -110,23 +110,19 @@ recorded:
             start: 242
             end: 284
         claim: false
-      - name: Test suite optimization and flakiness resolution
-        evidenceExpected: Maintained test suite execution time under ten minutes and identified and fixed flaky tests.
-        weight: 8
+      - name: Test suite optimisation and flaky test resolution
+        evidenceExpected: Test suite metrics showing execution time under ten minutes and records of flaky test fixes
+        weight: 7
         level: 4
         type: mandatory
         citations:
           - sourceId: S1
-            quote: You will keep the suite under ten minutes.
+            quote: You will keep the suite under ten minutes. You will find and fix flaky tests.
             start: 285
-            end: 327
-          - sourceId: S1
-            quote: You will find and fix flaky tests.
-            start: 328
             end: 362
         claim: false
-      - name: Test strategy development for releases
-        evidenceExpected: Authored comprehensive test strategies for each software release to guide testing efforts.
+      - name: Test strategy documentation for releases
+        evidenceExpected: Test strategy documents prepared for each software release
         weight: 7
         level: 4
         type: mandatory
@@ -137,7 +133,7 @@ recorded:
             end: 413
         claim: false
       - name: Exploratory testing of new features
-        evidenceExpected: Performed exploratory testing to uncover issues in new features beyond scripted tests.
+        evidenceExpected: Exploratory test reports and defect logs for new feature testing
         weight: 6
         level: 3
         type: mandatory
@@ -148,7 +144,7 @@ recorded:
             end: 462
         claim: false
       - name: Security scanning and triage
-        evidenceExpected: Ran security scans and triaged findings to mitigate vulnerabilities.
+        evidenceExpected: Security scan reports and triage documentation of findings
         weight: 6
         level: 3
         type: mandatory
@@ -159,8 +155,8 @@ recorded:
             end: 511
         claim: false
       - name: Test data and environment management
-        evidenceExpected: Managed test data sets and testing environments to support reliable test execution.
-        weight: 5
+        evidenceExpected: Documentation and records of test data sets and environment configurations managed
+        weight: 6
         level: 3
         type: mandatory
         citations:
@@ -169,65 +165,65 @@ recorded:
             start: 512
             end: 555
         claim: false
-      - name: Testing Arabic right-to-left screen layouts
-        evidenceExpected: Tested UI screens in Arabic with right-to-left layout to ensure proper localization and functionality.
+      - name: Mentoring junior testers
+        evidenceExpected: Records or feedback of mentoring activities for junior testers
         weight: 7
         level: 3
         type: mandatory
         citations:
           - sourceId: S1
-            quote: You will test Arabic right-to-left screens.
-            start: 650
-            end: 693
+            quote: You will mentor two junior testers.
+            start: 614
+            end: 649
         claim: false
     refused: false
     reason: null
     leftOut: null
     suggestions:
-      - name: Performance monitoring and analysis
-        evidenceExpected: Experience monitoring application performance metrics and analyzing trends to improve system stability.
+      - name: Knowledge of QA automation frameworks beyond Playwright
+        evidenceExpected: Examples of work using other QA automation frameworks not mentioned in the description
         weight: 5
         level: 3
         type: desirable
-        why: The job requires running load tests and reporting capacity, implying a need for performance monitoring skills, but does not explicitly mention ongoing performance analysis.
-        citations:
-          - sourceId: S1
-            quote: You will run load tests with k6 and report capacity.
-            start: 148
-            end: 200
-        claim: false
-      - name: Test automation framework design and maintenance
-        evidenceExpected: Designed and maintained scalable test automation frameworks to support diverse testing needs.
-        weight: 5
-        level: 3
-        type: desirable
-        why: The job involves building and maintaining test suites in Playwright and Appium, implying framework design skills though not explicitly stated.
+        why:
+          The description focuses on Playwright but does not mention other automation frameworks, which could be beneficial
+          for broader testing capabilities.
         citations:
           - sourceId: S1
             quote: You will build the end-to-end suite in Playwright.
             start: 0
             end: 50
+        claim: false
+      - name: Proficiency in programming languages for test automation
+        evidenceExpected: Test automation codebases in languages commonly used for automation such as JavaScript or Python
+        weight: 5
+        level: 3
+        type: desirable
+        why:
+          The description implies coding skills for test automation but does not specify programming languages, which are
+          essential for writing and maintaining tests.
+        citations:
           - sourceId: S1
-            quote: You will test the mobile apps with Appium.
-            start: 242
-            end: 284
+            quote: You will build the end-to-end suite in Playwright.
+            start: 0
+            end: 50
         claim: false
   matches:
     End-to-end tests in Playwright: Playwright end-to-end test suite development
-    API testing: API testing for payment services
+    API testing: API testing for payments service
     Contract testing: Contract testing between services
     Load testing: Load testing with k6 and capacity reporting
     Accessibility checks in CI: Accessibility testing integration in CI
-    Fixing flaky tests: Test suite optimization and flakiness resolution
-    Test strategy: Test strategy development for releases
+    Fixing flaky tests: Test suite optimisation and flaky test resolution
+    Test strategy: Test strategy documentation for releases
     Exploratory testing: Exploratory testing of new features
     Security scanning: Security scanning and triage
     Test data and environments: Test data and environment management
     Quality metrics reporting: null
-    Mentoring testers: null
-    Right-to-left screen testing: Testing Arabic right-to-left screen layouts
+    Mentoring testers: Mentoring junior testers
+    Right-to-left screen testing: null
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Performance monitoring and analysis: null
-      Test automation framework design and maintenance: null
+      Knowledge of QA automation frameworks beyond Playwright: null
+      Proficiency in programming languages for test automation: null

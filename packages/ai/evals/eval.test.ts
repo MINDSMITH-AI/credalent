@@ -805,7 +805,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       expect(stdout).toMatch(
         /\| Task \| Cases \| Citation validity \| Citation contract \| Claim labelling \| Field match \|/,
       );
-      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 29 \| 100% \(min 100%\) \|/);
+      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 32 \| 100% \(min 100%\) \|/);
     },
     cliTimeout,
   );
@@ -2576,6 +2576,19 @@ describe('Feature: Judge rubrics for the suggested-question and meeting-summary 
     expect(report.cases[0]?.scores.fieldMatch?.failures).toEqual([
       'findings[*].citations[*].quote: none has "200-question evaluation set"',
     ]);
+  });
+
+  // SAFETY: mutation check: textChecks' `notStart` branch returned no failures in scorers.ts -> this test failed
+  it('notStart fails a value whose first word is listed, in any case, and not one that only holds the word', () => {
+    const output = { evidence: ['Led two platform teams.', 'A team plan showing who led what.', 'built a service'] };
+    expect(textChecks(output, [{ path: 'evidence[*]', notStart: ['led', 'built'] }])).toEqual({
+      n: 0,
+      total: 1,
+      failures: ['evidence[0]: starts with a word it must not', 'evidence[2]: starts with a word it must not'],
+    });
+    expect(
+      textChecks({ evidence: ['A team plan showing who led what.'] }, [{ path: 'evidence[*]', notStart: ['led'] }]).n,
+    ).toBe(1);
   });
 
   // SAFETY: mutation check: the `texts.length === 0` guard removed from textChecks in scorers.ts -> this test failed
