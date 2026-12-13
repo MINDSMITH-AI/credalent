@@ -49,7 +49,7 @@ export const mintMark = (chunks: ReactNode) => <span className="text-brand-mint"
 function Proof({ name, role, backed, upTo, ringLabel, unit, upToLine, unavailable, evidence }: ProofLabels) {
   return (
     // data-theme light: a white card on the ink panel in either theme, as the artboard draws it.
-    <Card data-theme="light" contentClassName="flex flex-col gap-3" className="w-full max-w-85 shadow-float">
+    <Card data-theme="light" contentClassName="flex flex-col gap-3" className="w-full max-w-85 text-text shadow-float">
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
