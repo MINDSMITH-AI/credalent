@@ -30,6 +30,7 @@ const QA: JobCard = {
   assessed: 11,
   best: { backed: 82, upTo: 90 },
   counts: { interview: 3, verifyFirst: 2, maybe: 6, moreEvidence: 10 },
+  coverage: { backed: 6, claim: 3, unknown: 1 },
   next: { kind: 'sendShortlist', packId: 'p1' },
 };
 
@@ -57,7 +58,7 @@ describe('Scenario: Her jobs, each with its highest score and one next action', 
     show([QA]);
     expect(
       screen.getByRole('img', {
-        name: 'Suggestions across 21 candidates: Interview 3, Verify first 2, Maybe 6, Needs evidence 10',
+        name: '6 backed, 3 claim, 1 unknown',
       }),
     ).toBeTruthy();
     // AIV-P1-379: each card’s own legend, with icon, word and count.
@@ -86,6 +87,7 @@ describe('Scenario: Her jobs, each with its highest score and one next action', 
         best: null,
         cvs: 0,
         assessed: 0,
+        coverage: { backed: 6, claim: 3, unknown: 1 },
         counts: { interview: 0, verifyFirst: 0, maybe: 0, moreEvidence: 0 },
         next: { kind: 'addCvs' },
       },
