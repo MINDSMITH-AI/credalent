@@ -54,7 +54,7 @@ for (const theme of themes) {
     await expect(summary).toBeInViewport({ ratio: 1 });
     await expect(details).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByLabel('Job description')).toBeHidden();
-    await expect(page.getByRole('navigation', { name: 'Steps' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('list', { name: 'Steps' })).toBeInViewport({ ratio: 1 });
     for (const name of ['LLM systems in production', 'Retrieval and evaluation'])
       await expect(rowOf(page, name)).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Tab');
