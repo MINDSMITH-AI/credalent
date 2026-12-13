@@ -57,6 +57,7 @@ export function RubricEditable({
   const canSend = panel.canSend && outbound;
   const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
+  const titles = useTranslations('mcp.titles');
   // Null for members who may not ask: then no assistant strip is drawn.
   const ask = useAskAssistant();
   const decision = useRubricDecisionController(
@@ -91,7 +92,7 @@ export function RubricEditable({
               prompt={tr('agent.prompt')}
               suggestions={[{ id: 'compare', label: tr('agent.compare') }]}
               onSelect={() => ask(tr('agent.compare'))}
-              tool="get_job"
+              actions={[titles('get_job')]}
             />
           ) : undefined
         }

@@ -1468,10 +1468,6 @@
     "city": "{city} time"
   },
   "jobsList": {
-    "guideLabel": "What is a scoring guide?",
-    "guideHint": "The competencies the job needs, the level of each and its weight. Candidates are assessed only after a version is approved.",
-    "observedLabel": "What is Observed?",
-    "observedHint": "Counted from what is in Credalent now.",
     "add": "Add a job",
     "import": "Add CVs",
     "caption": "Jobs",

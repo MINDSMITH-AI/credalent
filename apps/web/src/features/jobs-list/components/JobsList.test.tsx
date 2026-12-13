@@ -142,18 +142,18 @@ describe('AIV-P1-507: where Applied leads', () => {
 });
 
 describe('AIV-P1-507 Scenario: the assistant strip', () => {
-  it('a member who may ask sees the question and both tools, and the question goes to the drawer', async () => {
+  it('a member who may ask sees the question and both actions, and the question goes to the drawer', async () => {
     const ask = vi.fn();
     show(ready([qa({})], { onAsk: ask }));
-    expect(screen.getByText('list_jobs')).toBeTruthy();
-    expect(screen.getByText('create_job_draft')).toBeTruthy();
+    expect(screen.getByText('List your jobs')).toBeTruthy();
+    expect(screen.getByText('Create a job')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Which job is furthest behind?' }));
     expect(ask).toHaveBeenCalledWith('Which job is furthest behind?');
   });
 
   it('a member who may not ask has no strip', () => {
     show(ready([qa({})]));
-    expect(screen.queryByText('list_jobs')).toBeNull();
+    expect(screen.queryByText('List your jobs')).toBeNull();
   });
 });
 
