@@ -19,7 +19,6 @@ function Page() {
         prompt="Ask about this page"
         suggestions={[{ id: 'q1', label: QUESTION }]}
         onSelect={() => setPrompt(QUESTION)}
-        tool="get_ranking"
       />
       <AssistantDrawer
         title="Ask Credalent"
