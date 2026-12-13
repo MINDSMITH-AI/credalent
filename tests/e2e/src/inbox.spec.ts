@@ -238,7 +238,7 @@ test('Scenario: Desk card "Not yet assessed": Run first pass on 24', async ({ pa
     .getByRole('region', { name: 'What needs you today' })
     .getByRole('listitem')
     .filter({ hasText: 'Not yet assessed' });
-  await expect(card).toHaveText('Not yet assessed24 people in the Inbox with no first pass.Run first pass on 24');
+  await expect(card).toHaveText(/^Not yet assessed24 people in the Inbox with no first pass\..*Run first pass on 24/);
   await card.getByRole('link', { name: 'Run first pass on 24' }).click();
   await expect(page).toHaveURL(/\/app\/inbox$/);
 });

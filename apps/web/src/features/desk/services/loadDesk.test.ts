@@ -25,6 +25,7 @@ const fake = vi.hoisted(() => ({
   offers: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
+  dashboard: vi.fn(async (): Promise<unknown> => ({})),
   // Each user's own active memberships, as the named read keyed on the user returns them (oldest first).
   memberships: {} as Record<string, { id: string; name: string; synthetic: boolean; status: string }[]>,
   listMyWorkspaces: vi.fn(async (userId: string): Promise<unknown[]> => fake.memberships[userId] ?? []),
@@ -39,6 +40,7 @@ vi.mock('@/server/workspace', () => ({
     listMyWorkspaces: fake.listMyWorkspaces,
   }),
 }));
+vi.mock('@/server/insights', () => ({ getInsights: () => ({ getDashboard: fake.dashboard }) }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({
     listJobs: fake.jobs,
@@ -85,6 +87,7 @@ const row = (candidateId: string, backedScore: number, verifiedScore: number) =>
   candidateId,
   backedScore,
   verifiedScore,
+  skills: [],
 });
 
 const setUp = (role: string) => {
@@ -157,6 +160,7 @@ describe('loadDesk per role', () => {
         assessed: 2,
         best: { backed: 82 },
         counts: { interview: 1, verifyFirst: 1, maybe: 0, moreEvidence: 0 },
+        coverage: { backed: 0, claim: 0, unknown: 0 },
         next: { kind: 'sendShortlist', packId: 'pk1' },
       },
     ]);
@@ -278,5 +282,41 @@ describe('loadDesk: the demo workspace for an empty desk', () => {
     fake.openSynthetic = true;
     fake.memberships = { [ME]: [{ ...OWN, synthetic: true }, MERIDIAN] };
     expect((await loadDesk())?.demo).toBeNull();
+  });
+});
+
+// AIV-P1-506: "Interviews per hire" is read for admins and recruiters only (`insights.view`) and never fails the desk.
+describe('loadDesk interviews per hire', () => {
+  const northStar = {
+    baseline: { basis: 'baseline', value: 18, note: 'illustrative_baseline' },
+    actual: { basis: 'observed', value: 12, sample: { n: 12, of: 1 }, note: 'small_sample' },
+  };
+  const passLine = { basis: 'baseline', value: 13.5 };
+
+  it('hands the figures out with their basis and notes, not bare numbers', async () => {
+    setUp('recruiter');
+    fake.dashboard.mockResolvedValue({ northStar, passLine });
+    expect((await loadDesk())?.hires).toEqual({
+      status: 'ready',
+      before: northStar.baseline,
+      now: northStar.actual,
+      target: passLine,
+    });
+  });
+
+  // SAFETY: mutation check: the role gate removed from hireCard -> this test failed (a hiring owner read the figures)
+  it.each(['hiring_owner', 'interviewer'])('is not read for a %s', async (role) => {
+    setUp(role);
+    fake.dashboard.mockResolvedValue({ northStar, passLine });
+    expect((await loadDesk())?.hires).toBeNull();
+    expect(fake.dashboard).not.toHaveBeenCalled();
+  });
+
+  it('is an error state, with the rest of the desk, when the read throws', async () => {
+    setUp('recruiter');
+    fake.dashboard.mockRejectedValue(new Error('insights down'));
+    const desk = await loadDesk();
+    expect(desk?.hires).toEqual({ status: 'error' });
+    expect(desk?.jobs).toHaveLength(1);
   });
 });
