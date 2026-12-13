@@ -2,7 +2,7 @@
 
 import type { CitedStatement, MemberSummary } from '@credalent/decisions';
 import { useTranslations } from '@credalent/i18n/react';
-import { EvidenceHighlight, NeedVsProvenBar, ProvenanceTag } from '@credalent/ui';
+import { EvidenceHighlight, NeedVsProvenBar, Note, ProvenanceTag } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import { numberedSources } from '../domain/pack.ts';
@@ -148,17 +148,15 @@ export function SummaryText({
       </div>
       {/* Advice for the person who decides: no decision is offered or chosen here (AGENTS.md 1.5). */}
       <div className="flex flex-col gap-1 border-t border-border pt-4 text-body text-text-2">
-        <p>
-          {labels.recommendation}{' '}
-          <strong className="font-semibold text-text">
-            {t('action', {
-              action: recommendation.action,
-              hasFocus: recommendation.focus ? 'yes' : 'no',
-              focus: recommendation.focus ?? '',
-            })}
-          </strong>{' '}
+        {/* AIV-P1-515: the assistant's suggestion is the violet Note, the one place violet means Credalent. */}
+        <Note tone="ai" lead={labels.recommendation}>
+          {t('action', {
+            action: recommendation.action,
+            hasFocus: recommendation.focus ? 'yes' : 'no',
+            focus: recommendation.focus ?? '',
+          })}{' '}
           <span className="text-meta">{mark(numberedSources(recommendation.citations), recommendation.citations)}</span>
-        </p>
+        </Note>
         {interviewers.map(({ interviewId, text }) => (
           <p key={interviewId} className="text-text">
             {text}

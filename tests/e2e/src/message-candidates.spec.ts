@@ -219,6 +219,17 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/message\\?pack=${packId}$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Decision: through to the next round' })).toBeChecked();
+  // AIV-P1-515: R-Message's head line and its messages by group, each draft quoted; nothing sent from here.
+  await expect(
+    page.getByText('Drafted from your decisions. Nothing is sent until you press Send.', { exact: false }),
+  ).toBeVisible();
+  const groups = page.getByRole('region', { name: '2 messages, 4 people' });
+  await expect(groups.getByRole('heading', { level: 3 })).toHaveText([
+    'Through to the next round',
+    'Not taken forward',
+  ]);
+  await groups.getByRole('button', { name: 'Show the draft for Not taken forward' }).click();
+  await expect(groups.getByRole('button', { name: 'Write this message' })).toBeVisible();
   const to = page.getByRole('region', { name: 'To 3 people' });
   await expect(to).toContainText(/Recorded by ayesha\+message-\d+, \d{1,2} [A-Z][a-z]{2}/);
   await expect(to.getByRole('listitem')).toHaveText([
