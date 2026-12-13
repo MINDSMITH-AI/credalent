@@ -119,3 +119,12 @@ describe.each(['light', 'dark'] as const)('%s theme token names', (theme) => {
     expect(Object.keys(tokens.color[theme]).toSorted()).toEqual(NAMES.toSorted());
   });
 });
+
+// The profile's ink band forces the dark tokens, so the Ring's backed and claim arcs must reach 3:1 on the dark panel.
+// SAFETY: mutation check: score-fill set to the light #315AEB -> this test failed (2.81:1 on the panel).
+describe('the Ring on the dark panel', () => {
+  it.each(['score-fill', 'claim-b'] as const)('%s on panel reaches 3:1', (fg) => {
+    const c: Record<string, string> = tokens.color.dark;
+    expect(contrast(c[fg] ?? '', c['panel'] ?? '')).toBeGreaterThanOrEqual(3);
+  });
+});

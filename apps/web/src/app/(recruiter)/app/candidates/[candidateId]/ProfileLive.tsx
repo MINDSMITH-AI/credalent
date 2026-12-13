@@ -7,6 +7,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useFeedbackController } from '@/features/ai-feedback';
+import { useAskAssistant } from '@/features/assistant';
 import { useCvRetryController, useLiveRefresh } from '@/features/evidence-profile';
 import type { HistoryView, RolesView } from '@/features/evidence-profile/domain/history.ts';
 import { CandidateProfile } from '@/features/evidence-profile/components/CandidateProfile.tsx';
@@ -96,6 +97,7 @@ export function ProfileLive({
 }) {
   const t = useTranslations('ranking');
   useLiveRefresh(profile.cv !== null && IN_PROGRESS.includes(profile.cv.state));
+  const ask = useAskAssistant();
   const retry = useCvRetryController();
   const target = useHashTarget();
   const { jobId } = profile;
@@ -132,6 +134,7 @@ export function ProfileLive({
   };
   return (
     <CandidateProfile
+      ask={ask}
       view={{ status: 'ready', ...profile }}
       glance={{ row: next.row, rows: next.rows }}
       linkCandidates={linkCandidates}
