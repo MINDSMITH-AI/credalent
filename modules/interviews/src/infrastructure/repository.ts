@@ -2,7 +2,7 @@ import type { Tx } from '@credalent/db/client';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
 import type { ReminderStore } from '../application/reminders.ts';
-import { candidateLinks, interview, roundPlans, scorecardDrafts } from './schema.ts';
+import { candidateLinks, interview, pendingInterviewers, roundPlans, scorecardDrafts } from './schema.ts';
 
 /**
  * The interviews store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -182,6 +182,27 @@ export function interviewStore(tx: Tx): InterviewStore {
         )
         .orderBy(asc(interview.id))
         .for('update');
+    },
+    async addPending(row) {
+      await tx.insert(pendingInterviewers).values(row);
+    },
+    pendingOf(workspaceId, by) {
+      return tx
+        .select()
+        .from(pendingInterviewers)
+        .where(
+          and(
+            eq(pendingInterviewers.workspaceId, workspaceId),
+            'invitationId' in by
+              ? eq(pendingInterviewers.invitationId, by.invitationId)
+              : inArray(pendingInterviewers.applicationId, by.applicationIds),
+          ),
+        );
+    },
+    async deletePending(workspaceId, id) {
+      await tx
+        .delete(pendingInterviewers)
+        .where(and(eq(pendingInterviewers.workspaceId, workspaceId), eq(pendingInterviewers.id, id)));
     },
     forApplication(workspaceId, applicationId) {
       return tx

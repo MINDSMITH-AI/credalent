@@ -65,6 +65,9 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     move: vi.fn<InterviewStore['move']>(async () => true),
     lockInterviewers: vi.fn<InterviewStore['lockInterviewers']>(async () => undefined),
     lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),
+    addPending: vi.fn<InterviewStore['addPending']>(async () => undefined),
+    pendingOf: vi.fn<InterviewStore['pendingOf']>(async () => []),
+    deletePending: vi.fn<InterviewStore['deletePending']>(async () => undefined),
     closeLinks: vi.fn<InterviewStore['closeLinks']>(async () => undefined),
     moveLinks: vi.fn<InterviewStore['moveLinks']>(async () => undefined),
     submittedRecommendations: vi.fn<InterviewStore['submittedRecommendations']>(async () => [

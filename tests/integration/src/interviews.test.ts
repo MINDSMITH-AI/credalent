@@ -221,6 +221,7 @@ describe('Migrations', () => {
       { name: 'live_task_prompt', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'meeting_summaries', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'outbox', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'pending_interviewers', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'round_plans', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'scorecard_drafts', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'summary_proposals', owner: 'aivera_migrator', rls: true, forced: true },
@@ -232,7 +233,7 @@ describe('Migrations', () => {
 
   it('applying the migrations again is a no-op', async () => {
     const applied = await count('migrations.interviews');
-    expect(applied).toBe(27);
+    expect(applied).toBe(29);
     execFileSync(process.execPath, [dbCli, 'migrate'], {
       env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
     });
@@ -1210,6 +1211,144 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
       );
     expect(await cancelled(AYESHA)).toEqual([DANIEL, LINA].toSorted());
     expect(await cancelled(LINA)).toEqual([LINA]);
+  });
+});
+
+// AIV-P1-486: a guest who has not accepted yet is put on a round, and joins it when they accept.
+const job = () => ({ jobId: seniorAi.jobId, clientId: null });
+const waiting = () =>
+  withWorkspace(app, w1, async (tx) =>
+    Number((await tx.execute<{ n: string }>(sql`select count(*) as n from interviews.pending_interviewers`))[0]?.n),
+  );
+
+describe('AIV-P1-486: a guest on a round before accepting', () => {
+  const GUEST_AT = new Date('2026-11-26T07:00:00.000Z'); // no other interview of Ayesha's then
+  const GUEST = '0190d4a2-0000-7000-8000-00000000da22';
+  const EMAIL = 'qa-panel@example.com';
+  let panel: InterviewsContract;
+  let application: string;
+  let first: string;
+  let invitationId: string;
+  let token: string;
+  const roundOf = (userId = AYESHA) =>
+    as(userId, w1, async (ctx) =>
+      (await panel.listInterviews(ctx, 'ongoing')).filter((i) => i.applicationId === application),
+    );
+  beforeAll(async () => {
+    const audit = createAudit(app);
+    panel = createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, () => NOW, {
+      latestAssessment: unwired,
+      previewScoreChange: unwired,
+      applyScoreChange: unwired,
+      recordSummaryEvidence: unwired,
+      ...interviewAuditPorts(audit),
+    });
+    application = await apply(w1, seniorAi.jobId, 'Rania Saleh');
+    first = (
+      await as(AYESHA, w1, (ctx) =>
+        panel.createInterview(ctx, {
+          applicationId: application,
+          round: ROUND1,
+          interviewerUserId: AYESHA,
+          competencyIds: [idOf('Retrieval and evaluation')],
+        }),
+      )
+    ).interviewId;
+    const invited = await as(AYESHA, w1, (ctx) =>
+      workspaces.inviteToJob(ctx, {
+        jobId: seniorAi.jobId,
+        role: 'interviewer',
+        email: EMAIL,
+        name: 'Guest Panelist',
+        reason: 'Client engineer on the panel',
+      }),
+    );
+    invitationId = invited.invitation.id;
+    token = invited.token;
+  });
+
+  it('the job lists its members who may interview and its guests not accepted yet', async () => {
+    const found = await as(AYESHA, w1, (ctx) => workspaces.listJobInterviewers(ctx, job()));
+    expect(found.guests.map((g) => g.id)).toEqual([invitationId]);
+    // Lina is granted the job; Huda is an interviewer with no grant, so she is not offered.
+    const ids = found.members.map((m) => m.userId);
+    expect(ids).toContain(LINA);
+    expect(ids).not.toContain(HUDA);
+    // SAFETY: mutation check: dropped authorize from listJobInterviewers -> this test failed (an interviewer listed the guests)
+    await expect(as(LINA, w1, (ctx) => workspaces.listJobInterviewers(ctx, job()))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  // SAFETY: mutation check: removed the pendingGuest check from addPendingTo -> this test failed (any id was put on the round)
+  it('a guest is put on the round with me before accepting; the audit names the invitation, and nobody else can', async () => {
+    await expect(
+      as(AYESHA, w1, (ctx) =>
+        panel.scheduleInterview(ctx, {
+          interviewId: first,
+          scheduledAt: GUEST_AT,
+          interviewerUserId: AYESHA,
+          pendingGuests: ['0190d4a2-0000-7000-8000-0000000000aa'],
+        }),
+      ),
+    ).rejects.toEqual(new InterviewError('interviewer_not_on_job'));
+    expect(await waiting()).toBe(0);
+    await as(AYESHA, w1, (ctx) =>
+      panel.scheduleInterview(ctx, {
+        interviewId: first,
+        scheduledAt: GUEST_AT,
+        interviewerUserId: AYESHA,
+        pendingGuests: [invitationId],
+      }),
+    );
+    expect((await roundOf()).map((i) => i.interviewerUserId)).toEqual([AYESHA]);
+    expect(await as(AYESHA, w1, (ctx) => panel.listPendingInterviewers(ctx, [first]))).toEqual({
+      [first]: [invitationId],
+    });
+    expect(await entries(first)).toContainEqual(
+      expect.objectContaining({
+        action: 'interview.interviewer_added',
+        actor: { type: 'user', id: AYESHA },
+        after: { invitationId, jobId: seniorAi.jobId, candidateId: expect.any(String) },
+      }),
+    );
+    // Only admins and recruiters on the job change the panel; the same guest again is refused.
+    await expect(
+      as(LINA, w1, (ctx) => panel.addInterviewer(ctx, first, { invitationId, reason: 'More' })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      as(AYESHA, w1, (ctx) => panel.addInterviewer(ctx, first, { invitationId, reason: 'Again' })),
+    ).rejects.toEqual(new InterviewError('already_on_panel'));
+    // Row-level security alone: another workspace reads none of it.
+    expect(
+      Number(
+        (
+          await withWorkspace(app, w2, (tx) =>
+            tx.execute<{ n: string }>(sql`select count(*) as n from interviews.pending_interviewers`),
+          )
+        )[0]?.n,
+      ),
+    ).toBe(0);
+    expect(await waiting()).toBe(1);
+  });
+
+  it('accepting joins the round with an interview of their own, audited, and nothing more of the job', async () => {
+    await workspaces.acceptInvitation({ userId: GUEST, email: EMAIL }, token, (ctx, accepted) =>
+      panel.activatePendingInterviewers(ctx, accepted.id),
+    );
+    const round = await roundOf();
+    expect(round.map((i) => [i.interviewerUserId, i.status, i.scheduledAt])).toEqual([
+      [AYESHA, 'scheduled', GUEST_AT],
+      [GUEST, 'scheduled', GUEST_AT],
+    ]);
+    expect(await waiting()).toBe(0);
+    const own = round.find((i) => i.interviewerUserId === GUEST)?.id ?? '';
+    expect(await entries(own)).toContainEqual(
+      expect.objectContaining({ action: 'interview.interviewer_added', actor: { type: 'user', id: GUEST } }),
+    );
+    // SAFETY: mutation check: dropped the own-interview filter from listInterviews -> this test failed (the guest saw my interview)
+    expect((await roundOf(GUEST)).map((i) => i.id)).toEqual([own]);
+    expect(await as(GUEST, w1, (ctx) => panel.getInterview(ctx, first))).toBeNull();
   });
 });
 

@@ -179,6 +179,7 @@ export function InterviewsList({
   view,
   empty,
   guest,
+  panelGuest,
   calendar,
   stacked = false,
   showJob = true,
@@ -194,6 +195,8 @@ export function InterviewsList({
   onScheduleClosed?: ((event: Event) => void) | undefined;
   /** "Invite a guest interviewer" in the Schedule dialog (AIV-P1-281). */
   guest?: ReactNode;
+  /** The same in the Add interviewer dialog (AIV-P1-486). */
+  panelGuest?: ReactNode;
 }) {
   const t = useTranslations('interviews');
   const ready = view.status === 'ready';
@@ -304,7 +307,7 @@ export function InterviewsList({
         </RowActions>
         {schedule && <ScheduleDialog view={schedule} guest={guest} onCloseAutoFocus={onScheduleClosed} />}
         {meetingLink && <MeetingLinkDialog view={meetingLink} />}
-        {panel && schedule && <PanelDialog view={panel} interviewers={schedule.interviewers} />}
+        {panel && schedule && <PanelDialog view={panel} interviewers={schedule.interviewers} guest={panelGuest} />}
         {/* "Plan the next round" (AIV-P2-096): stays mounted so its outcome is announced. */}
         {ready && !calendar && (
           <output className="text-meta text-text-2">
@@ -354,6 +357,12 @@ function RoundCell({ row }: { row: InterviewRow }) {
           {t('panel.progress', { submitted: row.panel.submitted, of: row.panel.of })}
         </span>
       )}
+      {/* AIV-P1-486: a guest put on the round before accepting. */}
+      {row.guestsWaiting?.map((name) => (
+        <span key={name} className="block text-meta text-text-2">
+          {t('panel.waiting', { name })}
+        </span>
+      ))}
     </>
   );
 }

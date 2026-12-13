@@ -357,7 +357,7 @@ export function evidenceUseCases({
     // shortcut: a Medium item counts in the score by itself, beside the assessment's own interview change, and is stored
     // `submitted` (the closed provenance list has no "interviewer's word"; the profile and scorecard show it as
     // "Interviewer's word" by its source kind), so a later rating of the same interview that takes the change back
-    // leaves this item counting, and the day in the label is UTC. Cite the stored interview change on the profile
+    // leaves this item counting. Cite the stored interview change on the profile
     // instead when the assessment offers that read (AIV-P1-046, #110).
     async recordInterviewSummary(
       ctx: WorkspaceContext,
@@ -368,7 +368,12 @@ export function evidenceUseCases({
       // caller names no provenance, and any strength but these two is refused.
       if (input.items.some((i) => i.strength !== 'medium' && i.strength !== 'claim'))
         throw new EvidenceError('strength');
-      const date = input.writtenAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      // shortcut: the app's one zone (packages/i18n `defaultTimeZone`), like the audit trail; use the workspace's zone once AIV-P1-449 ships.
+      const date = input.writtenAt.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'Asia/Dubai',
+      });
       const scorecard = input.from === 'scorecard';
       return record(ctx, {
         candidateId: input.candidateId,

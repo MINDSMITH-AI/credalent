@@ -156,6 +156,10 @@ export type ScorecardHandlers = {
   unrated: { count: number; of: number } | null;
   onRateThem: () => void;
   onSubmitAnyway: () => void;
+  /** The ISO start of an interview that has not happened yet, while the ask "Submit the scorecard now?" waits (AIV-P1-487). */
+  early: string | null;
+  onNotYet: () => void;
+  onSubmitNow: () => void;
 };
 
 export type ScorecardView =
@@ -407,6 +411,25 @@ export function Scorecard({
                       <p role="alert" className="text-body font-medium text-text">
                         {t('scorecard.rateOrMark')}
                       </p>
+                    )}
+                    {view.early && (
+                      // Nothing is submitted until "Submit now": the interview has not happened yet (AIV-P1-487).
+                      <div
+                        role="alert"
+                        className="flex flex-col gap-2.5 rounded-control border border-border-strong p-3"
+                      >
+                        <p className="text-body font-medium text-text">
+                          {t('scorecard.early.ask', { at: new Date(view.early), zone: zoneLabel(timeZone) })}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button variant="secondary" onClick={view.onNotYet}>
+                            {t('scorecard.early.notYet')}
+                          </Button>
+                          <Button variant="ghost" onClick={view.onSubmitNow}>
+                            {t('scorecard.early.submitNow')}
+                          </Button>
+                        </div>
+                      </div>
                     )}
                     {view.unrated && (
                       // Nothing is submitted until "Submit anyway": an unrated competency stays a gap (AIV-P1-172).

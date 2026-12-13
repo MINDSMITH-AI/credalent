@@ -268,6 +268,35 @@ export const roundPlans = interviews
   )
   .enableRLS();
 
+// A guest interviewer who was put on a round before accepting their invitation (AIV-P1-486). `invitation_id` is the
+// workspaces module's opaque id. The row is deleted when the guest accepts, when it becomes their own interview.
+export const pendingInterviewers = interviews
+  .table(
+    'pending_interviewers',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      // An interview of the round when they were added; the round is found again by application and number.
+      interviewId: uuid('interview_id').notNull(),
+      applicationId: uuid('application_id').notNull(),
+      round: integer().notNull(),
+      invitationId: uuid('invitation_id').notNull(),
+      addedBy: uuid('added_by').notNull(),
+      addedAt: timestamp('added_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      unique('pending_interviewers_round_invitation_key').on(t.workspaceId, t.applicationId, t.round, t.invitationId),
+      index('pending_interviewers_invitation_idx').on(t.workspaceId, t.invitationId),
+      foreignKey({
+        name: 'pending_interviewers_interview_fk',
+        columns: [t.workspaceId, t.interviewId],
+        foreignColumns: [interview.workspaceId, interview.id],
+      }).onDelete('cascade'),
+      tenantPolicy('pending_interviewers_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 // The candidate's consent answers for an interview (AIV-P1-200), append-only: the newest one at a time is the answer
 // in force. AIV-P2-099 reads `transcription`; the candidate's page that writes the rows, and its audit, are AIV-P1-200's.
 export const candidateConsents = interviews

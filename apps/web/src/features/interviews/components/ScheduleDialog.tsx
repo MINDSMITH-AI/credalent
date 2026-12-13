@@ -7,7 +7,8 @@
 // - the drafted invitation shows after the time is saved, not beside the fields (AIV-P2-090): the interview is
 //   scheduled first, then "Send invitation" or "Not now"; where email is off it offers "Create link" instead and shows
 //   the link and the invitation text once, to copy (AIV-P1-307);
-// - interviewers are every active member; the server refuses one the job does not grant, with its reason;
+// - interviewers are the job's members who may interview on it and, on the panel, its guests who have not accepted yet
+//   (AIV-P1-486); the server refuses one the job does not grant, with its reason;
 // - a panel (AIV-P1-281) is ticked under the first interviewer; someone not yet a member is invited as a job-scoped
 //   interviewer (`guest`, the owner's option (b), 6 Dec 2026) and added to the round once they have signed in;
 // - on an interview that has a time it is "Reschedule" (AIV-P1-310): the date and time only. Its interviewers and link
@@ -16,7 +17,7 @@ import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { MEETING_URL_MAX } from '@credalent/interviews';
 import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
-import type { ScheduleView } from '../domain/schedule.ts';
+import { interviewersFor, type ScheduleView } from '../domain/schedule.ts';
 import { InterviewLinkPanel } from './InterviewLinkPanel.tsx';
 import { InvitationPreview } from './InvitationPreview.tsx';
 
@@ -36,6 +37,8 @@ export function ScheduleDialog({
   const nameOf = (userId: string) =>
     view.interviewers.find((option) => option.value === userId)?.label ?? t('schedule.anInterviewer');
   const moving = row?.scheduledAt ? new Date(row.scheduledAt) : null;
+  // Only who may interview on this job (AIV-P1-486); an invited guest can join the panel but not lead the round.
+  const forJob = interviewersFor(view.interviewers, row?.jobId);
   return (
     <Dialog
       open={row !== null || view.people !== null}
@@ -116,22 +119,24 @@ export function ScheduleDialog({
                   onChange={(event) => view.onInterviewerChange(event.target.value)}
                 >
                   <option value="">{t('schedule.chooseInterviewer')}</option>
-                  {view.interviewers.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
+                  {forJob
+                    .filter((option) => !option.pending)
+                    .map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                 </Select>
               </div>
-              {view.interviewers.length > 1 && (
+              {forJob.length > 1 && (
                 <fieldset className="flex flex-col">
                   <legend className="mb-1 text-meta font-semibold text-text">{t('schedule.panel')}</legend>
-                  {view.interviewers
+                  {forJob
                     .filter((option) => option.value !== view.interviewerUserId)
                     .map((option) => (
                       <Checkbox
                         key={option.value}
-                        label={option.label}
+                        label={option.pending ? t('schedule.guestPending', { name: option.label }) : option.label}
                         checked={view.panel.includes(option.value)}
                         onChange={() => view.onPanelToggle(option.value)}
                       />

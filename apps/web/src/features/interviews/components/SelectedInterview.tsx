@@ -141,7 +141,9 @@ function When({ entry, view }: { entry: CalendarEntry; view: CalendarView }) {
   }
   if (isRunning(entry, view.now)) return c('selected.running', { when });
   if (entry.look === 'scorecard_due') return c('selected.done', { when });
-  return entry.status === 'scheduled' ? when : c('selected.state', { when, state: c(`looks.${entry.look}`) });
+  return entry.status === 'scheduled'
+    ? when
+    : c('selected.state', { when, state: c(`looks.${entry.early ? 'early' : entry.look}`) });
 }
 
 /** The two or three things to do now, then the rest of what the list offers, per interviewer. */

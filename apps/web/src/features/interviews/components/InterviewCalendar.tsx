@@ -51,8 +51,9 @@ function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
   const [first] = entry.rows;
   const Icon = LOOK_ICONS[entry.look];
   const until = entry.look === 'next' ? untilStart(entry.start, now) : null;
-  const word = until ? c(`until.${until.unit}`, { value: until.value }) : c(`looks.${entry.look}`);
-  const short = until ? c(`untilShort.${until.unit}`, { value: until.value }) : c(`short.${entry.look}`);
+  const look = entry.early ? 'early' : entry.look;
+  const word = until ? c(`until.${until.unit}`, { value: until.value }) : c(`looks.${look}`);
+  const short = until ? c(`untilShort.${until.unit}`, { value: until.value }) : c(`short.${look}`);
   return (
     <span ref={face} data-entry={entry.id} data-look={entry.look} className="calendar-face">
       <span className="calendar-name">

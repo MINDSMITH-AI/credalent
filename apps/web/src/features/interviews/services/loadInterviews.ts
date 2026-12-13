@@ -212,19 +212,33 @@ async function remindedAlready(ctx: WorkspaceContext, open: InterviewView[]): Pr
 }
 
 /**
- * The active members a recruiter may pick as interviewer, by name (AIV-P2-007). The module refuses one the job does
- * not grant, so the dialog says "The interviewer must be an active member who can see this job" for them.
+ * Who a recruiter may put on each job's rounds (AIV-P1-486), by name: the job's members who may interview on it (the
+ * workspaces contract's `listJobInterviewers`) and its guests who have not accepted yet, marked `pending`. One option per
+ * person, with every job it applies to; `guests` names a pending guest by invitation id.
  */
-async function interviewerOptions(ctx: WorkspaceContext): Promise<InterviewerOption[]> {
-  const members = (await getWorkspaces().listMembers(ctx)).filter((m) => m.status === 'active');
-  // shortcut: one identity read per member; a batch read in identity when a workspace has more than a handful.
-  const options = await Promise.all(
-    members.map(async ({ userId }) => {
-      const user = await getIdentity().getUser(userId, ctx);
-      return user && { value: userId, label: user.displayName ?? user.email };
-    }),
-  );
-  return options.filter((o) => o !== null).toSorted((a, b) => a.label.localeCompare(b.label));
+async function interviewerOptions(ctx: WorkspaceContext, jobIds: string[]) {
+  const options = new Map<string, InterviewerOption>();
+  const guests = new Map<string, string>();
+  // shortcut: one identity read per member and job; a batch read in identity when a workspace has more than a handful.
+  for (const jobId of new Set(jobIds)) {
+    const job = await getJobs().getJob(ctx, jobId);
+    if (!job) continue;
+    const found = await getWorkspaces().listJobInterviewers(ctx, { jobId, clientId: job.clientId });
+    for (const { userId } of found.members) {
+      const known = options.get(userId);
+      if (known) known.jobIds.push(jobId);
+      else {
+        const user = await getIdentity().getUser(userId, ctx);
+        if (user) options.set(userId, { value: userId, label: user.displayName ?? user.email, jobIds: [jobId] });
+      }
+    }
+    for (const guest of found.guests) {
+      const label = guest.name ?? guest.email;
+      guests.set(guest.id, label);
+      options.set(guest.id, { value: guest.id, label, jobIds: [jobId], pending: true });
+    }
+  }
+  return { options: [...options.values()].toSorted((a, b) => a.label.localeCompare(b.label)), guests };
 }
 
 /**
@@ -258,8 +272,23 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
             open.filter((i) => i.scheduledAt).map((i) => i.id),
           ),
     );
+    const schedules = ctx.role === 'admin' || ctx.role === 'recruiter';
+    // Who may be put on the open interviews' rounds, and the guests already waiting on them.
+    const choices = schedules
+      ? await interviewerOptions(
+          ctx,
+          open.map((i) => i.jobId),
+        )
+      : null;
+    const pendingGuests = schedules
+      ? await getInterviews().listPendingInterviewers(
+          ctx,
+          open.filter((i) => i.status === 'scheduled').map((i) => i.id),
+        )
+      : {};
     const ongoing = (await toInterviewRows(ctx, open, now)).map((r) => ({
       ...r,
+      guestsWaiting: (pendingGuests[r.id] ?? []).flatMap((id) => choices?.guests.get(id) ?? []),
       guide: guides.get(r.id) ?? null,
       // Unscheduled rows and rows this member may not see answers for: consent stays undefined.
       ...(r.scheduledAt && r.id in consents && { consent: toConsentView(consents[r.id]) }),
@@ -288,7 +317,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       ),
       people: new Set(completed.map((i) => i.candidateId)).size,
       jobs: new Set(completed.map((i) => i.jobId)).size,
-      interviewers: ctx.role === 'admin' || ctx.role === 'recruiter' ? await interviewerOptions(ctx) : null,
+      interviewers: choices?.options ?? null,
       timeOffers: await openOffers(ctx),
       reminded: await remindedAlready(ctx, open),
       canInvite: outboundOn(),

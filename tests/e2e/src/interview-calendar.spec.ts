@@ -367,6 +367,21 @@ test('Scenario: Records are never removed', async ({ page }) => {
   await expect(table).toContainText('Hessa Al Mazrouei');
 });
 
+// AIV-P1-487: on a Saturday, "Today" shows the week with today on it, and the address names the first day shown.
+// SAFETY: mutation check: dropped `today` from gridOf in the calendar controller -> this test failed (no Saturday column)
+test('Scenario: Today is a column on a Saturday, and "Next week" steps from the first day shown', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, { email: ayesha });
+  // Saturday of the week after this Monday (day 5), 09:40: the work week is Monday to Friday.
+  await open(page, `?show=week&date=${day(3)}`, gulf(5, '09:40'));
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(column(page, 5)).toBeVisible();
+  await expect(grid(page).getByRole('columnheader')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(page).toHaveURL(new RegExp(`date=${day(7)}`));
+  await expectAccessible(page);
+});
+
 // SAFETY: mutation check: timeZone="local" in InterviewCalendar -> this test failed (Arjun drawn four hours off)
 test.describe('in another browser time zone', () => {
   test.use({ timezoneId: 'Europe/London' });

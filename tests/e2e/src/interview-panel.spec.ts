@@ -125,6 +125,8 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   await guest.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(guest).toBeHidden();
   await expect(dialog.getByText('Invitation emailed to daniel.reyes@example.com.')).toBeVisible();
+  // AIV-P1-486: the invited guest is offered on the panel at once, marked as not accepted yet, and can be put on the round.
+  await dialog.getByRole('checkbox', { name: 'Daniel Reyes · Invited, not accepted yet' }).check();
 
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   const preview = dialog.getByRole('region', { name: 'Preview: invitation to Youssef Aziz' });
@@ -132,12 +134,16 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   const rows = page.getByRole('row').filter({ hasText: 'Youssef Aziz' });
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('0 of 2 scorecards in');
+  await expect(rows.first()).toContainText('Waiting for Daniel Reyes to accept');
 
   // "Add interviewer" on the scheduled round, from the keyboard: Rami joins with a reason.
   const add = rows.first().getByRole('button', { name: 'Add interviewer to the round with Youssef Aziz' });
   await add.focus();
   await page.keyboard.press('Enter');
   const addCard = page.getByRole('dialog', { name: 'Add an interviewer to Round 1 with Youssef Aziz' });
+  // The list is this job's people; the guest already on the round is not offered again, and a new one can be invited here.
+  await expect(addCard.getByRole('option', { name: /Daniel Reyes/ })).toHaveCount(0);
+  await expect(addCard.getByRole('button', { name: 'Invite a guest interviewer' })).toBeVisible();
   await addCard.getByLabel('Interviewer').selectOption({ label: ramiOption });
   await addCard.getByLabel('Reason, recorded in the audit log').fill('Rami covers release quality');
   await addCard.getByRole('button', { name: 'Add interviewer' }).focus();

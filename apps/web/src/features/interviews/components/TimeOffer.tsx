@@ -23,6 +23,7 @@ import { createContext, use, useId } from 'react';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { ReminderView } from '../domain/reminder.ts';
+import { interviewersFor } from '../domain/schedule.ts';
 import type { TimeOfferView } from '../domain/timeOffer.ts';
 
 /** What the two buttons call, from the page: `offer` is null for who cannot schedule. */
@@ -173,7 +174,7 @@ function Times({ view }: { view: TimeOfferView }) {
           onChange={(event) => view.onInterviewerChange(event.target.value)}
         >
           <option value="">{t('chooseInterviewer')}</option>
-          {view.interviewers.map((option) => (
+          {interviewersFor(view.interviewers, view.row?.jobId).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

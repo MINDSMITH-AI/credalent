@@ -215,9 +215,13 @@ describe('Row action by status', () => {
   });
 
   it('a member who plans interviews may start any, beside "Schedule" while it has no time', () => {
-    const schedule = { onOpen: vi.fn(), done: false, row: null, people: null } as unknown as NonNullable<
-      Extract<InterviewsListView, { status: 'ready' }>['schedule']
-    >;
+    const schedule = {
+      onOpen: vi.fn(),
+      done: false,
+      row: null,
+      people: null,
+      interviewers: [],
+    } as unknown as NonNullable<Extract<InterviewsListView, { status: 'ready' }>['schedule']>;
     const unscheduled = row({
       id: 'i7',
       candidate: 'Omar Al Suwaidi',
@@ -233,9 +237,13 @@ describe('Row action by status', () => {
   // AIV-P1-220, WCAG 2.5.3 Label in Name: voice control reaches a control by the words it shows.
   // SAFETY: mutation check: restored "Open the interview guide for {name}" -> this test failed on "Guide ready"
   it('every action’s accessible name starts with its visible text or its icon’s tooltip, a ready guide included', async () => {
-    const schedule = { onOpen: vi.fn(), done: false, row: null, people: null } as unknown as NonNullable<
-      Extract<InterviewsListView, { status: 'ready' }>['schedule']
-    >;
+    const schedule = {
+      onOpen: vi.fn(),
+      done: false,
+      row: null,
+      people: null,
+      interviewers: [],
+    } as unknown as NonNullable<Extract<InterviewsListView, { status: 'ready' }>['schedule']>;
     const meetingLink = { onOpen: vi.fn(), done: null, row: null } as unknown as NonNullable<
       Extract<InterviewsListView, { status: 'ready' }>['meetingLink']
     >;

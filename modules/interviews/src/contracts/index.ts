@@ -417,9 +417,19 @@ export interface InterviewsContract {
   addInterviewer(
     ctx: WorkspaceContext,
     interviewId: string,
-    input: { interviewerUserId: string; reason: string },
+    input: { interviewerUserId: string; reason: string } | { invitationId: string; reason: string },
     alongside?: (interviewId: string) => Promise<void>,
   ): Promise<{ interviewId: string }>;
+  /**
+   * The guest interviewers who are on these interviews' rounds but have not accepted yet (AIV-P1-486), by interview id,
+   * as invitation ids: for admins and recruiters on each job; an interview they cannot schedule is absent.
+   */
+  listPendingInterviewers(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, string[]>>;
+  /**
+   * Called as a guest accepts their invitation, in the accept's transaction (AIV-P1-486): each round they were put on that
+   * is still scheduled and to come gets an interview of their own; the waiting rows are removed. Audited per round.
+   */
+  activatePendingInterviewers(ctx: WorkspaceContext, invitationId: string): Promise<void>;
   /**
    * Admins and recruiters on the job (AIV-P1-281): "not taking part": cancels one interviewer's interview of a round
    * with others, so the round completes on theirs. Throws `panel_last`, `status_move`. Audited with the reason.

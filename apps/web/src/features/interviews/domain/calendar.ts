@@ -62,6 +62,10 @@ export type CalendarEntry = {
   status: InterviewStatus;
   look: CalendarLook;
   rows: InterviewRow[];
+  // shortcut: only the word and look change; the stored status is `completed` from the submit, which the decision
+  // pack and next round read. Hold it as `scorecard_due` until the time passes if those must wait too.
+  /** Its scorecard was submitted before the start time: not "Completed" until the time has passed (AIV-P1-487). */
+  early: boolean;
 };
 
 /** The most pressing first: it wins when a round's interviewers differ, and shows first of several at one time. */
@@ -98,11 +102,11 @@ export const atNow = (rows: InterviewRow[], now: Date, timeZone: string): Interv
   });
 
 /** Between its start and its end, and not finished: "Join" and the page's attention stay on it. */
-export const isRunning = ({ status, start, end }: Omit<CalendarEntry, 'look'>, now: Date) =>
+export const isRunning = ({ status, start, end }: Omit<CalendarEntry, 'look' | 'early'>, now: Date) =>
   (status === 'in_progress' || status === 'scorecard_due') && new Date(start) <= now && now < new Date(end);
 
 const lookOf = (
-  entry: Omit<CalendarEntry, 'look'>,
+  entry: Omit<CalendarEntry, 'look' | 'early'>,
   next: string | undefined,
   now: Date,
   timeZone: string,
@@ -116,7 +120,7 @@ const lookOf = (
 
 /** Rows with a time (`atNow`) become entries, one per round and time, soonest first; rows with none wait in `untimed`. */
 export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: Date) {
-  const found = new Map<string, Omit<CalendarEntry, 'look'>>();
+  const found = new Map<string, Omit<CalendarEntry, 'look' | 'early'>>();
   const untimed: InterviewRow[] = [];
   for (const row of rows) {
     if (!row.scheduledAt) {
@@ -144,7 +148,11 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
   const timed = [...found.values()].toSorted((a, b) => a.start.localeCompare(b.start));
   const next = timed.find((entry) => entry.status === 'scheduled')?.id;
   return {
-    entries: timed.map((entry): CalendarEntry => ({ ...entry, look: lookOf(entry, next, now, timeZone) })),
+    entries: timed.map((entry): CalendarEntry => ({
+      ...entry,
+      look: lookOf(entry, next, now, timeZone),
+      early: entry.status === 'completed' && new Date(entry.start) > now,
+    })),
     untimed,
   };
 }
@@ -204,12 +212,15 @@ export function gridOf(
   entries: CalendarEntry[],
   timeZone: string,
   workWeek: WorkWeek,
+  today = '',
 ) {
   const days = shownDays(date, show, workWeek);
   const shown = entries.filter(({ day }) => day >= days.first && day <= days.last);
   // SAFETY: an interview is a record and is never hidden: its day and its hours are drawn whenever it holds one.
   const offDays = show === 'week' ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !WORK_DAYS[workWeek].includes(d)) : [];
-  const hiddenDays = offDays.filter((off) => !shown.some(({ day }) => weekday(day) === off));
+  // Today is always drawn, even on a day off, so "Today" never shows a week without it (AIV-P1-487).
+  const onShow = (day: string, off: number) => weekday(day) === off && day >= days.first && day <= days.last;
+  const hiddenDays = offDays.filter((off) => !shown.some(({ day }) => weekday(day) === off) && !onShow(today, off));
   const outsideDays = offDays.filter((off) => !hiddenDays.includes(off));
   let last = days.last;
   while (hiddenDays.includes(weekday(last))) last = addDays(last, -1);
@@ -324,8 +335,11 @@ export type CalendarView = {
   next: CalendarEntry | null;
   /** Interviews that are over and whose scorecard is due, oldest first. */
   due: CalendarEntry[];
-  /** Interviews this calendar week, not counting cancelled ones. */
+  /** Interviews in the week on show, not counting cancelled ones; `weekIsThis` when that week holds today. */
   thisWeek: number;
+  weekIsThis: boolean;
+  /** The first day of the week on show, YYYY-MM-DD. */
+  weekFirst: string;
   /** Interviews with no time, by status: still to schedule, and those held without one. */
   untimed: InterviewRow[];
   selected: CalendarEntry | null;

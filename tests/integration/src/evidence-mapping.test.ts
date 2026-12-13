@@ -1351,6 +1351,23 @@ describe("Feature: A person's linked interview summary is never mapped again (AI
         synthetic: true,
       }),
     );
+    // AIV-P1-487: the label's day is the Gulf day (21:51 UTC on 11 Dec is 12 Dec in Dubai), as the audit trail says it.
+    // SAFETY: mutation check: timeZone 'UTC' restored in recordInterviewSummary -> this test failed ("11 Dec")
+    await as(ALEX, w1, (ctx) =>
+      evidence.recordInterviewSummary(ctx, {
+        candidateId: huda,
+        jobId: JOB,
+        writtenAt: new Date('2026-12-11T21:51:00.000Z'),
+        items: [
+          { competencyId: RETRIEVAL, excerpt: 'explained the retrieval eval loop', strength: 'medium', level: 3 },
+        ],
+        synthetic: true,
+        from: 'scorecard',
+      }),
+    );
+    expect(await rows(w1, sql`select label from evidence.source where label like 'Interviewer''s scorecard%'`)).toEqual(
+      [{ label: "Interviewer's scorecard, 12 Dec" }],
+    );
     // Only the unlinked notes are sent, as S1.
     completion = JSON.stringify({
       links: [

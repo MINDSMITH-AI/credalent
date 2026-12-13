@@ -66,6 +66,11 @@ export type InterviewRow = {
    */
   panel: { submitted: number; of: number } | null;
   /**
+   * Guests put on this round who have not accepted their invitation yet (AIV-P1-486), by name, for admins and recruiters
+   * on a booked interview; missing or empty otherwise. They count in no scorecard total until they accept.
+   */
+  guestsWaiting?: string[];
+  /**
    * The hiring owner said on the shortlist link they will join (AIV-P1-282), for admins and recruiters on an interview
    * not scheduled yet: the client's name, the job's hiring owner to pre-add to the panel (null with none), and the times
    * that suit them. Null otherwise.
@@ -96,6 +101,8 @@ export { PANEL_REASON_MAX };
 export const panelChangeSchema = z.strictObject({
   interviewId: z.uuid(),
   interviewerUserId: z.uuid().optional(),
+  /** A guest who has not accepted yet (AIV-P1-486), instead of `interviewerUserId`. */
+  invitationId: z.uuid().optional(),
   reason: z.string().trim().min(1).max(PANEL_REASON_MAX),
 });
 export type PanelError = 'onPanel' | 'notOnJob' | 'changed' | 'panelLast' | 'failed';

@@ -29,17 +29,19 @@ const REFUSED: Partial<Record<string, PanelError>> = {
 export async function changePanel(input: unknown): Promise<PanelChangeResult> {
   const parsed = panelChangeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'failed' };
-  const { interviewId, interviewerUserId, reason } = parsed.data;
+  const { interviewId, interviewerUserId, invitationId, reason } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace((ctx) =>
-      interviewerUserId
-        ? getInterviews().addInterviewer(ctx, interviewId, { interviewerUserId, reason }, (added) =>
-            queueInterviewerEmail(ctx, added),
-          )
-        : getInterviews()
-            .withdrawInterviewer(ctx, interviewId, reason)
-            .then(() => null),
+      invitationId
+        ? getInterviews().addInterviewer(ctx, interviewId, { invitationId, reason })
+        : interviewerUserId
+          ? getInterviews().addInterviewer(ctx, interviewId, { interviewerUserId, reason }, (added) =>
+              queueInterviewerEmail(ctx, added),
+            )
+          : getInterviews()
+              .withdrawInterviewer(ctx, interviewId, reason)
+              .then(() => null),
     );
   } catch (error) {
     unstable_rethrow(error);
@@ -59,7 +61,10 @@ export async function changePanel(input: unknown): Promise<PanelChangeResult> {
     return { ok: false, error: 'failed' };
   }
   if (!result) forbidden();
-  log.info({ area: 'interviews', interviewId }, interviewerUserId ? 'interviewer added' : 'interviewer withdrawn');
+  log.info(
+    { area: 'interviews', interviewId },
+    interviewerUserId || invitationId ? 'interviewer added' : 'interviewer withdrawn',
+  );
   revalidatePath('/app', 'layout');
   return { ok: true };
 }

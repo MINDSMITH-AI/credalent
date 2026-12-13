@@ -75,6 +75,7 @@ export function useScheduleController(
   const [savedFor, setSavedFor] = useState(1);
   // The first interviewer is never also on the panel.
   const others = panel.filter((id) => id !== interviewerUserId);
+  const guests = new Set(interviewers.filter((option) => option.pending).map((option) => option.value));
   const interviewerCount = !row ? savedFor : row.scheduledAt ? (row.panel?.of ?? 1) : 1 + others.length;
   const [people, setPeople] = useState<InterviewRow[] | null>(null);
   const [picked, setPicked] = useState<PickedTime>();
@@ -191,7 +192,9 @@ export function useScheduleController(
           : await services.scheduleInterview({
               ...slot,
               interviewerUserId,
-              panel: others,
+              // A guest who has not accepted yet is added by their invitation, and joins the round when they accept.
+              panel: others.filter((id) => !guests.has(id)),
+              pendingGuests: others.filter((id) => guests.has(id)),
               ...(link && { meetingUrl: link }),
             });
         if (result.ok) {
