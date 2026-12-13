@@ -150,7 +150,7 @@ describe('The assistant strip (AIV-P1-514)', () => {
       </IntlProvider>,
     );
     expect(screen.getByText('Ask Credalent, or let your agent do it')).toBeTruthy();
-    expect(screen.getByText('get_interview_links')).toBeTruthy();
+    expect(screen.getByText('Show a job’s interviews and decision pack')).toBeTruthy();
   });
 });
 

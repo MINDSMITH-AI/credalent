@@ -11,12 +11,13 @@ const QUESTIONS = ['decideFirst', 'chaseEvidence'] as const;
  */
 export function DeskAgent({ onAsk }: { onAsk: (question: string) => void }) {
   const t = useTranslations('desk.agent');
+  const titles = useTranslations('mcp.titles');
   return (
     <Agent
       prompt={t('prompt')}
       suggestions={QUESTIONS.map((id) => ({ id, label: t(id) }))}
       onSelect={(id) => onAsk(t(id as (typeof QUESTIONS)[number]))}
-      tool="get_job_progress"
+      actions={[titles('get_job_progress')]}
     />
   );
 }

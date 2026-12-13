@@ -313,7 +313,12 @@ export function Scorecard({
       <div className="flex flex-col gap-6">
         {/* The assistant strip, for who may ask (AIV-P1-514): it names the tool and suggests nothing. */}
         {canAsk && (
-          <Agent prompt={t('interviews.agent.ask')} suggestions={[]} onSelect={() => {}} tool="get_interview_links" />
+          <Agent
+            prompt={t('interviews.agent.ask')}
+            suggestions={[]}
+            onSelect={() => {}}
+            actions={[t('mcp.titles.get_interview_links')]}
+          />
         )}
         {!view.canEdit && (
           <p className="text-body text-text">
