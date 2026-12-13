@@ -146,7 +146,9 @@ test.beforeAll(async () => {
       await book(priya, gulf(0, '10:00'), 'scheduled', ramiId);
       await book(daniel, gulf(0, '08:30'));
       await book(arjun, gulf(2, '13:00'));
-      await book(sara, gulf(-4, '11:00'), 'completed');
+      // Four real days ago, not `gulf(-4)`: a completed interview planned after the run's own day (the Monday that
+      // `monday` counts to is up to a week ahead) is not yet a record, so the list left it out on most days of the week.
+      await book(sara, new Date(Date.now() - 4 * 86_400_000), 'completed');
       await book(maria, gulf(8, '10:00'), 'in_progress');
       await book(rana, gulf(8, '10:15'));
       await book(khoury, gulf(9, '10:00'));
