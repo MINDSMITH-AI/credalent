@@ -432,7 +432,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(decision).toHaveAttribute('aria-current', 'page');
   // AIV-P1-279: a pack waiting for decisions makes Decision the job's current step (no longer "Done" before any
   // decision is recorded).
-  await expect(decision).toHaveAccessibleName('7. Decision Current');
+  await expect(decision).toHaveAccessibleName('7. Decision Now');
   await decision.click();
   await page.getByRole('link', { name: 'Round 2 shortlist' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
@@ -641,7 +641,7 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
       ]);
       await expect(
         card.getByRole('list', { name: 'Still their word: test in the interview' }).getByRole('listitem'),
-      ).toHaveText([/^Cost and reliability.*Below target$/, /^Retrieval and evaluation.*Claim only$/]);
+      ).toHaveText([/^Cost and reliability.*Below target$/, /^Retrieval and evaluation.*3 short, claimed$/]);
       continue;
     }
     await expect(card.getByRole('list', { name: 'Backed by their work' })).toContainText(

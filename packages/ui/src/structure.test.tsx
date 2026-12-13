@@ -80,8 +80,8 @@ describe('Credalent Blue structure', () => {
     expect(items[0]?.textContent).toBe('1Roledone');
   });
 
-  // SAFETY: mutation check: styled the last node ok without `verified` -> the "not verified" assertion failed
-  it('Chain dashes the claim and only turns the last node ok when verified', () => {
+  // SAFETY: mutation check: drew the third node without `verified` -> the "no Verified word" assertion failed
+  it('Chain dashes the claim and draws the verified node only when verified', () => {
     const nodes = [
       { caption: 'Claim', line: '"Led the migration"' },
       { caption: 'Source', line: 'Commits 12 to 40' },
@@ -90,7 +90,8 @@ describe('Credalent Blue structure', () => {
     const { container, rerender } = render(<Chain label="How it became evidence" nodes={nodes} />);
     const cards = () => [...container.querySelectorAll('li > div')].map((d) => d.className);
     expect(cards()[0]).toContain('border-dashed');
-    expect(cards()[2]).not.toContain('bg-ok-bg');
+    expect(cards()).toHaveLength(2);
+    expect(container.textContent).not.toContain('Verified');
     rerender(<Chain label="How it became evidence" nodes={nodes} verified />);
     expect(cards()[2]).toContain('bg-ok-bg');
     expect(container.querySelectorAll('[data-part="verified-icon"]')).toHaveLength(1);

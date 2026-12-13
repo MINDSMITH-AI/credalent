@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
@@ -42,16 +43,23 @@ test("Scenario: Senior AI Engineer's stages", async ({ page }) => {
   // those steps take any count.
   await expect(stages(page)).toHaveText([
     '1. Scoring guide Done',
-    /^2\. Add CVs( Current| · \d+ Done)$/,
-    /^3\. Evidence( Current| · \d+ assessed Done)$/,
-    // Every step carries its number and its state word.
-    /^4\. Ranking (Not started|Done)$/,
+    /^2\. Add CVs( · \d+)? (Now|Done)$/,
+    /^3\. Evidence( · \d+ assessed)? (Now|Done|In progress|Not started)$/,
+    // Every step carries its number and its state word; Ranking is a view, so it is never Done (AIV-P1-479).
+    /^4\. Ranking( · \d+ ranked)? (Now|In progress|Not started)$/,
     // Sara's Round 1 scorecard is in and Daniel's and Priya's are to come (seed.ts): the step names the latest round.
     // Calibrate is optional (AIV-P2-071): "Optional" until a view is recorded, then "N of 6 agreed".
     /^5\. Calibrate (Optional|\d of \d agreed)$/,
-    /^6\. Interviews · Round \d (Current|Done)$/,
-    /^7\. Decision (Not started|Current|Done)$/,
+    /^6\. Interviews · Round \d (Now|Done|Not started)$/,
+    /^7\. Decision (Not started|Now|Done)$/,
   ]);
+  // AIV-P1-479 "Exactly one tab is Now": at most one tab, and the word "Current" is on none.
+  expect(
+    await stages(page)
+      .filter({ hasText: /\bNow$/ })
+      .count(),
+  ).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText('Current');
   // The scoring guide's version is not a line in the step bar: the header's chip says its state.
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/version/i);
   await expect(stages(page).nth(3)).toHaveAttribute('aria-current', 'page');
@@ -106,17 +114,47 @@ test('Scenario: A job waiting for approval', async ({ page }) => {
   // People can be brought in before approval (AIV-P1-101); seed.ts gives this job none.
   // AIV-P1-255: the first step has no "Draft, version 1" line; a later step says why it waits in its accessible name,
   // and draws an empty ring (no tick, no number).
-  await expect(stages(page).nth(0)).toHaveAccessibleName('1. Scoring guide Current');
-  await expect(stages(page).nth(1)).toHaveAccessibleName('2. Add CVs Not started');
-  await expect(stages(page).nth(2)).toHaveAccessibleName('3. Evidence Not started');
-  await expect(stages(page).nth(3)).toHaveAccessibleName('4. Ranking Not started');
-  await expect(stages(page).nth(2).locator('[aria-hidden="true"]')).toHaveText('');
-  await expect(stages(page).nth(2).locator('svg')).toHaveCount(0);
+  // AIV-P1-479: Evidence, Ranking, Calibrate and Decision are locked with a lock icon and the reason; Add CVs and
+  // Interviews are open.
+  await expect(stages(page).nth(0)).toHaveAccessibleName('1. Scoring guide Now');
+  await expect(stages(page).nth(1)).toHaveAccessibleName('2. Add CVs Open before approval');
+  await expect(stages(page).nth(2)).toHaveAccessibleName('3. Evidence Locked');
+  await expect(stages(page).nth(3)).toHaveAccessibleName('4. Ranking Locked');
+  await expect(stages(page).nth(4)).toHaveAccessibleName('5. Calibrate Locked');
+  await expect(stages(page).nth(5)).toHaveAccessibleName('6. Interviews Open before approval');
+  await expect(stages(page).nth(6)).toHaveAccessibleName('7. Decision Locked');
+  await expect(stages(page).nth(2)).toHaveAttribute('title', 'Starts once the scoring guide is approved.');
+  await expect(stages(page).nth(2).locator('svg')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/version/i);
   // A stage not reached stays reachable and says why it is empty.
   await stages(page).nth(3).click();
   await expect(page).toHaveURL(/\/candidates$/);
   await expect(page.getByText('No approved scoring guide yet.', { exact: false })).toBeVisible();
+  // AIV-P1-479: the page says why, once, and never spins on "Loading the ranking…".
+  await expect(page.getByText('Starts once the scoring guide is approved.', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Loading the ranking…')).toHaveCount(0);
+});
+
+// AIV-P1-479 "aria-current marks only the tab I view", "No tab label is clipped at 1200 px" and locked tabs' axe check.
+// mutation check: aria-current set on the job's Now tab as well as the viewed one -> the one-link count failed.
+test('Scenario: The viewed tab alone is aria-current, and no label is clipped at 1200 px, in light and dark', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await signIn(page, { email: AP });
+  const id = await openJob(page, 'Senior Product Designer');
+  await page.goto(`/app/jobs/${id}/candidates`);
+  // The locked Ranking page says why instead of spinning.
+  await expect(page.getByText('Starts once the scoring guide is approved.', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Loading the ranking…')).toHaveCount(0);
+  await expect(stages(page).and(page.locator('[aria-current]'))).toHaveCount(1);
+  await expect(stages(page).nth(3)).toHaveAttribute('aria-current', 'page');
+  // The first tab is fully inside the bar's left edge, or the bar scrolls to it: its left edge is never cut off.
+  const first = stages(page).nth(0);
+  const bar = page.getByRole('navigation', { name: 'Stages of this job' }).locator('ol');
+  const [tab, box] = await Promise.all([first.boundingBox(), bar.boundingBox()]);
+  expect(tab && box && tab.x >= box.x - 1).toBe(true);
+  await expectAccessibleInBothThemes(page);
 });
 
 // mutation check: aria-current set on every stage link -> this test failed (6 current links)
@@ -404,7 +442,14 @@ for (const theme of themes) {
     // Names what sticks out, so a failure says which element is too wide.
     const wide = await page.evaluate(() =>
       [...document.querySelectorAll('body *')]
-        .filter((el) => !el.parentElement?.closest('ol') && el.getBoundingClientRect().right > window.innerWidth + 1)
+        // Skip only what sits inside a scroll container (the step bar scrolls sideways on purpose); anything else that
+        // sticks out widens the page, and is named here so a failure says which element.
+        .filter((el) => {
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return false;
+          }
+          return el.getBoundingClientRect().right > window.innerWidth + 1;
+        })
         .slice(0, 5)
         .map(
           (el) =>
@@ -412,7 +457,24 @@ for (const theme of themes) {
         ),
     );
     expect(wide).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // The page itself does not scroll sideways; on failure, every element past the window's edge by any fraction of a
+    // pixel, outside a scroll container, so the cause is named.
+    const page200 = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      past: [...document.querySelectorAll('body *')]
+        .filter((el) => {
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return false;
+          }
+          return el.getBoundingClientRect().right > window.innerWidth;
+        })
+        .slice(0, 10)
+        .map(
+          (el) =>
+            `${el.tagName} .${String(el.className).slice(0, 50)} right=${el.getBoundingClientRect().right.toFixed(2)}`,
+        ),
+    }));
+    expect(page200.overflow, page200.past.join('\n')).toBeLessThanOrEqual(0);
     await expectAccessible(page);
   });
 }

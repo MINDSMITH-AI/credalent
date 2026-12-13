@@ -39,8 +39,6 @@ export type PreviewConfirmProps = {
   onCancel: () => void;
   /** "Suggested by Credalent" on the assistant's proposals: the violet ai chip above the body (credalent-blue PreviewConfirm). */
   suggestedLabel?: string;
-  /** "Nothing changes until you confirm.", the preview's last line (credalent-blue PreviewConfirm). */
-  confirmNote?: string;
 };
 
 // A reused card starts fresh on each opening: `active` turning on clears the state, rearm() clears the guard.
@@ -146,12 +144,6 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
           </>
         )}
       </div>
-      {p.confirmNote && (
-        <p className={cx('mt-3 flex items-center gap-1.5 text-meta text-text-3', pinned && 'justify-end')}>
-          <InfoIcon />
-          {p.confirmNote}
-        </p>
-      )}
     </>
   );
   return (
@@ -308,22 +300,6 @@ function CheckIcon() {
       strokeWidth="1.5"
     >
       <path d="m3.5 8.5 3 3 6-7" />
-    </svg>
-  );
-}
-
-function InfoIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="size-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-    >
-      <circle cx="8" cy="8" r="6.25" />
-      <path d="M8 7.25v4M8 4.75v.25" />
     </svg>
   );
 }

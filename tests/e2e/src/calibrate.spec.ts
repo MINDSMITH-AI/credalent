@@ -157,7 +157,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   test.setTimeout(300_000);
   const stamp = Date.now();
   const creator = `ap+calibrate-${stamp}@example.com`;
-  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Calibrate ${stamp}`);
+  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, 'J2 workspace');
   const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
   const smallJob = await jobWith(creatorUserId, workspaceId, 'Data Analyst', PEOPLE.slice(0, 3), stamp);
 
@@ -307,12 +307,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
     await expectAccessible(page);
     await expect(page).toHaveScreenshot(`calibrate-${theme}.png`, {
       fullPage: true,
-      // This run's workspace name and the member's name carry its timestamp.
-      mask: [
-        page.locator('nextjs-portal'),
-        page.getByText(`Calibrate ${stamp}`),
-        page.getByText(/agreed by ap\+calibrate/),
-      ],
+      // The member's name carries this run's timestamp; the workspace name is fixed, so the header's width is too.
+      mask: [page.locator('nextjs-portal'), page.getByText(/agreed by ap\+calibrate/)],
     });
   }
 

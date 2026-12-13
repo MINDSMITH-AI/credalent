@@ -289,7 +289,8 @@ describe('Scenario: Seeding a fresh database', () => {
     const users = await admin.execute<{ email: string }>(sql`
       select u.email from identity.user u join identity.sign_in_method s on s.user_id = u.id
       where s.issuer = ${SEED_ISSUER}`);
-    expect(users).toHaveLength(6);
+    // The cast's six, and Pia Platform, who publishes the leadership job types (AIV-P1-483).
+    expect(users).toHaveLength(7);
     expect(users.every((u) => u.email.endsWith('@example.com'))).toBe(true);
   });
 
@@ -831,7 +832,8 @@ describe('Scenario: Seeding a fresh database', () => {
           name: 'Idempotent payment APIs and retries',
           origin: 'domain_pack',
           pack_key: 'payments_fintech',
-          pack_version: 2,
+          // Version 2 (code anchors), then one version per leadership job type the seed publishes (AIV-P1-483).
+          pack_version: 5,
         }),
       );
     });
@@ -862,7 +864,7 @@ describe('Scenario: Seeding a fresh database', () => {
       const rows = await competenciesOf(title);
       const packed = rows.filter((c) => c.origin === 'domain_pack');
       expect(packed.length).toBeGreaterThan(0);
-      expect(packed.every((c) => c.pack_key === pack && c.pack_version === 2)).toBe(true);
+      expect(packed.every((c) => c.pack_key === pack && c.pack_version === 5)).toBe(true);
       expect(packed.map((c) => c.name)).not.toContain(hint);
     });
 

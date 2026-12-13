@@ -579,8 +579,8 @@
     "aboveNeed": "Meets target",
     "meetsNeed": "Meets target",
     "short": "Below target",
-    "shortClaimed": "Claim only",
-    "shortPartlyClaimed": "Claim only",
+    "shortClaimed": "{short, plural, other {# short, claimed}}",
+    "shortPartlyClaimed": "{short, plural, other {# short, partly claimed}}",
     "notInspected": "Not inspected yet",
     "notInspectedClaimed": "Not inspected yet · claimed",
     "ofHundred": "{score} of 100"
@@ -623,8 +623,15 @@
       "packs": "Decision packs",
       "value": "Value dashboard",
       "settings": "Settings",
+      "settingsLocked": "Settings: needs a second factor",
       "clients": "Clients",
       "account": "Your account"
+    },
+    "settingsLock": {
+      "title": "Settings needs a second factor",
+      "body": "Sign in with Google, or with your password and a second factor such as a code sent to your email. You come back to this page.",
+      "signIn": "Sign in with a second factor",
+      "stay": "Stay here"
     },
     "synthetic": "Synthetic demo data",
     "theme": {
@@ -674,6 +681,7 @@
       "unverifiedEmail": "Verify your email to continue.",
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
       "unavailable": "Sign-in is not available here.",
+      "settingsMfaRequired": "Settings needs a second factor. Sign in with Google or with your password and a second factor to continue.",
       "mfaRequired": "Sign in again with Google, or with your password and a second factor, such as a code sent to your email.",
       "signInAgain": "To connect an app, sign in again. It keeps your account safe if someone else has your browser.",
       "failed": "Sign-in did not finish. Try again."
@@ -1016,7 +1024,6 @@
     "hiringOwner": "Hiring owner",
     "notChosen": "Not chosen yet",
     "noHiringOwner": "This workspace has no hiring owner (the person who signs off the hire), so you approve the scoring guide yourself.",
-    "inviteHiringOwner": "Invite a hiring owner",
     "inviteAfterSave": "You can invite one once the job is saved.",
     "editDetails": "Edit job details",
     "submit": "Draft competencies",
@@ -1028,6 +1035,12 @@
     "discardBody": "What you typed is not saved.",
     "discard": "Discard job",
     "keepEditing": "Keep editing",
+    "restored": "We restored what you typed.",
+    "startAgain": "Start again",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "What you typed is not saved.",
+    "stay": "Stay",
+    "leave": "Leave",
     "redraft": {
       "title": "Draft competencies again?",
       "body": "A new draft replaces these competencies, with your edits:",
@@ -1035,22 +1048,14 @@
       "cancel": "Keep my competencies"
     },
     "close": "Close",
-    "savedTitle": "Job saved",
     "saved": "Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep their own scoring guides.",
-    "savedNext": "Next: approve the scoring guide on its page. Candidates are assessed only after that.",
-    "backToJobs": "Back to Jobs",
-    "reviewRubric": "Review and approve the scoring guide",
+    "savedNext": "Next: approve the scoring guide on this page. Candidates are assessed only after that.",
     "forbidden": "You do not have access to add jobs.",
     "errors": {
       "title": "Add a job title.",
       "jobType": "Choose a job type.",
       "failed": "We could not save the job. Your edits are still here."
     },
-    "sendRubric": "Send scoring guide for approval",
-    "sent": "Sent to the hiring owner. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is approved. Meanwhile you can line up people who already have evidence.",
-    "goToJobs": "Go to Jobs",
-    "sendFailed": "We could not send the scoring guide. Try again, or send it later from the scoring guide page.",
-    "sentNoOwner": "Sent for approval. This job has no hiring owner yet, so a workspace admin approves it. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is approved.",
     "catalogueError": "We could not load job types. Try again.",
     "retry": "Try again"
   },
@@ -1105,15 +1110,25 @@
     "restore": "Restore {name}",
     "restoreAction": "Restore",
     "weightsTotal": "Weights total {total}%",
+    "weightsOff": "Weights total {total}% · Make it 100%",
+    "balance": "Balance the others",
+    "balanceTitle": "Balance the other weights?",
+    "balanceRow": "{name}: {from}% to {to}%",
+    "balanceConfirm": "Use these weights",
+    "balanceCancel": "Keep my weights",
+    "balanceConsequence": "Nothing changes until you confirm.",
+    "weightsMust": "Weights must total 100%.",
     "failed": "Credalent could not draft competencies. You can try again or add them yourself.",
     "budget": "This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.",
     "empty": "Add a job description to draft competencies.",
     "notSaved": "Nothing is saved until you choose Save job and scoring guide.",
-    "nameRequired": "Every competency needs a name.",
-    "weightRange": "Each weight is a whole percentage from 1 to 100.",
+    "nameRequired": "Give this competency a name.",
+    "weightRange": "Use a weight from 1 to 100.",
     "emptyRubric": "Keep at least one competency to save the job and scoring guide.",
     "industryDetected": "Credalent read this as {key, select, ecommerce_marketplaces {an} energy_utilities {an} other {a}} <strong>{industry}</strong> job",
     "industryChosen": "You chose {industry} for this job.",
+    "industryKept": "Kept {count, plural, one {# competency} other {# competencies}} you added.",
+    "undo": "Undo",
     "notThisIndustry": "Not this industry",
     "addIndustry": "Add industry competencies",
     "industries": "Industries",
@@ -1126,9 +1141,12 @@
     "addFromPack": "Add {name}",
     "addAction": "Add",
     "regionalDesirable": "Regional knowledge is shown through evidence, so it can only be desirable.",
-    "duplicate": "Duplicate an earlier job or scoring guide",
+    "duplicate": "Copy competencies from an earlier job",
     "duplicateChoose": "Choose a job",
     "duplicateAction": "Copy its competencies",
+    "replaceTitle": "Replace {count, plural, one {the competency} other {the # competencies}} with those from {job}?",
+    "replace": "Replace",
+    "keepMine": "Keep mine",
     "copied": "Competencies copied from {job}. No candidate, note or decision was copied.",
     "copyFailed": "That scoring guide was not copied. Choose another job, or draft the competencies."
   },
@@ -2910,12 +2928,17 @@
     "detail": {
       "import": "{count}",
       "evidence": "{count} assessed",
+      "candidates": "{count} ranked",
       "interviews": "{count} submitted"
     },
     "status": {
       "notStarted": "Not started",
-      "current": "Current"
+      "current": "Now",
+      "locked": "Locked",
+      "open": "Open before approval",
+      "inProgress": "In progress"
     },
+    "lockedReason": "Starts once the scoring guide is approved.",
     "descriptionPage": "Job description",
     "descriptionEdit": "Edit",
     "notFoundTitle": "Job not found",
@@ -4455,6 +4478,7 @@
       "notAssessedYet": "Not assessed yet: request evidence or re-assess first",
       "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first"
     },
+    "reason": "Reason, recorded in the audit log",
     "youDecide": "You record each decision. Credalent only suggests.",
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
@@ -4476,8 +4500,7 @@
       "why": "Why",
       "whyMeta": "Strengths, risks and the {round} finding",
       "showWhy": "Show why for {name}"
-    },
-    "reason": "Reason, recorded in the audit log"
+    }
   },
   "ranking": {
     "duplicates": {
@@ -4728,7 +4751,7 @@
       "failed": "That did not work. Try again in a moment."
     },
     "notYetAvailable": "Not yet available",
-    "awaitingRubric": "Starts after scoring guide approval",
+    "awaitingRubric": "Starts once the scoring guide is approved.",
     "sendRubric": "Send scoring guide for approval",
     "assessing": "Assessing {count, plural, one {# CV} other {# CVs}}",
     "footer": "Showing {shown} of {assessed}",
@@ -5851,7 +5874,7 @@
     "loading": "Loading the evidence…",
     "error": "We could not load the evidence. Try again.",
     "retry": "Try again",
-    "awaitingRubric": "Starts after scoring guide approval",
+    "awaitingRubric": "Starts once the scoring guide is approved.",
     "requestFrom": "{count, plural, =0 {Request evidence} other {Request evidence from #}}",
     "next": {
       "title": "Ready for the next step",
@@ -6273,7 +6296,6 @@
     },
     "preview": {
       "suggestedBy": "Suggested by Credalent",
-      "nothingChanges": "Nothing changes until you confirm.",
       "moveTitle": "Preview: move {name} to Round {round}",
       "currentStage": "Current stage",
       "proposedStage": "Proposed stage",

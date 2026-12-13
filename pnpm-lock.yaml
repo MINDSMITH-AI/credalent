@@ -1266,6 +1266,9 @@ importers:
       '@credalent/jobs':
         specifier: workspace:*
         version: link:../../modules/jobs
+      '@credalent/seed':
+        specifier: workspace:*
+        version: link:../../tools/seed
       '@credalent/workspaces':
         specifier: workspace:*
         version: link:../../modules/workspaces

@@ -65,9 +65,11 @@ const competency = {
   origin: 'suggested_by_aivera',
 };
 const rubric = JSON.stringify([competency]);
+const requestId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60';
 const submit = (fields: Record<string, string>) => {
   const data = new FormData();
   data.set('rubric', rubric);
+  data.set('requestId', requestId);
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
   return addJob(initialNewJobState(''), data);
 };
@@ -96,7 +98,22 @@ describe('addJob (server action)', () => {
       synthetic: true,
       // Scenario: Kept suggestions are marked (AIV-P1-009): the origin reaches the jobs module as posted.
       competencies: [{ ...competency, packKey: null, packVersion: null }],
+      // AIV-P1-481: the page's id for this save, so a double submit creates one job.
+      requestId,
     });
+  });
+
+  // SAFETY: mutation check: dropped the requestId check in addJob -> this test failed (job created with no request id)
+  it.each([
+    ['no request id', null],
+    ['a request id that is not a uuid', 'save-1'],
+  ])('refuses %s and stores nothing', async (_case, value) => {
+    const data = new FormData();
+    for (const [key, v] of Object.entries(job)) data.set(key, v);
+    data.set('rubric', rubric);
+    if (value) data.set('requestId', value);
+    await expect(addJob(initialNewJobState(''), data)).resolves.toMatchObject({ error: 'failed', saved: false });
+    expect(createJobWithDraftRubric).not.toHaveBeenCalled();
   });
 
   // Scenario: I decide what stays (AIV-P1-064): a kept pack competency reaches the jobs module with its pack.
@@ -111,6 +128,7 @@ describe('addJob (server action)', () => {
     const data = new FormData();
     for (const [key, value] of Object.entries(job)) data.set(key, value);
     data.set('rubric', JSON.stringify([pack]));
+    data.set('requestId', requestId);
     await expect(addJob(initialNewJobState(''), data)).resolves.toMatchObject({ saved: true });
     expect(createJobWithDraftRubric).toHaveBeenCalledWith(
       expect.anything(),
@@ -131,6 +149,7 @@ describe('addJob (server action)', () => {
     const data = new FormData();
     for (const [key, v] of Object.entries(job)) data.set(key, v);
     data.set('rubric', value);
+    data.set('requestId', requestId);
     await expect(addJob(initialNewJobState(''), data)).resolves.toMatchObject({ error: 'failed', saved: false });
     expect(createJobWithDraftRubric).not.toHaveBeenCalled();
   });

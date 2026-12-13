@@ -110,8 +110,9 @@ for (const theme of themes) {
       await expect(claimed).toBeVisible();
       await expect(none).toBeVisible();
       for (const chip of [claimed, none]) await expect(chip.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-      expect(await css(none, 'background-color')).not.toBe(
-        await css(need.getByText('2 short', { exact: true }), 'background-color'),
+      // Both are neutral now (only a claim is amber): they differ by word and icon shape, never by colour alone.
+      expect(await none.locator('svg').innerHTML()).not.toBe(
+        await need.getByText('Below target', { exact: true }).locator('svg').innerHTML(),
       );
     });
 
@@ -219,7 +220,7 @@ for (const theme of themes) {
       };
       const scrolled = () => card.evaluate((el) => el.scrollTop);
       await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
-      expect(await card.boundingBox()).toMatchObject({ y: 16, width: 768, height: 768 });
+      expect(await card.boundingBox()).toMatchObject({ y: 16, width: 550, height: 768 });
       expect(await scrolled()).toBe(0);
       await expectPinned();
       await expectAccessible(page);
