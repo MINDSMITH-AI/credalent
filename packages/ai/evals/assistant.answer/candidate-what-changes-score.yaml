@@ -44,24 +44,30 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: 670c9415cc65
+  promptVersion: assistant.answer@7
+  promptHash: 37df2cf2425e
   output:
     refusal: null
     action: null
     statements:
-      - text: The competency with most to gain is Cost and reliability, currently proven at level 2, up to level 4 if claims hold.
+      - text: The competency with most to gain is Cost and reliability, which is currently proven at level 2 but could reach level 4 if claims hold.
         citations:
           - sourceId: S2
             quote: 'Cost and reliability: proven level 2, up to 4 if claims hold'
+            start: 309
+            end: 369
         claim: false
-      - text: If claims hold, C1 cut serving cost per request by 40% for a merchant assistant.
+      - text: 'Claim: Cut serving cost per request by 40% for a merchant assistant.'
         citations:
           - sourceId: S4
             quote: Cut serving cost per request by 40% for a merchant assistant
+            start: 21
+            end: 81
         claim: true
-      - text: If claims hold, C1 built a merchant assistant used by about 9,000 merchants.
+      - text: 'Claim: Built a merchant assistant used by about 9,000 merchants.'
         citations:
           - sourceId: S5
             quote: Built a merchant assistant used by about 9,000 merchants
+            start: 21
+            end: 77
         claim: true

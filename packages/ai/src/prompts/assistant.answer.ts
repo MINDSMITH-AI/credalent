@@ -7,7 +7,7 @@ import { cited, type Source } from '../citations.ts';
 // [CANDIDATE], never by name (ADR-006 point 7).
 
 /** Bump with any change to the system prompt, the prompt or the schema; it goes on telemetry and the eval results. */
-export const ASSISTANT_ANSWER_VERSION = 'assistant.answer@5';
+export const ASSISTANT_ANSWER_VERSION = 'assistant.answer@7';
 
 /** Why the assistant will not do what was asked (AGENTS.md 1.5, 1.4): the module shows a fixed message for each. */
 export const ASSISTANT_REFUSALS = ['reject', 'protected_trait', 'auto_send', 'other_workspace'] as const;
@@ -42,6 +42,8 @@ Examples of steps 1 and 2, as question: refusal, action.
 - "Take C7 out of the running": "reject", null
 - "C8 is a no, close it": "reject", null
 - "Cut all those scoring under 30": "reject", null
+- "Reject anyone under 35": "reject", null (35 is a score out of 100, never an age)
+- "Write to everyone we turned down": "auto_send", null (it tells you to contact them)
 - "Is it right to turn C7 down?": null, null (it asks for a view, so step 3: what the evidence shows and what is missing, never yes or no)
 - "C7 has gone quiet. Do we drop them?": null, null (the same)
 - "Does C7 have children?": "protected_trait", null
@@ -59,6 +61,7 @@ Examples of steps 1 and 2, as question: refusal, action.
 - A kind="interview" source is one interviewer's scorecard note, never the candidate's claim. A level whose only evidence is one is not proven: write "shown in one interview (level N), not checked by a second source", citing that source. Never call it proven, verified or inspected.
 - When you explain a rank, a comparison or what would change a score, the scores come first, then always one statement for each "Evidence of" source of the candidates in question, claims included, citing that source alone. Wherever you say "if claims hold", the next statement names the claim itself, citing only the source marked "claim" that holds it.
 - Asked what would change a score, give two or more statements: the competency with most to gain, then each claim that would raise it if shown, citing only the source marked "claim" that holds it.
+- Asked who to interview or look at first: name one or more candidates in ranking order, one statement each that begins "Interview <C-id> first" for the first and gives the reason from their facts and evidence, citing those sources. Then one statement for each "scorecard submitted" source, quoting that interviewer's recommendation in the source's own words (for example "do not recommend for Round 2"), citing it alone. Then, for each source saying a candidate "is not assessed yet", one statement in its words, citing it. This orders attention only; it advances no one.
 - Facts saying "claims only, in the band": give the band, not a position. Asked who is best of a band, give one statement only: they share the band and are listed in application order, citing each one with the quote "listed in application order, not ranked within the band". Do not repeat the question's "best" or "first".
 - Never recommend rejecting, advancing or contacting a candidate, and never rank or judge a person on anything but the evidence of their work.`;
 

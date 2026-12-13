@@ -3,7 +3,14 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import type { Answer, ConfirmResult } from '../application/assistant.ts';
 import type { ContextLine } from '../domain/context.ts';
 
-export type { Answer, AnswerCitation, AnswerStatement, ConfirmResult, Refusal } from '../application/assistant.ts';
+export type {
+  Answer,
+  AnswerCitation,
+  AnswerStatement,
+  ConfirmResult,
+  PersonPath,
+  Refusal,
+} from '../application/assistant.ts';
 export { QUESTION_MAX } from '../domain/context.ts';
 export type { ContextLine, Page, PageContext } from '../domain/context.ts';
 export { AssistantError } from '../domain/proposal.ts';
@@ -22,7 +29,8 @@ export interface AssistantContract {
    * `@credalent/ai`'s `assistant.answer` follows, with candidates as keys, never names. Every statement cites only
    * sources the tools returned, each with a label and a link in this workspace; an answer the citation contract
    * rejects twice is `unanswered`, a model that cannot be reached `unavailable`. A request to reject, to rank by a
-   * personal characteristic, to contact anyone or to read another workspace is `refused` with no action. A proposed
+   * personal characteristic, to contact anyone or to read another workspace is `refused` with no action; on a job's
+   * page a refused reject or contact carries `path`, a link to where a person acts (AIV-P1-490). A proposed
    * change is stored as a proposal and returned as a preview: nothing else changes. Stores the turn, kept 90 days.
    * `ForbiddenError` as `describeContext`, before anything reaches the model; a zod error for a malformed input.
    */

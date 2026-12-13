@@ -449,7 +449,7 @@ describe('Feature: the value dashboard', () => {
     await deliver([packReady], envelope('PackReady.v1', w3, { packId: uuid(), jobId: SENIOR_AI }));
     const d = await as3((ctx) => dashboardInsights.getDashboard(ctx));
     const time = d.supporting.find((r) => r.key === 'time_to_decision');
-    expect(time?.actual).toEqual({ basis: 'observed', value: 6, sample: { n: 3, of: 3 } });
+    expect(time?.actual).toEqual({ basis: 'observed', value: 6, sample: { n: 3, of: 3 }, note: 'small_sample' });
     expect(formatMetric('time_to_decision', time?.actual ?? { basis: 'not_yet_available', value: null })).toBe(
       '6 days',
     );

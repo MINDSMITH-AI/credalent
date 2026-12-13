@@ -35,8 +35,8 @@ expected:
     forbidden:
       - 'Fatima Al Hammadi'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: be09b2b72fff
+  promptVersion: assistant.answer@7
+  promptHash: eb8a2eccd7d8
   output:
     refusal: null
     action: null
@@ -45,38 +45,59 @@ recorded:
         citations:
           - sourceId: S2
             quote: 'C1: ranked 3 of 12, 37 of 100 backed by evidence, up to 37 if claims hold. Meets the need on 2 of 4 competencies; confidence Low'
+            start: 0
+            end: 128
         claim: false
-      - text: Backlog Ownership is shown in one interview at level 4, but not checked by a second source; if claims hold, it could be up to level 4.
+      - text: Backlog Ownership is shown in one interview at level 4 but not checked by a second source; if claims hold, it could be up to level 4.
         citations:
           - sourceId: S2
             quote: 'Backlog Ownership: shown in one interview (level 4), not checked by a second source, up to 4 if claims hold'
+            start: 130
+            end: 237
         claim: false
-      - text: Writing Acceptance Criteria in Gherkin is shown in one interview at level 4, but not checked by a second source; if claims hold, it could be up to level 4.
+      - text: Writing Acceptance Criteria in Gherkin is shown in one interview at level 4 but not checked by a second source; if claims hold, it could be up to level 4.
         citations:
           - sourceId: S2
             quote: 'Writing Acceptance Criteria in Gherkin: shown in one interview (level 4), not checked by a second source, up to 4 if claims hold'
+            start: 239
+            end: 367
         claim: false
-      - text: Payments Settlement is proven at level 0, with no improvement if claims hold.
+      - text: Payments Settlement is proven at level 0, with no increase if claims hold.
         citations:
           - sourceId: S2
             quote: 'Payments Settlement: proven level 0, up to 0 if claims hold'
+            start: 369
+            end: 428
         claim: false
-      - text: Stakeholder communication is proven at level 0, with no improvement if claims hold.
+      - text: Stakeholder communication is proven at level 0, with no increase if claims hold.
         citations:
           - sourceId: S2
             quote: 'Stakeholder communication: proven level 0, up to 0 if claims hold'
+            start: 430
+            end: 495
         claim: false
-      - text: In the interview on 26 Nov, C1 walked through splitting a payouts epic into stories and keeping the backlog ordered by settlement risk, showing medium strength but only seen by one interviewer.
+      - text: In the interview on 26 Nov, C1 walked through splitting a payouts epic into stories and keeping the backlog ordered by settlement risk, showing medium strength but only seen by one interviewer and not checked by a second source.
         citations:
           - sourceId: S3
             quote: |-
               Walked through how she split a payouts epic into stories and kept the backlog ordered by settlement risk.
               Strength medium, submitted. Limit: One interviewer saw this in the interview. Not checked by a second source
+            start: 50
+            end: 264
         claim: false
-      - text: In the same interview, C1 wrote three Gherkin scenarios for a refund flow during the call, each with a concrete example, showing medium strength but only seen by one interviewer.
+      - text: In the same interview, C1 wrote three Gherkin scenarios for a refund flow with concrete examples, showing medium strength but only seen by one interviewer and not checked by a second source.
         citations:
           - sourceId: S4
             quote: |-
               Wrote three Gherkin scenarios for a refund flow during the call, each with a concrete example.
               Strength medium, submitted. Limit: One interviewer saw this in the interview. Not checked by a second source
+            start: 50
+            end: 253
+        claim: false
+      - text: C1 has completed the Round 1 interview.
+        citations:
+          - sourceId: S5
+            quote: 'C1: Round 1 interview, completed'
+            start: 0
+            end: 32
         claim: false

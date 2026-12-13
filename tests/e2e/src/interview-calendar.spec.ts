@@ -203,7 +203,7 @@ test('Scenario: The page answers the first questions', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Week' })).toBeChecked();
   await expect(grid(page)).toBeVisible();
   await expect(
-    page.getByText('This week: 3 interviews, 1 scorecard to fill in, 2 people to schedule.', { exact: true }),
+    page.getByText('This week: 3 interviews, 2 scorecards to fill in, 2 people to schedule.', { exact: true }),
   ).toBeVisible();
   const next = page.getByRole('button', { name: /^Up next · 10:00/ });
   await expect(next).toContainText('Priya Nair, Round 1');

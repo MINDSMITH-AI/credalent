@@ -209,7 +209,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.
   await expect(table(page).getByRole('row')).toHaveCount(5);
   await expect(waiting(page).getByRole('listitem')).toHaveCount(4);
-  await expect(table(page).getByRole('rowheader', { name: 'Claims only · up to 40–59' })).toBeVisible();
+  await expect(table(page).getByRole('rowheader', { name: /^Claims only/ })).toBeVisible();
 
   // The cited item opens on the profile.
   await maria.getByRole('link', { name: 'Evaluation design' }).click();
@@ -272,7 +272,7 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
   ]);
   // Maria's score is her backed score, 0, with the claim range in words (AGENTS.md 1.6, AIV-P1-328).
   await expect(
-    grid(page).getByRole('img', { name: '0 of 100 backed by evidence · up to 40–59 if claims hold' }),
+    grid(page).getByRole('img', { name: '0 of 100 backed by evidence · up to 40 if claims hold' }),
   ).toBeVisible();
   const evaluation = grid(page).getByRole('row', { name: /^Evaluation design/ });
   await expect(

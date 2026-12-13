@@ -34,7 +34,8 @@ const ROW = 'flex flex-wrap items-center gap-4 border-t border-border py-3 ps-6 
 export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: ScheduleView | null }) {
   const c = useTranslations('interviews.calendar.queue');
   const waiting = view.untimed.filter((row) => row.status === 'to_schedule');
-  const due = view.due.flatMap((entry) => entry.rows.filter((row) => row.status === 'scorecard_due'));
+  const due = view.waiting;
+  const dueIds = new Set(due.map((row) => row.id));
   return (
     <>
       <div className="flex items-baseline justify-between gap-2 px-6 pt-5 pb-3">
@@ -69,7 +70,8 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
       ))}
       {schedule && waiting.length > 0 && <p className="px-6 pb-3 text-meta text-text-2">{c('limit')}</p>}
       {RECORDS.map((status) => {
-        const records = view.untimed.filter((row) => row.status === status);
+        // A scorecard already listed under "due" is not listed again as an interview in progress.
+        const records = view.untimed.filter((row) => row.status === status && !dueIds.has(row.id));
         return (
           records.length > 0 && (
             <Group key={status} label={c(status)} heading={c('job', { job: c(status), count: records.length })}>

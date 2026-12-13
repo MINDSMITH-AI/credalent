@@ -1,5 +1,5 @@
 import 'server-only';
-import { onJobRanking } from '@/features/ranking/domain/ranking.ts';
+import { listedCount, onJobRanking } from '@/features/ranking/domain/ranking.ts';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { parseRepositoryUrl, type EvidenceItemView, type WorkLinkRead } from '@credalent/evidence';
 import { personLabel } from '@credalent/identity';
@@ -224,8 +224,9 @@ export async function loadProfile(
           upperBound: row.upperBound,
           meetsNeed: row.meetsNeed,
           competencyCount: row.competencyCount,
-          // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
-          ranked: onJob.filter((r) => !r.notYetScored).length,
+          // Everyone the ranking page lists, so "#1 of 4" matches it; those with no assessment are said apart (AIV-P1-488).
+          ranked: listedCount(applicants),
+          notAssessed: listedCount(applicants) - onJob.length,
           // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
           openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
           // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.

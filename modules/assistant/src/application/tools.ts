@@ -1,5 +1,6 @@
 import type { Source, SourceKind } from '@credalent/ai';
 import { isInterviewFinding } from '@credalent/evidence';
+import type { Recommendation } from '@credalent/interviews';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { ForbiddenError } from '@credalent/workspaces';
 import type { ContextLine, PageContext } from '../domain/context.ts';
@@ -52,6 +53,10 @@ export type InterviewRead = {
   round: number;
   status: string;
 };
+/** A submitted scorecard's interview and its interviewer's recommendation (AIV-P1-490). */
+export type ScorecardRead = InterviewRead & { recommendation: Recommendation };
+/** An application still on the job; `name` as intake lists it, for the recruiter only, never the model. */
+export type ApplicationRead = { applicationId: string; personId: string; name: string | null };
 export type PackRead = { id: string; name: string; jobId: string; candidateIds: string[] };
 export type DeskJobRead = { id: string; title: string; stage: string; rubric: string; coveragePercent: number | null };
 
@@ -62,6 +67,10 @@ export type Reads = {
   rubric(ctx: WorkspaceContext, jobId: string): Promise<RubricRead | null>;
   /** The job's ranking on its approved rubric, best first; empty before a rubric is approved. */
   ranking(ctx: WorkspaceContext, jobId: string): Promise<RankRead[]>;
+  /** The job's applications not removed from it, assessed or not: the ranking page's denominator (AIV-P1-488, AIV-P1-490). */
+  applications(ctx: WorkspaceContext, jobId: string): Promise<ApplicationRead[]>;
+  /** The job's submitted scorecards with their recommendations, as the decision pack reads them (AIV-P1-490). */
+  scorecards(ctx: WorkspaceContext, jobId: string): Promise<ScorecardRead[]>;
   /** The candidate's latest result per competency on the job; null with none. */
   assessment(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CompetencyRead[] | null>;
   evidence(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<EvidenceRead[]>;
@@ -90,6 +99,8 @@ export type Gathered = {
   /** The job the page is about, which a proposed change acts on; null on a page with no job. */
   jobId: string | null;
   ranking: RankRead[];
+  /** The job's applications (`Reads.applications`); empty on a page with no job. */
+  applications: ApplicationRead[];
   /** Every name the member may list, redacted as [PERSON] wherever a key missed it. */
   others: string[];
 };
@@ -102,6 +113,13 @@ const BOTTOM = 3;
 const ITEMS_MAX = 20;
 
 const candidateHref = (candidateId: string, jobId: string) => `/app/candidates/${candidateId}?job=${jobId}`;
+
+/** A scorecard's recommendation in the scorecard's own words (en.json `scorecard.recommendations`). */
+const RECOMMENDS: Record<Recommendation, (round: number) => string> = {
+  shortlist: (round) => (round === 1 ? 'recommend for the Round 2 shortlist' : 'recommend for the next stage'),
+  more_evidence: () => 'ask for more evidence first',
+  not_recommended: (round) => (round === 1 ? 'do not recommend for Round 2' : 'do not recommend for the next stage'),
+};
 
 // A candidate-written source with nothing to inspect is a claim (AGENTS.md 1.6): sent as `cv`, so the citation
 // contract marks what rests on it alone a claim. Interview notes and references keep their own kinds.
@@ -131,6 +149,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
     persons: [],
     jobId: null,
     ranking: [],
+    applications: [],
     others: [],
   };
   const add = (source: Source, cited: Cited) => {
@@ -160,6 +179,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
   out.jobId = jobId;
   const theJob = job ?? (jobId ? await reads.job(ctx, jobId) : null);
   if (jobId && !theJob) throw new ForbiddenError();
+  if (theJob) out.applications = await reads.applications(ctx, theJob.id);
 
   // getRubric: the approved rubric's competencies and weights (the job's own words, so `job_description`).
   const rubric = theJob && (await reads.rubric(ctx, theJob.id));
@@ -183,7 +203,8 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
   const one = candidate ?? (interview ? await reads.person(ctx, interview.candidateId) : null);
   if (one && theJob) {
     const key = keyFor(one);
-    out.ranking = await reads.ranking(ctx, theJob.id);
+    out.ranking = listedOnly(await reads.ranking(ctx, theJob.id), out.applications);
+    const total = out.applications.length;
     const row = out.ranking.find((r) => r.candidateId === one.id);
     const competencies = await reads.assessment(ctx, one.id, theJob.id);
     if (row || competencies)
@@ -192,7 +213,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
           id: `facts:${one.id}`,
           kind: 'document',
           text: [
-            ...(row ? [rowLine(key, row, names, out.ranking)] : []),
+            ...(row ? [rowLine(key, row, names, out.ranking, total)] : []),
             ...(competencies ?? []).map((c) => {
               // SAFETY: a level one interviewer's scorecard sets is never "proven" (AIV-P1-472, owner decision 12 Dec 2026).
               const shown = row?.skills?.some((s) => s.competencyId === c.competencyId && s.interview);
@@ -214,7 +235,8 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
       );
   } else if (theJob) {
     // getRanking (and getPack): the ranked candidates' facts and the evidence each one's reason cites.
-    out.ranking = await reads.ranking(ctx, theJob.id);
+    out.ranking = listedOnly(await reads.ranking(ctx, theJob.id), out.applications);
+    const total = out.applications.length;
     everyone = await reads.people(ctx);
     const byId = new Map(everyone.map((p) => [p.id, p]));
     const named = (row: RankRead) => {
@@ -224,16 +246,38 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
     const inPack = pack ? new Set(pack.candidateIds) : null;
     const rows = inPack ? out.ranking.filter((r) => inPack.has(r.candidateId)) : out.ranking;
     const chosen = rows.filter((r, i) => i < TOP || i >= rows.length - BOTTOM || named(r)).slice(0, RANKED_MAX);
+    const scorecards = await reads.scorecards(ctx, theJob.id);
     for (const row of chosen) {
       const person = byId.get(row.candidateId);
       if (!person) continue;
       const key = keyFor(person);
       add(
-        { id: `facts:${row.candidateId}`, kind: 'document', text: rowLine(key, row, names, out.ranking) },
+        { id: `facts:${row.candidateId}`, kind: 'document', text: rowLine(key, row, names, out.ranking, total) },
         { label: `${person.name} · ranking`, href: candidateHref(row.candidateId, theJob.id) },
       );
       const lead = row.leadItemId ? await reads.evidenceItem(ctx, row.leadItemId) : null;
       if (lead) addItem(lead, theJob.id, person);
+      // The interviewer's word, never the candidate's claim (AIV-P1-490): "who first" weighs submitted scorecards.
+      for (const s of scorecards.filter((card) => card.candidateId === row.candidateId))
+        add(
+          {
+            id: `scorecard:${s.id}`,
+            kind: 'interview',
+            text: `${key}: Round ${s.round} scorecard submitted. The interviewer's recommendation: ${RECOMMENDS[s.recommendation](s.round)}.`,
+          },
+          { label: `${person.name} · Round ${s.round} scorecard`, href: `/app/interviews/${s.id}` },
+        );
+    }
+    // Applicants the ranking does not list yet are named too, so "who first" leaves no one out (AIV-P1-490).
+    const ranked = new Set(out.ranking.map((r) => r.candidateId));
+    const unassessed = new Set(out.applications.map((a) => a.personId).filter((id) => !ranked.has(id)));
+    for (const personId of [...unassessed].filter((id) => !inPack || inPack.has(id)).slice(0, TOP)) {
+      const person = byId.get(personId);
+      if (!person) continue;
+      add(
+        { id: `unassessed:${personId}`, kind: 'document', text: `${keyFor(person)} is not assessed yet.` },
+        { label: `${person.name} · not assessed yet`, href: candidateHref(personId, theJob.id) },
+      );
     }
   } else if (context.page === 'interviews') {
     // getInterviews: the member's ongoing interviews.
@@ -293,26 +337,30 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
         kind: kindOf(item),
         text: `Evidence of ${key} (${item.sourceLabel}): ${item.excerpt}\nStrength ${item.strength}, ${item.provenance.replaceAll('-', ' ')}. Limit: ${item.limit}`,
       },
-      { label: `${person.name} · ${item.sourceLabel}`, href: `${candidateHref(person.id, onJob)}#evidence` },
+      // The profile's anchor on the cited item (the web's `evidenceAnchor`), not the section (AIV-P1-490).
+      { label: `${person.name} · ${item.sourceLabel}`, href: `${candidateHref(person.id, onJob)}#evidence-${item.id}` },
     );
   }
 }
 
-/** How many hold a place, as the page counts them: a result citing no evidence holds none (AIV-P1-325). */
-const scoredCount = (ranking: RankRead[]) => ranking.filter((r) => !r.notYetScored).length;
+/** The ranking without anyone removed from the job, renumbered: the page's order and denominator (the web's `onJobRanking`). */
+const listedOnly = (ranking: RankRead[], applications: ApplicationRead[]) => {
+  const listed = new Set(applications.map((a) => a.personId));
+  return ranking.filter((r) => listed.has(r.candidateId)).map((r, i) => ({ ...r, rank: i + 1 }));
+};
 
 /** A row's facts; `ranking` is the whole ranking (never a pack's or a capped list), so positions and `of` match the page. */
 /** Where a claims-only band sits in the whole ranking; a band of one reads as its own position, like the ranking page (`tiedRank`). */
-function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[]) {
+function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[], total: number) {
   const ranks = ranking.filter((r) => r.band?.from === band.from && r.band.to === band.to).map((r) => r.rank);
   const first = Math.min(...ranks);
   const last = Math.max(...ranks);
   return first === last
-    ? `(position ${first} of ${scoredCount(ranking)}); `
-    : `(positions ${first} to ${last} of ${scoredCount(ranking)}), listed in application order, not ranked within the band; `;
+    ? `(position ${first} of ${total}); `
+    : `(positions ${first} to ${last} of ${total}), listed in application order, not ranked within the band; `;
 }
 
-function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking: RankRead[]) {
+function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking: RankRead[], total: number) {
   // SAFETY: no evidence cited, so no rank, match or meets-need figure is stated (AIV-P1-325, AGENTS.md 1.6).
   if (row.notYetScored) return `${key}: not yet scored, no evidence to score yet.`;
   const gaps = row.gaps.map((id) => names.get(id)).filter(Boolean);
@@ -321,8 +369,8 @@ function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking
   const basis = `${row.backedScore} of 100 backed by evidence, up to ${row.upperBound} if claims hold.`;
   return [
     band
-      ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score ${placeOf(band, ranking)}${basis}`
-      : `${key}: ranked ${row.rank} of ${scoredCount(ranking)}, ${basis}`,
+      ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score ${placeOf(band, ranking, total)}${basis}`
+      : `${key}: ranked ${row.rank} of ${total}, ${basis}`,
     `Meets the need on ${row.meetsNeed} of ${row.competencyCount} competencies; confidence ${row.confidence}.`,
     ...(gaps.length ? [`To check in interview: ${gaps.join(', ')}.`] : []),
   ].join(' ');

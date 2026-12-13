@@ -16,7 +16,7 @@ import {
   type CalendarParams,
   type CalendarView,
 } from '../domain/calendar.ts';
-import type { InterviewRow } from '../domain/interviews.ts';
+import { scorecardDue, type InterviewRow } from '../domain/interviews.ts';
 import { focusSelected, replaceCalendarInUrl } from '../services/calendarPage.ts';
 
 const phone = '(max-width: 639px)';
@@ -36,6 +36,7 @@ export function useInterviewCalendarController(
   rows: InterviewRow[],
   clock: { now: Date; live: boolean },
   workWeek: WorkWeek,
+  viewerId: string,
 ): CalendarView & {
   /** After a saved time, focus goes to "Selected", which shows it: what opened the dialog may be gone (WCAG 2.4.3). */
   onDialogClosed: (event: Event) => void;
@@ -100,6 +101,7 @@ export function useInterviewCalendarController(
     entries,
     next,
     due,
+    waiting: rows.filter((row) => scorecardDue(row, viewerId)),
     weekIsThis: week.first <= today && today <= week.last,
     weekFirst: week.first,
     thisWeek: entries.filter(({ day, status }) => day >= week.first && day <= week.last && status !== 'cancelled')

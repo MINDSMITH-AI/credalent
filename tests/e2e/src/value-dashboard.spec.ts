@@ -232,13 +232,18 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   );
   await expect(northStar(page)).toContainText('12.6');
   await expect(northStar(page)).toContainText('—');
-  await expect(metric(page, 'Hiring owner hours per hire')).toContainText(/about 24 hBaseline/);
+  // AIV-P1-491: no hiring owner interview and no projection, so the card says so; the reference stays a line of text.
+  await expect(metric(page, 'Hiring owner hours per hire')).toContainText('Not yet available');
+  await expect(metric(page, 'Hiring owner hours per hire')).toContainText('Baseline: about 24 h');
   await expect(metric(page, 'Hires performing at 6 months')).toContainText('Not yet available');
   const thin = page.getByRole('region', { name: 'Where evidence is thin' });
   await expect(thin.getByRole('listitem').filter({ hasText: 'Arabic and bilingual NLP' })).toContainText(
     'Senior AI Engineer · weight 10%0 of 3 backed',
   );
   await expect(thin.getByText('Python service engineering')).toHaveCount(0);
+  // AIV-P1-491: grouped under the job's title, with the summary linking to the first group.
+  await expect(thin.getByRole('heading', { level: 3, name: 'Senior AI Engineer' })).toBeVisible();
+  await expect(thin.getByRole('link', { name: /thin competenc(y|ies) across 1 job/ })).toBeVisible();
   // AIV-P1-326: "Evidence found" is the Jobs list's count, 3 of 3 assessed with work behind a competency.
   await expect(metric(page, 'Evidence found')).toContainText('3 of 3');
   await expect(metric(page, 'Evidence found')).toContainText('Observed');

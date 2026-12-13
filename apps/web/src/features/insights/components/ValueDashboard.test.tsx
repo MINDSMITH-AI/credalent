@@ -84,7 +84,7 @@ describe('Feature: Interviews per hire (AIV-P2-025)', () => {
     expect(screen.getAllByText('Not yet available').length).toBeGreaterThan(0);
     for (const [label, value, basis] of [
       ['Baseline', 'about 18', 'Baseline'],
-      ['Target', '12.6', 'Baseline'],
+      ['Target', '12.6', 'Set from baseline'],
       ['Projection', '9.5', 'Projection'],
       ['Observed', '—', 'Not yet available'],
     ] as const) {
@@ -152,6 +152,9 @@ describe('Feature: Interviews per hire (AIV-P2-025)', () => {
       />,
     );
     expect(barRow('Observed')?.textContent).toContain('11');
+    // A target is labelled a target, not a baseline (AIV-P1-491).
+    expect(barRow('Target')?.textContent).toBe('Target12.6Set from baseline');
+    expect(barRow('Target')?.textContent).not.toContain('Baseline');
     show(<NorthStarPanel reading={northStar(obs(11, 11, 1, true))} />);
     expect(screen.getByRole('heading', { name: 'Interviews per hire: 11' })).toBeTruthy();
     expect(screen.getByText('1 hire, small sample. Observed.')).toBeTruthy();
@@ -220,6 +223,30 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
     expect(screen.getByRole('link', { name: 'Close 3 thin competencies' }).getAttribute('href')).toBe('#thin-evidence');
   });
 
+  it('Scenario: Waiting packs link to all of them (AIV-P1-491)', () => {
+    const two = [...waitingPacks, { jobId: 'job-2', packId: 'pack-2' }];
+    const next = nextStep(supporting[2] as MetricReading, { declined: 0, thin: 0, waitingPacks: two });
+    expect(next).toEqual({ key: 'packsWaiting', count: 2, href: '/app/packs?decision=waiting' });
+  });
+
+  it('Scenario: No hiring owner means no hours figure, with the reason, and never "0 h" (AIV-P1-491)', () => {
+    const none: SupportingRow = {
+      reading: {
+        key: 'hiring_manager_hours_per_hire',
+        actual: { ...NYA, note: 'no_owner_interview' },
+        baseline: illustrative(24),
+        projection: NYA,
+      },
+      next: { key: 'none' },
+    };
+    show(<SupportingMetrics view={{ status: 'ready', rows: [none] }} />);
+    const card = cardOf('Hiring owner hours per hire');
+    expect(card.textContent).toContain('Not yet available');
+    expect(card.textContent).toContain('No hiring owner interview on a completed hire');
+    expect(card.textContent).not.toMatch(/\b0 h/);
+    expect(card.textContent).not.toContain('Observed');
+  });
+
   // SAFETY: mutation check: the Kpi value `figure(...)` -> `figure(...) ?? '0'` -> this test failed
   it('Scenario: a metric with nothing at all says Not yet available, never a 0', () => {
     const empty: SupportingRow = {
@@ -267,6 +294,24 @@ describe('Feature: Thin evidence (AIV-P2-027)', () => {
       'Cost and reliabilitySenior AI Engineer · weight 15%3 of 10 backed',
       'Stakeholder communicationSenior Product Manager, Payments · weight 10%3 of 10 backed',
     ]);
+  });
+
+  it('Scenario: Thin evidence is grouped by job, ten rows each with "Show all" (AIV-P1-491)', async () => {
+    const rows = [
+      ...Array.from({ length: 12 }, (_, i) => thin(`Competency ${i + 1}`, 'Engineering Manager, Platform', 10, 2)),
+      thin('Stakeholder communication', 'Senior Product Manager, Payments', 10, 3),
+    ];
+    show(<ThinEvidence rows={rows} drafts={new Map()} />);
+    const summary = screen.getByRole('link', { name: '13 thin competencies across 2 jobs' });
+    expect(summary.getAttribute('href')).toBe('#thin-job-Engineering Manager, Platform');
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Engineering Manager, Platform',
+      'Senior Product Manager, Payments',
+    ]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(11);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 12' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(13);
+    expect(screen.queryByRole('button', { name: 'Show all 12' })).toBeNull();
   });
 
   it('Scenario: Nothing thin', () => {

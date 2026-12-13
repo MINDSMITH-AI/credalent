@@ -39,13 +39,9 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
         ? t('noEvidence')
         : t('stageChart.empty');
   const stage = (column: number) => t('stageChart.stage', { stage: column });
-  // The range as the table states it: the band for a claims-only row, nothing to add when no claim is open.
+  // The range as the table states it: the exact "up to" (AIV-P1-488), nothing to add when no claim is open.
   const range = (p: (typeof points)[number]) =>
-    p.band
-      ? tScore('upToBandCompact', p.band)
-      : p.bound > p.backed
-        ? tScore('upToCompact', { upTo: p.bound })
-        : t('stageChart.noClaims');
+    p.upTo > p.backed ? tScore('upToCompact', { upTo: p.upTo }) : t('stageChart.noClaims');
   const dot = (p: (typeof points)[number]) =>
     t('stageChart.dot', { name: p.name, backed: p.backed, range: range(p), stage: stage(p.column) });
 

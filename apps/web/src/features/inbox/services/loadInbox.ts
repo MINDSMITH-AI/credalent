@@ -56,11 +56,14 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
   return result && toInbox(result.value, worthYourTime);
 }
 
-/** The sidebar's "Inbox 20": how many are worth your time today; null when it cannot be read (the page says why). */
+/**
+ * The sidebar's "Inbox 20": the people with a new application, the Inbox's "Everyone N" and My desk's "N new applications"
+ * (AIV-P1-489); null when it cannot be read (the page says why).
+ */
 // shortcut: counted when the shell renders, so it is stale until the next full load, as the Interviews count is.
-export async function countWorthYourTime(load: typeof loadInbox): Promise<number | null> {
+export async function countNewApplications(load: typeof loadInbox): Promise<number | null> {
   try {
-    return (await load())?.worth.length ?? null;
+    return (await load())?.rows.length ?? null;
   } catch (error) {
     // Next's redirect (no session) and 403 signals pass through.
     unstable_rethrow(error);

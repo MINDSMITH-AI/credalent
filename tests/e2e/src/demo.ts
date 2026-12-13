@@ -57,8 +57,7 @@ export async function seededScore(name: string) {
 /**
  * A stored score in the one notation (AIV-P1-328), as the app's formatScore words it: `caption` ("N of 100 backed by
  * evidence · up to M if claims hold") and `cell`, a table cell's text ("N of 100up to M if claims hold"). No range when
- * no claim would lift the score. It has no claims-only band branch ("up to 40–49"), so it does not word a 0-backed row
- * in a band.
+ * no claim would lift the score. A claims-only row states its exact "up to" like any other (AIV-P1-488).
  */
 export function scoreText({ backed, upTo }: { backed: number; upTo: number }) {
   const open = upTo > backed;
@@ -66,6 +65,31 @@ export function scoreText({ backed, upTo }: { backed: number; upTo: number }) {
     caption: open ? t('score.backedUpToCompact', { backed, upTo }) : t('score.backed', { backed }),
     cell: t('score.ofHundred', { score: backed }) + (open ? t('score.upToCompact', { upTo }) : ''),
   };
+}
+
+/**
+ * Demo's Senior AI Engineer ranking, as the profile counts it (AIV-P1-488): `listed` is everyone
+ * the ranking lists (applications not removed), `notAssessed` those with no stored result. Read from the database, never typed:
+ * other specs apply and assess people in "Demo".
+ */
+export async function seededRanking() {
+  const [counts] = await inDemo(async (tx) => {
+    await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+    return tx.execute<{ listed: number; assessed: number }>(sql`
+      select count(*)::int as listed,
+        count(*) filter (where exists (select 1 from assessment.result r where r.job_id = a.job_id and r.candidate_id = a.person_id))::int as assessed
+      from intake.application a join jobs.job j on j.id = a.job_id join candidates.person p on p.id = a.person_id
+      -- A merged duplicate's application stays in the table but is not listed (AIV-P1-018).
+      where j.title = 'Senior AI Engineer' and a.stage <> 'removed' and p.merged_into_id is null`);
+  });
+  const listed = counts?.listed ?? 0;
+  return { listed, notAssessed: listed - (counts?.assessed ?? 0) };
+}
+
+/** The fit line's "rank N of M · K not assessed yet" (see `seededRanking`). */
+export async function seededRank(rank: number) {
+  const { listed, notAssessed } = await seededRanking();
+  return t('candidateProfile.rank', { rank, ranked: listed, notAssessed });
 }
 
 /**

@@ -270,7 +270,7 @@ test('Scenario: Ask the assistant on the ranking, answered from the recorded fix
   await expect(drawer.getByText('Sara Al Qahtani authored 412 of 460 commits in an eval harness.')).toBeVisible();
   await expect(drawer.getByRole('link', { name: /^Sara Al Qahtani · / })).toHaveAttribute(
     'href',
-    `/app/candidates/${demoSara}?job=${job}#evidence`,
+    new RegExp(`^/app/candidates/${demoSara}\\?job=${job}#evidence-[0-9a-f-]{36}$`),
   );
 });
 

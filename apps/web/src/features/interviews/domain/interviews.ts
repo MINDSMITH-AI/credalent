@@ -167,6 +167,8 @@ export function withNextRounds(completed: InterviewRow[], rows: InterviewRow[], 
 export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
   /** ISO time the page was read at, which the calendar draws by until the browser's own clock takes over. */
   now: string;
+  /** The signed-in member's id: whose scorecards `scorecardDue` counts. */
+  viewerId: string;
   /** How many people and jobs the completed interviews cover, for the summary line. */
   people: number;
   jobs: number;
@@ -224,6 +226,17 @@ export function rowAction(
  */
 export const startable = ({ status, interviewer }: Pick<InterviewRow, 'status' | 'interviewer'>, canSchedule = false) =>
   (status === 'to_schedule' || status === 'scheduled') && (canSchedule || interviewer === null);
+
+/**
+ * AIV-P1-489: a scorecard is due for the viewer when it is theirs and the interview's time has passed (`scorecard_due`) or
+ * it was started (`in_progress`, which includes one with no time). One rule for the sidebar, Interviews and My desk.
+ */
+export const scorecardDue = (
+  interview: { status: InterviewStatus; interviewerUserId: string },
+  userId: string,
+): boolean =>
+  interview.interviewerUserId === userId &&
+  (interview.status === 'scorecard_due' || interview.status === 'in_progress');
 
 // The Interviews artboard's order: what is under way, then what is coming, then scorecards overdue, then no time yet.
 const ORDER: InterviewStatus[] = ['in_progress', 'scheduled', 'scorecard_due', 'to_schedule'];

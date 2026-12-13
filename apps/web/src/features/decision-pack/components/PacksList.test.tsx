@@ -33,6 +33,7 @@ const row = (over: Partial<PacksListRow>): PacksListRow => ({
   preparedAt: '2026-11-17T08:00:00.000Z',
   shared: { state: 'none' },
   decided: false,
+  waiting: true,
   ...over,
 });
 

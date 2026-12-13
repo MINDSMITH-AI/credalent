@@ -10,11 +10,41 @@ import type { Desk } from '@/features/desk/domain/desk.ts';
 
 export { formatMetric, type MetricKey, type MetricReading, type MetricValue, type ThinCompetency };
 
+/**
+ * The value a supporting card shows: the observed figure, else the projection, else the baseline, else none. Hiring owner
+ * hours with nothing observed or projected is missing data: never the baseline in its place (AIV-P1-491).
+ */
+export function shownValue(reading: MetricReading): MetricValue {
+  const { actual, projection, baseline } = reading;
+  if (actual.value !== null) return actual;
+  if (projection.value !== null) return projection;
+  return baseline.value !== null && reading.key !== 'hiring_manager_hours_per_hire'
+    ? baseline
+    : { basis: 'not_yet_available', value: null };
+}
+
 /** A thin competency with the names of the top-ranked candidates its real work does not back yet (whom to ask). */
 export type ThinRow = ThinCompetency & { candidates: { candidateId: string; name: string | null }[] };
 
 /** A thin row's key: its job and competency. */
 export const thinKey = (row: Pick<ThinCompetency, 'jobId' | 'competencyId'>) => `${row.jobId}:${row.competencyId}`;
+
+/** Thin rows shown under each job before "Show all". */
+export const THIN_PER_JOB = 10;
+
+/** The thin rows under their job, in the order the jobs first appear (open jobs only: insights lists no other). */
+export function groupByJob(rows: readonly ThinRow[]) {
+  const groups = new Map<string, { jobId: string; jobTitle: string; rows: ThinRow[] }>();
+  for (const row of rows) {
+    const group = groups.get(row.jobId) ?? { jobId: row.jobId, jobTitle: row.jobTitle, rows: [] };
+    group.rows.push(row);
+    groups.set(row.jobId, group);
+  }
+  return [...groups.values()];
+}
+
+/** The anchor of a job's group, which the summary links to. */
+export const thinGroupId = (jobId: string) => `thin-job-${jobId}`;
 
 /** The North Star card, the supporting metrics and the thin evidence, or the error they share when insights failed. */
 export type Metrics =
@@ -110,13 +140,14 @@ export function nextStep(
       return context.thin > 0 ? { key: 'closeThin', count: context.thin, href: '#thin-evidence' } : { key: 'none' };
     case 'time_to_decision': {
       const [first] = context.waitingPacks;
-      return first
-        ? {
-            key: 'packsWaiting',
-            count: context.waitingPacks.length,
-            href: `/app/jobs/${first.jobId}/packs/${first.packId}`,
-          }
-        : { key: 'none' };
+      if (!first) return { key: 'none' };
+      const count = context.waitingPacks.length;
+      // One pack opens itself; several open the packs list, narrowed to the waiting ones.
+      return {
+        key: 'packsWaiting',
+        count,
+        href: count === 1 ? `/app/jobs/${first.jobId}/packs/${first.packId}` : '/app/packs?decision=waiting',
+      };
     }
     default:
       return reading.actual.basis === 'not_yet_available' ? { key: 'afterFirstHire' } : { key: 'none' };

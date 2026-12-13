@@ -26,8 +26,11 @@ export type AssistantDeps = {
     'listEvidenceForCandidate' | 'getEvidenceItem' | 'getOpenRequest' | 'createDraftRequest'
   >;
   candidates: Pick<CandidatesContract, 'getPerson' | 'listPeople'>;
-  intake: Pick<IntakeContract, 'listNewApplications'>;
-  interviews: Pick<InterviewsContract, 'listInterviews' | 'getInterview' | 'planNextRound' | 'getRoundPlan'>;
+  intake: Pick<IntakeContract, 'listNewApplications' | 'listApplicationsForJob'>;
+  interviews: Pick<
+    InterviewsContract,
+    'listInterviews' | 'getInterview' | 'planNextRound' | 'getRoundPlan' | 'submittedRecommendations'
+  >;
   decisions: Pick<DecisionsContract, 'getPack'>;
   audit: Pick<AuditContract, 'record'>;
   ai: Pick<AiClient, 'generateStructured'>;
@@ -84,6 +87,18 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
           : null;
       },
       ranking,
+      applications: async (ctx, jobId) =>
+        (await deps.intake.listApplicationsForJob(ctx, jobId))
+          .filter((a) => a.stage !== 'removed')
+          .map((a) => ({ applicationId: a.applicationId, personId: a.personId, name: a.displayName })),
+      scorecards: async (ctx, jobId) => {
+        // Only submitted ones (`pack.prepare`: admins and recruiters on the job, as `assistant.ask`), on completed interviews.
+        const recommendations = await interviews.submittedRecommendations(ctx, jobId);
+        return (await interviews.listInterviews(ctx, 'completed')).flatMap((i) => {
+          const recommendation = recommendations[i.id];
+          return recommendation && i.jobId === jobId ? [{ ...interview(i), recommendation }] : [];
+        });
+      },
       assessment: async (ctx, candidateId, jobId) =>
         (await assessment.getLatestAssessment(ctx, candidateId, jobId))?.competencies.map((c) => ({
           competencyId: c.competencyId,

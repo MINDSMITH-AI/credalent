@@ -28,6 +28,7 @@ const scored: Fit = {
   meetsNeed: 4,
   competencyCount: 6,
   ranked: 8,
+  notAssessed: 0,
   openClaims: 2,
 };
 const cited = {

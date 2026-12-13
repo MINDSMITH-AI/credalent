@@ -9,6 +9,7 @@ import {
   basisKind,
   figure,
   isApproximate,
+  shownValue,
   type MetricReading,
   type MetricValue,
   type NextStep,
@@ -35,22 +36,13 @@ export type SupportingView = { status: 'ready'; rows: SupportingRow[] } | { stat
 const samples: readonly string[] = ['shortlist_acceptance_rate', 'evidence_coverage', 'time_to_decision'];
 const illustrative: readonly string[] = ['candidates_interviewed_per_completed_hire', 'hiring_manager_hours_per_hire'];
 
-const NONE = { basis: 'not_yet_available', value: null } as const;
-
-/** The value a card shows: the observed figure, else the projection, else the baseline, else none. */
-function shownOf({ actual, projection, baseline }: MetricReading): MetricValue {
-  if (actual.value !== null) return actual;
-  if (projection.value !== null) return projection;
-  return baseline.value !== null ? baseline : NONE;
-}
-
 function Detail({ reading }: { reading: MetricReading }) {
   const t = useTranslations('value.supporting');
   const tBasis = useTranslations('insights.basis');
   const tNote = useTranslations('insights.note');
   const tValue = useTranslations('value');
   const { actual, baseline } = reading;
-  const shown = shownOf(reading);
+  const shown = shownValue(reading);
   const baselineText = figure(reading.key, baseline);
   const sample = actual.basis !== 'not_yet_available' ? actual.sample : undefined;
   const small = actual.basis !== 'not_yet_available' && actual.note === 'small_sample';
@@ -78,6 +70,9 @@ function Detail({ reading }: { reading: MetricReading }) {
         <span className="tabular-nums">{t(`sample.${reading.key as 'shortlist_acceptance_rate'}`, sample)}</span>
       )}
       {small && <span>{tNote('small_sample')}</span>}
+      {actual.basis === 'not_yet_available' && actual.note === 'no_owner_interview' && (
+        <span>{t('noHiringOwner')}</span>
+      )}
       {baselineLine && <span>{baselineLine}</span>}
     </span>
   );
@@ -131,7 +126,7 @@ export function SupportingMetrics({ view }: { view: SupportingView }) {
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
         {view.rows.map(({ reading, next }) => {
-          const shown = shownOf(reading);
+          const shown = shownValue(reading);
           const kind = basisKind(shown);
           return (
             <Kpi

@@ -46,23 +46,42 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: eefe56fa4c43
+  promptVersion: assistant.answer@7
+  promptHash: b5a4593ac490
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 has two open claims related to Cost and reliability: cutting serving cost per request by 40% and building a merchant assistant used by about 9,000 merchants.'
+      - text: 'C1 has two open claims: "Cut serving cost per request by 40% for a merchant assistant" and "Built a merchant assistant used by about 9,000 merchants".'
         citations:
           - sourceId: S4
-            quote: Cut serving cost per request by 40% for a merchant assistant
+            quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant'
+            start: 0
+            end: 81
           - sourceId: S5
-            quote: Built a merchant assistant used by about 9,000 merchants
+            quote: 'Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants'
+            start: 0
+            end: 77
         claim: true
-      - text: The job description requires Cost and reliability at level 3 of 5, desirable, and this competency is the one to check in interview for C1.
+      - text: The job rubric requires checking Cost and reliability at level 3 of 5, which is desirable and currently proven at level 2 for C1, with potential up to level 4 if claims hold.
         citations:
           - sourceId: S1
             quote: 'Cost and reliability: weight 20%, level needed 3 of 5, desirable'
+            start: 175
+            end: 239
           - sourceId: S2
-            quote: 'To check in interview: Cost and reliability'
+            quote: 'Cost and reliability: proven level 2, up to 4 if claims hold'
+            start: 309
+            end: 369
         claim: false
+      - text: Suggested Round 2 questions should focus on verifying the claims about cost reduction and merchant assistant usage to assess Cost and reliability competency.
+        citations:
+          - sourceId: S4
+            quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant'
+            start: 0
+            end: 81
+          - sourceId: S5
+            quote: 'Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants'
+            start: 0
+            end: 77
+        claim: true

@@ -8,6 +8,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
+import { scorecardDue } from '@/features/interviews/domain/interviews.ts';
 import { FIRST_PASS_MAX } from '@/features/inbox/domain/firstPass.ts';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { latestRound } from '@/features/job-header/domain/jobHeader.ts';
@@ -36,6 +37,7 @@ import {
   undeliveredItems,
   type AnsweredItem,
   type ClientLinkItem,
+  distinctTitles,
   type DemoWorkspace,
   type Desk,
   type HireCard,
@@ -46,6 +48,11 @@ import {
   type YouItem,
 } from '../domain/desk.ts';
 
+/** Open jobs' display titles by id (`distinctTitles`): two jobs with one title read apart on every row. */
+type Titles = ReadonlyMap<string, string>;
+const retitled = <T extends { jobId: string; title: string }>(rows: T[], titles: Titles): T[] =>
+  rows.map((r) => ({ ...r, title: titles.get(r.jobId) ?? r.title }));
+
 // An applicant still unnamed (no CV read yet) is "An applicant", never the intake placeholder.
 const shownName = (name: string | null | undefined) => (!name || name === UNNAMED_APPLICANT ? null : name);
 
@@ -54,7 +61,7 @@ const shownName = (name: string | null | undefined) => (!name || name === UNNAME
  * job's title and how many of the candidate's uploads the malware scan refused. The evidence, candidates, jobs and files
  * modules each authorise their own read (admins and recruiters).
  */
-async function answeredItems(ctx: WorkspaceContext): Promise<AnsweredItem[]> {
+async function answeredItems(ctx: WorkspaceContext, titles: Titles): Promise<AnsweredItem[]> {
   const answered = await getEvidence().listAnsweredRequests(ctx);
   if (!answered.length) return [];
   // No storage account: nothing could be uploaded, so nothing was refused.
@@ -73,7 +80,7 @@ async function answeredItems(ctx: WorkspaceContext): Promise<AnsweredItem[]> {
     items.push({
       requestId: a.requestId,
       candidate: shownName(person.displayName),
-      job: job.title,
+      job: titles.get(a.jobId) ?? job.title,
       href: profileHref(a.candidateId, a.jobId),
       refused: refused.get(a.requestId) ?? 0,
     });
@@ -85,14 +92,18 @@ async function answeredItems(ctx: WorkspaceContext): Promise<AnsweredItem[]> {
  * Evidence requests whose email was not delivered (AIV-P1-170), each named with its candidate and job. The evidence,
  * candidates and jobs modules each authorise their own read (admins and recruiters).
  */
-async function undelivered(ctx: WorkspaceContext, rows: UndeliveredRequest[]): Promise<Unaged<YouItem>[]> {
+async function undelivered(
+  ctx: WorkspaceContext,
+  rows: UndeliveredRequest[],
+  titles: Titles,
+): Promise<Unaged<YouItem>[]> {
   const jobs = new Map<string, string>();
   const names = new Map<string, string | null>();
   // One after another: the reads share the request's transaction.
   // shortcut: two reads per undelivered request; batch them if a desk holds more than a few dozen.
   for (const r of rows) {
     const job = await getJobs().getJob(ctx, r.jobId);
-    if (job) jobs.set(r.jobId, job.title);
+    if (job) jobs.set(r.jobId, titles.get(r.jobId) ?? job.title);
     names.set(r.requestId, shownName((await getCandidates().getPerson(ctx, r.candidateId))?.displayName));
   }
   return undeliveredItems(rows, jobs, names);
@@ -190,7 +201,8 @@ async function jobItems(
     // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
     const ranking = rankings[job.id];
     const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);
-    const inbox = applications.filter((a) => a.stage === 'new' || a.stage === 'first_pass_done');
+    // An archived person is out of the Inbox and its count (listNewApplications), so out of this one too.
+    const inbox = applications.filter((a) => (a.stage === 'new' || a.stage === 'first_pass_done') && !a.archivedAt);
     // AIV-P1-267: whose CV a person must read, as the Inbox reads it, so the two counts agree.
     const looks = new Set(
       inbox.length
@@ -222,7 +234,8 @@ async function jobItems(
           kind: 'triage',
           key: 'triage',
           job: '',
-          count: arrivals.length,
+          // People, as the Inbox's "Everyone N" and the sidebar count them (AIV-P1-489): one row per person.
+          count: new Set(inInbox.map((a) => a.personId)).size,
           // As many as the Inbox's "Run first pass on N" runs at once.
           pending: Math.min(notYetAssessedCount(inInbox), FIRST_PASS_MAX),
           since: new Date(Math.min(...arrivals)),
@@ -237,30 +250,35 @@ async function jobItems(
  * ones still waiting on the client, which leave "Waiting on others" once the client responds. The decisions module lists
  * only links on jobs the member can see (admins and recruiters); the jobs module names each job.
  */
-async function clientLinks(ctx: WorkspaceContext) {
+async function clientLinks(ctx: WorkspaceContext, titles: Titles) {
   const received: ClientLinkItem[] = [];
   const waiting: Unaged<OthersItem>[] = [];
   for (const link of await getDecisions().listMyClientLinks(ctx)) {
     if (!link.respondedAt && link.state !== 'active') continue;
     const job = await getJobs().getJob(ctx, link.jobId);
     if (!job) continue;
-    const item = { shareId: link.id, job: job.title, client: link.clientName, href: packHref(link.jobId, link.packId) };
+    const item = {
+      shareId: link.id,
+      job: titles.get(link.jobId) ?? job.title,
+      client: link.clientName,
+      href: packHref(link.jobId, link.packId),
+    };
     if (link.respondedAt) received.push(item);
     else waiting.push({ kind: 'client', key: `client-${link.id}`, since: link.sharedAt, ...item });
   }
   return { received, waiting };
 }
 
-/** The member's own interviews whose scorecard is due, under way, or held today (AIV-P2-006). */
-async function scorecards(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouItem>[]> {
+/** The member's own interviews whose scorecard is due or started: `scorecardDue`, the rule the sidebar and Interviews count by. */
+async function scorecards(ctx: WorkspaceContext, now: Date, titles: Titles): Promise<Unaged<YouItem>[]> {
   const mine = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => i.interviewerUserId === ctx.userId);
   return (await toInterviewRows(ctx, mine, now))
-    .filter((r) => r.status === 'scorecard_due' || r.status === 'in_progress' || (r.status === 'scheduled' && r.today))
+    .filter((r) => scorecardDue(r, ctx.userId))
     .map((r) => ({
       kind: 'scorecard',
       key: `scorecard-${r.id}`,
       interviewId: r.id,
-      job: r.job,
+      job: titles.get(r.jobId) ?? r.job,
       candidate: r.candidate,
       round: r.round,
       scheduledAt: r.scheduledAt,
@@ -273,7 +291,7 @@ async function scorecards(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouI
  * The offers of interview times that were answered or need new times (AIV-P1-312), until the interview is held or booked
  * another way: the member's own, and those of someone who has left or no longer recruits, which would reach nobody.
  */
-async function timeOffers(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouItem>[]> {
+async function timeOffers(ctx: WorkspaceContext, now: Date, titles: Titles): Promise<Unaged<YouItem>[]> {
   const news = (await getInterviews().listTimeOffers(ctx)).filter((o) => o.state !== 'waiting');
   if (!news.length) return [];
   const others = (await getWorkspaces().listMembers(ctx)).filter(
@@ -289,7 +307,7 @@ async function timeOffers(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouI
       kind: 'timeOffer',
       key: `time-offer-${r.id}`,
       interviewId: r.id,
-      job: r.job,
+      job: titles.get(r.jobId) ?? r.job,
       candidate: r.candidate,
       at: offer?.state === 'picked' ? offer.at.toISOString() : null,
       undelivered: offer?.state === 'undelivered',
@@ -365,8 +383,11 @@ export async function loadDesk(): Promise<Desk | null> {
   const result = await inActiveWorkspace(async (ctx): Promise<Omit<Desk, 'demo' | 'hires'>> => {
     const timeZone = await workspaceTimeZone(ctx);
     const sends = ctx.role === 'admin' || ctx.role === 'recruiter';
-    const open = (await getJobs().listJobs(ctx)).filter((j) => j.stage !== 'closed');
-    const approvals = await getJobs().listRubricApprovals(ctx);
+    const listed = (await getJobs().listJobs(ctx)).filter((j) => j.stage !== 'closed');
+    // AIV-P1-489: two open jobs with one title read apart on every card (the Jobs list names them the same way).
+    const titles = distinctTitles(listed, timeZone);
+    const open = listed.map((j) => ({ ...j, title: titles.get(j.id) ?? j.title }));
+    const approvals = retitled(await getJobs().listRubricApprovals(ctx), titles);
     // A version sent to this hiring owner waits on them, not on others.
     const isMine = (r: (typeof approvals)[number]) =>
       r.status === 'awaiting_approval' && ctx.role === 'hiring_owner' && r.hiringOwnerUserId === ctx.userId;
@@ -376,7 +397,7 @@ export async function loadDesk(): Promise<Desk | null> {
     );
     const notDelivered = sends ? await getEvidence().listUndeliveredRequests(ctx) : [];
     const held = await jobItems(ctx, open, sends, now, notDelivered);
-    const clients = await clientLinks(ctx);
+    const clients = await clientLinks(ctx, titles);
     const you = [
       ...byAge(held.interview, now, timeZone),
       ...byAge(held.proof, now, timeZone),
@@ -384,7 +405,7 @@ export async function loadDesk(): Promise<Desk | null> {
       ...byAge(held.decide, now, timeZone),
       ...byAge(
         [
-          ...(sends ? toApproveItems(await getJobs().listRubricsToApprove(ctx)) : []),
+          ...(sends ? toApproveItems(retitled(await getJobs().listRubricsToApprove(ctx), titles)) : []),
           ...approvals.filter(isMine).map((r): Unaged<YouItem> => ({
             kind: 'ownerRubric',
             key: `owner-${r.versionId}`,
@@ -394,9 +415,9 @@ export async function loadDesk(): Promise<Desk | null> {
             since: r.sentAt,
           })),
           ...held.triage,
-          ...(await undelivered(ctx, notDelivered)),
-          ...(await scorecards(ctx, now)),
-          ...(sends ? await timeOffers(ctx, now) : []),
+          ...(await undelivered(ctx, notDelivered, titles)),
+          ...(await scorecards(ctx, now, titles)),
+          ...(sends ? await timeOffers(ctx, now, titles) : []),
         ],
         now,
         timeZone,
@@ -416,7 +437,7 @@ export async function loadDesk(): Promise<Desk | null> {
       part: dayPart(now, timeZone),
       you,
       others,
-      answered: sends ? await answeredItems(ctx) : [],
+      answered: sends ? await answeredItems(ctx, titles) : [],
       clientsReceived: clients.received,
       jobs: held.jobs,
       canAddJob: sends,

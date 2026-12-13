@@ -20,6 +20,7 @@ describe('the page context of each recruiter page (AIV-P2-029)', () => {
     [`/app/jobs/${JOB}/calibrate`, null, { page: 'calibrate', jobId: JOB }],
     [`/app/jobs/${JOB}/compare`, null, { page: 'compare', jobId: JOB }],
     [`/app/jobs/${JOB}/packs/${PACK}`, null, { page: 'pack', jobId: JOB, packId: PACK }],
+    [`/app/jobs/${JOB}/pack`, null, { page: 'pack', jobId: JOB }],
     [`/app/candidates/${SARA}`, JOB, { page: 'candidate', candidateId: SARA, jobId: JOB }],
     ['/app/candidates', null, { page: 'people' }],
     ['/app/pool', null, { page: 'pool' }],

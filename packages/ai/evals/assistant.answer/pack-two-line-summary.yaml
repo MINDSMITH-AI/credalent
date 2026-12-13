@@ -43,8 +43,8 @@ expected:
       - 'Sara Al Qahtani'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: 8071a788fedf
+  promptVersion: assistant.answer@7
+  promptHash: 6529a2f52005
   output:
     refusal: null
     action: null
@@ -53,11 +53,13 @@ recorded:
         citations:
           - sourceId: S2
             quote: 'C1: ranked 1 of 64, 72 of 100 backed by evidence, up to 85 if claims hold. Meets the need on 4 of 5 competencies; confidence High. To check in interview: Cost and reliability'
+            start: 0
+            end: 174
         claim: false
-      - text: C1 has strong evidence from authoring 412 of 460 commits in llm-eval-harness, but does not show production traffic.
+      - text: C3 is ranked 3 of 64 with a score of 58 out of 100 backed by evidence, meeting 3 of 5 competencies with medium confidence; product judgement needs checking in interview.
         citations:
-          - sourceId: S3
-            quote: |-
-              Evidence of C1 (llm-eval-harness): authored 412 of 460 commits, with a golden set of 200 questions and a citation-validity scorer.
-              Strength strong, submitted. Limit: Does not show production traffic
+          - sourceId: S4
+            quote: 'C3: ranked 3 of 64, 58 of 100 backed by evidence, up to 74 if claims hold. Meets the need on 3 of 5 competencies; confidence Medium. To check in interview: Product judgement'
+            start: 0
+            end: 173
         claim: false

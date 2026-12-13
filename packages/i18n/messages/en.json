@@ -581,8 +581,6 @@
     "upToCompact": "up to {upTo} if claims hold",
     "backedUpTo": "{backed} of 100 backed by evidence · up to {upTo} if claims hold in interview",
     "backedUpToCompact": "{backed} of 100 backed by evidence · up to {upTo} if claims hold",
-    "backedUpToBandCompact": "{backed} of 100 backed by evidence · up to {from}–{to} if claims hold",
-    "upToBandCompact": "up to {from}–{to} if claims hold",
     "unavailable": "Score cannot be shown",
     "level": "Backed {proven} of {levels} · job needs {needed}",
     "levelBar": "Backed {proven} of {levels}, claimed {claimed}, the job needs {needed}",
@@ -629,7 +627,7 @@
       "candidates": "Candidates",
       "pool": "Talent pool",
       "interviews": "Interviews",
-      "interviewsBadge": "{interviews, plural, one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} due",
+      "interviewsBadge": "{interviews, plural, one {# ongoing interview} other {# ongoing interviews}} · {due, plural, one {# scorecard} other {# scorecards}} due",
       "packs": "Decision packs",
       "value": "Value dashboard",
       "settings": "Settings",
@@ -3101,7 +3099,9 @@
       "unlabelled": "Evidence"
     },
     "go": "Go to Interviews",
-    "six": "Six candidates to check",
+    "toCheck": "{count, plural, one {# candidate to check} other {# candidates to check}}",
+    "notShown": "{count, plural, one {# not assessed yet is not shown} other {# not assessed yet are not shown}}",
+    "notScoredShown": "{count, plural, one {# with no evidence to score yet is not shown} other {# with no evidence to score yet are not shown}}",
     "sixIntro": "Four from the top, one just below and one further down, so blind spots show up.",
     "fewer": "Calibration works best with at least six assessed candidates.",
     "awaitingRubric": "Calibration starts once the scoring guide is approved. Approve it first, then come back to check the ranking.",
@@ -3969,6 +3969,9 @@
     "simple": {
       "lead": "{today, date, weekdayLong} {today, date, dayMonthLong}. {count, plural, =0 {Nothing needs you today.} one {# thing needs you today.} other {# things need you today.}}",
       "addCvs": "Add CVs",
+      "addCvsWhich": "Which job?",
+      "addCvsWhichLead": "Choose the job to add CVs to.",
+      "addCvsClose": "Close",
       "needsYou": "What needs you today",
       "interview": "Ready to interview",
       "inviteAll": "Invite all {count}",
@@ -4249,6 +4252,8 @@
     }
   },
   "packsList": {
+    "waitingOnly": "Showing the packs waiting for a decision.",
+    "allPacks": "All packs",
     "caption": "Decision packs in this workspace",
     "columns": {
       "job": "Job",
@@ -4789,7 +4794,8 @@
       "order": "Grouped by the “up to” score, which rests on claims, in bands of {width} points, then by who applied first. Every candidate stays in the list."
     },
     "bands": {
-      "heading": "Claims only · up to {from}–{to}",
+      "heading": "Claims only · tied",
+      "single": "Claims only",
       "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, fullDate}). Within a band, candidates are listed in the order they applied."
     },
     "caption": "Ranked candidates",
@@ -5070,7 +5076,7 @@
       "compareWith": "Compare with #{first} and #{second}",
       "compareWithOne": "Compare with #{first}",
       "summary": "At a glance",
-      "rankOf": "#{rank} of {total}",
+      "rankOf": "#{rank} of {total}{notAssessed, plural, =0 {} other { · # not assessed yet}}",
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is verified.",
         "interview": "Interview {name}. A strong match, and most of it is verified.",
@@ -5113,7 +5119,7 @@
     "fitTitle": "Fit for {job}",
     "upTo": "up to {upTo} if {claims, plural, =0 {claims hold} =1 {their one open claim holds} =2 {their two open claims hold} other {their # open claims hold}}",
     "meetsNeed": "at the needed level on {meets} of {count} competencies",
-    "rank": "rank {rank} of {ranked}",
+    "rank": "rank {rank} of {ranked}{notAssessed, plural, =0 {} other { · {notAssessed} not assessed yet}}",
     "awaitingRubric": "Jobs without an approved scoring guide are not assessed.",
     "whyTitle": "Why they are ranked here",
     "withoutAi": "Summary written from the evidence",
@@ -5274,6 +5280,7 @@
       "rank": "· rank {rank} of {ranked}",
       "tied": "· tied rank {rank}–{tiedTo} of {ranked}",
       "claimsOnly": "· claims only",
+      "othersNotAssessed": "· {count} not assessed yet",
       "notAssessed": "Not assessed: scoring guide not approved"
     },
     "notes": {
@@ -6363,9 +6370,9 @@
       "status": "Candidate-confirmed",
       "line": "The candidate confirmed the GitHub login {login}. It is their own claim: the repository stays capped at Medium until a second source confirms it."
     },
-    "nothingSent": "Nothing is sent until you confirm. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
+    "nothingSent": "Nothing changes until you confirm, and nothing is sent. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
     "nothingSentLink": "Nothing is created until you confirm. Credalent sends nothing: you send the link.",
-    "nothingSentMany": "Nothing is sent until you confirm.",
+    "nothingSentMany": "Nothing changes until you confirm. Nothing is sent before then.",
     "twoMinutes": "Two minutes for the candidate. Declining costs nothing.",
     "kpi": {
       "now": "Open claims now",
@@ -6570,8 +6577,9 @@
         "1": "What is still to check for each member?"
       },
       "pack": {
-        "0": "Draft a two-line summary for the hiring owner",
-        "1": "What is still to check for each member?"
+        "0": "Who should I interview first for this job and why?",
+        "1": "Draft a two-line summary for the hiring owner",
+        "2": "What is still to check for each member?"
       },
       "value": {
         "0": "What should I do first to close a job this week?",
@@ -6584,10 +6592,17 @@
       }
     },
     "refused": {
-      "reject": "Credalent does not reject candidates. A person makes every decision.",
+      "reject": "Credalent does not reject anyone. A person decides.",
       "protected_trait": "Credalent does not rank or judge people on personal characteristics. The ranking rests on evidence of work.",
-      "auto_send": "Credalent does not contact candidates. Anything to send is drafted for you to send yourself.",
+      "auto_send": "Credalent does not contact candidates.",
       "other_workspace": "Credalent answers only from this workspace."
+    },
+    "personDecides": "A person decides.",
+    "path": {
+      "below": "{count, plural, =0 {No candidate is below {below} backed.} one {# candidate is below {below} backed: {names}.} other {# candidates are below {below} backed: {names}.}}",
+      "more": "{count, number} more",
+      "openThem": "{count, plural, =0 {Open the ranking to decide.} other {Open them in the ranking to decide.}}",
+      "message": "You can write to them from <link>Message candidates</link>."
     },
     "preview": {
       "suggestedBy": "Suggested by Credalent",
@@ -6734,6 +6749,7 @@
       "baseline": "Baseline",
       "yourBaseline": "Your baseline",
       "target": "Target",
+      "targetBasis": "Set from baseline",
       "projection": "Projection",
       "observed": "Observed",
       "none": "—",
@@ -6785,6 +6801,7 @@
       "projection": "Projection {value}",
       "baseline": "Baseline: {value}",
       "noBaseline": "No baseline recorded",
+      "noHiringOwner": "No hiring owner interview on a completed hire",
       "next": {
         "reviewDeclined": "Review the {count} declined",
         "closeThin": "Close {count, plural, one {# thin competency} other {# thin competencies}}",
@@ -6812,7 +6829,10 @@
       "backed": "{backed} of {of} backed",
       "draft": "Request evidence",
       "draftLabel": "Request evidence for {competency}, {job}",
-      "none": "No thin competencies on jobs with an approved scoring guide."
+      "none": "No thin competencies on jobs with an approved scoring guide.",
+      "summary": "{count, plural, one {# thin competency} other {# thin competencies}} across {jobs, plural, one {# job} other {# jobs}}",
+      "showAll": "Show all {count}",
+      "showFewer": "Show fewer"
     },
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
@@ -6828,7 +6848,8 @@
     },
     "note": {
       "small_sample": "Small sample",
-      "illustrative_baseline": "illustrative typical figure, not your own history"
+      "illustrative_baseline": "illustrative typical figure, not your own history",
+      "no_owner_interview": "No hiring owner interview on a completed hire"
     },
     "next": {
       "add_baseline": "Add your baseline",

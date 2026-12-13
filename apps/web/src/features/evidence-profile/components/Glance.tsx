@@ -29,7 +29,14 @@ import { compareHref } from '@/features/compare/domain/compare.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
-import { gap, scored, strengths, suggestion, topPick, verifiedPercent } from '@/features/ranking/domain/simple.ts';
+import {
+  assessedRows,
+  gap,
+  strengths,
+  suggestion,
+  topPick,
+  verifiedPercent,
+} from '@/features/ranking/domain/simple.ts';
 import type { CvFacts as Facts } from '../domain/cvFacts.ts';
 import { compareWith, suggestionLine } from '../domain/simple.ts';
 import { CvFacts } from './CvFacts.tsx';
@@ -100,7 +107,12 @@ export function GlanceSummary({
     ? [
         [
           t('evidenceProfile.simple.rankLabel'),
-          t('evidenceProfile.simple.rankOf', { rank: score.rank, total: scored(rows).length }),
+          t('evidenceProfile.simple.rankOf', {
+            rank: score.rank,
+            // `rows` are the job's people still on it: the ranking page's count, assessed or not (AIV-P1-488).
+            total: rows.length,
+            notAssessed: rows.length - assessedRows(rows).length,
+          }),
         ],
         [
           t('evidenceProfile.simple.atNeedLabel'),

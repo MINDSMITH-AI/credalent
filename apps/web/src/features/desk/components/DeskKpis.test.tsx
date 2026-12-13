@@ -41,7 +41,7 @@ describe('Scenario: Interviews per hire shows its basis, or not yet available', 
     expect(rows.map((r) => r.textContent)).toEqual([
       'Before about 18Baselineillustrative typical figure, not your own history',
       'Now 12.3ObservedSmall sample',
-      'Target 13.5Baseline',
+      'Target 13.5Set from baseline',
     ]);
     expect(within(rows[1] as HTMLElement).queryByText('Baseline')).toBeNull();
   });

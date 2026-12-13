@@ -145,7 +145,7 @@ const statements = [{ text: 'Two competencies still rest on claims.', citations:
 
 const assessed = () => {
   fake.job.mockResolvedValue({ id: JOB, title: 'Senior AI Engineer' });
-  fake.list.mockResolvedValue([sara]);
+  fake.list.mockResolvedValue([sara, { ...sara, applicationId: 'a9', personId: 'p2' }]);
   fake.ranking.mockResolvedValue({
     status: 'ranked',
     rubricVersionId: VERSION,
@@ -198,6 +198,18 @@ describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
     const profile = await loadProfile(SARA, JOB);
     expect(profile).toMatchObject({ fit: { status: 'scored', rank: 1, ranked: 1 } });
     expect(profile && typeof profile === 'object' && 'fit' in profile && 'glance' in profile.fit).toBe(true);
+  });
+
+  // SAFETY: mutation check: counted only the scored rows for `ranked` -> this test failed (1 instead of 4)
+  it('counts everyone the ranking lists, and says how many are not assessed yet (AIV-P1-488)', async () => {
+    assessed();
+    fake.list.mockResolvedValue([
+      sara,
+      ...['p2', 'p3', 'p4'].map((personId, i) => ({ ...sara, applicationId: `a${i + 2}`, personId })),
+    ]);
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [row] });
+    const profile = await loadProfile(SARA, JOB);
+    expect(profile).toMatchObject({ fit: { status: 'scored', rank: 1, ranked: 4, notAssessed: 3 } });
   });
 
   it('her own profile once removed keeps her scores and holds no position', async () => {
@@ -382,6 +394,7 @@ describe('loadProfile', () => {
         meetsNeed: 4,
         competencyCount: 6,
         ranked: 2,
+        notAssessed: 0,
         openClaims: 2,
         glance: { key: 'meetsSome', meets: 4, count: 6, status: 'informational' },
       },
