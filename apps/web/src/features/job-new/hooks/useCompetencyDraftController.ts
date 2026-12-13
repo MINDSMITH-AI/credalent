@@ -3,18 +3,22 @@ import type { CatalogueContent } from '@credalent/jobs';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import {
   balanced,
+  balanceProposal,
   blankCompetency,
   catalogueChoices,
   changeRow,
   isSuggestion,
   morePackCompetencies,
   packCompetencies,
+  rowError,
   rowErrors,
   rubricJson,
   starterCompetencies,
   visibleRows,
+  weightsTotal,
   withPack,
   type DraftCompetency,
+  type KeptDraft,
   type DraftResult,
   type DraftRow,
 } from '../domain/draft.ts';
@@ -36,9 +40,16 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
   const [allRows, setAllRows] = useState<DraftRow[]>([]);
   // The rows whose weight the recruiter typed, latest last: they stay as typed while the others rebalance.
   const [typed, setTyped] = useState<string[]>([]);
-  // Every change keeps the kept rows' weights at 100 (AIV-P1-289).
-  const setRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) =>
+  // "Kept 2 competencies you added." with Undo, after an industry switch (AIV-P1-482); any other change ends it.
+  const [industryUndo, setIndustryUndo] = useState<{ rows: DraftRow[]; industry: string | null; kept: number } | null>(
+    null,
+  );
+  // A tick, removal or new row keeps the kept rows' weights at 100, holding the typed ones (AIV-P1-289); a typed weight
+  // changes only its own row (AIV-P1-482).
+  const setRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) => {
+    setIndustryUndo(null);
     setAllRows((current) => balanced(next(current), held));
+  };
   const [industry, setIndustry] = useState<string | null>(null);
   // A competency named as a regional hint the recruiter tried to make mandatory, until the next accepted change.
   const [refusedId, setRefusedId] = useState<string | null>(null);
@@ -49,8 +60,13 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drafting, startDrafting] = useTransition();
   const [removedId, setRemovedId] = useState<string | null>(null);
-  // Field errors show once a save was tried, and follow the edits from then on.
+  // Field errors show once a save was tried, and follow the edits from then on; for a row, once its Done was refused.
   const [checked, setChecked] = useState(false);
+  const [doneTried, setDoneTried] = useState<ReadonlySet<string>>(() => new Set());
+  // "Balance the others": the proposed weights, until the recruiter confirms or keeps hers (AIV-P1-482).
+  const [balancing, setBalancing] = useState<ReturnType<typeof balanceProposal> | null>(null);
+  // "Copy competencies from an earlier job" over rows already on the page asks first (AIV-P1-482).
+  const [copying, setCopying] = useState<{ jobId: string; from: string; title: string } | null>(null);
   // The form read by "Draft competencies" while the preview asks before replacing the rows on the page.
   const [redraft, setRedraft] = useState<FormData | null>(null);
   // "Add industry skills" or "Not this industry" is open: the industries to choose from show.
@@ -65,6 +81,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         next = { status: saveFailure(error) };
       }
       setResult(next);
+      setIndustryUndo(null);
       if (next.status === 'drafted') {
         const key = next.industry?.key ?? null;
         const suggested = key ? packCompetencies(catalogue, key, next.jobType).map(offered) : [];
@@ -75,6 +92,23 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         setRefusedId(null);
       }
     });
+  const runCopy = (jobId: string, from: string) =>
+    startDrafting(async () => {
+      let copied: DraftCompetency[] | null;
+      try {
+        copied = await duplicateRubric(jobId);
+      } catch (error) {
+        const failure = saveFailure(error);
+        return setResult({ status: failure === 'saveForbidden' ? failure : 'copyFailed' });
+      }
+      if (!copied) return setResult({ status: 'copyFailed' });
+      setTyped([]);
+      setRows(() => copied.map(withId), []);
+      setIndustry(null);
+      setEditingId(null);
+      setResult({ status: 'copied', from });
+    });
+  const total = weightsTotal(rows);
   return {
     result,
     rows,
@@ -87,9 +121,35 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     editingId,
     removedId,
     drafting,
-    errors: checked ? rowErrors(rows) : {},
+    errors: rowErrors(checked ? rows : rows.filter((row) => doneTried.has(row.id))),
     /** No competency is kept, after a save was tried. */
     emptyRubric: checked && rows.every((row) => row.removed),
+    /** The kept weights' total; Save is refused until it is 100 (AIV-P1-482). */
+    total,
+    /** A save was tried while the weights did not total 100. */
+    totalRefused: checked && total !== 100 && rows.some((row) => !row.removed),
+    /** "Balance the others": the rows whose weight would change, while the preview asks; null otherwise. */
+    balancing: balancing?.changes ?? null,
+    /** With a weight to fix first, it shows that row's error instead: the others cannot be balanced around it. */
+    onBalance: () => {
+      const toFix = Object.entries(rowErrors(rows)).filter(([, error]) => error.weight);
+      if (toFix.length === 0) return setBalancing(balanceProposal(allRows, typed));
+      setDoneTried((tried) => new Set([...tried, ...toFix.map(([id]) => id)]));
+      setEditingId(toFix[0]?.[0] ?? null);
+    },
+    onConfirmBalance: () => {
+      if (balancing) setAllRows(balancing.rows);
+      setBalancing(null);
+    },
+    onCancelBalance: () => setBalancing(null),
+    /** "Kept 2 competencies you added." after an industry switch, with Undo; null otherwise. */
+    industryKept: industryUndo && industryUndo.kept > 0 ? industryUndo.kept : null,
+    onUndoIndustry: () => {
+      if (!industryUndo) return;
+      setAllRows(industryUndo.rows);
+      setIndustry(industryUndo.industry);
+      setIndustryUndo(null);
+    },
     /** The kept competencies as the save posts them. */
     rubric: rubricJson(rows),
     /**
@@ -109,23 +169,20 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     },
     onCancelRedraft: () => setRedraft(null),
     /**
-     * "Duplicate an earlier job or rubric" (AIV-P1-165): that job's competencies become the rows, each the recruiter's
-     * own from here on. Offered only while no row is on the page, so it replaces nothing. `from` is the job as listed.
+     * "Copy competencies from an earlier job" (AIV-P1-165): that job's competencies become the rows, each the recruiter's
+     * own from here on. Over rows already on the page it asks first (AIV-P1-482). `from` is the job as listed.
      */
-    onDuplicate: (jobId: string, from: string) =>
-      startDrafting(async () => {
-        let copied: DraftCompetency[] | null;
-        try {
-          copied = await duplicateRubric(jobId);
-        } catch (error) {
-          const failure = saveFailure(error);
-          return setResult({ status: failure === 'saveForbidden' ? failure : 'copyFailed' });
-        }
-        if (!copied) return setResult({ status: 'copyFailed' });
-        setRows(() => copied.map(withId));
-        setIndustry(null);
-        setResult({ status: 'copied', from });
-      }),
+    onDuplicate: (jobId: string, from: string, title: string) => {
+      if (rows.some((row) => !row.removed)) setCopying({ jobId, from, title });
+      else runCopy(jobId, from);
+    },
+    /** The copy waiting for "Replace", with the competencies it would replace; null when none waits. */
+    copying: copying && { title: copying.title, count: rows.filter((row) => !row.removed).length },
+    onConfirmCopy: () => {
+      if (copying) runCopy(copying.jobId, copying.from);
+      setCopying(null);
+    },
+    onCancelCopy: () => setCopying(null),
     industriesOpen,
     onToggleIndustries: () => setIndustriesOpen((open) => !open),
     /**
@@ -137,18 +194,23 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
       setChecked(true);
       const [first] = Object.keys(rowErrors(rows));
       if (first) setEditingId(first);
-      return !first && rows.some((row) => !row.removed);
+      return !first && rows.some((row) => !row.removed) && total === 100;
     },
     onEdit: setEditingId,
-    onDone: () => setEditingId(null),
+    /** "Done" closes the row only when it passes: a name, and a weight from 1 to 100 (AIV-P1-482). */
+    onDone: (id: string) => {
+      const row = allRows.find((r) => r.id === id);
+      if (row && rowError(row)) return setDoneTried((tried) => new Set(tried).add(id));
+      setEditingId(null);
+    },
     onChange: (id: string, change: Partial<DraftCompetency>) => {
       const row = allRows.find((r) => r.id === id);
       const next = row && changeRow(catalogue, row, change);
       setRefusedId(row && !next ? id : null);
       if (!next) return;
-      const held = change.weightPercent === undefined ? typed : [...typed.filter((t) => t !== id), id];
-      setTyped(held);
-      setRows((current) => current.map((r) => (r.id === id ? next : r)), held);
+      if (change.weightPercent !== undefined) setTyped((held) => [...held.filter((t) => t !== id), id]);
+      setIndustryUndo(null);
+      setAllRows((current) => current.map((r) => (r.id === id ? next : r)));
     },
     /** "Not this industry" or "Add industry skills": the previous pack's suggestions give way to this one's, or none. */
     onIndustry: (key: string | null) => {
@@ -159,6 +221,11 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         const shown = new Set(visibleRows(next, key).map((row) => row.id));
         return next.map((row) => (shown.has(row.id) ? row : { ...row, removed: true }));
       });
+      // AIV-P1-482: what the recruiter added stays, and the switch says so, with Undo.
+      const kept = allRows.filter(
+        (row) => !row.removed && (row.origin === 'added_by_recruiter' || row.origin === 'domain_pack'),
+      ).length;
+      setIndustryUndo({ rows: allRows, industry, kept });
       setEditingId(null);
     },
     onAddFromPack: (competency: DraftCompetency) => setRows((current) => [...current, withId(competency)]),
@@ -174,6 +241,32 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
       const row = withId(blankCompetency());
       setRows((current) => [...current, row]);
       setEditingId(row.id);
+    },
+    /** What the kept draft holds of the rows (AIV-P1-481). */
+    kept: {
+      rows: allRows,
+      typed,
+      industry,
+      drafted: drafted && {
+        jobType: drafted.jobType,
+        industry: drafted.industry,
+        leftOutNonSkill: drafted.leftOutNonSkill,
+        leftOutLine: drafted.leftOutLine,
+      },
+      copiedFrom: result.status === 'copied' ? result.from : null,
+    } satisfies Omit<KeptDraft, 'values'>,
+    /** The kept draft's rows, after a refresh. */
+    restore: (kept: Omit<KeptDraft, 'values'>) => {
+      setAllRows(kept.rows);
+      setTyped(kept.typed);
+      setIndustry(kept.industry);
+      setResult(
+        kept.drafted
+          ? { status: 'drafted', competencies: kept.rows, ...kept.drafted }
+          : kept.copiedFrom
+            ? { status: 'copied', from: kept.copiedFrom }
+            : { status: 'idle' },
+      );
     },
     onUseStarters: (jobType: string) =>
       setRows((current) => [...current, ...starterCompetencies(catalogue, jobType).map(withId)]),

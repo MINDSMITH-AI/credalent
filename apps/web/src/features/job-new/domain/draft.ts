@@ -148,11 +148,12 @@ export const morePackCompetencies = (
     .map((c) => fromPack(c, key, catalogue.version));
 
 /**
- * The rows with the pack's suggestions swapped for `pack`: every row of the previous pack goes, kept or removed, and a
- * pack competency named like a row already there (drafted from the description, say) is not repeated.
+ * The rows with the pack's suggestions swapped for `pack`: the previous pack's suggestions not added go, while one the
+ * recruiter added stays (AIV-P1-482), and a pack competency named like a row already there (drafted from the
+ * description, say) is not repeated.
  */
-export function withPack<T extends DraftCompetency>(rows: readonly T[], pack: readonly T[]): T[] {
-  const kept = rows.filter((row) => row.origin !== 'domain_pack');
+export function withPack<T extends DraftRow>(rows: readonly T[], pack: readonly T[]): T[] {
+  const kept = rows.filter((row) => row.origin !== 'domain_pack' || !row.removed);
   const names = new Set(kept.map((row) => nameKey(row.name)));
   return [...kept, ...pack.filter((c) => !names.has(nameKey(c.name)))];
 }
@@ -308,14 +309,75 @@ export const rubricJson = (rows: readonly DraftRow[]) =>
 
 export type RowErrors = Record<string, { name?: true; weight?: true }>;
 
-/** The kept rows' fields to fix before saving: a name, and a weight that is a whole percent from 1 to 100. */
+/** A row's fields to fix: a name, and a weight that is a whole percent from 1 to 100; null when there is none. */
+export function rowError(row: DraftCompetency): RowErrors[string] | null {
+  const weight = validWeight(row.weightPercent);
+  return row.name.trim() && weight
+    ? null
+    : { ...(!row.name.trim() && { name: true }), ...(!weight && { weight: true }) };
+}
+
+/** The kept rows' fields to fix before saving. */
 export function rowErrors(rows: readonly DraftRow[]): RowErrors {
   const errors: RowErrors = {};
   for (const row of rows) {
-    if (row.removed) continue;
-    const weight = validWeight(row.weightPercent);
-    if (!row.name.trim() || !weight)
-      errors[row.id] = { ...(!row.name.trim() && { name: true }), ...(!weight && { weight: true }) };
+    const error = !row.removed && rowError(row);
+    if (error) errors[row.id] = error;
   }
   return errors;
 }
+
+/**
+ * What "Balance the others" proposes (AIV-P1-482): the rows whose weight changes, from and to. The weights the recruiter
+ * typed hold (`balanced`); nothing changes until the recruiter confirms.
+ */
+export const balanceProposal = (rows: readonly DraftRow[], typed: readonly string[]) => {
+  const next = balanced(rows, typed);
+  return {
+    rows: next,
+    changes: next.flatMap((row, i) =>
+      row.weightPercent === rows[i]?.weightPercent
+        ? []
+        : [{ name: row.name, from: rows[i]?.weightPercent ?? 0, to: row.weightPercent }],
+    ),
+  };
+};
+
+const excerpt = z.object({ text: z.string(), start: z.number(), end: z.number() });
+const draftRow = z.object({
+  id: z.string(),
+  name: z.string().max(120),
+  evidenceExpected: z.string().max(400),
+  weightPercent: z.number(),
+  levelNeeded: z.number().int().min(1).max(5),
+  type: z.enum(COMPETENCY_TYPES),
+  origin: z.enum(COMPETENCY_ORIGINS),
+  why: z.string().nullable(),
+  excerpts: z.array(excerpt),
+  pack: z.object({ key: z.string(), version: z.number() }).nullable(),
+  removed: z.boolean(),
+});
+
+/**
+ * Add a job as this tab keeps it through a refresh (AIV-P1-481): the job fields, the rows and what they came from. The
+ * workspace's own job text, never candidate data (AGENTS.md 1.2). Read back through this schema; anything else is no draft.
+ */
+export const keptDraftSchema = z.object({
+  values: z.record(
+    z.enum(['jobType', 'title', 'description', 'team', 'clientId', 'location', 'hiringOwnerUserId']),
+    z.string(),
+  ),
+  rows: z.array(draftRow).max(RUBRIC_MAX * 2),
+  typed: z.array(z.string()),
+  industry: z.string().nullable(),
+  drafted: z
+    .object({
+      jobType: z.string(),
+      industry: z.object({ key: z.string(), excerpts: z.array(excerpt) }).nullable(),
+      leftOutNonSkill: z.boolean(),
+      leftOutLine: z.string().nullable(),
+    })
+    .nullable(),
+  copiedFrom: z.string().nullable(),
+});
+export type KeptDraft = z.infer<typeof keptDraftSchema>;

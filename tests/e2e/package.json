@@ -30,6 +30,7 @@
     "@credalent/intake": "workspace:*",
     "@credalent/interviews": "workspace:*",
     "@credalent/jobs": "workspace:*",
+    "@credalent/seed": "workspace:*",
     "@credalent/workspaces": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@playwright/test": "1.65.2",

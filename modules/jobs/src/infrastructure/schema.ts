@@ -99,9 +99,12 @@ export const job = jobs
       // When public applications open and close (AIV-P3-017): calendar days in APPLICATIONS_TIME_ZONE; null is no limit.
       applicationsOpenOn: date('applications_open_on', { mode: 'string' }),
       applicationsCloseOn: date('applications_close_on', { mode: 'string' }),
+      // The Add a job page's id for its save (AIV-P1-481): a second save with it returns this job. Null for other jobs.
+      createRequestId: uuid('create_request_id'),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),
+      uniqueIndex('job_create_request_idx').on(t.workspaceId, t.createRequestId),
       index('job_workspace_created_idx').on(t.workspaceId, t.createdAt, t.id),
       check('job_title_check', sql`btrim(${t.title}) <> ''`),
       check('job_type_key_check', isKey(t.jobType)),

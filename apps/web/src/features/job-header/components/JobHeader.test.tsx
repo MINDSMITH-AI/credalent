@@ -33,6 +33,7 @@ const show = (
     calibration = null as CalibrationProgress | null,
     imported = 11,
     assessed = 10,
+    backed = 4,
     round = null as JobFacts['round'],
     current = 'candidates' as JobPage,
   } = {},
@@ -48,6 +49,7 @@ const show = (
           {
             imported,
             assessed,
+            backed,
             round,
             packReady: false,
             decided: false,
@@ -74,7 +76,7 @@ describe('JobHeader: application days (AIV-P3-017)', () => {
             null,
             null,
             null,
-            { imported: 0, assessed: 0, round: null, packReady: false, decided: false },
+            { imported: 0, assessed: 0, backed: 0, round: null, packReady: false, decided: false },
             null,
             new Date(now),
           )}
@@ -101,20 +103,20 @@ describe('JobHeader: application days (AIV-P3-017)', () => {
 });
 
 describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
-  it('QA Automation Engineer: seven numbered steps in order, each with a state word, Ranking current', () => {
+  it('QA Automation Engineer: seven numbered steps in order, each with a state word, Evidence Now, Ranking viewed', () => {
     show(null);
     const links = steps();
     expect(links.map((l) => l.textContent)).toEqual([
       '1. Scoring guide Done',
       '2. Add CVs · 11 Done',
-      '3. Evidence · 10 assessed Done',
-      '4. Ranking Done',
+      '3. Evidence · 10 assessed Now',
+      '4. Ranking · 10 ranked In progress',
       '5. Calibrate Optional',
-      '6. Interviews Current',
+      '6. Interviews Not started',
       '7. Decision Not started',
     ]);
     // A done step draws a tick; the others a dot or an empty ring, never the icon alone.
-    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 1, 1, 0, 0, 0]);
+    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 0, 0, 0, 0, 0]);
     expect(links.map((l) => l.getAttribute('href'))).toEqual(
       ['rubric', 'import', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
     );
@@ -158,6 +160,7 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
             {
               imported: 11,
               assessed: 10,
+              backed: 0,
               round: null,
               packReady: false,
               decided: false,
@@ -177,30 +180,47 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     expect(edits).toBe(1);
   });
 
-  it("AIV-P1-279: the job's current step draws an ink dot, with its word", () => {
+  it("AIV-P1-279: the job's Now step draws an ink dot, with its word", () => {
     show(null);
-    const interviews = steps()[5];
-    expect(interviews?.querySelector('[data-state="current"] > span')).toBeTruthy();
+    expect(steps()[2]?.querySelector('[data-state="current"] > span')).toBeTruthy();
   });
 
-  it('AIV-P1-279: Interviews reads "Interviews · Round 1"; its only scorecard in, Round 1 is done and Decision current', () => {
-    show(null, { round: { n: 1, name: null, submitted: 1, done: true } });
+  it('AIV-P1-479: Evidence is Done once every assessed person is backed; the word "Current" is never on a tab', () => {
+    show(null, { backed: 10, round: { n: 1, name: null, submitted: 0, done: false } });
+    expect(steps().map((l) => l.textContent)).toEqual([
+      '1. Scoring guide Done',
+      '2. Add CVs · 11 Done',
+      '3. Evidence · 10 assessed Done',
+      '4. Ranking · 10 ranked In progress',
+      '5. Calibrate Optional',
+      '6. Interviews · Round 1 Now',
+      '7. Decision Not started',
+    ]);
+    expect(document.body.textContent).not.toMatch(/Current/);
+  });
+
+  it('AIV-P1-279: Interviews reads "Interviews · Round 1"; its only scorecard in, Round 1 is done and Decision is Now', () => {
+    show(null, { backed: 10, round: { n: 1, name: null, submitted: 1, done: true } });
     expect(steps()[5]?.textContent).toBe('6. Interviews · Round 1 Done');
-    expect(steps()[6]?.textContent).toBe('7. Decision Current');
+    expect(steps()[6]?.textContent).toBe('7. Decision Now');
   });
 
-  it('a draft scoring guide: later steps are Not started', () => {
+  // AIV-P1-479 "Tabs that need approval are locked, with a reason".
+  it('a draft scoring guide: Evidence, Ranking, Calibrate and Decision are Locked with the reason; Add CVs and Interviews are open', () => {
     const draft = header('Senior Product Designer', null, version(1, 'draft'));
     show(null, { h: draft, imported: 0, assessed: 0, current: 'rubric' });
     expect(steps().map((l) => l.textContent)).toEqual([
-      '1. Scoring guide Current',
-      '2. Add CVs Not started',
-      '3. Evidence Not started',
-      '4. Ranking Not started',
-      '5. Calibrate Optional',
-      '6. Interviews Not started',
-      '7. Decision Not started',
+      '1. Scoring guide Now',
+      '2. Add CVs Open before approval',
+      '3. Evidence Locked',
+      '4. Ranking Locked',
+      '5. Calibrate Locked',
+      '6. Interviews Open before approval',
+      '7. Decision Locked',
     ]);
+    expect(steps().filter((l) => l.title === 'Starts once the scoring guide is approved.')).toHaveLength(4);
+    // Each locked tab draws a lock icon, never the word alone.
+    expect(steps()[2]?.querySelector('[data-state="locked"] svg')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Stages of this job' }).textContent).not.toMatch(/version/i);
     expect(screen.getByText('Draft, needs approval')).toBeTruthy();
   });
@@ -222,6 +242,7 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
       {
         imported: 11,
         assessed: 10,
+        backed: 0,
         round: null,
         packReady: false,
         decided: false,
@@ -253,6 +274,7 @@ const withAddCvs = (current: JobPage) =>
           {
             imported: 11,
             assessed: 10,
+            backed: 0,
             round: null,
             packReady: false,
             decided: false,
@@ -288,7 +310,7 @@ const closedView = (stage: 'closed' | 'decision') =>
     null,
     null,
     null,
-    { imported: 0, assessed: 0, round: null, packReady: false, decided: false },
+    { imported: 0, assessed: 0, backed: 0, round: null, packReady: false, decided: false },
     null,
     new Date('2026-12-13T12:00:00+04:00'),
   );

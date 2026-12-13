@@ -290,17 +290,12 @@ describe('PreviewBanner', () => {
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'See what they will see' }));
   });
 
-  it('an assistant proposal carries the violet "Suggested by Credalent" chip and ends with the confirm note', () => {
-    const { container } = render(
-      <Bulk suggestedLabel="Suggested by Credalent" confirmNote="Nothing changes until you confirm." />,
-    );
+  it('an assistant proposal carries the violet "Suggested by Credalent" chip and no footer sentence (AIV-P1-463)', () => {
+    render(<Bulk suggestedLabel="Suggested by Credalent" />);
     const chip = screen.getByText('Suggested by Credalent');
     expect(chip.className).toContain('bg-ai-bg');
     expect(chip.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    // The note is the region's last line, after the buttons.
-    expect(container.querySelector('section')?.lastElementChild?.textContent).toBe(
-      'Nothing changes until you confirm.',
-    );
+    expect(screen.queryByText('Nothing changes until you confirm.')).toBeNull();
     cleanup();
     render(<Bulk />);
     expect(screen.queryByText('Suggested by Credalent')).toBeNull();

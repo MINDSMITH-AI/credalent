@@ -3,7 +3,7 @@ import { AiUnavailable, type AiClient } from '../src/client.ts';
 import { evaluateCatalogue, recordedClient, runBudget, uncoveredKeys } from './catalogue.ts';
 import { domainCatalogue, liveTokenCap } from './config.ts';
 import { loadGolden } from './golden.ts';
-import { matchKey, matchPrompt, suggestionPrompt } from './run.ts';
+import { judgePrompt, matchKey, matchPrompt, suggestionPrompt } from './run.ts';
 
 // Feature: Run the eval set on a catalogue draft (AIV-P2-048). Recorded answers only: no model call in CI.
 
@@ -60,6 +60,22 @@ describe('a run with recorded answers', () => {
     expect(result.outcome).toBe('failed');
     expect(result.tasks[1]).toMatchObject({ task: 'jobs.draftCompetencies', passed: false });
     expect(result.tasks[1]?.failedCases).toContain('software-engineer');
+  });
+
+  // AIV-P1-483: a judged draft case (engineering-manager) answers a judge request as the judge model does.
+  it('answers a judge request with the recorded verdict in the judge answer shape', async () => {
+    const judged = golden.get('jobs.draftCompetencies')?.find((c) => c.id === 'engineering-manager');
+    if (!judged?.expected.judge || !judged.recorded.judge) throw new Error('engineering-manager is a judged case');
+    const answer = await recordedClient().generateStructured({
+      task: 'evals.judge',
+      promptVersion: judgePrompt.id,
+      prompt: JSON.stringify({ rubric: judged.expected.judge, output: {} }),
+      sources: judged.sources,
+    } as unknown as Parameters<AiClient['generateStructured']>[0]);
+    expect(answer).toMatchObject({
+      checks: [{ contradicted: false, meetsRubric: judged.recorded.judge.pass }],
+      ...judged.recorded.judge,
+    });
   });
 
   // SAFETY: mutation check: answered every miss with null (no recorded verdicts) -> this test failed

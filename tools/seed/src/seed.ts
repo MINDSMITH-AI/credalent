@@ -10,7 +10,12 @@ import { createIntake, findApplication, markInterviewStageForSeed } from '@creda
 import { readModelWriter } from '@credalent/insights/composition';
 import { createInterviews } from '@credalent/interviews/composition';
 import type { Competency } from '@credalent/jobs';
-import { createApprovedRubricReads, createCatalogueReads, createJobs } from '@credalent/jobs/composition';
+import {
+  createApprovedRubricReads,
+  createCatalogueEditor,
+  createCatalogueReads,
+  createJobs,
+} from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import {
@@ -22,6 +27,7 @@ import {
   industryRubric,
   INTERVIEWS,
   JOBS,
+  OPERATOR,
   RECRUITER,
   REPOSITORY_READS,
   WORKSPACE,
@@ -31,6 +37,7 @@ import {
 } from './cast.ts';
 import { adminSubject, parseAdminEmails } from './admins.ts';
 import { COHORTS, DECIDED_PACKS, historyId, INTERVIEW_HISTORY } from './history.ts';
+import { addLeadershipJobTypes } from './job-types.ts';
 
 export { parseAdminEmails, SeedAdminEmailInvalid } from './admins.ts';
 
@@ -97,6 +104,9 @@ export async function seedDemo(
 
   const recruiter = await userId(RECRUITER);
   const session = { userId: recruiter };
+  // AIV-P1-483: before the jobs, which read the published catalogue. On dev a platform operator adds them in the console.
+  if (appEnv !== 'dev')
+    await addLeadershipJobTypes(createCatalogueEditor(db, audit), createCatalogueReads(db), await userId(OPERATOR));
   // shortcut: the demo is the recruiter's active workspace, so two seeds started at once can create two; find it by the synthetic
   // flag under a lock if concurrent seeding ever matters.
   let workspaceId = await workspaces.activeWorkspace(recruiter);

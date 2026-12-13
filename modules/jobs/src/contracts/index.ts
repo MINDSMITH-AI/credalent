@@ -222,7 +222,8 @@ export interface JobsContract {
    * Admins and recruiters (AIV-P1-010): the job and rubric version 1 as a draft, with its competencies, in one
    * transaction. Weights that do not total 100 are rebalanced proportionally; a competency with no name, a weight
    * outside 1–100 or a level outside 1–5 throws `JobError` and nothing is stored. Nothing is assessed from a draft.
-   * Audited as `job.created`, with the version id.
+   * Audited as `job.created`, with the version id. With a `requestId` a save already used, it returns that save's job
+   * and version 1 and writes nothing (AIV-P1-481).
    */
   createJobWithDraftRubric(
     ctx: WorkspaceContext,

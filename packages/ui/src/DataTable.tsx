@@ -82,7 +82,8 @@ const subscribeNarrow = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW).matches;
-const cellBase = 'border-b border-border px-4 py-3.5 align-middle first:ps-6 last:pe-6';
+// px-3, not the artboard's px-4 with wider end cells: the 8-column ranking must fit 1280 without scrolling sideways; the ranking port (AIV-P1-510) may widen it.
+const cellBase = 'border-b border-border px-3 py-3.5 align-middle';
 
 /**
  * A real <table> in its own scroll box, so a wide table scrolls inside the box at phone width, never the page.

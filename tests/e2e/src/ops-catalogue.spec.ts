@@ -39,13 +39,14 @@ test('Scenario: Every master data list is listed, each with its own table', asyn
   ).toBeVisible();
   const lists = page.getByRole('table', { name: 'Competency library' });
   for (const [name, count] of [
-    ['Job types', '10'],
+    // AIV-P1-483: the e2e setup publishes the three leadership job types (tools/seed/src/job-types.ts).
+    ['Job types', '13'],
     ['Industry kits', '8'],
   ] as const)
     await expect(lists.getByRole('row').filter({ hasText: name })).toContainText(count);
   await lists.getByRole('link', { name: 'Job types' }).click();
   const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
-  await expect(jobTypes).toHaveCount(10);
+  await expect(jobTypes).toHaveCount(13);
   await expect(jobTypes.filter({ hasText: 'Software engineering' })).toContainText(
     'Repositories, shipped products, code reviews',
   );
