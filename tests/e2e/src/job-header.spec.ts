@@ -111,7 +111,7 @@ test('Scenario: The job description sits under the first stage', async ({ page }
 test('Scenario: A job waiting for approval', async ({ page }) => {
   await signIn(page, { email: AP });
   await openJob(page, 'Senior Product Designer');
-  await expect(page.getByText('Draft, needs approval', { exact: true })).toBeVisible();
+  await expect(page.getByText('Draft, needs approval', { exact: true }).first()).toBeVisible();
   // People can be brought in before approval (AIV-P1-101); seed.ts gives this job none.
   // AIV-P1-255: the first step has no "Draft, version 1" line; a later step says why it waits in its accessible name,
   // and draws an empty ring (no tick, no number).

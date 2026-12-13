@@ -139,6 +139,7 @@ export function JobHeader({
           </nav>
         }
         title={view.title}
+        actionsTop
         description={
           <div className="flex flex-wrap items-baseline gap-x-1">
             {meta.map((part, index) => (
