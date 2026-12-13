@@ -118,6 +118,8 @@ export type PipelineStage = {
   label: string;
   /** The count, formatted by the caller. */
   count: string;
+  /** Spoken in place of a count that is not available (the dash), from i18n, e.g. "Not yet available". */
+  countLabel?: string | undefined;
   /** The stage's page. shortcut: a plain <a>, so a full page load; take a link render prop when a caller needs client navigation. */
   href: string;
 };
@@ -153,7 +155,14 @@ export function Pipeline({ stages, current, mini }: PipelineProps) {
                 i !== current && 'text-text',
               )}
             >
-              {stage.count}
+              {stage.countLabel ? (
+                <>
+                  <span aria-hidden="true">{stage.count}</span>
+                  <span className="sr-only">{stage.countLabel}</span>
+                </>
+              ) : (
+                stage.count
+              )}
             </b>{' '}
             <span className={cx(mini ? 'text-caption whitespace-nowrap' : 'text-meta')}>{stage.label}</span>
           </a>
