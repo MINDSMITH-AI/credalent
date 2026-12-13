@@ -223,7 +223,7 @@ test('Scenario: Offer and pick, from the recruiter to the candidate and back: no
   await signIn(page, { email: creator });
   await page.goto('/app/interviews');
   await hydrated(page.getByRole('radio', { name: 'List' }));
-  const queue = page.getByRole('region', { name: 'To schedule', exact: true });
+  const queue = page.getByRole('region', { name: 'Waiting on you', exact: true });
   const person = queue.getByRole('listitem').filter({ hasText: 'Priya Nair' });
   await person.getByRole('button', { name: 'Find a time for Priya Nair' }).click();
   const open = person.getByRole('button', { name: 'Let Priya pick a time instead' });

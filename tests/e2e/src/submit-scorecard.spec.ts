@@ -145,7 +145,7 @@ test.beforeAll(async () => {
 });
 
 const effect = (page: Page) =>
-  page.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).locator('xpath=..');
+  page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
 const card = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
 /** The submit's server action carries the preview id; the preview's carries ratings, the autosave a draft. */
 const isSubmit = (body: string | null) => (body ?? '').includes('"previewId"');

@@ -113,13 +113,21 @@ for (const theme of themes) {
 
     await expect(page).toHaveURL(`/app/interviews/${interviewId}/live`);
     await expect(page).toHaveTitle('Live interview · Credalent');
-    await expect(page.getByRole('heading', { level: 1, name: 'Round 1 with Daniel Novak' })).toBeVisible();
-    await expectSharedHeader(page, 'Round 1 with Daniel Novak', 'Interviews');
+    await expect(page.getByRole('heading', { level: 1, name: 'Live interview' })).toBeVisible();
+    await expectSharedHeader(page, 'Live interview', 'Interviews');
+    // R-Live.dc.html (AIV-P1-514): the call stays in the meeting software; no clock is invented.
+    await expect(
+      page.getByText('The call runs in your meeting software. This page keeps the questions and the score beside it.'),
+    ).toBeVisible();
+    await expect(page.getByText('Live · Round 1')).toBeVisible();
+    await expect(page.getByText(/^Question 1 of 2 · /)).toBeVisible();
+    await expect(page.getByText(/min left/)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Evidence so far' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Interviews/ }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('region', { name: 'Video call' })).toContainText('No meeting link yet.');
+    await expect(page.getByText(/^No meeting link yet\./)).toBeVisible();
     await expect(page.getByText(/^\d of 2 competencies rated$/)).toBeVisible();
     await expect(card(page, 'Retrieval and evaluation')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Submit scorecard' })).toHaveCount(0);
@@ -138,7 +146,7 @@ test('Scenario: A rating and note on the live page are on the scorecard after "E
   const NOTE = 'Explained how the golden set was built and measured';
   await signIn(page, { email: creator });
   await page.goto(`/app/interviews/${interviewId}/live`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Round 1 with Daniel Novak' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Live interview' })).toBeVisible();
 
   // By keyboard: focus the rating, arrow to "Clearly shown", Tab to the note.
   const rating = card(page, 'Retrieval and evaluation').getByRole('radiogroup', { name: /^Your assessment/ });
@@ -192,11 +200,11 @@ for (const theme of themes) {
     await expect(page.getByRole('button', { name: 'Change meeting link for Daniel Novak' })).toBeVisible();
 
     await page.goto(`/app/interviews/${interviewId}/live`);
-    const join = page.getByRole('link', { name: /^Join the call in Teams/ });
+    const join = page.getByRole('link', { name: /^Open meeting in Teams/ });
     await expect(join).toHaveAttribute('href', TEAMS);
     await expect(join).toHaveAttribute('target', '_blank');
     await expect(join).toHaveAttribute('rel', 'noopener noreferrer');
-    await expect(page.getByText('The call opens in its own window. Keep this page beside it.')).toBeVisible();
+    await expect(page.getByText(/^The call opens in its own window\. Keep this page beside it\./)).toBeVisible();
     await expectAccessible(page);
   });
 }
@@ -216,5 +224,5 @@ test('Scenario: A Zoom link given in the schedule dialog opens the call in Zoom'
   await dialog.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
   await page.goto(`/app/interviews/${toScheduleId}/live`);
-  await expect(page.getByRole('link', { name: /^Join the call in Zoom/ })).toHaveAttribute('href', ZOOM);
+  await expect(page.getByRole('link', { name: /^Open meeting in Zoom/ })).toHaveAttribute('href', ZOOM);
 });

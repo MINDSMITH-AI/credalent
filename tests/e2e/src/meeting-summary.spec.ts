@@ -260,7 +260,7 @@ async function stored(interviewId: string) {
 const panel = (page: Page) => page.getByRole('region', { name: 'Meeting summary' });
 const proposals = (page: Page) => page.getByRole('region', { name: 'Fill the scorecard from the summary' });
 const effect = (page: Page) =>
-  page.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).locator('xpath=..');
+  page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
 const card = (page: Page, name: string) => page.getByRole('region', { name: new RegExp(`^${name}`) });
 const box = (page: Page) => panel(page).getByRole('textbox', { name: 'Summary or transcript of the interview' });
 

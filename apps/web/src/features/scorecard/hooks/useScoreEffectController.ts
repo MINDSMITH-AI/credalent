@@ -13,7 +13,7 @@ import { previewScorecardRatings } from '../services/previewEffect.ts';
 const DEBOUNCE_MS = 400;
 
 /**
- * "Effect on the assessment" (AIV-P2-005): the assessment's preview of the draft's ratings, asked for a moment after
+ * "Score if you submit now" (AIV-P2-005, AIV-P1-514): the assessment's preview of the draft's ratings, asked for a moment after
  * they change. Nothing here writes: the preview is a read, and the draft saves itself through the scorecard's own
  * controller. Until the answer for the current ratings arrives the panel says "Previewing…", never an earlier
  * rating's answer; an older answer never replaces a newer one.

@@ -1,64 +1,82 @@
 'use client';
-// AIV-P1-311: "To schedule" beside the calendar (InterviewsCal.dc.html), by job, each person once. Deviations:
+// AIV-P1-514: "Waiting on you" beside the calendar (R-Interviews.dc.html, Credalent Blue): the scorecards due, then the
+// people to schedule as the shared row Accordion, whose chevron is "Find a time for …" (AIV-P1-311). Deviations:
+// - no initials avatar: @credalent/ui has none, and the name leads the row;
+// - "Send invitation" on a person with no time is "Let Huda pick a time instead" (TimeOffer.tsx), which emails them
+//   times to pick: an invitation needs a booked time, and a booked one's "Send invitation" is in "Selected";
+// - "To schedule" is an info chip with a clock, not the artboard's violet: violet is the assistant's only;
+// - the mono tool name sits once in the assistant strip under the header, not in each row;
+// - the people stay grouped by job, and the interviews held without a booked time keep their own groups (records);
 // - "Free for you and the client" reads "No other interview in Credalent then.": Credalent sees no one's calendar;
-// - under "Let Fatima pick a time instead" (TimeOffer.tsx) stand "Choose another time" and "Start interview", which
-//   the list offers on an interview with no time;
+// - beside "Pick another time" stands "Start interview", which the list offers on an interview with no time;
 // - "Planned 5 Dec" or "Falcon Pay will join" under the name: the app does not record "Client said yes on";
 // - an interview started, done or cancelled without ever having a time is a record: it has a group of its own;
 // - the score is "49 of 100" with "up to 60 if claims hold" and its bar under the name, not the artboard's ring and
 //   percentage (AIV-P1-328: one notation everywhere).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { IconButton } from '@credalent/ui';
-import { CalendarSearch, Clock, Play } from 'lucide-react';
-import { use } from 'react';
+import { Accordion, Button, buttonClassName, Chip, IconButton } from '@credalent/ui';
+import { Play } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { use, type ReactNode } from 'react';
 import { byJob, type CalendarView } from '../domain/calendar.ts';
-import type { InterviewRow } from '../domain/interviews.ts';
+import { scorecardHref, type InterviewRow } from '../domain/interviews.ts';
 import { zonedParts, type ScheduleView } from '../domain/schedule.ts';
+import { ClockIcon, PenIcon } from './CalendarIcons.tsx';
 import { RowAction, RowActions } from './InterviewsList.tsx';
 import { Match, PlanOutcome } from './SelectedInterview.tsx';
 import { LetPickButton, OfferStatus } from './TimeOffer.tsx';
 
 const RECORDS = ['in_progress', 'completed', 'cancelled'] as const;
+/** A row of the card, as the row Accordion draws its summary. */
+const ROW = 'flex flex-wrap items-center gap-4 border-t border-border py-3 ps-6 pe-4';
 
 export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: ScheduleView | null }) {
   const c = useTranslations('interviews.calendar.queue');
   const waiting = view.untimed.filter((row) => row.status === 'to_schedule');
+  const due = view.due.flatMap((entry) => entry.rows.filter((row) => row.status === 'scorecard_due'));
   return (
     <>
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-section">{c('title')}</h2>
+      <div className="flex items-baseline justify-between gap-2 px-6 pt-5 pb-3">
+        <h2 className="text-card">{c('title')}</h2>
         {waiting.length > 0 && (
           <span className="text-meta text-text-2 tabular-nums">
             {c('people', { count: new Set(waiting.map((row) => row.candidateId)).size })}
           </span>
         )}
       </div>
-      {waiting.length === 0 && <p className="text-meta text-text-2">{c('none')}</p>}
+      {due.length > 0 && (
+        <Group label={c('due')}>
+          {due.map((row) => (
+            <Due key={row.id} row={row} />
+          ))}
+        </Group>
+      )}
+      {waiting.length === 0 && <p className="border-t border-border px-6 py-3 text-meta text-text-2">{c('none')}</p>}
       {byJob(waiting).map(({ jobId, job, rows }) => (
-        <section key={jobId} aria-label={job}>
-          <h3 className="pb-1.5 text-meta font-semibold text-text-2">{c('job', { job, count: rows.length })}</h3>
-          <ul>
-            {rows.map((row) => (
+        <Group key={jobId} label={job} heading={c('job', { job, count: rows.length })}>
+          {rows.map((row) =>
+            schedule ? (
               <Person key={row.id} row={row} view={view} schedule={schedule} />
-            ))}
-          </ul>
-        </section>
+            ) : (
+              <li key={row.id} className={ROW}>
+                <Who row={row} />
+                <RowAction row={row} />
+              </li>
+            ),
+          )}
+        </Group>
       ))}
-      {schedule && waiting.length > 0 && <p className="text-meta text-text-2">{c('limit')}</p>}
+      {schedule && waiting.length > 0 && <p className="px-6 pb-3 text-meta text-text-2">{c('limit')}</p>}
       {RECORDS.map((status) => {
         const records = view.untimed.filter((row) => row.status === status);
         return (
           records.length > 0 && (
-            <section key={status} aria-label={c(status)}>
-              <h3 className="pb-1.5 text-meta font-semibold text-text-2">
-                {c('job', { job: c(status), count: records.length })}
-              </h3>
-              <ul>
-                {records.map((row) => (
-                  <Record key={row.id} row={row} />
-                ))}
-              </ul>
-            </section>
+            <Group key={status} label={c(status)} heading={c('job', { job: c(status), count: records.length })}>
+              {records.map((row) => (
+                <Record key={row.id} row={row} />
+              ))}
+            </Group>
           )
         );
       })}
@@ -66,91 +84,143 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
   );
 }
 
-function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView; schedule: ScheduleView | null }) {
+function Group({ label, heading = label, children }: { label: string; heading?: string; children: ReactNode }) {
+  return (
+    <section aria-label={label}>
+      <h3 className="px-6 pt-3 pb-1.5 text-eyebrow uppercase text-text-3">{heading}</h3>
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+function Who({ row }: { row: InterviewRow }) {
+  const t = useTranslations('interviews');
+  const c = useTranslations('interviews.calendar.queue');
+  const round = row.roundName ?? t('roundNumber', { n: row.round });
+  return (
+    <span className="min-w-0 flex-1">
+      <b className="block">{row.candidate ?? t('unnamed')}</b>
+      <span className="block text-meta text-text-2">
+        {row.ownerJoin
+          ? c('joins', { round, client: row.ownerJoin.client })
+          : c('planned', { round, at: new Date(row.plannedAt) })}
+      </span>
+      <Match row={row} />
+    </span>
+  );
+}
+
+/** A scorecard that is due: its chip and "Open scorecard". */
+function Due({ row }: { row: InterviewRow }) {
+  const t = useTranslations('interviews');
+  const c = useTranslations('interviews.calendar.queue');
+  const name = row.candidate ?? t('unnamed');
+  return (
+    <li className={ROW}>
+      <span className="min-w-0 flex-1">
+        <b className="block">{name}</b>
+        <span className="block text-meta text-text-2">
+          {c('dueMeta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}
+        </span>
+      </span>
+      <Chip tone="warn" icon={<PenIcon className="size-3.5" />}>
+        {c('dueChip')}
+      </Chip>
+      {/* scorecardHref builds the path from an opaque id, which typed routes cannot check. */}
+      <Link
+        href={scorecardHref(row.id) as Route}
+        aria-label={c('openFor', { name })}
+        className={buttonClassName('secondary', 'compact')}
+      >
+        {c('open')}
+      </Link>
+    </li>
+  );
+}
+
+function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView; schedule: ScheduleView }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar.queue');
   const { start } = use(RowActions);
   const name = row.candidate ?? t('unnamed');
-  const round = row.roundName ?? t('roundNumber', { n: row.round });
   const finding = view.finding?.row.id === row.id ? view.finding : null;
   const times = finding?.times ?? null;
   // List has no calendar to drag onto or draw a time on.
-  const draggable = schedule && view.show !== 'list';
+  const draggable = view.show !== 'list';
   const drawn = view.show !== 'list' && finding?.drawn.length === times?.length;
   return (
-    <li className="border-t border-border py-3">
-      <div className="flex items-center gap-2.5">
-        {/* Dragging is a shortcut for "Find a time", which the keyboard has too. */}
-        <div
-          className={`flex min-w-0 flex-1 items-center gap-2.5 ${draggable ? 'cursor-grab touch-pan-y' : ''}`}
-          {...(draggable && { 'data-person': row.id })}
-        >
-          <span className="min-w-0 flex-1">
-            <b className="block">{name}</b>
-            <span className="block text-meta text-text-2">
-              {row.ownerJoin
-                ? c('joins', { round, client: row.ownerJoin.client })
-                : c('planned', { round, at: new Date(row.plannedAt) })}
-            </span>
-            <Match row={row} />
+    <li>
+      <Accordion
+        toggleLabel={c('findFor', { name })}
+        open={times !== null}
+        onOpenChange={() => view.onFind(row)}
+        title={
+          // Dragging is a shortcut for "Find a time", which the keyboard has too.
+          <span
+            className={`block ${draggable ? 'cursor-grab touch-pan-y' : ''}`}
+            {...(draggable && { 'data-person': row.id })}
+          >
+            {name}
           </span>
-        </div>
-        {schedule ? (
-          <IconButton
-            label={c('find')}
-            aria-expanded={times !== null}
-            aria-label={c('findFor', { name })}
-            icon={<Clock aria-hidden="true" className="size-4" />}
-            onClick={() => view.onFind(row)}
-          />
-        ) : (
-          <RowAction row={row} />
+        }
+        meta={
+          <>
+            {row.ownerJoin
+              ? c('joins', { round: row.roundName ?? t('roundNumber', { n: row.round }), client: row.ownerJoin.client })
+              : c('planned', {
+                  round: row.roundName ?? t('roundNumber', { n: row.round }),
+                  at: new Date(row.plannedAt),
+                })}
+            <Match row={row} />
+            <OfferStatus row={row} />
+          </>
+        }
+        action={
+          <Chip tone="info" icon={<ClockIcon className="size-3.5" />}>
+            {c('chip')}
+          </Chip>
+        }
+      >
+        {times && (
+          <>
+            <p className="text-meta text-text-2">
+              {c(times.length > 0 ? 'free' : 'noneFree')}
+              {times.length > 0 && drawn && ` ${c('alsoDrawn')}`}
+            </p>
+            {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a named group of buttons, not a form's fieldset */}
+            <div role="group" aria-label={c('times', { name })} className="flex flex-wrap gap-1.5">
+              {times.map(({ start: at, client }) => (
+                <Button
+                  key={at}
+                  size="compact"
+                  onClick={() => schedule.onOpen(row, zonedParts(at, view.timeZone))}
+                  className="tabular-nums"
+                >
+                  {client
+                    ? c('offered', { slot: c('slot', { at: new Date(at), zone: zoneLabel(view.timeZone) }), client })
+                    : c('slot', { at: new Date(at), zone: zoneLabel(view.timeZone) })}
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <LetPickButton row={row} times={times.map((time) => time.start)} />
+              <Button size="compact" onClick={() => schedule.onOpen(row)}>
+                {c('another')}
+              </Button>
+              {start && (
+                <IconButton
+                  variant="ghost"
+                  label={t('start')}
+                  icon={<Play aria-hidden="true" className="size-4" />}
+                  disabled={start.pending}
+                  onClick={() => start.onStart(row.id)}
+                  aria-label={t('startFor', { name })}
+                />
+              )}
+            </div>
+          </>
         )}
-      </div>
-      <OfferStatus row={row} />
-      {schedule && times && (
-        <div className="flex flex-col gap-2 pt-2.5">
-          <p className="text-meta text-text-2">
-            {c(times.length > 0 ? 'free' : 'noneFree')}
-            {times.length > 0 && drawn && ` ${c('alsoDrawn')}`}
-          </p>
-          {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a named group of buttons, not a form's fieldset */}
-          <div role="group" aria-label={c('times', { name })} className="flex flex-wrap gap-1.5">
-            {times.map(({ start: at, client }) => (
-              <button
-                key={at}
-                type="button"
-                onClick={() => schedule.onOpen(row, zonedParts(at, view.timeZone))}
-                className="min-h-9 cursor-pointer rounded-control border-[1.5px] border-dashed border-text bg-surface px-2.5 text-meta font-semibold text-text tabular-nums hover:bg-surface-subtle pointer-coarse:min-h-11"
-              >
-                {client
-                  ? c('offered', { slot: c('slot', { at: new Date(at), zone: zoneLabel(view.timeZone) }), client })
-                  : c('slot', { at: new Date(at), zone: zoneLabel(view.timeZone) })}
-              </button>
-            ))}
-          </div>
-          <LetPickButton row={row} times={times.map((time) => time.start)} />
-          <div className="-ms-3 flex flex-wrap gap-1">
-            {/* Icon buttons, their words in a tooltip and the name (AIV-P1-319); "Let … pick" emails, so it keeps words. */}
-            <IconButton
-              variant="ghost"
-              label={c('another')}
-              icon={<CalendarSearch aria-hidden="true" className="size-4" />}
-              onClick={() => schedule.onOpen(row)}
-            />
-            {start && (
-              <IconButton
-                variant="ghost"
-                label={t('start')}
-                icon={<Play aria-hidden="true" className="size-4" />}
-                disabled={start.pending}
-                onClick={() => start.onStart(row.id)}
-                aria-label={t('startFor', { name })}
-              />
-            )}
-          </div>
-        </div>
-      )}
+      </Accordion>
     </li>
   );
 }
@@ -159,7 +229,7 @@ function Record({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
   return (
-    <li className="flex flex-wrap items-center gap-2.5 border-t border-border py-3">
+    <li className={ROW}>
       <span className="min-w-0 flex-1">
         <b className="block">{row.candidate ?? t('unnamed')}</b>
         <span className="block text-meta text-text-2">
