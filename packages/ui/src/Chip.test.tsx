@@ -34,6 +34,14 @@ describe('Scenario Outline: Status always carries an icon and a word', () => {
   });
 });
 
+describe('Chip ink tone', () => {
+  it('outlines in ink on the surface, with no status colour', () => {
+    render(<Chip tone="ink">#1 · Top pick</Chip>);
+    const classes = screen.getByText('#1 · Top pick').className.split(' ');
+    expect(classes).toEqual(expect.arrayContaining(['border-text', 'bg-surface', 'text-text']));
+  });
+});
+
 describe('StatusBadge tokens', () => {
   // SAFETY: mutation check: warn text-warn-text -> text-text-3 -> '%s (%s) uses its own %s tokens with 4.5:1 text in %s' failed (warn, both themes)
   const themed = cases.flatMap(([status, word, tone]) =>
