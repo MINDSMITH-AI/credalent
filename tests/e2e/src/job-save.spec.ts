@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
 
 // AIV-P1-010 J1 step 5, Add a job step 3: save the job with rubric version 1 as a draft. The fake model answers from
 // tests/e2e/ai-fixtures.json (the eval set's senior-ai-engineer case: 4 drafted competencies totalling 100%, and 2
@@ -58,6 +58,8 @@ for (const theme of themes) {
       page.getByText('Next: approve the scoring guide on this page. Candidates are assessed only after that.'),
     ).toBeVisible();
     await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
+    // The notice adds no button: approving stays the view's one primary (AIV-P1-165).
+    await expect(primaryButtons(page)).toHaveText(['Approve scoring guide']);
     await expectAccessible(page);
 
     // Scenario: Nothing is assessed from a draft.

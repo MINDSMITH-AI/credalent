@@ -48,10 +48,10 @@ export function jobStore(tx: Tx): JobStore {
   };
 
   return {
-    async insertJob({ payBand, nextDeadline, ...values }, createRequestId = null) {
+    async insertJob({ payBand, nextDeadline, ...values }, createRequestId) {
       await tx.insert(job).values({
         ...values,
-        createRequestId,
+        createRequestId: createRequestId ?? null,
         nextDeadlineOn: nextDeadline?.on ?? null,
         nextDeadlineKind: nextDeadline?.kind ?? null,
         payMinMinor: payBand?.minMinor ?? null,

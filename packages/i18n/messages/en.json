@@ -1108,6 +1108,7 @@
     "balanceRow": "{name}: {from}% to {to}%",
     "balanceConfirm": "Use these weights",
     "balanceCancel": "Keep my weights",
+    "balanceConsequence": "Nothing changes until you confirm.",
     "weightsMust": "Weights must total 100%.",
     "failed": "Credalent could not draft competencies. You can try again or add them yourself.",
     "budget": "This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.",

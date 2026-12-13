@@ -61,7 +61,7 @@ import { slugFor } from '../domain/public-job.ts';
  */
 export type JobStore = {
   /** `createRequestId`: the Add a job page's id for this save (AIV-P1-481); null for any other job. */
-  insertJob(job: Job, createRequestId?: string | null): Promise<void>;
+  insertJob(job: Job, createRequestId?: string): Promise<void>;
   /** The job a save with this request id created, once that save committed; null when none did. */
   jobForRequest(workspaceId: string, requestId: string): Promise<Job | null>;
   getJob(workspaceId: string, jobId: string, opts?: { lock: boolean | 'share' }): Promise<Job | null>;
@@ -357,7 +357,7 @@ export function jobsUseCases({
     ctx: WorkspaceContext,
     input: CreateJobInput,
     catalogue: CatalogueVersion,
-    requestId: string | null = null,
+    requestId?: string,
   ): Promise<Job> {
     const title = input.title.trim();
     if (!title) throw new JobError('title');
@@ -442,7 +442,7 @@ export function jobsUseCases({
       const competencies = rebalanceWeights(input.competencies);
       const catalogue = await publishedCatalogue(ctx);
       assertValidCompetencies(competencies, catalogue);
-      const job = await insertNewJob(ctx, input, catalogue, input.requestId ?? null);
+      const job = await insertNewJob(ctx, input, catalogue, input.requestId);
       const rubricVersion: RubricVersion = {
         id: newId(),
         workspaceId: ctx.workspaceId,

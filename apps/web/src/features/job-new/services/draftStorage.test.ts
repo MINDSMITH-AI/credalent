@@ -39,10 +39,16 @@ beforeEach(() => sessionStorage.clear());
 
 describe('the kept Add a job draft', () => {
   it('reads back what was written, and nothing once cleared', () => {
-    writeDraft(draft);
-    expect(readDraft()).toEqual(draft);
-    clearDraft();
-    expect(readDraft()).toBeNull();
+    writeDraft('w1:u1', draft);
+    expect(readDraft('w1:u1')).toEqual(draft);
+    clearDraft('w1:u1');
+    expect(readDraft('w1:u1')).toBeNull();
+  });
+
+  // SAFETY: mutation check: the key dropped the scope -> this test failed (workspace B read workspace A's draft)
+  it('keeps a draft to the workspace and user it was typed in', () => {
+    writeDraft('w1:u1', draft);
+    expect([readDraft('w2:u1'), readDraft('w1:u2')]).toEqual([null, null]);
   });
 
   // SAFETY: mutation check: readDraft returned JSON.parse unchecked -> this test failed (a malformed draft was restored)
@@ -50,7 +56,7 @@ describe('the kept Add a job draft', () => {
     ['not JSON', '{'],
     ['another shape', JSON.stringify({ ...draft, rows: [{ name: 1 }] })],
   ])('treats %s as no draft', (_case, stored) => {
-    sessionStorage.setItem('credalent.jobNew.draft', stored);
-    expect(readDraft()).toBeNull();
+    sessionStorage.setItem('credalent.jobNew.draft:w1:u1', stored);
+    expect(readDraft('w1:u1')).toBeNull();
   });
 });

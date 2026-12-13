@@ -86,6 +86,8 @@ type CompetencyDraftProps = RowHandlers & {
   /** "Balance the others": the rows whose weight would change, while its preview asks; null otherwise. */
   balancing: readonly { name: string; from: number; to: number }[] | null;
   onBalance: () => void;
+  /** No kept weight needs fixing first: the others can be balanced around them. */
+  canBalance: boolean;
   onConfirmBalance: () => void;
   onCancelBalance: () => void;
   /** How many competencies the recruiter added an industry switch kept, with Undo; null when no notice shows. */
@@ -367,7 +369,8 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <p className="text-meta font-semibold text-text">{t('weightsOff', { total })}</p>
-            <Button size="compact" onClick={props.onBalance}>
+            {/* A weight to fix first: the others cannot be balanced around it. */}
+            <Button size="compact" disabled={!props.canBalance} onClick={props.onBalance}>
               {t('balance')}
             </Button>
           </div>
@@ -402,6 +405,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         confirmLabel={t('balanceConfirm')}
         pendingLabel={t('balanceConfirm')}
         cancelLabel={t('balanceCancel')}
+        consequence={t('balanceConsequence')}
         errorMessage={ta('saveFailed')}
         closeLabel={tJob('close')}
         onConfirm={props.onConfirmBalance}

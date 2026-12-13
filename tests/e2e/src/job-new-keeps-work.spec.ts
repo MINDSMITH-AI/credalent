@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
 
@@ -73,7 +74,7 @@ test('Scenario: A refresh restores the draft, and Start again empties it', async
   await expect(page.getByLabel('Job description')).toHaveValue(DESCRIPTION);
   await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Drafted competencies' }).getByRole('row')).toHaveCount(5);
-  await expectAccessible(page);
+  await expectAccessibleInBothThemes(page);
 
   await page.getByRole('button', { name: 'Start again' }).click();
   await expect(page.getByLabel('Job title')).toHaveValue('');
@@ -100,6 +101,8 @@ test('Scenario: Saving moves to the saved job, once; a double click saves one jo
   await page.goBack();
   await expect(page).not.toHaveURL(/\/app\/jobs\/new$/);
   await page.goForward();
+  await page.waitForURL(/\/rubric$/);
+  await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
   await page.reload();
   await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
   await expect(page.getByText(/^Job saved\./)).toHaveCount(0);

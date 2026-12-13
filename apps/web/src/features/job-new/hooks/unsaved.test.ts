@@ -10,8 +10,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 // The tab's kept draft, in memory (the browser storage itself is services/draftStorage.test.ts).
 const tab = vi.hoisted(() => ({ draft: null as unknown }));
 vi.mock('../services/draftStorage.ts', () => ({
-  readDraft: () => tab.draft,
-  writeDraft: (draft: unknown) => void (tab.draft = draft),
+  readDraft: (scope: string) => (scope === 'w1:u1' ? tab.draft : null),
+  writeDraft: (_scope: string, draft: unknown) => void (tab.draft = draft),
   clearDraft: () => void (tab.draft = null),
 }));
 
@@ -26,6 +26,7 @@ const values = {
 };
 const kept: Omit<KeptDraft, 'values'> = { rows: [], typed: [], industry: null, drafted: null, copiedFrom: null };
 const parts = (unsaved: boolean) => ({
+  scope: 'w1:u1',
   unsaved,
   values,
   kept,

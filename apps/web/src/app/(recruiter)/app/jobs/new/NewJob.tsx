@@ -16,6 +16,8 @@ type Props = Pick<ComponentProps<typeof NewJobForm>, 'labels' | 'jobTypes' | 'hi
   breadcrumb: ReactNode;
   title: string;
   earlierJobs: ComponentProps<typeof CompetencyDraft>['earlierJobs'];
+  /** The workspace and user the half-made job is kept for in this tab (AIV-P1-481). */
+  draftScope: string;
 };
 
 /** Add a job. "Start again" remounts it empty (AIV-P1-481); a save moves to the job's scoring guide. */
@@ -30,10 +32,11 @@ function AddJob({
   earlierJobs,
   breadcrumb,
   title,
+  draftScope,
   onReset,
   ...props
 }: Props & { onReset: () => void }) {
-  const job = useNewJobController(defaultJobType, catalogue);
+  const job = useNewJobController(defaultJobType, catalogue, draftScope);
   const {
     result,
     onDraft,
@@ -48,6 +51,7 @@ function AddJob({
     ...draft
   } = useCompetencyDraftController(catalogue);
   const unsaved = useUnsavedJobController({
+    scope: draftScope,
     unsaved: (job.dirty || draft.rows.length > 0) && !job.state.saved,
     values: job.values,
     kept,

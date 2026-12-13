@@ -131,6 +131,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     /** "Balance the others": the rows whose weight would change, while the preview asks; null otherwise. */
     balancing: balancing?.changes ?? null,
     onBalance: () => setBalancing(balanceProposal(allRows, typed)),
+    canBalance: !Object.values(rowErrors(rows)).some((error) => error.weight),
     onConfirmBalance: () => {
       if (balancing) setAllRows(balancing.rows);
       setBalancing(null);

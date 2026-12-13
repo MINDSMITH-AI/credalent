@@ -126,7 +126,8 @@ const TITLE_KEYWORDS: readonly (readonly [string, RegExp])[] = [
   ['forward_deployed_engineering', /\b(forward[- ]deployed|solutions? engineer)\b/],
   ['data_ml', /\b(data|machine learning|ml|analytics|scientist)\b/],
   ['devops_sre', /\b(devops|sre|site reliability|platform|infrastructure|cloud)\b/],
-  ['product_management', /\b(product (manager|lead)|head of product)\b/],
+  // "Product Owner" still falls back here where the catalogue offers no product owner type.
+  ['product_management', /\b(product (manager|owner|lead)|head of product)\b/],
   ['product_design', /\b(designer|ux)\b/],
   ['sales', /\b(sales|account (executive|manager)|business development)\b/],
   ['technical_writing_support', /\b(technical writer|documentation|support)\b/],

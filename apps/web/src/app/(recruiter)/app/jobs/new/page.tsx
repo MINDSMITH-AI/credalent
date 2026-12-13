@@ -17,11 +17,12 @@ export default async function NewJobPage() {
   const result = await inActiveWorkspace(async (ctx) => ({
     ...(await newJobOptions(ctx)),
     earlierJobs: await earlierJobOptions(ctx),
+    draftScope: `${ctx.workspaceId}:${ctx.userId}`,
   }));
   // No workspace yet: the recruiter layout shows the create-workspace page instead of this one.
   if (!result) return null;
   await requireScreen('jobs');
-  const { hiringOwners, clients, hiringFocus, earlierJobs } = result.value;
+  const { hiringOwners, clients, hiringFocus, earlierJobs, draftScope } = result.value;
   // The published version only (ADR-013 point 15). A failed read throws to ./error.tsx: never a list from code.
   const { version, jobTypes, regions, packs } = await getCatalogue().getPublishedCatalogue();
   // The entries only, not who published them: this goes to the browser.
@@ -44,6 +45,7 @@ export default async function NewJobPage() {
         hiringOwners={hiringOwners}
         clients={clients}
         earlierJobs={earlierJobs}
+        draftScope={draftScope}
         labels={{
           steps: t('jobNew.steps'),
           stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3'), t('jobNew.step4')],

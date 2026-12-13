@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
 
@@ -96,7 +97,7 @@ test('Scenario: Switching industry keeps what I added', async ({ page }) => {
   await page.getByRole('button', { name: 'Banking and Islamic finance' }).click();
   await expect(drafted(page)).toContainText('Authorisation and conversion rates');
   await expect(page.getByRole('status').filter({ hasText: 'Kept' })).toContainText('Kept 1 competency you added.');
-  await expectAccessible(page);
+  await expectAccessibleInBothThemes(page);
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Payments and fintech' })).toHaveAttribute('aria-pressed', 'true');

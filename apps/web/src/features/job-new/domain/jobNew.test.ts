@@ -174,8 +174,9 @@ describe('guessJobType (AIV-P1-483): the leadership job types, once the catalogu
     expect(guessJobType(title, catalogue)).toBe(expected);
   });
 
-  it('guesses none of them from catalogue version 1, which does not offer them', () => {
-    expect(guessJobType('Product Owner, Payments', CATALOGUE_V1)).toBeNull();
+  it('falls back to product management for a product owner where the catalogue does not offer product owner', () => {
+    expect(guessJobType('Product Owner, Payments', CATALOGUE_V1)).toBe('product_management');
+    expect(guessJobType('Engineering Manager, Platform', CATALOGUE_V1)).toBe('devops_sre');
   });
 });
 

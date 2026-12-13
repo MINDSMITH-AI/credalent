@@ -23,9 +23,10 @@ import { clearDraft } from '../services/draftStorage.ts';
  * is a draft. A save moves to the saved job's scoring guide (AIV-P1-481), with one request id for the page, so a double
  * submit or a retry creates one job.
  */
-export function useNewJobController(defaultJobType: string, catalogue: CatalogueContent) {
+export function useNewJobController(defaultJobType: string, catalogue: CatalogueContent, draftScope: string) {
   const router = useRouter();
   // Made on the first save, not on render, so the server and browser renders agree.
+  // shortcut: kept in the page only, so a retry after a reload is a new id; keep it in the kept draft if that matters.
   const requestId = useRef<string | null>(null);
   const [initial] = useState(() => initialNewJobState(defaultJobType));
   const [state, action, pending] = useActionState(
@@ -42,7 +43,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
         return { errors: {}, error: saveFailure(error), saved: false, values: formValues(form) };
       }
       if (next.saved && next.jobId) {
-        clearDraft();
+        clearDraft(draftScope);
         // Replace, so Back never returns to an emptied Add a job; the scoring guide says "Job saved" once.
         router.replace(`${jobPageHref(next.jobId, 'rubric')}?saved=1` as Route);
       }
@@ -99,7 +100,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     discardOpen,
     onDiscardOpenChange: setDiscardOpen,
     onDiscard: () => {
-      clearDraft();
+      clearDraft(draftScope);
       router.push('/app/jobs');
     },
   };

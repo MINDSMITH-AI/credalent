@@ -7,6 +7,8 @@ import { clearDraft, readDraft, writeDraft } from '../services/draftStorage.ts';
 import { guardLeaving } from '../services/leaveGuard.ts';
 
 type Parts = {
+  /** The workspace and user the draft is kept for. */
+  scope: string;
   /** Something was typed or drafted, and the job is not saved yet. */
   unsaved: boolean;
   values: NewJobValues;
@@ -23,7 +25,7 @@ type Parts = {
  * without saving?" with Stay and Leave. Leave and "Start again" clear the kept draft; so do save and Discard
  * (useNewJobController).
  */
-export function useUnsavedJobController({ unsaved, values, kept, restoreValues, restoreRows, onReset }: Parts) {
+export function useUnsavedJobController({ scope, unsaved, values, kept, restoreValues, restoreRows, onReset }: Parts) {
   const router = useRouter();
   const [restored, setRestored] = useState(false);
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
@@ -35,18 +37,18 @@ export function useUnsavedJobController({ unsaved, values, kept, restoreValues, 
   useEffect(() => {
     if (read.current) return;
     read.current = true;
-    const draft = readDraft();
+    const draft = readDraft(scope);
     if (!draft) return;
     restoreValues(draft.values);
     restoreRows(draft);
     // oxlint-disable-next-line react/set-state-in-effect -- syncs from sessionStorage, which the server render cannot read
     setRestored(true);
-  }, [restoreValues, restoreRows]);
+  }, [scope, restoreValues, restoreRows]);
 
   const snapshot = JSON.stringify({ values, ...kept });
   useEffect(() => {
-    if (unsaved && !done.current) writeDraft(JSON.parse(snapshot) as KeptDraft);
-  }, [unsaved, snapshot]);
+    if (unsaved && !done.current) writeDraft(scope, JSON.parse(snapshot) as KeptDraft);
+  }, [scope, unsaved, snapshot]);
 
   useEffect(() => (unsaved ? guardLeaving(setLeavingTo) : undefined), [unsaved]);
 
@@ -54,7 +56,7 @@ export function useUnsavedJobController({ unsaved, values, kept, restoreValues, 
     restored,
     onStartAgain: () => {
       done.current = true;
-      clearDraft();
+      clearDraft(scope);
       onReset();
     },
     leaving: leavingTo !== null,
@@ -62,7 +64,7 @@ export function useUnsavedJobController({ unsaved, values, kept, restoreValues, 
     onLeave: () => {
       if (!leavingTo) return;
       done.current = true;
-      clearDraft();
+      clearDraft(scope);
       router.push(leavingTo as Route);
     },
   };

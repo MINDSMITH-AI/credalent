@@ -18,7 +18,7 @@ vi.mock('../services/draftCompetencies.ts', () => ({ draftCompetencies: (f: Form
 vi.mock('../services/addJob.ts', () => ({ addJob: (...a: unknown[]) => addJob(...a) }));
 vi.mock('../services/duplicateRubric.ts', () => ({ duplicateRubric: (id: string) => duplicateRubric(id) }));
 const clearDraft = vi.fn();
-vi.mock('../services/draftStorage.ts', () => ({ clearDraft: () => clearDraft() }));
+vi.mock('../services/draftStorage.ts', () => ({ clearDraft: (scope: string) => clearDraft(scope) }));
 
 const jobType = 'software_engineering';
 const competency = (name: string, weightPercent: number): DraftCompetency => ({
@@ -149,7 +149,7 @@ describe('Feature: Add a job never loses my work or saves twice (AIV-P1-481)', (
   // SAFETY: mutation check: removed the previous.saved short-circuit in useNewJobController -> this test failed (two saves)
   it('Scenario: A double click saves one job, with one request id, and moves to the saved job', async () => {
     addJob.mockResolvedValue({ ...initialNewJobState(jobType), saved: true, jobId: 'j1', rubricVersionId: 'v1' });
-    const { result } = renderHook(() => useNewJobController(jobType, CATALOGUE_V1));
+    const { result } = renderHook(() => useNewJobController(jobType, CATALOGUE_V1, 'w1:u1'));
     await act(async () => {
       result.current.action(form());
       result.current.action(form());
@@ -159,13 +159,13 @@ describe('Feature: Add a job never loses my work or saves twice (AIV-P1-481)', (
     expect(String(posted?.get('requestId'))).toMatch(/^[0-9a-f-]{36}$/);
     expect(replace).toHaveBeenCalledWith('/app/jobs/j1/rubric?saved=1');
     // The kept draft is cleared on save.
-    expect(clearDraft).toHaveBeenCalledOnce();
+    expect(clearDraft).toHaveBeenCalledExactlyOnceWith('w1:u1');
   });
 
   // SAFETY: mutation check: fieldErrors returned the submit's errors as they were -> this test failed (errors stayed)
   it('Scenario (AIV-P1-482): Errors clear once the field is fixed', async () => {
     addJob.mockResolvedValue({ ...initialNewJobState(''), errors: { title: true, jobType: true } });
-    const { result } = renderHook(() => useNewJobController('', CATALOGUE_V1));
+    const { result } = renderHook(() => useNewJobController('', CATALOGUE_V1, 'w1:u1'));
     await act(async () => result.current.action(new FormData()));
     expect(result.current.fieldErrors()).toEqual({ title: true, jobType: true });
     act(() => result.current.onJobTypeChange('sales'));

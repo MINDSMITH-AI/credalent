@@ -98,7 +98,7 @@ describe('Save job and scoring guide', () => {
     [forbidden, 'saveForbidden'],
   ] as const)('a thrown save (%s) shows %s with the fields as typed', async (error, message) => {
     addJob.mockRejectedValueOnce(error);
-    const { result } = renderHook(() => useNewJobController(jobType, CATALOGUE_V1));
+    const { result } = renderHook(() => useNewJobController(jobType, CATALOGUE_V1, 'w1:u1'));
     const data = new FormData(form());
     await act(async () => result.current.action(data));
     expect(result.current.state).toMatchObject({
@@ -112,7 +112,7 @@ describe('Save job and scoring guide', () => {
 
 describe('AIV-P1-165: the job type is guessed from the title', () => {
   it('follows the title until the recruiter picks a job type, then stays hers', () => {
-    const { result } = renderHook(() => useNewJobController('', CATALOGUE_V1));
+    const { result } = renderHook(() => useNewJobController('', CATALOGUE_V1, 'w1:u1'));
     act(() => result.current.onTitleChange('Senior AI Engineer'));
     expect(result.current.jobType).toBe('ai_llm_engineering');
     // A title with no known word keeps the last guess.
