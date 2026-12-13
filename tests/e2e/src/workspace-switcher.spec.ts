@@ -22,13 +22,6 @@ const openMenu = (page: Page, current: string) =>
     await expect(menu(page)).toBeVisible({ timeout: 500 });
   }).toPass();
 
-/** Both synthetic jobs are drafts (seed.ts), and the Jobs list opens on Active: show Drafts, retried until hydrated. */
-const showDrafts = (page: Page) =>
-  expect(async () => {
-    await page.getByRole('radio', { name: /^Drafts/ }).check();
-    await expect(page.getByRole('radio', { name: /^Drafts/ })).toBeChecked({ timeout: 1000 });
-  }).toPass();
-
 const FORBIDDEN = 'You do not have access to this. Ask your workspace admin.';
 const onDb = async <T>(fn: (db: ReturnType<typeof createDb>) => Promise<T>) => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -125,8 +118,8 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
   expect(await switchedTo(cedar, yara, since)).toEqual(['app']);
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
 
-  await page.goto('/app/jobs');
-  await showDrafts(page);
+  // Both synthetic jobs are drafts (seed.ts), and the Jobs list opens on Active.
+  await page.goto('/app/jobs?filter=drafts');
   await expect(page.getByRole('link', { name: 'Data Platform Engineer' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Analytics Engineer' })).toHaveCount(0);
 
@@ -136,8 +129,8 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
     .getByRole('menuitemradio', { name: /^Yara Freelance/ })
     .click();
   await expect(switcher(page, 'Yara Freelance')).toBeVisible();
-  await page.goto('/app/jobs');
-  await showDrafts(page);
+  // Both synthetic jobs are drafts (seed.ts), and the Jobs list opens on Active.
+  await page.goto('/app/jobs?filter=drafts');
   await expect(page.getByRole('link', { name: 'Analytics Engineer' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Data Platform Engineer' })).toHaveCount(0);
 });

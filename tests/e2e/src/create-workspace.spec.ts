@@ -10,6 +10,9 @@ import { signIn } from './auth.ts';
 import { css, expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
 import { WAITING } from './workspaces.ts';
 
+// The ink Panel's ground per theme (Credalent Blue tokens: panel), light #142343, dark surface-raised #1C2743.
+const INK = { light: 'rgb(20, 35, 67)', dark: 'rgb(28, 39, 67)' } as const;
+
 // AIV-P1-001 J1 step 1: a recruiter signs in with no workspace yet, creates one and lands in it. While new workspaces
 // need approval (AIV-P2-039, on by default) it shows the waiting page; ops-approvals.spec.ts continues the journey.
 // Each run signs in as a new synthetic address (Nadia, the solo recruiter persona), so a reused database works too.
@@ -205,7 +208,7 @@ for (const theme of themes) {
     ])
       await expect(panel.getByRole('listitem').filter({ hasText: point })).toBeVisible();
     // The aside holds the Panel, which carries the ink ground (AuthPage.tsx).
-    expect(await css(panel.locator(':scope > *').first(), 'background-color')).toBe('rgb(20, 29, 54)');
+    expect(await css(panel.locator(':scope > *').first(), 'background-color')).toBe(INK[theme]);
     expect(await css(page.getByRole('main').locator('div.max-w-110'), 'max-width')).toBe('440px');
     expect((await page.getByLabel('Company').boundingBox())?.height).toBe(44);
     expect((await page.getByLabel('What do you hire for most?').boundingBox())?.height).toBe(44);

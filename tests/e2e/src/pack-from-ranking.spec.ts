@@ -463,8 +463,8 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   await expect(sara.getByRole('list', { name: 'Outstanding risks' })).toContainText(
     'Retrieval and evaluation rests on a claim with nothing to inspect.',
   );
-  // AIV-P1-165: an empty "Round 1 finding" is left out.
-  await expect(sara.getByText('Round 1 finding')).toHaveCount(0);
+  // AIV-P1-165: an empty "Round 1 finding" is left out (exact: R-Pack's Why line says "…and the Round 1 finding").
+  await expect(sara.getByText('Round 1 finding', { exact: true })).toHaveCount(0);
   // Her CV's words are a claim: labelled so, never highlighted as cited evidence (AGENTS.md 1.6).
   const claim = sara.getByText('raised answer accuracy from 71% to 88%');
   await expect(claim).toBeVisible();

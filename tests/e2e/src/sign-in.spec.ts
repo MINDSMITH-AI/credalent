@@ -4,6 +4,9 @@ import { e2eAuthSecret } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { css, expectAccessible, themes } from './gallery.ts';
 
+// The ink Panel's ground per theme (Credalent Blue tokens: panel), light #142343, dark surface-raised #1C2743.
+const INK = { light: 'rgb(20, 35, 67)', dark: 'rgb(28, 39, 67)' } as const;
+
 // AIV-P0-009 J0 smoke and AIV-P1-002 J1 step: recruiter sign-in against a mocked OIDC provider standing in for the
 // External ID tenant.
 // "/desk" in the ticket is My desk at /app; "/jobs" is /app/jobs.
@@ -317,8 +320,8 @@ for (const theme of themes) {
       expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(height);
     expect(await css(page.getByRole('main').locator('div.max-w-110'), 'max-width')).toBe('440px');
     expect(await css(page.getByRole('complementary').locator(':scope > *').first(), 'background-color')).toBe(
-      'rgb(20, 29, 54)',
-    ); // dark --surface #141D36
+      INK[theme],
+    );
   });
 }
 
