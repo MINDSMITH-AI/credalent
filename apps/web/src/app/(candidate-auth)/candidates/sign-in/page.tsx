@@ -10,7 +10,7 @@ import { candidateSite } from '@/server/flags';
 
 export async function generateMetadata(): Promise<Metadata> {
   candidateSite();
-  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('signIn.title') };
+  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidate.signIn.title') };
 }
 
 // Public: the candidate sign-in page (AIV-P0-011). It renders with no candidate settings too; the action then answers
@@ -35,7 +35,8 @@ export default async function CandidateSignInPage({ searchParams }: PageProps<'/
           t('candidate.signIn.points.evidence'),
           t('candidate.signIn.points.people'),
         ],
-        title: t('signIn.heading'),
+        title: t('candidate.signIn.heading'),
+        jobs: t('candidate.signIn.jobs'),
         lead: t('candidate.signIn.lead'),
         signIn: t('signIn.continue'),
         passwordNote: t('signIn.passwordNote'),

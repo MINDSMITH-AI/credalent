@@ -322,6 +322,7 @@
       "judgedClaims": "What you state without evidence is treated as a claim, and you may be asked for more.",
       "judgedPerson": "A person makes every decision. Nobody is rejected automatically.",
       "closedTitle": "This job is no longer open",
+      "notFoundTitle": "Job not found",
       "closedBody": "The employer is not taking applications for it, or the link is wrong.",
       "allJobs": "See all jobs",
       "failed": "We could not load this job. Try again.",
@@ -463,6 +464,9 @@
       }
     },
     "signIn": {
+      "title": "Candidate sign-in",
+      "heading": "Sign in to your candidate account",
+      "jobs": "Jobs",
       "headline": "Let your <mark>work</mark> speak.",
       "lead": "Use the email you applied with.",
       "panelLead": "Sign in to follow your applications and add the evidence a recruiter asks for.",

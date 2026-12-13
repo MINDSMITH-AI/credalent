@@ -51,7 +51,7 @@ test('Apply, signed out, asks for the free account', async ({ page }) => {
   await open(page, 'Senior AI Engineer');
   // Signed out, Apply asks for the free account (AIV-P3-016).
   await page.getByRole('link', { name: 'Apply for this job' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in to your candidate account' })).toBeVisible();
 });
 
 test('Scenario: Closed job: a job that is no longer open answers 404 with a link to all jobs', async ({ page }) => {

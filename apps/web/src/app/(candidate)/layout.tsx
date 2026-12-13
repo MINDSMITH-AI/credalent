@@ -13,7 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
   // Closed while the pilot runs (AIV-P2-094): the 404 page's title. This layout's metadata wins over the root
   // not-found's and is not wrapped by the root template, so it carries the branded title itself.
   if (pilotMode()) return { title: { absolute: t('shell.titleTemplate').replace('%s', t('pageTitles.notFound')) } };
-  return { title: t('candidate.shell.siteTitle') };
+  // A string title would end the root template for every page below; the object keeps it ("Jobs · Credalent").
+  return { title: { default: t('candidate.shell.siteTitle'), template: t('shell.titleTemplate') } };
 }
 
 // The candidate site reads only `__Host-credalent-candidate`, never the recruiter session (ADR-009, AIV-P0-011).

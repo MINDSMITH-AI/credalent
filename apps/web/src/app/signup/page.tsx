@@ -5,7 +5,8 @@ import { mintMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { proofLabels } from '../proofLabels.tsx';
 import { SignUpForm } from '@/features/sign-in/components/SignUpForm.tsx';
 import { safeNext, signInHref, signUpStartPath } from '@/features/sign-in/domain/signIn.ts';
-import { getSessionUserId } from '@/server/auth';
+import { startSignIn } from '@/features/sign-in/services/startSignIn.ts';
+import { getSessionUserId, googleConfigured } from '@/server/auth';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -24,6 +25,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
     <SignUpForm
       startHref={signUpStartPath(to)}
       signInHref={signInHref(to)}
+      google={googleConfigured() ? { action: startSignIn, next: to } : undefined}
       labels={{
         wordmark: t('shell.wordmark'),
         panelLabel: t('signIn.panelLabel'),
@@ -37,6 +39,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
         next: t('signIn.passwordNote'),
         haveAccount: t('signUp.haveAccount'),
         signIn: t('signUp.signIn'),
+        google: t('signIn.google'),
       }}
     />
   );

@@ -1,6 +1,12 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { buttonClassName } from '@credalent/ui';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return { title: t('candidate.job.notFoundTitle') };
+}
 
 // A job that was taken down, or a link no job ever had: the same 404 for both, so a slug says nothing about history.
 export default async function JobNotFound() {

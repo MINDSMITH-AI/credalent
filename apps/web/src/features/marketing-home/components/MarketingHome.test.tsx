@@ -24,6 +24,7 @@ const labels: MarketingHomeLabels = {
   lead: 'Lead',
   createWorkspace: 'Create a workspace',
   seeProduct: 'See the product',
+  seeProductHref: '#how-it-works',
   reassurance: 'Reassurance',
 };
 const card = {
@@ -73,5 +74,23 @@ describe('Feature: Pilot mode closes the candidate site (AIV-P2-094)', () => {
   it('shows "For candidates" when the candidate site is open', () => {
     show(labels);
     expect(screen.getByRole('link', { name: 'For candidates' }).getAttribute('href')).toBe('/candidates');
+  });
+});
+
+describe('Feature: the header fits who is reading (AIV-P1-493)', () => {
+  it('Scenario: a visitor sees Sign in and Create workspace, and See the product goes to How it works', () => {
+    show(labels);
+    expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: 'Go to your desk' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'See the product' }).getAttribute('href')).toBe('#how-it-works');
+  });
+
+  it('Scenario: a signed-in recruiter sees a way back to the desk, not Sign in or Create workspace', () => {
+    show({ ...labels, desk: 'Go to your desk', seeProductHref: '/app' });
+    expect(
+      screen.getAllByRole('link', { name: 'Go to your desk' }).every((a) => a.getAttribute('href') === '/app'),
+    ).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Create workspace' })).toBeNull();
   });
 });
