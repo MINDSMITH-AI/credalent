@@ -25,7 +25,7 @@ type Sending = { canSend: boolean; policy: FollowUpPolicy };
  * top-ranked candidates its real work does not back yet. Opening drafts the messages; nothing is sent until the
  * recruiter confirms in the preview ("Not sent yet").
  */
-function ThinDraft({ row, canSend, policy }: Sending & { row: ThinRow }) {
+export function ThinDraft({ row, canSend, policy }: Sending & { row: ThinRow }) {
   const t = useTranslations('value.thin');
   const router = useRouter();
   const request = useEvidenceRequestController({
@@ -40,7 +40,10 @@ function ThinDraft({ row, canSend, policy }: Sending & { row: ThinRow }) {
       <Button
         size="compact"
         aria-label={t('draftLabel', { competency: row.name, job: row.jobTitle })}
-        onClick={() => void request.onOpen(row.candidates)}
+        // Only this competency (AIV-P1-455): without its id the draft asks about every open claim.
+        onClick={() =>
+          void request.onOpen(row.candidates.map((candidate) => ({ ...candidate, competencyId: row.competencyId })))
+        }
       >
         {t('draft')}
       </Button>

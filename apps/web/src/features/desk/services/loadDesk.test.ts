@@ -8,7 +8,14 @@ const ME = 'u-me';
 const OTHER = 'u-other';
 const ctx = { userId: ME, workspaceId: 'w1', role: 'recruiter', tx: {} };
 const at = new Date('2026-11-14T08:00:00.000Z');
-const job = (id: string, title: string, stage = 'collecting_evidence') => ({ id, title, stage, clientId: 'falcon' });
+const job = (id: string, title: string, stage = 'collecting_evidence', team: string | null = null) => ({
+  id,
+  title,
+  stage,
+  team,
+  createdAt: new Date('2026-11-01T00:00:00Z'),
+  clientId: 'falcon',
+});
 const fake = vi.hoisted(() => ({
   jobs: vi.fn(async (): Promise<unknown[]> => []),
   approvals: vi.fn(async (): Promise<unknown[]> => []),
@@ -73,7 +80,15 @@ vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => ctx.userId,
 }));
 
-const scorecard = { id: 'i1', status: 'scorecard_due', job: 'Senior AI Engineer', candidate: 'Daniel Novak', round: 1 };
+const scorecard = {
+  id: 'i1',
+  interviewerUserId: ME,
+  jobId: 'qa',
+  status: 'scorecard_due',
+  job: 'Senior AI Engineer',
+  candidate: 'Daniel Novak',
+  round: 1,
+};
 const approval = (hiringOwnerUserId: string) => ({
   versionId: 'v1',
   jobId: 'qa',
@@ -128,6 +143,17 @@ describe('loadDesk first pass and round cards', () => {
     const desk = await loadDesk();
     expect(desk?.you.find((i) => i.kind === 'triage')).toMatchObject({ count: 1, pending: 1 });
     expect(desk?.you.find((i) => i.kind === 'roundDone')).toMatchObject({ jobId: 'qa', round: 1 });
+  });
+
+  it('counts new applications as people the Inbox lists: an archived person is out, one person on two applications is one (AIV-P1-489)', async () => {
+    setUp('recruiter');
+    fake.applications.mockResolvedValue([
+      { applicationId: 'a1', personId: 'p1', stage: 'new', receivedAt: at },
+      { applicationId: 'a2', personId: 'p1', stage: 'first_pass_done', receivedAt: at },
+      { applicationId: 'a3', personId: 'p2', stage: 'new', receivedAt: at, archivedAt: at },
+      { applicationId: 'a4', personId: 'p3', stage: 'removed', receivedAt: at },
+    ]);
+    expect((await loadDesk())?.you.find((i) => i.kind === 'triage')).toMatchObject({ count: 1 });
   });
 
   it('a decided pack on the job leaves no "Round N complete" card', async () => {
@@ -217,6 +243,23 @@ describe('loadDesk per role', () => {
     expect(fake.packs).not.toHaveBeenCalled();
     expect(desk?.jobs).toBeNull();
     expect(fake.rankings).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: a scorecard is due by the one rule: a scheduled interview today is not, and two jobs with one title are told apart (AIV-P1-489)', async () => {
+    setUp('recruiter');
+    fake.jobs.mockResolvedValue([
+      job('qa', 'QA Automation Engineer', 'collecting_evidence', 'Payments platform'),
+      job('qa2', 'QA Automation Engineer', 'collecting_evidence', 'Core banking'),
+    ]);
+    fake.rows.mockImplementation(async () => [
+      scorecard,
+      { ...scorecard, id: 'i2', status: 'scheduled', today: true },
+      { ...scorecard, id: 'i3', status: 'in_progress', today: false },
+    ]);
+    const desk = await loadDesk();
+    const cards = (desk?.you ?? []).filter((i) => i.kind === 'scorecard');
+    expect(cards.map((i) => i.key)).toEqual(['scorecard-i1', 'scorecard-i3']);
+    expect(cards[0]).toMatchObject({ job: 'QA Automation Engineer · Payments platform' });
   });
 
   it('a request whose email bounced is its "Send again" card, not also waiting on proof', async () => {

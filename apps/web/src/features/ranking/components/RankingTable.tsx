@@ -475,10 +475,17 @@ export function RankingTable({
         }}
         rows={rows}
         getRowId={(row) => row.id}
-        // Claims-only rows share a tied band of the "up to" score (AIV-P1-244): a row-group header in ink names it.
+        // Claims-only rows share a tied band of the "up to" score (AIV-P1-244): a row-group header in ink names it. The
+        // heading shows no range: each row shows its exact figure, so AIV-P1-488 supersedes AIV-P1-277's "band, never exact".
         group={{
           key: (row) => (row.score?.band ? `${row.score.band.from}` : null),
-          heading: (row) => t('bands.heading', { from: row.score?.band?.from ?? 0, to: row.score?.band?.to ?? 0 }),
+          // "Tied" only heads a band of two or more: a band of one person is not tied to anyone.
+          heading: (row) =>
+            t(
+              rows.filter((r) => r.score?.band?.from === row.score?.band?.from).length > 1
+                ? 'bands.heading'
+                : 'bands.single',
+            ),
         }}
         {...(selection && {
           selection: {

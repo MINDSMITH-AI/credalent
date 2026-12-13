@@ -10,8 +10,9 @@ import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
+import { t } from './a11y.ts';
 import { signIn } from './auth.ts';
-import { fitLine, seededScore } from './demo.ts';
+import { fitLine, seededRank, seededRanking, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, openCard } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
@@ -24,9 +25,10 @@ import { approvedWorkspace } from './workspaces.ts';
 // holds a Sara who applied to a job with no approved rubric, so no seeded count changes.
 const AP = 'ap@example.com';
 const SARA = 'Sara Al Qahtani';
-const fit = () => fitLine(SARA, 'rank 1 of 5');
+const fit = async () => fitLine(SARA, await seededRank(1));
 /** Maria's fit line up to her rank: other specs assess people in "Demo", so her rank may move. */
-const mariaFit = async () => new RegExp(`^${await fitLine('Maria Santos')} · rank \\d+ of \\d+$`);
+const mariaFit = async () =>
+  new RegExp(`^${await fitLine('Maria Santos')} · rank \\d+ of \\d+( · \\d+ not assessed yet)?$`);
 
 let creator: string;
 let unassessed: string; // the profile's path in this spec's own workspace
@@ -560,7 +562,9 @@ test(`Scenarios: Sara at a glance: summary, needs, why, ask and proof, by keyboa
   const label = `${score.backed} of 100 backed by evidence · up to ${score.upTo} if claims hold`;
   await expect(summary.getByRole('img', { name: label })).toContainText(`${score.backed}`);
   await expect(summary).not.toContainText(`${score.backed}%`);
-  await expect(summary).toContainText('#1 of 5'); // ranked among the five with a score (AIV-P1-325)
+  // One denominator with the ranking: everyone it lists, and who is not assessed yet (AIV-P1-488, was AIV-P1-325's scored-only count).
+  const { listed, notAssessed } = await seededRanking();
+  await expect(summary).toContainText(t('evidenceProfile.simple.rankOf', { rank: 1, total: listed, notAssessed }));
   await expect(summary.getByText('Interview', { exact: true })).toBeVisible();
   await expect(
     summary.getByText('Interview Sara Al Qahtani. Strongest match, and most of it is verified.'),

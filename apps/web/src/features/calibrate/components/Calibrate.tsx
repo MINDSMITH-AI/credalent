@@ -1,3 +1,8 @@
+// Deviations from the artboard (Calibrate.dc.html):
+// - The heading counts the cards listed ("3 candidates to check"), where the artboard draws "Six candidates to check":
+//   fewer than six may be scored, and a fixed word would promise a card that is not there (AIV-P1-488).
+// - A line under it, "1 not assessed yet is not shown", which the artboard does not draw: someone on the job with no
+//   assessment cannot be calibrated, and leaving them out unmentioned would hide them (AIV-P1-488, AGENTS.md 1.5).
 import { useTranslations } from '@credalent/i18n/react';
 import { Agent, ArrowRightIcon, Button, buttonClassName, SparkleIcon, Tooltip, Card } from '@credalent/ui';
 import type { Route } from 'next';
@@ -178,9 +183,15 @@ function ReadyBody({
       <Card as="section" flush aria-labelledby="calibrate-six" className="min-w-0 flex-[7_1_35rem]">
         <div className="flex flex-col gap-1 px-5 pt-5 pb-3">
           <h2 id="calibrate-six" className="font-display text-section text-text">
-            {t('six')}
+            {t('toCheck', { count: data.cards.length })}
           </h2>
           <p className="text-meta text-text-2">{t(six ? 'sixIntro' : 'fewer')}</p>
+          {data.notAssessed > 0 && (
+            <p className="text-meta text-text-2">{t('notShown', { count: data.notAssessed })}</p>
+          )}
+          {data.notScored > 0 && (
+            <p className="text-meta text-text-2">{t('notScoredShown', { count: data.notScored })}</p>
+          )}
         </div>
         {draft.status === 'open' ? (
           <DraftPreview

@@ -1,7 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName, PageHeader, UploadIcon } from '@credalent/ui';
-import type { Route } from 'next';
-import Link from 'next/link';
+import { PageHeader } from '@credalent/ui';
+import { AddCvsChooser } from '@/features/desk/components/AddCvsChooser.tsx';
 import { JobCards } from '@/features/desk/components/JobCards.tsx';
 import { MovingOnItsOwn } from '@/features/desk/components/MovingOnItsOwn.tsx';
 import { needsYou } from '@/features/desk/domain/desk.ts';
@@ -19,8 +18,8 @@ export const generateMetadata = screenMetadata('desk');
 // (AIV-P1-266, S.1; AIV-P1-506). Deviations from the artboard, each with its reason:
 // - the h1 stays "My desk", the navigation label (PageHeader rule; ten e2e specs find it), and the greeting with the
 //   member's first name leads the line under it; the artboard's date button is the day in that line, not a control;
-// - "Add CVs" opens the only open job's Add CVs page, or Jobs to choose one, as CVs are added to a job; it shows only to
-//   admins and recruiters, and a desk with no open job leads with the Empty state's "Add a job" instead;
+// - "Add CVs" opens the only open job's Add CVs page, or asks "Which job?" (AIV-P1-489), as CVs are added to a job; it
+//   shows only to admins and recruiters, and a desk with no open job leads with the Empty state's "Add a job" instead;
 // - the assistant strip shows for admins and recruiters only (the ones who can ask); its questions open Ask Credalent
 //   through the shared `useAskAssistant`;
 // - what waits on others has no artboard place: it sits under "Needs you" as "Moving on its own", collapsed;
@@ -32,8 +31,6 @@ export default async function DeskPage() {
   if (!desk) return null;
   const jobs = desk.jobs ?? [];
   const firstName = member.name.split(' ')[0] ?? '';
-  const [only] = jobs;
-  const addCvs = (jobs.length === 1 && only ? `/app/jobs/${only.jobId}/import` : '/app/jobs') as Route;
   const you = desk.you.map((i) => i.age);
   const mix = jobs.reduce(
     (sum, j) => ({
@@ -56,12 +53,7 @@ export default async function DeskPage() {
         }
         actions={
           desk.canAddJob &&
-          jobs.length > 0 && (
-            <Link href={addCvs} className={buttonClassName('primary')}>
-              <UploadIcon />
-              {t('desk.simple.addCvs')}
-            </Link>
-          )
+          jobs.length > 0 && <AddCvsChooser jobs={jobs.map((j) => ({ id: j.jobId, title: j.title }))} />
         }
       />
       <div className="flex flex-col gap-6">

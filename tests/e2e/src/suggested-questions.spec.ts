@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { fitLine } from './demo.ts';
+import { fitLine, seededRank } from './demo.ts';
 import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-113 and AIV-P1-046 (questions for the weakest areas, each citing its source, with the AI stubbed so the
@@ -78,7 +78,7 @@ test('Scenario: Questions for each gap, each cited: asked by keyboard, and her s
   await expectQuestions(page);
   await expectAccessible(page);
   // Guidance only (AGENTS.md 1.5): the fit line, with her score and rank, and her stage read as before.
-  await expect(page.getByText(await fitLine(SARA, 'rank 1 of 5'), { exact: true })).toBeVisible();
+  await expect(page.getByText(await fitLine(SARA, await seededRank(1)), { exact: true })).toBeVisible();
   await expect(page.getByText('Senior AI Engineer · Round 1 complete', { exact: true })).toBeVisible();
 });
 

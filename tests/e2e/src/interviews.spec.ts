@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
@@ -43,6 +44,21 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('main')).toContainText('Arjun Menon');
   await expect(page.getByText('No open gaps. Use the structured questions for this round.')).toBeVisible();
+});
+
+// AIV-P1-489 "Scorecards due match everywhere": the sidebar, the page's summary and "Waiting on you", and the desk.
+test('Scenario: Scorecards due match on the sidebar, Interviews and the desk', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/interviews');
+  const nav = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Interviews/ });
+  const due = Number(/(\d+) scorecards? due/.exec((await nav.textContent()) ?? '')?.[1]);
+  expect(due).toBeGreaterThan(0);
+  await expect(page.locator('#content').getByText(new RegExp(`${due} scorecards? to fill in`))).toBeVisible();
+  const waiting = page.getByRole('region', { name: 'Waiting on you', exact: true });
+  await expect(waiting.getByRole('region', { name: 'Scorecards due' }).getByRole('listitem')).toHaveCount(due);
+  await page.goto('/app');
+  await expect(page.getByRole('link', { name: /^Complete the scorecard/ })).toHaveCount(due);
+  await expectAccessibleInBothThemes(page);
 });
 
 test('Scenario: Completed tab and summary, by keyboard', async ({ page }) => {

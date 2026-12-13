@@ -348,6 +348,8 @@ export type CalendarView = {
   next: CalendarEntry | null;
   /** Interviews that are over and whose scorecard is due, oldest first. */
   due: CalendarEntry[];
+  /** The viewer's scorecards to fill in (`scorecardDue`): "Waiting on you" lists them and the summary counts them. */
+  waiting: InterviewRow[];
   /** Interviews in the week on show, not counting cancelled ones; `weekIsThis` when that week holds today. */
   thisWeek: number;
   weekIsThis: boolean;

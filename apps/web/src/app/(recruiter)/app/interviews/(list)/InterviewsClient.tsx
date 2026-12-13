@@ -38,6 +38,7 @@ export function InterviewsClient({
     [...data.ongoing, ...data.completed, ...data.cancelled],
     clock,
     read.workWeek,
+    read.viewerId,
   );
   const schedule = useScheduleController(
     data.interviewers ?? [],
@@ -60,14 +61,15 @@ export function InterviewsClient({
   const guest = useInviteOwnerController(schedule.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
   const panelGuest = useInviteOwnerController(panel.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
   const canSchedule = data.interviewers && schedule;
-  const waiting = calendar.untimed.filter((row) => row.status === 'to_schedule');
+  const toSchedule = calendar.untimed.filter((row) => row.status === 'to_schedule');
   const counts = {
     week: calendar.weekIsThis
       ? t('interviews.calendar.thisWeek')
       : t('interviews.calendar.weekOf', { first: new Date(`${calendar.weekFirst}T12:00:00Z`) }),
     interviews: calendar.thisWeek,
-    due: calendar.due.flatMap((entry) => entry.rows.filter((row) => row.status === 'scorecard_due')).length,
-    people: new Set(waiting.map((row) => row.candidateId)).size,
+    // AIV-P1-489: the sidebar's rule (`scorecardDue`), and the rows "Waiting on you" lists.
+    due: calendar.waiting.length,
+    people: new Set(toSchedule.map((row) => row.candidateId)).size,
   };
   return (
     <TimeOfferActions value={{ offer: data.interviewers && offer, reminder }}>
@@ -80,7 +82,7 @@ export function InterviewsClient({
               <>
                 <ShowControl view={calendar} />
                 {canSchedule && (
-                  <Button variant="primary" onClick={() => schedule.onPick(waiting)}>
+                  <Button variant="primary" onClick={() => schedule.onPick(toSchedule)}>
                     <PlusIcon />
                     {t('interviews.calendar.schedule')}
                   </Button>

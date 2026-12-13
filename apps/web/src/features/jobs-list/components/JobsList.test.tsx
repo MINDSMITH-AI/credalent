@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { JobRow } from '../domain/jobsList.ts';
 import { JobsList, type JobsListView } from './JobsList.tsx';
 
@@ -210,5 +211,16 @@ describe('AIV-P1-101, AIV-P1-165: the next action is the button', () => {
       `/app/jobs/${id}/rubric`,
     );
     expect(screen.queryByRole('link', { name: 'Add CVs' })).toBeNull();
+  });
+});
+
+describe('AIV-P1-489: the next step is a link to where the desk sends it', () => {
+  // SAFETY: mutation check: rendered the label as plain text instead of the Link -> this test failed (no link found)
+  it('"Send shortlist" opens its pack', () => {
+    const jobId = '0190d4a2-0000-7000-8000-0000000000a1';
+    const packId = '0190d4a2-0000-7000-8000-0000000000b2';
+    show(ready([qa({ id: jobId, next: { kind: 'sendShortlist', packId } })]));
+    const link = screen.getByRole('link', { name: 'Send shortlist' });
+    expect(link.getAttribute('href')).toBe(packHref(jobId, packId));
   });
 });

@@ -96,7 +96,7 @@ describe('Scenario: Recording a hire makes the metric observed', () => {
 describe('Scenario Outline: Each supporting metric states its value and basis', () => {
   it('time to decision is the median in days over the decided packs, observed', () => {
     const { actual, baseline, projection } = readMetric('time_to_decision', { decided: 4, medianDays: 6.2 }, null);
-    expect(actual).toEqual({ basis: 'observed', value: 6.2, sample: { n: 4, of: 4 } });
+    expect(actual).toEqual({ basis: 'observed', value: 6.2, sample: { n: 4, of: 4 }, note: 'small_sample' });
     expect(formatMetric('time_to_decision', actual)).toBe('6 days');
     expect(baseline.basis).toBe('not_yet_available');
     expect(projection.basis).toBe('not_yet_available');
@@ -104,6 +104,27 @@ describe('Scenario Outline: Each supporting metric states its value and basis', 
 
   it('time to decision is not yet available before a pack is decided', () => {
     expect(readMetric('time_to_decision', { decided: 0, medianDays: null }, null).actual.value).toBeNull();
+  });
+
+  it('time to decision has no small-sample note from 5 decisions', () => {
+    const { actual } = readMetric('time_to_decision', { decided: 5, medianDays: 2 }, null);
+    expect(actual).toEqual({ basis: 'observed', value: 2, sample: { n: 5, of: 5 } });
+  });
+
+  // SAFETY: mutation check: `hiring_manager_hours_per_hire.actual` returned 0 hours with no hiring owner interview -> this test failed
+  it('hiring owner hours are not yet available, never 0 hours, when no hiring owner held an interview (AIV-P1-491)', () => {
+    const counts = { ...noHires, hires: 3, interviewsOnHiredJobs: 20, jobsUnderWay: 2, interviewsOnJobsUnderWay: 6 };
+    const { actual, projection } = readMetric('hiring_manager_hours_per_hire', counts, null);
+    expect(actual).toEqual({ basis: 'not_yet_available', value: null, note: 'no_owner_interview' });
+    // Before any hire completed nothing is missing yet: no note.
+    expect(readMetric('hiring_manager_hours_per_hire', { ...counts, hires: 0 }, null).actual).toEqual({
+      basis: 'not_yet_available',
+      value: null,
+    });
+    expect(projection.basis).toBe('not_yet_available');
+    expect(
+      readMetric('hiring_manager_hours_per_hire', { ...counts, ownerInterviewsOnHiredJobs: 6 }, null).actual,
+    ).toMatchObject({ basis: 'observed', value: 2 });
   });
 
   it('evidence found is people with evidence over people assessed, with "5 of 8" as its sample (AIV-P1-326)', () => {

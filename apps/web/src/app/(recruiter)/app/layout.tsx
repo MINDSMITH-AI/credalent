@@ -3,7 +3,7 @@ import { Button } from '@credalent/ui';
 import type { Metadata } from 'next';
 import { redirect, unauthorized } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { countWorthYourTime } from '@/features/inbox/services/loadInbox.ts';
+import { countNewApplications } from '@/features/inbox/services/loadInbox.ts';
 import { countOngoingInterviews } from '@/features/interviews/services/loadInterviews.ts';
 import { AccessMessage } from '@/features/shell/components/AccessMessage.tsx';
 import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
@@ -103,8 +103,8 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
     // AIV-P1-353: every time in the workspace reads in its own zone (client components take it from this provider).
     inActiveWorkspace(workspaceTimeZone).then((r) => intlConfig(defaultLocale, r?.value ?? defaultTimeZone)),
     countOngoingInterviews(),
-    // AIV-P1-021: "Inbox 20", worth your time today; only for those who may open the Inbox.
-    screens.some((screen) => screen.id === 'inbox') ? countWorthYourTime(inboxOnce) : null,
+    // AIV-P1-021, AIV-P1-489: "Inbox 20", the new applications My desk and the Inbox count too; only for those who may open the Inbox.
+    screens.some((screen) => screen.id === 'inbox') ? countNewApplications(inboxOnce) : null,
     sidebarClients(),
     switcherWorkspaces(member),
     // AIV-P1-480: the sidebar's Settings shows a lock while an admin's session has no second factor.

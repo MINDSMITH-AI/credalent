@@ -43,7 +43,8 @@ export function pageContextOf(pathname: string, jobParam: string | null): PageCo
         import: 'import',
         calibrate: 'calibrate',
         compare: 'compare',
-        pack: 'packs',
+        // The job's Decision page: its context is the job, not every pack (AIV-P1-490).
+        pack: 'pack',
       };
       return page((b ? tab[b] : undefined) ?? 'job', { jobId });
     }

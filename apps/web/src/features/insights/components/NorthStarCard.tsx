@@ -17,7 +17,8 @@ import {
 
 // AIV-P2-025: the North Star card on the Main artboard (docs/01-design/artboards/Main.dc.html). Deviations:
 // - the artboard's "North Star" tag is dropped (the page title and card heading already name it), the pass line reads
-//   "Target" for "Pilot pass line" (the figure is a baseline-derived target, not a pass/fail gate), and a missing value
+//   "Target" for "Pilot pass line" (the figure is a baseline-derived target, not a pass/fail gate; its chip reads "Set from baseline", so the baseline
+//   marker beside it says what it is cut from instead of contradicting the word "Target"), and a missing value
 //   reads "—" for "n/a" (a dash with the value-basis marker beside it is not read as a number);
 // - each row's value carries its value-basis marker (the pass line is a baseline: it is cut from one), where the artboard
 //   relies on the bar's drawing alone; the scenario asks for each value "with its marker" (AGENTS.md 1.7);
@@ -38,8 +39,11 @@ function Row({
   value,
   width,
   bar,
+  basisLabel,
 }: {
   label: string;
+  /** Overrides the basis word: the target is cut from a baseline but is not one. */
+  basisLabel?: string;
   value: MetricValue;
   width: number;
   bar: 'outline' | 'pass' | 'hatch' | 'solid';
@@ -78,7 +82,7 @@ function Row({
         <span className={value.value === null ? 'font-semibold text-text-3' : 'font-semibold tabular-nums'}>
           {text === null ? t('none') : isApproximate(value) ? tValue('about', { value: text }) : text}
         </span>
-        <ValueBasis basis={basisKind(value)} label={tBasis(value.basis)} />
+        <ValueBasis basis={basisKind(value)} label={basisLabel ?? tBasis(value.basis)} />
       </span>
     </div>
   );
@@ -114,7 +118,7 @@ export function NorthStarCard({
       </h2>
       <div className="flex flex-col gap-4">
         <Row label={own ? t('yourBaseline') : t('baseline')} value={base} width={wBase ?? 0} bar="outline" />
-        <Row label={t('target')} value={passLine} width={wPass ?? 0} bar="pass" />
+        <Row label={t('target')} value={passLine} width={wPass ?? 0} bar="pass" basisLabel={t('targetBasis')} />
         <Row label={t('projection')} value={projection} width={wProj ?? 0} bar="hatch" />
         <Row label={t('observed')} value={actual} width={wObs ?? 0} bar="solid" />
       </div>

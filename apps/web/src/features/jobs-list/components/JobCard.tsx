@@ -28,6 +28,7 @@ import { Briefcase, Check, Info, TriangleAlert, Upload } from 'lucide-react';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { nextStepHref } from '@/features/desk/domain/desk.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { formatScore } from '@/features/ranking/domain/score.ts';
 import {
@@ -171,10 +172,18 @@ function Stage({ row }: { row: JobRow }) {
   return steps(row.step);
 }
 
-function NextAction({ row: { nextAction, next } }: { row: JobRow }) {
+function NextAction({ row: { id, nextAction, next } }: { row: JobRow }) {
   const t = useTranslations('jobsList');
   const desk = useTranslations('desk.simple');
-  if (next) return 'count' in next ? desk(next.kind, { count: next.count }) : desk(next.kind);
+  if (next) {
+    const label = 'count' in next ? desk(next.kind, { count: next.count }) : desk(next.kind);
+    // AIV-P1-489: a link, as on My desk; the href is built from opaque ids, which typed routes cannot check.
+    return (
+      <Link href={nextStepHref(id, next) as Route} className="underline underline-offset-2">
+        {label}
+      </Link>
+    );
+  }
   if (!nextAction) return <NotAvailable label={t('notYetAvailable')} />;
   return nextAction.kind === 'chase_evidence'
     ? t('nextAction.chase_evidence', { count: nextAction.count })

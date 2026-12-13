@@ -216,6 +216,9 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   // Scenario: the page for Senior AI Engineer: six cards in rank order.
   const six = cards(page);
   await expect(six).toHaveCount(6);
+  // The heading counts what it lists, and nobody is left out unmentioned (AIV-P1-488): all eight are assessed here.
+  await expect(page.getByRole('heading', { name: '6 candidates to check' })).toBeVisible();
+  await expect(page.getByText(/not assessed yet (is|are) not shown/)).toHaveCount(0);
   const ranks = (await six.allInnerTexts()).map((text) => Number(/^#(\d+)/.exec(text)?.[1]));
   expect(ranks).toEqual(ranks.toSorted((a, b) => a - b));
   expect(ranks[0]).toBe(1);
@@ -228,7 +231,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await hydrated(higher);
   await higher.focus();
   await page.keyboard.press('Space');
-  await expect(first.getByText('Your view: Should be higher')).toBeVisible();
+  // "Your view" names what is stored, so it waits for the required reason (AIV-P1-488).
+  await expect(first.getByText('Your view: Should be higher')).toHaveCount(0);
   const name = ((await first.getByRole('radiogroup').locator('legend').textContent()) ?? '').replace(
     'Your view of ',
     '',
@@ -251,6 +255,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await reasonField.fill(REASON);
   await reasonField.blur();
   await expect(first.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(first.getByText('Your view: Should be higher')).toBeVisible();
   await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate 0 of 6 agreed');
   await expect(page.getByRole('region', { name: 'Agreement so far' })).toContainText('0 of 6');
 

@@ -3,7 +3,9 @@
 // shared Card of rows, each a job with its Mix of backed, claim and unknown competency scores. Deviations: no "On pace" /
 // "Needs evidence" chip (Credalent holds no pace for a job, so none is invented); each row keeps its one next action,
 // highest score and suggestions legend from Simple mode (AIV-P1-266), and its bar is the artboard's Mix, not the colour
-// bar; the rows are not one big link, because the row holds its own action button.
+// bar; the rows are not one big link, because the row holds its own action button; two open jobs of one title read
+// apart ("QA Automation Engineer · Payments platform", else the creation date) here and on every other desk row, which
+// the artboard's distinct sample titles never need (AIV-P1-489).
 // AIV-P1-266: "Your jobs", from board S.1 (docs/01-design/artboards/SimpleDesk.dc.html): one card per open job the
 // member may see, with its best match, client and CVs, its suggestions as a bar and one next action. Deviations:
 // - the fourth bucket is "Needs more evidence", not "Unlikely fit": thin evidence is a gap to close, never a reason to
@@ -33,16 +35,8 @@ import { Card, CardHead, Empty, Mix, ReviewBadge, ValueBasis, buttonClassName } 
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Score } from '@/features/ranking';
-import { packHref } from '@/features/ranking/domain/pack.ts';
 import { SUGGESTIONS } from '@/features/ranking/domain/simple.ts';
-import type { DemoWorkspace, JobCard, NextStep } from '../domain/desk.ts';
-
-const hrefOf = (jobId: string, next: NextStep) =>
-  next.kind === 'sendShortlist' || next.kind === 'decideRound2'
-    ? packHref(jobId, next.packId)
-    : next.kind === 'addCvs'
-      ? `/app/jobs/${jobId}/import`
-      : `/app/jobs/${jobId}/candidates`;
+import { nextStepHref, type DemoWorkspace, type JobCard } from '../domain/desk.ts';
 
 /** Each bucket with people in it: icon, word and count, never colour alone; none for a bucket at 0. */
 function Legend({ counts }: { counts: JobCard['counts'] }) {
@@ -71,7 +65,7 @@ function Row({ job }: { job: JobCard }) {
   const link = (
     // The hrefs are built from opaque ids, which typed routes cannot check.
     <Link
-      href={hrefOf(job.jobId, job.next) as Route}
+      href={nextStepHref(job.jobId, job.next) as Route}
       aria-label={t('nextLabel', { action, job: job.title })}
       className={buttonClassName('secondary', 'wrap')}
     >

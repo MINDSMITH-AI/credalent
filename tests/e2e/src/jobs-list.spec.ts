@@ -30,6 +30,18 @@ test('Scenario: The seeded workspace draws a card per active job', async ({ page
   await expectAccessible(page);
 });
 
+// AIV-P1-489 "Next actions are links on the jobs list": each card's next step goes where the desk's does.
+test("Scenario: A job card's next action is a link", async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/jobs');
+  const next = page
+    .getByRole('article')
+    .getByRole('link', { name: /^(Send shortlist|Review top|Request evidence|Open candidates|Invite)/ });
+  expect(await next.count()).toBeGreaterThan(0);
+  for (const link of await next.all()) await expect(link).toHaveAttribute('href', /^\/app\/jobs\/[0-9a-f-]{36}\//);
+  await expectAccessible(page);
+});
+
 test('Scenario: A job without an approved scoring guide is a draft, and is not assessed', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs?filter=drafts');

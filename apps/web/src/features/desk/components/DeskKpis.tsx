@@ -128,6 +128,7 @@ function HiresCard({ before, now, target }: { before: MetricValue; now: MetricVa
   const t = useTranslations('desk.kpi');
   const basis = useTranslations('insights.basis');
   const note = useTranslations('insights.note');
+  const northStar = useTranslations('value.northStar');
   const show = useFigure();
   const rows = [
     { key: 'before', label: t('before'), value: before, tone: undefined },
@@ -150,7 +151,8 @@ function HiresCard({ before, now, target }: { before: MetricValue; now: MetricVa
         {rows.map((r) => (
           <li key={r.key} className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-text">{`${r.label} ${r.text}`}</span>
-            <ValueBasis basis={r.basis} label={basis(r.basis)} />
+            {/* The target is cut from a baseline but is not one, as the Value page's north-star card words it. */}
+            <ValueBasis basis={r.basis} label={r.key === 'target' ? northStar('targetBasis') : basis(r.basis)} />
             {r.note && <span>{note(r.note)}</span>}
           </li>
         ))}

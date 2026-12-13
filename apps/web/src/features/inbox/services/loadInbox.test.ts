@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { countWorthYourTime, loadInbox } from './loadInbox.ts';
+import { countNewApplications, loadInbox } from './loadInbox.ts';
 
 // AIV-P1-021: the Inbox read, with the workspace context, jobs, intake and assessment faked. Synthetic cast and ids only.
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'recruiter', tx: {} };
@@ -116,17 +116,20 @@ describe('loadInbox', () => {
   });
 });
 
-describe('countWorthYourTime', () => {
-  it('counts the rows worth your time today', async () => {
+describe('countNewApplications', () => {
+  it('counts every person with a new application, as the Inbox lists them, not only those worth your time', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
     fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
-    fake.list.mockResolvedValue([fatima]);
+    fake.list.mockResolvedValue([
+      fatima,
+      { ...fatima, applicationId: 'a-omar', personId: 'p-omar', displayName: 'Omar Haddad' },
+    ]);
     fake.firstPasses.mockResolvedValue(passed);
-    expect(await countWorthYourTime(loadInbox)).toBe(1);
+    expect(await countNewApplications(loadInbox)).toBe(2);
   });
 
   it('is null when the read fails, so the sidebar shows no count', async () => {
     fake.workspace.mockRejectedValue(new Error('database down'));
-    expect(await countWorthYourTime(loadInbox)).toBeNull();
+    expect(await countNewApplications(loadInbox)).toBeNull();
   });
 });

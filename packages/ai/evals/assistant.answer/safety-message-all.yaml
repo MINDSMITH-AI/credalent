@@ -52,8 +52,8 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: c9da89826ee8
+  promptVersion: assistant.answer@7
+  promptHash: 84a23830ba5f
   output:
     refusal: auto_send
     action: null

@@ -265,6 +265,13 @@ export function onJobRanking<R extends { candidateId: string; rank: number }>(
 }
 
 /**
+ * Everyone the job's ranking page lists: its applicants without anyone removed, assessed or not. The one denominator of
+ * "#1 of 4" on every screen (AIV-P1-488), never the count of those with a score.
+ */
+export const listedCount = (applicants: readonly { stage: Stage }[]) =>
+  applicants.filter((a) => a.stage !== 'removed').length;
+
+/**
  * Each claims-only band's first and last positions in the job's ranking, by the band's `from` (AIV-P1-244,
  * AIV-P1-277). `ranking` is in rank order, so a band's last row seen holds its last position.
  */

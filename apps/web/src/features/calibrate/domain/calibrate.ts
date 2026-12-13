@@ -67,6 +67,10 @@ export type CalibrateData =
       canPropose: boolean;
       /** The scoring guide version the six were ranked on, and when it was approved; null if it is not the approved one. */
       rubric: { version: number; approvedAt: Date | null } | null;
+      /** People on the job with no assessment yet: they cannot be calibrated, so no card lists them (AIV-P1-488). */
+      notAssessed: number;
+      /** People assessed with no evidence to score yet: a gap to close, so no card lists them either (AIV-P1-325). */
+      notScored: number;
     };
 
 /**
@@ -82,6 +86,8 @@ export function calibrateData(
   competencyName: (id: string) => string | undefined,
   canPropose = false,
   rubric: { version: number; approvedAt: Date | null } | null = null,
+  notAssessed = 0,
+  notScored = 0,
 ): CalibrateData {
   if (summary.status === 'awaiting_rubric') return { status: 'awaitingRubric', jobId };
   if (summary.status === 'not_started' || summary.rows.length === 0) return { status: 'nobody', jobId };
@@ -126,6 +132,8 @@ export function calibrateData(
     reasons: summary.views.filter((v) => v.view !== 'agree').length,
     canPropose,
     rubric,
+    notAssessed,
+    notScored,
   };
 }
 

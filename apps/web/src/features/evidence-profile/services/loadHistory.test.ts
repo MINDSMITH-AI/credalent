@@ -24,7 +24,7 @@ beforeEach(() => {
     { id: 'j-other', title: 'Platform Engineer' },
   ]);
   fake.applicants.mockImplementation(async (_ctx, jobId: string) =>
-    jobId === 'j-other' ? [{ personId: 'someone-else' }] : [{ personId: SARA }],
+    jobId === 'j-other' ? [{ personId: 'someone-else' }] : [{ personId: 'x' }, { personId: SARA }],
   );
   fake.ranking.mockImplementation(async (_ctx, jobId: string) =>
     jobId === 'j-design'
@@ -53,6 +53,7 @@ describe('loadRoles', () => {
             status: 'scored',
             rank: 2,
             ranked: 2,
+            notAssessed: 0,
             backedScore: 46,
             upperBound: 63,
             meetsNeed: 3,

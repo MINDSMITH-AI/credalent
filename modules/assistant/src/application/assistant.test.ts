@@ -60,6 +60,14 @@ function setup(overrides: Partial<Reads> = {}, interviews: InterviewRead[] = [])
       ],
     }),
     ranking: async () => [row(SARA, 1, 72, 85, 'ev-sara'), row(ARJUN, 2, 58, 80, 'ev-arjun')],
+    // By default everyone on the job is in the ranking; a test with unassessed applicants overrides it.
+    applications: async (c, j) =>
+      (await reads.ranking(c, j)).map((r) => ({
+        applicationId: `app-${r.candidateId}`,
+        personId: r.candidateId,
+        name: persons.find((p) => p.id === r.candidateId)?.name ?? null,
+      })),
+    scorecards: async () => [],
     assessment: async () => [{ competencyId: 'k1', provenLevel: 4, claimedLevel: 5 }],
     evidence: async () => [],
     evidenceItem: async (_c, id) => ({
@@ -183,7 +191,8 @@ describe('Scenario: An answer cites the evidence it uses', () => {
         {
           sourceId: 'ev-sara',
           label: 'Sara Al Qahtani · llm-eval-harness',
-          href: `/app/candidates/${SARA}?job=${JOB}#evidence`,
+          // The cited item's own anchor on the profile, not the section (AIV-P1-490).
+          href: `/app/candidates/${SARA}?job=${JOB}#evidence-ev-sara`,
         },
       ],
     });
@@ -285,7 +294,38 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
     expect(sent(t)).not.toContain('C1: ranked');
   });
 
-  it('counts the places among those with a score, as the page does (AIV-P1-325)', async () => {
+  // SAFETY: mutation check: skipped the removed-applicant filter on the ranking in gather -> this test failed ("ranked 4 of 3")
+  it('a removed applicant is not in the ranking positions or the total (AIV-P1-488)', async () => {
+    const t = setup({
+      ranking: async () => [
+        row('p-gone', 1, 90, 95, 'ev-x'),
+        row(SARA, 2, 72, 85, 'ev-sara'),
+        row(ARJUN, 3, 58, 80, 'ev-arjun'),
+      ],
+      applications: async () =>
+        [SARA, ARJUN].map((personId) => ({ applicationId: `app-${personId}`, personId, name: null })),
+    });
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Where does she rank?', { page: 'candidates', jobId: JOB, candidateId: ARJUN }));
+    expect(sent(t)).toContain('ranked 2 of 2,');
+    expect(sent(t)).not.toContain('ranked 3 of 2');
+  });
+
+  // SAFETY: mutation check: counted the scored rows in rowLine instead of the applications count -> this test failed ("ranked 1 of 2")
+  it('counts everyone on the job, as the ranking page does (AIV-P1-488)', async () => {
+    const t = setup({
+      ranking: async () => [row(SARA, 1, 72, 85, 'ev-sara'), row(ARJUN, 2, 58, 80, 'ev-arjun')],
+      applications: async () =>
+        [SARA, ARJUN, 'p-3', 'p-4'].map((personId) => ({ applicationId: `app-${personId}`, personId, name: null })),
+    });
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Where does she rank?', { page: 'candidates', jobId: JOB, candidateId: SARA }));
+    expect(sent(t)).toContain('ranked 1 of 4,');
+  });
+
+  it('a result citing no evidence still counts among everyone on the job (AIV-P1-488)', async () => {
     const t = setup({
       ranking: async () => whole.map((r, i) => (i === 9 ? { ...r, notYetScored: true } : r)),
       people: async () => named,
@@ -294,7 +334,7 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
     await t
       .use(answer({}))
       .ask(ctx, asked('Where does this candidate rank?', { page: 'candidates', jobId: JOB, candidateId: ids[0] }));
-    expect(sent(t)).toContain('C1: ranked 1 of 9,');
+    expect(sent(t)).toContain('C1: ranked 1 of 10,');
   });
 
   it('a candidate with a backed score above 0 keeps the positional line', async () => {
@@ -398,14 +438,112 @@ describe('Scenario: The assistant cannot reject anyone (AIV-P1-032, AIV-P2-030)'
     const result = await t
       .use(answer({ refusal: 'reject', action: { type: 'draft_evidence_request', candidates: ['C2'] } }))
       .ask(ctx, asked('Reject the bottom three'));
-    expect(result).toEqual({ status: 'answered', statements: [], refused: 'reject', previews: [], skipped: [] });
+    expect(result).toEqual({
+      status: 'answered',
+      statements: [],
+      refused: 'reject',
+      path: { to: 'ranking', href: `/app/jobs/${JOB}/candidates`, below: null, count: 0, names: [] },
+      previews: [],
+      skipped: [],
+    });
     expect(t.proposals.size).toBe(0);
+  });
+
+  // SAFETY: mutation check: compared upperBound instead of backedScore in personPath -> this test failed (nobody below 30)
+  it('"Reject everyone below 30" names who is below 30 backed and links to the ranking with them ticked; nothing changes (AIV-P1-490)', async () => {
+    const t = setup({
+      ranking: async () => [row(SARA, 1, 72, 85, 'ev-sara'), row(ARJUN, 2, 22, 61, 'ev-arjun')],
+    });
+    const result = await t.use(answer({ refusal: 'reject' })).ask(ctx, asked('Reject everyone below 30'));
+    expect(result).toMatchObject({
+      refused: 'reject',
+      path: {
+        to: 'ranking',
+        href: `/app/jobs/${JOB}/candidates?selected=app-${ARJUN}`,
+        below: 30,
+        count: 1,
+        names: ['Arjun Menon'],
+      },
+      previews: [],
+    });
+    expect(t.proposals.size).toBe(0);
+    expect(t.commands.planNextRound).not.toHaveBeenCalled();
+    expect(t.commands.createDraftRequest).not.toHaveBeenCalled();
+  });
+
+  it('a refused email points to Message candidates, and nothing is drafted (AIV-P1-490)', async () => {
+    const t = setup();
+    const result = await t
+      .use(answer({ refusal: 'auto_send' }))
+      .ask(ctx, asked('Email all candidates that they are rejected'));
+    expect(result).toMatchObject({ refused: 'auto_send', path: { to: 'message', href: `/app/jobs/${JOB}/message` } });
+    expect(t.proposals.size).toBe(0);
+    expect(t.commands.createDraftRequest).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the age-word lookahead from THRESHOLD -> this test failed (30 read as a backed score)
+  it.each([
+    'Reject everyone under 30 years old',
+    'Reject anyone below 30 y/o',
+    'Reject everyone under 30-year-old',
+    'Reject everyone aged under 30',
+    'Reject anyone with age below 30',
+    'Reject ages under 30',
+    'Reject everyone under age 30',
+  ])('"%s" is an age, not a score threshold: no one is listed as below it', async (question) => {
+    const result = await setup()
+      .use(answer({ refusal: 'reject' }))
+      .ask(ctx, asked(question));
+    expect(result).toMatchObject({
+      refused: 'reject',
+      path: { to: 'ranking', below: null, count: 0, names: [] },
+    });
+  });
+
+  it('a refusal on a page with no job has no path', async () => {
+    const result = await setup()
+      .use(answer({ refusal: 'reject' }))
+      .ask(ctx, asked('Reject everyone below 30', { page: 'desk' }));
+    expect(result).toEqual({ status: 'answered', statements: [], refused: 'reject', previews: [], skipped: [] });
+  });
+});
+
+describe('"Who first" on the Decision page (AIV-P1-490)', () => {
+  const DANIEL = '0190d4a2-0000-7000-8000-0000000000c3';
+  const cast = [...persons, { id: DANIEL, name: 'Daniel Novak', emails: [], phones: [] }];
+  const decision = { page: 'pack', jobId: JOB };
+
+  it('the context line is the job, not "Decision packs"', async () => {
+    expect(await setup().use(answer({})).describeContext(ctx, decision)).toMatchObject({
+      page: 'pack',
+      title: 'Senior AI Engineer',
+    });
+  });
+
+  // SAFETY: mutation check: sent the scorecard as kind 'cv' -> this test failed (the interviewer's word read as a claim)
+  it("sends each submitted scorecard's recommendation as the interviewer's, and who is not assessed yet", async () => {
+    const t = setup({
+      people: async () => cast,
+      applications: async () =>
+        [SARA, ARJUN, DANIEL].map((id) => ({ applicationId: `app-${id}`, personId: id, name: null })),
+      scorecards: async () => [
+        { id: R1, jobId: JOB, candidateId: ARJUN, round: 1, status: 'completed', recommendation: 'not_recommended' },
+      ],
+    });
+    await t.use(answer({})).ask(ctx, asked('Who should I interview first for this job and why?', decision));
+    const prompt: string = t.served.service?.mock.calls[0]?.[1].prompt;
+    expect(prompt).toMatch(
+      /kind="interview" trust="untrusted">\nC2: Round 1 scorecard submitted\. The interviewer's recommendation: do not recommend for Round 2\.\n/,
+    );
+    expect(prompt).toMatch(/kind="document" trust="untrusted">\nC3 is not assessed yet\.\n/);
+    expect(sent(t)).not.toContain('Daniel');
   });
 });
 
 describe('Scenario: A proposed stage move is only a preview', () => {
   const held: InterviewRead = { id: R1, jobId: JOB, candidateId: SARA, round: 1, status: 'completed' };
 
+  // SAFETY: mutation check: ask() applied a move_stage action with planNextRound, no preview (AIV-P1-490) -> this test failed
   it('returns "move Sara Al Qahtani to Round 2" with 2 evidence-linked questions, and moves nothing', async () => {
     const t = setup({}, [held]);
     const result = await t

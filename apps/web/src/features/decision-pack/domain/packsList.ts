@@ -17,6 +17,8 @@ export type PacksListRow = {
   preparedAt: string;
   shared: SharedState;
   decided: boolean;
+  /** Awaiting a decision, as the Value dashboard counts it: `isWaitingPack`. */
+  waiting: boolean;
 };
 
 /** The table's columns, in order; the component adds each header from `packsList.columns`. */
@@ -25,8 +27,19 @@ export const PACKS_COLUMNS = ['job', 'pack', 'candidates', 'prepared', 'shared',
 export const sharedState = ({ active, expired, revoked }: WorkspacePack['links']): SharedState =>
   active > 0 ? { state: 'active', count: active } : expired + revoked > 0 ? { state: 'inactive' } : { state: 'none' };
 
-/** A row per pack in the contract's order (newest first); `titles` maps job ids to titles. */
-export const packsListRows = (packs: WorkspacePack[], titles: ReadonlyMap<string, string>): PacksListRow[] =>
+/**
+ * One rule for "packs are waiting" (AIV-P1-491): the Value dashboard's count and `/app/packs?decision=waiting`. A ready
+ * pack, not decided, on an open job whose scoring guide is approved; a draft or a closed job's pack waits on nobody.
+ */
+export const isWaitingPack = (pack: { status: string }, job: { stage: string; rubric: { approved: boolean } }) =>
+  pack.status === 'ready' && job.stage !== 'closed' && job.rubric.approved;
+
+/** A row per pack in the contract's order (newest first); `titles` maps job ids to titles, `waitingJobs` the jobs whose ready packs wait. */
+export const packsListRows = (
+  packs: WorkspacePack[],
+  titles: ReadonlyMap<string, string>,
+  waitingJobs: ReadonlySet<string>,
+): PacksListRow[] =>
   packs.map((p) => ({
     id: p.id,
     jobId: p.jobId,
@@ -36,4 +49,5 @@ export const packsListRows = (packs: WorkspacePack[], titles: ReadonlyMap<string
     preparedAt: p.preparedAt.toISOString(),
     shared: sharedState(p.links),
     decided: p.status === 'decided',
+    waiting: p.status === 'ready' && waitingJobs.has(p.jobId),
   }));

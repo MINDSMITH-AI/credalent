@@ -13,9 +13,16 @@
 // - Suggestions name no person and no pronoun, and ask only what the page's sources can answer: the artboards' "Why is
 //   Sara ranked above Arjun?" and "Explain her ranking" would name people a pilot workspace does not have and assume
 //   every candidate's gender (AGENTS.md 1.5).
-import type { Preview, Skipped } from '@credalent/assistant';
-import { useTranslations } from '@credalent/i18n/react';
-import { AssistantDrawer, Button, PreviewBanner, SuccessBanner } from '@credalent/ui';
+// - A refused instruction adds a "path note" (AIV-P1-490): one sentence and a link to where a person acts, which no
+//   artboard draws, because the assistant changes nothing itself (AGENTS.md 1.5).
+// - An answer with statements ends with "A person decides." (AIV-P1-490), a line the artboards do not draw; it states
+//   rule 1.5 where the recruiter reads the answer.
+import type { PersonPath, Preview, Skipped } from '@credalent/assistant';
+import { useFormatter, useTranslations } from '@credalent/i18n/react';
+import { AssistantDrawer, Button, PreviewBanner, ProvenanceTag, SuccessBanner } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { contextValues, type AssistantView, type Turn } from '../domain/assistant.ts';
 import { Citation } from './Citation.tsx';
 
@@ -93,10 +100,16 @@ function TurnAnswer({ turn, view }: { turn: Turn; view: AssistantView }) {
   return (
     <div className="flex flex-col gap-3">
       {answer.refused && <p className="text-body font-medium text-text">{t(`refused.${answer.refused}`)}</p>}
+      {answer.path && <PathNote path={answer.path} />}
       {answer.statements.map((s, i) => (
         <div key={i} className="text-body text-text">
           <p>
-            {s.claim && <span className="me-2 text-meta font-semibold text-text-2">{t('claim')}</span>}
+            {/* A chip, then a space: never read as one word with the statement (AIV-P1-490). */}
+            {s.claim && (
+              <>
+                <ProvenanceTag provenance="claim" label={t('claim')} />{' '}
+              </>
+            )}
             {s.text}
           </p>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-meta">
@@ -107,6 +120,7 @@ function TurnAnswer({ turn, view }: { turn: Turn; view: AssistantView }) {
           </p>
         </div>
       ))}
+      {answer.statements.length > 0 && <p className="text-meta text-text-2">{t('personDecides')}</p>}
       {turn.skipped.map((s) => (
         <SkippedNote key={`${s.candidateName}:${s.reason}`} skipped={s} />
       ))}
@@ -120,6 +134,41 @@ function TurnAnswer({ turn, view }: { turn: Turn; view: AssistantView }) {
         />
       ))}
     </div>
+  );
+}
+
+const pathLink = 'font-medium text-text underline decoration-1 underline-offset-2 hover:decoration-2';
+
+const pathLinkTo = (href: string) =>
+  function PathLink(chunks: ReactNode) {
+    return (
+      <Link href={href as Route} className={pathLink}>
+        {chunks}
+      </Link>
+    );
+  };
+
+/** Where a person acts on what was refused (AIV-P1-490): a link, nothing more; the assistant changes nothing. */
+function PathNote({ path }: { path: PersonPath }) {
+  const t = useTranslations('assistant.path');
+  const format = useFormatter();
+  if (path.to === 'message')
+    return (
+      <p className="text-body text-text">
+        {t.rich('message', {
+          link: pathLinkTo(path.href),
+        })}
+      </p>
+    );
+  const rest = path.count - path.names.length;
+  const names = format.list(rest > 0 ? [...path.names, t('more', { count: rest })] : path.names);
+  return (
+    <p className="text-body text-text">
+      {path.below !== null && <>{t('below', { count: path.count, below: path.below, names })} </>}
+      <Link href={path.href as Route} className={pathLink}>
+        {t('openThem', { count: path.count })}
+      </Link>
+    </p>
   );
 }
 

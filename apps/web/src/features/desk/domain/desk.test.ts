@@ -6,11 +6,13 @@ import {
   byAge,
   coverageOf,
   dayPart,
+  distinctTitles,
   demoWorkspace,
   jobCard,
   needsYou,
   needsYouFor,
   nextAction,
+  nextStepHref,
   notYetAssessedCount,
   proofItem,
   toApproveItems,
@@ -426,5 +428,47 @@ describe('unsentPacks', () => {
         new Map([['built', ['fatima']]]),
       ).map((p) => p.id),
     ).toEqual(['built', 'other']);
+  });
+});
+
+const job = (id: string, title: string, team: string | null, createdAt = '2026-12-01T10:00:00Z') => ({
+  id,
+  title,
+  team,
+  createdAt: new Date(createdAt),
+});
+
+describe('distinctTitles (AIV-P1-489)', () => {
+  it('keeps a title of its own and names same-titled jobs by team', () => {
+    const titles = distinctTitles(
+      [
+        job('a', 'QA Automation Engineer', 'Payments platform'),
+        job('b', 'qa automation engineer', 'Growth'),
+        job('c', 'Data Engineer', null),
+      ],
+      'Asia/Dubai',
+    );
+    expect(titles.get('a')).toBe('QA Automation Engineer · Payments platform');
+    expect(titles.get('b')).toBe('qa automation engineer · Growth');
+    expect(titles.get('c')).toBe('Data Engineer');
+  });
+  it('falls back to the creation date when a team is missing or repeated', () => {
+    const titles = distinctTitles(
+      [
+        job('a', 'QA Engineer', null, '2026-12-01T10:00:00Z'),
+        job('b', 'QA Engineer', 'Growth', '2026-12-09T10:00:00Z'),
+      ],
+      'Asia/Dubai',
+    );
+    expect(titles.get('a')).toBe('QA Engineer · 1 Dec 2026');
+    expect(titles.get('b')).toBe('QA Engineer · 9 Dec 2026');
+  });
+});
+
+describe('nextStepHref (AIV-P1-489: the same link on My desk and the Jobs list)', () => {
+  it('opens the pack, the Add CVs page or the ranking', () => {
+    expect(nextStepHref('j1', { kind: 'addCvs' })).toBe('/app/jobs/j1/import');
+    expect(nextStepHref('j1', { kind: 'openCandidates' })).toBe('/app/jobs/j1/candidates');
+    expect(nextStepHref('j1', { kind: 'sendShortlist', packId: 'pk1' })).toContain('pk1');
   });
 });

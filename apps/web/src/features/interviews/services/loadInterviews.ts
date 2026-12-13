@@ -14,6 +14,7 @@ import { getCopyableTexts, outboundOn, statusesByCause } from '@/server/notifica
 import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   inListOrder,
+  scorecardDue,
   sameDay,
   withNextRounds,
   withPanels,
@@ -319,6 +320,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
             all.some((other) => other.applicationId === r.applicationId && other.round === r.round),
         }),
       ),
+      viewerId: ctx.userId,
       people: new Set(completed.map((i) => i.candidateId)).size,
       jobs: new Set(completed.map((i) => i.jobId)).size,
       interviewers: choices?.options ?? null,
@@ -338,9 +340,15 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
  */
 export async function countOngoingInterviews(): Promise<{ total: number; due: number } | null> {
   try {
-    const result = await inActiveWorkspace((ctx) => getInterviews().listInterviews(ctx, 'ongoing'));
+    const result = await inActiveWorkspace(async (ctx) => ({
+      all: await getInterviews().listInterviews(ctx, 'ongoing'),
+      userId: ctx.userId,
+    }));
     return (
-      result && { total: result.value.length, due: result.value.filter((i) => i.status === 'scorecard_due').length }
+      result && {
+        total: result.value.all.length,
+        due: result.value.all.filter((i) => scorecardDue(i, result.value.userId)).length,
+      }
     );
   } catch (error) {
     // Next's redirect (no session) and 403 signals pass through.

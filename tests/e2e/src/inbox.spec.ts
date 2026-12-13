@@ -25,13 +25,23 @@ const openRow = async (page: Page, name: string) => {
 
 test('Scenario: Header and views: opened from the sidebar, with its count', async ({ page }) => {
   await signIn(page, { email: RANIA });
-  const link = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Inbox 5' });
+  const link = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Inbox 31' });
   await hydrated(link);
   await link.click();
   await expect(page).toHaveURL(/\/app\/inbox$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
   // AIV-P1-333: a view with nobody in it ("CV needs a look") is not offered.
   await expect(views(page).getByRole('radio')).toHaveCount(5);
+  await expect(views(page).getByRole('radio', { name: 'Everyone 31' })).toBeChecked();
+});
+
+// AIV-P1-489 "New applications match": the sidebar badge is the Inbox's "Everyone N" (people with a new application). My
+// desk's "N new applications across your jobs" is the same set, proven in loadDesk.test.ts (the desk shows "Not yet
+// assessed" for the part with no first pass here, whose 24 is asserted below).
+test("Scenario: The sidebar Inbox badge is the Inbox's Everyone count", async ({ page }) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app/inbox');
+  await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Inbox 31' })).toBeVisible();
   await expect(views(page).getByRole('radio', { name: 'Everyone 31' })).toBeChecked();
 });
 

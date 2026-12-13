@@ -7,6 +7,7 @@ import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { listedCount, onJobRanking } from '@/features/ranking/domain/ranking.ts';
 import { calibrateData, type CalibrateData } from '../domain/calibrate.ts';
 
 const userName = async (userId: string) => {
@@ -39,9 +40,13 @@ export async function loadCalibrate(jobId: string): Promise<CalibrateData | 'not
     const competencies = new Map(
       rubric?.id === summary.rubricVersionId ? rubric.competencies.map((c) => [c.id, c.name] as const) : [],
     );
-    const names = new Map(
-      (await getIntake().listApplicationsForJob(ctx, jobId)).map((a) => [a.personId, a.displayName] as const),
-    );
+    const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
+    const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
+    // Not assessed = listed with no row in the ranking; not yet scored = a row with no evidence (as the ranking page counts).
+    const ranking = await getAssessment().listRanking(ctx, jobId);
+    const rows = onJobRanking(ranking.status === 'ranked' ? ranking.rows : [], applicants);
+    const notAssessed = listedCount(applicants) - rows.length;
+    const notScored = rows.filter((r) => r.notYetScored).length;
     // "Propose" and "Keep" are for whoever may change the scoring guide; assessment checks it again (AIV-P2-072).
     const canPropose =
       !!job &&
@@ -67,6 +72,8 @@ export async function loadCalibrate(jobId: string): Promise<CalibrateData | 'not
       (id) => competencies.get(id),
       canPropose,
       approved?.id === summary.rubricVersionId ? { version: approved.version, approvedAt: approved.approvedAt } : null,
+      notAssessed,
+      notScored,
     );
   });
   if (!result) return null;
