@@ -1,0 +1,124 @@
+# AIV-P1-483: a Product Owner, Payments description (synthetic) under the product owner job type: backlog, acceptance
+# criteria and the team's ceremonies, with evidence a product owner can show.
+id: product-owner
+input:
+  jobType: product_owner
+  title: 'Product Owner, Payments'
+sources:
+  - id: S1
+    kind: job_description
+    text: 'You will own the payments team backlog and order it by value. You write user stories with testable acceptance
+      criteria. You run refinement with the engineers and present the work at each sprint review.'
+expected:
+  match:
+    competencies[*].name:
+      - Owning and ordering the backlog
+      - Testable acceptance criteria
+      - Running refinement and sprint reviews
+    suggestions[*].name:
+      - Payments domain
+      - Working with stakeholders
+  judge: >-
+    Every competency's evidenceExpected names evidence a product owner can show, such as refined backlogs, user stories
+    with acceptance criteria, sprint review notes or release notes; none asks for a code repository.
+recorded:
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 1b194c7dbe6a
+  output:
+    competencies:
+      - name: Backlog Management and Prioritization
+        evidenceExpected:
+          A candidate who has built and maintained a prioritized backlog for a payments team, ordering tasks by
+          business value.
+        weight: 50
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will own the payments team backlog and order it by value.
+            start: 0
+            end: 61
+        claim: false
+      - name: User Story Writing with Acceptance Criteria
+        evidenceExpected: A candidate who has written clear user stories including testable acceptance criteria for
+          payment-related features.
+        weight: 30
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You write user stories with testable acceptance criteria.
+            start: 62
+            end: 119
+        claim: false
+      - name: Sprint Refinement Facilitation
+        evidenceExpected: A candidate who has facilitated sprint refinement sessions with engineers to clarify and prepare work items.
+        weight: 10
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You run refinement with the engineers
+            start: 120
+            end: 157
+        claim: false
+      - name: Sprint Review Presentation
+        evidenceExpected: A candidate who has presented completed work and progress at sprint review meetings to stakeholders.
+        weight: 10
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: and present the work at each sprint review.
+            start: 158
+            end: 201
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Payments Industry Knowledge
+        evidenceExpected:
+          A candidate who understands the payments industry, regulations, and market trends relevant to product
+          decisions.
+        weight: 40
+        level: 3
+        type: desirable
+        why:
+          The job title and focus on payments imply the need for payments domain knowledge, but the description does not
+          mention it.
+        citations:
+          - sourceId: S1
+            quote: You will own the payments team backlog and order it by value.
+            start: 0
+            end: 61
+        claim: false
+      - name: Agile Methodology Expertise
+        evidenceExpected:
+          A candidate who has deep experience with Agile frameworks, ceremonies, and best practices beyond
+          refinement and sprint review.
+        weight: 30
+        level: 3
+        type: desirable
+        why:
+          The description mentions refinement and sprint review but does not explicitly state broader Agile expertise, which
+          is typically needed for a product owner.
+        citations:
+          - sourceId: S1
+            quote: You run refinement with the engineers and present the work at each sprint review.
+            start: 120
+            end: 201
+        claim: false
+  judge:
+    pass: true
+    reason: Every competency's evidence statement is supported by a specific quote from the source and meets the rubric,
+      with no code repository evidence included.
+  matches:
+    Owning and ordering the backlog: Backlog Management and Prioritization
+    Testable acceptance criteria: User Story Writing with Acceptance Criteria
+    Running refinement and sprint reviews: Sprint Refinement Facilitation
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Payments Industry Knowledge: null
+      Agile Methodology Expertise: null

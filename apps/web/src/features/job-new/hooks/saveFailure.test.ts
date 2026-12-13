@@ -11,7 +11,8 @@ const forbidden = Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { dig
 const draftCompetencies = vi.fn<(form: FormData) => Promise<DraftResult>>();
 const addJob = vi.fn();
 const duplicateRubric = vi.fn<(jobId: string) => Promise<DraftCompetency[] | null>>();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace }) }));
 vi.mock('../services/draftCompetencies.ts', () => ({ draftCompetencies: (f: FormData) => draftCompetencies(f) }));
 vi.mock('../services/addJob.ts', () => ({ addJob: (...a: unknown[]) => addJob(...a) }));
 vi.mock('../services/duplicateRubric.ts', () => ({ duplicateRubric: (id: string) => duplicateRubric(id) }));
@@ -97,7 +98,7 @@ describe('Save job and scoring guide', () => {
     [forbidden, 'saveForbidden'],
   ] as const)('a thrown save (%s) shows %s with the fields as typed', async (error, message) => {
     addJob.mockRejectedValueOnce(error);
-    const { result } = renderHook(() => useNewJobController(jobType, CATALOGUE_V1));
+    const { result } = renderHook(() => useNewJobController(jobType, CATALOGUE_V1, 'w1:u1'));
     const data = new FormData(form());
     await act(async () => result.current.action(data));
     expect(result.current.state).toMatchObject({
@@ -111,7 +112,7 @@ describe('Save job and scoring guide', () => {
 
 describe('AIV-P1-165: the job type is guessed from the title', () => {
   it('follows the title until the recruiter picks a job type, then stays hers', () => {
-    const { result } = renderHook(() => useNewJobController('', CATALOGUE_V1));
+    const { result } = renderHook(() => useNewJobController('', CATALOGUE_V1, 'w1:u1'));
     act(() => result.current.onTitleChange('Senior AI Engineer'));
     expect(result.current.jobType).toBe('ai_llm_engineering');
     // A title with no known word keeps the last guess.
@@ -142,7 +143,9 @@ describe('AIV-P1-165: Duplicate an earlier job or rubric', () => {
       { ...copied, name: 'Mentoring', weightPercent: 40, type: 'desirable' },
     ]);
     const { result } = renderHook(() => useCompetencyDraftController(CATALOGUE_V1));
-    await act(async () => result.current.onDuplicate('job-1', 'Staff Backend Engineer · Dune Logistics'));
+    await act(async () =>
+      result.current.onDuplicate('job-1', 'Staff Backend Engineer · Dune Logistics', 'Staff Backend Engineer'),
+    );
     expect(duplicateRubric).toHaveBeenCalledWith('job-1');
     expect(result.current.result).toEqual({ status: 'copied', from: 'Staff Backend Engineer · Dune Logistics' });
     expect(result.current.rows.map((r) => [r.name, r.weightPercent, r.type, r.removed])).toEqual([
@@ -158,7 +161,7 @@ describe('AIV-P1-165: Duplicate an earlier job or rubric', () => {
   ] as const)('a copy that finds nothing or throws leaves the page as it was (%#)', async (arrange, status) => {
     arrange();
     const { result } = renderHook(() => useCompetencyDraftController(CATALOGUE_V1));
-    await act(async () => result.current.onDuplicate('job-1', 'Staff Backend Engineer'));
+    await act(async () => result.current.onDuplicate('job-1', 'Staff Backend Engineer', 'Staff Backend Engineer'));
     expect(result.current.result.status).toBe(status);
     expect(result.current.rows).toEqual([]);
     expect(result.current.drafting).toBe(false);

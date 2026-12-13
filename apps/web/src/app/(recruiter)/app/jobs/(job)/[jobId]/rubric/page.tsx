@@ -20,7 +20,7 @@ export const generateMetadata = jobPageMetadata('rubric');
 // admins and recruiters approve it, a draft directly; the job's hiring owner approves or returns a version sent to
 // them (AIV-P1-014, ADR-014).
 export default async function RubricPage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/rubric'>) {
-  const { jobId } = await params;
+  const [{ jobId }, query] = await Promise.all([params, searchParams]);
   const [loaded, job, t] = await Promise.all([
     loadRubric(jobId),
     loadJob(jobId),
@@ -54,7 +54,9 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       hiringOwner={loadedJob?.hiringOwner ?? null}
       canEdit={loaded.canEdit}
       approver={loaded.approver}
-      link={reviewLink(await searchParams)}
+      link={reviewLink(query)}
+      // Add a job moved here after its save (AIV-P1-481): "Job saved", once.
+      saved={query['saved'] === '1'}
       // A closed job is neither listed again nor sent anywhere from here (AIV-P1-478); the server refuses it too.
       outbound={outboundOn() && header?.job.stage !== 'closed'}
       publication={{

@@ -2,6 +2,8 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { approvesAs } from '@credalent/jobs';
+import { JobSaved } from '@/features/job-new/components/JobSaved.tsx';
+import { useJobSavedNotice } from '@/features/job-new/hooks/useJobSavedNotice.ts';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { RubricDecision } from '@/features/rubric/components/RubricDecision.tsx';
 import { RubricPublish } from '@/features/rubric/components/RubricPublish.tsx';
@@ -22,6 +24,8 @@ type Props = {
   publication: PublicationView;
   /** Sending is on here (OUTBOUND); off in the pilot, where no send or publish button shows (AIV-P1-165). */
   outbound: boolean;
+  /** Add a job just saved this job and moved here (AIV-P1-481). */
+  saved: boolean;
 };
 
 /**
@@ -40,7 +44,9 @@ export function RubricEditable({
   link,
   publication,
   outbound,
+  saved,
 }: Props) {
+  const justSaved = useJobSavedNotice(saved);
   const editor = useRubricEditController(jobId, rubric.edit);
   const panel = decisionPanel(rubric, approver, canEdit, hiringOwner !== null);
   const { review, canReturn, withOwner } = panel;
@@ -57,35 +63,38 @@ export function RubricEditable({
   });
   const view = approverView(rubric, link);
   return (
-    <Rubric
-      // An editor keeps reading the version in force, as edit mode does (AIV-P1-013); the hiring owner reads what was sent.
-      state={{ status: 'ready', rubric: approver && !canEdit ? view.rubric : rubric }}
-      editor={canEdit ? (outbound ? editor : { ...editor, onSend: undefined }) : undefined}
-      hiringOwner={hiringOwner}
-      aside={
-        <>
-          {/* One primary button per view: the approval panel steps aside while the admin edits the rubric. */}
-          {approver && !editor.editing && (review || decision.status !== 'idle') && (
-            <RubricDecision
-              review={review}
-              decision={decision}
-              outdatedLink={view.outdatedLink}
-              canReturn={canReturn}
-              canSend={canSend}
-              withOwner={withOwner}
-            />
-          )}
-        </>
-      }
-      asideEnd={
-        <>
-          {/* job.publish allows the same roles as rubric.edit; the jobs module checks it again. It steps aside while
+    <>
+      {justSaved && <JobSaved />}
+      <Rubric
+        // An editor keeps reading the version in force, as edit mode does (AIV-P1-013); the hiring owner reads what was sent.
+        state={{ status: 'ready', rubric: approver && !canEdit ? view.rubric : rubric }}
+        editor={canEdit ? (outbound ? editor : { ...editor, onSend: undefined }) : undefined}
+        hiringOwner={hiringOwner}
+        aside={
+          <>
+            {/* One primary button per view: the approval panel steps aside while the admin edits the rubric. */}
+            {approver && !editor.editing && (review || decision.status !== 'idle') && (
+              <RubricDecision
+                review={review}
+                decision={decision}
+                outdatedLink={view.outdatedLink}
+                canReturn={canReturn}
+                canSend={canSend}
+                withOwner={withOwner}
+              />
+            )}
+          </>
+        }
+        asideEnd={
+          <>
+            {/* job.publish allows the same roles as rubric.edit; the jobs module checks it again. It steps aside while
               editing too, so the view keeps one primary button. Where sending is off it shows only to unpublish. */}
-          {(outbound || publication.published) && canEdit && !editor.editing && (
-            <RubricPublish publication={publication} publish={publish} />
-          )}
-        </>
-      }
-    />
+            {(outbound || publication.published) && canEdit && !editor.editing && (
+              <RubricPublish publication={publication} publish={publish} />
+            )}
+          </>
+        }
+      />
+    </>
   );
 }

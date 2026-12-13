@@ -5,10 +5,26 @@ import { RECIPIENTS_MAX, type ClientLinks, type ShareView } from '../domain/pack
 type Row = ShareView['recipients'][number];
 type Person = { name: string; email: string };
 
+/** Each row's fields to fix, as `schema` and "no address twice" read them. */
+const rowErrors = (rows: readonly Person[], schema: z.ZodType<Person>): ShareView['errors'] => {
+  const seen = new Set<string>();
+  return rows.map(({ name, email }) => {
+    const parsed = schema.safeParse({ name, email });
+    const fields = new Set(parsed.success ? [] : parsed.error.issues.map((i) => i.path[0]));
+    const key = email.trim().toLowerCase();
+    const duplicate = !fields.has('email') && seen.has(key);
+    seen.add(key);
+    return {
+      ...(fields.has('name') && { name: true as const }),
+      ...(fields.has('email') ? { email: 'invalid' as const } : duplicate && { email: 'duplicate' as const }),
+    };
+  });
+};
+
 /**
  * Who a pack goes to (AIV-P1-218, AIV-P1-306): 1 to 10 rows, each a name and an email, the job's hiring owner offered
- * first. `valid` gives the people when every row passes `schema` and no address is listed twice; otherwise null, with the
- * rows' errors shown.
+ * first. `valid` gives the people when every row passes `schema` and no address is listed twice; otherwise null, and the
+ * rows' errors show from then on, re-checked as the person types, so each clears once fixed (AIV-P1-482).
  */
 export function useRecipients(hiringOwner: ClientLinks['hiringOwner'], schema: z.ZodType<Person>) {
   // A row's key stays with it when another row is removed, so focus and errors stay on the right person.
@@ -17,7 +33,7 @@ export function useRecipients(hiringOwner: ClientLinks['hiringOwner'], schema: z
     hiringOwner ? { key: 0, ...hiringOwner, owner: true } : { key: 0, name: '', email: '', owner: false },
   ];
   const [recipients, setRecipients] = useState<Row[]>(initial);
-  const [errors, setErrors] = useState<ShareView['errors']>([]);
+  const [checked, setChecked] = useState(false);
   return {
     recipients,
     onRecipientChange(index: number, field: 'name' | 'email', value: string) {
@@ -35,26 +51,13 @@ export function useRecipients(hiringOwner: ClientLinks['hiringOwner'], schema: z
         : null,
     onRemove(index: number) {
       setRecipients((rows) => rows.filter((_, i) => i !== index));
-      setErrors((rows) => rows.filter((_, i) => i !== index));
     },
-    errors,
-    clearErrors: () => setErrors([]),
+    errors: checked ? rowErrors(recipients, schema) : [],
+    clearErrors: () => setChecked(false),
     reset: () => setRecipients(initial()),
     valid(): Person[] | null {
-      const seen = new Set<string>();
-      const rowErrors = recipients.map(({ name, email }) => {
-        const parsed = schema.safeParse({ name, email });
-        const fields = new Set(parsed.success ? [] : parsed.error.issues.map((i) => i.path[0]));
-        const key = email.trim().toLowerCase();
-        const duplicate = !fields.has('email') && seen.has(key);
-        seen.add(key);
-        return {
-          ...(fields.has('name') && { name: true as const }),
-          ...(fields.has('email') ? { email: 'invalid' as const } : duplicate && { email: 'duplicate' as const }),
-        };
-      });
-      const ok = recipients.length > 0 && rowErrors.every((e) => Object.keys(e).length === 0);
-      setErrors(ok ? [] : rowErrors);
+      const ok = recipients.length > 0 && rowErrors(recipients, schema).every((e) => Object.keys(e).length === 0);
+      setChecked(!ok);
       return ok ? recipients.map(({ name, email }) => ({ name, email })) : null;
     },
   };

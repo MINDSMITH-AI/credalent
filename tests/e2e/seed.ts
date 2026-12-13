@@ -20,7 +20,13 @@ import { applicationRecords, createIntake, findApplication } from '@credalent/in
 import { createInterviews } from '@credalent/interviews/composition';
 import type { Source } from '@credalent/intake';
 import type { Competency } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import {
+  createApprovedRubricReads,
+  createCatalogueEditor,
+  createCatalogueReads,
+  createJobs,
+} from '@credalent/jobs/composition';
+import { addLeadershipJobTypes } from '@credalent/seed/job-types';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -129,6 +135,13 @@ export default async function seed() {
     ).id;
 
   try {
+    // AIV-P1-483: the leadership job types, published as Pia does in the console, before any spec reads the job types.
+    // Named as the mocked tenant names her (a sign-in renames a user).
+    await addLeadershipJobTypes(
+      createCatalogueEditor(db, createAudit(db)),
+      createCatalogueReads(db),
+      await person('pia.platform@example.com', 'pia.platform'),
+    );
     const alex = await person('alex@example.com', 'Alex Recruiter');
     const demo = await workspaceOf('Demo Hiring Co', alex);
     // AIV-P1-007: the Senior AI Engineer's hiring owner, and an interviewer, who may not add jobs, in Demo Hiring Co.

@@ -334,7 +334,8 @@ describe('the golden set', () => {
   it('AIV-P1-008: every recorded draft is valid against the product schema, and every job type has a case', () => {
     const cases = golden.get('jobs.draftCompetencies') ?? [];
     for (const c of cases) expect(draftCompetenciesSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
-    expect(new Set(cases.map((c) => c.input['jobType'])).size).toBe(10);
+    // AIV-P1-483: the three leadership job types joined the ten.
+    expect(new Set(cases.map((c) => c.input['jobType'])).size).toBe(13);
   });
 
   // AIV-P1-165 (#677 "The draft varies levels and must-have versus nice-to-have"): on @5 a senior title drafted every
@@ -804,7 +805,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       expect(stdout).toMatch(
         /\| Task \| Cases \| Citation validity \| Citation contract \| Claim labelling \| Field match \|/,
       );
-      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 26 \| 100% \(min 100%\) \|/);
+      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 29 \| 100% \(min 100%\) \|/);
     },
     cliTimeout,
   );
