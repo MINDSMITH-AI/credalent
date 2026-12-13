@@ -11,17 +11,14 @@ const AP = 'ap@example.com';
 
 const northStar = (page: Page) => page.getByRole('region', { name: /Interviews per completed hire/ });
 
-/** The Jobs list's "Evidence found" cells ("5 of 8"), summed over the open jobs. */
+/** The Jobs list's "backed" figure, from each active card's ring label ("27% of the 11 assessed people have ... (3 of 11)"), summed. */
 async function evidenceFoundOnJobs(page: Page) {
   await page.goto('/app/jobs');
-  const table = page.getByRole('table', { name: 'Jobs' });
-  await expect(table.getByRole('columnheader', { name: /^Evidence found/ })).toBeVisible();
-  // The Evidence found column only, by its header's place.
-  const cells = await table.evaluate((t) => {
-    const headers = [...t.querySelectorAll('thead th')].map((th) => th.textContent?.trim() ?? '');
-    const at = headers.findIndex((h) => h.startsWith('Evidence found'));
-    return [...t.querySelectorAll('tbody tr')].map((tr) => tr.children[at]?.textContent?.trim() ?? '');
-  });
+  await expect(page.getByRole('article').first()).toBeVisible();
+  const cells = await page
+    .getByRole('article')
+    .getByRole('img')
+    .evaluateAll((all) => all.map((img) => /\((\d+ of \d+)\)$/.exec(img.getAttribute('aria-label') ?? '')?.[1] ?? ''));
   return cells
     .map((text) => /^(\d+) of (\d+)$/.exec(text))
     .filter((m) => m !== null)

@@ -112,8 +112,8 @@ for (const theme of themes)
     await expect(main).toContainText('9 CVs · 8 assessed');
 
     await page.goto('/app/jobs');
-    const row = main.getByRole('row').filter({ hasText: JOB });
-    // The Assessed column; the same figure the Desk card names.
+    const row = main.getByRole('article').filter({ hasText: JOB });
+    // The card's Evidence stage; the same figure the Desk card names.
     await expect(row).toContainText('8');
     await expectAccessible(page);
 

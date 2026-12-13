@@ -108,7 +108,7 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await send.click();
   await expect(r.getByText(/^Sent to the hiring owner\./)).toBeVisible();
   await r.goto('/app/jobs');
-  const row = r.getByRole('row').filter({ has: r.getByRole('link', { name: title }) });
+  const row = r.getByRole('article').filter({ has: r.getByRole('link', { name: title }) });
   await expect(row).toContainText('Scoring guide approval pending');
   await expectAccessibleInBothThemes(r);
   await row.getByRole('link', { name: title }).click();

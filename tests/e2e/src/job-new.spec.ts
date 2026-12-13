@@ -11,6 +11,7 @@ const open = async (page: Page, email = 'alex@example.com') => {
   await page.goto('/app/jobs/new');
   await expect(page.getByRole('heading', { level: 1, name: 'Add a job' })).toBeVisible();
 };
+const steps = (page: Page) => page.getByRole('list', { name: 'Steps' }).getByRole('listitem');
 const draft = (page: Page) => page.getByRole('button', { name: 'Draft competencies' });
 
 for (const theme of themes) {
@@ -18,16 +19,17 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByText('1. Describe')).toHaveAttribute('aria-current', 'step');
+    await expect(steps(page).first()).toHaveAttribute('aria-current', 'step');
     await expect(page.getByText('The job type sets which kinds of work count as evidence.')).toBeVisible();
     await expectAccessible(page);
 
-    const jobType = page.getByLabel('Job type');
-    await jobType.focus();
-    await jobType.selectOption({ label: 'AI and LLM engineering' });
-    await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Job title')).toBeFocused();
+    // R-JobNew: the title comes first, then the job type.
+    await page.getByLabel('Job title').focus();
     await page.keyboard.type('Senior AI Engineer');
+    await page.keyboard.press('Tab');
+    const jobType = page.getByLabel('Job type');
+    await expect(jobType).toBeFocused();
+    await jobType.selectOption({ label: 'AI and LLM engineering' });
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Job description')).toBeFocused();
     await page.keyboard.type('LLM systems in production for merchant support.');
@@ -45,8 +47,8 @@ for (const theme of themes) {
     await expect(draft(page)).toBeFocused();
     // AIV-P1-165 "Save appears only when there is a draft to save": until then Draft is the one primary button.
     // Drafting is job-draft.spec.ts (AIV-P1-008) and saving job-save.spec.ts (AIV-P1-010).
-    await expect(page.getByRole('button', { name: 'Save job and scoring guide' })).toHaveCount(0);
-    await expect(page.getByText('4. Approve')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue to approval' })).toHaveCount(0);
+    await expect(steps(page).last()).toContainText('Publish');
     await expect(page).toHaveURL(/\/app\/jobs\/new$/);
   });
 }
@@ -102,12 +104,7 @@ test('Scenario: The job type is guessed from the title, and she can change it (A
 
 test('Scenario Outline: Short step names (AIV-P1-382), with no hiring owner yet', async ({ page }) => {
   await open(page, 'nadia@example.com');
-  await expect(page.getByRole('navigation', { name: 'Steps' }).getByRole('listitem')).toHaveText([
-    '1. Describe',
-    '2. Draft',
-    '3. Review',
-    '4. Approve',
-  ]);
+  await expect(steps(page)).toContainText(['Job', 'Competencies', 'Approve scoring guide', 'Publish']);
   await expect(page.getByText('who signs off the hire, approves')).toHaveCount(0);
   // Inviting one is offered, never required: the field is marked optional and says who approves.
   await expect(page.getByText('Hiring ownerOptional')).toBeVisible();

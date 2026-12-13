@@ -35,13 +35,16 @@ for (const theme of themes) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await fill(page, 'Senior AI Engineer', DESCRIPTION);
     // AIV-P1-165 "Save appears only when there is a draft to save".
-    const saveButton = page.getByRole('button', { name: 'Save job and scoring guide' });
+    const saveButton = page.getByRole('button', { name: 'Continue to approval' });
     await expect(saveButton).toHaveCount(0);
     await draftButton(page).focus();
     await page.keyboard.press('Enter');
 
     await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
-    await expect(page.getByText('2. Draft')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByRole('list', { name: 'Steps' }).getByRole('listitem').nth(1)).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
     await expect(saveButton).toBeVisible();
     // AIV-P1-165 "After drafting, the job fields collapse and the list leads": one line to expand, which takes the
     // focus, and at 1280 x 800 the stepper, the summary and the first competencies share the screen.
@@ -210,21 +213,23 @@ for (const theme of themes) {
 test('Scenario: The longer draft stays a draft the recruiter decides on', async ({ page, context }) => {
   const title = `Long QA Engineer ${Date.now()}`;
   await draftLong(page, title);
-  await expect(page.getByText('Nothing is saved until you choose Save job and scoring guide.')).toBeVisible();
+  await expect(page.getByText('Nothing is saved until you choose Continue to approval.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove Bug Reporting' }).click();
   // Nothing was saved by drafting or removing: another tab's Jobs list has no such job.
   const jobs = await context.newPage();
-  await jobs.goto('/app/jobs');
-  await expect(jobs.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(jobs.getByText(title)).toHaveCount(0);
+  for (const tab of ['drafts', 'active']) {
+    await jobs.goto(`/app/jobs?filter=${tab}`);
+    await expect(jobs.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(jobs.getByText(title)).toHaveCount(0);
+  }
 
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByText(/Job saved\. These competencies are now version 1/)).toBeVisible();
 
   // Version 1, a draft, with exactly the rows she kept (the drafted ones; the two suggestions were left unticked,
   // AIV-P1-289) and weights totalling 100.
-  await jobs.reload();
-  await expect(jobs.getByRole('row').filter({ has: jobs.getByRole('link', { name: title }) })).toContainText(
+  await jobs.goto('/app/jobs?filter=drafts');
+  await expect(jobs.getByRole('article').filter({ has: jobs.getByRole('link', { name: title }) })).toContainText(
     'Draft, needs approval',
   );
   await jobs.getByRole('link', { name: title }).click();
@@ -268,7 +273,7 @@ test('Scenario: Drafting in progress, then the AI service fails', async ({ page 
   await expect(rowOf(page, 'Assistant operations')).toBeVisible();
   await page.getByRole('button', { name: 'Remove Assistant operations' }).click();
   // A job is saved with its scoring guide: saving with no competency kept asks for one and stores nothing.
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Continue to approval' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Keep at least' })).toHaveText(
     'Keep at least one competency to save the job and scoring guide.',
   );
@@ -300,7 +305,11 @@ test('Scenario: Nothing is saved by drafting', async ({ page }) => {
   await page.getByLabel('Job title').press('Enter');
   await expect(page).toHaveURL(/\/app\/jobs\/new$/);
   await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Unsaved Draft Engineer')).toHaveCount(0);
+  // The page's save button sits before the form in the page: it must not be the form's default button.
+  await expect(page.getByRole('heading', { level: 1, name: 'Job saved' })).toHaveCount(0);
+  for (const tab of ['drafts', 'active']) {
+    await page.goto(`/app/jobs?filter=${tab}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+    await expect(page.getByText('Unsaved Draft Engineer')).toHaveCount(0);
+  }
 });

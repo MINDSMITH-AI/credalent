@@ -10,7 +10,12 @@ export default withReportedError('recruiter', function JobsError({ retry }: { er
   const t = useTranslations();
   return (
     <>
-      <JobsHeader title={t('shell.nav.jobs')} hints={jobsHints(t)} add={t('jobsList.add')} />
+      <JobsHeader
+        title={t('shell.nav.jobs')}
+        intro={t('jobsList.intro')}
+        hints={jobsHints(t)}
+        add={t('jobsList.add')}
+      />
       <JobsList view={{ status: 'error', onRetry: retry }} />
     </>
   );

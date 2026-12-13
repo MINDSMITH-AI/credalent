@@ -62,6 +62,16 @@ describe('Vbar', () => {
   });
 });
 
+describe('Pipeline countLabel', () => {
+  it('speaks the label for a dash and hides the dash', () => {
+    render(
+      <Pipeline mini stages={[{ label: 'Interview', count: '—', countLabel: 'Not yet available', href: '#i' }]} />,
+    );
+    expect(screen.getByRole('link').textContent).toBe('—Not yet available Interview');
+    expect(screen.getByText('—').getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
 describe('Pipeline', () => {
   it('links each stage with its count, and marks the current one', () => {
     render(

@@ -12,96 +12,86 @@ import { approvedWorkspace } from './workspaces.ts';
 // "Demo Hiring Co", where the add-job spec adds jobs.
 const AP = 'ap@example.com';
 
-const row = (page: Page, title: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
+// AIV-P1-507: each job is a card (an article); its title is the card's link.
+const card = (page: Page, title: string) =>
+  page.getByRole('article').filter({ has: page.getByRole('link', { name: title, exact: true }) });
 
-test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
+test('Scenario: The seeded workspace draws a card per active job', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
-  // AIV-P1-283: "Needs your action" counts My desk's cards for these jobs, at least the draft scoring guide to approve;
-  // other specs on this database add more.
-  for (const name of ['All 5', /^Needs your action [1-9]\d*$/, 'Scoring guide not approved 1'])
+  // Four approved jobs are Active and the draft scoring guide is under Drafts (seed.ts).
+  for (const name of ['Active 4', 'Drafts 1', 'Closed 0'])
     await expect(page.getByRole('radio', { name })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add a job' })).toHaveAttribute('href', '/app/jobs/new');
+  // The assistant strip: its question and the two tools an agent would call.
+  await expect(page.getByRole('button', { name: 'Which job is furthest behind?' })).toBeVisible();
+  for (const tool of ['list_jobs', 'create_job_draft'])
+    await expect(page.getByText(tool, { exact: true })).toBeVisible();
 
-  const sae = row(page, 'Senior AI Engineer');
+  const sae = card(page, 'Senior AI Engineer');
   await expect(sae).toContainText('Engineering · DIFC, Dubai');
-  await expect(sae.getByRole('cell')).toHaveText([
-    'Senior AI EngineerEngineering · DIFC, Dubai',
-    'Head of Engineering',
-    // AIV-P1-283: the job header's current step; Round 1's interviews are under way (seed.ts).
-    /^Round \d$/,
-    // A count is the bare number; the Assessed header carries Observed (AIV-P1-383). AIV-P1-328: under it, the highest
-    // score in the one notation.
-    /^\d+Highest \d+ of 100(up to \d+ if claims hold)?$/,
-    // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
-    /^(—Not yet available|\d+ of \d+)$/,
-    'Approved',
-    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Request evidence from 3"), or
-    // "Add CVs" (the button, AIV-P1-165) when nothing else waits.
-    /^(Add CVs|Review top \d|Request evidence from \d+|Send shortlist|Decide Round 2|Open candidates)$/,
+  // The mini pipeline's four stages, each a link to that stage of the job.
+  await expect(sae.getByRole('listitem')).toHaveText([
+    /^\d+ Applied$/,
+    /^\d+ Evidence$/,
+    /^— Interview$/,
+    /^— Decision$/,
   ]);
+  // The evidence percentage counts backed people only and states its basis; none assessed is "Not yet available".
+  await expect(sae.getByText('backed by evidence')).toBeVisible();
+  await expect(sae.getByText('Observed', { exact: true })).toBeVisible();
+  await expect(
+    sae.getByRole('img', { name: /^\d+% of the \d+ assessed people? (has|have) a competency backed by evidence/ }),
+  ).toBeVisible();
+  // The pace chip always carries a word.
+  await expect(sae.getByText(/^(On pace|Needs your action|Just opened|Scoring guide not approved)$/)).toBeVisible();
+  // AIV-P1-283: the job header's current step; Round 1's interviews are under way (seed.ts).
+  await expect(sae).toContainText(/Stage\s*Round \d/);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
     'href',
     /^\/app\/jobs\/[0-9a-f-]+\/candidates$/,
   );
 });
 
-test('Scenario: A job without an approved scoring guide is not assessed', async ({ page }) => {
+test('Scenario: A job without an approved scoring guide is a draft, and is not assessed', async ({ page }) => {
   await signIn(page, { email: AP });
-  await page.goto('/app/jobs');
-  await expect(row(page, 'Senior Product Designer').getByRole('cell')).toHaveText([
-    'Senior Product DesignerDesign · Abu Dhabi',
-    'Design Director',
-    // AIV-P1-283: the job header's current step, not the stored "Writing the scoring guide".
-    'Scoring guide',
-    // AIV-P1-165: a zero count is "0", with no "Observed" chip; AIV-P1-328: no score, and it says why.
-    '0No one assessed yet',
-    'Starts after scoring guide approval',
-    'Draft, needs approval',
-    'Approve the scoring guide',
-  ]);
-  await expect(
-    row(page, 'Senior Product Designer').getByRole('link', { name: 'Approve the scoring guide' }),
-  ).toHaveAttribute('href', /\/rubric$/);
-  await expect(
-    row(page, 'Senior Product Designer').getByRole('link', { name: 'Senior Product Designer' }),
-  ).toHaveAttribute('href', /\/rubric$/);
+  await page.goto('/app/jobs?filter=drafts');
+  const draft = card(page, 'Senior Product Designer');
+  await expect(draft).toContainText('Design · Abu Dhabi');
+  await expect(draft.getByText('Scoring guide not approved')).toBeVisible();
+  // No ring before approval: nothing is assessed, and it says so (AGENTS.md 1.7).
+  await expect(draft.getByRole('img')).toHaveCount(0);
+  await expect(draft.getByText('Not yet available').first()).toBeAttached();
+  await expect(draft.getByRole('link', { name: 'Approve the scoring guide' })).toHaveAttribute('href', /\/rubric$/);
+  await expect(draft.getByRole('link', { name: 'Senior Product Designer' })).toHaveAttribute('href', /\/rubric$/);
 });
 
-// mutation check: made the rubricNotApproved filter match every row -> this test failed (the tab read "Scoring guide not approved 5")
-test('Scenario: Filter to rubrics not approved, by keyboard, kept in the URL', async ({ page }) => {
+// mutation check: made the drafts filter match every row -> this test failed (the tab read "Drafts 5")
+test('Scenario: Filter to drafts, by keyboard, kept in the URL', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
-  await expect(page.getByRole('radio', { name: 'All 5' })).toBeChecked();
-  await hydrated(page.getByRole('radio', { name: 'All 5' }));
-  // The intro's two definitions (AIV-P1-383) and the header's Add a job link come before the filter in the tab order.
-  await page.getByRole('button', { name: 'What is a scoring guide?' }).focus();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'What is Observed?' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Add a job' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('radio', { name: 'All 5' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Active 4' })).toBeChecked();
+  await hydrated(page.getByRole('radio', { name: 'Active 4' }));
+  await page.getByRole('radio', { name: 'Active 4' }).focus();
   await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: 'Scoring guide not approved 1' })).toBeChecked();
-  await expect(page).toHaveURL(/\?filter=rubricNotApproved$/);
-  const links = page.getByRole('table', { name: 'Jobs' }).getByRole('link');
-  await expect(links).toHaveText(['Senior Product Designer', 'Approve the scoring guide']);
+  await expect(page.getByRole('radio', { name: 'Drafts 1' })).toBeChecked();
+  await expect(page).toHaveURL(/\?filter=drafts$/);
+  const titles = page.getByRole('article').getByRole('heading');
+  await expect(titles).toHaveText(['Senior Product Designer']);
   await page.reload();
-  await expect(links).toHaveText(['Senior Product Designer', 'Approve the scoring guide']);
-  // Tab moves on from the tabs into the table, to the job's link.
-  await page.getByRole('radio', { name: 'Scoring guide not approved 1' }).focus();
+  await expect(titles).toHaveText(['Senior Product Designer']);
+  // Tab moves on from the tabs into the first card, to the job's link.
+  await page.getByRole('radio', { name: 'Drafts 1' }).focus();
   await page.keyboard.press('Tab');
-  await expect(links.first()).toBeFocused();
+  await expect(page.getByRole('article').getByRole('link').first()).toBeFocused();
 });
 
 test('Scenario: Empty workspace', async ({ page }) => {
   await signIn(page, { email: 'nadia@example.com' });
   await page.goto('/app/jobs');
-  await expect(page.getByText('No jobs yet.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Add a job' })).toHaveAttribute('href', '/app/jobs/new');
+  await expect(page.getByRole('heading', { name: 'No jobs yet' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add a job' }).first()).toHaveAttribute('href', '/app/jobs/new');
   await expect(page.getByRole('radio')).toHaveCount(0);
 });
 
@@ -111,23 +101,24 @@ for (const theme of themes) {
     await signIn(page, { email: AP });
     await page.goto('/app/jobs');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('radio', { name: 'All 5' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Active 4' })).toBeVisible();
     await expectAccessible(page);
-    // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283), and
-    // so does a next action read from My desk ("Request evidence from 3", AIV-P1-321); a next action that is a button stays.
-    const table = page.getByRole('table', { name: 'Jobs' });
+    // The stage, evidence and pace figures move with what other specs on this database do (AIV-P1-283), and so does a
+    // next action read from My desk (AIV-P1-321): the cards' facts and rings are masked, the layout stays.
     await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
       fullPage: true,
       mask: [
-        table.locator('tbody td:nth-child(3), tbody td:nth-child(5)'),
-        table.locator('tbody td:nth-child(7)').filter({ hasNot: page.getByRole('link') }),
-        page.getByRole('radio', { name: /^Needs your action/ }),
+        page.getByRole('article').locator('dl'),
+        page.getByRole('article').getByRole('img'),
+        page.getByRole('article').getByRole('listitem'),
+        page.getByRole('article').getByText(/^(On pace|Needs your action|Just opened)$/),
+        page.getByRole('radio', { name: /^Active / }),
       ],
     });
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: 'nadia@example.com' });
     await page.goto('/app/jobs');
-    await expect(page.getByText('No jobs yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No jobs yet' })).toBeVisible();
     await expectAccessible(page);
   });
 }
@@ -138,26 +129,22 @@ test('Scenario: A hiring owner sees only granted jobs, with the same stage and c
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   // Read once the row is drawn: read straight after the navigation it came back empty (run 48262049437).
-  await expect(row(page, 'Senior AI Engineer')).toHaveCount(1);
-  // Stage, Assessed and Evidence found; the hiring owner's Next action is read, not a button.
-  const cells = (p: Page) =>
-    row(p, 'Senior AI Engineer')
-      .getByRole('cell')
-      .evaluateAll((all) => all.slice(2, 5).map((cell) => cell.textContent));
+  await expect(card(page, 'Senior AI Engineer')).toHaveCount(1);
+  // The stage line; the hiring owner's next action is read, not a button.
+  const cells = (p: Page) => card(p, 'Senior AI Engineer').locator('dl > div').first().textContent();
   const adminSees = await cells(page);
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
   await page.goto('/app/jobs');
-  await expect(row(page, 'Senior AI Engineer')).toHaveCount(1);
+  await expect(card(page, 'Senior AI Engineer')).toHaveCount(1);
   expect(await cells(page)).toEqual(adminSees);
   // Head of Engineering is granted the jobs they own (seed.ts), never Senior Product Manager, Payments.
-  await expect(row(page, 'Senior Product Manager, Payments')).toHaveCount(0);
-  await expect(page.getByRole('radio', { name: /^All \d+$/ })).not.toHaveAccessibleName('All 5');
+  await expect(card(page, 'Senior Product Manager, Payments')).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /^Active \d+$/ })).not.toHaveAccessibleName('Active 4');
 });
 
-// AIV-P1-283 "Needs your action matches My desk": a workspace of its own whose one job has a scoring guide to approve,
-// so My desk's cards are all this job's; the Jobs list's count is My desk's.
-test('Scenario: Needs your action matches My desk', async ({ page }) => {
+// A workspace of its own whose one job has a scoring guide to approve: it is a draft, and its card says the guide comes first.
+test('Scenario: A job My desk holds a card for is a draft with its scoring guide first', async ({ page }) => {
   const email = `needs.${Date.now()}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(email, `Needs ${Date.now()}`);
   const db = createDb(databaseUrl, { max: 1 });
@@ -190,11 +177,6 @@ test('Scenario: Needs your action matches My desk', async ({ page }) => {
     await db.$client.end();
   }
   await signIn(page, { email });
-  await page.goto('/app');
-  const lead = page.getByText(/\. \d+ things? needs? you today\./);
-  await expect(lead).toBeVisible();
-  const desk = Number(/\. (\d+) thing/.exec((await lead.textContent()) ?? '')?.[1]);
-  expect(desk).toBeGreaterThan(0);
-  await page.goto('/app/jobs');
-  await expect(page.getByRole('radio', { name: `Needs your action ${desk}` })).toBeVisible();
+  await page.goto('/app/jobs?filter=drafts');
+  await expect(card(page, 'Senior QA Automation Engineer').getByText('Scoring guide not approved')).toBeVisible();
 });

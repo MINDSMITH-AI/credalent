@@ -14,24 +14,23 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const show = (view: JobsListView) =>
+const show = (view: JobsListView, canImport = false) =>
   render(
     <IntlProvider {...intl}>
-      <JobsList view={view} />
+      <JobsList view={view} canImport={canImport} />
     </IntlProvider>,
   );
 
 describe('Scenario: Loading and error', () => {
-  it('a slow request shows a table skeleton', () => {
+  it('a slow request shows card skeletons and announces it', () => {
     show({ status: 'loading' });
-    expect(screen.getByRole('table', { name: 'Jobs' }).getAttribute('aria-busy')).toBe('true');
     expect(screen.getByRole('status').textContent).toBe('Loading jobs…');
   });
 
   it('a failed request says so and retries', async () => {
     const onRetry = vi.fn();
     show({ status: 'error', onRetry });
-    expect(screen.getByRole('alert').textContent).toBe('We could not load your jobs. Try again.');
+    expect(screen.getByRole('alert').textContent).toContain('We could not load your jobs. Try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -44,6 +43,7 @@ const qa = (more: Partial<JobRow>): JobRow => ({
   location: 'Dubai, hybrid',
   stage: 'defining_rubric',
   rubric: { approved: true, latest: 'approved' },
+  imported: 21,
   assessed: 11,
   backed: 3,
   step: 'interviews',
@@ -55,174 +55,159 @@ const qa = (more: Partial<JobRow>): JobRow => ({
   clientId: null,
   ...more,
 });
-const cellsOf = (row: JobRow) => {
-  show({
-    status: 'ready',
-    total: 1,
-    filter: 'all',
-    counts: { all: 1, needsAction: row.needsYou, rubricNotApproved: 0, closed: 0 },
-    onFilterChange: () => {},
-    rows: [row],
-    clients: null,
-    client: '',
-    onClientChange: () => {},
-  });
-  const [, tr] = screen.getAllByRole('row');
-  return within(tr as HTMLElement)
-    .getAllByRole('cell')
-    .map((cell) => cell.textContent);
-};
+const ready = (rows: JobRow[], more: Partial<Extract<JobsListView, { status: 'ready' }>> = {}): JobsListView => ({
+  status: 'ready',
+  total: rows.length,
+  filter: 'active',
+  counts: { active: rows.length, drafts: 0, closed: 0 },
+  onFilterChange: () => {},
+  rows,
+  clients: null,
+  client: '',
+  onClientChange: () => {},
+  onAsk: null,
+  ...more,
+});
+const card = (title: string) => within(screen.getByRole('heading', { name: title }).closest('article') as HTMLElement);
 
-describe('Rows', () => {
-  // AIV-P1-283 "Stage follows the job": the stored stage still reads defining_rubric, the header's step wins.
-  it('an approved job with 11 of 21 assessed: its stage is the header current step, counts with their basis', () => {
-    expect(cellsOf(qa({}))).toEqual([
-      'QA Automation EngineerQuality · Dubai, hybrid',
-      'Not assigned',
-      'Interviews',
-      '11',
-      '3 of 11',
-      'Approved',
-      'Chase 2 evidence requests',
+describe('AIV-P1-507 Scenario: The jobs list draws a card per job', () => {
+  it('a card has its title, place, pipeline, evidence percentage with its basis and a pace chip with a word', () => {
+    show(ready([qa({})]));
+    const c = card('QA Automation Engineer');
+    expect(c.getByRole('link', { name: 'QA Automation Engineer' }).getAttribute('href')).toBe(
+      '/app/jobs/j1/candidates',
+    );
+    expect(c.getByText('Quality · Dubai, hybrid')).toBeTruthy();
+    expect(c.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '21 Applied',
+      '11 Evidence',
+      '—Not yet available Interview',
+      '—Not yet available Decision',
     ]);
-    expect(screen.queryByText('Writing the scoring guide')).toBeNull();
+    expect(
+      c.getByRole('img', { name: /^27% of the 11 assessed people have a competency backed by evidence/ }),
+    ).toBeTruthy();
+    expect(c.getByText('backed by evidence')).toBeTruthy();
+    expect(c.getByText('Observed')).toBeTruthy();
+    expect(c.getByText('Needs your action')).toBeTruthy();
+    expect(c.getByText('Approved')).toBeTruthy();
+    expect(c.getByText('Interviews')).toBeTruthy();
   });
 
-  // AIV-P1-283 "Evidence found and its basis".
-  it.each([
-    [0, 0, '—Not yet available'],
-    [11, 0, '0 of 11'],
-    [11, 3, '3 of 11'],
-  ])('%i assessed, %i with a backed competency: Evidence found reads "%s"', (assessed, backed, shown) => {
-    expect(cellsOf(qa({ assessed, backed }))[4]).toBe(shown);
-  });
-
-  // AIV-P1-383 "Basis in the header": the marker sits once on the Assessed and Evidence found headers, never in a cell.
-  // SAFETY: mutation check: dropped the basis from the column map -> this test failed
-  it('states Observed once in the Assessed and Evidence found headers, not in any cell', () => {
-    cellsOf(qa({}));
-    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headers).toContain('AssessedObserved');
-    expect(headers).toContain('Evidence foundObserved');
-    expect(within(screen.getAllByRole('row')[1] as HTMLElement).queryByText('Observed')).toBeNull();
+  // AIV-P1-283 "Evidence found and its basis", AGENTS.md 1.6.
+  it('with no one assessed there is no ring: "Not yet available"; with none backed it reads 0%', () => {
+    show(ready([qa({ assessed: 0, backed: 0 })]));
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(card('QA Automation Engineer').getAllByText('Not yet available').length).toBeGreaterThan(0);
+    // The basis marker goes with a number: never "Observed" beside "Not yet available".
+    expect(card('QA Automation Engineer').queryByText('Observed')).toBeNull();
+    cleanup();
+    show(ready([qa({ backed: 0 })]));
+    expect(screen.getByRole('img', { name: /^0% of the 11/ })).toBeTruthy();
   });
 
   it('a latest interview round names the stage, a closed job reads "Closed", every step done "Decisions recorded"', () => {
-    expect(cellsOf(qa({ round: { n: 1, name: null } }))[2]).toBe('Round 1');
+    show(ready([qa({ round: { n: 1, name: null } })]));
+    expect(card('QA Automation Engineer').getByText('Round 1')).toBeTruthy();
     cleanup();
-    expect(cellsOf(qa({ stage: 'closed' }))[2]).toBe('Closed');
+    show(ready([qa({ stage: 'closed' })]));
+    expect(card('QA Automation Engineer').getByText('Closed')).toBeTruthy();
     cleanup();
-    expect(cellsOf(qa({ step: null }))[2]).toBe('Decisions recorded');
+    show(ready([qa({ step: null })]));
+    expect(card('QA Automation Engineer').getByText('Decisions recorded')).toBeTruthy();
+  });
+
+  it('the tabs are Active, Drafts and Closed with their counts', () => {
+    show(ready([qa({})], { counts: { active: 6, drafts: 2, closed: 9 } }));
+    for (const name of ['Active 6', 'Drafts 2', 'Closed 9']) expect(screen.getByRole('radio', { name })).toBeTruthy();
+  });
+});
+
+describe('AIV-P1-507: where Applied leads', () => {
+  it('to Add CVs for those who may import, else to the ranking', () => {
+    show(ready([qa({ id: 'j9' })]), true);
+    expect(
+      card('QA Automation Engineer')
+        .getByRole('link', { name: /Applied/ })
+        .getAttribute('href'),
+    ).toBe('/app/jobs/j9/import');
+    cleanup();
+    show(ready([qa({ id: 'j9' })]), false);
+    expect(
+      card('QA Automation Engineer')
+        .getByRole('link', { name: /Applied/ })
+        .getAttribute('href'),
+    ).toBe('/app/jobs/j9/candidates');
+  });
+});
+
+describe('AIV-P1-507 Scenario: the assistant strip', () => {
+  it('a member who may ask sees the question and both tools, and the question goes to the drawer', async () => {
+    const ask = vi.fn();
+    show(ready([qa({})], { onAsk: ask }));
+    expect(screen.getByText('list_jobs')).toBeTruthy();
+    expect(screen.getByText('create_job_draft')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Which job is furthest behind?' }));
+    expect(ask).toHaveBeenCalledWith('Which job is furthest behind?');
+  });
+
+  it('a member who may not ask has no strip', () => {
+    show(ready([qa({})]));
+    expect(screen.queryByText('list_jobs')).toBeNull();
+  });
+});
+
+describe('Scenario: Empty states', () => {
+  it('a workspace with no jobs names what is missing and offers "Add a job" to those who may', () => {
+    show(ready([], { total: 0 }), true);
+    expect(screen.getByRole('heading', { name: 'No jobs yet' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a job' }).getAttribute('href')).toBe('/app/jobs/new');
+    cleanup();
+    show(ready([], { total: 0 }), false);
+    expect(screen.queryByRole('link', { name: 'Add a job' })).toBeNull();
+  });
+
+  it('a tab with no job says so, with no Add a job', () => {
+    show(ready([], { total: 3, filter: 'closed' }), true);
+    expect(screen.getByText('No jobs match this tab.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add a job' })).toBeNull();
   });
 });
 
 describe("AIV-P1-056: an agency sees each job's client", () => {
-  it('shows a Client column, "Our team" for its own jobs, and a client filter', async () => {
+  it('shows the client on the card and a client filter that reports the opaque id', async () => {
     const onClientChange = vi.fn();
-    const job = {
-      title: 'Staff Backend Engineer',
-      team: null,
-      location: null,
-      stage: 'defining_rubric',
-      rubric: { approved: false, latest: 'draft' },
-      assessed: 0,
-      backed: 0,
-      step: null,
-      round: null,
-      needsYou: 0,
-      nextAction: null,
-      hiringOwner: 'Faisal Client',
-    } as const;
-    show({
-      status: 'ready',
-      total: 2,
-      filter: 'all',
-      counts: { all: 2, needsAction: 0, rubricNotApproved: 2, closed: 0 },
-      onFilterChange: () => {},
-      rows: [
-        { ...job, id: 'j1', client: 'Dune Logistics', clientId: 'c1' },
-        { ...job, id: 'j2', title: 'Recruitment Coordinator', client: null, clientId: null },
-      ],
-      clients: [{ id: 'c1', name: 'Dune Logistics' }],
-      client: '',
-      onClientChange,
-    });
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toContain('Client');
-    const [, first, second] = screen.getAllByRole('row');
-    expect(within(first as HTMLElement).getAllByRole('cell')[1]?.textContent).toBe('Dune Logistics');
-    expect(within(second as HTMLElement).getAllByRole('cell')[1]?.textContent).toBe('Our team');
+    show(
+      ready([qa({ client: 'Dune Logistics', clientId: 'c1', team: null, location: null })], {
+        clients: [{ id: 'c1', name: 'Dune Logistics' }],
+        onClientChange,
+      }),
+    );
+    expect(card('QA Automation Engineer').getByText('Dune Logistics')).toBeTruthy();
     await userEvent.selectOptions(screen.getByLabelText('Client'), 'Dune Logistics');
-    // AIV-P1-165: the filter works by the client's opaque id, which is what the URL carries.
     expect(onClientChange).toHaveBeenCalledWith('c1');
   });
 });
 
-// AIV-P1-101: one approved job, as an admin or recruiter (canImport) or anyone else.
-const withImport = (canImport: boolean, more: Partial<JobRow> = {}) =>
-  render(
-    <IntlProvider {...intl}>
-      <JobsList
-        canImport={canImport}
-        view={{
-          status: 'ready',
-          total: 1,
-          filter: 'all',
-          counts: { all: 1, needsAction: 0, rubricNotApproved: 0, closed: 0 },
-          onFilterChange: () => {},
-          rows: [
-            {
-              id: '0190d4a2-0000-7000-9000-000000001031',
-              title: 'Senior AI Engineer',
-              team: null,
-              location: null,
-              stage: 'round_1',
-              rubric: { approved: true, latest: 'approved' },
-              assessed: 64,
-              backed: 0,
-              step: null,
-              round: null,
-              needsYou: 0,
-              nextAction: null,
-              hiringOwner: null,
-              client: null,
-              clientId: null,
-              ...more,
-            },
-          ],
-          clients: null,
-          client: '',
-          onClientChange: () => {},
-        }}
-      />
-    </IntlProvider>,
-  );
-
-describe('AIV-P1-101, AIV-P1-165: "Add CVs" on each row', () => {
-  it("links an admin or recruiter to the job's Add CVs page, by its opaque id", () => {
-    withImport(true);
-    expect(screen.getByRole('link', { name: 'Add CVs' }).getAttribute('href')).toBe(
-      '/app/jobs/0190d4a2-0000-7000-9000-000000001031/import',
-    );
-  });
-
-  it('is not offered to a hiring owner or interviewer', () => {
-    withImport(false);
+describe('AIV-P1-101, AIV-P1-165: the next action is the button', () => {
+  const id = '0190d4a2-0000-7000-9000-000000001031';
+  it('an approved job with nothing else known to do: "Add CVs" opens the Add CVs page, for admins and recruiters only', () => {
+    show(ready([qa({ id, nextAction: null, assessed: 0, backed: 0 })]), true);
+    expect(screen.getByRole('link', { name: 'Add CVs' }).getAttribute('href')).toBe(`/app/jobs/${id}/import`);
+    cleanup();
+    show(ready([qa({ id, nextAction: null, assessed: 0, backed: 0 })]), false);
     expect(screen.queryByRole('link', { name: 'Add CVs' })).toBeNull();
   });
-});
 
-describe('AIV-P1-165 Scenario: The next action is the button', () => {
-  it('an approved job with no candidates: the cell is the "Add CVs" button, and the count is "0" with no chip', () => {
-    withImport(true, { assessed: 0 });
-    const cells = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell');
-    expect(cells.at(-1)?.textContent).toBe('Add CVs');
-    expect(cells[3]?.textContent).toBe('0');
-  });
-
-  it('a scoring guide to approve: the button is "Approve the scoring guide", opening the scoring guide page, and nothing else', () => {
-    withImport(true, { rubric: { approved: false, latest: 'draft' }, nextAction: { kind: 'approve_rubric' } });
+  it('a scoring guide to approve: "Approve the scoring guide" opens the scoring guide, with the guide first on the title link', () => {
+    show(
+      ready([
+        qa({ id, rubric: { approved: false, latest: 'draft' }, nextAction: { kind: 'approve_rubric' }, assessed: 0 }),
+      ]),
+      true,
+    );
     expect(screen.getByRole('link', { name: 'Approve the scoring guide' }).getAttribute('href')).toBe(
-      '/app/jobs/0190d4a2-0000-7000-9000-000000001031/rubric',
+      `/app/jobs/${id}/rubric`,
     );
     expect(screen.queryByRole('link', { name: 'Add CVs' })).toBeNull();
   });
