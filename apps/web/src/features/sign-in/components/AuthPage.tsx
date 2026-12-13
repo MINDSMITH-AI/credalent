@@ -63,7 +63,7 @@ function Proof({ name, role, backed, upTo, ringLabel, unit, upToLine, unavailabl
         </span>
       </div>
       <div className="flex items-center gap-3">
-        <Ring size="summary" value={backed} upTo={upTo} label={ringLabel} unit={unit} unavailableLabel={unavailable} />
+        <Ring size="compact" value={backed} upTo={upTo} label={ringLabel} unit={unit} unavailableLabel={unavailable} />
         <span className="text-meta text-text-3">{upToLine}</span>
       </div>
       <p className="text-body text-text">{evidence}</p>
@@ -96,14 +96,14 @@ export function AuthPage({
           <Logo wordmark={wordmark} />
         </Link>
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-display text-title text-balance">{title}</h1>
+          <h1 className="font-display text-title text-balance md:text-entry">{title}</h1>
           <p className="text-body text-text-2">{lead}</p>
         </div>
         <div className="flex max-w-110 flex-col gap-4">{children}</div>
       </main>
       <aside aria-label={panelLabel} className="m-4 flex min-[780px]:flex-[1_1_420px]">
         <Panel
-          title={headline}
+          title={<span className="block text-balance lg:text-display-2">{headline}</span>}
           action={
             <>
               {proof && <Proof {...proof} />}
