@@ -298,8 +298,8 @@ for (const theme of themes) {
   });
 }
 
-// AIV-P1-068, AIV-P1-516: the R-SignIn sizes on the shared tokens: the page title (34/40.8, 1.2 leading), 16/24 lead, 52 px
-// large buttons (Credalent Blue, AIV-P1-501), a 440 px form column, and the ink panel dark in either theme.
+// AIV-P1-068, AIV-P1-516: the R-SignIn sizes on the shared tokens: the page title (34/40.8, 1.2 leading), 15/21.9 lead, 52 px
+// large primary button (Credalent Blue, AIV-P1-501), a 440 px form column, and the ink panel dark in either theme.
 for (const theme of themes) {
   test(`the sign-in page has the artboard's sizes and ink panel (${theme})`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
@@ -308,9 +308,13 @@ for (const theme of themes) {
     const title = page.getByRole('heading', { level: 1, name: 'Welcome back' });
     expect([await css(title, 'font-size'), await css(title, 'line-height')]).toEqual(['34px', '40.8px']);
     const lead = page.getByText('Sign in to your workspace.');
-    expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['16px', '24px']);
-    for (const name of ['Continue with email', 'Continue with Google'])
-      expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(52);
+    expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['15px', '21.9px']);
+    // R-SignIn: the primary is the large button, Continue with Google the standard one.
+    for (const [name, height] of [
+      ['Continue with email', 52],
+      ['Continue with Google', 44],
+    ] as const)
+      expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(height);
     expect(
       await css(page.getByRole('button', { name: 'Continue with email', exact: true }).locator('..'), 'max-width'),
     ).toBe('440px');

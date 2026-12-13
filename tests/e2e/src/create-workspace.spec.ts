@@ -186,7 +186,7 @@ test('Scenario: "Something else" can be left without text, and a failed create k
   expect(await storedFocus(email)).toEqual([{ focus: 'other', other: null }]);
 });
 
-// AIV-P1-068: the SignUp artboard's ink panel (logo, highlighted headline, three promises) in either theme, its 44 px
+// AIV-P1-068, AIV-P1-516: the SignUp artboard's ink panel (headline with mint words, three promises) in either theme, its 44 px
 // fields and 48 px button, and no sideways scroll at phone width.
 for (const theme of themes) {
   test(`the no-workspace page has the SignUp artboard's ink panel and sizes (${theme})`, async ({ page, context }) => {
@@ -196,7 +196,8 @@ for (const theme of themes) {
     const panel = page.getByRole('complementary');
     // R-SignUp: the logo link heads the form column, not the ink panel (AuthPage.tsx, AIV-P1-516).
     await expect(page.getByRole('main').getByRole('link', { name: 'Credalent' })).toHaveAttribute('href', '/');
-    await expect(panel.locator('mark')).toHaveText('evidence');
+    // R-SignUp: the headline's last words are in mint (a span), not a highlighter mark (AuthPage.tsx).
+    await expect(panel.getByRole('heading', { level: 2, name: 'A clearer view of every hire.' })).toBeVisible();
     for (const point of [
       'Define a job and agree its competencies with the hiring owner, the person who signs off the hire.',
       'See candidates ranked by work you can inspect.',

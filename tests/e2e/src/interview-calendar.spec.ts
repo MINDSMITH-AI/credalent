@@ -770,7 +770,8 @@ test('A page left open over a start keeps "Join" and the interview in view until
   const joinSelected = selected(page).getByRole('link', { name: /^Join on Teams/ });
   await expect(next).toContainText('Priya Nair');
   await expect(joinSelected).toBeVisible();
-  const due = async () => parseInt(await page.getByRole('button', { name: /scorecards? due/ }).innerText(), 10);
+  // AIV-P1-514: the due count is no card of its own; the scorecards due are the rows under To schedule.
+  const due = () => queue(page).getByRole('region', { name: 'Scorecards due' }).getByRole('listitem').count();
   const before = await due();
   await page.clock.fastForward('00:25:00');
   const now = page.getByRole('button', { name: /^Now · 10:00/ });
