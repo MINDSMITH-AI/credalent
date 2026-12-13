@@ -78,6 +78,18 @@ describe('Feature: The scoring guide editor changes only what I change (AIV-P1-4
     expect(weights(result.current.rows)['Own product outcomes']).toBe(20);
   });
 
+  it("Balance the others with a weight to fix shows that row's error instead of a preview", async () => {
+    const { result } = await draftGuide();
+    const id = byName(result.current.rows, 'Lead discovery');
+    act(() => result.current.onChange(id, { weightPercent: 150 }));
+    act(() => result.current.onBalance());
+    expect([result.current.balancing, result.current.errors[id], result.current.editingId]).toEqual([
+      null,
+      { weight: true },
+      id,
+    ]);
+  });
+
   // SAFETY: mutation check: onSaving ignored the total -> this test failed (a guide totalling 102 was saved)
   it('refuses Save until the weights total 100%', async () => {
     const { result } = await draftGuide();

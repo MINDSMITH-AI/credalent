@@ -130,8 +130,13 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     totalRefused: checked && total !== 100 && rows.some((row) => !row.removed),
     /** "Balance the others": the rows whose weight would change, while the preview asks; null otherwise. */
     balancing: balancing?.changes ?? null,
-    onBalance: () => setBalancing(balanceProposal(allRows, typed)),
-    canBalance: !Object.values(rowErrors(rows)).some((error) => error.weight),
+    /** With a weight to fix first, it shows that row's error instead: the others cannot be balanced around it. */
+    onBalance: () => {
+      const toFix = Object.entries(rowErrors(rows)).filter(([, error]) => error.weight);
+      if (toFix.length === 0) return setBalancing(balanceProposal(allRows, typed));
+      setDoneTried((tried) => new Set([...tried, ...toFix.map(([id]) => id)]));
+      setEditingId(toFix[0]?.[0] ?? null);
+    },
     onConfirmBalance: () => {
       if (balancing) setAllRows(balancing.rows);
       setBalancing(null);
