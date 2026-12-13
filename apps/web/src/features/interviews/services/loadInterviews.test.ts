@@ -62,6 +62,7 @@ vi.mock('@/server/notifications', () => ({
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs, listShares: fake.shares }) }));
 
 const interview = (over: Partial<InterviewView>): InterviewView => ({
+  scorecardEarly: false,
   id: 'i1',
   workspaceId: 'w1',
   applicationId: 'a-daniel',

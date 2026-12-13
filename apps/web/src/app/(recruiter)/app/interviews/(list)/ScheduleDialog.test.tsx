@@ -153,7 +153,7 @@ describe('Schedule dialog', () => {
     expect(within(dialog).queryByRole('option', { name: 'Omar Other' })).toBeNull();
     await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
     expect(within(dialog).queryByRole('checkbox', { name: /Omar Other/ })).toBeNull();
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Daniel Reyes · Invited, not accepted yet' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Daniel Reyes (Invited · not accepted yet)' }));
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
     await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:30');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));

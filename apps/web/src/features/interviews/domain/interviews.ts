@@ -66,10 +66,12 @@ export type InterviewRow = {
    */
   panel: { submitted: number; of: number } | null;
   /**
-   * Guests put on this round who have not accepted their invitation yet (AIV-P1-486), by name, for admins and recruiters
+   * Guests put on this round who have not accepted their invitation yet (AIV-P1-486), by invitation and name, for admins and recruiters
    * on a booked interview; missing or empty otherwise. They count in no scorecard total until they accept.
    */
-  guestsWaiting?: string[];
+  guestsWaiting?: { invitationId: string; name: string }[];
+  /** Its scorecard is in before its scheduled time (AIV-P1-487): status `scheduled`, shown as such, with no actions. */
+  early?: true;
   /**
    * The hiring owner said on the shortlist link they will join (AIV-P1-282), for admins and recruiters on an interview
    * not scheduled yet: the client's name, the job's hiring owner to pre-add to the panel (null with none), and the times

@@ -60,16 +60,30 @@ export type Interview = {
  * An interview as a member reads it: the status to show now, and the meeting link only for whoever may change it or
  * holds the interview; anyone else learns only which tool is saved (`meetingTool`).
  */
-export type InterviewView = Interview & { meetingTool: MeetingTool | null };
+export type InterviewView = Interview & {
+  meetingTool: MeetingTool | null;
+  /** Its scorecard is in but its scheduled time has not come (`submittedEarly`): shown as scheduled, not completed. */
+  scorecardEarly: boolean;
+};
+
+/**
+ * A scorecard submitted before the interview's scheduled start (AIV-P1-487, "Start interview" early): the interview
+ * has not happened yet, so it is not completed until its time has passed.
+ */
+export const submittedEarly = ({ status, scheduledAt }: Pick<Interview, 'status' | 'scheduledAt'>, now: Date) =>
+  status === 'completed' && !!scheduledAt && scheduledAt > now;
 
 /**
  * The status to show at `now`: a scheduled interview whose time has passed with nobody starting it has its scorecard
- * due. One a person started stays in progress until its scorecard is submitted (AIV-P2-006).
+ * due. One a person started stays in progress until its scorecard is submitted (AIV-P2-006). One scored before its
+ * time still reads scheduled until then (`submittedEarly`).
  */
-export const effectiveStatus = (
-  { status, scheduledAt }: Pick<Interview, 'status' | 'scheduledAt'>,
-  now: Date,
-): InterviewStatus => (status === 'scheduled' && scheduledAt && scheduledAt <= now ? 'scorecard_due' : status);
+export const effectiveStatus = (interview: Pick<Interview, 'status' | 'scheduledAt'>, now: Date): InterviewStatus =>
+  submittedEarly(interview, now)
+    ? 'scheduled'
+    : interview.status === 'scheduled' && interview.scheduledAt && interview.scheduledAt <= now
+      ? 'scorecard_due'
+      : interview.status;
 
 const calendarDay = (at: Date, timeZone: string) =>
   Date.parse(

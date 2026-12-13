@@ -463,6 +463,11 @@ async function seed(
       { name: 'Screen', format: 'phone', competencyIds: null },
       { name: null, format: 'video_call', competencyIds: null },
     ]);
+    // A guest waiting on its round before accepting (interviews.pending_interviewers, AIV-P1-486).
+    await ctx.tx
+      .execute(sql`insert into interviews.pending_interviewers (id, workspace_id, interview_id, application_id,
+      round, invitation_id, added_by, added_at) values (gen_random_uuid(), ${workspaceId}, ${interviewId},
+      ${applicationId}, 1, gen_random_uuid(), ${ctx.userId}, now())`);
     // Its guide, written as the worker's guide job stores it (interviews.guides, AIV-P2-003).
     await ctx.tx.execute(sql`insert into interviews.guides (interview_id, workspace_id, status, gaps, created_at)
       values (${interviewId}, ${workspaceId}, 'no_gaps', '[]'::jsonb, now())`);

@@ -10,6 +10,7 @@ import { z } from 'zod';
 import {
   canMove,
   effectiveStatus,
+  submittedEarly,
   InterviewError,
   ONGOING,
   PANEL_MAX,
@@ -65,7 +66,7 @@ export type InterviewStore = {
   submittedRecommendations(
     workspaceId: string,
     jobId: string,
-  ): Promise<{ interviewId: string; recommendation: Recommendation }[]>;
+  ): Promise<{ interviewId: string; recommendation: Recommendation; scheduledAt: Date | null }[]>;
   /** Stores the interview's one draft, replacing an earlier one. */
   saveDraft(
     row: ScorecardDraft & { workspaceId: string; interviewId: string; updatedBy: string; updatedAt: Date },
@@ -337,6 +338,7 @@ export function interviewUseCases(ports: Ports) {
     (interview: Interview): InterviewView => ({
       ...interview,
       status: effectiveStatus(interview, now()),
+      scorecardEarly: submittedEarly(interview, now()),
       meetingUrl:
         !JOB_SCOPED_ROLES.includes(ctx.role) || interview.interviewerUserId === ctx.userId
           ? interview.meetingUrl
@@ -444,15 +446,13 @@ export function interviewUseCases(ports: Ports) {
 
   /**
    * Puts a guest who has not accepted yet on the round of the scheduled `interview` (AIV-P1-486): a row that becomes
-   * their own interview when they accept. The caller has authorised `interview.schedule` on `job` and holds the round.
+   * their own interview when they accept. The caller has authorised `interview.schedule` on `job` and holds the round,
+   * and writes the audit entry (`auditPendingAdded`) after its other writes.
+   * shortcut: a waiting guest cannot be taken off a round before they accept, and a row whose invitation expired or was
+   * revoked stays until the round's time passes; add a "not taking part" for pending guests (audited) when a recruiter
+   * invites the wrong person.
    */
-  async function addPendingTo(
-    ctx: WorkspaceContext,
-    job: JobResource,
-    interview: Interview,
-    invitationId: string,
-    note: string | null,
-  ) {
+  async function addPendingTo(ctx: WorkspaceContext, job: JobResource, interview: Interview, invitationId: string) {
     if (!ports.auditPanel) throw new Error('The panel audit is not wired in this app');
     // SAFETY: only an open guest invitation to this very job; any other id is refused.
     if (!ports.pendingGuest || !(await ports.pendingGuest(ctx, invitationId, job)))
@@ -471,8 +471,9 @@ export function interviewUseCases(ports: Ports) {
       addedBy: ctx.userId,
       addedAt: now(),
     });
-    await ports.auditPanel(ctx, { ...onJob(interview), invitationId, added: true, note });
   }
+  const auditPendingAdded = (ctx: WorkspaceContext, interview: Interview, invitationId: string, note: string | null) =>
+    ports.auditPanel?.(ctx, { ...onJob(interview), invitationId, added: true, note });
 
   const useCases = {
     /**
@@ -545,7 +546,9 @@ export function interviewUseCases(ports: Ports) {
       if (!interview || !job) throw new InterviewError('interview_not_found');
       await authorize(ctx, 'interview.schedule', job);
       await ports.jobOpen(ctx, job.jobId);
-      if (interview.status !== 'completed') throw new InterviewError('interview_not_held');
+      // Not held yet: a scorecard submitted before the interview's time does not open the next round (AIV-P1-487).
+      if (interview.status !== 'completed' || submittedEarly(interview, now()))
+        throw new InterviewError('interview_not_held');
       // shortcut: an application the hiring owner has decided on (not advanced, or past this round) can still be
       // planned a round; nobody is contacted, so it only adds work. Read intake's stage here when a decision closes one.
       const next = interview.round + 1;
@@ -573,7 +576,12 @@ export function interviewUseCases(ports: Ports) {
       // SAFETY: hiring owners and interviewers are refused; a draft's notes stay with its interviewer (AGENTS.md 1.3).
       await authorize(ctx, 'pack.prepare', job);
       const rows = await storeFor(ctx.tx).submittedRecommendations(ctx.workspaceId, jobId);
-      return Object.fromEntries(rows.map((r) => [r.interviewId, r.recommendation]));
+      // A scorecard in before its interview's time is not counted until that time has passed (AIV-P1-487).
+      return Object.fromEntries(
+        rows
+          .filter((r) => !submittedEarly({ status: 'completed', scheduledAt: r.scheduledAt }, now()))
+          .map((r) => [r.interviewId, r.recommendation]),
+      );
     },
 
     async getScorecard(ctx: WorkspaceContext, interviewId: string): Promise<Scorecard | null> {
@@ -721,6 +729,9 @@ export function interviewUseCases(ports: Ports) {
       const added = [];
       for (const userId of panel)
         added.push(await addToRound(ctx, job, { ...scheduled, meetingUrl: input.meetingUrl ?? null }, userId));
+      // Guests who have not accepted yet wait on the round (AIV-P1-486); their audit entries come last, below.
+      const guests = [...new Set(input.pendingGuests)];
+      for (const invitationId of guests) await addPendingTo(ctx, job, scheduled, invitationId);
       // The caller's writes (each interviewer's email, AIV-P2-091) go before the audit entries, which stay last.
       await alongside?.([interview.id, ...added.map((a) => a.id)]);
       // In the same transaction, its audit entry after every write (AGENTS.md 3.6).
@@ -731,8 +742,7 @@ export function interviewUseCases(ports: Ports) {
         scheduledAt: input.scheduledAt,
         roundName: scheduled.roundName,
       });
-      for (const invitationId of new Set(input.pendingGuests))
-        await addPendingTo(ctx, job, { ...scheduled, meetingUrl: input.meetingUrl ?? null }, invitationId, null);
+      for (const invitationId of guests) await auditPendingAdded(ctx, scheduled, invitationId, null);
       // Scheduled together with the round, so no reason of their own: the note stays empty.
       for (const a of added)
         await ports.auditPanel?.(ctx, {
@@ -818,7 +828,9 @@ export function interviewUseCases(ports: Ports) {
       if (interview.scheduledAt <= now()) throw new InterviewError('time_in_past');
       // A guest who has not accepted yet waits as a pending row; their audit entry is written there.
       if ('invitationId' in raw) {
-        await addPendingTo(ctx, job, interview, z.uuid().parse(raw.invitationId), reason);
+        const invitationId = z.uuid().parse(raw.invitationId);
+        await addPendingTo(ctx, job, interview, invitationId);
+        await auditPendingAdded(ctx, interview, invitationId, reason);
         return { interviewId: interview.id };
       }
       const interviewerUserId = z.uuid().parse(raw.interviewerUserId);
@@ -870,7 +882,12 @@ export function interviewUseCases(ports: Ports) {
      * transaction, as the new member: it writes nothing else and audits who was added to which round.
      */
     async activatePendingInterviewers(ctx: WorkspaceContext, invitationId: string): Promise<void> {
+      // shortcut: trusts its caller, the accept flow's callback (the invitation just accepted by ctx's user); it is no
+      // server action. Check the invitation was accepted by ctx.userId here when the workspaces contract records who
+      // accepted it. Until then only an interviewer, scoped to the job below, can ever join a round through it.
+      if (ctx.role !== 'interviewer') return;
       const store = storeFor(ctx.tx);
+      const joined: Interview[] = [];
       for (const row of await store.pendingOf(ctx.workspaceId, { invitationId: z.uuid().parse(invitationId) })) {
         await store.lockRound(ctx.workspaceId, row.applicationId, row.round);
         const anchor = (await roundOf(ctx, row)).find(
@@ -878,12 +895,13 @@ export function interviewUseCases(ports: Ports) {
         );
         const job = anchor && (await jobResource(ctx, anchor.jobId));
         // A round that moved on, was cancelled or lost the job to the guest leaves nothing to join.
-        if (anchor && job && !(await roundOf(ctx, anchor)).some((other) => other.interviewerUserId === ctx.userId)) {
-          const added = await addToRound(ctx, job, anchor, ctx.userId, true);
-          await ports.auditPanel?.(ctx, { ...onJob(added), interviewerUserId: ctx.userId, added: true, note: null });
-        }
+        if (anchor && job && !(await roundOf(ctx, anchor)).some((other) => other.interviewerUserId === ctx.userId))
+          joined.push(await addToRound(ctx, job, anchor, ctx.userId, true));
         await store.deletePending(ctx.workspaceId, row.id);
       }
+      // After every write (AGENTS.md 3.6).
+      for (const added of joined)
+        await ports.auditPanel?.(ctx, { ...onJob(added), interviewerUserId: ctx.userId, added: true, note: null });
     },
 
     /**
@@ -942,7 +960,9 @@ export function interviewUseCases(ports: Ports) {
       await authorize(ctx, 'interview.conduct', job);
       // A hiring owner or interviewer runs only the interviews they are the interviewer on.
       if (JOB_SCOPED_ROLES.includes(ctx.role) && interview.interviewerUserId !== ctx.userId) throw new ForbiddenError();
-      if (!canMove(effectiveStatus(interview, now()), 'in_progress')) throw new InterviewError('status_move');
+      // A scorecard in before the time still reads scheduled (AIV-P1-487), but a submitted interview never starts.
+      if (interview.status === 'completed' || !canMove(effectiveStatus(interview, now()), 'in_progress'))
+        throw new InterviewError('status_move');
       if (!(await storeFor(ctx.tx).moveStatus(ctx.workspaceId, interviewId, interview.status, 'in_progress')))
         throw new InterviewError('status_move');
     },
@@ -958,10 +978,14 @@ export function interviewUseCases(ports: Ports) {
     async listInterviews(ctx: WorkspaceContext, filter: InterviewFilter): Promise<InterviewView[]> {
       // Workspace-wide roles are checked here; job-scoped ones per job below (with no job they fail closed).
       if (!JOB_SCOPED_ROLES.includes(ctx.role)) await authorize(ctx, 'interview.view');
-      const rows = await storeFor(ctx.tx).list(
+      // Ongoing also reads the completed ones, for those scored before their time (AIV-P1-487); Completed leaves them out.
+      const all = await storeFor(ctx.tx).list(
         ctx.workspaceId,
-        filter === 'ongoing' ? ONGOING : [filter],
+        filter === 'ongoing' ? [...ONGOING, 'completed'] : [filter],
         ownOnly(ctx) ? ctx.userId : undefined,
+      );
+      const rows = all.filter((r) =>
+        r.status === 'completed' ? submittedEarly(r, now()) === (filter === 'ongoing') : true,
       );
       // Each job checked once against the context: one it cannot see (not granted) drops its interviews.
       const seen = new Map<string, boolean>();

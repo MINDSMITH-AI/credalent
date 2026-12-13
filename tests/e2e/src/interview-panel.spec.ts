@@ -12,7 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-281, a step of J3: Ayesha schedules Round 1 for Youssef Aziz with Huda Client, the job's hiring owner, on the
@@ -126,7 +126,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   await expect(guest).toBeHidden();
   await expect(dialog.getByText('Invitation emailed to daniel.reyes@example.com.')).toBeVisible();
   // AIV-P1-486: the invited guest is offered on the panel at once, marked as not accepted yet, and can be put on the round.
-  await dialog.getByRole('checkbox', { name: 'Daniel Reyes · Invited, not accepted yet' }).check();
+  await dialog.getByRole('checkbox', { name: 'Daniel Reyes (Invited · not accepted yet)' }).check();
 
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   const preview = dialog.getByRole('region', { name: 'Preview: invitation to Youssef Aziz' });
@@ -162,7 +162,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   const card = page.getByRole('dialog', { name: /is not taking part in Round 1$/ });
   await expect(card.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   await card.getByLabel('Reason, recorded in the audit log').fill('Travelling that day');
-  await expectAccessible(page);
+  await expectAccessibleInBothThemes(page);
   await card.getByRole('button', { name: 'Confirm' }).click();
   await expect(card).toBeHidden();
   await expect(rows).toHaveCount(2);

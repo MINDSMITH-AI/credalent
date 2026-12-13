@@ -358,8 +358,8 @@ function RoundCell({ row }: { row: InterviewRow }) {
         </span>
       )}
       {/* AIV-P1-486: a guest put on the round before accepting. */}
-      {row.guestsWaiting?.map((name) => (
-        <span key={name} className="block text-meta text-text-2">
+      {row.guestsWaiting?.map(({ invitationId, name }) => (
+        <span key={invitationId} className="block text-meta text-text-2">
           {t('panel.waiting', { name })}
         </span>
       ))}
@@ -387,23 +387,24 @@ function WhenCell({ row }: { row: InterviewRow }) {
   );
 }
 
-function StatusCell({ row: { status, today, withdrawn } }: { row: InterviewRow }) {
+function StatusCell({ row: { status, today, withdrawn, early } }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   return (
     <Chip
       {...statuses[status]}
-      {...(status === 'scheduled' && today && { tone: 'warn' })}
+      {...(status === 'scheduled' && today && !early && { tone: 'warn' })}
       className="whitespace-nowrap"
     >
       {/* Their part, not the candidate's interview, was called off (AIV-P1-281). */}
-      {withdrawn ? t('panel.withdraw') : t(`status.${status}`)}
+      {withdrawn ? t('panel.withdraw') : t(`status.${early ? 'early' : status}`)}
     </Chip>
   );
 }
 
 /** The row's action, and for admins and recruiters on an interview still open, its meeting link (AIV-P1-197). */
 function ActionCell({ row }: { row: InterviewRow }) {
-  const open = row.status !== 'completed' && row.status !== 'cancelled';
+  // Scored before its time: nothing is left to do on it (AIV-P1-487).
+  const open = row.status !== 'completed' && row.status !== 'cancelled' && !row.early;
   return (
     <span className="flex flex-wrap items-center gap-2">
       <RowAction row={row} />
@@ -485,9 +486,9 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
 export function RowAction({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   const { onSchedule, start, planNext } = use(RowActions);
-  const action = rowAction(row, onSchedule !== null);
+  const action = row.early ? null : rowAction(row, onSchedule !== null);
   const name = row.candidate ?? t('unnamed');
-  const starts = start && startable(row, onSchedule !== null) && (
+  const starts = start && !row.early && startable(row, onSchedule !== null) && (
     <IconButton
       label={t('start')}
       icon={<Play aria-hidden="true" className="size-4" />}

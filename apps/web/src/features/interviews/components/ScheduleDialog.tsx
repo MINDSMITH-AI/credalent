@@ -136,7 +136,7 @@ export function ScheduleDialog({
                     .map((option) => (
                       <Checkbox
                         key={option.value}
-                        label={option.pending ? t('schedule.guestPending', { name: option.label }) : option.label}
+                        label={option.pending ? t('guestPending', { name: option.label }) : option.label}
                         checked={view.panel.includes(option.value)}
                         onChange={() => view.onPanelToggle(option.value)}
                       />

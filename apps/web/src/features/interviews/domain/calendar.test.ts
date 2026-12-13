@@ -275,12 +275,14 @@ describe('parseCalendarParams', () => {
 
 describe('a scorecard in before the interview (AIV-P1-487)', () => {
   it('is not "Completed" until its time has passed', () => {
-    const early = entriesOf([person('a', at(20, '10:00'), { status: 'completed' })]).entries[0];
-    expect(early).toMatchObject({ look: 'completed', early: true });
-    const held = toCalendarEntries(atNow([person('b', at(14, '10:00'), { status: 'completed' })], NOW, ZONE), ZONE, NOW)
-      .entries[0];
-    expect(held).toMatchObject({ look: 'completed', early: false });
+    // The module says scheduled with `early`; the calendar never calls it Completed, nor "Next", until its time has passed.
+    const early = entriesOf([person('a', at(20, '10:00'), { early: true })]).entries[0];
+    expect(early).toMatchObject({ status: 'scheduled', look: 'upcoming', early: true });
+    const held = entriesOf([person('b', at(14, '10:00'), { early: true })]).entries[0];
+    expect(held).toMatchObject({ status: 'completed', look: 'completed', early: false });
     expect(entriesOf([person('c', at(20, '10:00'))]).entries[0]?.early).toBe(false);
+    const both = [person('d', at(20, '10:00'), { early: true }), person('e', at(21, '10:00'))];
+    expect(entriesOf(both).entries.map((e) => e.look)).toEqual(['upcoming', 'next']);
   });
 });
 

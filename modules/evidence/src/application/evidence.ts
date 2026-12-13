@@ -1,4 +1,5 @@
 import type { Tx } from '@credalent/db';
+import { defaultTimeZone } from '@credalent/i18n';
 import type { NewEntry } from '@credalent/audit';
 import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import {
@@ -368,11 +369,11 @@ export function evidenceUseCases({
       // caller names no provenance, and any strength but these two is refused.
       if (input.items.some((i) => i.strength !== 'medium' && i.strength !== 'claim'))
         throw new EvidenceError('strength');
-      // shortcut: the app's one zone (packages/i18n `defaultTimeZone`), like the audit trail; use the workspace's zone once AIV-P1-449 ships.
+      // shortcut: the app's one zone, like the audit trail; use the workspace's zone once AIV-P1-449 ships.
       const date = input.writtenAt.toLocaleDateString('en-GB', {
         day: 'numeric',
         month: 'short',
-        timeZone: 'Asia/Dubai',
+        timeZone: defaultTimeZone,
       });
       const scorecard = input.from === 'scorecard';
       return record(ctx, {

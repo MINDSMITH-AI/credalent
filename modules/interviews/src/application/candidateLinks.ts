@@ -153,6 +153,8 @@ const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 /** Booked and not ended: not cancelled or submitted. */
 const live = (interview: Interview, at: Date) =>
   interview.scheduledAt !== null &&
+  // Stored status first: a scorecard in before its time still reads scheduled (AIV-P1-487) but its link is closed.
+  interview.status !== 'completed' &&
   ['scheduled', 'scorecard_due', 'in_progress'].includes(effectiveStatus(interview, at));
 
 export function joinUseCases(p: JoinPorts) {

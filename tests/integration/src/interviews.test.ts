@@ -1316,6 +1316,17 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     await expect(
       as(LINA, w1, (ctx) => panel.addInterviewer(ctx, first, { invitationId, reason: 'More' })),
     ).rejects.toBeInstanceOf(ForbiddenError);
+    // A recruiter of another workspace is refused too, and the panel does not change.
+    const outsider = '0190d4a2-0000-7000-8000-00000000a2a2';
+    await withWorkspace(app, w2, (tx) =>
+      tx.execute(
+        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${w2}, ${outsider}, 'recruiter', 'active')`,
+      ),
+    );
+    await expect(
+      as(outsider, w1, (ctx) => panel.addInterviewer(ctx, first, { invitationId, reason: 'More' })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await waiting()).toBe(1);
     await expect(
       as(AYESHA, w1, (ctx) => panel.addInterviewer(ctx, first, { invitationId, reason: 'Again' })),
     ).rejects.toEqual(new InterviewError('already_on_panel'));
@@ -1349,6 +1360,28 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     // SAFETY: mutation check: dropped the own-interview filter from listInterviews -> this test failed (the guest saw my interview)
     expect((await roundOf(GUEST)).map((i) => i.id)).toEqual([own]);
     expect(await as(GUEST, w1, (ctx) => panel.getInterview(ctx, first))).toBeNull();
+  });
+
+  // SAFETY: mutation check: jobResource returned the job without the member's grant in the visibility check -> this test failed (the guest read another job's interview)
+  it("a guest opens an interview on another job of the workspace: nothing (the page's 404), though they joined this one", async () => {
+    const other = await newJob(w1, 'Product Manager, Payments');
+    const versions = await approvedVersion(w1, other, [competency('Roadmap ownership', 100)]);
+    const theirs = await apply(w1, other, 'Salma Idris');
+    const { interviewId } = await as(AYESHA, w1, (ctx) =>
+      panel.createInterview(ctx, {
+        applicationId: theirs,
+        round: ROUND1,
+        interviewerUserId: AYESHA,
+        competencyIds: [...versions.values()],
+      }),
+    );
+    // Even an interview of theirs on a job they hold no grant for (written past the module): the job decides, not the owner.
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update interviews.interview set interviewer_user_id = ${GUEST} where id = ${interviewId}`),
+    );
+    expect(await as(GUEST, w1, (ctx) => panel.getInterview(ctx, interviewId))).toBeNull();
+    expect(await as(GUEST, w1, (ctx) => panel.getScorecard(ctx, interviewId))).toBeNull();
+    expect((await roundOf(GUEST)).map((i) => i.jobId)).toEqual([seniorAi.jobId]);
   });
 });
 

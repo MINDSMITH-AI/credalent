@@ -5387,7 +5387,6 @@
       "addTitle": "Add an interviewer to {round} with {name}",
       "withdrawTitle": "{interviewer} is not taking part in {round}",
       "addConsequence": "They get their own scorecard for this interview. A guest who has not accepted yet joins the round when they do.",
-      "guestPending": "{name} · Invited, not accepted yet",
       "waiting": "Waiting for {name} to accept",
       "withdrawConsequence": "Their interview is cancelled. The round completes when the other scorecards are in.",
       "interviewer": "Interviewer",
@@ -5466,8 +5465,10 @@
       "in_progress": "In progress",
       "scorecard_due": "Scorecard due",
       "completed": "Completed",
+      "early": "Scorecard submitted before the scheduled time",
       "cancelled": "Cancelled"
     },
+    "guestPending": "{name} (Invited · not accepted yet)",
     "scorecardDueFor": "{days, plural, =0 {Due today} one {Overdue by # day} other {Overdue by # days}}",
     "schedule": {
       "open": "Schedule",
@@ -5499,7 +5500,6 @@
         "sameTime": "This is the time it already has. Choose another."
       },
       "anInterviewer": "An interviewer",
-      "guestPending": "{name} · Invited, not accepted yet",
       "clash": "{interviewer} already has an interview at this time ({at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}).",
       "keep": "Keep this time",
       "done": {

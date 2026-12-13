@@ -47,7 +47,14 @@ import type { InterviewView } from '../domain/interview.ts';
 import type { RoundPlan } from '../domain/roundPlan.ts';
 import type { Recommendation, ScorecardDraft, ScorecardRatings } from '../domain/scorecard.ts';
 
-export { effectiveStatus, InterviewError, PANEL_MAX, PANEL_REASON_MAX, scorecardDueDays } from '../domain/interview.ts';
+export {
+  effectiveStatus,
+  InterviewError,
+  submittedEarly,
+  PANEL_MAX,
+  PANEL_REASON_MAX,
+  scorecardDueDays,
+} from '../domain/interview.ts';
 export type { Interview, InterviewErrorCode, InterviewStatus, InterviewView } from '../domain/interview.ts';
 export type {
   CheckTimesInput,

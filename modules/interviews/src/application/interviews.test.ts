@@ -71,7 +71,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     closeLinks: vi.fn<InterviewStore['closeLinks']>(async () => undefined),
     moveLinks: vi.fn<InterviewStore['moveLinks']>(async () => undefined),
     submittedRecommendations: vi.fn<InterviewStore['submittedRecommendations']>(async () => [
-      { interviewId: id(70), recommendation: 'shortlist' },
+      { interviewId: id(70), recommendation: 'shortlist', scheduledAt: null },
     ]),
   };
   const ports: Ports = {
@@ -451,7 +451,17 @@ describe('round plans (AIV-P2-095)', () => {
 });
 
 describe('planNextRound (AIV-P2-096)', () => {
-  const held = stored({ status: 'completed' });
+  const held = stored({ status: 'completed', scheduledAt: new Date('2026-11-17T10:00:00.000Z') });
+
+  // AIV-P1-487
+  // SAFETY: mutation check: dropped submittedEarly from planNextRound -> this test failed (a round planned on an interview not held)
+  it('refuses an interview whose scorecard was submitted before its time', async () => {
+    const early = stored({ status: 'completed', scheduledAt: new Date('2026-11-19T10:00:00.000Z') });
+    const { useCases } = setup({}, [early]);
+    await expect(useCases.planNextRound(ctxAs('recruiter'), early.id)).rejects.toMatchObject({
+      code: 'interview_not_held',
+    });
+  });
 
   it("plans the next round of a held interview from the job's plan, for the member, with no time", async () => {
     const { useCases, store, ports } = setup({}, [held]);
@@ -493,7 +503,11 @@ describe('planNextRound (AIV-P2-096)', () => {
 
   it.each([
     ['an interview not yet held', [stored()], 'interview_not_held'],
-    ['the last round of the plan', [stored({ status: 'completed', round: 3 })], 'round_not_in_plan'],
+    [
+      'the last round of the plan',
+      [stored({ status: 'completed', round: 3, scheduledAt: new Date('2026-11-17T10:00:00.000Z') })],
+      'round_not_in_plan',
+    ],
     ['another workspace or job', [], 'interview_not_found'],
   ] as const)('%s: refused (%s) and nothing is stored', async (_label, rows, code) => {
     const { useCases, store } = setup({}, [...rows]);
@@ -559,7 +573,7 @@ describe('listInterviews and getInterview', () => {
     expect(listed.map((i) => [i.id, i.status])).toEqual([[id(63), 'scorecard_due']]);
     expect(store.list).toHaveBeenCalledWith(
       'w1',
-      ['to_schedule', 'scheduled', 'in_progress', 'scorecard_due'],
+      ['to_schedule', 'scheduled', 'in_progress', 'scorecard_due', 'completed'],
       undefined,
     );
   });

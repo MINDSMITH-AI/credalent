@@ -120,7 +120,11 @@ export function interviewStore(tx: Tx): InterviewStore {
     },
     async submittedRecommendations(workspaceId, jobId) {
       const rows = await tx
-        .select({ interviewId: scorecardDrafts.interviewId, recommendation: scorecardDrafts.recommendation })
+        .select({
+          interviewId: scorecardDrafts.interviewId,
+          recommendation: scorecardDrafts.recommendation,
+          scheduledAt: interview.scheduledAt,
+        })
         .from(scorecardDrafts)
         .innerJoin(
           interview,
@@ -136,7 +140,9 @@ export function interviewStore(tx: Tx): InterviewStore {
         );
       // `isNotNull` filters in SQL; this narrows the column's type for TypeScript.
       return rows.flatMap((r) =>
-        r.recommendation ? [{ interviewId: r.interviewId, recommendation: r.recommendation }] : [],
+        r.recommendation
+          ? [{ interviewId: r.interviewId, recommendation: r.recommendation, scheduledAt: r.scheduledAt }]
+          : [],
       );
     },
     async saveDraft(row) {

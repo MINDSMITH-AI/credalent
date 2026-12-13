@@ -62,9 +62,7 @@ export type CalendarEntry = {
   status: InterviewStatus;
   look: CalendarLook;
   rows: InterviewRow[];
-  // shortcut: only the word and look change; the stored status is `completed` from the submit, which the decision
-  // pack and next round read. Hold it as `scorecard_due` until the time passes if those must wait too.
-  /** Its scorecard was submitted before the start time: not "Completed" until the time has passed (AIV-P1-487). */
+  /** Its scorecard is in before its start (AIV-P1-487): not "Completed" until the time has passed. */
   early: boolean;
 };
 
@@ -92,6 +90,18 @@ export const atNow = (rows: InterviewRow[], now: Date, timeZone: string): Interv
   rows.map((row) => {
     if (!row.scheduledAt) return row;
     const scheduledAt = new Date(row.scheduledAt);
+    const { early: scored, ...rest } = row;
+    // Scored before its time: it reads scheduled until the page's clock passes it, then completed (AIV-P1-487).
+    if (scored) {
+      const waiting = scheduledAt > now;
+      return {
+        ...rest,
+        status: waiting ? 'scheduled' : 'completed',
+        ...(waiting && { early: true as const }),
+        today: dayIn(scheduledAt, timeZone) === dayIn(now, timeZone),
+        dueDays: null,
+      };
+    }
     const status = effectiveStatus({ status: row.status, scheduledAt }, now);
     return {
       ...row,
@@ -102,16 +112,17 @@ export const atNow = (rows: InterviewRow[], now: Date, timeZone: string): Interv
   });
 
 /** Between its start and its end, and not finished: "Join" and the page's attention stay on it. */
-export const isRunning = ({ status, start, end }: Omit<CalendarEntry, 'look' | 'early'>, now: Date) =>
+export const isRunning = ({ status, start, end }: Omit<CalendarEntry, 'look'>, now: Date) =>
   (status === 'in_progress' || status === 'scorecard_due') && new Date(start) <= now && now < new Date(end);
 
 const lookOf = (
-  entry: Omit<CalendarEntry, 'look' | 'early'>,
+  entry: Omit<CalendarEntry, 'look'>,
   next: string | undefined,
   now: Date,
   timeZone: string,
 ): CalendarLook => {
   // The server calls a scorecard due from the start time; the calendar says so once the interview is over.
+  if (entry.early) return 'upcoming';
   if (isRunning(entry, now)) return 'in_progress';
   if (entry.status === 'scheduled' || entry.status === 'to_schedule')
     return entry.id === next ? 'next' : entry.day === dayIn(now, timeZone) ? 'today' : 'upcoming';
@@ -120,7 +131,7 @@ const lookOf = (
 
 /** Rows with a time (`atNow`) become entries, one per round and time, soonest first; rows with none wait in `untimed`. */
 export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: Date) {
-  const found = new Map<string, Omit<CalendarEntry, 'look' | 'early'>>();
+  const found = new Map<string, Omit<CalendarEntry, 'look'>>();
   const untimed: InterviewRow[] = [];
   for (const row of rows) {
     if (!row.scheduledAt) {
@@ -139,6 +150,7 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
       end: new Date(end).toISOString(),
       day,
       status: row.status,
+      early: false,
       rows: [],
     };
     entry.rows.push(row);
@@ -146,12 +158,13 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
     found.set(key, entry);
   }
   const timed = [...found.values()].toSorted((a, b) => a.start.localeCompare(b.start));
-  const next = timed.find((entry) => entry.status === 'scheduled')?.id;
+  // Every row of a round is scored before its time: the round's time has still to come (AIV-P1-487).
+  for (const entry of timed) entry.early = entry.rows.every((row) => row.early);
+  const next = timed.find((entry) => entry.status === 'scheduled' && !entry.early)?.id;
   return {
     entries: timed.map((entry): CalendarEntry => ({
       ...entry,
       look: lookOf(entry, next, now, timeZone),
-      early: entry.status === 'completed' && new Date(entry.start) > now,
     })),
     untimed,
   };

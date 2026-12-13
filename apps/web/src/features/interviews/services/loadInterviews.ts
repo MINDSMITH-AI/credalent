@@ -98,6 +98,7 @@ export async function toInterviewRows(
       guide: null,
       panel: null,
       ownerJoin: null,
+      ...(i.scorecardEarly && { early: true as const }),
     };
   });
 }
@@ -288,7 +289,10 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       : {};
     const ongoing = (await toInterviewRows(ctx, open, now)).map((r) => ({
       ...r,
-      guestsWaiting: (pendingGuests[r.id] ?? []).flatMap((id) => choices?.guests.get(id) ?? []),
+      guestsWaiting: (pendingGuests[r.id] ?? []).flatMap((invitationId) => {
+        const name = choices?.guests.get(invitationId);
+        return name ? [{ invitationId, name }] : [];
+      }),
       guide: guides.get(r.id) ?? null,
       // Unscheduled rows and rows this member may not see answers for: consent stays undefined.
       ...(r.scheduledAt && r.id in consents && { consent: toConsentView(consents[r.id]) }),

@@ -62,10 +62,12 @@ export function PanelDialog({
               {interviewersFor(interviewers, row?.jobId)
                 .filter((option) => option.value !== row?.interviewerUserId)
                 // A guest already waiting on this round is not offered again.
-                .filter((option) => !(option.pending && row?.guestsWaiting?.includes(option.label)))
+                .filter(
+                  (option) => !(option.pending && row?.guestsWaiting?.some((g) => g.invitationId === option.value)),
+                )
                 .map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.pending ? t('guestPending', { name: option.label }) : option.label}
+                    {option.pending ? tr('guestPending', { name: option.label }) : option.label}
                   </option>
                 ))}
             </Select>
