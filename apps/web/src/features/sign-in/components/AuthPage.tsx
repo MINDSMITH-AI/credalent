@@ -10,6 +10,7 @@ import { initials } from '@/features/shell/domain/shell.ts';
 //   tenant's page, so it never travels in a URL, AGENTS.md 1.2), no "Email me a sign-in link" and no "Continue with
 //   Microsoft" (neither is built: AIV-P1-057, AIV-P1-058);
 // - the panel keeps its plain-words points under the card (AIV-P1-165 §15), which the artboard does not draw;
+// - no "Sample" chip beside the name, and no other "illustrative" marker (owner, 14 Dec 2026, AIV-P1-528);
 // - the layout stacks below 780 px with the form first, so it is above the fold on a phone (AIV-P1-348 A-20).
 
 type AuthPageProps = {

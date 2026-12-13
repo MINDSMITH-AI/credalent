@@ -13,11 +13,11 @@ afterEach(cleanup);
 const proof = {
   name: 'Hessa Al Mazrouei',
   role: 'QA Automation Engineer',
-  backed: 68,
-  upTo: 84,
-  ringLabel: '68 of 100 backed by evidence · up to 84 if claims hold',
+  backed: 72,
+  upTo: 85,
+  ringLabel: '72 of 100 backed by evidence · up to 85 if claims hold',
   unit: 'backed',
-  upToLine: 'Up to 84 if the claim holds',
+  upToLine: 'Up to 85 if the claim holds',
   unavailable: 'Score cannot be shown',
   evidence: (
     <EvidenceHighlight
