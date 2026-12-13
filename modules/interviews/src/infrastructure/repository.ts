@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
 import type { ReminderStore } from '../application/reminders.ts';
 import { candidateLinks, interview, pendingInterviewers, roundPlans, scorecardDrafts } from './schema.ts';
@@ -98,14 +98,28 @@ export function interviewStore(tx: Tx): InterviewStore {
           ),
         );
     },
-    list(workspaceId, statuses, interviewerUserId) {
+    list(workspaceId, statuses, interviewerUserId, scored) {
       return tx
         .select()
         .from(interview)
         .where(
           and(
             eq(interview.workspaceId, workspaceId),
-            inArray(interview.status, [...statuses]),
+            // `scored` splits the completed ones by their time (AIV-P1-487): a scorecard in before its start is early.
+            scored && statuses.includes('completed')
+              ? or(
+                  inArray(
+                    interview.status,
+                    statuses.filter((s) => s !== 'completed'),
+                  ),
+                  and(
+                    eq(interview.status, 'completed'),
+                    scored.early
+                      ? gt(interview.scheduledAt, scored.now)
+                      : or(isNull(interview.scheduledAt), lte(interview.scheduledAt, scored.now)),
+                  ),
+                )
+              : inArray(interview.status, [...statuses]),
             interviewerUserId ? eq(interview.interviewerUserId, interviewerUserId) : undefined,
           ),
         )

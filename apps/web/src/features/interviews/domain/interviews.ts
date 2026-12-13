@@ -91,7 +91,8 @@ export type InterviewRow = {
 export const withPanels = <R extends InterviewRow>(rows: R[], among: InterviewRow[]): R[] =>
   rows.map((row) => {
     const round = among.filter((r) => r.applicationId === row.applicationId && r.round === row.round);
-    const submitted = round.filter((r) => r.status === 'completed').length;
+    // A scorecard in before its interview's time counts, though the row reads scheduled (AIV-P1-487).
+    const submitted = round.filter((r) => r.status === 'completed' || r.early).length;
     return { ...row, panel: round.length > 1 ? { submitted, of: round.length } : null };
   });
 

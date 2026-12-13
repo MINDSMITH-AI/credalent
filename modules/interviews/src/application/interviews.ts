@@ -60,7 +60,13 @@ export type InterviewStore = {
   /** Points the open candidate page links (AIV-P1-199) of interview `from` at interview `to`, of the same round. */
   moveLinks(workspaceId: string, from: string, to: string): Promise<void>;
   /** Interviews with a stored status in `statuses`, soonest first and those with no time last; one interviewer's if given. */
-  list(workspaceId: string, statuses: readonly InterviewStatus[], interviewerUserId?: string): Promise<Interview[]>;
+  list(
+    workspaceId: string,
+    statuses: readonly InterviewStatus[],
+    interviewerUserId?: string,
+    /** Reads the completed ones by their time: `early` those whose scorecard came before their start, else the others. */
+    scored?: { now: Date; early: boolean },
+  ): Promise<Interview[]>;
   findDraft(workspaceId: string, interviewId: string): Promise<ScorecardDraft | null>;
   /** The job's completed interviews' recommendations, from their submitted scorecards (AIV-P1-471). */
   submittedRecommendations(
@@ -978,14 +984,13 @@ export function interviewUseCases(ports: Ports) {
     async listInterviews(ctx: WorkspaceContext, filter: InterviewFilter): Promise<InterviewView[]> {
       // Workspace-wide roles are checked here; job-scoped ones per job below (with no job they fail closed).
       if (!JOB_SCOPED_ROLES.includes(ctx.role)) await authorize(ctx, 'interview.view');
-      // Ongoing also reads the completed ones, for those scored before their time (AIV-P1-487); Completed leaves them out.
-      const all = await storeFor(ctx.tx).list(
+      // Ongoing also reads the completed ones scored before their time (AIV-P1-487); Completed leaves them out. The
+      // split is in SQL, so a long history of completed interviews is not read to find them.
+      const rows = await storeFor(ctx.tx).list(
         ctx.workspaceId,
         filter === 'ongoing' ? [...ONGOING, 'completed'] : [filter],
         ownOnly(ctx) ? ctx.userId : undefined,
-      );
-      const rows = all.filter((r) =>
-        r.status === 'completed' ? submittedEarly(r, now()) === (filter === 'ongoing') : true,
+        { now: now(), early: filter === 'ongoing' },
       );
       // Each job checked once against the context: one it cannot see (not granted) drops its interviews.
       const seen = new Map<string, boolean>();

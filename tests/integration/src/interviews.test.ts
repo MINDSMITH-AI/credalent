@@ -233,7 +233,7 @@ describe('Migrations', () => {
 
   it('applying the migrations again is a no-op', async () => {
     const applied = await count('migrations.interviews');
-    expect(applied).toBe(29);
+    expect(applied).toBe(30);
     execFileSync(process.execPath, [dbCli, 'migrate'], {
       env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
     });
@@ -1360,6 +1360,34 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     // SAFETY: mutation check: dropped the own-interview filter from listInterviews -> this test failed (the guest saw my interview)
     expect((await roundOf(GUEST)).map((i) => i.id)).toEqual([own]);
     expect(await as(GUEST, w1, (ctx) => panel.getInterview(ctx, first))).toBeNull();
+  });
+
+  it('adding a guest later by invitation stores the row and audits it with the reason', async () => {
+    const invited = await as(AYESHA, w1, (ctx) =>
+      workspaces.inviteToJob(ctx, {
+        jobId: seniorAi.jobId,
+        role: 'interviewer',
+        email: 'second.guest@example.com',
+        name: 'Second Guest',
+        reason: 'Second client engineer',
+      }),
+    );
+    const before = await waiting();
+    await as(AYESHA, w1, (ctx) =>
+      panel.addInterviewer(ctx, first, { invitationId: invited.invitation.id, reason: 'Second client engineer' }),
+    );
+    expect(await waiting()).toBe(before + 1);
+    expect(await as(AYESHA, w1, (ctx) => panel.listPendingInterviewers(ctx, [first]))).toEqual({
+      [first]: [invited.invitation.id],
+    });
+    expect(await entries(first)).toContainEqual(
+      expect.objectContaining({
+        action: 'interview.interviewer_added',
+        actor: { type: 'user', id: AYESHA },
+        note: 'Second client engineer',
+        after: { invitationId: invited.invitation.id, jobId: seniorAi.jobId, candidateId: expect.any(String) },
+      }),
+    );
   });
 
   // SAFETY: mutation check: jobResource returned the job without the member's grant in the visibility check -> this test failed (the guest read another job's interview)

@@ -1,0 +1,1 @@
+CREATE INDEX "pending_interviewers_interview_idx" ON "interviews"."pending_interviewers" USING btree ("workspace_id","interview_id");

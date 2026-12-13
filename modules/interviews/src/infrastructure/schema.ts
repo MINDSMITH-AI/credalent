@@ -287,6 +287,8 @@ export const pendingInterviewers = interviews
     (t) => [
       unique('pending_interviewers_round_invitation_key').on(t.workspaceId, t.applicationId, t.round, t.invitationId),
       index('pending_interviewers_invitation_idx').on(t.workspaceId, t.invitationId),
+      // The foreign key's side: deleting an interview finds its waiting guests.
+      index('pending_interviewers_interview_idx').on(t.workspaceId, t.interviewId),
       foreignKey({
         name: 'pending_interviewers_interview_fk',
         columns: [t.workspaceId, t.interviewId],

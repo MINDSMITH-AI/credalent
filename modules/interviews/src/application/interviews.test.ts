@@ -575,6 +575,7 @@ describe('listInterviews and getInterview', () => {
       'w1',
       ['to_schedule', 'scheduled', 'in_progress', 'scorecard_due', 'completed'],
       undefined,
+      { now: NOW, early: true },
     );
   });
 
@@ -582,7 +583,7 @@ describe('listInterviews and getInterview', () => {
   it('an interviewer lists only their own interviews', async () => {
     const { useCases, store } = setup();
     await useCases.listInterviews(ctxAs('interviewer', LINA), 'completed');
-    expect(store.list).toHaveBeenCalledWith('w1', ['completed'], LINA);
+    expect(store.list).toHaveBeenCalledWith('w1', ['completed'], LINA, { now: NOW, early: false });
   });
 
   it('getInterview is null for an interview on a job the context cannot see', async () => {
