@@ -672,15 +672,14 @@
     "lead": "Sign in to your workspace.",
     "panelLead": "Sign in to see who can actually do the job, and what still rests on their word.",
     "proof": {
-      "name": "Sample candidate",
-      "role": "Senior AI Engineer · sample ranking",
-      "sample": "Sample",
+      "name": "Hessa Al Mazrouei",
+      "role": "QA Automation Engineer",
       "unit": "backed",
       "upTo": "Up to {upTo} if the claim holds",
-      "evidence": "Wrote most of her evaluation harness: 412 of 460 commits.",
-      "cited": "412 of 460 commits",
+      "evidence": "Hessa wrote 148 of 171 test cases in the checkout suite.",
+      "cited": "148 of 171 test cases",
       "markLabel": "cited evidence",
-      "source": "Evidence · commit history"
+      "source": "checkout-suite · CI logs"
     },
     "continue": "Continue with email",
     "passwordNote": "Next, you’ll enter your password on our secure sign-in page.",

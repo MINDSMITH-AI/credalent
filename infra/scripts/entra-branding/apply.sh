@@ -13,7 +13,7 @@ api="https://graph.microsoft.com/v1.0/organization/$tenant/branding"
 # SignIn_Description replaces "Sign in to access <app name>" under the title with the SignIn artboard's lead line.
 strings_ours='{
   "SignIn_InvalidEmailOrPassword_Error": "That email and password do not match.",
-  "SignIn_Description": "Welcome back. Sign in to open your workspace."
+  "SignIn_Description": "Welcome back. Sign in to your workspace."
 }'
 
 # Tools and Entra's limits (Graph organizationalBranding): check before touching the tenant.
@@ -39,7 +39,7 @@ case "$status_code" in
     echo 'Create the default branding'
     # Shaped like Microsoft's example: no Accept-Language, and a property beside the id (an id alone answered 400).
     curl -sS --max-time 60 --fail-with-body -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-      -d '{"id":"en-US","backgroundColor":"#1B1720"}' "$api/localizations" >&2
+      -d '{"id":"en-US","backgroundColor":"#142343"}' "$api/localizations" >&2
     echo >&2
     # The default appears after the create, not always at once; deleting en-US straight after removed both (29 Nov 2026).
     # shortcut: the en-US localization stays, holding only the background colour, so en-US browsers rely on Entra
@@ -59,7 +59,7 @@ esac
 echo 'Text and layout'
 graph PATCH "$api" -H 'Content-Type: application/json' -d @- <<'JSON'
 {
-  "backgroundColor": "#1B1720",
+  "backgroundColor": "#142343",
   "signInPageText": null,
   "usernameHintText": "you@company.com",
   "loginPageLayoutConfiguration": { "layoutTemplateType": "verticalSplit", "isHeaderShown": false, "isFooterShown": true }

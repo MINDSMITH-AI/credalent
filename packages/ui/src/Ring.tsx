@@ -4,8 +4,8 @@
 
 import { cx } from './cx.ts';
 
-// 128 px on a profile header, 112 px on a summary card, 64 px inline (number only); the stroke stays 10 px.
-const sizes = { profile: 128, summary: 112, inline: 64 } as const;
+// 128 px on a profile header, 112 px on a summary card, 88 px in the sign-in panel's card, 64 px inline (number only); the stroke stays 10 px.
+const sizes = { profile: 128, summary: 112, compact: 88, inline: 64 } as const;
 const STROKE = 10;
 // .cr-ring .c: 2 px dashes, 2.6 px apart, starting clear of the solid arc's round cap.
 const DASH = 2;
@@ -106,7 +106,7 @@ export function Ring({
           className={cx(
             'font-bold tracking-tight tabular-nums',
             // The preview's 35/26/17 px: the title step, .cr-ring__in's 26 px, the card step.
-            size === 'inline' ? 'text-card' : size === 'summary' ? 'text-ring' : 'text-title',
+            size === 'inline' ? 'text-card' : size === 'profile' ? 'text-title' : 'text-ring',
           )}
         >
           {value}

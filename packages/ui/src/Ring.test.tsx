@@ -48,6 +48,13 @@ describe('Scenario: The ring shows the backed score solid and the claim range do
     expect(part(container, 'claimed')).toBeNull();
   });
 
+  it('compact (88 px) keeps the number and its unit', () => {
+    const { container } = render(<Ring value={72} upTo={85} size="compact" {...words} />);
+    expect(container.querySelector('svg')?.getAttribute('width')).toBe('88');
+    expect(screen.getByText('72')).toBeTruthy();
+    expect(screen.getByText(words.unit)).toBeTruthy();
+  });
+
   it('inline (64 px) shows the number alone', () => {
     const { container } = render(<Ring value={51} size="inline" {...words} />);
     expect(container.textContent).toBe('51');

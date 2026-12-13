@@ -1,30 +1,30 @@
 /* Company branding CSS for the hosted sign-in page (apply.sh uploads it; Entra caps it at 25 KB).
-   Values are the Case file light tokens (@credalent/tokens) and the SignIn artboard's sizes.
+   Values are the Credalent Blue light tokens (@credalent/tokens) and the R-SignIn artboard's sizes.
    Only Entra's documented selectors work: https://learn.microsoft.com/en-us/entra/fundamentals/reference-company-branding-css-template
-   No web fonts (the hosted page cannot load ours): Bricolage and Hanken apply only where installed. */
+   No web fonts (the hosted page cannot load ours): Inter applies only where installed. */
 
 body {
   font-family:
-    'Hanken Grotesk',
+    'Inter',
     system-ui,
     -apple-system,
     'Segoe UI',
     sans-serif;
-  color: #1b1720;
+  color: #142343;
 }
 
 a:link,
 a:visited {
-  color: #1b1720;
+  color: #244dd6;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 a:hover {
-  color: #000000;
+  color: #2448cf;
 }
 a:focus,
 a:focus:hover {
-  outline: 2px solid #1b1720;
+  outline: 2px solid #274ac8;
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -32,7 +32,7 @@ a:focus:hover {
 /* Microsoft styles its own links ("No account? Create one") through .ext-link, not a:link. */
 .ext-link,
 .ext-link:hover {
-  color: #1b1720;
+  color: #244dd6;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -44,99 +44,97 @@ a:focus:hover {
 }
 
 .ext-vertical-split-main-section {
-  background-color: #f6f4f1;
-  background-image: radial-gradient(rgba(27, 23, 32, 0.09) 1px, transparent 1px); /* the artboard's dotted page */
-  background-size: 22px 22px;
+  background-color: #ffffff;
 }
 
 .ext-sign-in-box {
   background-color: #ffffff;
-  border: 1px solid #e4dfd9;
-  border-radius: 22px; /* the SignIn artboard's card */
+  border: 1px solid #e1e7f1;
+  border-radius: 22px; /* the R-SignIn artboard's card */
   box-shadow:
-    0 30px 80px rgba(27, 23, 32, 0.1),
-    0 2px 6px rgba(27, 23, 32, 0.04);
+    0 30px 80px rgba(20, 35, 67, 0.1),
+    0 2px 6px rgba(20, 35, 67, 0.04);
 }
 
 .ext-title {
-  font-family: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 34px;
   line-height: 40px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #1b1720;
+  color: #142343;
 }
 
 .ext-subtitle,
 .ext-boilerplate-text {
   font-size: 16px;
   line-height: 24px;
-  color: #55505a;
+  color: #485875;
 }
 
 .ext-input.ext-text-box {
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid #cfc8c0;
-  border-radius: 8px;
+  border: 1px solid #7a89a6;
+  border-radius: 10px;
   background-color: #ffffff;
-  color: #1b1720;
+  color: #142343;
   font-size: 14px;
 }
 .ext-input.ext-text-box:hover {
-  border-color: #6a6470;
+  border-color: #5d6c86;
 }
 .ext-input.ext-text-box:focus,
 .ext-input.ext-text-box:focus:hover {
-  border-color: #1b1720;
-  outline: 2px solid #1b1720;
+  border-color: #315aeb;
+  outline: 2px solid #274ac8;
   outline-offset: 2px;
 }
 .ext-input.ext-text-box.ext-has-error {
-  border-color: #a1161d;
+  border-color: #b83449;
 }
 
 .ext-error {
-  color: #a1161d;
+  color: #b83449;
 }
 
 .ext-button.ext-primary,
 .ext-button.ext-secondary {
   width: 100%; /* the artboard's primary button spans the form */
   min-height: 48px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 15px;
   font-weight: 600;
 }
 .ext-button.ext-primary {
-  background-color: #1b1720;
-  border: 1px solid #1b1720;
+  background-color: #315aeb;
+  border: 1px solid #315aeb;
   color: #ffffff;
 }
 .ext-button.ext-primary:hover {
-  background-color: #3a3242;
-  border-color: #3a3242;
+  background-color: #2448cf;
+  border-color: #2448cf;
 }
 .ext-button.ext-primary:active {
-  background-color: #000000;
+  background-color: #2448cf;
 }
 .ext-button.ext-secondary {
   background-color: #ffffff;
-  border: 1px solid #cfc8c0;
-  color: #1b1720;
+  border: 1px solid #7a89a6;
+  color: #142343;
 }
 .ext-button.ext-secondary:hover {
-  background-color: #efece8;
+  background-color: #eff3f9;
 }
 .ext-button.ext-primary:focus,
 .ext-button.ext-primary:focus:hover,
 .ext-button.ext-secondary:focus,
 .ext-button.ext-secondary:focus:hover {
-  outline: 2px solid #1b1720;
+  outline: 2px solid #274ac8;
   outline-offset: 2px;
 }
 
 .ext-footer {
   background-color: transparent;
-  color: #55505a;
+  color: #485875;
 }
