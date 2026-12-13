@@ -312,15 +312,16 @@ async function requestStatuses() {
 
 // AIV-P1-277: CV-only candidates told apart honestly. Priya and Daniel (both up to 100) share the band 80–100, Maria
 // (67) is alone in 60–79 on this one-competency guide (bands of 20).
+// AIV-P1-488: "up to" is the exact figure here; the band is only the rank cell's "Tied #a–b".
 test('Scenarios: Tied bands and no top pick; "Request evidence" previews and sends nothing', async ({ page }) => {
   const before = await stored();
   const table = await openRanking(page);
   await expect(page.getByText(BANNER, { exact: true })).toBeVisible();
   const row = (name: string) => table.getByRole('row').filter({ hasText: name });
   for (const [name, rank, range] of [
-    ['Priya Nair', 'Tied #1–2', '80–100'],
-    ['Daniel Novak', 'Tied #1–2', '80–100'],
-    ['Maria Santos', 'Claims only', '60–79'],
+    ['Priya Nair', 'Tied #1–2', '100'],
+    ['Daniel Novak', 'Tied #1–2', '100'],
+    ['Maria Santos', 'Claims only', '67'],
   ] as const) {
     await expect(row(name).getByRole('cell').nth(1)).toHaveText(rank);
     await expect(row(name)).toContainText(`0 of 100up to ${range} if claims hold`);

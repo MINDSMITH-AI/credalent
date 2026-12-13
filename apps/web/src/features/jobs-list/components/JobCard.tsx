@@ -172,18 +172,14 @@ function Stage({ row }: { row: JobRow }) {
   return steps(row.step);
 }
 
-function NextAction({ row: { id, title, nextAction, next } }: { row: JobRow }) {
+function NextAction({ row: { id, nextAction, next } }: { row: JobRow }) {
   const t = useTranslations('jobsList');
   const desk = useTranslations('desk.simple');
   if (next) {
     const label = 'count' in next ? desk(next.kind, { count: next.count }) : desk(next.kind);
     // AIV-P1-489: a link, as on My desk; the href is built from opaque ids, which typed routes cannot check.
     return (
-      <Link
-        href={nextStepHref(id, next) as Route}
-        aria-label={desk('nextLabel', { action: label, job: title })}
-        className="underline underline-offset-2"
-      >
+      <Link href={nextStepHref(id, next) as Route} className="underline underline-offset-2">
         {label}
       </Link>
     );

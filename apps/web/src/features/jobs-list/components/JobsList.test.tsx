@@ -216,11 +216,11 @@ describe('AIV-P1-101, AIV-P1-165: the next action is the button', () => {
 
 describe('AIV-P1-489: the next step is a link to where the desk sends it', () => {
   // SAFETY: mutation check: rendered the label as plain text instead of the Link -> this test failed (no link found)
-  it('"Send shortlist" opens its pack and names the job', () => {
+  it('"Send shortlist" opens its pack', () => {
     const jobId = '0190d4a2-0000-7000-8000-0000000000a1';
     const packId = '0190d4a2-0000-7000-8000-0000000000b2';
     show(ready([qa({ id: jobId, next: { kind: 'sendShortlist', packId } })]));
-    const link = screen.getByRole('link', { name: 'Send shortlist: QA Automation Engineer' });
+    const link = screen.getByRole('link', { name: 'Send shortlist' });
     expect(link.getAttribute('href')).toBe(packHref(jobId, packId));
   });
 });
