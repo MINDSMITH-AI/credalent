@@ -592,6 +592,7 @@
     "shortClaimed": "{short, plural, other {# short, claimed}}",
     "shortPartlyClaimed": "{short, plural, other {# short, partly claimed}}",
     "notInspected": "Not inspected yet",
+    "claimOnly": "Claim only",
     "notInspectedClaimed": "Not inspected yet · claimed",
     "ofHundred": "{score} of 100"
   },

@@ -7,14 +7,14 @@ import { cx } from './cx.ts';
 // lives in @credalent/assessment, so nothing here computes a score.
 
 /** A wrong number must never reach a recruiter: loud in development, a plain "unavailable" in production. */
-function refuse(component: string, unavailableLabel: string) {
+export function refuse(component: string, unavailableLabel: string) {
   // Numbers stay out of the message: scores are candidate data (AGENTS.md 1.2).
   if (process.env['NODE_ENV'] !== 'production') throw new Error(`${component}: values out of range`);
   return <span className="text-meta text-text-2">{unavailableLabel}</span>;
 }
 
 /** Percentages of the track. The need mark is an upright tick; see styles.css for the forced-colours fallback. */
-function Track({ solid, upTo, mark }: { solid: number; upTo: number; mark?: number }) {
+export function Track({ solid, upTo, mark }: { solid: number; upTo: number; mark?: number }) {
   return (
     <span className="score-track relative block h-2 min-w-22 flex-1 rounded-full bg-score-track">
       <span className="score-solid absolute inset-y-0 start-0 rounded-full" style={{ width: `${solid}%` }} />
@@ -124,22 +124,22 @@ export type NeedVsProvenBarProps = {
   unavailableLabel: string;
 };
 
-const check = <path d="m5 12.5 4.5 4.5L19 7.5" />;
+export const check = <path d="m5 12.5 4.5 4.5L19 7.5" />;
 // Same clock as ProvenanceTag's "claim": the gap rests on a claim awaiting validation.
-const clock = (
+export const clock = (
   <>
     <circle cx="12" cy="12" r="8.5" />
     <path d="M12 7.5V12l3 2" />
   </>
 );
-const gap = (
+export const gap = (
   <>
     <circle cx="12" cy="12" r="8.5" />
     <path d="M8 12h8" />
   </>
 );
 // A dashed ring: nothing looked at yet.
-const open = <circle cx="12" cy="12" r="8.5" strokeDasharray="3 3.5" />;
+export const open = <circle cx="12" cy="12" r="8.5" strokeDasharray="3 3.5" />;
 
 export function NeedVsProvenBar(p: NeedVsProvenBarProps) {
   const { proven, claimed, needed } = p;
@@ -219,7 +219,7 @@ export type NeedLevelBarProps = Omit<ComponentProps<'span'>, 'children' | 'role'
  * NeedVsProvenBar's bar and levels alone, for a table cell (AIV-P1-175 "Side by side"): the row names the competency,
  * the column the person. Other span props (tabIndex, a Tooltip's handlers) reach the bar itself.
  */
-const isLevel = (n: number) => Number.isInteger(n) && n >= 0 && n <= LEVELS;
+export const isLevel = (n: number) => Number.isInteger(n) && n >= 0 && n <= LEVELS;
 const levelPct = (n: number) => (n / LEVELS) * 100;
 
 export function NeedLevelBar({
