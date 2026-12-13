@@ -7,11 +7,11 @@ import {
   Button,
   Card,
   Checkbox,
-  EvidenceHighlight,
   FilePicker,
   Input,
   Label,
   Note,
+  ProvenanceTag,
   SuccessBanner,
   Tile,
   Textarea,
@@ -374,12 +374,8 @@ function Item({
       ) : (
         <p>
           <span className="text-text-2">{t('portal.toldUs')}</span>{' '}
-          <EvidenceHighlight
-            text={claim}
-            citations={[{ start: 0, end: claim.length, sourceId: item.itemId }]}
-            markLabel={t('portal.claimMark')}
-            source={t('portal.claimSource')}
-          />
+          {/* A candidate's own claim is quoted plainly with an amber chip, never highlighted (design system, AGENTS.md 1.6). */}
+          <q>{claim}</q> <ProvenanceTag provenance="claim" label={t('portal.claimSource')} />
         </p>
       )}
       <p className="text-text-2">

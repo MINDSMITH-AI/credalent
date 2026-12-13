@@ -4333,6 +4333,7 @@
       "sources": "Sources",
       "action": "{action, select, advance {advance} other {hold}}{hasFocus, select, yes {, and look into {focus} next} other {}}",
       "source": "Source: {label}",
+      "sourceNumber": "Source [{n}]",
       "assessment": "Source: the assessment",
       "preparing": "Preparing summary",
       "unavailable": "Summary unavailable"
@@ -5149,6 +5150,7 @@
       "cited": "Cited work",
       "citedLine": "Shown in the work",
       "source": "Source",
+      "sourceAbove": "Named under the quote",
       "verified": "Verified",
       "verifiedLine": "A second, independent source agrees"
     },
@@ -6371,7 +6373,6 @@
     "itemUnnamed": "Item {n}",
     "claimSource": "Your own words, not yet checked",
     "toldUs": "What you told us:",
-    "claimMark": "in your words",
     "listedProfile": {
       "title": "{n}. A public repository of your own work",
       "claim": "GitHub profile github.com/{login}",

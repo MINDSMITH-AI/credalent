@@ -422,3 +422,49 @@ describe('EvidenceCards: Score bar and Chain', () => {
     expect(chain.textContent).toBe('ClaimIn the candidate’s own wordsSourceCV, page 1');
   });
 });
+
+// AIV-P1-520: one highlight, one source line; each source is shown once, and with none the fact stays plain.
+const drawItem = (source: string | undefined, highlighted: boolean) => {
+  render(
+    <IntlProvider {...intl}>
+      <EvidenceCards
+        cards={[
+          {
+            ...chained('corroborated', 2),
+            sources: [],
+            items: [
+              {
+                id: 'i1',
+                excerpt: 'Built the checkout suite',
+                date: null,
+                highlighted,
+                own: null,
+                ...(source && { source }),
+              },
+            ],
+          },
+        ]}
+        notes={[]}
+      />
+    </IntlProvider>,
+  );
+  openAll();
+};
+
+describe('EvidenceCards: a source is shown once', () => {
+  it('a highlighted item draws its source line once, and the Chain points to it instead of repeating it', () => {
+    drawItem('Retrieval repo, CI logs', true);
+    expect(screen.getAllByText('Retrieval repo, CI logs')).toHaveLength(1);
+    expect(screen.getByRole('list', { name: 'How this evidence got here' }).textContent).toContain(
+      'Named under the quote',
+    );
+  });
+
+  // SAFETY: mutation check: `source={item.source ?? ''}` replaced by a placeholder -> this test failed (an unsourced fact was marked)
+  it('an item with no source is plain text, never highlighted or chained as verified', () => {
+    drawItem(undefined, true);
+    expect(document.querySelector('mark')).toBeNull();
+    expect(screen.getByText('Built the checkout suite')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'How this evidence got here' })).toBeNull();
+  });
+});

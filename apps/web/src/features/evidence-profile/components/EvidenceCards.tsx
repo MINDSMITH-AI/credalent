@@ -143,7 +143,8 @@ function ItemChain({
   lead,
 }: {
   item: EvidenceCard['items'][number];
-  source: string;
+  /** Null when the highlight's own source line already names it: a source is shown once. */
+  source: string | null;
   lead: EvidenceCard['lead'];
 }) {
   const t = useTranslations();
@@ -159,7 +160,7 @@ function ItemChain({
           caption: t(word ? 'candidateProfile.chain.claim' : 'candidateProfile.chain.cited'),
           line: t(word ? 'candidateProfile.chain.claimLine' : 'candidateProfile.chain.citedLine'),
         },
-        { caption: t('candidateProfile.chain.source'), line: source },
+        { caption: t('candidateProfile.chain.source'), line: source ?? t('candidateProfile.chain.sourceAbove') },
         { caption: t('candidateProfile.chain.verified'), line: t('candidateProfile.chain.verifiedLine') },
       ]}
     />
@@ -239,6 +240,7 @@ export function EvidenceCards({
           ...(item.date ? [{ start: at, end: text.length, sourceId: item.id }] : []),
         ]}
         markLabel={t('candidateProfile.markLabel')}
+        // SAFETY: no source, no highlight: an item with none renders as plain text and never looks verified (AGENTS.md 1.6).
         source={item.source ?? ''}
       />
     );
@@ -321,7 +323,9 @@ export function EvidenceCards({
                               {t('candidateProfile.sameLine', { competency: item.countedFor })}
                             </span>
                           )}
-                          {item.source && <ItemChain item={item} source={item.source} lead={card.lead} />}
+                          {item.source && (
+                            <ItemChain item={item} source={item.highlighted ? null : item.source} lead={card.lead} />
+                          )}
                         </li>
                       );
                     })}
