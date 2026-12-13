@@ -481,9 +481,6 @@ test('A page left open over a start keeps "Join" and the interview in view until
   const joinSelected = selected(page).getByRole('link', { name: /^Join on Teams/ });
   await expect(next).toContainText('Priya Nair');
   await expect(joinSelected).toBeVisible();
-  // The redesign dropped the "N scorecards due" button: a due interview is a row saying "Scorecard due".
-  const due = () => page.getByText('Scorecard due', { exact: true }).count();
-  const before = await due();
   await page.clock.fastForward('00:25:00');
   const now = page.getByRole('button', { name: /^Now · 10:00/ });
   await expect(now).toContainText('Priya Nair');
@@ -494,10 +491,9 @@ test('A page left open over a start keeps "Join" and the interview in view until
   await expect(selected(page).getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
   // Under way is not due yet.
   await expect(state(page, 'Priya Nair').getByText('In progress', { exact: true })).toBeVisible();
-  expect(await due()).toBe(before);
+  await expect(state(page, 'Priya Nair').getByText('Scorecard due', { exact: true })).toHaveCount(0);
   await page.clock.fastForward('00:45:00');
   await expect(state(page, 'Priya Nair').getByText('Scorecard due', { exact: true })).toBeVisible();
-  expect(await due()).toBe(before + 1);
   await expect(next).toBeVisible();
   await expect(next).not.toContainText('Priya Nair');
 });

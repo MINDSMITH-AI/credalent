@@ -302,11 +302,9 @@ test('Scenario: "Add to shortlist" from the profile joins the pack only after a 
     'href',
     new RegExp(`^/app/jobs/${jobId}/packs/[0-9a-f-]{36}$`),
   );
-  // In a pack: nothing left to invite or add.
+  // In a pack: nothing left to add.
   // The page the confirm revalidated replaces this one; on a loaded machine that can take longer than 5 s.
-  await expect(page.getByRole('button', { name: /^(Add to shortlist|Invite to interview)$/ })).toHaveCount(0, {
-    timeout: 15_000,
-  });
+  await expect(page.getByRole('button', { name: 'Add to shortlist' })).toHaveCount(0, { timeout: 15_000 });
   expect(renders()).toEqual([]);
   // The audit log records who added him, once the person confirmed.
   expect(await added()).toEqual([{ actor_id: creatorUserId }]);

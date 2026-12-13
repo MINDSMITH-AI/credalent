@@ -250,8 +250,11 @@ test('Scenario: The choose preview for a person not assessed yet needs a reason,
   await page.goto(`${new URL(page.url()).pathname}?invite=${omarApplication}`);
   await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
   await expect(preview(page)).not.toContainText('No evidence gap');
-  await preview(page).getByRole('textbox', { name: 'Reason' }).fill('');
-  await expect(preview(page)).toContainText('Give a reason for this choice');
+  // The reason starts filled; a clear made before the page hydrates is lost, so it is repeated until the message shows.
+  await expect(async () => {
+    await preview(page).getByRole('textbox', { name: 'Reason' }).fill('');
+    await expect(preview(page)).toContainText('Give a reason for this choice', { timeout: 1000 });
+  }).toPass();
   await expect(preview(page).getByRole('button', { name: 'Choose 1 for interview' })).toBeDisabled();
   await preview(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(preview(page)).toHaveCount(0);
