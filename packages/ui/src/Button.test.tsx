@@ -26,6 +26,38 @@ describe('Button', () => {
     expect(classesOf(screen.getByRole('button', { name: 'Off' }))).toContain('disabled:shadow-none');
   });
 
+  it('primary, secondary and ghost carry their own classes', () => {
+    render(
+      <>
+        <Button variant="primary">P</Button>
+        <Button variant="secondary">S</Button>
+        <Button variant="ghost">G</Button>
+      </>,
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'P' }))).toEqual(
+      expect.arrayContaining(['bg-action', 'text-on-action', 'shadow-action']),
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'S' }))).toEqual(
+      expect.arrayContaining(['bg-surface', 'border-border-strong']),
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'G' }))).toEqual(
+      expect.arrayContaining(['bg-transparent', 'border-transparent']),
+    );
+  });
+
+  it('a disabled button is skipped by Tab, keeps its label and says it is disabled', async () => {
+    render(
+      <>
+        <Button disabled>Unavailable</Button>
+        <Button>Next</Button>
+      </>,
+    );
+    const off = screen.getByRole('button', { name: 'Unavailable' });
+    expect(off).toHaveProperty('disabled', true);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
+  });
+
   it('is a real button that does not submit forms by default', () => {
     render(<Button>Cancel</Button>);
     expect(screen.getByRole('button', { name: 'Cancel' }).getAttribute('type')).toBe('button');

@@ -30,6 +30,7 @@ const tabsLook: Look = {
     'pointer-coarse:min-h-11 hover:text-text has-checked:border-brand has-checked:text-brand-text ' +
     'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
   input: 'sr-only',
+  current: true,
 };
 
 /**

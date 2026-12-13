@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { cx } from './cx.ts';
 
 // Native elements keep the platform's keyboard, autofill and mobile pickers; tokens do the styling.
@@ -47,5 +47,56 @@ export function Select({ className, ...props }: SelectProps) {
         <path d="m4 6 4 4 4-4" />
       </svg>
     </span>
+  );
+}
+
+export type FieldControlProps = { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true };
+
+export type FieldProps = {
+  /** Always visible, above the control; a placeholder is only an example. */
+  label: ReactNode;
+  /** The format, when it is not obvious (13 px, text-3). */
+  help?: ReactNode;
+  /** What to enter, not what went wrong; shown with an icon and wired to the control as invalid. */
+  error?: ReactNode;
+  className?: string;
+  /** Spread the props onto the one control: `{(c) => <Input {...c} />}`. */
+  children: (control: FieldControlProps) => ReactNode;
+};
+
+/** Credalent Design System field: label above, the control, a help line, an error line wired by aria-describedby. */
+export function Field({ label, help, error, className, children }: FieldProps) {
+  const id = useId();
+  const describedBy = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ');
+  return (
+    <div className={cx('flex flex-col gap-1.5', className)}>
+      <Label htmlFor={id}>{label}</Label>
+      {children({
+        id,
+        ...(describedBy && { 'aria-describedby': describedBy }),
+        ...(error && { 'aria-invalid': true as const }),
+      })}
+      {help && (
+        <p id={`${id}-help`} className="text-meta text-text-3">
+          {help}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="flex items-center gap-1.5 text-meta font-bold text-err-text">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className="size-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <circle cx="8" cy="8" r="6.25" />
+            <path d="M8 4.75v4M8 11v.25" />
+          </svg>
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
