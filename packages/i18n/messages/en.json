@@ -1055,6 +1055,8 @@
     "keepEditing": "Keep editing",
     "restored": "We restored what you typed.",
     "startAgain": "Start again",
+    "saveDraft": "Save draft",
+    "draftSaved": "Draft kept in this browser tab until you close it. It is not shared, and no job exists until you save the job.",
     "leaveTitle": "Leave without saving?",
     "leaveBody": "What you typed is not saved.",
     "stay": "Stay",
@@ -4023,6 +4025,7 @@
       "hires": "Interviews per hire",
       "hiresNone": "No hire has completed yet.",
       "hiresError": "We could not load interviews per hire. Try again.",
+      "hiresErrorLead": "Not loaded.",
       "before": "Before",
       "now": "Now",
       "target": "Target"
@@ -5136,6 +5139,13 @@
     "sameLine": "Same CV line as {competency}: counted once",
     "contradictionCheck": "Contradiction: check",
     "showEvidence": "Show the evidence for {competency}",
+    "chain": {
+      "label": "How this evidence got here",
+      "claim": "Claim",
+      "cited": "Cited work",
+      "source": "Source",
+      "verified": "Verified"
+    },
     "hideEvidence": "Hide the evidence for {competency}",
     "sources": "Sources",
     "checked": "{method}, checked {at, date, fullDate}",
@@ -6332,7 +6342,17 @@
     },
     "nothingSent": "Nothing is sent until you confirm. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",
     "nothingSentLink": "Nothing is created until you confirm. Credalent sends nothing: you send the link.",
+    "nothingSentMany": "Nothing is sent until you confirm.",
     "twoMinutes": "Two minutes for the candidate. Declining costs nothing.",
+    "kpi": {
+      "now": "Open claims now",
+      "ifAnswered": "{count, plural, one {Open claims if they answer} other {Open claims if all # answer}}",
+      "unit": "{count, plural, one {claim} other {claims}}",
+      "observed": "Observed",
+      "projection": "Projection",
+      "notAvailable": "Not yet available",
+      "ifDetail": "A reply counts only once it is inspected and backs the claim."
+    },
     "reason": "Reason, recorded in the audit log"
   },
   "portal": {
@@ -7131,7 +7151,15 @@
       "people": "{count, plural, one {# person} other {# people}}",
       "show": "Show the draft for {group}",
       "quote": "“{text}”",
-      "write": "Write this message"
+      "write": "Write this message",
+      "hold": "Still deciding",
+      "holdNote": "You recorded Hold for them. Credalent sends no email for a Hold: they hear from you when you decide.",
+      "sendAll": "Send all {count}",
+      "sendAllTitle": "Send {count, plural, one {# email} other {# emails}}?",
+      "sendAllConsequence": "Each person gets their own email from {sender} via {workspace}. Hold and anyone without an email on record get none. You cannot unsend an email once it has gone.",
+      "sendAllConfirm": "Send all {count}",
+      "sendAllWhen": "When: {when}",
+      "recipients": "To: {names}"
     }
   },
   "removeFromJob": {

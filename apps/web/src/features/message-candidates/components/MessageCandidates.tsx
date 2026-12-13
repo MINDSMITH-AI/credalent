@@ -10,10 +10,12 @@ import {
   Card,
   CheckIcon,
   Chip,
+  ClockIcon,
   Input,
   Label,
   PageHeader,
   PreviewBanner,
+  PreviewConfirmCard,
   SegmentedControl,
   SuccessBanner,
   Textarea,
@@ -30,9 +32,15 @@ import { Recipients } from './Recipients.tsx';
 // from your decisions. Nothing is sent until you press Send." in the head, the assistant strip, and the card of
 // messages by group ("Through to the next round", "Not taken forward"), each row with its tile, the people, their
 // count and its draft quoted, opening that message below. Deviations, each with its reason:
-// - no "Still deciding" group: a Hold has no decision email (AIV-P2-073);
-// - no "Send all 3" and no per-group "Send": each message keeps its own "Review and send" and preview-confirm, as the
-//   send of one message is one audited send (AIV-P2-074); the group's button, "Write this message", opens it below;
+// - "Send all N" (AIV-P1-515) opens the shared PreviewConfirmCard listing each group, its people, subject and message,
+//   and sends only on Confirm, which marks the request `confirmed` (the server re-checks every recipient, the pack decision,
+//   authorisation and the OUTBOUND gate); it runs the single send's checks and audit per group
+//   (`sendAllIn`). No per-group "Send": each message keeps its own "Review and send" below (AIV-P2-074); the group's
+//   button, "Write this message", opens it; the card says when the emails go ("Send now" or tomorrow at 09:00, the
+//   workspace's zone), as the single message's "When" does;
+// - "Still deciding" lists the people recorded as Hold, not drawn with a quoted draft or "Send": a Hold has no decision
+//   email (AIV-P2-073, AGENTS.md 1.5) and no use case changes a decided pack's decision, so there is no "Hold/Pass"
+//   button either (a decided pack is final, `pack_decided`); the artboard's "still reviewing" draft is not invented;
 // - no "Drafted by Credalent" chip: the drafts are the workspace's templates, not the assistant's, and violet is for
 //   the assistant only;
 // - the strip's question opens Ask Credalent (`onAsk`, from useAskAssistant; no strip for a member who may not ask); its
@@ -116,7 +124,7 @@ export function MessageCandidates({
           tool="send_interview_invitation"
         />
       )}
-      {view && page.decisions && <Groups page={page} view={view} />}
+      {view && page.decisions && <Groups page={page} view={view} sender={page.sender} />}
       {!view ? (
         <p className="text-body text-text">
           {t('nothing')} {back}
@@ -129,19 +137,21 @@ export function MessageCandidates({
 }
 
 /** R-Message's card of messages by group: one row per decision email with someone in it, its draft quoted. */
-function Groups({ page, view }: { page: MessagePage; view: MessageView }) {
+function Groups({ page, view, sender }: { page: MessagePage; view: MessageView; sender: string }) {
   const t = useTranslations('messageCandidates');
+  const zone = zoneLabel(useTimeZone());
   const groups = (['advance', 'not_advanced'] as const).flatMap((kind) => {
     const people = page.decisions?.[kind] ?? [];
     return people.length ? [{ kind, people }] : [];
   });
-  if (!groups.length) return null;
-  return (
-    <Card as="section" flush aria-labelledby="message-groups">
-      <h2 id="message-groups" className="px-6 pt-6 pb-4 text-section text-text">
-        {t('groups.title', { messages: groups.length, people: groups.reduce((n, g) => n + g.people.length, 0) })}
-      </h2>
-      {groups.map(({ kind, people }) => (
+  const holding = page.decisions?.hold ?? [];
+  if (!groups.length && !holding.length) return null;
+  const all = view.all;
+  // The artboard's order: through, still deciding, not taken forward.
+  const row = (want: 'advance' | 'not_advanced') =>
+    groups
+      .filter((g) => g.kind === want)
+      .map(({ kind, people }) => (
         <Accordion
           key={kind}
           title={<h3>{t(`groups.${kind}`)}</h3>}
@@ -163,7 +173,63 @@ function Groups({ page, view }: { page: MessagePage; view: MessageView }) {
             </Button>
           )}
         </Accordion>
-      ))}
+      ));
+  return (
+    <Card as="section" flush aria-labelledby="message-groups">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6 pb-4">
+        <h2 id="message-groups" className="text-section text-text">
+          {t('groups.title', { messages: groups.length, people: groups.reduce((n, g) => n + g.people.length, 0) })}
+        </h2>
+        {all.canSend && (
+          <PreviewConfirmCard
+            open={all.open}
+            onOpenChange={all.onOpenChange}
+            trigger={<Button variant="secondary">{t('groups.sendAll', { count: all.count })}</Button>}
+            closeLabel={t('confirm.back')}
+            title={t('groups.sendAllTitle', { count: all.count })}
+            consequence={t('groups.sendAllConsequence', { sender, workspace: page.workspace })}
+            confirmLabel={t('groups.sendAllConfirm', { count: all.count })}
+            pendingLabel={t('confirm.pending')}
+            cancelLabel={t('confirm.back')}
+            errorMessage={t(`errors.${all.error ?? 'failed'}`)}
+            onConfirm={all.onSend}
+            onCancel={() => undefined}
+          >
+            <p className="mb-4 text-meta text-text-2">
+              {t('groups.sendAllWhen', { when: t(`when.${view.when}`, { zone }) })}
+            </p>
+            <ul className="flex flex-col gap-4">
+              {all.groups.map((g) => (
+                <li key={g.kind} className="flex flex-col gap-1">
+                  <h3 className="text-card text-text">{t(`groups.${g.kind}`)}</h3>
+                  <p className="text-meta text-text-2">
+                    {t('groups.recipients', { names: g.people.map((p) => p.name ?? t('unnamed')).join(' · ') })}
+                  </p>
+                  <p className="text-meta text-text-2">{g.subject}</p>
+                  <p className="whitespace-pre-line text-body text-text">{t('groups.quote', { text: g.text })}</p>
+                </li>
+              ))}
+            </ul>
+          </PreviewConfirmCard>
+        )}
+      </div>
+      {row('advance')}
+      {holding.length > 0 && (
+        <Accordion
+          title={<h3>{t('groups.hold')}</h3>}
+          meta={holding.map((p) => p.name ?? t('unnamed')).join(' · ')}
+          toggleLabel={t('groups.show', { group: t('groups.hold') })}
+          leading={
+            <Tile tone="brand">
+              <ClockIcon className="size-4.5" />
+            </Tile>
+          }
+          action={<Chip>{t('groups.people', { count: holding.length })}</Chip>}
+        >
+          <p className="text-body text-text">{t('groups.holdNote')}</p>
+        </Accordion>
+      )}
+      {row('not_advanced')}
     </Card>
   );
 }

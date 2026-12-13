@@ -69,8 +69,9 @@ export async function loadMessage(
       reachable: (await getCandidates().contactEmails(ctx, a.personId)).length > 0,
       delivery,
     });
-    const decidedAs = async (kind: 'advance' | 'not_advanced') => {
-      const people = decided?.decisions.filter((d) => d.decision === DECISION_OF[kind]) ?? [];
+    const decidedAs = async (kind: 'advance' | 'not_advanced' | 'hold') => {
+      const value = kind === 'hold' ? 'hold' : DECISION_OF[kind];
+      const people = decided?.decisions.filter((d) => d.decision === value) ?? [];
       const rows: Recipient[] = [];
       for (const d of people) {
         const a = byPerson.get(d.candidateId);
@@ -86,6 +87,7 @@ export async function loadMessage(
       recordedAt: decided.decisions[0]?.decidedAt ?? decided.preparedAt,
       advance: await decidedAs('advance'),
       not_advanced: await decidedAs('not_advanced'),
+      hold: await decidedAs('hold'),
     };
     const round = decided ? await roundOf(ctx, t, decided) : null;
     const roundText = round ?? t('messageCandidates.nextStage');

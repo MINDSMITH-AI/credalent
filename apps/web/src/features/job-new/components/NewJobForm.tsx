@@ -12,6 +12,8 @@
 // - The help before drafting sits above "Draft competencies", and "Discard" is drawn only once something was typed.
 // - "Save job and rubric" is drawn only once there is a draft to save; the artboard draws it from the start (#677).
 // - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
+// - "Save draft" keeps the half-made job in this browser tab only, until it is closed (the AIV-P1-481 keep, sessionStorage): no job record, nothing assessed;
+//   it is drawn once something was typed, and a plain line says where it is kept.
 // - "We restored what you typed." with "Start again", and "Leave without saving?", are not on the artboard: they keep a
 //   half-made job through a refresh or a click away (AIV-P1-481).
 import type { ReactNode } from 'react';
@@ -74,6 +76,9 @@ type NewJobLabels = {
   close: string;
   restored: string;
   startAgain: string;
+  saveDraft: string;
+  /** Says the draft is kept in this browser tab until it is closed, not shared, and that no job exists yet. */
+  draftSaved: string;
   leaveTitle: string;
   leaveBody: string;
   stay: string;
@@ -120,6 +125,9 @@ type NewJobFormProps = {
   /** The draft this tab kept was restored after a refresh (AIV-P1-481); "Start again" empties the page. */
   restored: boolean;
   onStartAgain: () => void;
+  /** "Save draft": keeps the half-made job in this browser tab (sessionStorage); creates no job (AIV-P1-507). */
+  onSaveDraft: () => void;
+  draftSaved: boolean;
   /** A link to another page was chosen with work unsaved: "Leave without saving?" asks (AIV-P1-481). */
   leaving: boolean;
   onStay: () => void;
@@ -357,7 +365,15 @@ export function NewJobForm(props: NewJobFormProps) {
                 {pending ? labels.submitting : labels.save}
               </Button>
             )}
+            {(props.dirty || props.drafted) && (
+              <Button onClick={props.onSaveDraft} disabled={pending}>
+                {labels.saveDraft}
+              </Button>
+            )}
             {(props.dirty || props.drafted) && <Button onClick={props.onCancel}>{labels.cancel}</Button>}
+          </div>
+          <div aria-live="polite">
+            {props.draftSaved && <p className="text-meta text-text-2">{labels.draftSaved}</p>}
           </div>
         </div>
       </div>

@@ -155,7 +155,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(v.onCancel).toHaveBeenCalledTimes(2);
   });
 
-  it('Scenario: the note under the preview: one person only, "No automatic reminders." when follow-up is off (AIV-P1-512)', () => {
+  it('Scenario: the note under the preview: "No automatic reminders." when follow-up is off (AIV-P1-512)', () => {
     const { rerender } = show(view([person('Sara Al Qahtani', 'Hi Sara,')]));
     const note =
       'Nothing is sent until you confirm. A reminder after 2 days, at most twice. Two minutes for the candidate. Declining costs nothing.';
@@ -175,9 +175,22 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
         <EvidenceRequestPreview view={view([person('Youssef Aziz', 'Hi,'), person('Paolo Garcia', 'Hi,')])} />
       </IntlProvider>,
     );
-    expect(screen.getByRole('region', { name: 'Preview: evidence requests to 2 people' }).textContent).not.toContain(
-      'Nothing is sent until you confirm',
+    // The bulk note says only the first sentence: the reminders are in its consequence line.
+    expect(screen.getByRole('region', { name: 'Preview: evidence requests to 2 people' }).textContent).toContain(
+      'Nothing is sent until you confirm.',
     );
+  });
+
+  // SAFETY: mutation check: rendered the projection Kpi with a number (open claims minus one) -> this test failed
+  it('Scenario: the Kpis state their basis: open claims now are Observed, "if they answer" is Not yet available (AGENTS.md 1.6, 1.7)', () => {
+    show(view([person('Youssef Aziz', 'Hi,'), person('Paolo Garcia', 'Hi,')]));
+    const region = screen.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    const now = within(region).getByText('Open claims now').parentElement;
+    expect(now?.textContent).toContain('4');
+    expect(now?.textContent).toContain('Observed');
+    const later = within(region).getByText('Open claims if all 2 answer').parentElement;
+    expect(later?.textContent).toContain('Not yet available');
+    expect(later?.querySelector('.tabular-nums')).toBeNull(); // a projection has no figure
   });
 
   it('Scenario: Bulk preview: each person gets their own message for their role', () => {

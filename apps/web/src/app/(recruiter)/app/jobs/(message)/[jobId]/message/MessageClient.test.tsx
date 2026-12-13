@@ -10,9 +10,16 @@ import { MessageClient } from './MessageClient.tsx';
 
 // AIV-P2-073, AIV-P2-074: Message candidates with its server actions faked. Synthetic cast (personas.md).
 
-const fake = vi.hoisted(() => ({ send: vi.fn(), preview: vi.fn(), copy: vi.fn(), clipboard: vi.fn() }));
+const fake = vi.hoisted(() => ({
+  send: vi.fn(),
+  sendAll: vi.fn(),
+  preview: vi.fn(),
+  copy: vi.fn(),
+  clipboard: vi.fn(),
+}));
 vi.mock('@/features/message-candidates/services/message.ts', () => ({
   sendMessage: fake.send,
+  sendAllMessages: fake.sendAll,
   previewMessage: fake.preview,
   copyMessage: fake.copy,
 }));
@@ -57,6 +64,7 @@ const page = (over: Partial<MessagePage> = {}): MessagePage => ({
     recordedAt: new Date('2026-11-18T09:00:00Z'),
     advance: [person(1, 'Sara Al Qahtani'), person(2, 'Arjun Menon'), person(3, 'Huda Al Mansoori')],
     not_advanced: [person(4, 'Maria Santos')],
+    hold: [],
   },
   selection: null,
   round: 'Round 2',
@@ -112,6 +120,20 @@ describe('Scenario: Review and send the advance emails', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back to edit' }));
     expect(fake.send).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Review and send' })).toBeTruthy();
+  });
+});
+
+describe('Scenario: Send all', () => {
+  it('sends every group once from its confirm card, and is not offered again after', async () => {
+    fake.sendAll.mockResolvedValue({ status: 'sent', count: 4 });
+    show(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Send all 4' }));
+    const card = screen.getByRole('dialog', { name: 'Send 4 emails?' });
+    expect(fake.sendAll).not.toHaveBeenCalled();
+    await userEvent.click(within(card).getByRole('button', { name: 'Send all 4' }));
+    expect(fake.sendAll).toHaveBeenCalledTimes(1);
+    expect(fake.sendAll).toHaveBeenCalledWith(expect.objectContaining({ confirmed: true, packId: PACK, when: 'now' }));
+    expect(screen.queryByRole('button', { name: 'Send all 4' })).toBeNull();
   });
 });
 

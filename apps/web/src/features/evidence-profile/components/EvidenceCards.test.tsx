@@ -340,3 +340,51 @@ describe("EvidenceCards: an interviewer's Not shown is a finding", () => {
     ).toBeTruthy();
   });
 });
+
+// AIV-P1-511: each competency draws the shared Score bar and each item the shared Chain.
+const chained = (provenance: 'claim' | 'submitted' | 'corroborated', proven: number): EvidenceCard => ({
+  ...card('c1', 'Test automation'),
+  lead: { strength: provenance === 'claim' ? 'supporting' : 'strong', provenance },
+  items: [
+    { id: 'i1', excerpt: 'Built the checkout suite', source: 'CV, page 1', date: null, highlighted: false, own: null },
+  ],
+  claimOnly: proven === 0,
+});
+const drawChain = (provenance: 'claim' | 'submitted' | 'corroborated', proven: number, claimed: number) => {
+  render(
+    <IntlProvider {...intl}>
+      <EvidenceCards
+        cards={[chained(provenance, proven)]}
+        notes={[]}
+        needs={[{ competencyId: 'c1', name: 'Test automation', proven, claimed, needed: 3 }]}
+      />
+    </IntlProvider>,
+  );
+  openAll();
+};
+describe('EvidenceCards: Score bar and Chain', () => {
+  // SAFETY: mutation check: the bar's solid level read `claimed` instead of `proven` -> this test failed (a claim-only
+  // competency was named "Backed 3 of 5")
+  it('a claim-only competency is backed at zero: the bar says so and shows the claim as its range', () => {
+    drawChain('claim', 0, 3);
+    expect(screen.getByRole('img', { name: 'Backed 0 of 5, claimed 3, the job needs 3' })).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: `verified={provenance === 'corroborated'}` -> `verified` always true -> this test failed
+  // (a submitted item was called Verified)
+  it('Verified appears only for an item a second source confirms', () => {
+    drawChain('submitted', 2, 2);
+    expect(screen.getByRole('list', { name: 'How this evidence got here' }).textContent).not.toContain('Verified');
+    cleanup();
+    drawChain('corroborated', 2, 2);
+    expect(screen.getByRole('list', { name: 'How this evidence got here' }).textContent).toContain(
+      'VerifiedConfirmed by a second source',
+    );
+  });
+
+  it('a claim reads as a Claim with its source, and no Verified step', () => {
+    drawChain('claim', 0, 3);
+    const chain = screen.getByRole('list', { name: 'How this evidence got here' });
+    expect(chain.textContent).toBe('ClaimBuilt the checkout suiteSourceCV, page 1');
+  });
+});

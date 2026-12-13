@@ -14,6 +14,7 @@ import {
   SourceLine,
   Steps,
   TaskList,
+  Rank,
   Tile,
 } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
@@ -30,6 +31,9 @@ export function StructureSection() {
           <Tile key={tone} tone={tone}>
             {x.tileLabel}
           </Tile>
+        ))}
+        {[1, 2, 3].map((n) => (
+          <Rank key={n} n={n} />
         ))}
         <Link href="#structure">{x.link}</Link>
       </div>

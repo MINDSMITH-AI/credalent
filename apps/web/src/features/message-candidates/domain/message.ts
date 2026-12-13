@@ -115,6 +115,8 @@ export type MessagePage = {
     recordedAt: Date;
     advance: Recipient[];
     not_advanced: Recipient[];
+    /** Recorded Hold: no decision email exists for them (AGENTS.md 1.5), so they are listed, never sent to. */
+    hold: Recipient[];
   } | null;
   /** The people selected in the ranking, or null when the page was not opened from it. */
   selection: Recipient[] | null;
@@ -146,6 +148,28 @@ export type MessageInput = z.infer<typeof messageSchema>;
 
 // "Send now" unless the person chose "Tomorrow at 09:00" (AIV-P2-075).
 export const sendSchema = messageSchema.extend({ sendId: z.uuid(), when: z.enum(WHEN).default('now') });
+/**
+ * "Send all N" (AIV-P1-515): the decision emails of every group of a pack. `confirmed` marks the request as coming from
+ * the confirm card (one without it is refused whole); it is not the control: the server re-checks every recipient, the
+ * pack decision, authorisation and the OUTBOUND gate, as for a single send.
+ */
+export const sendAllSchema = z.strictObject({
+  confirmed: z.literal(true),
+  jobId: z.uuid(),
+  packId: z.uuid(),
+  sendId: z.uuid(),
+  when: z.enum(WHEN).default('now'),
+  messages: z
+    .array(
+      messageSchema.pick({ applicationIds: true, subject: true, text: true }).extend({
+        kind: z.enum(['advance', 'not_advanced']),
+      }),
+    )
+    .min(1)
+    .max(2)
+    .refine((m) => new Set(m.map((x) => x.kind)).size === m.length),
+});
+export type SendAllInput = Omit<z.infer<typeof sendAllSchema>, 'confirmed'>;
 /** One person's preview, or their copied email where sending is off. */
 export const oneSchema = messageSchema.extend({ applicationId: z.uuid() });
 
@@ -184,6 +208,16 @@ export type MessageView = {
   when: When;
   onWhen: (when: When) => void;
   onSend: () => Promise<void>;
+  /** "Send all N": every decision group with someone still to email, in one preview-confirm. */
+  all: {
+    groups: { kind: 'advance' | 'not_advanced'; people: Recipient[]; subject: string; text: string }[];
+    count: number;
+    canSend: boolean;
+    open: boolean;
+    error: MessageError | null;
+    onOpenChange: (open: boolean) => void;
+    onSend: () => Promise<void>;
+  };
   copied: { name: string | null; ok: boolean } | null;
   onCopy: (person: Recipient) => Promise<void>;
 };

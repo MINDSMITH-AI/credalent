@@ -23,11 +23,13 @@
 // plain words, "N of 100"), not the artboard's terms.
 // Deviation (AIV-P1-469): no artboard draws "Add a work link" (beside Archive) or the links members added (with the
 // listed profiles under "Full detail"); see AddWorkLink and ListedProfiles.
-// Deviations from R-Candidate (AIV-P1-511; the owner keeps this 5.2c layout, so these stay open on #1468): no Chain
-// (Claim in CV, Source, Verified) in the competency rows, no violet Note "Suggested question." with its two buttons (the
-// questions are the "Ask in the interview" card), and no Score-bar rows with a Strength meter inside one "Competencies"
-// card (EvidenceCards and AgainstNeed keep their own rows); the band keeps the ink panel in light mode (data-theme="dark")
-// where R-Candidate draws a white card header with the ring, and its tiles are Kpi cards, not the artboard's flat Stat pair.
+// Deviations from R-Candidate (AIV-P1-511; the owner keeps this 5.2c layout, so these stay open on #1468): no violet Note
+// "Suggested question." with its two buttons (the questions are the "Ask in the interview" card), and no one
+// "Competencies" card of Score-bar rows (EvidenceCards' accordion carries each competency's Score bar and each item's
+// Chain; AgainstNeed keeps its own rows); the band keeps the ink panel in light mode (data-theme="dark") where
+// R-Candidate draws a white card header with the ring, and its tiles are Kpi cards, not the artboard's flat Stat pair.
+// The Score bar is the level bar (0 to 5, the same bar at 8 px for competency levels), not the artboard's 0 to 100: no
+// per-competency percentage is stored. A Chain says "Verified" only for an item a second source confirms (AGENTS.md 1.6).
 // Deviation (AIV-P2-140): no artboard draws Archive; the header carries the shared Archived chip (icon and word) and an
 // Archive or Restore button beside "Correct name", opening the shared preview-confirm card.
 
@@ -360,6 +362,7 @@ export function CandidateProfile({
                 onTargetClosed={onTargetClosed}
                 findings={findingsOf(history)}
                 upTo={view.fit.status === 'scored' ? view.fit.upperBound : null}
+                needs={view.needs}
               />
             )}
             {answers}

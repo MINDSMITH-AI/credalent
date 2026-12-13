@@ -22,13 +22,15 @@ type Parts = {
 /**
  * Add a job's unsaved work (AIV-P1-481): kept in this tab through a refresh and restored with "We restored what you
  * typed.", and guarded while unsaved: a reload or closed tab gets the browser's prompt, a link to another page "Leave
- * without saving?" with Stay and Leave. Leave and "Start again" clear the kept draft; so do save and Discard
+ * without saving?" with Stay and Leave. "Save draft" keeps it at once and says so. Leave and "Start again" clear the kept draft; so do save and Discard
  * (useNewJobController).
  */
 export function useUnsavedJobController({ scope, unsaved, values, kept, restoreValues, restoreRows, onReset }: Parts) {
   const router = useRouter();
   const [restored, setRestored] = useState(false);
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  // The snapshot "Save draft" kept; the status shows only while nothing has changed since.
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   // Set once the page is leaving or starting again, so nothing is kept after the clear.
   const done = useRef(false);
 
@@ -54,6 +56,12 @@ export function useUnsavedJobController({ scope, unsaved, values, kept, restoreV
 
   return {
     restored,
+    /** "Save draft": keeps the half-made job in this browser tab (sessionStorage, gone when the tab closes) now; the page keeps it as you type anyway. No server call. */
+    onSaveDraft: () => {
+      writeDraft(scope, JSON.parse(snapshot) as KeptDraft);
+      setSavedSnapshot(snapshot);
+    },
+    draftSaved: savedSnapshot === snapshot,
     onStartAgain: () => {
       done.current = true;
       clearDraft(scope);

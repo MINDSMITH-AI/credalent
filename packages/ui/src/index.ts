@@ -70,6 +70,8 @@ export { CompetencyRow } from './CompetencyRow.tsx';
 export type { CompetencyRowProps } from './CompetencyRow.tsx';
 export { NeedLevelBar, NeedVsProvenBar, ScoreWithUncertainty } from './ScoreBar.tsx';
 export type { NeedLevelBarProps, NeedVsProvenBarProps, ScoreWithUncertaintyProps } from './ScoreBar.tsx';
+export { Rank } from './Rank.tsx';
+export type { RankProps } from './Rank.tsx';
 export { Ring } from './Ring.tsx';
 export type { RingProps } from './Ring.tsx';
 

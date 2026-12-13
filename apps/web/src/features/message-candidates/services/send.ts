@@ -5,7 +5,7 @@ import { emailsByCause, getCopyableTexts, getEmailPreview, getNotifications, sen
 import { getAudit } from '@/server/operator';
 import { getCandidates } from '@/server/people';
 import { workspaceTimeZone } from '@/server/workspace';
-import type { MessageInput, When } from '../domain/message.ts';
+import type { MessageInput, SendAllInput, When } from '../domain/message.ts';
 import { MessageRefused, recipientsOf } from './recipients.ts';
 
 // What Message candidates does once the person confirms (AIV-P2-073, AIV-P2-074), inside a workspace context the caller
@@ -21,6 +21,26 @@ import { MessageRefused, recipientsOf } from './recipients.ts';
  * from the server's clock, never the browser's; the worker checks each person again when it goes.
  */
 export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { sendId: string; when?: When }) {
+  const done = await queueIn(ctx, input);
+  await auditQueued(ctx, [done]);
+  return done.queued.length;
+}
+
+/**
+ * "Send all N" (AIV-P1-515): the decision emails of every group in one transaction, each through the same checks and
+ * queueing as `sendIn`, every audit entry after the last email is queued. `confirmed` only marks the request as coming from the confirm
+ * card; each group's recipients, the pack's decision, authorisation and the OUTBOUND gate are checked again here.
+ * All or nothing, so a refused group queues nothing for the others.
+ */
+export async function sendAllIn(ctx: WorkspaceContext, input: SendAllInput) {
+  const { messages, ...shared } = input;
+  const done = [];
+  for (const m of messages) done.push(await queueIn(ctx, { ...m, ...shared }));
+  await auditQueued(ctx, done);
+  return done.reduce((n, d) => n + d.queued.length, 0);
+}
+
+async function queueIn(ctx: WorkspaceContext, input: MessageInput & { sendId: string; when?: When }) {
   const { job, cause, template, recipients, email } = await recipientsOf(ctx, input);
   const out = getNotifications();
   if (!out) throw new MessageRefused('emailOff');
@@ -51,17 +71,21 @@ export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { send
     });
     queued.push({ personId: r.personId, messageId });
   }
-  // The audit entries are the last statements before commit (AGENTS.md 3.6).
-  for (const q of queued)
-    await getAudit().record(
-      { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-      {
-        action: 'candidate.emailed',
-        subject: { type: 'candidate', id: q.personId },
-        after: { template, jobId: job.id, messageId: q.messageId },
-      },
-    );
-  return queued.length;
+  return { job, template, queued };
+}
+
+/** The audit entries are the last statements before commit (AGENTS.md 3.6): one `candidate.emailed` per email. */
+async function auditQueued(ctx: WorkspaceContext, done: Awaited<ReturnType<typeof queueIn>>[]) {
+  for (const { job, template, queued } of done)
+    for (const q of queued)
+      await getAudit().record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        {
+          action: 'candidate.emailed',
+          subject: { type: 'candidate', id: q.personId },
+          after: { template, jobId: job.id, messageId: q.messageId },
+        },
+      );
 }
 
 /** The person `applicationId` names, of those `input` lists: the preview and the copy are one person's email. */

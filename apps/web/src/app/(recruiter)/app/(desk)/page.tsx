@@ -2,7 +2,6 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { buttonClassName, PageHeader, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { DeskKpis } from '@/features/desk/components/DeskKpis.tsx';
 import { JobCards } from '@/features/desk/components/JobCards.tsx';
 import { MovingOnItsOwn } from '@/features/desk/components/MovingOnItsOwn.tsx';
 import { needsYou } from '@/features/desk/domain/desk.ts';
@@ -11,6 +10,7 @@ import { requireScreen } from '@/features/shell/services/request.ts';
 import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 import { DeskAgentStrip } from './DeskAgentStrip.tsx';
+import { DeskKpisView } from './DeskKpisView.tsx';
 import { DeskActionCards } from './DeskActionCards.tsx';
 
 export const generateMetadata = screenMetadata('desk');
@@ -66,7 +66,7 @@ export default async function DeskPage() {
       />
       <div className="flex flex-col gap-6">
         <DeskAgentStrip />
-        <DeskKpis
+        <DeskKpisView
           needsYou={needsYou(desk)}
           oldest={you.length ? Math.max(...you) : null}
           coverage={desk.jobs ? mix : null}

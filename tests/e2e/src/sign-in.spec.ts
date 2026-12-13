@@ -317,6 +317,17 @@ for (const theme of themes) {
   });
 }
 
+for (const theme of themes) {
+  test(`the sign-in page against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/sign-in');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
+    await expect(page).toHaveScreenshot(`sign-in-${theme}.png`, { fullPage: true });
+  });
+}
+
 // AIV-P1-068: the ink panel stacks above the form at phone width, with no sideways scroll. Like the artboard, the two
 // columns sit side by side while both fit (about 780 px and up). AIV-P1-348 A-20: on a phone the panel is a slim band of
 // at most 120 px on both sign-in pages, and the primary button is in view without scrolling.

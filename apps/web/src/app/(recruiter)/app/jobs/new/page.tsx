@@ -81,6 +81,8 @@ export default async function NewJobPage() {
           close: t('jobNew.close'),
           restored: t('jobNew.restored'),
           startAgain: t('jobNew.startAgain'),
+          saveDraft: t('jobNew.saveDraft'),
+          draftSaved: t('jobNew.draftSaved'),
           leaveTitle: t('jobNew.leaveTitle'),
           leaveBody: t('jobNew.leaveBody'),
           stay: t('jobNew.stay'),

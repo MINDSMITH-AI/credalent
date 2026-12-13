@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, hydrated, primaryButtons, themes, volatile } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-266, J4 "recruiter opens My desk" in Simple mode (board S.1). A Gulf Talent Partners agency workspace of its
@@ -217,6 +217,17 @@ for (const theme of themes)
     await expect(backend.getByRole('list')).toHaveCount(0);
     await expect(primaryButtons(page)).toHaveText(['Add CVs']);
     await expectAccessible(page);
+  });
+
+for (const theme of themes)
+  test(`My desk against the artboard (${theme})`, async ({ page }) => {
+    await openDesk(page, theme);
+    await expect(actionCards(page)).toHaveCount(3);
+    // The greeting's day and hour, the cards' ages and the signed-in name carry the run's clock and timestamp.
+    await expect(page).toHaveScreenshot(`desk-${theme}.png`, {
+      fullPage: true,
+      mask: [...volatile(page), page.getByText(/^(Good|Morning|Afternoon|Evening)\b/)],
+    });
   });
 
 test('Scenario: Every action is reachable by keyboard in reading order, with a visible focus ring', async ({

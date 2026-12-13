@@ -46,6 +46,8 @@ export type EvidenceCard = {
   items: {
     id: string;
     excerpt: string;
+    /** Where this item was read, as a citation ("CV, page 2"): the Source step of its Chain. */
+    source?: string;
     date?: string | null;
     highlighted: boolean;
     own: EvidenceCard['lead'];
@@ -194,6 +196,7 @@ export function evidenceCards(
       const view = (i: EvidenceItemView, backs: boolean) => ({
         id: i.id,
         excerpt: i.excerpt,
+        source: citation(i.source, i.excerptSpan ?? null),
         date: i.dateExcerpt ?? null,
         // SAFETY: the highlighter marks only what the proven level rests on; a claim is never highlighted, whatever
         // its strength (a CV line is stored as Supporting, "Claim, not yet shown in work").

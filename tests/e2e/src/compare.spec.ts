@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, hydrated, themes } from './gallery.ts';
+import { css, expectAccessible, hydrated, themes, volatile } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 
 // AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
@@ -235,6 +235,20 @@ for (const theme of themes) {
     await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();
     await expect(tradeoffs(page).getByRole('listitem')).not.toHaveCount(0);
     await expectAccessible(page);
+  });
+}
+
+for (const theme of themes) {
+  test(`the comparison against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await compare(page, TRIO);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(grid(page)).toBeVisible();
+    // Scores, stars and the computed lines move with what other specs assess in "Demo"; the layout stays.
+    await expect(page).toHaveScreenshot(`compare-${theme}.png`, {
+      fullPage: true,
+      mask: [...volatile(page), grid(page), lines(page)],
+    });
   });
 }
 

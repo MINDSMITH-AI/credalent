@@ -11,7 +11,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, themes, volatile } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -167,6 +167,19 @@ test('Scenario: A rating and note on the live page are on the scorecard after "E
   await expect(card(page, 'Retrieval and evaluation').getByRole('radio', { name: 'Clearly shown' })).toBeChecked();
   await expect(card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard')).toHaveValue(NOTE);
 });
+
+// The live page at the artboard's size, after the tests above started the interview (no link yet).
+for (const theme of themes) {
+  test(`the live interview page against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await signIn(page, { email: creator });
+    await page.goto(`/app/interviews/${interviewId}/live`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('heading', { level: 1, name: 'Live interview' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Evidence so far' })).toBeVisible();
+    await expect(page).toHaveScreenshot(`live-interview-${theme}.png`, { fullPage: true, mask: volatile(page) });
+  });
+}
 
 // AIV-P1-197: the meeting link, added from the Interviews row by the workspace's creator (an admin), opens the call in
 // Teams beside the live page; in light, then dark (the second run goes through "Change meeting link"). After the tests above,

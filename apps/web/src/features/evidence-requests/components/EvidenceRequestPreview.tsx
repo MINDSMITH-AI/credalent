@@ -7,6 +7,7 @@ import {
   Card as UiCard,
   Checkbox,
   Input,
+  Kpi,
   Label,
   Note,
   PreviewBanner,
@@ -29,14 +30,17 @@ import {
 // AIV-P1-512 (Credalent Blue, docs/01-design/artboards/R-EvidenceRequest.dc.html): the preview is the shared
 // PreviewBanner and it stays inline on the five pages that open it, so the artboard's page is not drawn as one. Not
 // ported, with reasons: the page head and "Ask Credalent" strip (the host page has its own head and assistant); the
-// "Now / If all three answer" Kpis and the "What the candidate gets" and "Open requests" cards (no projection or request
-// counts are loaded here; AGENTS.md 1.7 forbids inventing them); the per-person avatar row with an expandable quoted ask
+// "What the candidate gets" and "Open requests" cards (no request counts are loaded here; AGENTS.md 1.7 forbids
+// inventing them); the per-person avatar row with an expandable quoted ask
 // (each person's whole message is shown and editable instead, so a recruiter reads what is sent); the highlight on the
-// ask (it marks cited evidence only, AGENTS.md 4); the note is drawn for one person's preview only (the bulk preview's
-// consequence line already says it); it reads "A reminder", not the artboard's "One reminder", as the count is the
+// ask (it marks cited evidence only, AGENTS.md 4); the note's reminder line and "Two minutes" are one person's only (the
+// bulk preview's consequence line says the reminders); it reads "A reminder", not the artboard's "One reminder", as the count is the
 // workspace's setting. Ported: "Not sent yet" chip, the artboard's "Two minutes for the
 // candidate. Declining costs nothing." and "Nothing is sent until you confirm. A reminder after 2 days, at most twice."
-// line (Note), and the link panel as a Card.
+// line (Note), and the link panel as a Card. The two Kpis are drawn as "Open claims now" (observed: the claims and
+// asks these requests name) and "if all answer" (projection, always "Not yet available": no score or projection is
+// loaded here, and a reply counts zero until it is inspected and backs the claim, AGENTS.md 1.6); the artboard draws
+// 7 to 4 open claims. The bulk note reads "Nothing is sent until you confirm." alone.
 // AIV-P1-038: the evidence request preview, the shared inline PreviewBanner where the Candidate artboard
 // (docs/01-design/artboards/Candidate.dc.html) draws it under the profile's header; with several people it is the
 // Candidates and Evidence artboards' bulk preview. Deviations:
@@ -174,6 +178,7 @@ function Card({ view }: { view: RequestPreviewView }) {
       onCancel={view.onCancel}
     >
       <StatusBadge status="informational" label={t('notSent')} />
+      <OpenClaims people={people} />
       <ul className="mt-3 flex flex-col gap-4">
         {people.map((person, i) => (
           <Message
@@ -188,14 +193,18 @@ function Card({ view }: { view: RequestPreviewView }) {
         ))}
       </ul>
       {one && <Items person={one} view={view} />}
-      {one && (
-        <Note className="mt-3">
-          {view.canSend
-            ? t('nothingSent', { followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off', ...reminders })
-            : t('nothingSentLink')}{' '}
-          {t('twoMinutes')}
-        </Note>
-      )}
+      <Note className="mt-3">
+        {one ? (
+          <>
+            {view.canSend
+              ? t('nothingSent', { followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off', ...reminders })
+              : t('nothingSentLink')}{' '}
+            {t('twoMinutes')}
+          </>
+        ) : (
+          t('nothingSentMany')
+        )}
+      </Note>
       {view.skipped.length > 0 && (
         <p className="mt-3 text-meta text-text-2">
           {t('skipped', {
@@ -232,6 +241,32 @@ function Card({ view }: { view: RequestPreviewView }) {
         {view.saved !== null && t(view.saved ? 'saved' : 'saveFailed')}
       </output>
     </PreviewBanner>
+  );
+}
+
+/** The artboard's "Now / If all three answer" Kpis. The projection has no figure: see the header comment. */
+function OpenClaims({ people }: { people: PreviewPerson[] }) {
+  const t = useTranslations('evidenceRequests.kpi');
+  const open = people.reduce((sum, p) => sum + p.claims.length, 0);
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <Kpi
+        label={t('now')}
+        value={String(open)}
+        unit={t('unit', { count: open })}
+        basis="observed"
+        basisLabel={t('observed')}
+        notAvailableLabel={t('notAvailable')}
+      />
+      <Kpi
+        label={t('ifAnswered', { count: people.length })}
+        value={null}
+        basis="projection"
+        basisLabel={t('projection')}
+        notAvailableLabel={t('notAvailable')}
+        detail={t('ifDetail')}
+      />
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@
 //   of this page's body, under that header, not beside the H1, and show only when there is a version to decide on.
 // - Copy says "scoring guide", not "rubric" (AIV-P1-165 §15, one name per thing): "Approve scoring guide", "Send to the
 //   hiring owner", "The scoring guide every candidate is scored against."
-// - The competency rows draw no rank circle (@credalent/ui has none, and the list order says it) and no weight bar:
+// - The competency rows draw no weight bar:
 //   the shared bar is the evidence Score bar, whose fill means "backed by evidence"; a weight is not a score.
 // - The first summary card leads with a Tile, not a Ring: the Ring's solid arc means backed by evidence.
 // - "Target level" is the five-level LevelMeter with "Level N of 5" and its one-line meaning (AIV-P1-165), not three pips

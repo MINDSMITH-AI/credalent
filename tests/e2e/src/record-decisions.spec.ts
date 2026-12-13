@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes, volatile } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-012 and AIV-P1-217, the J3 step "record decisions": a recruiter (not an admin) records a decision for each of
@@ -354,6 +354,16 @@ for (const theme of themes) {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByText('Give whole days from 0 to 180.')).toBeVisible();
     await expectAccessible(page);
+  });
+}
+
+for (const theme of themes) {
+  test(`the decision pack against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await openPack(page, recruiter);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('textbox', { name: 'Note for the hiring owner' })).toBeVisible();
+    await expect(page).toHaveScreenshot(`decision-pack-${theme}.png`, { fullPage: true, mask: volatile(page) });
   });
 }
 

@@ -1,6 +1,6 @@
 import type { CodeAnchors, Competency } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Button, Card, Chip, Empty, LevelMeter, Note, Skeleton, Tile } from '@credalent/ui';
+import { Accordion, Button, Card, Chip, Empty, LevelMeter, Note, Rank, Skeleton, Tile } from '@credalent/ui';
 import { History, ListChecks, UserRound } from 'lucide-react';
 import { anchorLine, weightsTotal } from '../domain/rubric.ts';
 
@@ -108,9 +108,9 @@ export function NeedsList({
   if (competencies.length === 0) return <Empty title={t('noRubric')}>{t('noRubricBody')}</Empty>;
   return (
     <ul aria-label={t('needs')}>
-      {competencies.map((c) => (
+      {competencies.map((c, i) => (
         <li key={c.name}>
-          <CompetencyNeed competency={c} anchors={anchors[c.name] ?? null} />
+          <CompetencyNeed rank={i + 1} competency={c} anchors={anchors[c.name] ?? null} />
         </li>
       ))}
     </ul>
@@ -121,10 +121,19 @@ export function NeedsList({
  * One competency of "What the job needs" as the artboard's `.cr-x` row: name, Mandatory, weight; its details open to
  * the target level, what counts as evidence and what does not, and its code anchors (AIV-P1-190) when it has them.
  */
-function CompetencyNeed({ competency: c, anchors }: { competency: Competency; anchors: CodeAnchors | null }) {
+function CompetencyNeed({
+  rank,
+  competency: c,
+  anchors,
+}: {
+  rank: number;
+  competency: Competency;
+  anchors: CodeAnchors | null;
+}) {
   const t = useTranslations('rubric');
   return (
     <Accordion
+      leading={<Rank n={rank} />}
       title={c.name}
       toggleLabel={t('details', { name: c.name })}
       meta={c.origin === 'suggested_by_aivera' && <Chip className="mt-1">{t('suggestedAccepted')}</Chip>}

@@ -2,7 +2,8 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HireCard } from '../domain/desk.ts';
 import { DeskKpis } from './DeskKpis.tsx';
 
@@ -13,10 +14,10 @@ let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
-const show = (hires: HireCard | null, coverage = { backed: 6, claim: 3, unknown: 1, assessed: 4 }) =>
+const show = (hires: HireCard | null, coverage = { backed: 6, claim: 3, unknown: 1, assessed: 4 }, onRetry = vi.fn()) =>
   render(
     <IntlProvider {...intl}>
-      <DeskKpis needsYou={2} oldest={3} coverage={coverage} hires={hires} />
+      <DeskKpis needsYou={2} oldest={3} coverage={coverage} hires={hires} onRetry={onRetry} />
     </IntlProvider>,
   );
 const none = { basis: 'not_yet_available', value: null } as const;
@@ -45,9 +46,14 @@ describe('Scenario: Interviews per hire shows its basis, or not yet available', 
     expect(within(rows[1] as HTMLElement).queryByText('Baseline')).toBeNull();
   });
 
-  it('says why when the read failed', () => {
-    show({ status: 'error' });
-    expect(screen.getByText('We could not load interviews per hire. Try again.')).toBeTruthy();
+  it('says why with a Note when the read failed, and "Try again" reads the desk again', async () => {
+    const onRetry = vi.fn();
+    show({ status: 'error' }, undefined, onRetry);
+    expect(screen.getByText('We could not load interviews per hire. Try again.').closest('p')?.textContent).toBe(
+      'Not loaded. We could not load interviews per hire. Try again.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 });
 

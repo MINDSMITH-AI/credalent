@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initialNewJobState } from '../domain/jobNew.ts';
@@ -23,6 +23,8 @@ const labels = {
   close: 'Close',
   restored: 'We restored what you typed.',
   startAgain: 'Start again',
+  saveDraft: 'Save draft',
+  draftSaved: 'Draft kept in this browser tab.',
   leaveTitle: 'Leave without saving?',
   leaveBody: 'What you typed is not saved.',
   stay: 'Stay',
@@ -58,6 +60,8 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         onInput={vi.fn()}
         restored={false}
         onStartAgain={vi.fn()}
+        onSaveDraft={vi.fn()}
+        draftSaved={false}
         leaving={false}
         onStay={vi.fn()}
         onLeave={vi.fn()}
@@ -117,5 +121,22 @@ describe('Feature: Add a job never loses my work (AIV-P1-481)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Stay' }));
     screen.getByRole('button', { name: 'Stay' }).click();
     expect(onStay).toHaveBeenCalled();
+  });
+});
+
+describe('Feature: Save draft (AIV-P1-507)', () => {
+  it('is drawn once something was typed, runs the keep, and says where the draft is', () => {
+    const onSaveDraft = vi.fn();
+    const action = vi.fn();
+    show({ dirty: true, onSaveDraft, draftSaved: true, action });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(onSaveDraft).toHaveBeenCalledOnce();
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.getByText('Draft kept in this browser tab.')).toBeTruthy();
+  });
+
+  it('is not drawn before anything is typed', () => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
   });
 });

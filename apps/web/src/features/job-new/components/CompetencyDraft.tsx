@@ -10,6 +10,7 @@
 //   recruiter typed; a typed weight changes only its row, and "Balance the others" proposes the rest. The artboard's
 //   "Weights rebalance when you save" is not shown: the total is stated, and Save waits for 100%.
 // - AIV-P1-482: switching industry keeps the competencies the recruiter added, says so and offers Undo.
+// - AIV-P1-507: the "Draft · N%" chip and its note show while there are kept competencies; N is their weight total.
 // - AIV-P1-289: the left-out note quotes the line it left out, which the artboard does not show.
 import type { ReactNode } from 'react';
 import { useTranslations } from '@credalent/i18n/react';
@@ -180,9 +181,14 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       aria-busy={props.drafting}
       contentClassName="flex flex-col gap-3"
     >
-      <h2 id="job-draft-heading" className="font-display text-section text-text">
-        {t('heading')}
-      </h2>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="job-draft-heading" className="font-display text-section text-text">
+          {t('heading')}
+        </h2>
+        {/* The weights' own total, never a figure of ours (AGENTS.md 1.7). */}
+        {rows.some((row) => !row.removed) && <Chip>{t('draftChip', { total })}</Chip>}
+      </div>
+      {rows.some((row) => !row.removed) && <p className="text-body text-text-2">{t('draftedNote')}</p>}
       {/* Announces the wait and a removal: label changes and new rows are not read out, a polite region's text is. */}
       <output className="sr-only">
         {props.drafting ? tJob('drafting') : removed ? t('removed', { name: removed.name || t('newCompetency') }) : ''}

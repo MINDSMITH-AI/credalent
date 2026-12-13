@@ -97,7 +97,16 @@ describe('evidenceCards', () => {
       name: 'Retrieval and evaluation',
       weightPercent: 20,
       lead: { strength: 'strong', provenance: 'corroborated' },
-      items: [{ id: 'harness', excerpt: 'authored 412 of 460 commits', date: null, highlighted: true, own: null }],
+      items: [
+        {
+          id: 'harness',
+          excerpt: 'authored 412 of 460 commits',
+          source: 'code.credalent.example/…/llm-eval-harness',
+          date: null,
+          highlighted: true,
+          own: null,
+        },
+      ],
       sources: [
         {
           key: 's-llm-eval-harness:',
@@ -219,6 +228,7 @@ describe('evidenceCards', () => {
       {
         id: 'cost',
         excerpt: 'cut cost per request by 40%',
+        source: 'CV, page 2',
         date: null,
         highlighted: false,
         own: null,
@@ -261,14 +271,23 @@ describe('evidenceCards', () => {
       {
         id: 'review',
         excerpt: 'led the March incident review',
+        source: 'Incident review, March (PDF), page 2',
         date: null,
         highlighted: true,
         own: { strength: 'medium', provenance: 'submitted' },
       },
-      { id: 'harness', excerpt: 'authored 412 of 460 commits', date: null, highlighted: true, own: null },
+      {
+        id: 'harness',
+        excerpt: 'authored 412 of 460 commits',
+        source: 'code.credalent.example/…/llm-eval-harness',
+        date: null,
+        highlighted: true,
+        own: null,
+      },
       {
         id: 'cost',
         excerpt: 'cut cost per request by 40%',
+        source: 'CV, page 2',
         date: null,
         highlighted: false,
         own: { strength: 'supporting', provenance: 'claim' },
@@ -307,7 +326,14 @@ describe('evidenceCards', () => {
     };
     const [card] = evidenceCards([result('llm', 25, [], ['role'])], names, [role], true);
     expect(card?.items).toEqual([
-      { id: 'role', excerpt: 'Test Automation Lead', date: 'Mar 2022 – Present', highlighted: false, own: null },
+      {
+        id: 'role',
+        excerpt: 'Test Automation Lead',
+        source: 'CV, page 1',
+        date: 'Mar 2022 – Present',
+        highlighted: false,
+        own: null,
+      },
     ]);
     expect(card?.sources.map((chip) => chip.kind === 'text' && chip.text)).toEqual(['CV, page 1', 'CV, page 2']);
   });

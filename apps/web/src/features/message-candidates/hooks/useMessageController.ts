@@ -47,6 +47,8 @@ export function useMessageController(
   const [sent, setSent] = useState(false);
   const [when, setWhen] = useState<When>('now');
   const [error, setError] = useState<MessageError | null>(null);
+  const [allOpen, setAllOpen] = useState(false);
+  const [allError, setAllError] = useState<MessageError | null>(null);
   const [copied, setCopied] = useState<{ name: string | null; ok: boolean } | null>(null);
   const opening = useRef<HTMLTextAreaElement>(null);
 
@@ -80,6 +82,13 @@ export function useMessageController(
     }, 400);
     return () => clearTimeout(timer);
   }, [ask, services]);
+
+  // "Send all N": each decision group's reachable people not yet emailed, with that group's own draft.
+  const allGroups = (['advance', 'not_advanced'] as const).flatMap((k) => {
+    const to = (page.decisions?.[k] ?? []).filter((p) => p.reachable && !p.delivery);
+    return to.length ? [{ kind: k, people: to, ...drafts[k] }] : [];
+  });
+  const allCount = allGroups.reduce((n, g) => n + g.people.length, 0);
 
   const edit = (change: Partial<{ subject: string; text: string }>) => {
     setError(null);
@@ -144,6 +153,54 @@ export function useMessageController(
       }
       setSent(true);
       setOpen(false);
+    },
+    all: {
+      groups: allGroups,
+      count: allCount,
+      // Not again once something was sent from this page: the people just emailed would only be skipped.
+      canSend:
+        page.outbound &&
+        !sent &&
+        !!page.decisions &&
+        allCount > 0 &&
+        allGroups.every(
+          (g) =>
+            g.subject.trim() !== '' &&
+            g.text.trim() !== '' &&
+            !subjectProblem(
+              g.subject,
+              g.people.map((p) => p.name),
+            ),
+        ),
+      open: allOpen,
+      error: allError,
+      onOpenChange(next: boolean) {
+        setAllOpen(next);
+        setAllError(null);
+      },
+      /** The card's Confirm: marks the request as coming from the confirm card (`confirmed`); the server re-checks everything. */
+      async onSend() {
+        if (!page.decisions) return;
+        const result = await services.sendAllMessages({
+          confirmed: true,
+          jobId: page.jobId,
+          packId: page.decisions.packId,
+          sendId: page.sendId,
+          when,
+          messages: allGroups.map((g) => ({
+            kind: g.kind,
+            applicationIds: g.people.map((p) => p.applicationId),
+            subject: g.subject,
+            text: g.text,
+          })),
+        });
+        if (result.status === 'error') {
+          setAllError(result.error);
+          throw new Error(result.error);
+        }
+        setSent(true);
+        setAllOpen(false);
+      },
     },
     copied,
     /** "Copy email" for one person, where sending is off: their subject, a blank line, then the email's text. */

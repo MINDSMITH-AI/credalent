@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, hydrated, primaryButtons, themes, volatile } from './gallery.ts';
 
 // AIV-P1-263, AIV-P1-510: Results in Simple mode, laid out as R-Ranking 5.1, on the seeded Senior AI Engineer job, as AP, admin of "Demo"
 // (seed.ts). The thresholds and tie rules are unit-tested (features/ranking/domain/simple.test.ts) and the page's
@@ -155,5 +155,20 @@ for (const theme of themes) {
       .click();
     await expect(page.getByText('Strongest evidence')).toBeVisible();
     await expectAccessible(page);
+  });
+}
+
+for (const theme of themes) {
+  test(`the ranking against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await signIn(page, { email: AP });
+    await openResults(page);
+    await expect(page.getByRole('heading', { level: 2, name: 'Who is ahead, and how sure are we?' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    // Counts move with what other specs on the shared Demo do.
+    await expect(page).toHaveScreenshot(`ranking-${theme}.png`, {
+      fullPage: true,
+      mask: [...volatile(page), page.getByRole('region', { name: 'At a glance' })],
+    });
   });
 }

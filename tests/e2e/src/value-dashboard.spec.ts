@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, themes, volatile } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-025 to 027 and AIV-P2-032, the J4 steps "read the North Star before any hire" and "record the hire and see
@@ -246,6 +246,17 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   await expect(page.getByRole('region', { name: 'Active jobs' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'See all jobs' })).toHaveAttribute('href', '/app/jobs');
 });
+
+for (const theme of themes) {
+  test(`Hiring impact against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await openValue(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('heading', { name: 'Interviews per hire: Not yet available' })).toBeVisible();
+    // Before the spec records its hire; the "As of" date moves.
+    await expect(page).toHaveScreenshot(`value-dashboard-${theme}.png`, { fullPage: true, mask: volatile(page) });
+  });
+}
 
 // #1195: both rows share one column split at every width, and the removed strings stay removed.
 for (const [width, height] of [

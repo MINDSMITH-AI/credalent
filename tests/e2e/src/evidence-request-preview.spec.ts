@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, themes, volatile } from './gallery.ts';
 
 // AIV-P1-038, a step of J2: "Request evidence" on Sara Al Qahtani's profile drafts a message for her and Senior AI
 // Engineer and shows it as a preview. In AP's workspace "Demo" (seed.ts) her two open claims are the Gulf Arabic
@@ -110,5 +110,24 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await openPreview(page);
     await expectAccessible(page);
+  });
+}
+
+for (const theme of themes) {
+  test(`the evidence request preview against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await signIn(page, { email: AP });
+    await openSara(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const card = await openPreview(page);
+    // The model's draft names her two claims in either order; the rank and score behind the page move per run.
+    await expect(page).toHaveScreenshot(`evidence-request-preview-${theme}.png`, {
+      fullPage: true,
+      mask: [
+        ...volatile(page),
+        card.getByRole('textbox', { name: 'Message, drafted by Credalent' }),
+        page.locator('section:has(> #fit)'),
+      ],
+    });
   });
 }

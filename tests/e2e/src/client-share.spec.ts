@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, themes, volatile } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-013, the J3 step "share with the client": the recruiter previews the client view, shares "Round 2 shortlist:
@@ -300,6 +300,19 @@ for (const theme of themes)
     const logo = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
     await expect(logo).toHaveAttribute('src', `${shareUrl(token)}/logo`);
     await expectAccessible(page);
+    await context.close();
+  });
+
+for (const theme of themes)
+  test(`the client share page against the artboard (${theme})`, async ({ browser, baseURL }) => {
+    const token = await linkMadeAt(new Date());
+    const context = await browser.newContext();
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const page = await context.newPage();
+    await page.goto(shareUrl(token));
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByText(/You see summaries and sources, not CV files\./)).toBeVisible();
+    await expect(page).toHaveScreenshot(`client-share-${theme}.png`, { fullPage: true, mask: volatile(page) });
     await context.close();
   });
 

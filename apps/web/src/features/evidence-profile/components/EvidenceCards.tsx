@@ -1,10 +1,11 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, EvidenceHighlight, StatusBadge } from '@credalent/ui';
+import { Card, Chain, EvidenceHighlight, NeedLevelBar, StatusBadge } from '@credalent/ui';
 import { useRef, useState, type MouseEvent } from 'react';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { EvidenceCard, SourceChip, SourceNoteView } from '../domain/evidenceCards.ts';
+import type { NeedRow } from '../domain/needs.ts';
 import { competencyAnchor, evidenceAnchor } from '../domain/profile.ts';
 import { DuplicateNotes, ResolveDialog } from './DuplicateNotes.tsx';
 import { icon } from './icon.tsx';
@@ -116,6 +117,52 @@ function Chip({ chip }: { chip: SourceChip }) {
   );
 }
 
+/** The shared Score bar at competency size: solid to what evidence backs, hatched to what claims reach (AGENTS.md 1.6). */
+function LevelBar({ row }: { row: NeedRow }) {
+  const t = useTranslations();
+  const { proven, claimed, needed } = row;
+  return (
+    <NeedLevelBar
+      proven={proven}
+      claimed={claimed}
+      needed={needed}
+      text={t('decisionPack.overview.cell', { proven, upTo: claimed })}
+      label={t('score.levelBar', { proven, claimed, needed, levels: 5 })}
+      unavailableLabel={t('score.unavailable')}
+    />
+  );
+}
+
+/**
+ * One item's Chain: what was cited, where it was read, and, only when `shown` says a second independent source confirms
+ * it, "Verified". Nothing else is ever called verified (AGENTS.md 1.6).
+ */
+function ItemChain({
+  item,
+  source,
+  lead,
+}: {
+  item: EvidenceCard['items'][number];
+  source: string;
+  lead: EvidenceCard['lead'];
+}) {
+  const t = useTranslations();
+  const provenance = (item.own ?? lead)?.provenance;
+  const word = provenance === 'claim' || provenance === 'awaiting-defence';
+  return (
+    <Chain
+      className="basis-full"
+      label={t('candidateProfile.chain.label')}
+      verified={provenance === 'corroborated'}
+      nodes={[
+        { caption: t(word ? 'candidateProfile.chain.claim' : 'candidateProfile.chain.cited'), line: item.excerpt },
+        { caption: t('candidateProfile.chain.source'), line: source },
+        { caption: t('candidateProfile.chain.verified'), line: t('evidence.provenance.corroborated') },
+      ]}
+    />
+  );
+}
+
 export function EvidenceCards({
   cards,
   notes,
@@ -124,12 +171,15 @@ export function EvidenceCards({
   onTargetClosed,
   findings = new Map(),
   upTo = null,
+  needs = [],
 }: {
   cards: EvidenceCard[];
   /** Each competency's Not shown findings (`findingsOf` of the score history), AIV-P1-473. */
   findings?: ReadonlyMap<string, readonly Finding[]> | undefined;
   /** The candidate's "up to N if claims hold" now; null when not scored. */
   upTo?: number | null | undefined;
+  /** Each competency's levels (AgainstNeed's rows): the shared bar beside its name, solid to the proven level. */
+  needs?: readonly NeedRow[] | undefined;
   notes: SourceNoteView[];
   /** "Resolve" on a duplicate note; absent, the notes offer no action. */
   resolve?: DuplicateView | undefined;
@@ -141,6 +191,7 @@ export function EvidenceCards({
   const t = useTranslations();
   // An item backing two competencies is drawn on both rows; only the first carries the id a cited phrase scrolls to.
   const anchored = new Map(cards.toReversed().flatMap((card) => card.items.map((i) => [i.id, card.competencyId])));
+  const levels = new Map(needs.map((row) => [row.competencyId, row]));
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [followed, setFollowed] = useState('');
   // A new link target opens its competency during this render, before the page scrolls to it; pressing the name still
@@ -194,6 +245,7 @@ export function EvidenceCards({
           const shown = open.has(card.competencyId);
           const found = findings.get(card.competencyId) ?? [];
           const empty = card.items.length === 0 && found.length === 0;
+          const row = levels.get(card.competencyId);
           return (
             <article
               key={card.competencyId}
@@ -228,6 +280,8 @@ export function EvidenceCards({
                   </span>
                 </h3>
                 {card.lead && <Standing {...card.lead} />}
+                {/* SAFETY: solid to the proven level only; a claim is the hatched range and counts zero (AGENTS.md 1.6). */}
+                {row && <LevelBar row={row} />}
                 {/* Icon, words and colour together (DESIGN.md); both sides stay cited below until a person resolves it. */}
                 {card.contradiction && (
                   <StatusBadge status="contradiction" label={t('candidateProfile.contradictionCheck')} />
@@ -265,6 +319,7 @@ export function EvidenceCards({
                               {t('candidateProfile.sameLine', { competency: item.countedFor })}
                             </span>
                           )}
+                          {item.source && <ItemChain item={item} source={item.source} lead={card.lead} />}
                         </li>
                       );
                     })}

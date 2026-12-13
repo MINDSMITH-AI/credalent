@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes, volatile } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-073 and AIV-P2-074, journey J3 after the decisions: the recruiter records them on the pack (nothing is sent),
@@ -226,8 +226,18 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   const groups = page.getByRole('region', { name: '2 messages, 4 people' });
   await expect(groups.getByRole('heading', { level: 3 })).toHaveText([
     'Through to the next round',
+    'Still deciding',
     'Not taken forward',
   ]);
+  // "Send all 4" only opens the preview of every group; closing it sends nothing (AGENTS.md 1.5).
+  await groups.getByRole('button', { name: 'Send all 4' }).click();
+  const all = page.getByRole('dialog', { name: 'Send 4 emails?' });
+  await expect(all).toContainText('To: Sara Al Qahtani · Arjun Menon · Huda Al Mansoori');
+  await expect(all).toContainText('To: Maria Santos');
+  await expect(all).not.toContainText('Priya Nair');
+  await all.getByRole('button', { name: 'Back to edit' }).click();
+  await expect(all).toBeHidden();
+  expect(await stored()).toEqual({ emails: [], audited: 0 });
   await groups.getByRole('button', { name: 'Show the draft for Not taken forward' }).click();
   await expect(groups.getByRole('button', { name: 'Write this message' })).toBeVisible();
   const to = page.getByRole('region', { name: 'To 3 people' });
@@ -309,6 +319,23 @@ test('Scenario: Email failure: his row shows "Not delivered", the others are una
   ]);
   await accessible(page);
 });
+
+for (const theme of themes) {
+  test(`Message candidates against the artboard (${theme})`, async ({ page, context, baseURL }) => {
+    const chosen = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'];
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await signIn(page, { email: recruiter });
+    await page.goto(`/app/jobs/${jobId}/message?selected=${chosen.map((n) => people[n]?.applicationId).join(',')}`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'To 3 people' })).toBeVisible();
+    // The sender's name carries this run's timestamp.
+    await expect(page).toHaveScreenshot(`message-candidates-${theme}.png`, {
+      fullPage: true,
+      mask: [...volatile(page), page.getByText(/ayesha\+message/)],
+    });
+  });
+}
 
 test('Scenario: Message from the ranking lands on Message candidates, nothing sent; then write and send to three', async ({
   page,

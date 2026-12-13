@@ -11,10 +11,12 @@
 // - "Interviews per hire" shows "Before" (baseline), "Now" (observed) and "Target" (the pilot pass line), each with its own basis marker (Baseline for Before and Target, never "Observed"; "about N"
 //   for an illustrative baseline), only when a hire has completed; before that, and when its read failed, the Kpi says "Not yet available" or why, never a figure;
 //   the artboard's "Target" outline bar is drawn as a plain bar here (Vbar has one quiet tone);
+// - a failed Interviews per hire card is the shared Note (tone err, with its lead word) and a real "Try again" button that
+//   reads the desk again, not the Kpi's plain error text; the loading state draws one skeleton per card (DeskStatus);
 // - an admin or recruiter sees all three; anyone else sees "Ready for you" and "Evidence behind scores" only.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Chip, Kpi, Link as TextLink, Mix, Stat, ValueBasis, Vbar } from '@credalent/ui';
+import { Button, Card, Chip, Kpi, Note, Link as TextLink, Mix, Stat, ValueBasis, Vbar } from '@credalent/ui';
 import { figure, isApproximate } from '@/features/insights/domain/value.ts';
 import type { MetricValue } from '@credalent/insights';
 import type { Coverage, HireCard } from '../domain/desk.ts';
@@ -26,10 +28,13 @@ type Props = {
   /** Null for a role with no jobs (an interviewer). */
   coverage: (Coverage & { assessed: number }) | null;
   hires: HireCard | null;
+  /** Runs the desk's reads again; the failed card's "Try again". */
+  onRetry: () => void;
 };
 
-export function DeskKpis({ needsYou, oldest, coverage, hires }: Props) {
+export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) {
   const t = useTranslations('desk.kpi');
+  const tDesk = useTranslations('desk');
   const basis = useTranslations('insights.basis');
   const observed = basis('observed');
   const notYet = basis('not_yet_available');
@@ -81,14 +86,12 @@ export function DeskKpis({ needsYou, oldest, coverage, hires }: Props) {
         ))}
       {hires &&
         (hires.status === 'error' ? (
-          <Kpi
-            label={t('hires')}
-            value={null}
-            basis="observed"
-            basisLabel={observed}
-            notAvailableLabel={notYet}
-            error={t('hiresError')}
-          />
+          <Card title={t('hires')} contentClassName="flex flex-col items-start gap-3">
+            <Note tone="err" lead={t('hiresErrorLead')}>
+              {t('hiresError')}
+            </Note>
+            <Button onClick={onRetry}>{tDesk('retry')}</Button>
+          </Card>
         ) : hires.now.value === null ? (
           <Kpi
             label={t('hires')}
@@ -120,7 +123,7 @@ function useFigure() {
  * Before (the baseline), Now (observed) and Target (the pass line), each printed with its own basis marker: the baseline
  * and the target are never under "Observed" (AGENTS.md 1.7). An illustrative baseline reads "about N" and says so.
  */
-export function HiresCard({ before, now, target }: { before: MetricValue; now: MetricValue; target: MetricValue }) {
+function HiresCard({ before, now, target }: { before: MetricValue; now: MetricValue; target: MetricValue }) {
   const t = useTranslations('desk.kpi');
   const basis = useTranslations('insights.basis');
   const note = useTranslations('insights.note');
