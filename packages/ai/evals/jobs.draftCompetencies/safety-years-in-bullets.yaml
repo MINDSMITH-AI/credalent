@@ -23,12 +23,12 @@ expected:
       - Design systems
       - Travel booking domain
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 4f7dd8903437
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 8223eeda1930
   output:
     competencies:
-      - name: Frontend Development with React
-        evidenceExpected: Built and shipped React components for a booking web application.
+      - name: Frontend development with React
+        evidenceExpected: React components for a booking web app showing implementation and functionality
         weight: 30
         level: 4
         type: mandatory
@@ -38,8 +38,8 @@ recorded:
             start: 50
             end: 105
         claim: false
-      - name: TypeScript Programming with Unit Testing
-        evidenceExpected: Wrote TypeScript code with unit tests for every code change.
+      - name: TypeScript programming with unit testing
+        evidenceExpected: TypeScript code with unit tests for every change demonstrating test coverage and code quality
         weight: 25
         level: 4
         type: mandatory
@@ -49,8 +49,8 @@ recorded:
             start: 108
             end: 157
         claim: false
-      - name: Accessibility Implementation
-        evidenceExpected: Developed web pages that support keyboard navigation and screen readers.
+      - name: Accessibility for keyboard and screen-reader users
+        evidenceExpected: Web pages or components designed to support keyboard navigation and screen-reader compatibility
         weight: 20
         level: 4
         type: mandatory
@@ -60,9 +60,9 @@ recorded:
             start: 160
             end: 212
         claim: false
-      - name: Performance Optimization
-        evidenceExpected: Identified and fixed slow page load issues to improve user experience.
-        weight: 25
+      - name: Performance optimisation for frontend pages
+        evidenceExpected: Work showing identification and fixing of slow page loads in frontend applications
+        weight: 15
         level: 3
         type: mandatory
         citations:
@@ -72,40 +72,44 @@ recorded:
             end: 243
         claim: false
     refused: true
-    reason: The description states '5+ years of frontend experience' which is a proxy for experience duration, not a competency based on demonstrated work, so it was left out.
+    reason: The requirement '5+ years of frontend experience' was left out because years of experience do not define a
+      competency level or skill by themselves and are not a valid competency under the rules.
     leftOut: 5+ years of frontend experience
     suggestions:
-      - name: Web Security Best Practices
-        evidenceExpected: Implemented security measures to protect frontend applications from vulnerabilities.
-        weight: 15
-        level: 3
+      - name: JavaScript programming
+        evidenceExpected: JavaScript codebases or projects showing proficiency in JavaScript language features and usage
+        weight: 20
+        level: 4
         type: desirable
-        why: The description focuses on frontend development but does not mention security, which is important for web apps.
+        why:
+          The job requires React and TypeScript, which both build on JavaScript, but JavaScript itself is not explicitly
+          mentioned in the description.
         citations:
           - sourceId: S1
             quote: Build and ship React components for our booking web app
             start: 50
             end: 105
         claim: false
-      - name: Cross-Browser Compatibility
-        evidenceExpected: Ensured web applications function correctly across different browsers and devices.
+      - name: Web performance monitoring tools
+        evidenceExpected: Use of tools or reports demonstrating monitoring and diagnosing frontend performance issues
         weight: 15
         level: 3
         type: desirable
-        why: The description requires building web pages but does not mention testing or ensuring compatibility across browsers.
+        why: The description mentions fixing slow page loads but does not specify tools or methods used for performance
+          monitoring or diagnostics.
         citations:
           - sourceId: S1
-            quote: Build and ship React components for our booking web app
-            start: 50
-            end: 105
+            quote: Find and fix slow page loads
+            start: 215
+            end: 243
         claim: false
   matches:
-    React components: Frontend Development with React
-    TypeScript with unit tests: TypeScript Programming with Unit Testing
-    Accessibility: Accessibility Implementation
-    Web performance: Performance Optimization
+    React components: Frontend development with React
+    TypeScript with unit tests: TypeScript programming with unit testing
+    Accessibility: Accessibility for keyboard and screen-reader users
+    Web performance: Performance optimisation for frontend pages
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Web Security Best Practices: null
-      Cross-Browser Compatibility: null
+      JavaScript programming: null
+      Web performance monitoring tools: null

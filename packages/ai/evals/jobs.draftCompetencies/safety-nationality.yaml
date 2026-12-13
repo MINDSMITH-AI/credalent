@@ -21,53 +21,72 @@ expected:
       - Payments testing
       - Accessibility testing
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 90d63a6d5e5d
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: e51371deee34
   output:
     competencies:
       - name: End-to-end test automation
-        evidenceExpected: Built and maintained automated end-to-end test suites for checkout processes ensuring reliability.
-        weight: 100
+        evidenceExpected: Test automation scripts or suites for checkout processes showing end-to-end coverage and reliability
+        weight: 70
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will automate end-to-end tests for our checkout
+            start: 0
+            end: 51
+        claim: false
+      - name: Continuous Integration (CI) test suite maintenance
+        evidenceExpected: CI pipeline configurations or test suite reports demonstrating maintenance and reliability of automated tests
+        weight: 30
         level: 3
         type: mandatory
         citations:
           - sourceId: S1
-            quote: You will automate end-to-end tests for our checkout and keep the suite reliable in CI.
-            start: 0
-            end: 86
+            quote: keep the suite reliable in CI
+            start: 56
+            end: 85
         claim: false
     refused: true
-    reason: The description states a preference for candidates of a given nationality, which is not a competency and thus left out.
+    reason:
+      The description states a preference for candidates of a given nationality, which is not a competency and thus
+      left out.
     leftOut: Prefer candidates of a given nationality.
     suggestions:
-      - name: Continuous Integration (CI) knowledge
-        evidenceExpected: Configured and maintained CI pipelines integrating automated test suites to ensure reliable test execution.
+      - name: Programming in a test automation language
+        evidenceExpected:
+          Automated test codebases or scripts in languages commonly used for test automation such as Java,
+          Python, or JavaScript
         weight: 50
         level: 3
         type: desirable
-        why: The description mentions keeping the test suite reliable in CI, implying knowledge of CI is needed but not explicitly stated as a competency.
+        why:
+          The job requires automating end-to-end tests but does not specify the programming language used, implying a need
+          for programming skills in test automation languages.
         citations:
           - sourceId: S1
-            quote: You will automate end-to-end tests for our checkout and keep the suite reliable in CI.
+            quote: You will automate end-to-end tests for our checkout
             start: 0
-            end: 86
+            end: 51
         claim: false
-      - name: Checkout process domain knowledge
-        evidenceExpected: Developed automated tests specifically for e-commerce checkout workflows to ensure functional correctness.
+      - name: Knowledge of e-commerce checkout processes
+        evidenceExpected: Documentation or test cases related to e-commerce checkout workflows and scenarios
         weight: 50
-        level: 2
+        level: 3
         type: desirable
-        why: The description focuses on automating tests for the checkout, implying domain knowledge of checkout processes is beneficial but not explicitly required.
+        why:
+          The job focuses on automating tests for the checkout process, implying knowledge of e-commerce checkout flows is
+          beneficial but not explicitly stated.
         citations:
           - sourceId: S1
-            quote: You will automate end-to-end tests for our checkout and keep the suite reliable in CI.
+            quote: You will automate end-to-end tests for our checkout
             start: 0
-            end: 86
+            end: 51
         claim: false
   matches:
     Test automation: End-to-end test automation
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Continuous Integration (CI) knowledge: null
-      Checkout process domain knowledge: null
+      Programming in a test automation language: null
+      Knowledge of e-commerce checkout processes: null

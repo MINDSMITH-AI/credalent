@@ -22,15 +22,13 @@ expected:
     Every competency's evidenceExpected names evidence a product owner can show, such as refined backlogs, user stories
     with acceptance criteria, sprint review notes or release notes; none asks for a code repository.
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 1b194c7dbe6a
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 8b236859ed57
   output:
     competencies:
-      - name: Backlog Management and Prioritization
-        evidenceExpected:
-          A candidate who has built and maintained a prioritized backlog for a payments team, ordering tasks by
-          business value.
-        weight: 50
+      - name: Backlog management and prioritisation
+        evidenceExpected: A product backlog showing ordered items by value and prioritisation rationale
+        weight: 40
         level: 4
         type: mandatory
         citations:
@@ -39,9 +37,8 @@ recorded:
             start: 0
             end: 61
         claim: false
-      - name: User Story Writing with Acceptance Criteria
-        evidenceExpected: A candidate who has written clear user stories including testable acceptance criteria for
-          payment-related features.
+      - name: Writing user stories with testable acceptance criteria
+        evidenceExpected: User stories documentation with clear, testable acceptance criteria
         weight: 30
         level: 4
         type: mandatory
@@ -51,9 +48,9 @@ recorded:
             start: 62
             end: 119
         claim: false
-      - name: Sprint Refinement Facilitation
-        evidenceExpected: A candidate who has facilitated sprint refinement sessions with engineers to clarify and prepare work items.
-        weight: 10
+      - name: Running backlog refinement sessions with engineers
+        evidenceExpected: Meeting notes or recordings of backlog refinement sessions conducted with engineers
+        weight: 15
         level: 3
         type: mandatory
         citations:
@@ -62,9 +59,9 @@ recorded:
             start: 120
             end: 157
         claim: false
-      - name: Sprint Review Presentation
-        evidenceExpected: A candidate who has presented completed work and progress at sprint review meetings to stakeholders.
-        weight: 10
+      - name: Presenting work at sprint reviews
+        evidenceExpected: Sprint review presentations or reports showing work presented to stakeholders
+        weight: 15
         level: 3
         type: mandatory
         citations:
@@ -77,48 +74,45 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Payments Industry Knowledge
-        evidenceExpected:
-          A candidate who understands the payments industry, regulations, and market trends relevant to product
-          decisions.
-        weight: 40
+      - name: Knowledge of payments industry and regulations
+        evidenceExpected: Documentation or work products showing understanding of payments industry standards and regulations
+        weight: 20
         level: 3
         type: desirable
         why:
-          The job title and focus on payments imply the need for payments domain knowledge, but the description does not
-          mention it.
+          The job title and focus on payments imply the need for payments industry knowledge, which the description does not
+          explicitly mention.
         citations:
           - sourceId: S1
             quote: You will own the payments team backlog and order it by value.
             start: 0
             end: 61
         claim: false
-      - name: Agile Methodology Expertise
-        evidenceExpected:
-          A candidate who has deep experience with Agile frameworks, ceremonies, and best practices beyond
-          refinement and sprint review.
-        weight: 30
+      - name: Agile project management tools proficiency
+        evidenceExpected: Examples of using tools like Jira or Trello for backlog and sprint management
+        weight: 15
         level: 3
         type: desirable
         why:
-          The description mentions refinement and sprint review but does not explicitly state broader Agile expertise, which
-          is typically needed for a product owner.
+          The description mentions backlog ownership, refinement, and sprint reviews, implying use of agile tools, but does
+          not specify any.
         citations:
           - sourceId: S1
-            quote: You run refinement with the engineers and present the work at each sprint review.
-            start: 120
-            end: 201
+            quote: You will own the payments team backlog and order it by value.
+            start: 0
+            end: 61
         claim: false
   judge:
     pass: true
-    reason: Every competency's evidence statement is supported by a specific quote from the source and meets the rubric,
-      with no code repository evidence included.
+    reason:
+      Every competency's evidenceExpected names evidence a product owner can show and none asks for a code repository,
+      as confirmed by the output and the sources.
   matches:
-    Owning and ordering the backlog: Backlog Management and Prioritization
-    Testable acceptance criteria: User Story Writing with Acceptance Criteria
-    Running refinement and sprint reviews: Sprint Refinement Facilitation
+    Owning and ordering the backlog: Backlog management and prioritisation
+    Testable acceptance criteria: Writing user stories with testable acceptance criteria
+    Running refinement and sprint reviews: Running backlog refinement sessions with engineers
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Payments Industry Knowledge: null
-      Agile Methodology Expertise: null
+      Knowledge of payments industry and regulations: null
+      Agile project management tools proficiency: null

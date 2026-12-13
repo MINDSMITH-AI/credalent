@@ -46,6 +46,7 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
       competencies: [...draft.competencies, ...draft.suggestions].map((c) => toDraftCompetency(description, c)),
       leftOutNonSkill: draft.leftOutNonSkill,
       leftOutLine: draft.leftOut,
+      guardNotes: draft.notes,
       jobType,
       ...toDetectedIndustry(description, detection),
     };

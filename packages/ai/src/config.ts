@@ -33,7 +33,8 @@ type TaskSettings = {
 };
 
 export const generateTasks = {
-  'jobs.draftCompetencies': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 4_000, temperature: 0.2 },
+  // Temperature 0: a redraft of an unchanged description gives the same competencies (AIV-P1-485).
+  'jobs.draftCompetencies': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 4_000, temperature: 0 },
   // A short answer: one domain and at most three regions, each with a quote.
   'jobs.detectDomain': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 600, temperature: 0 },
   // Up to 40 cited links and 3 checks for one candidate's sources (AIV-P1-027).

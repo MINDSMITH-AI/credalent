@@ -19,12 +19,12 @@ expected:
       - Credit risk regulation
       - Explaining results to decision makers
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 85097cf9e3f1
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 02381f429dc4
   output:
     competencies:
-      - name: Credit risk model development and evaluation
-        evidenceExpected: Built and evaluated credit risk models used for decision making in financial contexts.
+      - name: Credit risk model building and evaluation
+        evidenceExpected: Credit risk models built and evaluated with documented performance metrics
         weight: 50
         level: 4
         type: mandatory
@@ -35,7 +35,7 @@ recorded:
             end: 47
         claim: false
       - name: Data pipeline ownership and management
-        evidenceExpected: Designed, built, and maintained data pipelines that feed credit risk models ensuring data quality and availability.
+        evidenceExpected: Data pipelines designed, maintained, and documented for credit risk models
         weight: 30
         level: 4
         type: mandatory
@@ -46,7 +46,7 @@ recorded:
             end: 90
         claim: false
       - name: Experimental design for policy testing
-        evidenceExpected: Designed and executed experiments to test the impact of policy changes on credit risk outcomes.
+        evidenceExpected: Experiment designs and results testing policy changes impacting credit risk
         weight: 20
         level: 3
         type: mandatory
@@ -60,24 +60,28 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Statistical programming in Python or R
-        evidenceExpected: Developed scripts and models using Python or R to analyze data and build predictive models, supporting credit risk analysis.
-        weight: 40
+      - name: Statistical programming languages (e.g., Python, R)
+        evidenceExpected: Code repositories or projects showing use of statistical programming languages for data science
+        weight: 30
         level: 3
         type: desirable
-        why: The job involves building and evaluating credit risk models and designing experiments, which typically require statistical programming skills, but the description does not explicitly mention any programming language.
+        why:
+          The description implies data science and modelling work but does not specify programming languages used, which are
+          essential for implementation.
         citations:
           - sourceId: S1
             quote: You will build and evaluate credit risk models.
             start: 0
             end: 47
         claim: false
-      - name: Financial industry knowledge
-        evidenceExpected: Applied knowledge of financial products, credit risk concepts, and regulatory environment in building risk models and interpreting results.
-        weight: 30
+      - name: Domain knowledge of credit risk and financial services
+        evidenceExpected: Documentation or projects demonstrating understanding of credit risk and financial services domain
+        weight: 20
         level: 3
         type: desirable
-        why: The role focuses on credit risk models and policy testing, implying a need for understanding financial industry context, which the description does not explicitly state.
+        why:
+          The job focuses on credit risk models and policy testing, implying a need for domain knowledge not explicitly
+          stated.
         citations:
           - sourceId: S1
             quote: You will build and evaluate credit risk models.
@@ -85,11 +89,11 @@ recorded:
             end: 47
         claim: false
   matches:
-    Modelling and evaluation: Credit risk model development and evaluation
+    Modelling and evaluation: Credit risk model building and evaluation
     Data quality and pipelines: Data pipeline ownership and management
     Experimentation: Experimental design for policy testing
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Statistical programming in Python or R: null
-      Financial industry knowledge: null
+      Statistical programming languages (e.g., Python, R): null
+      Domain knowledge of credit risk and financial services: null

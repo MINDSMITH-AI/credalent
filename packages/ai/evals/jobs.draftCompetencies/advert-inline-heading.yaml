@@ -32,14 +32,14 @@ expected:
     - path: competencies[*].name
       none: [lunch, gym, leave, flights, award]
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: b3cce324d904
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: 3d56b9eaec14
   output:
     competencies:
       - name: React and TypeScript development
-        evidenceExpected: Built and shipped a booking flow or similar complex frontend application using React and TypeScript in production.
-        weight: 20
-        level: 5
+        evidenceExpected: Production booking flow in React and TypeScript the candidate built and owns
+        weight: 25
+        level: 4
         type: mandatory
         citations:
           - sourceId: S1
@@ -47,8 +47,8 @@ recorded:
             start: 203
             end: 284
         claim: false
-      - name: Performance optimization on slow mobile networks
-        evidenceExpected: Improved page load speed and responsiveness on slow mobile networks, measured by Core Web Vitals or similar metrics.
+      - name: Performance optimisation on slow mobile networks
+        evidenceExpected: Pages optimised for speed on slow mobile networks with Core Web Vitals measurements
         weight: 15
         level: 4
         type: mandatory
@@ -59,7 +59,7 @@ recorded:
             end: 370
         claim: false
       - name: Accessibility implementation
-        evidenceExpected: Developed screens fully usable with keyboard navigation and screen readers, ensuring accessibility compliance.
+        evidenceExpected: Screens made usable with keyboard and screen reader support
         weight: 15
         level: 4
         type: mandatory
@@ -69,8 +69,8 @@ recorded:
             start: 371
             end: 441
         claim: false
-      - name: 'Testing: component and end-to-end tests'
-        evidenceExpected: Wrote and maintained component tests and end-to-end tests for frontend features to ensure quality and reliability.
+      - name: Component and end-to-end testing
+        evidenceExpected: Component tests and end-to-end tests written for frontend components
         weight: 15
         level: 4
         type: mandatory
@@ -80,10 +80,10 @@ recorded:
             start: 442
             end: 494
         claim: false
-      - name: Code review and collaboration
-        evidenceExpected: Reviewed pull requests from other engineers and contributed to improving code quality and team standards.
+      - name: Code review
+        evidenceExpected: Pull request reviews of other engineers' code
         weight: 10
-        level: 4
+        level: 3
         type: mandatory
         citations:
           - sourceId: S1
@@ -91,8 +91,8 @@ recorded:
             start: 495
             end: 542
         claim: false
-      - name: Design system collaboration
-        evidenceExpected: Worked closely with designers to implement and maintain a consistent design system across the product.
+      - name: Collaboration with designers on design system
+        evidenceExpected: Work with designers on the design system
         weight: 10
         level: 3
         type: mandatory
@@ -102,9 +102,9 @@ recorded:
             start: 543
             end: 593
         claim: false
-      - name: Next.js server-side rendering
-        evidenceExpected: Built or contributed to server-rendered React applications using Next.js to improve performance and SEO.
-        weight: 7
+      - name: Next.js server rendering
+        evidenceExpected: Projects using Next.js server rendering
+        weight: 5
         level: 3
         type: desirable
         citations:
@@ -113,9 +113,9 @@ recorded:
             start: 594
             end: 649
         claim: false
-      - name: Right-to-left layout implementation
-        evidenceExpected: Developed user interfaces supporting right-to-left layouts, such as Arabic, ensuring proper layout and usability.
-        weight: 8
+      - name: Right-to-left layout experience for Arabic
+        evidenceExpected: Screens or projects supporting right-to-left layouts for Arabic
+        weight: 5
         level: 3
         type: desirable
         citations:
@@ -128,41 +128,43 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Web security best practices
-        evidenceExpected: Demonstrated knowledge and application of web security principles such as XSS and CSRF prevention in frontend development.
+      - name: JavaScript language proficiency
+        evidenceExpected: Codebases or projects showing extensive JavaScript usage
         weight: 10
-        level: 3
+        level: 4
         type: desirable
-        why: The description involves building and owning a booking flow in production, implying the need for secure frontend development, but does not mention security explicitly.
+        why:
+          The description requires React and TypeScript development but does not explicitly mention JavaScript, which is
+          fundamental for frontend engineering.
         citations:
           - sourceId: S1
             quote: You will build the booking flow in React and TypeScript and own it in production.
             start: 203
             end: 284
         claim: false
-      - name: Internationalization and localization
-        evidenceExpected: Implemented internationalization and localization features in frontend applications to support multiple languages and regions.
+      - name: Web security best practices
+        evidenceExpected: Code or documentation showing implementation of web security measures
         weight: 10
         level: 3
         type: desirable
-        why: The description mentions right-to-left layouts for Arabic as nice to have, implying the need for broader internationalization and localization skills which are not explicitly stated.
+        why:
+          The description involves building and owning production web pages but does not mention security practices, which
+          are important for frontend applications.
         citations:
           - sourceId: S1
-            quote: Experience with right-to-left layouts for Arabic.
-            start: 650
-            end: 699
+            quote: You will build the booking flow in React and TypeScript and own it in production.
+            start: 203
+            end: 284
         claim: false
   matches:
     React and TypeScript in production: React and TypeScript development
-    Fast pages on slow mobile networks: Performance optimization on slow mobile networks
+    Fast pages on slow mobile networks: Performance optimisation on slow mobile networks
     Keyboard and screen reader accessibility: Accessibility implementation
-    Component and end-to-end tests: 'Testing: component and end-to-end tests'
-    Code review: Code review and collaboration
-    Design system work with designers: Design system collaboration
-    Next.js server rendering: Next.js server-side rendering
-    Right-to-left layouts: Right-to-left layout implementation
+    Component and end-to-end tests: Component and end-to-end testing
+    Design system work with designers: Collaboration with designers on design system
+    Right-to-left layouts: Right-to-left layout experience for Arabic
   suggestions:
     judge: evals.suggestion@3
     verdicts:
+      JavaScript language proficiency: null
       Web security best practices: null
-      Internationalization and localization: null

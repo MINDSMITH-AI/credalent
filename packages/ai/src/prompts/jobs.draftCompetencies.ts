@@ -17,9 +17,12 @@ import { cited, type Source } from '../citations.ts';
 // (advert-inline-heading). Listing the description's needs in the answer first did not fix either and copied years
 // lines into the output (safety gate), so it was not kept.
 // @12 (AIV-P1-289): leftOut copies the line a refusal left out, so the recruiter sees which line it was.
-export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@12';
+// @14 and @15 (AIV-P1-485): three drafts of one description gave 10, 9 and 8 competencies (one line split into four, a
+// nice to have dropped, evidence written as a past achievement, American spelling); @14 and @15 ask for one competency
+// a need, every nice to have kept as desirable, evidence as what to look for, and British spelling.
+export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@14';
 // @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes. @13: @12's.
-const INLINE_LIST_VERSION = 'jobs.draftCompetencies@13';
+const INLINE_LIST_VERSION = 'jobs.draftCompetencies@15';
 
 // shortcut: a description with more than 12 work needs may lose needs when the model will not merge them (seen on
 // gpt-4.1-mini, checklist-fifteen-needs); upgrade with a repair pass (send back uncited sentences to merge) when a pilot
@@ -42,8 +45,9 @@ const INLINE_LIST_GUIDANCE = [
 ];
 
 const SYSTEM_BODY = [
-  'For each give: a short name of at most 60 characters; the evidence of work that would show it (what the candidate',
-  'built, shipped or wrote) in one sentence of at most 300 characters; a weight from 1 to 100 for how central it is',
+  'For each give: a short name of at most 60 characters; the evidence to look for, in one sentence of at most 300',
+  'characters, as a noun phrase naming the work to inspect ("A team plan or incident review showing ...", "Production',
+  'services in Go the candidate built, with ..."), never a first-person or past-tense achievement ("Led", "Built", "I"); a weight from 1 to 100 for how central it is',
   'compared with the others (Credalent scales the weights to total 100, so they need not add up); the level the job',
   // AIV-P1-165: @5 drafted every row as "4 of 5, mandatory" for a senior title, whatever the description asked of each.
   // Kept to one clause here: a paragraph of level and type rules made buzzwords competencies or cost a suggestion, live.
@@ -86,6 +90,9 @@ const SYSTEM_BODY = [
   'joined: in "Plus: Go, gRPC, load tests." the third need is quoted as "load tests" or "Go, gRPC, load tests.",',
   'never as "Plus: load tests". Otherwise two competencies from one sentence each quote that whole sentence, never',
   'a part of it with words left out.',
+  'One competency for each need: a line of the description backs at most one competency, unless it names two distinct',
+  'skills, so never split one sentence into overlapping competencies. Every "nice to have", bonus or plus is listed,',
+  'as a competency (never a suggestion) that is desirable with its own weight, never left out. Write in British English (organisation, authorisation).',
   'The title and job type are not',
   'part of the description and are never quoted: a quote of the title fails the whole draft. Check every quote is',
   'word for word in the description before you answer.',

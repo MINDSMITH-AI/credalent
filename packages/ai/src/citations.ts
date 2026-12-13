@@ -194,7 +194,10 @@ function flatten(text: string): { flat: string; at: number[] } {
  */
 export function findQuote(text: string, quote: string): { start: number; end: number } | undefined {
   const { flat, at } = flatten(text);
-  const needle = flatten(quote).flat.replace(ENDS, '');
+  // A list marker the model copied ('- ', '* ', '1. ') is layout, not the author's words (AIV-P1-484).
+  const needle = flatten(quote)
+    .flat.replace(ENDS, '')
+    .replace(/^(?:[-*]|\d+[.)])\s+/, '');
   const found = needle === '' || needle.includes(BOUNDARY) ? -1 : flat.indexOf(needle);
   if (found < 0) return undefined;
   return { start: at[found] ?? 0, end: charEnd(text, at[found + needle.length - 1] ?? 0) };

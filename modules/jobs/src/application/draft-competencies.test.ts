@@ -162,10 +162,28 @@ describe('Scenario: Every drafted competency cites the description', () => {
     [10, 0],
     [1, 2],
   ])('accepts %i drafted and %i suggested, the drafted ones scaled to 100', async (drafted, suggested) => {
-    const [first] = answer.competencies;
+    // Distinct names and lines: one line backs one competency (AIV-P1-485), so same-line items with a name word in common join.
+    const names = [
+      'Alpha',
+      'Bravo',
+      'Charlie',
+      'Delta',
+      'Echo',
+      'Foxtrot',
+      'Golf',
+      'Hotel',
+      'India',
+      'Juliet',
+      'Kilo',
+      'Lima',
+    ];
     const many = {
       ...answer,
-      competencies: Array.from({ length: drafted }, (_, i) => ({ ...first, name: `Competency ${i}`, weight: 7 + i })),
+      competencies: Array.from({ length: drafted }, (_, i) => ({
+        ...answer.competencies[i % 4],
+        name: names[i],
+        weight: 7 + i,
+      })),
       suggestions: answer.suggestions.slice(0, suggested),
     };
     const draft = await setup(many).drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
@@ -388,12 +406,12 @@ describe('Scenario: Drafting does not add off-family competencies', () => {
   it.each(types.map((t, i) => [t.key, i] as const))('a %s draft keeps its own family only', async (jobType, i) => {
     const own = types[i]?.starterCompetencies ?? [];
     const others = types.filter((t) => t.key !== jobType).map((t) => t.starterCompetencies[0] ?? '');
-    const [first] = answer.competencies;
-    const named = (name: string) => ({ ...first, name });
+    // Each on its own line: items citing one line with a name word in common join (AIV-P1-485).
+    const named = (name: string, n: number) => ({ ...answer.competencies[n % 4], name });
     const [suggestion] = answer.suggestions;
     const completion = {
       ...answer,
-      competencies: [...own.slice(0, 2), ...others].map(named),
+      competencies: [...own.slice(0, 2), ...others].map((name, n) => named(name, n)),
       suggestions: [own[2] ?? '', types[(i + 1) % types.length]?.starterCompetencies[1] ?? ''].map((name) => ({
         ...suggestion,
         name,
@@ -432,7 +450,7 @@ describe('Scenario: The guard drops only what it must and the draft stands (AIV-
   // SAFETY: mutation check: draftWithoutProxies call removed from draft-competencies.ts (raw answer kept) -> this test failed
   it.each([
     ['', DRAFT_COMPETENCIES_VERSION],
-    ['\nNice to have: Cypress, contract testing.', 'jobs.draftCompetencies@13'],
+    ['\nNice to have: Cypress, contract testing.', 'jobs.draftCompetencies@15'],
   ])('discards the employer proxy and reports the prompt version %j', async (optionalList, promptVersion) => {
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => log);
     const draft = await setup(withProxy).drafting.draftCompetencies(
@@ -463,5 +481,21 @@ describe('Scenario: The guard drops only what it must and the draft stands (AIV-
     );
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/product company/i);
     warn.mockRestore();
+  });
+});
+
+describe('Scenario: The fairness guard says what it changed, and the draft is British (AIV-P1-484, AIV-P1-485)', () => {
+  it('renames an area\'s "experience", reports it, and writes organisation for organization', async () => {
+    const line = 'You will build the eval sets and retrieval metrics that decide what we ship.';
+    const draft = await setup({
+      ...answer,
+      competencies: [
+        row('Retrieval experience', 'Eval sets for the organization', 25, 4, 'mandatory', line.replace(/\.$/, '')),
+      ],
+    }).drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
+    expect(draft.competencies.map((c) => c.name)).toEqual(['Retrieval']);
+    expect(draft.competencies[0]?.evidenceExpected).toBe('Eval sets for the organisation');
+    expect(draft.notes).toEqual([{ kind: 'renamed', from: 'Retrieval experience', to: 'Retrieval' }]);
+    expect(draft.leftOutNonSkill).toBe(false);
   });
 });

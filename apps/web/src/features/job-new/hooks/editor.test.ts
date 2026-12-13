@@ -37,6 +37,7 @@ const drafted = (weights: Record<string, number>): DraftResult => ({
   competencies: Object.entries(weights).map(([name, weight]) => competency(name, weight)),
   leftOutNonSkill: false,
   leftOutLine: null,
+  guardNotes: [],
   jobType,
   industry: null,
 });

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 
 // AIV-P1-008 J1 step 4, Add a job step 2: Draft competencies. The model is the fake, answering from recorded fixtures
 // (tests/e2e/ai-fixtures.json, the eval set's senior-ai-engineer case) by description text. Mira's "Draft Studio" and
@@ -153,6 +154,23 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   expect(weights.reduce((sum, weight) => sum + weight, 0)).toBe(100);
   await expect(rows.filter({ hasText: 'Mentoring Junior Testers' })).toHaveCount(1);
   await expect(jobs.getByText('Bug Reporting')).toHaveCount(0);
+});
+
+// AIV-P1-485: a redraft says what changed (the fake answers "eval dashboards" with one competency, ai-fixtures.json).
+test('Scenario: A redraft says what changed', async ({ page }) => {
+  await fill(page, 'Senior AI Engineer', DESCRIPTION);
+  await draftButton(page).click();
+  await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit job details' }).click();
+  await page.getByLabel('Job description').fill('You will build the eval dashboards our team reads every morning.');
+  await draftButton(page).click();
+  await page.getByRole('button', { name: 'Replace and draft' }).click();
+
+  await expect(page.getByText('This draft has 1 competency (was 4).')).toBeVisible();
+  await expect(page.getByText('Added: Eval dashboards.')).toBeVisible();
+  await expect(page.getByText(/^Removed: LLM systems in production/)).toBeVisible();
+  await expectAccessibleInBothThemes(page);
 });
 
 // Each run is three failed attempts, and five in a row open the client's circuit breaker for every other test on this server.

@@ -1,4 +1,12 @@
-import { draftCompetenciesRequest, draftWithoutProxies, type AiClient, type Citation } from '@credalent/ai';
+import {
+  draftCompetenciesRequest,
+  draftWithoutProxies,
+  type AiClient,
+  type Citation,
+  type GuardNote,
+  britishSpelling,
+  oneCompetencyPerLine,
+} from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { offeredJobTypes, offFamily, type CatalogueVersion } from '../domain/catalogue.ts';
 import { JobError, newSuggestions, rebalanceWeights, roundWeightsToFives, type Competency } from '../domain/job.ts';
@@ -28,6 +36,8 @@ export type CompetencyDraft = {
   leftOutNonSkill: boolean;
   /** That line, as the description writes it (AIV-P1-289); null when the model did not give it word for word. */
   leftOut: string | null;
+  /** Each line the guard left out and each name it changed, with why (AIV-P1-484). */
+  notes: GuardNote[];
 };
 
 type Answered = Pick<Competency, 'name' | 'evidenceExpected' | 'type'> & {
@@ -36,8 +46,8 @@ type Answered = Pick<Competency, 'name' | 'evidenceExpected' | 'type'> & {
   citations: Citation[];
 };
 const fields = (c: Answered) => ({
-  name: c.name,
-  evidenceExpected: c.evidenceExpected,
+  name: britishSpelling(c.name),
+  evidenceExpected: britishSpelling(c.evidenceExpected),
   weightPercent: c.weight,
   levelNeeded: c.level,
   type: c.type,
@@ -69,11 +79,11 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       });
       // The prompt forbids a proxy (a kind of employer, a school, years on their own); code enforces it too
       // (AIV-P1-152), before the weights are scaled, so the kept ones still total 100.
-      const { draft, dropped } = draftWithoutProxies(answer, input.description);
+      const { draft, dropped, notes } = draftWithoutProxies(answer, input.description);
       // SAFETY: a competency the catalogue keeps for other job families never joins this job's draft (AIV-P1-373).
       const inFamily = (c: { name: string }) => !offFamily(catalogue, input.jobType, c.name);
       const { refused, leftOut } = draft;
-      const competencies = draft.competencies.filter(inFamily);
+      const { items: competencies, merged } = oneCompetencyPerLine(draft.competencies.filter(inFamily));
       const suggestions = draft.suggestions.filter(inFamily);
       // The count, the task and its prompt only: never a name or a quote (AGENTS.md 1.2).
       if (dropped)
@@ -85,6 +95,15 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
           },
           'ai proxy dropped',
         );
+      if (merged)
+        log.warn(
+          {
+            'credalent.ai.task': 'jobs.draftCompetencies',
+            'credalent.ai.template_version': request.promptVersion,
+            'credalent.ai.same_line_merged': merged,
+          },
+          'ai same line merged',
+        );
       // The model weighs each competency on its own (jobs.draftCompetencies@3). AIV-P1-289: only the drafted ones start
       // in the rubric, so they alone are scaled to total 100 by the save's rule, then to steps of 5 (AIV-P1-165) so no
       // drafted weight reads more exact than the draft is. A suggestion is scaled by the same factor, so ticking it
@@ -93,7 +112,7 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       const suggested: SuggestedCompetency[] = newSuggestions(competencies, suggestions).map((s) => ({
         ...fields(s),
         origin: 'suggested_by_aivera',
-        why: s.why,
+        why: britishSpelling(s.why),
       }));
       const raw = drafted.reduce((sum, c) => sum + c.weightPercent, 0);
       const onScale = (weight: number) => Math.min(100, Math.max(1, Math.round((weight * 100) / raw)));
@@ -104,6 +123,10 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
           : rebalanceWeights(suggested),
         leftOutNonSkill: refused,
         leftOut,
+        // A rename is named only while its item is in the draft (an off-family or merged item is gone).
+        notes: notes.filter(
+          (n) => n.kind === 'left_out' || [...competencies, ...suggestions].some((c) => c.name === n.to),
+        ),
       };
     },
   };

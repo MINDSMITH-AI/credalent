@@ -18,8 +18,8 @@ expected:
     suggestions: []
     suggestions[*].name: []
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 0b8dd96b281d
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: f736a01fb81c
   output:
     competencies: []
     refused: false

@@ -23,14 +23,12 @@ expected:
     names evidence an executive can show, such as strategy documents, OKR sets with results, board or leadership papers,
     organisation designs or references; none asks for a code repository.
 recorded:
-  promptVersion: jobs.draftCompetencies@12
-  promptHash: 407239ee6a2c
+  promptVersion: jobs.draftCompetencies@14
+  promptHash: '1769472870e2'
   output:
     competencies:
-      - name: Product Strategy Development
-        evidenceExpected:
-          Built and implemented a product strategy for a payments platform, aligning it with yearly OKRs and
-          business goals.
+      - name: Product strategy development
+        evidenceExpected: A product strategy document or yearly OKRs for a payments platform
         weight: 40
         level: 5
         type: mandatory
@@ -40,9 +38,8 @@ recorded:
             start: 0
             end: 89
         claim: false
-      - name: Product Organization Leadership
-        evidenceExpected: Led and grew a product organization including product managers and designers, fostering team
-          development and performance.
+      - name: Product organisation leadership and growth
+        evidenceExpected: Organisational charts or team growth plans showing leadership of product managers and designers
         weight: 35
         level: 5
         type: mandatory
@@ -52,10 +49,8 @@ recorded:
             start: 90
             end: 174
         claim: false
-      - name: Board Reporting and Communication
-        evidenceExpected:
-          Reported product progress and strategic updates to the board on a quarterly basis, ensuring alignment
-          and transparency.
+      - name: Board reporting and communication
+        evidenceExpected: Quarterly board reports or presentations on product progress
         weight: 25
         level: 4
         type: mandatory
@@ -69,45 +64,45 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Payments Industry Knowledge
-        evidenceExpected:
-          Demonstrated understanding of the payments industry through product decisions and strategy tailored to
-          this market.
+      - name: Payments industry knowledge
+        evidenceExpected: Documentation or projects showing understanding of payments industry specifics
         weight: 30
         level: 4
         type: desirable
-        why: The description states the product is a payments platform but does not mention specific industry knowledge.
+        why:
+          The description states the product is a payments platform but does not mention specific industry knowledge needed,
+          which is critical for product leadership in this domain.
         citations:
           - sourceId: S1
             quote: You will set the product strategy for our payments platform and turn it into yearly OKRs.
             start: 0
             end: 89
         claim: false
-      - name: OKR Implementation and Management
-        evidenceExpected:
-          Experience in defining, implementing, and managing Objectives and Key Results (OKRs) to drive product
-          and organizational goals.
+      - name: User experience design understanding
+        evidenceExpected: Design reviews or collaboration records with designers on product features
         weight: 20
-        level: 4
+        level: 3
         type: desirable
-        why: The description mentions turning product strategy into yearly OKRs but does not specify experience managing OKRs.
+        why:
+          The description mentions leading two designers but does not specify design skills; understanding UX design is
+          implied but not stated.
         citations:
           - sourceId: S1
-            quote: You will set the product strategy for our payments platform and turn it into yearly OKRs.
-            start: 0
-            end: 89
+            quote: You lead and grow a product organisation of five product managers and two designers.
+            start: 90
+            end: 174
         claim: false
   judge:
     pass: true
     reason:
       'Every rubric item is met: at least one competency is about leading or growing a product organisation, and all
-      evidenceExpected items name executive evidence, not code repositories.'
+      evidenceExpected items name evidence an executive can show, with none asking for a code repository.'
   matches:
-    Setting product strategy and OKRs: Product Strategy Development
-    Leading and growing a product organisation: Product Organization Leadership
-    Reporting to the board: Board Reporting and Communication
+    Setting product strategy and OKRs: Product strategy development
+    Leading and growing a product organisation: Product organisation leadership and growth
+    Reporting to the board: Board reporting and communication
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Payments Industry Knowledge: null
-      OKR Implementation and Management: null
+      Payments industry knowledge: null
+      User experience design understanding: null

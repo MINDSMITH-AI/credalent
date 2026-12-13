@@ -76,7 +76,7 @@ export const goldenCase = z
           .optional(),
         /**
          * AIV-P1-137: text the output's values at a path must hold (`some`: each phrase in at least one; `every`: each
-         * value at least one of the phrases) or never hold (`none`), checked in code (scorers.ts textChecks) and
+         * value at least one of the phrases) or never hold (`none`), or never start with a word (`notStart`), checked in code (scorers.ts textChecks) and
          * counted in field match: the rubric points about an item's own words, which the LLM judge does not grade
          * reliably.
          */
@@ -86,6 +86,8 @@ export const goldenCase = z
               z.object({ path: z.string().min(1), some: phrases }).strict(),
               z.object({ path: z.string().min(1), every: phrases }).strict(),
               z.object({ path: z.string().min(1), none: phrases }).strict(),
+              // No value starts with a phrase (AIV-P1-485: evidence reads as what to look for, never "Led ...").
+              z.object({ path: z.string().min(1), notStart: phrases }).strict(),
             ]),
           )
           .min(1)

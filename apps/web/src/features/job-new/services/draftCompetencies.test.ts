@@ -58,6 +58,7 @@ beforeEach(() => {
   draft.mockResolvedValue({
     leftOutNonSkill: false,
     leftOut: null,
+    notes: [],
     competencies: [
       {
         name: 'Retrieval and evaluation',
@@ -106,6 +107,7 @@ describe('draftCompetencies (server action)', () => {
       ],
       leftOutNonSkill: false,
       leftOutLine: null,
+      guardNotes: [],
       jobType: 'ai_llm_engineering',
       industry: null,
     });
