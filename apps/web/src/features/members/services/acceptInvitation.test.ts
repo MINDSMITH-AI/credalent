@@ -15,6 +15,7 @@ const fake = vi.hoisted(() => ({
   assign: vi.fn(async () => true),
   versions: vi.fn(async () => [{ id: 'v1', status: 'awaiting_approval' }]),
   queue: vi.fn(async () => {}),
+  activate: vi.fn(async () => {}),
 }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
@@ -28,6 +29,7 @@ vi.mock('@/server/workspace', () => ({
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ assignInvitedOwner: fake.assign, listRubricVersions: fake.versions }),
 }));
+vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ activatePendingInterviewers: fake.activate }) }));
 vi.mock('@/features/rubric/server.ts', () => ({ queueApprovalRequest: fake.queue }));
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u-huda',
@@ -97,6 +99,17 @@ describe('accepting an invitation', () => {
     fake.invitation = invitation(changes);
     await expect(join()).rejects.toThrow('NEXT_REDIRECT');
     expect(fake.assign).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-486: a guest interviewer joins the rounds they were put on before accepting, in the acceptance's transaction.
+  it('a guest interviewer joins their rounds as they accept; no other role asks', async () => {
+    fake.invitation = invitation({ role: 'interviewer' });
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.activate).toHaveBeenCalledExactlyOnceWith(ctx, 'inv-1');
+    fake.activate.mockClear();
+    fake.invitation = invitation({});
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.activate).not.toHaveBeenCalled();
   });
 
   // AIV-P1-302: the module's acceptInvitation writes both the membership and its audit row.

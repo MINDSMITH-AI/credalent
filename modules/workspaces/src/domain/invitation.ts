@@ -56,3 +56,10 @@ export const invitesOwnerOf = (invitation: Pick<Invitation, 'role' | 'jobIds' | 
   invitation.clientIds.length === 0 &&
   invitation.jobIds.length === 1 &&
   invitation.jobIds[0] === jobId;
+
+/**
+ * An invitation for an interviewer who may see this job and no client's jobs (AIV-P1-281, "Invite a guest interviewer").
+ * It may name other jobs too; whether it is still open is the caller's (`invitationState`).
+ */
+export const invitesGuestOf = (invitation: Pick<Invitation, 'role' | 'jobIds' | 'clientIds'>, jobId: string) =>
+  invitation.role === 'interviewer' && invitation.clientIds.length === 0 && invitation.jobIds.includes(jobId);

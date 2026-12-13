@@ -62,6 +62,8 @@ export type CalendarEntry = {
   status: InterviewStatus;
   look: CalendarLook;
   rows: InterviewRow[];
+  /** Its scorecard is in before its start (AIV-P1-487): not "Completed" until the time has passed. */
+  early: boolean;
 };
 
 /** The most pressing first: it wins when a round's interviewers differ, and shows first of several at one time. */
@@ -88,6 +90,18 @@ export const atNow = (rows: InterviewRow[], now: Date, timeZone: string): Interv
   rows.map((row) => {
     if (!row.scheduledAt) return row;
     const scheduledAt = new Date(row.scheduledAt);
+    const { early: scored, ...rest } = row;
+    // Scored before its time: it reads scheduled until the page's clock passes it, then completed (AIV-P1-487).
+    if (scored) {
+      const waiting = scheduledAt > now;
+      return {
+        ...rest,
+        status: waiting ? 'scheduled' : 'completed',
+        ...(waiting && { early: true as const }),
+        today: dayIn(scheduledAt, timeZone) === dayIn(now, timeZone),
+        dueDays: null,
+      };
+    }
     const status = effectiveStatus({ status: row.status, scheduledAt }, now);
     return {
       ...row,
@@ -108,6 +122,7 @@ const lookOf = (
   timeZone: string,
 ): CalendarLook => {
   // The server calls a scorecard due from the start time; the calendar says so once the interview is over.
+  if (entry.early) return 'upcoming';
   if (isRunning(entry, now)) return 'in_progress';
   if (entry.status === 'scheduled' || entry.status === 'to_schedule')
     return entry.id === next ? 'next' : entry.day === dayIn(now, timeZone) ? 'today' : 'upcoming';
@@ -135,6 +150,7 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
       end: new Date(end).toISOString(),
       day,
       status: row.status,
+      early: false,
       rows: [],
     };
     entry.rows.push(row);
@@ -142,9 +158,14 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
     found.set(key, entry);
   }
   const timed = [...found.values()].toSorted((a, b) => a.start.localeCompare(b.start));
-  const next = timed.find((entry) => entry.status === 'scheduled')?.id;
+  // Every row of a round is scored before its time: the round's time has still to come (AIV-P1-487).
+  for (const entry of timed) entry.early = entry.rows.every((row) => row.early);
+  const next = timed.find((entry) => entry.status === 'scheduled' && !entry.early)?.id;
   return {
-    entries: timed.map((entry): CalendarEntry => ({ ...entry, look: lookOf(entry, next, now, timeZone) })),
+    entries: timed.map((entry): CalendarEntry => ({
+      ...entry,
+      look: lookOf(entry, next, now, timeZone),
+    })),
     untimed,
   };
 }
@@ -204,12 +225,15 @@ export function gridOf(
   entries: CalendarEntry[],
   timeZone: string,
   workWeek: WorkWeek,
+  today = '',
 ) {
   const days = shownDays(date, show, workWeek);
   const shown = entries.filter(({ day }) => day >= days.first && day <= days.last);
   // SAFETY: an interview is a record and is never hidden: its day and its hours are drawn whenever it holds one.
   const offDays = show === 'week' ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !WORK_DAYS[workWeek].includes(d)) : [];
-  const hiddenDays = offDays.filter((off) => !shown.some(({ day }) => weekday(day) === off));
+  // Today is always drawn, even on a day off, so "Today" never shows a week without it (AIV-P1-487).
+  const onShow = (day: string, off: number) => weekday(day) === off && day >= days.first && day <= days.last;
+  const hiddenDays = offDays.filter((off) => !shown.some(({ day }) => weekday(day) === off) && !onShow(today, off));
   const outsideDays = offDays.filter((off) => !hiddenDays.includes(off));
   let last = days.last;
   while (hiddenDays.includes(weekday(last))) last = addDays(last, -1);
@@ -324,8 +348,11 @@ export type CalendarView = {
   next: CalendarEntry | null;
   /** Interviews that are over and whose scorecard is due, oldest first. */
   due: CalendarEntry[];
-  /** Interviews this calendar week, not counting cancelled ones. */
+  /** Interviews in the week on show, not counting cancelled ones; `weekIsThis` when that week holds today. */
   thisWeek: number;
+  weekIsThis: boolean;
+  /** The first day of the week on show, YYYY-MM-DD. */
+  weekFirst: string;
   /** Interviews with no time, by status: still to schedule, and those held without one. */
   untimed: InterviewRow[];
   selected: CalendarEntry | null;

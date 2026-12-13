@@ -9,7 +9,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { test, expect } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-311, a step of J3: Ayesha plans and runs the week's interviews from one page. A workspace of its own; synthetic
@@ -213,7 +214,7 @@ test('Scenario: The page answers the first questions', async ({ page }) => {
   const due = queue(page).getByRole('region', { name: 'Scorecards due' });
   await expect(due.getByRole('link', { name: 'Open scorecard for Daniel Novak' })).toBeVisible();
   await expect(queue(page).getByRole('button', { name: /^Find a time for / })).toHaveCount(2);
-  await expectAccessible(page);
+  await expectAccessibleInBothThemes(page);
   // Up next goes to what it names.
   await next.click();
   await expect(selected(page)).toContainText('Priya Nair');
@@ -365,6 +366,21 @@ test('Scenario: Records are never removed', async ({ page }) => {
   for (const name of ['Sara Al Qahtani', 'Omar Al Suwaidi']) await expect(table).toContainText(name);
   await page.locator('label').filter({ hasText: 'Cancelled' }).click();
   await expect(table).toContainText('Hessa Al Mazrouei');
+});
+
+// AIV-P1-487: on a Saturday, "Today" shows the week with today on it, and the address names the first day shown.
+// SAFETY: mutation check: dropped `today` from gridOf in the calendar controller -> this test failed (no Saturday column)
+test('Scenario: Today is a column on a Saturday, and "Next week" steps from the first day shown', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, { email: ayesha });
+  // Saturday of the week after this Monday (day 5), 09:40: the work week is Monday to Friday.
+  await open(page, `?show=week&date=${day(3)}`, gulf(5, '09:40'));
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(column(page, 5)).toBeVisible();
+  await expect(grid(page).getByRole('columnheader')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(page).toHaveURL(new RegExp(`date=${day(7)}`));
+  await expectAccessibleInBothThemes(page);
 });
 
 // SAFETY: mutation check: timeZone="local" in InterviewCalendar -> this test failed (Arjun drawn four hours off)

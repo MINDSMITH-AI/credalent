@@ -7,8 +7,16 @@ import type { InvitationDraft, InvitationError } from './invitation.ts';
 // AIV-P2-007: giving an interview its time and interviewer from the Interviews page; the candidate's invitation is a
 // separate, confirmed step (AIV-P2-090).
 
-/** A person the dialog offers as interviewer: their user id and name. */
-export type InterviewerOption = { value: string; label: string };
+/**
+ * A person the dialog offers as interviewer (AIV-P1-486): their user id and name, with the jobs they may interview on.
+ * `pending`: a guest invited to the job who has not accepted yet; `value` is then the invitation's id, and they can be
+ * put on a round's panel but never be its first interviewer.
+ */
+export type InterviewerOption = { value: string; label: string; jobIds: string[]; pending?: true };
+
+/** The options for one job (AIV-P1-486): a person who may not interview on it is never offered. */
+export const interviewersFor = (options: InterviewerOption[], jobId: string | undefined) =>
+  options.filter((option) => !!jobId && option.jobIds.includes(jobId));
 
 /** What the dialog posts; the time is the UTC instant of the date and time the person chose in their time zone. */
 export const scheduleSchema = z.strictObject({
@@ -17,6 +25,8 @@ export const scheduleSchema = z.strictObject({
   interviewerUserId: z.uuid(),
   /** The round's other interviewers, each with an interview of their own at the same time (AIV-P1-281). */
   panel: z.array(z.uuid()).max(PANEL_MAX).optional(),
+  /** Guests invited to the job who have not accepted yet: they join the round when they do (AIV-P1-486). */
+  pendingGuests: z.array(z.uuid()).max(PANEL_MAX).optional(),
   keepClash: z.boolean(),
   /** The call's link (AIV-P1-197); the interviews module's meetingUrlSchema decides. One past the bound so it refuses. */
   meetingUrl: z

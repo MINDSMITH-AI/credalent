@@ -1,8 +1,8 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
 import type { ReminderStore } from '../application/reminders.ts';
-import { candidateLinks, interview, roundPlans, scorecardDrafts } from './schema.ts';
+import { candidateLinks, interview, pendingInterviewers, roundPlans, scorecardDrafts } from './schema.ts';
 
 /**
  * The interviews store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -98,14 +98,28 @@ export function interviewStore(tx: Tx): InterviewStore {
           ),
         );
     },
-    list(workspaceId, statuses, interviewerUserId) {
+    list(workspaceId, statuses, interviewerUserId, scored) {
       return tx
         .select()
         .from(interview)
         .where(
           and(
             eq(interview.workspaceId, workspaceId),
-            inArray(interview.status, [...statuses]),
+            // `scored` splits the completed ones by their time (AIV-P1-487): a scorecard in before its start is early.
+            scored && statuses.includes('completed')
+              ? or(
+                  inArray(
+                    interview.status,
+                    statuses.filter((s) => s !== 'completed'),
+                  ),
+                  and(
+                    eq(interview.status, 'completed'),
+                    scored.early
+                      ? gt(interview.scheduledAt, scored.now)
+                      : or(isNull(interview.scheduledAt), lte(interview.scheduledAt, scored.now)),
+                  ),
+                )
+              : inArray(interview.status, [...statuses]),
             interviewerUserId ? eq(interview.interviewerUserId, interviewerUserId) : undefined,
           ),
         )
@@ -120,7 +134,11 @@ export function interviewStore(tx: Tx): InterviewStore {
     },
     async submittedRecommendations(workspaceId, jobId) {
       const rows = await tx
-        .select({ interviewId: scorecardDrafts.interviewId, recommendation: scorecardDrafts.recommendation })
+        .select({
+          interviewId: scorecardDrafts.interviewId,
+          recommendation: scorecardDrafts.recommendation,
+          scheduledAt: interview.scheduledAt,
+        })
         .from(scorecardDrafts)
         .innerJoin(
           interview,
@@ -136,7 +154,9 @@ export function interviewStore(tx: Tx): InterviewStore {
         );
       // `isNotNull` filters in SQL; this narrows the column's type for TypeScript.
       return rows.flatMap((r) =>
-        r.recommendation ? [{ interviewId: r.interviewId, recommendation: r.recommendation }] : [],
+        r.recommendation
+          ? [{ interviewId: r.interviewId, recommendation: r.recommendation, scheduledAt: r.scheduledAt }]
+          : [],
       );
     },
     async saveDraft(row) {
@@ -182,6 +202,27 @@ export function interviewStore(tx: Tx): InterviewStore {
         )
         .orderBy(asc(interview.id))
         .for('update');
+    },
+    async addPending(row) {
+      await tx.insert(pendingInterviewers).values(row);
+    },
+    pendingOf(workspaceId, by) {
+      return tx
+        .select()
+        .from(pendingInterviewers)
+        .where(
+          and(
+            eq(pendingInterviewers.workspaceId, workspaceId),
+            'invitationId' in by
+              ? eq(pendingInterviewers.invitationId, by.invitationId)
+              : inArray(pendingInterviewers.applicationId, by.applicationIds),
+          ),
+        );
+    },
+    async deletePending(workspaceId, id) {
+      await tx
+        .delete(pendingInterviewers)
+        .where(and(eq(pendingInterviewers.workspaceId, workspaceId), eq(pendingInterviewers.id, id)));
     },
     forApplication(workspaceId, applicationId) {
       return tx

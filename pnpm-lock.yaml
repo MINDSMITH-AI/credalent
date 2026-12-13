@@ -549,6 +549,9 @@ importers:
       '@credalent/files':
         specifier: workspace:*
         version: link:../files
+      '@credalent/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@credalent/intake':
         specifier: workspace:*
         version: link:../intake

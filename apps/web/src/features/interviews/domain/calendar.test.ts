@@ -188,6 +188,21 @@ describe('gridOf', () => {
     expect(shownDays('2026-11-15', 'week', 'mon_fri')).toEqual({ first: '2026-11-09', last: '2026-11-15' });
   });
 
+  // AIV-P1-487
+  // SAFETY: mutation check: dropped the `today` exception from hiddenDays -> this test failed (Saturday was not drawn)
+  it('Scenario: today is always a column, even on a day off, and a weekend interview is never hidden', () => {
+    // Saturday 21 Nov, work week Monday to Friday: "Today" shows the week with Saturday on it.
+    expect(gridOf('2026-11-21', 'week', [], ZONE, 'mon_fri', '2026-11-21')).toMatchObject({
+      first: '2026-11-16',
+      last: '2026-11-21',
+      hiddenDays: [0],
+      outsideDays: [6],
+    });
+    expect(gridOf('2026-11-21', 'week', [], ZONE, 'mon_fri').hiddenDays).toEqual([0, 6]);
+    // An intro on Sunday 22 Nov is drawn in the week that holds it.
+    expect(weekGrid('mon_fri', [person('a', at(22, '10:00'))])).toMatchObject({ outsideDays: [0] });
+  });
+
   it('hides no day in Day and Month', () => {
     expect(gridOf('2026-11-21', 'day', [], ZONE, 'mon_fri').hiddenDays).toEqual([]);
     expect(grid([], 'month').hiddenDays).toEqual([]);
@@ -256,6 +271,19 @@ describe('parseCalendarParams', () => {
     'falls back to the default view and today for %s',
     (query) => expect(params(query)).toEqual({ show: null, date: null }),
   );
+});
+
+describe('a scorecard in before the interview (AIV-P1-487)', () => {
+  it('is not "Completed" until its time has passed', () => {
+    // The module says scheduled with `early`; the calendar never calls it Completed, nor "Next", until its time has passed.
+    const early = entriesOf([person('a', at(20, '10:00'), { early: true })]).entries[0];
+    expect(early).toMatchObject({ status: 'scheduled', look: 'upcoming', early: true });
+    const held = entriesOf([person('b', at(14, '10:00'), { early: true })]).entries[0];
+    expect(held).toMatchObject({ status: 'completed', look: 'completed', early: false });
+    expect(entriesOf([person('c', at(20, '10:00'))]).entries[0]?.early).toBe(false);
+    const both = [person('d', at(20, '10:00'), { early: true }), person('e', at(21, '10:00'))];
+    expect(entriesOf(both).entries.map((e) => e.look)).toEqual(['upcoming', 'next']);
+  });
 });
 
 describe('dates', () => {

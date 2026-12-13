@@ -3,11 +3,18 @@ import {
   assertAccessFitsRole,
   invitationExpiry,
   invitationState,
+  invitesGuestOf,
   invitesOwnerOf,
   type Invitation,
   type InvitationState,
 } from '../domain/invitation.ts';
-import { JOB_SCOPED_ROLES, WorkspacePausedError, type Action } from '../domain/permissions.ts';
+import {
+  grantsCover,
+  JOB_SCOPED_ROLES,
+  WorkspacePausedError,
+  type Action,
+  type JobResource,
+} from '../domain/permissions.ts';
 import { withDefaults } from '../domain/settings.ts';
 import { assertCanChangeRole, WorkspaceError, type JobGrant, type Role } from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
@@ -152,6 +159,31 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     async listJobInvitations(ctx: WorkspaceContext<Tx>, jobId: string): Promise<Invitation[]> {
       await authorize(ctx, 'job_access.view');
       return (await storeFor(ctx.tx).listInvitations(ctx.workspaceId)).filter((i) => invitesOwnerOf(i, jobId));
+    },
+
+    /**
+     * Admins and recruiters (AIV-P1-486): who can be put on a round of `job`: its active members who may interview on it
+     * (admins and recruiters, and hiring owners and interviewers granted the job or its client), and the guest
+     * interviewers invited to it who have not accepted yet and whose invitation is still open. Newest guest first.
+     */
+    async listJobInterviewers(ctx: WorkspaceContext<Tx>, job: JobResource) {
+      await authorize(ctx, 'job_access.view');
+      const store = storeFor(ctx.tx);
+      const grants = await store.listGrants(ctx.workspaceId);
+      const members = (await store.listMembers(ctx.workspaceId)).filter(
+        (m) =>
+          m.status === 'active' &&
+          (!JOB_SCOPED_ROLES.includes(m.role) ||
+            grantsCover(
+              grants.filter((g) => g.userId === m.userId),
+              job,
+            )),
+      );
+      const at = now();
+      const guests = (await store.listInvitations(ctx.workspaceId)).filter(
+        (i) => invitesGuestOf(i, job.jobId) && invitationState(i, at) === 'open',
+      );
+      return { members, guests };
     },
 
     /**

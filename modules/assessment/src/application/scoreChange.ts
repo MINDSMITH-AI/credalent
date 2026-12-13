@@ -100,7 +100,7 @@ export type ScoreChangePorts = Pick<
     interviewOf(
       ctx: WorkspaceContext,
       interviewId: string,
-    ): Promise<{ candidateId: string; jobId: string; status: string } | null>;
+    ): Promise<{ candidateId: string; jobId: string; status: string; scorecardEarly?: boolean } | null>;
   };
 
 // shortcut: `to_schedule` counts as held, because the pilot records results without scheduling (owner decision, 24 Nov
@@ -147,7 +147,8 @@ export function scoreChangeUseCases(ports: ScoreChangePorts) {
     const interview = await interviewOf(ctx, input.interviewId);
     if (interview?.candidateId !== candidateId || interview.jobId !== jobId)
       throw new ScoreChangeError('source_not_found');
-    if (!HELD.includes(interview.status)) throw new ScoreChangeError('interview_not_held');
+    // A scorecard submitted before its interview's time reads scheduled (AIV-P1-487), but its ratings were just made.
+    if (!HELD.includes(interview.status) && !interview.scorecardEarly) throw new ScoreChangeError('interview_not_held');
     const store = storeFor(ctx.tx);
     if ((await store.latest(ctx.workspaceId, candidateId, jobId))?.id !== snapshot.id)
       throw new ScoreChangeError('stale');

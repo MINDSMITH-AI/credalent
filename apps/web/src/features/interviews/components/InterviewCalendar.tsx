@@ -24,7 +24,7 @@ import {
 } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import { zonedParts } from '../domain/schedule.ts';
-import { LOOK_ICONS, PeopleIcon } from './CalendarIcons.tsx';
+import { ClockIcon, LOOK_ICONS, PeopleIcon } from './CalendarIcons.tsx';
 
 const VIEWS: Record<Exclude<CalendarShow, 'list'>, string> = {
   month: 'dayGridMonth',
@@ -49,10 +49,12 @@ function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
   }, [isSelected]);
   const zone = zoneLabel(useTimeZone());
   const [first] = entry.rows;
-  const Icon = LOOK_ICONS[entry.look];
+  // Scored before its time: the clock, not the completed tick (AIV-P1-487).
+  const Icon = entry.early ? ClockIcon : LOOK_ICONS[entry.look];
   const until = entry.look === 'next' ? untilStart(entry.start, now) : null;
-  const word = until ? c(`until.${until.unit}`, { value: until.value }) : c(`looks.${entry.look}`);
-  const short = until ? c(`untilShort.${until.unit}`, { value: until.value }) : c(`short.${entry.look}`);
+  const look = entry.early ? 'early' : entry.look;
+  const word = until ? c(`until.${until.unit}`, { value: until.value }) : c(`looks.${look}`);
+  const short = until ? c(`untilShort.${until.unit}`, { value: until.value }) : c(`short.${look}`);
   return (
     <span ref={face} data-entry={entry.id} data-look={entry.look} className="calendar-face">
       <span className="calendar-name">
