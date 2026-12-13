@@ -38,7 +38,7 @@ test('Scenarios: edit as version 3, weights must total 100, send for approval, r
 
   // Editing creates a draft version 3 with its change note.
   await weight(page, 'Cost and reliability').fill('20');
-  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
   await expect(history(page).first()).toHaveText(`Version 3, draft · ${NOTE}`);

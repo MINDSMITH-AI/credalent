@@ -35,8 +35,8 @@ test('Scenario: The seeded workspace draws a card per active job', async ({ page
   await expect(sae.getByRole('listitem')).toHaveText([
     /^\d+ Applied$/,
     /^\d+ Evidence$/,
-    /^— Interview$/,
-    /^— Decision$/,
+    /^—\s?Not yet available Interview$/,
+    /^—\s?Not yet available Decision$/,
   ]);
   // The evidence percentage counts backed people only and states its basis; none assessed is "Not yet available".
   await expect(sae.getByText('backed by evidence')).toBeVisible();

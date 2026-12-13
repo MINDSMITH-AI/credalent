@@ -222,6 +222,23 @@ export function NewJobForm(props: NewJobFormProps) {
             )}
             {/* Hidden, not removed: Save posts the fields and Draft reads them while they are collapsed. */}
             <div id={id('fields')} hidden={collapsed} className="flex flex-col gap-3">
+              <Label htmlFor={id('title')}>{labels.title}</Label>
+              <Input
+                id={id('title')}
+                name="title"
+                maxLength={TEXT_MAX}
+                defaultValue={state.values.title}
+                onChange={(e) => props.onTitleChange(e.target.value)}
+                aria-required="true"
+                aria-invalid={errors.title || undefined}
+                aria-describedby={errors.title ? id('title-error') : undefined}
+              />
+              {errors.title && (
+                <p id={id('title-error')} role="alert" className="text-meta font-semibold text-err-text">
+                  {labels.errors.title}
+                </p>
+              )}
+
               <Label htmlFor={id('type')}>{labels.jobType}</Label>
               <Select
                 id={id('type')}
@@ -248,23 +265,6 @@ export function NewJobForm(props: NewJobFormProps) {
               {errors.jobType && (
                 <p id={id('type-error')} role="alert" className="text-meta font-semibold text-err-text">
                   {labels.errors.jobType}
-                </p>
-              )}
-
-              <Label htmlFor={id('title')}>{labels.title}</Label>
-              <Input
-                id={id('title')}
-                name="title"
-                maxLength={TEXT_MAX}
-                defaultValue={state.values.title}
-                onChange={(e) => props.onTitleChange(e.target.value)}
-                aria-required="true"
-                aria-invalid={errors.title || undefined}
-                aria-describedby={errors.title ? id('title-error') : undefined}
-              />
-              {errors.title && (
-                <p id={id('title-error')} role="alert" className="text-meta font-semibold text-err-text">
-                  {labels.errors.title}
                 </p>
               )}
 

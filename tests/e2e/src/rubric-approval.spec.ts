@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
-import { expectAccessible, pickJobTypeAndTitle, themes } from './gallery.ts';
+import { expectAccessible, hydrated, pickJobTypeAndTitle, themes } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 
 // AIV-P1-014 J1 step: Tariq (admin of "Approvals Co", seed.ts) adds a job owned by the Head of Engineering and sends
@@ -11,7 +11,7 @@ import { expectRefused } from './refused.ts';
 // in tests/integration rubric-approval.test.ts and the notifications template tests.
 
 const jobsRow = (page: Page, title: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
+  page.getByRole('article').filter({ has: page.getByRole('link', { name: title }) });
 // The approval's row, not the job's card in "Jobs by pace", which names the job too.
 const deskItem = (page: Page, title: string) =>
   page
@@ -32,6 +32,7 @@ const DESCRIPTION =
 async function addJob(page: Page, title: string) {
   await signIn(page, { email: 'tariq@example.com' });
   await page.goto('/app/jobs/new');
+  await hydrated(page.getByLabel('Job type'));
   await pickJobTypeAndTitle(page, title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   // The only hiring owner; their name is what the mocked sign-in gave them.
@@ -51,7 +52,7 @@ async function addJobAndSend(page: Page, title: string) {
     'Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.',
   );
   await expectAccessible(page);
-  await page.goto('/app/jobs');
+  await page.goto('/app/jobs?filter=drafts');
   await expect(jobsRow(page, title)).toContainText('Draft, needs approval');
   await expect(jobsRow(page, title)).toContainText('Scoring guide approval pending');
 
