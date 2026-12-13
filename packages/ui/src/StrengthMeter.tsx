@@ -13,7 +13,7 @@ export type StrengthMeterProps = {
   countsAsZeroLabel?: string;
 };
 
-/** Neutral ink only (Foundations artboard .str), so strength is never read as pass or fail. */
+/** Neutral ink only (Credalent Blue .cr-str), so strength is never read as pass or fail. */
 export function StrengthMeter({ strength, label, countsAsZeroLabel }: StrengthMeterProps) {
   return (
     <span className="inline-flex items-center gap-2 text-body">
@@ -25,7 +25,7 @@ export function StrengthMeter({ strength, label, countsAsZeroLabel }: StrengthMe
             key={i}
             className={cx(
               'h-2 w-3.5 rounded-xs',
-              i < filled[strength] ? 'bg-text' : 'border border-border-strong',
+              i < filled[strength] ? 'bg-text' : 'border border-field-border',
               strength === 'claim' && i === 0 && 'score-hatch',
             )}
           />

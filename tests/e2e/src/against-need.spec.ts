@@ -139,7 +139,7 @@ const section = (page: Page) => page.getByRole('region', { name: 'Against what t
 const radar = (page: Page) => section(page).getByRole('group', { name: /^Radar of 4 competencies/ });
 
 // SAFETY: mutation check: `counts` in modules/assessment/src/domain/assess.ts made a claim count in the backed score ->
-// this test failed (the partly claimed row read "1 short" against a claimed level counted as proven)
+// this test failed (the partly claimed row read "Below target" against a claimed level counted as proven)
 for (const theme of themes) {
   test(`Scenarios: Axis labels give the full name, The badge matches the striped bar, axe clean (${theme})`, async ({
     page,
@@ -153,8 +153,8 @@ for (const theme of themes) {
     for (const [name, badge] of [
       ['LLM system deployment and reliability', '3 short, partly claimed'],
       ['Cloud infrastructure management', '3 short, claimed'],
-      ['Retrieval and search', 'At the needed level'],
-      ['Python service engineering', '2 short'],
+      ['Retrieval and search', 'Meets target'],
+      ['Python service engineering', 'Below target'],
     ] as const) {
       const row = section(page).getByRole('listitem').filter({ hasText: name });
       await expect(row.getByText(badge, { exact: true })).toBeVisible();

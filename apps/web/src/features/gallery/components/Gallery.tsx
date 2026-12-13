@@ -28,8 +28,10 @@ import { sample } from '../domain/sample.ts';
 import { Section } from './Section.tsx';
 import { EvidenceSections } from './EvidenceSections.tsx';
 import { AccordionSection } from './AccordionSection.tsx';
+import { StructureSection } from './StructureSection.tsx';
 import { BrandSection } from './BrandSection.tsx';
 import { NavMenuSection } from './NavMenuSection.tsx';
+import { NumbersSection } from './NumbersSection.tsx';
 import { PageHeaderSection } from './PageHeaderSection.tsx';
 import { PhoneControlsSection } from './PhoneControlsSection.tsx';
 import { PublicShellSection } from './PublicShellSection.tsx';
@@ -243,7 +245,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             <ReviewBadge review="moreEvidence" label={sample.status.reviews.moreEvidence} />
           </div>
           <div className="flex flex-wrap gap-2">
-            {(['neutral', 'ok', 'warn', 'err', 'info'] as const).map((tone) => (
+            {(['neutral', 'ok', 'warn', 'err', 'info', 'ai'] as const).map((tone) => (
               <Chip key={tone} tone={tone}>
                 {sample.status.chips[tone]}
               </Chip>
@@ -252,6 +254,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         </Section>
 
         <EvidenceSections />
+        <NumbersSection />
         <WorkflowSections {...workflow} />
         <UploadSection />
         <BrandSection />
@@ -259,6 +262,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         <PageHeaderSection />
         <PhoneControlsSection />
         <AccordionSection />
+        <StructureSection />
         <IconsSection />
         <PublicShellSection />
       </main>

@@ -11,12 +11,12 @@ export function Checkbox({ label, className, ...props }: CheckboxProps) {
   return (
     <label
       className={cx(
-        'inline-flex min-h-11 cursor-pointer items-center gap-2 text-body text-text',
+        'inline-flex min-h-11 cursor-pointer items-center gap-3 text-body text-text',
         'has-disabled:cursor-not-allowed has-disabled:text-text-3',
         className,
       )}
     >
-      <input type="checkbox" className="size-4 cursor-pointer accent-action disabled:cursor-not-allowed" {...props} />
+      <input type="checkbox" className="size-4.5 cursor-pointer accent-action disabled:cursor-not-allowed" {...props} />
       {label}
     </label>
   );

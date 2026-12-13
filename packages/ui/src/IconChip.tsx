@@ -9,6 +9,7 @@ const tones: Record<ChipTone, string> = {
   warn: 'border-warn-border bg-warn-bg text-warn-text',
   err: 'border-err-border bg-err-bg text-err-text',
   info: 'border-info-border bg-info-bg text-info-text',
+  ai: 'border-ai-border bg-ai-bg text-ai-text',
 };
 
 export type IconChipProps = {
@@ -21,7 +22,7 @@ export type IconChipProps = {
 };
 
 /**
- * A flag as a round, icon-only pill of one size (26 px), its words in a tooltip, so a row of flags never differs in
+ * A flag as an icon-only tag of one size (26 px), its words in a tooltip, so a row of flags never differs in
  * width by how long its text is. Focusable so the tooltip shows on keyboard focus too.
  */
 // shortcut: touch users never see the tooltip (no hover), as for IconButton; revisit if pilot recruiters use tablets
@@ -33,7 +34,7 @@ export function IconChip({ label, icon, tone = 'neutral', className }: IconChipP
         type="button"
         aria-label={label}
         className={cx(
-          'inline-flex size-6.5 shrink-0 cursor-default items-center justify-center rounded-full border',
+          'inline-flex size-6.5 shrink-0 cursor-default items-center justify-center rounded-tag border',
           tones[tone],
           className,
         )}

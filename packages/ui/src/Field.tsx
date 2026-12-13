@@ -8,13 +8,13 @@ const field =
   'w-full rounded-control border border-field-border bg-surface px-3 text-body text-text placeholder:text-text-3 ' +
   'transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ' +
   'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-subtle disabled:text-text-3 ' +
-  'aria-invalid:border-err-text';
+  'aria-invalid:border-err-text aria-invalid:inset-ring-1 aria-invalid:inset-ring-err-text';
 
 export type LabelProps = ComponentProps<'label'>;
 
 export function Label({ className, ...props }: LabelProps) {
   // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the caller passes htmlFor; this is the shared wrapper
-  return <label className={cx('text-meta font-semibold text-text', className)} {...props} />;
+  return <label className={cx('text-label text-text', className)} {...props} />;
 }
 
 export type InputProps = ComponentProps<'input'>;

@@ -162,6 +162,7 @@ function PreviewItem({
       pendingLabel={move ? t('moving') : t('saving')}
       cancelLabel={t('cancel')}
       errorMessage={t('failed')}
+      suggestedLabel={t('suggestedBy')}
       onConfirm={onConfirm}
       onCancel={onCancel}
     >

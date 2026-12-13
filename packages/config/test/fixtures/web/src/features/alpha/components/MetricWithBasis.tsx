@@ -1,5 +1,5 @@
-import { StatTile } from '@credalent/ui';
+import { Kpi } from '@credalent/ui';
 
 export function MetricWithBasis({ label, figure }: { label: string; figure: string | null }) {
-  return <StatTile label={label} value={figure} basis="observed" basisLabel={label} notAvailableLabel={label} />;
+  return <Kpi label={label} value={figure} basis="observed" basisLabel={label} notAvailableLabel={label} />;
 }

@@ -82,7 +82,8 @@ const subscribeNarrow = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW).matches;
-const cellBase = 'border-b border-border px-3 py-2.5 align-middle';
+// px-3, not the artboard's px-4 with wider end cells: the 8-column ranking must fit 1280 without scrolling sideways; the ranking port (AIV-P1-510) may widen it.
+const cellBase = 'border-b border-border px-3 py-3.5 align-middle';
 
 /**
  * A real <table> in its own scroll box, so a wide table scrolls inside the box at phone width, never the page.
@@ -278,7 +279,7 @@ export function DataTable<Row>({
             <caption className="sr-only">{caption}</caption>
             {/* shortcut: the header sticks inside the table's own scroll box only, so it stays in view only when the caller
               gives the table a max height; upgrade to a page-level sticky header when a screen needs it without one. */}
-            <thead className="sticky top-0 z-10 bg-surface-subtle text-meta font-semibold text-text-2">
+            <thead className="sticky top-0 z-10 bg-surface-subtle text-meta font-bold text-text-2">
               <tr>
                 {showSelect && (
                   <th scope="col" className={cx(cellBase, 'w-12 py-0')}>

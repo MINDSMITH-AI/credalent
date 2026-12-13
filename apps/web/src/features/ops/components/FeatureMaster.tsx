@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { DataTable, PageHeader, StatTile, type DataTableColumn } from '@credalent/ui';
+import { DataTable, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { featureTiles, type Feature } from '../domain/featureMaster.ts';
 
@@ -93,7 +93,7 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
  * - No "See the impact" button in the Actions column: /ops/billing/features/[key] does not exist until AIV-P5-044
  *   (#1358), which adds it.
  * - The Edit icon button is the shared 40 px target (AGENTS.md 4), not the artboard's 34 px.
- * - The four tiles are the shared StatTile (label above the figure, with its value-basis marker: AGENTS.md 1.7), not
+ * - The four tiles are the shared Kpi (label above the figure, with its value-basis marker: AGENTS.md 1.7), not
  *   the artboard's large figure with the label below it.
  * - "Features by plan" is a heading above the table's card, and the footer copy sits at the foot of the DataTable
  *   without the artboard's divider line: the shared DataTable is itself the card and has one footer slot.
@@ -149,25 +149,20 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
           </ol>
         </section>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile
+          <Kpi
             label={t('tiles.features')}
             value={String(tiles.features)}
             detail={t('tiles.groups', { count: tiles.groups })}
             {...basis}
           />
-          <StatTile label={t('tiles.plans')} value={null} detail={t('tiles.plansDetail')} {...basis} />
-          <StatTile
+          <Kpi label={t('tiles.plans')} value={null} detail={t('tiles.plansDetail')} {...basis} />
+          <Kpi
             label={t('tiles.addOns')}
             value={String(tiles.addOns)}
             detail={tiles.addOnLabels.join(', ')}
             {...basis}
           />
-          <StatTile
-            label={t('tiles.routes')}
-            value={String(tiles.routes)}
-            detail={t('tiles.routesDetail')}
-            {...basis}
-          />
+          <Kpi label={t('tiles.routes')} value={String(tiles.routes)} detail={t('tiles.routesDetail')} {...basis} />
         </div>
         <section aria-labelledby="features-table" className="flex flex-col gap-3">
           <h2 id="features-table" className="text-card text-text">

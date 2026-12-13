@@ -5,12 +5,11 @@ import {
   CompetencyRow,
   EvidenceHighlight,
   LevelMeter,
-  MatchRing,
   NeedLevelBar,
   NeedVsProvenBar,
   ProvenanceTag,
   ScoreWithUncertainty,
-  StatTile,
+  Kpi,
   StrengthMeter,
   ValueBasis,
   DataTable,
@@ -98,7 +97,7 @@ export function EvidenceSections() {
 
       <Section id="stat" title={s.stat}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <StatTile
+          <Kpi
             label={sample.stat.waiting}
             value="3"
             basis="observed"
@@ -107,14 +106,23 @@ export function EvidenceSections() {
             detail={sample.stat.oldest}
             action={<a href="#stat">{sample.stat.view}</a>}
           />
-          <StatTile
+          <Kpi
+            label={sample.stat.backed}
+            value="54"
+            unit="%"
+            basis="observed"
+            basisLabel={sample.basis.observed}
+            notAvailableLabel={sample.basis.notAvailable}
+            detail={sample.stat.across}
+          />
+          <Kpi
             label={sample.stat.ai}
             value={null}
             basis="observed"
             basisLabel={sample.basis.observed}
             notAvailableLabel={sample.basis.notAvailable}
           />
-          <StatTile
+          <Kpi
             label={sample.stat.catalogue}
             value={null}
             basis="observed"
@@ -169,33 +177,6 @@ export function EvidenceSections() {
         </State>
         <State title={sample.scoreStates.compact}>
           <ScoreWithUncertainty backed={68} upTo={84} {...compactScore} />
-        </State>
-        {/* AIV-P1-263: Simple mode's match ring, on a card and on the ink top-pick card. */}
-        <State title={sample.scoreStates.ring}>
-          <div className="flex flex-wrap gap-4">
-            {[false, true].map((ink) => (
-              <span key={String(ink)} className={ink ? 'rounded-card bg-panel p-3 text-on-panel' : 'p-3 text-text'}>
-                <MatchRing
-                  value={68}
-                  label={t('score.backedUpToCompact', { backed: 68, upTo: 84 })}
-                  unit={t('ranking.simple.matchUnit')}
-                  percentSign={t('ranking.simple.percentSign')}
-                  unavailableLabel={t('score.unavailable')}
-                />
-              </span>
-            ))}
-            {(['card', 'row'] as const).map((size) => (
-              <MatchRing
-                key={size}
-                size={size}
-                value={68}
-                label={t('score.backedUpToCompact', { backed: 68, upTo: 84 })}
-                unit={t('ranking.simple.matchUnit')}
-                percentSign={t('ranking.simple.percentSign')}
-                unavailableLabel={t('score.unavailable')}
-              />
-            ))}
-          </div>
         </State>
       </Section>
 

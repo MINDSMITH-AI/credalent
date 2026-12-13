@@ -108,7 +108,7 @@ export function SuggestedQuestions({
               <section
                 key={gap.competencyId}
                 aria-labelledby={`questions-${gap.competencyId}`}
-                className="-mx-4 flex flex-col gap-2.5 border-t border-border px-4 pt-3.5"
+                className="-mx-6 flex flex-col gap-2.5 border-t border-border px-6 pt-3.5"
               >
                 <h3 id={`questions-${gap.competencyId}`} className="text-card text-text">
                   {gap.name}

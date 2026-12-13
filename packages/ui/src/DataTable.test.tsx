@@ -236,12 +236,12 @@ describe('Scenario: Filter tabs show counts and work by keyboard', () => {
     expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Select all shown' }));
   });
 
-  it('draws the checked tab with the action underline and keeps the 44px target', () => {
+  it('draws the checked tab with the brand underline and keeps the 44px target', () => {
     render(<InboxHarness rows={five} onPreview={vi.fn()} />);
     const tab = screen.getByRole('radio', { name: 'All 5' });
     expect(tab.className).toContain('sr-only');
     expect(tab.closest('label')?.className.split(' ')).toEqual(
-      expect.arrayContaining(['has-checked:border-action', 'min-h-11']),
+      expect.arrayContaining(['has-checked:border-brand', 'min-h-11']),
     );
   });
 });

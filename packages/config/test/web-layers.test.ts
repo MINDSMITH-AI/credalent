@@ -57,7 +57,7 @@ describe('web layer lint rules', () => {
 
   it.each([
     ['a presentational component using only domain types and props', 'alpha/components/Good.tsx'],
-    ['a formatted metric through StatTile and its basis marker', 'alpha/components/MetricWithBasis.tsx'],
+    ['a formatted metric through Kpi and its basis marker', 'alpha/components/MetricWithBasis.tsx'],
     ['the same copy through t("evidence.request.send")', 'test/fixtures/web/src/app/Translated.tsx'],
     ['literal text in a test file', 'test/fixtures/web/src/app/HardCoded.test.tsx'],
   ])('%s passes', (_, file) => {

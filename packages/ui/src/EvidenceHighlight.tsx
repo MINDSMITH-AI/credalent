@@ -60,3 +60,8 @@ export function EvidenceHighlight({ text, citations, markLabel }: EvidenceHighli
   parts.push(text.slice(at));
   return <>{parts}</>;
 }
+
+/** Credalent Blue `.cr-source`: the line after a highlighted fact: where it is, what was counted, when last checked. No source, no highlight. */
+export function SourceLine({ children }: { children: ReactNode }) {
+  return <p className="font-mono text-chip font-normal text-text-3">{children}</p>;
+}

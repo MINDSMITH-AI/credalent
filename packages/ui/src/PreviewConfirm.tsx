@@ -2,6 +2,7 @@
 
 import { Children, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './Button.tsx';
+import { Chip } from './Chip.tsx';
 import { cx } from './cx.ts';
 import { Dialog, DialogFooter, type DialogProps } from './Dialog.tsx';
 
@@ -36,6 +37,8 @@ export type PreviewConfirmProps = {
   onConfirm: () => unknown;
   onEdit?: () => void;
   onCancel: () => void;
+  /** "Suggested by Credalent" on the assistant's proposals: the violet ai chip above the body (credalent-blue PreviewConfirm). */
+  suggestedLabel?: string;
 };
 
 // A reused card starts fresh on each opening: `active` turning on clears the state, rearm() clears the guard.
@@ -145,6 +148,11 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
   );
   return (
     <>
+      {p.suggestedLabel && (
+        <Chip tone="ai" icon={<SparkleIcon />} className={cx('mb-3', pinned && 'mt-1')}>
+          {p.suggestedLabel}
+        </Chip>
+      )}
       {p.children && <div className={cx('text-body text-text', pinned && 'mb-4')}>{p.children}</div>}
       {pinned ? (
         <DialogFooter>
@@ -292,6 +300,23 @@ function CheckIcon() {
       strokeWidth="1.5"
     >
       <path d="m3.5 8.5 3 3 6-7" />
+    </svg>
+  );
+}
+
+function SparkleIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+      <path d="M19 15v4M17 17h4" />
     </svg>
   );
 }

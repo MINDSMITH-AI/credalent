@@ -22,13 +22,16 @@ export { Tooltip } from './Tooltip.tsx';
 export type { TooltipProps } from './Tooltip.tsx';
 
 export { EvidenceHighlight } from './EvidenceHighlight.tsx';
+export { SourceLine } from './EvidenceHighlight.tsx';
 export type { Citation, EvidenceHighlightProps } from './EvidenceHighlight.tsx';
 export { ProvenanceTag } from './ProvenanceTag.tsx';
 export type { Provenance, ProvenanceTagProps } from './ProvenanceTag.tsx';
 export { StrengthMeter } from './StrengthMeter.tsx';
 export type { Strength, StrengthMeterProps } from './StrengthMeter.tsx';
-export { StatTile } from './StatTile.tsx';
-export type { StatTileProps } from './StatTile.tsx';
+export { Kpi, Stat } from './Kpi.tsx';
+export type { KpiProps, StatProps } from './Kpi.tsx';
+export { Mix, Pipeline, Vbar } from './Charts.tsx';
+export type { MixProps, PipelineProps, PipelineStage, VbarBar, VbarProps } from './Charts.tsx';
 export { NotAvailable, ValueBasis } from './ValueBasis.tsx';
 export type { ValueBasisKind, ValueBasisProps } from './ValueBasis.tsx';
 
@@ -67,8 +70,8 @@ export { CompetencyRow } from './CompetencyRow.tsx';
 export type { CompetencyRowProps } from './CompetencyRow.tsx';
 export { NeedLevelBar, NeedVsProvenBar, ScoreWithUncertainty } from './ScoreBar.tsx';
 export type { NeedLevelBarProps, NeedVsProvenBarProps, ScoreWithUncertaintyProps } from './ScoreBar.tsx';
-export { MatchRing } from './MatchRing.tsx';
-export type { MatchRingProps } from './MatchRing.tsx';
+export { Ring } from './Ring.tsx';
+export type { RingProps } from './Ring.tsx';
 
 // AIV-P3-003: the level a job needs, on the candidate site; AIV-P1-034: how many competencies meet the need ("4 of 6")
 export { LevelMeter } from './LevelMeter.tsx';
@@ -114,3 +117,22 @@ export { PublicHeader } from './PublicHeader.tsx';
 export type { PublicHeaderProps } from './PublicHeader.tsx';
 export { PublicFooter } from './PublicFooter.tsx';
 export type { PublicFooterProps } from './PublicFooter.tsx';
+
+// AIV-P1-504: Credalent Blue structure (tile, note, assistant strip, empty state, steps, chain, ink panel, link)
+export { Tile } from './Tile.tsx';
+export type { TileProps, TileTone } from './Tile.tsx';
+export { Note } from './Note.tsx';
+export type { NoteProps, NoteTone } from './Note.tsx';
+export { Agent } from './Agent.tsx';
+export { TaskList, TaskRow } from './TaskRow.tsx';
+export type { Task, TaskListProps, TaskRowProps } from './TaskRow.tsx';
+export type { AgentProps, AgentSuggestion } from './Agent.tsx';
+export { Empty } from './Empty.tsx';
+export type { EmptyProps } from './Empty.tsx';
+export { Steps } from './Steps.tsx';
+export type { StepsProps } from './Steps.tsx';
+export { Chain } from './Chain.tsx';
+export type { ChainNode, ChainProps } from './Chain.tsx';
+export { Panel } from './Panel.tsx';
+export type { PanelProps } from './Panel.tsx';
+export { Link } from './Link.tsx';

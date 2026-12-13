@@ -5,7 +5,7 @@
 //   controls with one name would confuse a screen-reader user;
 // - the lead says how many CVs were read, not "in 3 minutes" or the job's department and city: the page has no reading
 //   time and the job header above it already names the job;
-// - the counts are the shared StatTile, label above the figure, each with its "Observed" marker (AGENTS.md 1.7);
+// - the counts are the shared Kpi, label above the figure, each with its "Observed" marker (AGENTS.md 1.7);
 // - "Verify first" reads "Strong match, little of it verified": "on paper" is reserved for claims-only
 //   candidates (AIV-P1-165), and its one-click "ask for proof" is the table's Request evidence;
 // - a strength resting only on a claim reads "· from the CV, not yet checked", not "· claimed"; the gap is the first
@@ -31,7 +31,7 @@
 //   Confirm is, and both are secondary (AIV-P1-332, DESIGN.md: one primary per view).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, StatTile, buttonClassName } from '@credalent/ui';
+import { Button, Kpi, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
@@ -101,7 +101,7 @@ export function SimpleSummary({
       </div>
 
       <section aria-label={t('simple.counts')} className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
-        <StatTile
+        <Kpi
           label={t('simple.analysed')}
           // A CV with no evidence to score was analysed too (AIV-P1-325).
           value={String(assessedRows(rows).length)}
@@ -116,19 +116,14 @@ export function SimpleSummary({
           })}
           {...tile}
         />
-        <StatTile
-          label={t('simple.ready')}
-          value={String(counts.interview)}
-          detail={t('simple.readyDetail')}
-          {...tile}
-        />
-        <StatTile
+        <Kpi label={t('simple.ready')} value={String(counts.interview)} detail={t('simple.readyDetail')} {...tile} />
+        <Kpi
           label={t('simple.verifyFirst')}
           value={String(counts.verifyFirst)}
           detail={t('simple.verifyFirstDetail')}
           {...tile}
         />
-        <StatTile
+        <Kpi
           label={t('simple.best')}
           value={best ? s('ofHundred', { score: best.score.backedScore }) : null}
           detail={best ? nameOf(best) : t('simple.noBest')}
