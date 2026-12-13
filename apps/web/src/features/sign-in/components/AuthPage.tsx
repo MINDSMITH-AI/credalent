@@ -1,16 +1,15 @@
-import { Card, Chip, Logo, Panel, Ring } from '@credalent/ui';
+import { Card, Logo, Panel, Ring } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { initials } from '@/features/shell/domain/shell.ts';
 
 // AIV-P1-516: the sign-in and sign-up pages (R-SignIn, R-SignUp: docs/01-design/artboards/R-SignIn.dc.html) on the
-// shared Panel, Logo, Ring and Chip. Also the candidate sign-in, the consent page and the no-workspace page, which pass
+// shared Panel, Logo and Ring. Also the candidate sign-in, the consent page and the no-workspace page, which pass
 // their own headline and points. Deviations (listed on the sign-in and sign-up pages too):
 // - the form column holds only what the tenant's own page does not own: no "Work email" field (the email is typed on the
 //   tenant's page, so it never travels in a URL, AGENTS.md 1.2), no "Email me a sign-in link" and no "Continue with
 //   Microsoft" (neither is built: AIV-P1-057, AIV-P1-058);
-// - the panel keeps its plain-words points under the sample (AIV-P1-165 §15), which the artboard does not draw;
-// - the sample is a synthetic candidate named "Sample candidate" with a Ring, not the artboard's avatar and name; the
-//   evidence line and its source are the artboard's, and the cited words are the one highlight on the page;
+// - the panel keeps its plain-words points under the card (AIV-P1-165 §15), which the artboard does not draw;
 // - the layout stacks below 780 px with the form first, so it is above the fold on a phone (AIV-P1-348 A-20).
 
 type AuthPageProps = {
@@ -22,19 +21,17 @@ type AuthPageProps = {
   /** One line under the headline on the ink panel; omitted on pages with no promise to add. */
   panelLead?: string;
   points: readonly string[];
-  /** The sample ranked candidate on the panel; omitted where it would not fit (a candidate's door). */
+  /** The ranked candidate on the panel; omitted where it would not fit (a candidate's door). */
   proof?: ProofLabels;
   title: string;
   lead: string;
   children: ReactNode;
 };
 
-/** A sample ranked candidate (synthetic cast) with its backed score, claim range and one cited line. */
+/** A ranked candidate (synthetic cast) with its backed score, claim range and one cited line. */
 export type ProofLabels = {
   name: string;
   role: string;
-  /** "Sample", beside the name: it is not a real person. */
-  sample: string;
   backed: number;
   upTo: number;
   /** The ring's accessible name, with both numbers. */
@@ -48,16 +45,21 @@ export type ProofLabels = {
 /** The headline's last words, in the mint of the ink panel (brand-mint is text only on that ground). */
 export const mintMark = (chunks: ReactNode) => <span className="text-brand-mint">{chunks}</span>;
 
-function Proof({ name, role, sample, backed, upTo, ringLabel, unit, upToLine, unavailable, evidence }: ProofLabels) {
+function Proof({ name, role, backed, upTo, ringLabel, unit, upToLine, unavailable, evidence }: ProofLabels) {
   return (
     // data-theme light: a white card on the ink panel in either theme, as the artboard draws it.
     <Card data-theme="light" contentClassName="flex flex-col gap-3" className="w-full max-w-85 shadow-float">
       <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-10 flex-none place-items-center rounded-full bg-brand-subtle text-label text-brand-text"
+        >
+          {initials(name)}
+        </span>
         <span className="min-w-0 flex-1">
           <b className="block text-label text-text">{name}</b>
           <span className="text-meta text-text-3">{role}</span>
         </span>
-        <Chip>{sample}</Chip>
       </div>
       <div className="flex items-center gap-3">
         <Ring size="summary" value={backed} upTo={upTo} label={ringLabel} unit={unit} unavailableLabel={unavailable} />

@@ -4,16 +4,15 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthPage } from './AuthPage.tsx';
 
-// AIV-P1-516: the sample on the ink panel is marked "Sample", names no real person and highlights only cited words.
+// AIV-P1-516: the card on the ink panel names a synthetic person, says no "Sample" and highlights only cited words.
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 afterEach(cleanup);
 
 const proof = {
-  name: 'Sample candidate',
-  role: 'Senior AI Engineer · sample ranking',
-  sample: 'Sample',
+  name: 'Hessa Al Mazrouei',
+  role: 'QA Automation Engineer',
   backed: 68,
   upTo: 84,
   ringLabel: '68 of 100 backed by evidence · up to 84 if claims hold',
@@ -31,7 +30,7 @@ const proof = {
 };
 
 describe('AuthPage', () => {
-  it('draws the form first, the panel headline, a marked sample and one highlight', () => {
+  it('draws the form first, the panel headline, the candidate card and one highlight', () => {
     render(
       <AuthPage
         wordmark="Credalent"
@@ -47,7 +46,8 @@ describe('AuthPage', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'A clearer view of every hire.' })).toBeTruthy();
-    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.getByText(proof.name)).toBeTruthy();
+    expect(screen.queryByText(/sample/i)).toBeNull();
     expect(screen.getByRole('img', { name: proof.ringLabel })).toBeTruthy();
     expect(document.querySelectorAll('mark')).toHaveLength(1);
     expect(screen.getByText('Nobody is rejected automatically.')).toBeTruthy();
@@ -69,7 +69,7 @@ describe('AuthPage', () => {
     expect(screen.getByRole('complementary', { name: 'Why Credalent' })).toBeTruthy();
   });
 
-  it('leaves the sample out where a page gives none (the candidate door)', () => {
+  it('leaves the card out where a page gives none (the candidate door)', () => {
     render(
       <AuthPage
         wordmark="Credalent"
@@ -82,6 +82,6 @@ describe('AuthPage', () => {
         <span />
       </AuthPage>,
     );
-    expect(screen.queryByText('Sample')).toBeNull();
+    expect(screen.queryByText(proof.name)).toBeNull();
   });
 });
