@@ -81,9 +81,14 @@ const GLUE_WORDS = set(WORDS.glue);
  * nothing but filler, a place or a kind of employer is left, it names no work: `reason` says which.
  */
 function renamed(name: string): { to: string } | { reason: 'pedigree' | 'time' | 'place' } {
-  const to = name
-    .replace(/\s*[-:,]?\s*experience\W*$/i, '')
-    .replace(/\s+\/\s+/g, ' and ')
+  // String ops, not one regex: CodeQL flags repeated-whitespace backtracking on description-sized input.
+  const at = name.toLowerCase().lastIndexOf('experience');
+  const stem = at >= 0 && /^\W*$/.test(name.slice(at + 'experience'.length)) ? name.slice(0, at) : name;
+  const to = stem
+    .trimEnd()
+    .replace(/[-:,]$/, '')
+    .split(' / ')
+    .join(' and ')
     .trim();
   const tokens = wordsOf(to).filter((w) => !GLUE_WORDS.has(w));
   if (tokens.every((w) => PEDIGREE_WORDS.has(w) || PLACE_WORDS.has(w) || TIME_WORDS.has(w))) {
@@ -167,7 +172,8 @@ export function draftWithoutProxies<C extends Item, S extends Item, D extends Dr
   // never reads a left-out notice with no line.
   const kept = [...competencies, ...suggestions].flatMap((i) => i.citations.map((c) => c.quote));
   const named = [...notes.flatMap((n) => (n.kind === 'left_out' ? [n.line] : [])), ...(modelLine ? [modelLine] : [])];
-  const uncovered = (description.match(/[^.!?\n]+(?:[.!?]+|$)/g) ?? [])
+  const uncovered = description
+    .split(/\n|(?<=[.!?]) /)
     .map((sentence) => sentence.trim())
     .filter(
       (sentence) =>
