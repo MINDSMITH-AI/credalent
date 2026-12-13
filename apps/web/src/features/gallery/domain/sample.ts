@@ -354,6 +354,7 @@ export const sample = {
     atTarget: '3 of 6',
     competencies: 'competencies at target',
     mix: 'Evidence mix with its legend',
+    scoreKey: 'Score key alone, stacked (Compare’s table corner)',
     mixLabel: '96 backed, 54 claim, 34 unknown',
     key: { backed: 'Backed by evidence', claim: 'Rests on a claim', unknown: 'Unknown' },
     vbar: 'Bars: applications per day, today highlighted',

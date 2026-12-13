@@ -30,8 +30,8 @@ export { StrengthMeter } from './StrengthMeter.tsx';
 export type { Strength, StrengthMeterProps } from './StrengthMeter.tsx';
 export { Kpi, Stat } from './Kpi.tsx';
 export type { KpiProps, StatProps } from './Kpi.tsx';
-export { Mix, Pipeline, Vbar } from './Charts.tsx';
-export type { MixProps, PipelineProps, PipelineStage, VbarBar, VbarProps } from './Charts.tsx';
+export { Mix, Pipeline, ScoreKey, Vbar } from './Charts.tsx';
+export type { MixProps, ScoreKeyProps, PipelineProps, PipelineStage, VbarBar, VbarProps } from './Charts.tsx';
 export { NotAvailable, ValueBasis } from './ValueBasis.tsx';
 export type { ValueBasisKind, ValueBasisProps } from './ValueBasis.tsx';
 
