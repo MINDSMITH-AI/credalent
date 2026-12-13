@@ -42,11 +42,18 @@ const result =
   'hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** Text with the given spans marked by the highlighter. */
-const marked = (text: string, spans: { start: number; end: number }[], itemId: string, markLabel: string) => (
+const marked = (
+  text: string,
+  spans: { start: number; end: number }[],
+  itemId: string,
+  markLabel: string,
+  source: string,
+) => (
   <EvidenceHighlight
     text={text}
     citations={spans.map((span) => ({ ...span, sourceId: itemId }))}
     markLabel={markLabel}
+    source={source}
   />
 );
 
@@ -162,9 +169,9 @@ export function SearchPalette({ view }: { view: SearchView }) {
                         className={`${result} flex-col items-start gap-1`}
                         onClick={view.onChosen}
                       >
-                        <span>{marked(title, marks.title, item.itemId, t('marked'))}</span>
+                        <span>{marked(title, marks.title, item.itemId, t('marked'), item.label)}</span>
                         <span className="line-clamp-2 font-normal text-text-2">
-                          {marked(item.excerpt, marks.excerpt, item.itemId, t('marked'))}
+                          {marked(item.excerpt, marks.excerpt, item.itemId, t('marked'), item.label)}
                         </span>
                         <ProvenanceTag provenance={item.provenance} label={provenance} />
                       </Link>

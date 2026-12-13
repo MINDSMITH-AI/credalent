@@ -280,6 +280,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
                     text={excerpt.text}
                     citations={[{ start: excerpt.start, end: excerpt.end, sourceId: 'description' }]}
                     markLabel={t('markLabel')}
+                    source={t('descriptionSource')}
                   />
                 </p>
               ))}
@@ -495,6 +496,7 @@ function CompetencyCell({ row }: { row: Row }) {
         text={excerpt.text}
         citations={[{ start: excerpt.start, end: excerpt.end, sourceId: 'description' }]}
         markLabel={t('markLabel')}
+        source={t('descriptionSource')}
       />
     </p>
   ));

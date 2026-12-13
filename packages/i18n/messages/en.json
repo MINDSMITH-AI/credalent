@@ -1103,6 +1103,7 @@
       "mandatory": "Mandatory",
       "desirable": "Desirable"
     },
+    "descriptionSource": "Your job description",
     "citedFrom": "From your description:",
     "markLabel": "cited from your description",
     "evidenceCounts": "Evidence that counts for this job type",
@@ -1422,6 +1423,7 @@
     },
     "restsOn": {
       "markLabel": "cited evidence",
+      "source": "Cited from the application",
       "cvOnly": "CV only. Every must-have rests on a claim.",
       "sameCv": "The same CV sent to {count, plural, =2 {both jobs} =3 {all three jobs} =4 {all four jobs} =5 {all five jobs} other {all # jobs}}. Nothing to inspect yet.",
       "unavailable": "Summary not available yet"
@@ -6044,6 +6046,7 @@
     "yourCall": "You record the outcome. Submitting is logged."
   },
   "interviewSummary": {
+    "excerptSource": "Interview transcript",
     "title": "Meeting summary",
     "upload": "Upload transcript (.txt, .vtt or .docx)",
     "uploadHint": "Read in your browser into the box below. The file itself is not uploaded.",
@@ -6365,6 +6368,7 @@
     "lead": "Anything you share is weighed as evidence for {jobTitle}. Sharing nothing does not remove you from consideration. Those points are simply discussed in the interview.",
     "item": "{n}. {name}",
     "itemUnnamed": "Item {n}",
+    "claimSource": "Your own words, not yet checked",
     "toldUs": "What you told us:",
     "claimMark": "in your words",
     "listedProfile": {

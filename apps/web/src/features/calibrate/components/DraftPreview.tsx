@@ -152,11 +152,11 @@ function DraftCard({
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-meta text-text">
             {card.draft.citations.map((c) => (
               <li key={`${c.itemId}:${c.quote}`}>
-                <span className="font-semibold">{c.label || t('draft.unlabelled')}</span>{' '}
                 <EvidenceHighlight
                   text={c.quote}
                   citations={[{ start: 0, end: c.quote.length, sourceId: c.itemId }]}
                   markLabel={t('draft.mark')}
+                  source={c.label || t('draft.unlabelled')}
                 />
               </li>
             ))}

@@ -88,7 +88,15 @@ const competencies: ScorecardCompetency[] = [
       name: 'Cost and reliability',
       weightPercent: 15,
       lead: { strength: 'medium', provenance: 'submitted' },
-      items: [{ id: 'e-doc', excerpt: 'rolled back the index change', highlighted: true, own: null }],
+      items: [
+        {
+          id: 'e-doc',
+          excerpt: 'rolled back the index change',
+          source: 'Incident review, March',
+          highlighted: true,
+          own: null,
+        },
+      ],
       sources: [{ key: 's-doc', kind: 'text', text: 'Incident review, March (PDF)' }],
       claimOnly: false,
       limits: ['It shows the fix, but not his part in the on-call response.'],

@@ -832,6 +832,7 @@ export function CompetencyEvidence({
                     text={item.excerpt}
                     citations={[{ start: 0, end: item.excerpt.length, sourceId: item.id }]}
                     markLabel={t('candidateProfile.markLabel')}
+                    source={item.source ?? ''}
                   />
                 ) : (
                   item.excerpt

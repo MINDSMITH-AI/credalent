@@ -159,7 +159,7 @@ describe('PackPreview', () => {
       'Cost and reliability is a claim with nothing to inspect.',
     );
     expect(within(sara).getByText('authored 412 of 460 commits').closest('mark')).toBeTruthy();
-    expect(within(sara).getByText('Source: llm-eval-harness')).toBeTruthy();
+    expect(within(sara).getAllByText('Source: llm-eval-harness')[0]).toBeTruthy();
     // AIV-P1-471: the AI summary is Credalent's suggestion, never "Gulf Talent Partners recommends".
     expect(within(sara).getByText('Credalent suggests').parentElement?.textContent).toBe(
       'Credalent suggests advance, and look into Cost and reliability next [1]',
@@ -540,7 +540,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
       'Built the retrieval service end to end. [1]',
     );
     expect(within(proven).getByText('authored 301 of 340 commits').closest('mark')?.className).toMatch(/\bbg-hl\b/);
-    expect(within(proven).getByText('Source: rag-service')).toBeTruthy();
+    expect(within(proven).getAllByText('Source: rag-service')[0]).toBeTruthy();
     const word = column(sara, 'Still their word: test in the interview');
     expect(word.querySelector('mark')).toBeNull();
     expect(within(word).getByText('raised answer accuracy from 71% to 88%').closest('mark')).toBeNull();
