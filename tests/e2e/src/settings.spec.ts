@@ -246,7 +246,8 @@ for (const theme of themes)
 test('Scenario: Members and roles', async ({ page }) => {
   await openFromSidebar(page, admin);
   const members = section(page, 'Members and roles');
-  await expect(members.getByText('3 members')).toBeVisible();
+  // The count is the People and jobs area's line, above its section.
+  await expect(page.getByText('3 members', { exact: true })).toBeVisible();
   const table = members.getByRole('table', { name: 'Members and open invitations' });
   await expect(table.getByRole('columnheader')).toHaveText(['Member', 'Role', 'Jobs they can see', 'Actions']);
   const head = table.getByRole('row').filter({ hasText: 'Head of Engineering' });

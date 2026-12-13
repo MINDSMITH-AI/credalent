@@ -165,8 +165,9 @@ const takingAccent = (page: Page, accent: string) =>
     const bad: string[] = [];
     for (const el of document.querySelectorAll('main *:not(button, a, input, select, textarea, svg, path)')) {
       const css = getComputedStyle(el);
-      if ([ink ? '' : css.color, css.backgroundColor, css.borderTopColor].includes(colour))
-        bad.push(el.tagName.toLowerCase());
+      // An element with no border still computes border-top-color as currentcolor, so only a drawn border counts.
+      const border = css.borderTopWidth === '0px' ? '' : css.borderTopColor;
+      if ([ink ? '' : css.color, css.backgroundColor, border].includes(colour)) bad.push(el.tagName.toLowerCase());
     }
     return bad;
   }, accent);

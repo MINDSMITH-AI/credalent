@@ -115,7 +115,7 @@ for (const theme of themes) {
       await signIn(page, { email: AP });
       const id = await jobId(page);
       await page.goto(`/app/jobs/${id}/candidates`);
-      const region = page.getByRole('region', { name: 'Scroll sideways to see the whole chart' });
+      const region = page.getByRole('region', { name: 'Chart, scrolls sideways on a narrow screen' });
       await region.scrollIntoViewIfNeeded();
       expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
       await region.focus();

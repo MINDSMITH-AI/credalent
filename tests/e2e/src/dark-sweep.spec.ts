@@ -249,11 +249,18 @@ test('Scenario: Meaning does not depend on the theme: hatched claim range, solid
   await page.goto(`/app/jobs/${ids.jobId}/candidates`);
   const claimed = page.locator('[data-part="claimed"]').first();
   await expect(claimed).toBeVisible();
-  // Hatched is a gradient pattern, never a flat fill; the backed part has a plain fill.
-  expect(await claimed.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('gradient');
-  const solid = page.locator('[data-part="solid"], .score-solid').first();
+  // The claim range is a pattern, never a flat fill: a gradient on the bar, a dashed stroke on the Credalent Blue ring.
+  const pattern = await claimed.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return `${s.backgroundImage} ${s.strokeDasharray}`;
+  });
+  expect(pattern).toMatch(/gradient|\d[ ,]+\d/);
+  // The backed part is solid: a plain fill on the bar, a stroke on the ring.
+  const solid = page.locator('[data-part="solid"], .score-solid, [data-part="backed"]').first();
   await expect(solid).toBeVisible();
-  expect(await solid.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await solid.evaluate((el) => getComputedStyle(el).backgroundColor + getComputedStyle(el).stroke)).not.toBe(
+    'rgba(0, 0, 0, 0)none',
+  );
   await page.goto(`/app/candidates/${ids.candidateId}?job=${ids.jobId}`);
   const mark = page.locator('mark').first();
   await expect(mark).toBeVisible();

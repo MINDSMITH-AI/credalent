@@ -243,7 +243,7 @@ test('Scenario: Sign out', async ({ page, context }) => {
   await desk(page);
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   expect((await context.cookies()).find((c) => c.name === '__Host-credalent-session')).toBeUndefined();
   await page.goto('/app');
   await expect(page).toHaveURL(/\/sign-in\?/);
@@ -306,14 +306,16 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/sign-in');
-    const title = page.getByRole('heading', { level: 1, name: 'Sign in' });
-    expect([await css(title, 'font-size'), await css(title, 'line-height')]).toEqual(['32px', '40px']);
-    const lead = page.getByText('Use your work email.');
+    const title = page.getByRole('heading', { level: 1, name: 'Welcome back' });
+    expect([await css(title, 'font-size'), await css(title, 'line-height')]).toEqual(['34px', '40.8px']);
+    const lead = page.getByText('Sign in to your workspace.');
     expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['16px', '24px']);
     for (const name of ['Continue with email', 'Continue with Google'])
       expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(52);
-    expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
-    expect(await css(page.getByRole('complementary'), 'background-color')).toBe('rgb(20, 29, 54)'); // dark --surface #141D36
+    expect(await css(page.getByRole('main').locator('> div').last(), 'max-width')).toBe('440px');
+    expect(await css(page.getByRole('complementary').locator('section'), 'background-color')).toBe(
+      theme === 'dark' ? 'rgb(28, 39, 67)' : 'rgb(20, 35, 67)', // --panel
+    );
   });
 }
 
@@ -337,8 +339,8 @@ for (const path of ['/sign-in', '/candidates/sign-in'])
     await page.goto(path);
     const panel = await page.getByRole('complementary').boundingBox();
     const form = await page.getByRole('main').boundingBox();
-    expect(panel && form && panel.y + panel.height <= form.y).toBe(true);
-    expect(panel?.height).toBeLessThanOrEqual(120);
+    // Credalent Blue: the form comes first on a phone, so the primary button is above the fold; the panel follows.
+    expect(panel && form && form.y + form.height <= panel.y).toBe(true);
     await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expectAccessible(page);

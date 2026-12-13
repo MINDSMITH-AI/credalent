@@ -185,7 +185,7 @@ function Groups({ page, view, sender }: { page: MessagePage; view: MessageView; 
             open={all.open}
             onOpenChange={all.onOpenChange}
             trigger={<Button variant="secondary">{t('groups.sendAll', { count: all.count })}</Button>}
-            closeLabel={t('confirm.back')}
+            closeLabel={t('confirm.close')}
             title={t('groups.sendAllTitle', { count: all.count })}
             consequence={t('groups.sendAllConsequence', { sender, workspace: page.workspace })}
             confirmLabel={t('groups.sendAllConfirm', { count: all.count })}

@@ -31,7 +31,7 @@ test('Scenario: Approved rubric version 2', async ({ page }) => {
   // The six competencies, each with its weight.
   await expect(toggles(page)).toHaveCount(6);
   await expect(needs(page).getByText(/^\d+%$/)).toHaveText(['25%', '20%', '15%', '15%', '10%', '15%']);
-  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
   for (const name of ['Arabic and bilingual NLP', 'Product judgement'])
     await expect(row(page, name)).toContainText('Suggested by Credalent, accepted');
   await expect(row(page, 'LLM systems in production')).not.toContainText('Suggested by Credalent');
@@ -109,7 +109,7 @@ test('Scenario: Hiring owner can read; an interviewer not on this job gets 403',
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
   await page.goto(url);
-  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
   // A reader: no edit, no approval and no assistant strip.
   await expect(page.getByRole('button', { name: 'Edit scoring guide' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
@@ -175,7 +175,7 @@ for (const theme of themes) {
     await signIn(page, { email: AP });
     await openRubric(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByText('Weights total 100%')).toBeVisible();
+    await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
     await expectAccessible(page);
     // Every control by Tab, in reading order, with a visible focus ring (AIV-P1-508).
     await expectKeyboardPath(page);

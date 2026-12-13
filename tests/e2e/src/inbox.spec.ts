@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes, volatile } from './gallery.ts';
+import { expectAccessible, hydrated, themes, volatile } from './gallery.ts';
 
 // AIV-P1-021 J2 step: the Inbox. Rania's workspace "Inbox Co" (seed.ts) has the Inbox artboard's applicants on five
 // jobs with their first passes, and 24 synthetic applicants the worker has not reached: 31 people from 38 arrivals and
@@ -26,7 +26,9 @@ const openRow = async (page: Page, name: string) => {
 
 test('Scenario: Header and views: opened from the sidebar, with its count', async ({ page }) => {
   await signIn(page, { email: RANIA });
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Inbox 5' }).click();
+  const link = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Inbox 5' });
+  await hydrated(link);
+  await link.click();
   await expect(page).toHaveURL(/\/app\/inbox$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
   // AIV-P1-333: a view with nobody in it ("CV needs a look") is not offered.

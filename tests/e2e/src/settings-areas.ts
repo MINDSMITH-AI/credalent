@@ -4,6 +4,8 @@ import { expect, type Page } from '@playwright/test';
 // does nothing.
 export async function openAreas(page: Page) {
   const toggles = page.getByRole('button', { name: /^Show details, / });
+  // The loading shell shows the same h1, so wait for the six areas before taking the list.
+  await expect(toggles).toHaveCount(6);
   for (const toggle of await toggles.all())
     await expect(async () => {
       if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click({ timeout: 1000 });

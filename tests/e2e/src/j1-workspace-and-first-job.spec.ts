@@ -107,7 +107,8 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await hydrated(send);
   await send.click();
   await expect(r.getByText(/^Sent to the hiring owner\./)).toBeVisible();
-  await r.goto('/app/jobs');
+  // Its scoring guide is not approved yet, so its card is under Drafts.
+  await r.goto('/app/jobs?filter=drafts');
   const row = r.getByRole('article').filter({ has: r.getByRole('link', { name: title }) });
   await expect(row).toContainText('Scoring guide approval pending');
   await expectAccessibleInBothThemes(r);

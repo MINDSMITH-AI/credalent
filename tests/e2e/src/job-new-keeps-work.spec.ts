@@ -26,7 +26,7 @@ async function draft(page: Page, title: string) {
 }
 const save = (page: Page) => page.getByRole('button', { name: 'Save job and scoring guide' });
 const jobsRows = (page: Page, title: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+  page.getByRole('article').filter({ has: page.getByRole('link', { name: title, exact: true }) });
 
 for (const theme of themes) {
   test(`Scenario: Leaving with unsaved work asks first, from the keyboard (${theme})`, async ({
@@ -108,7 +108,7 @@ test('Scenario: Saving moves to the saved job, once; a double click saves one jo
   await expect(page.getByText(/^Job saved\./)).toHaveCount(0);
 
   // Exactly one job was created.
-  await page.goto('/app/jobs');
+  await page.goto('/app/jobs?filter=drafts');
   await expect(jobsRows(page, title)).toHaveCount(1);
 });
 

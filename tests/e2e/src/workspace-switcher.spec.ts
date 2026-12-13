@@ -118,7 +118,8 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
   expect(await switchedTo(cedar, yara, since)).toEqual(['app']);
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
 
-  await page.goto('/app/jobs');
+  // seed.ts jobs have no approved scoring guide, so the Jobs list files them under Drafts.
+  await page.goto('/app/jobs?filter=drafts');
   await expect(page.getByRole('link', { name: 'Data Platform Engineer' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Analytics Engineer' })).toHaveCount(0);
 
@@ -128,7 +129,7 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
     .getByRole('menuitemradio', { name: /^Yara Freelance/ })
     .click();
   await expect(switcher(page, 'Yara Freelance')).toBeVisible();
-  await page.goto('/app/jobs');
+  await page.goto('/app/jobs?filter=drafts');
   await expect(page.getByRole('link', { name: 'Analytics Engineer' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Data Platform Engineer' })).toHaveCount(0);
 });

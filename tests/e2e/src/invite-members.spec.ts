@@ -292,7 +292,8 @@ test('removing a member asks first, then takes them off the list and out of the 
 }) => {
   const lina = await browser.newPage({ baseURL: baseURL ?? '' });
   await signIn(lina, { email: 'lina@example.com' });
-  await lina.goto('/app/jobs');
+  // seed.ts jobs have no approved scoring guide, so the Jobs list files them under Drafts.
+  await lina.goto('/app/jobs?filter=drafts');
   await expect(lina.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
   // Harbour Talent, not Gulf: the top bar names it with no switcher, as Gulf is no longer hers (AIV-P1-055), and only
   // Harbour's jobs carry clients.

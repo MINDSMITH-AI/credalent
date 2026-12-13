@@ -290,7 +290,8 @@ test('Scenario: Remind me about a scorecard: by keyboard, whatever the hour', as
   const open = async () => {
     await page.goto('/app/interviews');
     await hydrated(page.getByRole('radio', { name: 'List' }));
-    await page.getByRole('button', { name: /scorecards? due/ }).click();
+    // The list row of the due interview opens it in "Selected" (the old "N scorecards due" button is gone).
+    await page.getByRole('button', { name: /Omar Al Suwaidi, Round 1/ }).click();
   };
   // While it ran: its scorecard can be opened, and no reminder is offered yet.
   await page.clock.setFixedTime(new Date(`${gulfDay(1)}T10:20:00+04:00`));

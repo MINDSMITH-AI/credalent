@@ -62,7 +62,7 @@ for (const theme of themes) {
     expect(page.url()).not.toContain('huda');
 
     // The header reads the invitation, and the recruiter can still approve the scoring guide herself.
-    await expect(page.getByText(INVITED)).toBeVisible();
+    await expect(page.getByRole('heading', { name: INVITED })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve scoring guide' })).toBeVisible();
     // Emailed, so there is no link to copy again.
     await expect(page.getByRole('button', { name: 'Copy the link again' })).toHaveCount(0);
@@ -76,6 +76,6 @@ for (const theme of themes) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Invite someone new' })).toBeFocused();
-    await expect(page.getByText(INVITED)).toBeVisible();
+    await expect(page.getByRole('heading', { name: INVITED })).toBeVisible();
   });
 }

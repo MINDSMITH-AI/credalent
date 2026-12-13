@@ -326,10 +326,10 @@ test('Scenario: The ranking fits 1280 and keeps fast ticks', async ({ page }) =>
 test('Scenario: A claim never wins a ★', async ({ page }) => {
   await compareTop(page);
   await expect(grid(page).getByRole('columnheader')).toHaveText([
-    'Competency',
-    /^Sara Al QahtaniMaybe60 of 100 backed by evidence/,
-    /^Arjun MenonNeeds evidence45 of 100 backed by evidence/,
-    'Maria SantosNeeds evidence0 of 100 backed by evidence · up to 40–59 if claims hold',
+    'CompetencyBacked by evidenceRests on a claimUnknown',
+    '60backedSara Al QahtaniMeets 1 of 2Maybe',
+    '45backedArjun MenonMeets 0 of 2Needs evidence',
+    '0backedMaria SantosMeets 0 of 2Needs evidence',
   ]);
   // Maria's score is her backed score, 0, with the claim range in words (AGENTS.md 1.6, AIV-P1-328).
   await expect(
