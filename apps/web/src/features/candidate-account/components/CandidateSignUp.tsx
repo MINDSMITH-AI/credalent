@@ -21,7 +21,7 @@ export type CandidateSignUpProps = {
   pending: boolean;
 };
 
-const PERKS = ['jobs', 'applications', 'cvCheck', 'requests'] as const;
+const PERKS = ['jobs', 'applications', 'requests'] as const;
 
 // Deviation from the CSignUp artboard: the Plus button carries no price ("AED 49 a month") until AIV-P4-004.
 // The CSignUp artboard: the form on the start side, "What you get, free" beside it (stacked when narrow). Email,

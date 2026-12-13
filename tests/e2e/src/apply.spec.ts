@@ -193,6 +193,11 @@ test('a session that ends while the form is open: the form stays, and signing in
 
 test('Scenario: Consent target: Send is disabled until the box is ticked, with the reason shown', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
+  // AIV-P1-492: the consent text links the privacy notice, in a new tab so the form keeps what is filled in.
+  await expect(page.getByRole('link', { name: 'Read the privacy notice (opens in a new tab)' })).toHaveAttribute(
+    'href',
+    '/privacy',
+  );
   await expect(send(page)).toBeDisabled();
   await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
   await expect(send(page)).toHaveAccessibleDescription('Tick the box to agree before you send.');

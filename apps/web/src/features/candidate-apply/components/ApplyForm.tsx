@@ -238,7 +238,14 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             checked={values.consent}
             aria-describedby={values.consent ? undefined : `${id}-consent-hint`}
             onChange={(e) => model.onConsent(e.target.checked)}
-            label={t('consent')}
+            label={
+              <>
+                {t('consent')}{' '}
+                <Link href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-3">
+                  {t('privacyLink')}
+                </Link>
+              </>
+            }
           />
           {!values.consent && <Message id={`${id}-consent-hint`}>{t('errors.consentRequired')}</Message>}
         </div>
