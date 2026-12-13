@@ -130,7 +130,7 @@ test('Scenario: A candidate opens their evidence, by keyboard', async ({ page })
 test('Scenario: Before the rubric is approved', async ({ page }) => {
   await signIn(page, { email: AP });
   await openEvidence(page, 'Senior Product Designer');
-  await expect(page.getByText('Starts after scoring guide approval', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Starts once the scoring guide is approved.', { exact: true }).last()).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
 });
 

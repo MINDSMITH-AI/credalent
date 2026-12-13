@@ -310,7 +310,7 @@ for (const theme of themes) {
 
     // AIV-P1-279 "The stepper follows the job": the Interviews step names Round 1 and counts the round's scorecards in,
     // as the ranking's rows show them (each theme submits one of the round's two, in either order). With both in,
-    // Round 1 is done; with one, Round 1 is current. Decision is current either way: the pack waits for decisions.
+    // Round 1 is done; with one, Round 1 is Now. Decision is Now once the round is done: the pack waits for decisions.
     const stages = page.getByRole('navigation', { name: 'Stages of this job' });
     const complete = await page
       .getByRole('table', { name: 'Ranked candidates' })
@@ -318,9 +318,11 @@ for (const theme of themes) {
       .filter({ hasText: 'Round 1 complete' })
       .count();
     await expect(stages.getByRole('link', { name: /Interviews · Round 1/ })).toHaveAccessibleName(
-      `6. Interviews · Round 1 ${complete === 2 ? 'Done' : 'Current'}`,
+      `6. Interviews · Round 1 ${complete === 2 ? 'Done' : 'Now'}`,
     );
-    await expect(stages.getByRole('link', { name: /Decision/ })).toHaveAccessibleName('7. Decision Current');
+    await expect(stages.getByRole('link', { name: /Decision/ })).toHaveAccessibleName(
+      `7. Decision ${complete === 2 ? 'Now' : 'Not started'}`,
+    );
 
     // AIV-P1-287 "Current scores beside the snapshot" and "Interview results on the card": the pack keeps the 55 he
     // joined with and shows the 75 now, changed by this scorecard, with its recommendation (the creator ran the

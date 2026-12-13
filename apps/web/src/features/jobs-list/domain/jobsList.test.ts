@@ -158,11 +158,11 @@ describe('AIV-P1-165: the row button', () => {
 describe('jobProgress', () => {
   const facts = { imported: 21, assessed: 11, backed: 3, round: null, packReady: false, decided: false };
 
-  it('an approved rubric and 11 of 21 assessed: Interviews is the current step, not the scoring guide', () => {
+  it('an approved rubric and 11 of 21 assessed: Evidence is the Now step while only 3 are backed, not the scoring guide', () => {
     expect(jobProgress(true, facts, 5)).toEqual({
       assessed: 11,
       backed: 3,
-      step: 'interviews',
+      step: 'evidence',
       round: null,
       needsYou: 5,
     });

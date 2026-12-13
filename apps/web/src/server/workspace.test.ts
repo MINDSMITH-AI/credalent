@@ -34,6 +34,8 @@ vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('./jobs', () => ({ getJobs: () => ({}) }));
 const revalidated = vi.hoisted(() => vi.fn());
 vi.mock('next/cache', () => ({ revalidatePath: revalidated }));
+const referer = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock('next/headers', () => ({ headers: async () => new Headers(referer.value ? { referer: referer.value } : {}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({ createWorkspaces: () => fake }));
 vi.mock('next/navigation', () => ({
@@ -67,6 +69,7 @@ const viewCandidate = workspaceAction('candidate.view', handler, {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  referer.value = null;
   session.mockResolvedValue('u1');
   fake.activeWorkspace.mockResolvedValue(W1);
   fake.withWorkspace.mockImplementation((_s, _w, fn: (c: WorkspaceContext) => unknown) => fn(ctx));
@@ -88,12 +91,25 @@ describe('the second factor in the workspace context', () => {
     expect(fake.withWorkspace).toHaveBeenCalledWith({ userId: 'u1', secondFactor }, W1, expect.any(Function));
   });
 
-  it('an admin-only action refused for want of one sends the admin to sign in again with a second factor', async () => {
-    fake.authorize.mockRejectedValueOnce(new SecondFactorRequiredError());
-    await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow(
-      'NEXT_REDIRECT;/sign-in?next=%2Fapp%2Fsettings&error=mfa_required',
-    );
-  });
+  // AIV-P1-480 "A deep link comes back to its section": the redirect carries the page the action was posted from.
+  // SAFETY: mutation check: carried the referer's path unchecked (no safeSettingsNext) -> the evil.example and /app/jobs
+  // rows failed
+  it.each([
+    ['no page known', null, '%2Fapp%2Fsettings'],
+    ['a Settings section', 'https://app.credalent.example/app/settings/members?x=1', '%2Fapp%2Fsettings%2Fmembers'],
+    ['a page outside Settings', 'https://app.credalent.example/app/jobs', '%2Fapp%2Fsettings'],
+    ['another site', 'https://evil.example/', '%2Fapp%2Fsettings'],
+    ['a page that is not a URL', 'not a url', '%2Fapp%2Fsettings'],
+  ])(
+    'an admin-only action refused for want of a second factor sends the admin to sign in again (%s)',
+    async (_case, from, next) => {
+      referer.value = from;
+      fake.authorize.mockRejectedValueOnce(new SecondFactorRequiredError());
+      await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow(
+        `NEXT_REDIRECT;/sign-in?next=${next}&error=mfa_required`,
+      );
+    },
+  );
 
   // AIV-P1-517 "A stale tab on a closed job says the job is closed".
   // SAFETY: mutation check: dropped the JobClosedError branch from refused -> this test failed (the 403 page instead)

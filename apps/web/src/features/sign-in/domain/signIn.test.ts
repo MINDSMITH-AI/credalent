@@ -3,7 +3,11 @@ import {
   authorizationParams,
   DESK,
   parseSignInForm,
+  isSettingsStepUp,
   safeNext,
+  safeSettingsNext,
+  secondFactorHref,
+  SETTINGS,
   signInError,
   signInHref,
   signInPath,
@@ -64,6 +68,49 @@ describe('safeNext (Scenario Outline: Return-to refuses anything outside the rec
   it('turns a missing or non-string value into the desk', () => {
     expect(safeNext(null)).toBe(DESK);
     expect(safeNext(undefined)).toBe(DESK);
+  });
+});
+
+describe('safeSettingsNext (Scenario: next cannot leave Settings, AIV-P1-480)', () => {
+  it.each(['/app/settings', '/app/settings/members', '/app/settings/rounds?x=1#top'])(
+    'keeps the Settings path %s',
+    (path) => {
+      expect(safeSettingsNext(path)).toBe(path);
+    },
+  );
+
+  // SAFETY: mutation check: returned safeNext(value) without the /app/settings test -> the /app/jobs, /ops and
+  // /app/settingsx cases failed
+  it.each([
+    'https://evil.example',
+    '//evil.example',
+    '/\\evil.example',
+    '/app',
+    '/app/jobs',
+    '/app/settingsx',
+    '/app/settings/../jobs',
+    '/ops',
+    '/app/settings/..//evil.example',
+    null,
+    undefined,
+  ])('turns %j into Settings', (value) => {
+    expect(safeSettingsNext(value)).toBe(SETTINGS);
+  });
+
+  it('builds the step-up address with only the sanitised path', () => {
+    expect(secondFactorHref('/app/settings/members')).toBe(
+      '/sign-in?next=%2Fapp%2Fsettings%2Fmembers&error=mfa_required',
+    );
+    expect(secondFactorHref('https://evil.example')).toBe('/sign-in?next=%2Fapp%2Fsettings&error=mfa_required');
+    expect(secondFactorHref()).toBe('/sign-in?next=%2Fapp%2Fsettings&error=mfa_required');
+  });
+
+  it('is a Settings step-up for mfa_required unless the operator console asked', () => {
+    expect(isSettingsStepUp('mfa_required', '/app/settings/members')).toBe(true);
+    expect(isSettingsStepUp('mfa_required', 'https://evil.example')).toBe(true);
+    expect(isSettingsStepUp('mfa_required', '/ops')).toBe(false);
+    expect(isSettingsStepUp('mfa_required', '/ops/workspaces')).toBe(false);
+    expect(isSettingsStepUp('sign_in_again', '/app/settings')).toBe(false);
   });
 });
 

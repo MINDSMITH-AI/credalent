@@ -3,6 +3,7 @@
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
+import { z } from 'zod';
 import { getCatalogue, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { parseRubric } from '../domain/draft.ts';
@@ -30,16 +31,23 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   const parsed = parseNewJobForm(form, catalogue);
   if ('state' in parsed) return parsed.state;
   const { input } = parsed;
-  // The page blocks a save with a field to fix, so a rubric refused here was not sent by it.
+  // The page blocks a save with a field to fix, so a rubric or request id refused here was not sent by it.
   const competencies = parseRubric(form.get('rubric'));
-  if (!competencies) return failed;
+  // The page's id for this save (AIV-P1-481): a double submit or a retry returns the job it already created.
+  const requestId = z.uuid().safeParse(form.get('requestId'));
+  if (!competencies || !requestId.success) return failed;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
       const options = await newJobOptions(ctx);
       // Only an active hiring owner the page offered; the jobs module checks the client is the workspace's.
       if (!offered(options.hiringOwners, input.hiringOwnerUserId)) return null;
-      return getJobs().createJobWithDraftRubric(ctx, { ...input, synthetic: options.synthetic, competencies });
+      return getJobs().createJobWithDraftRubric(ctx, {
+        ...input,
+        synthetic: options.synthetic,
+        competencies,
+        requestId: requestId.data,
+      });
     });
   } catch (error) {
     unstable_rethrow(error);

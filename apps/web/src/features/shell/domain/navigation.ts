@@ -14,6 +14,8 @@ export type Screen = {
   foot?: true;
   /** Linked from the avatar in the top bar, not the sidebar. */
   account?: true;
+  /** Shows a lock while an admin's session has no second factor (AIV-P1-396, AIV-P1-480). */
+  lock?: 'secondFactor';
 };
 
 // A section whose screen is not built carries its own flag, off until that ticket ships: it leaves the sidebar and its
@@ -32,7 +34,7 @@ export const navigation = [
   { id: 'packs', path: '/app/packs', capability: 'recruiter', flag: null },
   { id: 'value', path: '/app/value', capability: 'recruiter', flag: null },
   // AIV-P1-052: every recruiter reads; only an admin saves.
-  { id: 'settings', path: '/app/settings', capability: 'recruiter', flag: null, foot: true },
+  { id: 'settings', path: '/app/settings', capability: 'recruiter', flag: null, foot: true, lock: 'secondFactor' },
   // AIV-P1-228: every member's own account page, with the assistants connected as them.
   { id: 'account', path: '/app/account', capability: 'member', flag: null, account: true },
 ] as const satisfies readonly Screen[];

@@ -21,6 +21,30 @@ export function safeNext(value: unknown): string {
   return /^\/(?:app|ops|invite|oauth\/consent)(?:[/?#]|$)/.test(path) ? path : DESK;
 }
 
+/** Where an admin goes to set the workspace up: Settings. */
+export const SETTINGS = '/app/settings';
+const SETTINGS_PATH = /^\/app\/settings(?:[/?#]|$)/;
+
+/**
+ * `next` for a second-factor step-up (AIV-P1-480): a same-origin /app/settings path, else Settings itself, so a crafted
+ * `next` cannot take a signed-in admin anywhere else. `safeNext` has already normalised the path.
+ */
+export function safeSettingsNext(value: unknown): string {
+  const path = safeNext(value);
+  return SETTINGS_PATH.test(path) ? path : SETTINGS;
+}
+
+/** The sign-in page that asks for a second factor and returns to `path`, sanitised (AIV-P1-396, AIV-P1-480). */
+export const secondFactorHref = (path?: unknown) =>
+  `/sign-in?${new URLSearchParams({ next: safeSettingsNext(path), error: 'mfa_required' })}`;
+
+/**
+ * Whether `?error=mfa_required` is Settings asking for a second factor, not the operator console (`/ops`, AIV-P1-396):
+ * then the page says so and returns to a Settings path (`safeSettingsNext`).
+ */
+export const isSettingsStepUp = (error: string | string[] | undefined, next: unknown) =>
+  error === 'mfa_required' && !/^\/ops(?:[/?#]|$)/.test(safeNext(next));
+
 /**
  * The short-lived cookie that carries "Keep me signed in" through the round trip to the tenant (HTTP-only, never in a
  * URL); auth.ts reads it on the sign-in callback to choose the session length (apps/web/src/server/auth.ts).

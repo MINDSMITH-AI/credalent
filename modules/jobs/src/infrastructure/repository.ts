@@ -11,6 +11,7 @@ const toJob = ({
   payCurrency,
   nextDeadlineOn,
   nextDeadlineKind,
+  createRequestId: _createRequestId,
   ...row
 }: typeof job.$inferSelect): Job => ({
   ...row,
@@ -47,9 +48,10 @@ export function jobStore(tx: Tx): JobStore {
   };
 
   return {
-    async insertJob({ payBand, nextDeadline, ...values }) {
+    async insertJob({ payBand, nextDeadline, ...values }, createRequestId) {
       await tx.insert(job).values({
         ...values,
+        createRequestId: createRequestId ?? null,
         nextDeadlineOn: nextDeadline?.on ?? null,
         nextDeadlineKind: nextDeadline?.kind ?? null,
         payMinMinor: payBand?.minMinor ?? null,
@@ -65,6 +67,15 @@ export function jobStore(tx: Tx): JobStore {
       // 'share' (AIV-P1-517): a send holds the job against a close; a close (`true`) waits for it, and it for a close.
       const [row] =
         opts?.lock === 'share' ? await query.for('share') : opts?.lock ? await query.for('update') : await query;
+      return row ? toJob(row) : null;
+    },
+    async jobForRequest(workspaceId, requestId) {
+      // Orders two saves with the same id: the second waits for the first to commit, then reads its job.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${requestId}))`);
+      const [row] = await tx
+        .select()
+        .from(job)
+        .where(and(jobWhere(workspaceId), eq(job.createRequestId, requestId)));
       return row ? toJob(row) : null;
     },
     async listJobs(workspaceId) {
