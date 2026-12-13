@@ -1,23 +1,6 @@
 import type { ComponentProps, ElementType, ReactNode, Ref } from 'react';
 import { cx } from './cx.ts';
-
-export type SkeletonProps = {
-  /** Sets the placeholder's shape (height, width); layout only. */
-  className?: string;
-};
-
-/**
- * A decorative placeholder in the shape of the coming content; never a spinner over content.
- * Put it inside a region with aria-busy="true" and announce loading in a sibling role="status" (an <output>), as Card does.
- */
-export function Skeleton({ className }: SkeletonProps) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cx('animate-pulse rounded-control bg-border motion-reduce:animate-none', className)}
-    />
-  );
-}
+import { Skeleton } from './Skeleton.tsx';
 
 export type CardProps = Omit<ComponentProps<'div'>, 'title' | 'ref'> & {
   ref?: Ref<HTMLElement>;
@@ -45,10 +28,10 @@ export type CardProps = Omit<ComponentProps<'div'>, 'title' | 'ref'> & {
 };
 
 const tones = {
-  default: ['border-border bg-surface shadow-1', 'p-6 max-sm:p-3'],
-  ink: ['border-2 border-text bg-surface shadow-1', 'p-6 max-sm:p-3'],
-  raised: ['border-border-strong bg-surface shadow-pop', 'p-6 max-sm:p-3'],
-  page: ['border-border bg-bg shadow-1', 'p-6 max-sm:p-3'],
+  default: ['border-border bg-surface shadow-1', 'p-6 max-sm:p-4'],
+  ink: ['border-2 border-text bg-surface shadow-1', 'p-6 max-sm:p-4'],
+  raised: ['border-border-strong bg-surface-raised shadow-pop', 'p-6 max-sm:p-4'],
+  page: ['border-border bg-bg shadow-1', 'p-6 max-sm:p-4'],
   inset: ['border-border bg-surface', 'p-3 max-sm:p-2'],
   menu: ['border-border bg-surface-raised shadow-pop', 'p-1'],
 } as const;
@@ -80,8 +63,40 @@ export function Card({
       {/* The status stays mounted so a change of its text is announced; the busy region holds the content. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
       <div aria-busy={loading || undefined} className={contentClassName}>
-        {loading ? <Skeleton className="h-24" /> : children}
+        {loading ? (
+          <div className="flex flex-col gap-3">
+            <Skeleton className="w-3/4" />
+            <Skeleton className="w-full" />
+            <Skeleton className="w-1/2" />
+          </div>
+        ) : (
+          children
+        )}
       </div>
     </Tag>
+  );
+}
+
+export type CardHeadProps = {
+  title: ReactNode;
+  /** For the card's aria-labelledby. */
+  id?: string;
+  /** Heading level of the title (h3 by default). */
+  level?: 2 | 3 | 4;
+  /** The one link (or button) at the end of the row, e.g. "All 12 candidates". */
+  action?: ReactNode;
+  className?: string;
+};
+
+/** `.cr-card__head`: the heading row of a flush Card, on 24 px padding, with one link at the end. */
+export function CardHead({ title, id, level = 3, action, className }: CardHeadProps) {
+  const Heading = `h${level}` as const;
+  return (
+    <div className={cx('flex flex-wrap items-center justify-between gap-3 p-6', className)}>
+      <Heading id={id} className="font-display text-section text-text">
+        {title}
+      </Heading>
+      {action}
+    </div>
   );
 }

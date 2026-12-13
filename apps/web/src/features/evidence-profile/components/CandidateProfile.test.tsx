@@ -675,7 +675,7 @@ const retrieval: EvidenceCard = {
   name: 'Retrieval and evaluation',
   weightPercent: 20,
   lead: { strength: 'strong', provenance: 'corroborated' },
-  items: [{ id: 'i1', excerpt: 'authored 412 of 460 commits', highlighted: true, own: null }],
+  items: [{ id: 'i1', excerpt: 'authored 412 of 460 commits', source: 'Test source', highlighted: true, own: null }],
   sources: [
     {
       key: 's1:',
@@ -696,7 +696,15 @@ const arabic: EvidenceCard = {
   name: 'Arabic and bilingual NLP',
   weightPercent: 10,
   lead: { strength: 'claim', provenance: 'awaiting-defence' },
-  items: [{ id: 'i2', excerpt: 'States they built a Gulf Arabic evaluation set.', highlighted: false, own: null }],
+  items: [
+    {
+      id: 'i2',
+      excerpt: 'States they built a Gulf Arabic evaluation set.',
+      source: 'Test source',
+      highlighted: false,
+      own: null,
+    },
+  ],
   sources: [{ key: 's4:', kind: 'text', text: 'Round 1 notes, 14 Nov' }],
   claimOnly: true,
   limits: [],
@@ -844,10 +852,11 @@ describe('CandidateProfile: competency by competency', () => {
     const mixed: EvidenceCard = {
       ...retrieval,
       items: [
-        { id: 'i1', excerpt: 'authored 412 of 460 commits', highlighted: true, own: null },
+        { id: 'i1', excerpt: 'authored 412 of 460 commits', source: 'Test source', highlighted: true, own: null },
         {
           id: 'i3',
           excerpt: 'contract tests on every endpoint',
+          source: 'Test source',
           highlighted: true,
           own: { strength: 'medium', provenance: 'submitted' },
         },
@@ -889,7 +898,7 @@ describe('CandidateProfile: competency by competency', () => {
       name: 'Cost and reliability',
       lead: { strength: 'supporting', provenance: 'claim' },
       items: [
-        { id: 'i5', excerpt: 'cut cost per request by 40%', highlighted: false, own: null },
+        { id: 'i5', excerpt: 'cut cost per request by 40%', source: 'Test source', highlighted: false, own: null },
         // A second claim, stored at another strength: it reads under the row’s claim label, with no label of its own.
         {
           id: 'i6',

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Skeleton } from './Card.tsx';
+import { Skeleton } from './Skeleton.tsx';
 import { Checkbox } from './Checkbox.tsx';
 import { Label, Select } from './Field.tsx';
 import { ValueBasis, type ValueBasisKind } from './ValueBasis.tsx';

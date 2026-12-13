@@ -41,9 +41,10 @@ function Sources({ citations, hrefFor }: { citations: Citations; hrefFor: HrefFo
               text={shown.quote}
               citations={[{ start: 0, end: shown.quote.length, sourceId: shown.itemId ?? '' }]}
               markLabel={t('candidateProfile.markLabel')}
+              source={t('decisionPack.summary.sourceNumber', { n: sources.indexOf(shown) + 1 })}
             />
           )}
-          <span className="text-meta text-text-2">{`[${sources.indexOf(shown) + 1}]`}</span>
+          {shown.claim && <span className="text-meta text-text-2">{`[${sources.indexOf(shown) + 1}]`}</span>}
         </div>
       )}
       <ol aria-label={t('decisionPack.summary.sources')} className="mt-1 flex flex-col gap-1 text-meta text-text-2">

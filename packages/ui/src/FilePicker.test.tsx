@@ -73,4 +73,29 @@ describe('FilePicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove cv.pdf' }));
     expect(onRemove).toHaveBeenCalledOnce();
   });
+
+  it('a drop zone is the .cr-drop box: centred column, 32 px padding, 1.5 px dashed field border; a plain picker is not', async () => {
+    const { container, rerender } = render(<FilePicker {...props} onSelect={() => undefined} />);
+    expect((container.firstElementChild as HTMLElement).className).not.toContain('border-dashed');
+    rerender(<FilePicker {...props} dropText="Drag your CV here, or" onSelect={() => undefined} />);
+    const zone = container.firstElementChild as HTMLElement;
+    for (const c of [
+      'flex-col',
+      'items-center',
+      'p-8',
+      'border-drop',
+      'border-dashed',
+      'border-field-border',
+      'rounded-card',
+      'bg-surface',
+      'text-center',
+    ])
+      expect(zone.className).toContain(c);
+    // The button stays on the keyboard path and opens the dialog.
+    const click = vi.spyOn(container.querySelector('input[type="file"]') as HTMLInputElement, 'click');
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Upload a file' }));
+    await userEvent.keyboard('{Enter}');
+    expect(click).toHaveBeenCalled();
+  });
 });

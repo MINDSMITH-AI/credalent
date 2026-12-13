@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Chip, Empty, Kpi, StatusBadge, Tile } from '@credalent/ui';
+import { Card, CardHead, Chip, Empty, Kpi, StatusBadge, Tile } from '@credalent/ui';
 import { FileText, TriangleAlert, Users } from 'lucide-react';
 import { Score } from '@/features/ranking';
 import { agreementOf, scorersAgree, type CalibrateData, type View } from '../domain/calibrate.ts';
@@ -66,9 +66,7 @@ export function Scorers({ data }: { data: Ready }) {
         />
       </div>
       <Card as="section" flush aria-labelledby="calibrate-differ">
-        <h2 id="calibrate-differ" className="px-5 pt-5 pb-3 font-display text-section text-text">
-          {t('scorers.title')}
-        </h2>
+        <CardHead id="calibrate-differ" level={2} title={t('scorers.title')} />
         {double === 0 ? (
           <Empty title={t('scorers.emptyTitle')}>{t('scorers.emptyBody')}</Empty>
         ) : (

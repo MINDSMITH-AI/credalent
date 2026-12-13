@@ -26,8 +26,8 @@ export function proofLabels(t: Awaited<ReturnType<typeof getTranslations>>): Pro
         text={text}
         citations={start < 0 ? [] : [{ start, end: start + cited.length, sourceId: 'sample' }]}
         markLabel={t('signIn.proof.markLabel')}
+        source={t('signIn.proof.source')}
       />
     ),
-    source: t('signIn.proof.source'),
   };
 }

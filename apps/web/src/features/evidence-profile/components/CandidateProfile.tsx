@@ -593,6 +593,7 @@ export function RankingWhy({
                   text={quote}
                   citations={[{ start: 0, end: quote.length, sourceId: itemId }]}
                   markLabel={t('markLabel')}
+                  source={t('source', { label })}
                 />
               );
               return (
@@ -605,7 +606,6 @@ export function RankingWhy({
                   ) : (
                     <span>{mark}</span>
                   )}
-                  <span className="text-meta text-text-2">{t('source', { label })}</span>
                 </span>
               );
             })}

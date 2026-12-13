@@ -11,7 +11,6 @@ import {
   Link,
   Note,
   Panel,
-  SourceLine,
   Steps,
   TaskList,
   Rank,
@@ -102,9 +101,9 @@ export function StructureSection() {
             text={x.fact}
             citations={[{ start: 0, end: x.fact.length - 1, sourceId: 'src-1' }]}
             markLabel={x.cited}
+            source={x.source}
           />
         </p>
-        <SourceLine>{x.source}</SourceLine>
         <p>{x.expandBody}</p>
       </Accordion>
       <Panel

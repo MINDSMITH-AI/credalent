@@ -133,7 +133,7 @@ function HiresCard({ before, now, target }: { before: MetricValue; now: MetricVa
   const rows = [
     { key: 'before', label: t('before'), value: before, tone: undefined },
     { key: 'now', label: t('now'), value: now, tone: 'on' as const },
-    { key: 'target', label: t('target'), value: target, tone: undefined },
+    { key: 'target', label: t('target'), value: target, tone: 'target' as const },
   ].flatMap((r) => {
     const text = show(r.value);
     return text === null || r.value.basis === 'not_yet_available'

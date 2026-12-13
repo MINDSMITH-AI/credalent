@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { contrast, resolveColour, type Theme } from '../test/theme.ts';
 import { Checkbox } from './Checkbox.tsx';
-import { Input, Label, Select, Textarea } from './Field.tsx';
+import { Field, Input, Label, Select, Textarea } from './Field.tsx';
 
 function UpperCaseInput() {
   const [value, setValue] = useState('');
@@ -115,5 +115,32 @@ describe('Checkbox', () => {
     render(<Checkbox label="Mandatory" disabled />);
     await userEvent.click(screen.getByText('Mandatory'));
     expect(screen.getByRole('checkbox', { name: 'Mandatory' })).toHaveProperty('checked', false);
+  });
+});
+
+describe('Field', () => {
+  it('names the control by its visible label and wires help and error to it', () => {
+    render(
+      <Field label="Work email" help="Use name@company.com" error="Enter an address with an @">
+        {(c) => <Input {...c} />}
+      </Field>,
+    );
+    const input = screen.getByRole('textbox', { name: 'Work email' });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const described = (input.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      'Use name@company.com',
+      'Enter an address with an @',
+    ]);
+    expect(document.getElementById(described[1] ?? '')?.querySelector('svg')).toBeTruthy();
+    expect(document.getElementById(described[0] ?? '')?.className).toContain('text-text-3');
+  });
+
+  // SAFETY: mutation check: set aria-invalid without an error -> this test failed
+  it('without an error or help the control is neither invalid nor described', () => {
+    render(<Field label="Notes">{(c) => <Textarea {...c} />}</Field>);
+    const box = screen.getByRole('textbox', { name: 'Notes' });
+    expect(box.hasAttribute('aria-invalid')).toBe(false);
+    expect(box.hasAttribute('aria-describedby')).toBe(false);
   });
 });

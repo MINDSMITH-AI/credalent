@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -98,6 +98,12 @@ function Programmatic() {
   );
 }
 
+const buttonOrder = (root: HTMLElement) =>
+  within(root)
+    .getAllByRole('button')
+    .map((b) => b.textContent)
+    .filter((t) => ['Confirm move', 'Edit', 'Cancel'].includes(t ?? ''));
+
 describe('PreviewConfirmCard', () => {
   it('Scenario: The preview shows the change and waits', async () => {
     const onConfirm = vi.fn();
@@ -107,6 +113,16 @@ describe('PreviewConfirmCard', () => {
     }
     for (const name of ['Confirm move', 'Edit', 'Cancel']) expect(screen.getByRole('button', { name })).toBeTruthy();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: put Cancel before the action in the dialog -> this test failed
+  it('Scenario: Buttons read the action, then Edit, then Cancel, in the dialog and the banner', async () => {
+    const { dialog } = await openPreview();
+    expect(buttonOrder(dialog)).toEqual(['Confirm move', 'Edit', 'Cancel']);
+    const { container } = render(
+      <PreviewBanner {...labels} title="Preview" onConfirm={() => {}} onEdit={() => {}} onCancel={() => {}} />,
+    );
+    expect(buttonOrder(container)).toEqual(['Confirm move', 'Edit', 'Cancel']);
   });
 
   // SAFETY: mutation check: dropped onOpenAutoFocus -> this test failed (focus went to Confirm move)

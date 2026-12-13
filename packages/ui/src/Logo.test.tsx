@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Logo } from './Logo.tsx';
+import { Panel } from './Panel.tsx';
 import { PublicFooter } from './PublicFooter.tsx';
 import { PublicHeader } from './PublicHeader.tsx';
 
@@ -45,5 +46,21 @@ describe('PublicHeader and PublicFooter', () => {
     expect(screen.getByRole('contentinfo').textContent).toContain('Data stays in the UAE');
     expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('#privacy');
     expect(screen.getByRole('button', { name: 'Theme' })).toBeTruthy();
+  });
+});
+
+describe('InkPanel and Logo under a workspace accent (AIV-P1-504)', () => {
+  it('keep the brand fixed: the panel is on --panel with a mint eyebrow, the mark has no accent class', () => {
+    const { container } = render(
+      <div data-accent="mulberry">
+        <Panel eyebrow="For recruiters" title="Hire on evidence" />
+        <Logo wordmark="Credalent" />
+      </div>,
+    );
+    const panel = container.querySelector('section');
+    expect(panel?.className).toContain('bg-panel');
+    expect(screen.getByText('For recruiters').className).toContain('text-brand-mint');
+    expect(container.innerHTML).not.toMatch(/(?:bg|text|fill|stroke|border)-accent/);
+    expect(container.querySelector('rect')?.getAttribute('class')).toBe('fill-brand');
   });
 });

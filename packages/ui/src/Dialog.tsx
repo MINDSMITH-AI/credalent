@@ -44,7 +44,7 @@ export function DialogFooter({ children }: { children: ReactNode }) {
   return (
     <div
       data-dialog-footer
-      className="bottom-0 z-10 -mx-6 flex flex-wrap justify-end gap-2 border-t border-border bg-surface-raised px-6 py-4 [@media(min-height:40rem)]:sticky"
+      className="bottom-0 z-10 -mx-8 flex flex-wrap justify-end gap-2 border-t border-border bg-surface-raised px-8 py-4 [@media(min-height:40rem)]:sticky"
     >
       {children}
     </div>
@@ -70,7 +70,7 @@ function clearPinnedRows({ currentTarget: panel, target }: FocusEvent<HTMLElemen
 }
 
 // Radix traps focus, restores it to the trigger, closes on Escape, labels the dialog by its title and stops the page
-// behind from scrolling. A pass-through frame inset 16 px from the viewport centres the panel; max-h-full caps it to the
+// behind from scrolling. A pass-through frame inset 16 px from the viewport centres the panel (under 640 px it is a bottom sheet: full width, pinned to the bottom, top corners rounded); max-h-full caps it to the
 // frame, so tall content scrolls inside the panel at 390 px and at 200% zoom. The title, the close button and a
 // DialogFooter are sticky inside that one scroller, so the arrow keys scroll it from any of them.
 export function Dialog({
@@ -98,14 +98,18 @@ export function Dialog({
         <div
           className={cx(
             'pointer-events-none fixed z-50 flex',
-            side ? 'inset-0 justify-end' : 'inset-4 items-center justify-center',
+            side
+              ? 'inset-0 justify-end'
+              : 'inset-4 items-center justify-center max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:items-end',
           )}
         >
           <DialogPrimitive.Content
             className={cx(
               'pointer-events-auto relative flex max-h-full w-full flex-col overflow-y-auto border-border bg-surface-raised shadow-pop',
-              side ? 'max-w-md border-s' : 'max-w-137.5 rounded-dialog border',
-              'pb-6 has-data-dialog-footer:pb-0',
+              side
+                ? 'max-w-md border-s'
+                : 'max-w-137.5 rounded-dialog border max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0',
+              'pb-8 has-data-dialog-footer:pb-0',
               'transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none',
               className,
             )}
@@ -124,16 +128,16 @@ export function Dialog({
             {...(onEscapeKeyDown ? { onEscapeKeyDown } : {})}
             onFocus={clearPinnedRows}
           >
-            <DialogPrimitive.Title className="sticky top-0 z-10 bg-surface-raised ps-6 pe-16 pt-6 pb-2 font-display text-section text-text">
+            <DialogPrimitive.Title className="sticky top-0 z-10 bg-surface-raised ps-8 pe-16 pt-8 pb-2 font-display text-section text-text">
               {title}
             </DialogPrimitive.Title>
             {description && (
-              <DialogPrimitive.Description className="px-6 text-body text-text-2">
+              <DialogPrimitive.Description className="px-8 text-body text-text-2">
                 {description}
               </DialogPrimitive.Description>
             )}
             {children && (
-              <div data-dialog-body className={cx('px-6', description ? 'pt-4' : 'pt-2')}>
+              <div data-dialog-body className={cx('px-8', description ? 'pt-4' : 'pt-2')}>
                 {children}
               </div>
             )}

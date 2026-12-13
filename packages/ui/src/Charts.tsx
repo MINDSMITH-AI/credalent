@@ -87,23 +87,29 @@ export type VbarBar = {
   value: number;
   /** The value as printed above the bar ("52"), formatted by the caller. */
   text: string;
-  /** `on`: the one that matters (score-fill); `ok`: a verified one (data-teal). Otherwise the quiet track. */
-  tone?: 'on' | 'ok' | undefined;
+  /** `on`: the one that matters (score-fill); `ok`: a verified one (data-teal); `target`: an outline, the pass line. Otherwise the quiet track. */
+  tone?: 'on' | 'ok' | 'target' | undefined;
 };
 
 export type VbarProps = {
-  /** Up to about eight bars, in order. */
+  /** Up to four bars, in order: past values, the current one, then a target (the credalent-blue DataViz rule). */
   bars: VbarBar[];
   /** The value of a full-height bar. Defaults to 100. */
   max?: number | undefined;
   unavailableLabel: string;
 };
 
-const vbarTones = { on: 'score-solid', ok: 'bg-data-teal', none: 'bg-score-track' };
+const vbarTones = {
+  on: 'score-track score-solid',
+  ok: 'score-track bg-data-teal',
+  target: 'border-2 border-text-2',
+  none: 'score-track bg-score-track',
+};
 
 /** A small labelled bar chart. Every bar prints its number, so colour is never the only signal. */
 export function Vbar({ bars, max = 100, unavailableLabel }: VbarProps) {
-  if (!(max > 0 && bars.every((b) => b.value >= 0 && b.value <= max))) return refuse('Vbar', unavailableLabel);
+  if (!(max > 0 && bars.length <= 4 && bars.every((b) => b.value >= 0 && b.value <= max)))
+    return refuse('Vbar', unavailableLabel);
   return (
     <ul className="flex h-30 items-end gap-3">
       {bars.map((bar, i) => (
@@ -115,7 +121,7 @@ export function Vbar({ bars, max = 100, unavailableLabel }: VbarProps) {
           <b className="text-meta font-bold text-text tabular-nums">{bar.text}</b>
           <span
             aria-hidden="true"
-            className={cx('score-track block w-full max-w-11 rounded-t-md rounded-b-xs', vbarTones[bar.tone ?? 'none'])}
+            className={cx('block w-full max-w-11 rounded-t-md rounded-b-xs', vbarTones[bar.tone ?? 'none'])}
             style={{ height: `${(bar.value / max) * 100}%` }}
           />
           {bar.label}

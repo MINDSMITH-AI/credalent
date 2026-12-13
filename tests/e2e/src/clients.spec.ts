@@ -23,6 +23,8 @@ async function addClient(page: Page, name: string) {
 }
 
 test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive one', async ({ page }) => {
+  // Measured at 28 s of the default 30 s on main's CI (gallery-2, 13 Dec 2026): six scenarios in one journey, so a slower runner timed it out.
+  test.setTimeout(60_000);
   await signIn(page, { email: ZAID });
   // The area that holds Clients opens from its section's address.
   await page.goto('/app/settings#clients');

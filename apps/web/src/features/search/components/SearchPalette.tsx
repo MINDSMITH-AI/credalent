@@ -42,11 +42,18 @@ const result =
   'hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** Text with the given spans marked by the highlighter. */
-const marked = (text: string, spans: { start: number; end: number }[], itemId: string, markLabel: string) => (
+const marked = (
+  text: string,
+  spans: { start: number; end: number }[],
+  itemId: string,
+  markLabel: string,
+  source: string,
+) => (
   <EvidenceHighlight
     text={text}
     citations={spans.map((span) => ({ ...span, sourceId: itemId }))}
     markLabel={markLabel}
+    source={source}
   />
 );
 
@@ -151,9 +158,9 @@ export function SearchPalette({ view }: { view: SearchView }) {
             ) : (
               <ul>
                 {evidence.map((item) => {
-                  const title = item.name ? t('evidence', { name: item.name, label: item.label }) : item.label;
                   const provenance = tAll(`evidence.provenance.${item.provenance}`);
-                  const marks = evidenceMarks(item, query, item.name ? title.lastIndexOf(item.label) : 0);
+                  // The source line under the excerpt names the source once, so the title is the candidate alone.
+                  const marks = evidenceMarks(item, query, 0);
                   return (
                     <li key={item.itemId}>
                       {/* Named by its content, marks' hidden labels included: an aria-label fails axe's label-content-name-mismatch. */}
@@ -162,9 +169,17 @@ export function SearchPalette({ view }: { view: SearchView }) {
                         className={`${result} flex-col items-start gap-1`}
                         onClick={view.onChosen}
                       >
-                        <span>{marked(title, marks.title, item.itemId, t('marked'))}</span>
-                        <span className="line-clamp-2 font-normal text-text-2">
-                          {marked(item.excerpt, marks.excerpt, item.itemId, t('marked'))}
+                        {item.name && <span>{item.name}</span>}
+                        <span className="font-normal text-text-2">
+                          {marks.excerpt.length > 0 ? (
+                            marked(item.excerpt, marks.excerpt, item.itemId, t('marked'), item.label)
+                          ) : (
+                            // Nothing marked (a claim, or no match in the excerpt): plain text, its source still named once.
+                            <>
+                              {item.excerpt}
+                              <span className="block font-mono text-meta font-normal text-text-2">{item.label}</span>
+                            </>
+                          )}
                         </span>
                         <ProvenanceTag provenance={item.provenance} label={provenance} />
                       </Link>

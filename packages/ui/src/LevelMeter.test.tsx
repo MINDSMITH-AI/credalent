@@ -11,18 +11,23 @@ describe('LevelMeter', () => {
     const { container } = render(<LevelMeter level={level} label={`${level} of 5`} />);
     expect(screen.getByText(`${level} of 5`)).toBeTruthy();
     expect(segments(container)).toHaveLength(5);
-    expect(segments(container).filter((s) => s.classList.contains('bg-text-2'))).toHaveLength(level);
+    expect(segments(container).filter((s) => s.classList.contains('bg-text'))).toHaveLength(level);
   });
 
   it('a count of six (the ranking\'s "4 of 6") draws six segments, four filled', () => {
     const { container } = render(<LevelMeter level={4} of={6} label="4 of 6" />);
     expect(segments(container)).toHaveLength(6);
-    expect(segments(container).filter((s) => s.classList.contains('bg-text-2'))).toHaveLength(4);
+    expect(segments(container).filter((s) => s.classList.contains('bg-text'))).toHaveLength(4);
+  });
+
+  it('draws 14 by 8 px segments, the .cr-str pip', () => {
+    const { container } = render(<LevelMeter level={2} label="2 of 5" />);
+    for (const s of segments(container)) expect(s.className).toMatch(/\bh-2\b.*\bw-3\.5\b|\bw-3\.5\b.*\bh-2\b/);
   });
 
   it.each(['light', 'dark'] as const)('%s: a filled segment keeps at least 3:1 on the surface', (theme) => {
     expect(
-      contrast(resolveColour('bg-text-2', theme) ?? '', resolveColour('bg-surface', theme) ?? ''),
+      contrast(resolveColour('bg-text', theme) ?? '', resolveColour('bg-surface', theme) ?? ''),
     ).toBeGreaterThanOrEqual(3);
   });
 });

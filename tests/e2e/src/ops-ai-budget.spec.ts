@@ -76,7 +76,8 @@ test('Scenario: Setting an override, the bounds and a reset, by keyboard', async
   await expect(preview).toContainText(/to 500,000 tokens per UTC day\./);
   await expectAccessible(page);
   await expect(preview.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await page.keyboard.press('Tab');
+  // The design system orders the action, then Cancel, so Confirm is the button before the focused Cancel.
+  await page.keyboard.press('Shift+Tab');
   await expect(preview.getByRole('button', { name: 'Confirm change' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(preview).toHaveCount(0);

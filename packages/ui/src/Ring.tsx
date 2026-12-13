@@ -26,6 +26,8 @@ export type RingProps = {
   /** Shown instead when the values are inconsistent. */
   unavailableLabel: string;
   size?: keyof typeof sizes;
+  /** `ok`: teal, only for a completed, verified set (the credalent-blue DataViz rule). Default: the brand fill. */
+  tone?: 'ok' | undefined;
 };
 
 /**
@@ -41,7 +43,16 @@ function claimDashes(from: number, to: number, circumference: number) {
 
 const whole = (n: number) => Number.isInteger(n) && n >= 0 && n <= 100;
 
-export function Ring({ value, upTo = value, label, unit, percentSign, unavailableLabel, size = 'profile' }: RingProps) {
+export function Ring({
+  value,
+  upTo = value,
+  label,
+  unit,
+  percentSign,
+  unavailableLabel,
+  size = 'profile',
+  tone,
+}: RingProps) {
   if (!(whole(value) && whole(upTo) && value <= upTo)) {
     // A wrong number must never reach a recruiter: loud in development (as ScoreBar), plain in production.
     if (process.env['NODE_ENV'] !== 'production') throw new Error('Ring: values out of range');
@@ -75,7 +86,7 @@ export function Ring({ value, upTo = value, label, unit, percentSign, unavailabl
           <circle
             {...circle}
             data-part="backed"
-            className="ring-backed"
+            className={tone === 'ok' ? 'ring-ok' : 'ring-backed'}
             strokeLinecap="round"
             strokeDasharray={`${backed} ${c}`}
           />

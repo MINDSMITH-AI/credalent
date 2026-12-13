@@ -1,7 +1,15 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { cx } from './cx.ts';
+
+const GroupContext = createContext<{ openId: string | null; setOpenId: (id: string | null) => void } | null>(null);
+
+/** Accordions inside it keep one row open at a time; opening one closes the others. Outside a group each keeps its own state. In a group `defaultOpen` is ignored: rows start closed. */
+export function AccordionGroup({ children }: { children: ReactNode }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  return <GroupContext value={{ openId, setOpenId }}>{children}</GroupContext>;
+}
 
 export type AccordionProps = {
   /** The heading button's words. */
@@ -41,10 +49,13 @@ export function Accordion({
   action,
 }: AccordionProps) {
   const [own, setOwn] = useState(defaultOpen);
-  const shown = open ?? own;
   const panel = useId();
+  const group = useContext(GroupContext);
+  // In a group the group's open row wins over defaultOpen; a controlled `open` wins over both.
+  const shown = open ?? (group ? group.openId === panel : own);
   const toggle = () => {
-    setOwn(!shown);
+    if (group) group.setOpenId(shown ? null : panel);
+    else setOwn(!shown);
     onOpenChange?.(!shown);
   };
   const chevron = (
