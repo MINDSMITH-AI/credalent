@@ -311,7 +311,7 @@ for (const theme of themes) {
     const lead = page.getByText('Sign in to your workspace.');
     expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['15px', '21.9px']);
     for (const name of ['Continue with email', 'Continue with Google'])
-      expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(52);
+      expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(44);
     expect(await css(page.getByRole('main').locator('> div').last(), 'max-width')).toBe('440px');
     expect(await css(page.getByRole('complementary').locator('section'), 'background-color')).toBe(
       theme === 'dark' ? 'rgb(28, 39, 67)' : 'rgb(20, 35, 67)', // --panel
