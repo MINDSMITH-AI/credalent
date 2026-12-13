@@ -65,6 +65,7 @@ const show = () =>
         approver="recruiter"
         link={null}
         outbound={false}
+        saved={false}
         publication={{
           published: false,
           approved: false,
