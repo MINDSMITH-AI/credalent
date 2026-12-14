@@ -180,3 +180,26 @@ export function sourcesOf(
   }));
   return [{ id: FACTS_ID, label: 'Assessment', kind: 'document', text: lines.join('\n') }, ...items];
 }
+
+/** What an interviewer's submitted scorecard recommends (the interviews module's enum), as the model is told it. */
+const RECOMMENDS = {
+  shortlist: (round: number) => `Round ${round + 1} shortlist`,
+  more_evidence: () => 'more evidence needed',
+  not_recommended: () => 'not recommended',
+} as const;
+
+/**
+ * One source line per submitted scorecard recommendation (AIV-P1-499): a person's view, cited as such, never inspected
+ * work. The id is the interview's opaque id; no name, note or rating is read. The prompt recognises the line by its
+ * wording (`packages/ai` `RECOMMENDATION_LINE`).
+ */
+export const recommendationSources = (
+  recommendations: readonly { interviewId: string; round: number; recommendation: keyof typeof RECOMMENDS }[],
+): SummarySource[] =>
+  recommendations.map((r) => ({
+    id: r.interviewId,
+    label: `Round ${r.round} interviewer recommendation`,
+    // Not 'interview': the model reads that kind as Round 1 notes and writes a Round 1 finding from the line.
+    kind: 'reference',
+    text: `Round ${r.round} interviewer recommends: ${RECOMMENDS[r.recommendation](r.round)}`,
+  }));

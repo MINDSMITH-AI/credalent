@@ -559,7 +559,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   // Served by the AI service, which a GitHub runner cannot reach, so CI skips it live (cli.ts). Measured with the
   // service's own model call made from a developer's machine.
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
-  'decisions.summariseMember': 70_000, // 54,853
+  'decisions.summariseMember': 95_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
   'evidence.compareExcerpts': 15_000, // 9,946
   'evidence.draftRequest': 40_000, // 31,338
   'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)

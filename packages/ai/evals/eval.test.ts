@@ -2874,6 +2874,7 @@ describe('Feature: Decision pack summaries', () => {
       'arjun-hold',
       'daniel-cv-claims-only',
       'daniel-mostly-claims',
+      'fatima-round1-shortlist',
       'hala-one-excerpt',
       'huda-hold-product-judgement',
       'imran-cv-and-round1',

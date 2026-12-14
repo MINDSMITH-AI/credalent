@@ -27,7 +27,7 @@ import { assertJobOpen, type ApprovedRubricReads, type JobsContract } from '@cre
 import { log } from '@credalent/observability';
 import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
 import { eq, sql } from 'drizzle-orm';
-import { effectiveStatus, type Interview } from './domain/interview.ts';
+import { effectiveStatus, submittedEarly, type Interview } from './domain/interview.ts';
 import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { joinUseCases, linkUseCases } from './application/candidateLinks.ts';
@@ -697,6 +697,22 @@ export const readInterviewJobAsSystem = async (tx: Tx, workspaceId: string, inte
  */
 export const isInterviewerAsSystem = async (tx: Tx, workspaceId: string, interviewId: string, userId: string | null) =>
   userId !== null && (await interviewStore(tx).find(workspaceId, interviewId))?.interviewerUserId === userId;
+
+/**
+ * One candidate's submitted scorecard recommendations on a job, with the round and the opaque interview id, as the
+ * system reads them in a worker job's workspace-scoped transaction (AIV-P1-499: the decision pack summary). Drafts and a
+ * scorecard in before its interview's time are not read; never a name, note or rating. Not authorised itself.
+ */
+export const readSubmittedRecommendationsAsSystem = async (
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  now: Date,
+) =>
+  (await interviewStore(tx).submittedRecommendations(workspaceId, jobId, candidateId))
+    .filter((r) => !submittedEarly({ status: 'completed', scheduledAt: r.scheduledAt }, now))
+    .map(({ interviewId, round, recommendation }) => ({ interviewId, round, recommendation }));
 
 /**
  * An application's interviews as the candidate's own list needs them (AIV-P3-012): round and status at `now`, never the

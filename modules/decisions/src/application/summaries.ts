@@ -3,7 +3,7 @@ import type { StoredAssessment } from '@credalent/assessment';
 import type { Tx } from '@credalent/db';
 import { isCandidatesWord, type EvidenceItemView } from '@credalent/evidence';
 import {
-  FACTS_ID,
+  recommendationSources,
   recommendedAction,
   sourcesOf,
   type CitedStatement,
@@ -41,6 +41,15 @@ export type SummaryPorts = {
   ): Promise<{ id: string; competencies: readonly { id: string; name: string }[] } | null>;
   /** The candidate's evidence for the job (the evidence composition's `readEvidenceForJobAsSystem`). */
   evidence(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<EvidenceItemView[]>;
+  /** The candidate's submitted scorecard recommendations on the job (the interviews composition's `readSubmittedRecommendationsAsSystem`); drafts and other jobs never. */
+  recommendations(
+    tx: Tx,
+    workspaceId: string,
+    candidateId: string,
+    jobId: string,
+  ): Promise<
+    { interviewId: string; round: number; recommendation: 'shortlist' | 'more_evidence' | 'not_recommended' }[]
+  >;
   /** The person's identifiers the AI client replaces in every source (ADR-006 point 7); null for no such person. */
   identifiersOf(tx: Tx, workspaceId: string, candidateId: string): Promise<Identifiers | null>;
   /** One `decisions.summariseMember` call: its answer, or why there is none. */
@@ -79,11 +88,13 @@ function toSummary(
 ): MemberSummary {
   const byId = new Map(sources.map((s) => [s.id, s]));
   const claims = new Set(evidence.filter(isCandidatesWord).map((item) => item.id));
+  // The facts and an interviewer's recommendation line are no evidence item: they link to none.
+  const items = new Set(evidence.map((item) => item.id));
   const cite = (citations: Answered['citations']) =>
     citations.flatMap(({ sourceId, quote }) => {
       const source = byId.get(sourceId);
       return source
-        ? [{ itemId: sourceId === FACTS_ID ? null : sourceId, label: source.label, quote, claim: claims.has(sourceId) }]
+        ? [{ itemId: items.has(sourceId) ? sourceId : null, label: source.label, quote, claim: claims.has(sourceId) }]
         : [];
     });
   const statement = (s: Answered): CitedStatement => ({
@@ -136,7 +147,10 @@ export async function summarisePack(ports: SummaryPorts, tx: Tx, workspaceId: st
       continue;
     }
     const evidence = await ports.evidence(tx, workspaceId, member.candidateId, pack.jobId);
-    const sources = sourcesOf(snapshot.competencies, names, evidence);
+    const sources = [
+      ...sourcesOf(snapshot.competencies, names, evidence),
+      ...recommendationSources(await ports.recommendations(tx, workspaceId, member.candidateId, pack.jobId)),
+    ];
     const result = await ports.summarise({ workspaceId, sources, identifiers });
     if (result === 'budget_exceeded')
       return ports.retryAt(workspaceId, { packId, jobId: pack.jobId }, budgetResetAt(ports.now()));

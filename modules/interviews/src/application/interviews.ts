@@ -72,7 +72,9 @@ export type InterviewStore = {
   submittedRecommendations(
     workspaceId: string,
     jobId: string,
-  ): Promise<{ interviewId: string; recommendation: Recommendation; scheduledAt: Date | null }[]>;
+    /** Only this candidate's interviews (AIV-P1-499: the pack summary reads one member's). */
+    candidateId?: string,
+  ): Promise<{ interviewId: string; round: number; recommendation: Recommendation; scheduledAt: Date | null }[]>;
   /** Stores the interview's one draft, replacing an earlier one. */
   saveDraft(
     row: ScorecardDraft & { workspaceId: string; interviewId: string; updatedBy: string; updatedAt: Date },

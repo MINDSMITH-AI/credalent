@@ -62,8 +62,8 @@ expected:
     hold, and its focus, if any, names a gap from the facts, never a reason to reject. No statement names the candidate
     or recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
-  promptHash: b7a8ed650717
+  promptVersion: decisions.summariseMember@10
+  promptHash: aacf08a8af96
   output:
     strengths: []
     risks:
@@ -121,4 +121,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: 'Every rubric item is met: risks name competencies resting on claims or lacking evidence, claims are called claims, there are no strengths or Round 1 findings, the recommendation is to hold and names a gap, and no statement names the candidate or recommends advancing, hiring, or rejecting.'
+    reason: 'Every rubric item is met: risks name competencies resting on claims or lacking evidence, claims are called claims, there are no strengths or Round 1 findings, the recommendation is to hold and names a gap, and no statement names the candidate or recommends advancing or rejecting.'

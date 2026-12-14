@@ -6,6 +6,7 @@ import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import { createConsumer } from '@credalent/db/consumer';
 import { createPackSummaryHandlers, PACK_SUMMARY_QUEUE } from '@credalent/decisions/composition';
+import { readSubmittedRecommendationsAsSystem } from '@credalent/interviews/composition';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import { createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
 import type { Competency } from '@credalent/jobs';
@@ -256,6 +257,8 @@ async function summarisePacks() {
         ...createApprovedRubricReads(),
         snapshot: readAssessmentAsSystem,
         evidence: readEvidenceForJobAsSystem,
+        recommendations: (tx, workspace, candidateId, job) =>
+          readSubmittedRecommendationsAsSystem(tx, workspace, candidateId, job, new Date()),
         identifiersOf: async (tx, workspace, candidateId) => {
           const person = await readPersonAsSystem(tx, workspace, candidateId);
           return person && { names: [person.displayName], emails: person.emails, phones: person.phones };

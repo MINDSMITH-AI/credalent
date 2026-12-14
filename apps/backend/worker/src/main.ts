@@ -115,6 +115,7 @@ const {
   createTranscriptPurgeJob,
   isInterviewerAsSystem,
   readInterviewJobAsSystem,
+  readSubmittedRecommendationsAsSystem,
   SUMMARY_QUEUE,
 } = await import('@credalent/interviews/composition');
 const { createHireHandler, createInterviewHandlers, createPackReadyHandler, createShortlistHandler, INSIGHTS_QUEUE } =
@@ -435,6 +436,8 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
     ...createApprovedRubricReads(),
     snapshot: readAssessmentAsSystem,
     evidence: readEvidenceForJobAsSystem,
+    recommendations: (tx, workspaceId, candidateId, jobId) =>
+      readSubmittedRecommendationsAsSystem(tx, workspaceId, candidateId, jobId, now()),
     identifiersOf,
     scheduler,
     now,

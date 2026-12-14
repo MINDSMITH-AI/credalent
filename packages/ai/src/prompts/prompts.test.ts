@@ -693,6 +693,14 @@ const risk = (name: string) => ({
   citations: [{ sourceId: 'S1', quote: `${name}, ` }],
 });
 
+// A cited answer for the recommendation tests (AIV-P1-499).
+const answer = (focus: string, citations: object[], strengths: object[] = []) => ({
+  strengths,
+  risks: [],
+  round1: null,
+  recommendation: { action: 'hold', focus, citations },
+});
+
 // AIV-P1-173 "No guard is loosened": the rules seen on the 29 Nov dev dry run still reject an answer whole under the
 // prompt versions that fixed them; nothing is trimmed or patched, so the caller shows its template or "Summary
 // unavailable".
@@ -735,7 +743,7 @@ describe('No guard is loosened (AIV-P1-173)', () => {
 
   it('runs against the prompt versions that fixed the dry run', () => {
     expect(draftRequestRequest(items).promptVersion).toBe('evidence.draftRequest@4');
-    expect(summariseMemberRequest(member).promptVersion).toBe('decisions.summariseMember@9');
+    expect(summariseMemberRequest(member).promptVersion).toBe('decisions.summariseMember@10');
   });
 
   // SAFETY: mutation check: removed the ask_count issue in draftRequestSchema -> the "2 asks" row failed
@@ -789,6 +797,66 @@ describe('No guard is loosened (AIV-P1-173)', () => {
     }
     expect(thrown).toBeInstanceOf(SchemaMismatch);
     expect((thrown as SchemaMismatch).rules).toContain(rule);
+  });
+
+  // AIV-P1-499: an interviewer's submitted recommendation is a source line of its own, a person's view.
+  describe("Scenario: A recommendation is a person's view, cited, never work", () => {
+    const line = 'Round 1 interviewer recommends: Round 2 shortlist';
+    const withLine = [...member, { id: 'iv-1', kind: 'reference' as const, text: line }];
+    const rules = (output: object, sources = withLine) => {
+      try {
+        checkOutput(
+          'decisions.summariseMember',
+          JSON.stringify(output),
+          summariseMemberRequest(sources).schema,
+          sources,
+        );
+        return [];
+      } catch (error) {
+        return error instanceof SchemaMismatch ? error.rules : [String(error)];
+      }
+    };
+    const facts = { sourceId: 'S1', quote: 'Work meets the need' };
+    const rec = { sourceId: 'S5', quote: 'Round 2 shortlist' };
+
+    it('a focus citing the line is accepted; a citation to an id outside the input is still rejected', () => {
+      expect(rules(answer("the interviewer's Round 2 shortlist recommendation", [facts, rec]))).toEqual([]);
+      expect(() =>
+        checkOutput(
+          'decisions.summariseMember',
+          JSON.stringify(answer('the gap', [facts, { sourceId: 'S9', quote: 'Round 2 shortlist' }])),
+          summariseMemberRequest(withLine).schema,
+          withLine,
+        ),
+      ).toThrow();
+    });
+
+    // SAFETY: mutation check: removed the recommendation_uncited issue in schemaFor -> the first expectation accepted the card
+    // SAFETY: mutation check: removed the recommendation_overstated issue in schemaFor -> the second expectation accepted it
+    it("speaking of the interviewer's recommendation without citing it, or calling it inspected, is rejected", () => {
+      expect(rules(answer("the interviewer's recommendation to shortlist", [facts]))).toEqual([
+        'recommendation.citations:recommendation_uncited',
+        'recommendation.focus:recommendation_uncited',
+      ]);
+      // With a line in the input, the suggestion cites it even when its focus does not speak of it.
+      expect(rules(answer('the gap', [facts]))).toEqual(['recommendation.citations:recommendation_uncited']);
+      expect(rules(answer('the interviewer recommends it, which was inspected', [facts, rec]))).toEqual([
+        'recommendation.focus:recommendation_overstated',
+      ]);
+    });
+
+    // SAFETY: mutation check: left the line in the `work` set -> the strength expectation accepted the card
+    it('the line is neither work for a strength nor a note for the Round 1 finding', () => {
+      const strong = [{ text: 'Said the candidate fits.', citations: [rec] }];
+      expect(rules(answer('the gap', [facts], strong))).toContain('strengths.0:not_backed');
+      const round1 = { ...answer('the gap', [facts]), round1: { text: 'Recommended.', citations: [rec] } };
+      // (`round1` has a digit, which the logged rule pattern drops, so the schema itself is asked.)
+      expect(summariseMemberRequest(withLine).schema.safeParse(round1).success).toBe(false);
+    });
+
+    it("the request tells the model the line is a person's view and the action follows the facts", () => {
+      expect(summariseMemberRequest(withLine).system).toContain('Round N interviewer recommends:');
+    });
   });
 
   // AIV-P1-270: Huda Al Mansoori's shape: half of the weight met, a mandatory competency resting on a claim.
