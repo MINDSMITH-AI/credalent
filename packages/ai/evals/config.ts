@@ -571,6 +571,6 @@ export const liveTaskTokenCap: Record<string, number> = {
   'interviews.liveTaskAssist': 15_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1)
   'interviews.liveTaskVariant': 10_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1)
   'jobs.detectDomain': 40_000, // 31,068
-  'jobs.draftCompetencies': 175_000, // 152,225 re-recording on @16 and @17 (AIV-P1-523)
+  'jobs.draftCompetencies': 195_000, // 152,225 for one re-recording on @16 and @17 (AIV-P1-523), plus headroom for retried citations
   'evals.judge': 30_000, // 20,514
 };

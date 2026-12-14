@@ -3309,3 +3309,14 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
     expect(summaryTable(reports)).toContain('| evidence.mapToCompetency, pass 3 of 3 | 1 |');
   });
 });
+
+// AIV-P1-523: the leadership cases are judged on their job type's own evidence list, not on what a leader "can show".
+describe("Scenario Outline: Each leadership case is judged on the job type's own list", () => {
+  // SAFETY: mutation check: removed the evidence-kind sentence from product-owner's judge rubric -> its row failed
+  it.each(['engineering-manager', 'product-owner', 'vp-product'])('%s', (id) => {
+    const c = caseOf('jobs.draftCompetencies', id);
+    const rubric = (c.expected.judge ?? '').replace(/\s+/g, ' ');
+    expect(rubric).toContain("names at least one evidence kind from the job type's list");
+    expect(rubric).toContain(String(c.input['evidence']).replace(/^./, (m) => m));
+  });
+});

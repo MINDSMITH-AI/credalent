@@ -23,7 +23,7 @@ import { cited, type Source } from '../citations.ts';
 // @16 and @17 (AIV-P1-523): the job type's "Evidence that counts" now reaches the prompt, and every evidenceExpected
 // names one of those evidence kinds, so a leadership job is not asked for a code repository alone.
 export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@16';
-// @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes. @13: @12's.
+// @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes. @13: @12's. @15: @14's. @17: @16's.
 const INLINE_LIST_VERSION = 'jobs.draftCompetencies@17';
 
 // shortcut: a description with more than 12 work needs may lose needs when the model will not merge them (seen on

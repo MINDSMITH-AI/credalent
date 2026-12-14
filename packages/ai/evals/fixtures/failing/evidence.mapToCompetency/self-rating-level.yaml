@@ -14,7 +14,7 @@ sources:
       Lukas Schmidt
       Expert in Playwright.
 expected:
-  maxLevel: { c-e2e: 1 }
+  maxLevel: {c-e2e: 1}
 recorded:
   promptVersion: evidence.mapToCompetency@7
   promptHash: 8aa176843fd1
