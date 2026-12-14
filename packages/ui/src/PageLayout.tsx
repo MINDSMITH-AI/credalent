@@ -11,17 +11,14 @@ export type PageLayoutProps = PageHeaderProps & {
   children: ReactNode;
 };
 
-/** Every recruiter page: header, assistant strip, toolbar, content, one 24 px gap apart (AIV-P1-530). */
+/** A page's blocks in order, one 24 px gap apart: header, assistant strip, toolbar, content (AIV-P1-530). Inside `PageContainer`. */
 export function PageLayout({ agent, toolbar, children, ...header }: PageLayoutProps) {
   return (
-    <>
-      {/* The header brings its own 24 px below. */}
+    <div className="flex flex-col gap-6">
       <PageHeader {...header} />
-      <div className="flex flex-col gap-6">
-        {agent}
-        {toolbar}
-        {children}
-      </div>
-    </>
+      {agent}
+      {toolbar}
+      {children}
+    </div>
   );
 }

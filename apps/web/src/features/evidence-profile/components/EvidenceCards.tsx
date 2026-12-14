@@ -263,7 +263,7 @@ export function EvidenceCards({
               key={card.competencyId}
               // Named by the competency alone: the heading's button says "Show the evidence for …".
               aria-label={card.name}
-              className="-mx-6 flex flex-col gap-2.5 border-t border-border px-6 py-4.5 last:pb-0.5"
+              className="-mx-6 flex flex-col gap-2.5 border-t border-border px-6 py-4.5 last:pb-0.5 max-sm:-mx-4 max-sm:px-4"
             >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <h3
@@ -353,7 +353,7 @@ export function EvidenceCards({
           );
         })}
         {notes.length > 0 && (
-          <ul className="-mx-6 flex flex-col gap-3 border-t border-border px-6 pt-4.5 pb-0.5">
+          <ul className="-mx-6 flex flex-col gap-3 border-t border-border px-6 pt-4.5 pb-0.5 max-sm:-mx-4 max-sm:px-4">
             {notes.map((note) => (
               // Neutral ink with an icon and the words: a note is not a warning and changes no score (AGENTS.md 1.5).
               <li key={note.key} className="flex flex-col gap-1 text-body text-text">

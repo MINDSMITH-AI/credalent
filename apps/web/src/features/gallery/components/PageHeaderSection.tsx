@@ -55,8 +55,8 @@ function PageSystem() {
   const { prompt, suggestion, can, ...words } = h.agent;
   return (
     <AgentPreferenceProvider value={{ hidden, onChange: setHidden, ...words }}>
-      <PageHeader as="h2" title={h.title} description={h.lead} />
       <div className="flex flex-col gap-6">
+        <PageHeader as="h2" title={h.title} description={h.lead} />
         <Agent
           prompt={prompt}
           suggestions={[{ id: 'a', label: suggestion }]}

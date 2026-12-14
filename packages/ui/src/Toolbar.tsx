@@ -47,7 +47,7 @@ export function ToolbarSelect({ label, value, options, onValueChange }: ToolbarS
         id={id}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
-        className="h-full min-w-0 flex-1 cursor-pointer appearance-none truncate rounded-control bg-transparent pe-9 text-body font-bold text-text"
+        className="-my-px h-11 min-w-0 flex-1 cursor-pointer appearance-none truncate rounded-control bg-transparent pe-9 text-body font-bold text-text"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

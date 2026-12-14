@@ -22,6 +22,8 @@ export type DataTableColumn<Row> = {
   basis?: { kind: ValueBasisKind; label: string };
   /** The column's width ("6rem"), for a narrow column whose header must not be squeezed. */
   width?: string;
+  /** The row actions column (`RowActions`): last, as narrow as its icons, its header read but not drawn. */
+  actions?: boolean;
 };
 
 export type SortDirection = 'ascending' | 'descending';
@@ -213,7 +215,14 @@ export function DataTable<Row>({
             </td>
           )}
           {columns.map((column) => (
-            <td key={column.id} className={cx(cellBase, column.numeric ? 'tabular-nums' : undefined, 'text-start')}>
+            <td
+              key={column.id}
+              className={cx(
+                cellBase,
+                column.numeric ? 'tabular-nums' : undefined,
+                column.actions ? 'text-end' : 'text-start',
+              )}
+            >
               {column.cell(row)}
             </td>
           ))}
@@ -273,7 +282,8 @@ export function DataTable<Row>({
           state={cardState}
         />
       ) : (
-        <div ref={focusWhenScrolling} className="min-h-0 overflow-auto">
+        // Positioned, so a visually hidden (absolute) label inside stays in the clip and never widens the page.
+        <div ref={focusWhenScrolling} className="relative min-h-0 overflow-auto">
           {/* data-dense: the one place a compact button is 36px (with a fine pointer). */}
           <table
             data-dense
@@ -310,7 +320,13 @@ export function DataTable<Row>({
                       // shortcut: a sort change is not announced live (some screen readers ignore an aria-sort change),
                       // upgrade with a polite status message if user testing shows people miss it.
                       aria-sort={active ? sort?.direction : undefined}
-                      className={cx(cellBase, 'text-start', column.width && 'whitespace-nowrap', sortable && 'py-0')}
+                      className={cx(
+                        cellBase,
+                        'text-start',
+                        column.actions && 'w-px',
+                        column.width && 'whitespace-nowrap',
+                        sortable && 'py-0',
+                      )}
                     >
                       {sortable ? (
                         <button
@@ -327,7 +343,7 @@ export function DataTable<Row>({
                           <SortIcon direction={active ? sort?.direction : undefined} />
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className={column.actions ? 'sr-only' : 'inline-flex items-center gap-1.5'}>
                           {column.header}
                           {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
                         </span>

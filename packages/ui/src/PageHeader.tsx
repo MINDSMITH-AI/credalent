@@ -15,10 +15,10 @@ export type PageHeaderProps = {
   actionsTop?: boolean;
 };
 
-/** The header every recruiter page starts with (AIV-P1-338): back link, H1, one line, actions. */
+/** The header every page starts with (AIV-P1-338): back link, H1, one line, actions. `PageContainer` spaces it. */
 export function PageHeader({ breadcrumb, title, description, actions, as: Title = 'h1', actionsTop }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {breadcrumb}
       <div
         className={`flex flex-col gap-3 md:flex-row ${actionsTop ? 'md:items-start' : 'md:items-center'} md:justify-between md:gap-4`}

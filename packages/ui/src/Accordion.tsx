@@ -76,13 +76,14 @@ export function Accordion({
   if (toggleLabel) {
     return (
       <div className={cx('border-t border-border', className)}>
-        <div className="flex items-center gap-4 py-3 ps-6 pe-4 text-label">
+        <div className="flex items-center gap-4 py-3 ps-6 pe-4 text-label max-sm:flex-wrap">
           {leading}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 max-sm:basis-40">
             <div className="font-bold text-text">{title}</div>
             {meta && <div className="text-meta text-text-2">{meta}</div>}
           </div>
-          {action}
+          {/* On a phone the action takes its own line, under the title, so neither is squeezed (AIV-P1-530). */}
+          {action && <div className="contents max-sm:order-last max-sm:block max-sm:w-full max-sm:ps-13">{action}</div>}
           <button
             type="button"
             aria-expanded={shown}

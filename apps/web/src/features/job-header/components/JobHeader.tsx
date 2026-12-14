@@ -117,7 +117,7 @@ export function JobHeader({
   const marked = onDescription ? null : current;
   const heading = onDescription ? t('jobHeader.descriptionPage') : current && t(`jobHeader.stages.${current}`);
   return (
-    <div className="mb-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         breadcrumb={
           <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
@@ -167,7 +167,7 @@ export function JobHeader({
       />
       {/* AIV-P1-478: every tab says the job is closed; "Reopen job" is the header's own action, for admins and recruiters. */}
       {view.closed && (
-        <output className="mb-4 block">
+        <output className="block">
           <Note className="max-w-none">{t('jobHeader.closedBanner')}</Note>
         </output>
       )}
