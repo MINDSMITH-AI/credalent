@@ -1,6 +1,6 @@
 import { inProgress, type MyApplication } from '@credalent/candidate-accounts';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card } from '@credalent/ui';
+import { buttonClassName, Card, PageHeader } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 
@@ -25,18 +25,17 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
   );
   return (
     <div className="flex flex-col gap-7">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-title tracking-tight">{t('shell.myApplications')}</h1>
-        {applications.length > 0 && (
-          <p className="text-text-2">
-            {t('myApplications.summary', {
-              name: firstName,
-              applications: applications.filter((a) => inProgress(a.stage)).length,
-              requests: waiting.length,
-            })}
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title={t('shell.myApplications')}
+        description={
+          applications.length > 0 &&
+          t('myApplications.summary', {
+            name: firstName,
+            applications: applications.filter((a) => inProgress(a.stage)).length,
+            requests: waiting.length,
+          })
+        }
+      />
       {waiting.map(({ id, title, request }, i) => (
         <Card
           as="section"

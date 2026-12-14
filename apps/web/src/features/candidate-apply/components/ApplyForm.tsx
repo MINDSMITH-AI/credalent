@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Checkbox, FilePicker, Input, Label, Card } from '@credalent/ui';
+import { Button, buttonClassName, Checkbox, FilePicker, Input, Label, Card, PageHeader } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
@@ -56,23 +56,26 @@ function Message({ id, children }: { id: string; children: ReactNode }) {
 }
 
 /** The breadcrumb and the heading, on the form and on the sent state (the artboard keeps both). */
-function Crumbs({ title, slug }: { title: string; slug: string }) {
+function Heading({ title, slug, lead }: { title: string; slug: string; lead?: string }) {
   const t = useTranslations('candidate.apply');
   return (
-    <>
-      <nav aria-label={t('breadcrumb')} className="flex gap-1.5 text-meta text-text-2">
-        <Link href="/jobs" className="underline underline-offset-3">
-          {t('jobs')}
-        </Link>
-        <span aria-hidden>{'/'}</span>
-        <Link href={`/jobs/${slug}`} className="underline underline-offset-3">
-          {title}
-        </Link>
-        <span aria-hidden>{'/'}</span>
-        <span aria-current="page">{t('applyCrumb')}</span>
-      </nav>
-      <h1 className="font-display text-title tracking-tight">{t('title', { title })}</h1>
-    </>
+    <PageHeader
+      breadcrumb={
+        <nav aria-label={t('breadcrumb')} className="flex gap-1.5 text-meta text-text-2">
+          <Link href="/jobs" className="underline underline-offset-3">
+            {t('jobs')}
+          </Link>
+          <span aria-hidden>{'/'}</span>
+          <Link href={`/jobs/${slug}`} className="underline underline-offset-3">
+            {title}
+          </Link>
+          <span aria-hidden>{'/'}</span>
+          <span aria-current="page">{t('applyCrumb')}</span>
+        </nav>
+      }
+      title={t('title', { title })}
+      description={lead}
+    />
   );
 }
 
@@ -102,10 +105,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
           : null;
   return (
     <div className="flex flex-col gap-7">
-      <div className="flex max-w-205 flex-col gap-2">
-        <Crumbs title={title} slug={slug} />
-        <p className="max-w-[66ch] text-body text-text-2">{t('lead')}</p>
-      </div>
+      <Heading title={title} slug={slug} lead={t('lead')} />
       {/* Validated in the browser for the messages and again on the server; noValidate so the messages are ours. */}
       <form
         noValidate
@@ -285,7 +285,7 @@ export function ApplySent({
   const t = useTranslations('candidate.apply');
   return (
     <div className="flex max-w-205 flex-col gap-4">
-      <Crumbs title={title} slug={slug} />
+      <Heading title={title} slug={slug} />
       <output className="flex items-start gap-2.5 rounded-control border border-ok-border bg-ok-bg px-3.5 py-3 font-bold text-ok-text">
         <svg
           viewBox="0 0 24 24"

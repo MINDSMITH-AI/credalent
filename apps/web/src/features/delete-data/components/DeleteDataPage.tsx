@@ -1,40 +1,11 @@
 'use client';
 
 // AIV-P2-090: the page behind "Ask us to delete your data" in a candidate's email. No artboard draws it; it follows the
-// upload portal's public page (Portal.dc.html): the Credalent mark, one heading, one paragraph and one primary button.
+// upload portal's public page (Portal.dc.html), whose frame the route puts around it: one heading, one paragraph and one primary button.
 // AIV-P1-408: opening it emails a code to the address on file; the code field and button record the request once.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Input, Label, SuccessBanner } from '@credalent/ui';
-import Image from 'next/image';
-import type { ReactNode } from 'react';
 import type { DeleteDataModel } from '../domain/deleteData.ts';
-
-function Frame({ children }: { children: ReactNode }) {
-  const t = useTranslations();
-  return (
-    <div className="flex min-h-screen flex-col bg-bg text-text">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-[760px] items-center gap-2.5 px-[clamp(16px,4vw,32px)] py-3.5 font-display text-section font-bold">
-          <Image
-            src="/brand/credalent-mark.png"
-            alt=""
-            width={34}
-            height={34}
-            className="rounded-control ring-1 ring-border-strong"
-          />
-          {t('shell.wordmark')}
-        </div>
-      </header>
-      <main
-        id="content"
-        tabIndex={-1}
-        className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-[clamp(16px,4vw,32px)] py-10"
-      >
-        {children}
-      </main>
-    </div>
-  );
-}
 
 const heading = 'font-display text-hero font-bold text-balance';
 
@@ -42,12 +13,12 @@ const heading = 'font-display text-hero font-bold text-balance';
 export function DeleteLinkInvalid() {
   const t = useTranslations('deleteData');
   return (
-    <Frame>
+    <>
       <h1 className={heading}>{t('title')}</h1>
       <p role="alert" className="max-w-[62ch] text-lead leading-6 text-text-2">
         {t('invalid')}
       </p>
-    </Frame>
+    </>
   );
 }
 
@@ -59,7 +30,7 @@ export function DeleteDataPage({ model }: { model: DeleteDataModel }) {
   const canEnter =
     !done && model.opened === 'sent' && !['locked', 'codeExpired', 'invalid'].includes(model.result ?? '');
   return (
-    <Frame>
+    <>
       <h1 className={heading}>{t('title')}</h1>
       <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('body')}</p>
       <SuccessBanner>{done && t(model.result === 'recorded' ? 'recorded' : 'already')}</SuccessBanner>
@@ -101,6 +72,6 @@ export function DeleteDataPage({ model }: { model: DeleteDataModel }) {
           </Button>
         </form>
       )}
-    </Frame>
+    </>
   );
 }
