@@ -17,7 +17,9 @@ const personRow = (page: Page, name: string) =>
     .getByRole('listitem')
     .filter({ has: page.getByText(name, { exact: true }) });
 const names = (page: Page) =>
-  page.getByRole('region', { name: 'New applications, strongest first pass first' }).locator('li .font-bold');
+  page
+    .getByRole('region', { name: 'New applications, strongest first pass first' })
+    .locator('li .min-w-0.flex-1 > .font-bold');
 const openRow = async (page: Page, name: string) => {
   await page.getByRole('button', { name: `Show details for ${name}` }).click();
   return personRow(page, name);
