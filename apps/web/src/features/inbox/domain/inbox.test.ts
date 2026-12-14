@@ -2,7 +2,16 @@ import type { JobFirstPasses, NextStep } from '@credalent/assessment';
 import { worthYourTime } from '@credalent/assessment';
 import type { NewApplication, Source } from '@credalent/intake';
 import { describe, expect, it } from 'vitest';
-import { PAGE_SIZE, parseView, rowsInView, toInbox, type InboxJob } from './inbox.ts';
+import {
+  PAGE_SIZE,
+  parseView,
+  rowsFromSource,
+  rowsInView,
+  sourcesIn,
+  toInbox,
+  type InboxJob,
+  type InboxRow,
+} from './inbox.ts';
 
 // AIV-P1-021: the Inbox fold. The Inbox artboard's applicants, synthetic cast only (docs/00-product/personas.md).
 const day = (d: number, h = 8) => new Date(Date.UTC(2026, 10, d, h));
@@ -220,5 +229,19 @@ describe('Scenario: Same CV to five roles', () => {
     expect(sameCv(jobsWith([['linkedin', day(12), cv('a')]]))).toBe(false);
     expect(sameCv(jobsWith([['linkedin', day(12), cv('a')]], [['linkedin', day(13), cv('b')]]))).toBe(false);
     expect(sameCv(jobsWith([['linkedin', day(12), cv('a')]], [['spreadsheet', day(13)]]))).toBe(false);
+  });
+});
+
+describe('AIV-P3-018: the source filter', () => {
+  const people = [
+    { personId: 'a', sources: ['linkedin'] },
+    { personId: 'b', sources: ['careers_page'] },
+    { personId: 'c', sources: ['careers_page', 'linkedin'] },
+  ] as InboxRow[];
+  it('keeps everyone who arrived by the source, loses nobody for no source, and never reorders', () => {
+    expect(rowsFromSource(people, 'linkedin').map((r) => r.personId)).toEqual(['a', 'c']);
+    expect(rowsFromSource(people, 'careers_page').map((r) => r.personId)).toEqual(['b', 'c']);
+    expect(rowsFromSource(people, null)).toBe(people);
+    expect(sourcesIn({ rows: people, worth: [] })).toEqual(['linkedin', 'careers_page']);
   });
 });

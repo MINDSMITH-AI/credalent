@@ -20,6 +20,7 @@ const form: ApplyForm = {
   location: '',
   cvFileId: FILE,
   links: ['https://github.com/example/llm-eval-harness'],
+  source: 'careers_page',
 };
 const signedIn = { accountId: ACCOUNT, verifiedEmail: 'sara.alqahtani@example.com' };
 
@@ -85,6 +86,7 @@ describe('submitApplication', () => {
       },
       fileIds: [FILE],
       links: ['https://github.com/example/llm-eval-harness'],
+      source: 'careers_page',
     });
     expect(recordConsent).toHaveBeenCalledWith(expect.anything(), {
       purpose: 'apply_to_job',
@@ -107,6 +109,16 @@ describe('submitApplication', () => {
         subject: { type: 'application', id: APPLICATION },
         after: { jobId: JOB, source: 'careers_page' },
       },
+    );
+  });
+
+  it('Scenario: a LinkedIn-tagged link records LinkedIn on the application and in the audit entry', async () => {
+    const { ports, receive, record } = setup();
+    await submitApplication(ports, { workspaceId: WS, jobId: JOB }, { ...form, source: 'linkedin' }, signedIn);
+    expect(receive).toHaveBeenCalledWith(ctx, expect.objectContaining({ source: 'linkedin' }));
+    expect(record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ after: { jobId: JOB, source: 'linkedin' } }),
     );
   });
 

@@ -1,6 +1,6 @@
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { IntakeStore } from '../application/applications.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
@@ -76,7 +76,9 @@ export function intakeStore(tx: Tx): IntakeStore {
           and(
             eq(applicationSource.workspaceId, workspaceId),
             eq(applicationSource.applicationId, applicationId),
-            eq(applicationSource.source, 'careers_page'),
+            // The apply form's own arrivals (careers page, or LinkedIn-tagged: AIV-P3-018), never a source a recruiter
+            // recorded as LinkedIn: that must not refuse the candidate, nor tell them the workspace holds them.
+            or(eq(applicationSource.source, 'careers_page'), isNotNull(applicationSource.applyKey)),
           ),
         )
         .limit(1);
@@ -314,6 +316,31 @@ export function intakeStore(tx: Tx): IntakeStore {
         )
         .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
       return row?.total ?? 0;
+    },
+    async countBySource(workspaceId, jobId) {
+      const rows = await tx
+        .select({
+          source: applicationSource.source,
+          total: sql<number>`count(distinct ${application.id})`.mapWith(Number),
+        })
+        .from(application)
+        .innerJoin(
+          applicationSource,
+          and(
+            eq(applicationSource.workspaceId, application.workspaceId),
+            eq(applicationSource.applicationId, application.id),
+          ),
+        )
+        // A member's added work link is stored as a `recruiter` source: not an arrival, so not counted.
+        .where(
+          and(
+            eq(application.workspaceId, workspaceId),
+            eq(application.jobId, jobId),
+            ne(applicationSource.source, 'recruiter'),
+          ),
+        )
+        .groupBy(applicationSource.source);
+      return Object.fromEntries(rows.map((row) => [row.source, row.total]));
     },
     // shortcut: people are read through the application, so a manual merge after the save counts as merged in it;
     // keep the person each arrival was filed under on the source if recruiters find that confusing.

@@ -211,6 +211,13 @@ export function rowsInView(data: InboxData, view: View): InboxRow[] {
 }
 
 /** AIV-P1-333: the views with people in them, and the open one even when empty (a move may have just emptied it). */
+/** The people who arrived by `source` (a person may have several arrivals), or everyone for null. Filters only; never ranks (AGENTS.md 1.5). */
+export const rowsFromSource = (rows: InboxRow[], source: Source | null): InboxRow[] =>
+  source ? rows.filter((row) => row.sources.includes(source)) : rows;
+
+/** The sources present among the Inbox's people, for the filter's options. */
+export const sourcesIn = (data: InboxData): Source[] => [...new Set(data.rows.flatMap((row) => row.sources))];
+
 export const shownViews = (data: InboxData, open: View): View[] =>
   VIEWS.filter((view) => view === open || rowsInView(data, view).length > 0);
 

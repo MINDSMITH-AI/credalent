@@ -15,6 +15,14 @@ export const SOURCES = [
 ] as const;
 export type Source = (typeof SOURCES)[number];
 
+/** The sources the candidate site's apply form can record: a LinkedIn-tagged link, else the careers page (AIV-P3-018). */
+export const APPLY_SOURCES = ['linkedin', 'careers_page'] as const satisfies readonly Source[];
+export type ApplySource = (typeof APPLY_SOURCES)[number];
+
+/** Anything but the exact tag `linkedin` (unknown, repeated, malformed) is the careers page: no arbitrary value is kept. */
+export const normalizeApplySource = (value: unknown): ApplySource =>
+  value === 'linkedin' ? 'linkedin' : 'careers_page';
+
 /**
  * Where an application stands. There is no rejected stage: nothing rejects a candidate automatically, and a person
  * who decides against one records it in the decision pack (AIV-P1-114: `interview` once a person chose them for

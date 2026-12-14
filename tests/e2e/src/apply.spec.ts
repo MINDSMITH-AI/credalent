@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 
 // AIV-P3-008, journey J5 step 6: the apply form at /jobs/[slug]/apply, for the five synthetic jobs published
@@ -115,6 +116,44 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
     }),
   ).toBeVisible();
   await expect(page.getByLabel('Full name')).toHaveValue(name);
+});
+
+test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-up, and the recruiter Inbox says LinkedIn', async ({
+  page,
+  browser,
+}) => {
+  const email = newAddress('amal.nasser');
+  const name = `Amal Nasser ${email.replace(/\D/g, '')}`;
+  await page.goto('/jobs');
+  await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).click();
+  const href = await page.getByRole('link', { name: 'Apply' }).getAttribute('href');
+  // The tag rides in the page's own address through sign-up, so it belongs to this job's form only.
+  await page.goto(`${href}?source=linkedin`);
+  await page.getByRole('main').getByRole('link', { name: 'Create free account' }).click();
+  await completeCandidateSignUp(page, name, email);
+  await expect(page).toHaveURL(/\/jobs\/[a-z0-9-]+\/apply\?source=linkedin$/);
+  await expect(formHeading(page, 'Senior AI Engineer')).toBeVisible();
+  await consent(page).check();
+  await send(page).click();
+  await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
+
+  const recruiter = await (await browser.newContext()).newPage();
+  await signIn(recruiter, { email: EMPLOYER });
+  await recruiter.goto('/app/inbox');
+  const row = recruiter
+    .getByRole('region', { name: 'New applications, strongest first pass first' })
+    .getByRole('listitem')
+    .filter({ has: recruiter.getByText(name, { exact: true }) });
+  await recruiter.getByRole('button', { name: `Show details for ${name}` }).click();
+  await expect(row).toContainText('LinkedIn');
+  // The source filter lists LinkedIn once two sources are in the Inbox.
+  await recruiter.getByLabel('Source').selectOption({ label: 'LinkedIn' });
+  await expect(row).toBeVisible();
+  // Keyboard: the filter is a labelled select, reached and changed from the keyboard.
+  await recruiter.getByLabel('Source').focus();
+  await expect(recruiter.getByLabel('Source')).toBeFocused();
+  await expectAccessibleInBothThemes(recruiter);
+  await recruiter.context().close();
 });
 
 test('Scenario: A failed sign-in keeps the job chosen, and signing in returns to its form', async ({ page }) => {

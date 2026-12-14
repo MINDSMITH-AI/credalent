@@ -1,5 +1,9 @@
 import { forbidden } from 'next/navigation';
+import { applicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
+import { loadSourceCounts } from '@/features/application-links/server.ts';
 import { loadAddCvs } from '@/features/import/services/loadAddCvs.ts';
+import { env } from '@/server/env';
+import { pilotMode } from '@/server/flags';
 import { loadJob } from '../loadJob.ts';
 import { jobPageMetadata } from '../metadata.ts';
 import { ImportClient } from './ImportClient.tsx';
@@ -19,5 +23,17 @@ export default async function ImportPage({ params }: PageProps<'/app/jobs/[jobId
   if (loaded.header.job.stage === 'closed') return null;
   const view = await loadAddCvs(loaded.header.job.id);
   if (!view) return null;
-  return <ImportClient view={view} jobId={loaded.header.job.id} jobTitle={loaded.header.job.title} />;
+  const { header } = loaded;
+  // Links only while published, and never while pilot mode closes the candidate site (AIV-P2-094).
+  const links =
+    header.job.published && !pilotMode() ? applicationLinks(env().AUTH_URL, header.publicSlug ?? null) : null;
+  return (
+    <ImportClient
+      view={view}
+      jobId={header.job.id}
+      jobTitle={header.job.title}
+      links={links}
+      counts={await loadSourceCounts(header.job.id)}
+    />
+  );
 }

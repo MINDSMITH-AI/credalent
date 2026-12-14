@@ -1,5 +1,6 @@
 import type { applicationsNotice, CodeAnchors, Competency, Rubric, RubricStatus } from '@credalent/jobs';
 import { z } from 'zod';
+import type { ApplicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 
 /** One line of the approval history: who approved and when, or the change that made the next version. */
@@ -136,6 +137,8 @@ export type PublicationView = {
   approved: boolean;
   /** The candidate site's slug while published, for "View public listing"; null while pilot mode closes the site. */
   slug: string | null;
+  /** The direct and LinkedIn application links to copy (AIV-P3-018); null without a public origin or while the site is closed. */
+  links: ApplicationLinks | null;
   /** How the candidate site names the employer, from the last time it was published. */
   descriptor: string | null;
   /** How many competencies candidates see. */

@@ -15,6 +15,7 @@
 // - "Assess all N" (InboxBulk's AssessAll) previews everyone in the open view, up to the bulk limit (over it, the
 //   button says so), and moves nobody until the person confirms; "Run first pass on N" stays the page's one primary
 //   while anyone waits for a first pass;
+// - The Source filter (AIV-P3-018) is not on the R-Inbox artboard: a labelled Select above the list, shown once two sources are in the Inbox;
 // - "Applied via link" and the like are the person's sources in words; the assistant strip shows only for a member
 //   who may ask (`onAsk`);
 // - the Note reads "First pass only. A full assessment collects evidence for every competency.", not "all six": the
@@ -24,7 +25,19 @@
 // - AIV-P2-140: "Was archived on 3 Dec 2026", a neutral chip with the archive icon; no artboard draws it.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, buttonClassName, Card, Checkbox, Empty, FilterTabs, Toolbar } from '@credalent/ui';
+import type { Source } from '@credalent/intake';
+import {
+  Agent,
+  Button,
+  buttonClassName,
+  Card,
+  Checkbox,
+  Empty,
+  FilterTabs,
+  Label,
+  Select,
+  Toolbar,
+} from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { rowsInView, shownViews, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
@@ -41,6 +54,9 @@ export type InboxView =
       status: 'ready';
       data: InboxData;
       view: View;
+      source: Source | null;
+      sources: Source[];
+      onSourceChange: (source: string) => void;
       rows: InboxRow[];
       total: number;
       onViewChange: (view: string) => void;
@@ -74,6 +90,7 @@ export function Inbox({
 }) {
   const t = useTranslations('inbox');
   const titles = useTranslations('mcp.titles');
+  const ts = useTranslations('addApplicants.sources');
   const ready = view.status === 'ready' ? view : null;
   const selected = bulk?.selectedIds ?? [];
   // The legend shows once, under the first bar that is drawn.
@@ -112,6 +129,19 @@ export function Inbox({
             />
           }
         />
+      )}
+      {ready && ready.sources.length > 1 && (
+        <div className="flex flex-col gap-1 self-start">
+          <Label htmlFor="inbox-source">{t('sourceLabel')}</Label>
+          <Select id="inbox-source" value={ready.source ?? ''} onChange={(e) => ready.onSourceChange(e.target.value)}>
+            <option value="">{t('allSources')}</option>
+            {ready.sources.map((source) => (
+              <option key={source} value={source}>
+                {ts(source)}
+              </option>
+            ))}
+          </Select>
+        </div>
       )}
       <Card
         as="section"
