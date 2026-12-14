@@ -4,7 +4,7 @@ import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
-  IconButton,
+  RowActions,
   DataTable,
   Dialog,
   DialogClose,
@@ -23,7 +23,7 @@ type Row = ClientRow & { label: ReactNode; jobs: ReactNode; actions: ReactNode }
 const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: keyof Messages['clients']['columns'] })[] = [
   { id: 'name', cell: (row) => row.label },
   { id: 'openJobs', cell: (row) => row.jobs },
-  { id: 'actions', cell: (row) => row.actions },
+  { id: 'actions', actions: true, cell: (row) => row.actions },
 ];
 
 /**
@@ -56,28 +56,29 @@ export function ClientsList({ view }: { view: ClientsView }) {
     ),
     jobs: t('openJobs', { count: row.openJobs }),
     actions: !row.archived && (
-      <span className="flex flex-wrap gap-2">
-        {/* Icon buttons, their words in a tooltip and the name (AIV-P1-319). */}
-        <IconButton
-          variant="ghost"
-          label={t('rename')}
-          icon={<Pencil aria-hidden="true" className="size-4" />}
-          aria-label={t('renameFor', { name: row.name })}
-          onClick={opened(() => view.onRenameOpen(row))}
-        />
-        <IconButton
-          variant="ghost"
-          label={t('archive')}
-          icon={<Archive aria-hidden="true" className="size-4" />}
-          aria-label={t('archiveFor', { name: row.name })}
-          onClick={opened(() => view.onArchiveOpen(row))}
-        />
-      </span>
+      <RowActions
+        actions={[
+          {
+            id: 'rename',
+            label: t('rename'),
+            name: t('renameFor', { name: row.name }),
+            icon: <Pencil aria-hidden="true" className="size-4" />,
+            onClick: opened(() => view.onRenameOpen(row)),
+          },
+          {
+            id: 'archive',
+            label: t('archive'),
+            name: t('archiveFor', { name: row.name }),
+            icon: <Archive aria-hidden="true" className="size-4" />,
+            onClick: opened(() => view.onArchiveOpen(row)),
+          },
+        ]}
+      />
     ),
   }));
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <SuccessBanner>{view.done && t(`done.${view.done}`)}</SuccessBanner>
       {view.error === 'failed' && (
         <p role="alert" className="text-body font-bold text-err-text">

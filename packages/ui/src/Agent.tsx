@@ -129,7 +129,7 @@ export function Agent({ prompt, suggestions, onSelect, actions, confirmNote, cla
               ref={index === 0 ? focus : undefined}
               type="button"
               onClick={() => onSelect(s.id)}
-              className="inline-flex min-h-11 items-center rounded-full border border-ai-border bg-surface px-4 text-meta font-bold text-ai-text"
+              className="inline-flex min-h-11 items-center rounded-full border border-ai-border bg-surface px-4 text-meta leading-tight font-bold text-ai-text"
             >
               {s.label}
             </button>

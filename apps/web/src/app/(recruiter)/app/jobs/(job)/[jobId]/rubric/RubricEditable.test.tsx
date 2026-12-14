@@ -85,10 +85,8 @@ describe('The head Approve and the assistant strip', () => {
     ask = vi.fn();
     show();
     expect(screen.getByRole('button', { name: 'Approve scoring guide' })).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Compare with our last scoring guide for a similar job' }),
-    );
-    expect(ask).toHaveBeenCalledWith('Compare with our last scoring guide for a similar job');
+    await userEvent.click(screen.getByRole('button', { name: 'Which competency carries the most weight?' }));
+    expect(ask).toHaveBeenCalledWith('Which competency carries the most weight?');
     await userEvent.click(screen.getByRole('button', { name: 'Edit scoring guide' }));
     expect(screen.queryByRole('button', { name: 'Approve scoring guide' })).toBeNull();
     expect(screen.queryByText('Ask Credalent, or let your agent do it')).toBeNull();

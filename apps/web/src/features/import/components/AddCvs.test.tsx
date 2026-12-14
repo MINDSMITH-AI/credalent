@@ -113,8 +113,8 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     expect(screen.getByRole('link', { name: 'Choose a file' }).getAttribute('href')).toBe('/app/jobs/j1/import/sheet');
     expect(screen.getByText('Add CVs from this chat')).toBeTruthy();
     expect(screen.getByText('Get a link to add CVs')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Add the CVs from my last email' }));
-    expect(onAsk).toHaveBeenCalledWith('Add the CVs from my last email');
+    // AIV-P1-530: every suggestion does something; there is no email the assistant could read.
+    expect(screen.queryByRole('button', { name: /last email/ })).toBeNull();
     // No CV yet: no progress card.
     expect(screen.queryByText(/Just scored|Reading|Done\./)).toBeNull();
     expect(screen.queryByRole('list', { name: 'Progress of each CV' })).toBeNull();

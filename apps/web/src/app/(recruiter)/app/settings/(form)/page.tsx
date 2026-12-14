@@ -18,8 +18,8 @@
 // - Data and privacy shows where data is hosted (UAE North); "Keep candidate data for" is not built, so it is not drawn;
 // - Plan and billing has nothing built (AIV-P5-013): the area says "Not yet available" and "See plans" is not drawn;
 // - each section inside an area keeps its own heading and its one primary button, as they are separate forms;
-// - the Agent strip's suggestion asks Ask Credalent and is drawn only when the member may ask; no MCP tool name is drawn until the
-//   tool it names is confirmed;
+// - the Agent strip's suggestion opens "Invite member" and is drawn only for an admin who may invite; no MCP tool name
+//   is drawn until the tool it names is confirmed;
 // - anyone but an admin reads every area, with "Only an admin can change these settings" under the intro and no save
 //   buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients.
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
@@ -27,7 +27,7 @@ import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/w
 import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
 import { loadMembers } from '@/features/members/services/loadMembers.ts';
-import { type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
+import { SettingsAreas, type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
 import { Chip, Note, PageLayout } from '@credalent/ui';
 import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 'lucide-react';
 import { requireScreen } from '@/features/shell/services/request.ts';
@@ -39,7 +39,6 @@ import { BrandingClient } from './BrandingClient.tsx';
 import { ClientsClient } from './ClientsClient.tsx';
 import { IntegrationsClient } from './IntegrationsClient.tsx';
 import { MembersClient } from './MembersClient.tsx';
-import { SettingsAreasClient } from './SettingsAreasClient.tsx';
 import { HiringDefaultsClient } from './SettingsClient.tsx';
 
 export const generateMetadata = screenMetadata('settings');
@@ -159,13 +158,15 @@ export default async function SettingsPage() {
   return (
     <PageLayout title={t('settings.title')} description={t('settings.description')}>
       {!canEdit && (
-        <p className="max-w-3xl rounded-card border border-border bg-surface-subtle p-4 text-body">
-          {t('settings.readOnly')}
-        </p>
+        <p className="rounded-card border border-border bg-surface-subtle p-4 text-body">{t('settings.readOnly')}</p>
       )}
-      <SettingsAreasClient
+      <SettingsAreas
         areas={areas}
-        agent={{ prompt: t('settings.agent.prompt'), suggestion: t('settings.agent.invite') }}
+        agent={
+          canEdit && members
+            ? { prompt: t('settings.agent.prompt'), suggestion: t('settings.agent.invite') }
+            : undefined
+        }
       />
     </PageLayout>
   );

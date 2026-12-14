@@ -103,7 +103,7 @@ export function MessageCandidates({
       {onAsk && (
         <Agent
           prompt={t('agent.prompt')}
-          suggestions={[{ id: t('agent.warmer'), label: t('agent.warmer') }]}
+          suggestions={[{ id: tNav('assistant.suggestions.job.1'), label: tNav('assistant.suggestions.job.1') }]}
           onSelect={onAsk}
           actions={[tNav('mcp.titles.send_interview_invitation')]}
         />

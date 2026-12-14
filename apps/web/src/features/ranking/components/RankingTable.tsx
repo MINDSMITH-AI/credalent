@@ -26,11 +26,11 @@ import {
   IconChip,
   DataTable,
   FilterTabs,
-  Input,
-  Label,
+  Toolbar,
+  ToolbarSearch,
+  ToolbarSelect,
   LevelMeter,
   Note,
-  Select,
   ReviewBadge,
   StatusBadge,
   SuccessBanner,
@@ -250,7 +250,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   // The component gives it the job and the previews (AIV-P1-332).
   { id: 'nextAction', cell: () => null },
   // "More actions": "Show competencies" and "Re-assess" (AIV-P1-332); the component gives it the panel and retry.
-  { id: 'actions', cell: () => null },
+  { id: 'actions', actions: true, cell: () => null },
 ];
 
 /**
@@ -371,16 +371,7 @@ export function RankingTable({
         <>
           <h2 className="font-display text-section text-text">{t('simple.everyone', { count: ready.assessed })}</h2>
           {/* AIV-P1-263: each bucket narrows the list shown; every row keeps its overall rank and nothing changes. */}
-          <FilterTabs
-            label={t('simple.filterLabel')}
-            value={ready.filters.suggestion}
-            onValueChange={(value) => ready.onFiltersChange({ suggestion: SUGGESTIONS.find((s) => s === value) ?? '' })}
-            tabs={[
-              { value: '', label: t('simple.filterAll'), count: ready.assessed },
-              ...SUGGESTIONS.map((s) => ({ value: s, label: t(`suggestion.${s}`), count: ready.counts[s] })),
-            ]}
-          />
-          <Toolbar view={ready} />
+          <RankingToolbar view={ready} />
         </>
       )}
       {ready?.canExport && ready.assessed === 0 && (
@@ -623,73 +614,52 @@ function ExportLink({ view }: { view: Extract<RankingTableView, { status: 'ready
   );
 }
 
-function Toolbar({ view }: { view: Extract<RankingTableView, { status: 'ready' }> }) {
+// One row for what narrows the list (AIV-P1-530): the buckets, then search, filters, export and columns.
+function RankingToolbar({ view }: { view: Extract<RankingTableView, { status: 'ready' }> }) {
   const t = useTranslations('ranking');
   const { filters, onFiltersChange } = view;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-80 min-w-55 flex-1">
-          <Label htmlFor="ranking-search" className="sr-only">
-            {t('search')}
-          </Label>
-          <svg {...icon} strokeWidth={2} className={iconAt}>
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <Input
-            id="ranking-search"
-            type="search"
-            className="ps-9"
-            placeholder={t('search')}
+    <Toolbar
+      label={t('toolbar')}
+      start={
+        // AIV-P1-263: each bucket narrows the list shown; every row keeps its overall rank and nothing changes.
+        <FilterTabs
+          bare
+          label={t('simple.filterLabel')}
+          value={filters.suggestion}
+          onValueChange={(value) => onFiltersChange({ suggestion: SUGGESTIONS.find((s) => s === value) ?? '' })}
+          tabs={[
+            { value: '', label: t('simple.filterAll'), count: view.assessed },
+            ...SUGGESTIONS.map((s) => ({ value: s, label: t(`suggestion.${s}`), count: view.counts[s] })),
+          ]}
+        />
+      }
+      end={
+        <>
+          <ToolbarSearch
+            label={t('search')}
             value={filters.query}
             onChange={(event) => onFiltersChange({ query: event.target.value })}
           />
-        </div>
-        <Label htmlFor="ranking-stage" className="sr-only">
-          {t('stageFilter')}
-        </Label>
-        <span className="relative">
-          <svg {...icon} strokeWidth={2} className={iconAt}>
-            {filterLines}
-          </svg>
-          <Select
-            id="ranking-stage"
-            className="w-auto ps-9"
+          <ToolbarSelect
+            label={t('stageFilter')}
             value={filters.stage}
-            onChange={(event) => onFiltersChange({ stage: view.stages.find((s) => s === event.target.value) ?? '' })}
-          >
-            <option value="">{t('stageAll')}</option>
-            {view.stages.map((stage) => (
-              <option key={stage} value={stage}>
-                {t('stageOption', { stage: t(`stages.${stage}`) })}
-              </option>
-            ))}
-          </Select>
-        </span>
-        <Label htmlFor="ranking-missing" className="sr-only">
-          {t('missingFilter')}
-        </Label>
-        <span className="relative">
-          <svg {...icon} strokeWidth={2} className={iconAt}>
-            {filterLines}
-          </svg>
-          <Select
-            id="ranking-missing"
-            className="w-auto ps-9"
+            options={[
+              { value: '', label: t('stageAll') },
+              ...view.stages.map((stage) => ({ value: stage, label: t(`stages.${stage}`) })),
+            ]}
+            onValueChange={(value) => onFiltersChange({ stage: view.stages.find((s) => s === value) ?? '' })}
+          />
+          <ToolbarSelect
+            label={t('missingFilter')}
             value={filters.missing}
-            onChange={(event) => onFiltersChange({ missing: event.target.value })}
-          >
-            <option value="">{t('missingAny')}</option>
-            {view.missingChoices.map((name) => (
-              <option key={name} value={name}>
-                {t('missingOption', { name })}
-              </option>
-            ))}
-          </Select>
-        </span>
-        {/* "Compare top 3" moved to the page's header with Simple mode (AIV-P1-263, board S.3). */}
-        <div className="ms-auto flex items-center gap-2">
+            options={[
+              { value: '', label: t('missingAny') },
+              ...view.missingChoices.map((name) => ({ value: name, label: name })),
+            ]}
+            onValueChange={(missing) => onFiltersChange({ missing })}
+          />
+          {/* "Compare top 3" moved to the page's header with Simple mode (AIV-P1-263, board S.3). */}
           <ExportLink view={view} />
           {/* shortcut: a native disclosure, so a click outside does not close it; use a menu component once
               @credalent/ui has one. */}
@@ -703,7 +673,7 @@ function Toolbar({ view }: { view: Extract<RankingTableView, { status: 'ready' }
               </svg>
               {t('columnsMenu')}
             </summary>
-            <fieldset className="absolute end-0 z-20 mt-1 flex min-w-56 flex-col rounded-card border border-border bg-surface-raised px-3 py-2 shadow-pop">
+            <fieldset className="absolute end-0 z-20 mt-1 flex min-w-56 flex-col rounded-card border border-border bg-surface-raised px-3 py-2 shadow-pop max-md:start-0 max-md:end-auto">
               <legend className="sr-only">{t('columnsLegend')}</legend>
               {HIDEABLE_COLUMNS.map((column) => (
                 <Checkbox
@@ -715,9 +685,9 @@ function Toolbar({ view }: { view: Extract<RankingTableView, { status: 'ready' }
               ))}
             </fieldset>
           </details>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }
 
@@ -731,8 +701,6 @@ const icon = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 } as const;
-const iconAt = 'pointer-events-none absolute start-3 top-3 z-10 size-4 text-text-3';
-const filterLines = <path d="M4 6h16M7 12h10M10 18h4" />;
 const isHideable = (id: string): id is HideableColumn => HIDEABLE_COLUMNS.some((column) => column === id);
 
 /** Escape closes the Columns menu and returns focus to its button (AIV-P1-165 §17). */

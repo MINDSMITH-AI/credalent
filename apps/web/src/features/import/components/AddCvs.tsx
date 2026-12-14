@@ -97,12 +97,9 @@ export function AddCvs({ view, hrefs, onFiles, upload, onAsk }: AddCvsProps) {
       {onAsk && (
         <Agent
           prompt={t('agent.prompt')}
-          suggestions={[
-            { id: 'email', label: t('agent.email') },
-            { id: 'addCvs', label: titles('add_cvs_from_chat') },
-          ]}
+          suggestions={[{ id: 'addCvs', label: titles('add_cvs_from_chat') }]}
           // The dialog's preview and confirmation stay: nothing is added until the recruiter confirms.
-          onSelect={(id) => (id === 'addCvs' ? upload.onOpenChange(true) : onAsk(t('agent.email')))}
+          onSelect={() => upload.onOpenChange(true)}
           actions={[titles('get_cv_upload_link')]}
           confirmNote={t('agent.confirmNote')}
         />

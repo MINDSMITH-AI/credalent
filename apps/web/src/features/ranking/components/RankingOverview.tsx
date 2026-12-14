@@ -3,7 +3,7 @@
 // top 3" and the primary "Request evidence", the assistant strip and four Kpis. Deviations are listed on RankedList.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, CheckIcon, ClockIcon, Kpi, PeopleIcon, Tile, buttonClassName } from '@credalent/ui';
+import { Agent, Button, CheckIcon, ClockIcon, Kpi, PageHeader, PeopleIcon, Tile, buttonClassName } from '@credalent/ui';
 import { Gauge } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -55,40 +55,39 @@ export function RankingOverview({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          {/* The job header above holds the page's h1 (the job's title). */}
-          <h2 className="text-title text-text">{t('board.title')}</h2>
-          <p className="text-body text-text-2">
-            {jobTitle ? t('board.lead', { job: jobTitle }) : t('board.leadNoJob')}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {compareTopHref && (
-            <Link
-              href={compareTopHref}
-              className={buttonClassName(primary && !onRequestEvidence ? 'primary' : 'secondary')}
-            >
-              {t('compareTop', { count: TOP })}
-            </Link>
-          )}
-          {onRequestEvidence && (
-            <Button
-              variant={primary ? 'primary' : 'secondary'}
-              // Named apart from the bulk bar's "Request evidence": who it asks (WCAG 2.4.6); the visible words lead it.
-              aria-label={
-                counts.moreEvidence > asked
-                  ? t('board.requestFirstNeeded', { asked, total: counts.moreEvidence })
-                  : t('board.requestNeeded', { total: asked })
-              }
-              onClick={onRequestEvidence}
-            >
-              {/* More than one preview takes: the button says it asks the first ones only (AIV-P1-277). */}
-              {counts.moreEvidence > asked ? t('simple.requestFirst', { count: asked }) : t('bulk.request')}
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* The job header above holds the page's h1 (the job's title). */}
+      <PageHeader
+        as="h2"
+        title={t('board.title')}
+        description={jobTitle ? t('board.lead', { job: jobTitle }) : t('board.leadNoJob')}
+        actions={
+          <>
+            {compareTopHref && (
+              <Link
+                href={compareTopHref}
+                className={buttonClassName(primary && !onRequestEvidence ? 'primary' : 'secondary')}
+              >
+                {t('compareTop', { count: TOP })}
+              </Link>
+            )}
+            {onRequestEvidence && (
+              <Button
+                variant={primary ? 'primary' : 'secondary'}
+                // Named apart from the bulk bar's "Request evidence": who it asks (WCAG 2.4.6); the visible words lead it.
+                aria-label={
+                  counts.moreEvidence > asked
+                    ? t('board.requestFirstNeeded', { asked, total: counts.moreEvidence })
+                    : t('board.requestNeeded', { total: asked })
+                }
+                onClick={onRequestEvidence}
+              >
+                {/* More than one preview takes: the button says it asks the first ones only (AIV-P1-277). */}
+                {counts.moreEvidence > asked ? t('simple.requestFirst', { count: asked }) : t('bulk.request')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {onAsk && (
         <Agent

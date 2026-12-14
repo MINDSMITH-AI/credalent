@@ -13,7 +13,7 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 export function JobSaved() {
   const t = useTranslations('jobNew');
   return (
-    <section className="mb-6 flex max-w-2xl flex-col gap-2">
+    <section className="flex max-w-2xl flex-col gap-2">
       {/* RoleNew artboard: the ok note, a check and the words, so the colour never stands alone. */}
       <output
         tabIndex={-1}

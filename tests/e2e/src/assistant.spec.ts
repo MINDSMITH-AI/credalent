@@ -26,7 +26,7 @@ test.beforeAll(async () => {
 async function openDrawer(page: Page) {
   const drawer = page.getByRole('dialog', { name: 'Credalent assistant' });
   await expect(async () => {
-    await page.getByRole('button', { name: 'Ask Credalent' }).click();
+    await page.getByRole('button', { name: 'Ask Credalent', exact: true }).click();
     await expect(drawer).toBeVisible({ timeout: 1000 });
   }).toPass();
   return drawer;

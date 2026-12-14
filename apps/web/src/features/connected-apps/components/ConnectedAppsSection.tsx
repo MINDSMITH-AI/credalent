@@ -18,7 +18,7 @@ import {
   DataTable,
   Dialog,
   DialogFooter,
-  IconButton,
+  RowActions,
   type DataTableColumn,
 } from '@credalent/ui';
 import { Unplug } from 'lucide-react';
@@ -48,7 +48,7 @@ type Row = ConnectedApp & { action: ReactNode };
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'app' | 'actions' })[] = [
   { id: 'app', cell: (row) => <AppCell app={row} /> },
-  { id: 'actions', cell: (row) => row.action },
+  { id: 'actions', actions: true, cell: (row) => row.action },
 ];
 
 export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
@@ -59,20 +59,25 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
   const rows = view.apps.map((app) => ({
     ...app,
     action: (
-      <IconButton
-        label={t('disconnect')}
-        aria-label={t('disconnectFor', { app: app.name })}
-        icon={<Unplug aria-hidden="true" className="size-4" />}
-        onClick={(event) => {
-          trigger.current = event.currentTarget;
-          view.onDisconnect(app.id);
-        }}
+      <RowActions
+        actions={[
+          {
+            id: 'disconnect',
+            label: t('disconnect'),
+            name: t('disconnectFor', { app: app.name }),
+            icon: <Unplug aria-hidden="true" className="size-4" />,
+            onClick: (event) => {
+              trigger.current = event.currentTarget;
+              view.onDisconnect(app.id);
+            },
+          },
+        ]}
       />
     ),
   }));
   const { confirming } = view;
   return (
-    <section aria-labelledby="connected-apps-title" className="flex max-w-3xl flex-col gap-3">
+    <section aria-labelledby="connected-apps-title" className="flex flex-col gap-3">
       <h2 id="connected-apps-title" ref={heading} tabIndex={-1} className="font-display text-section text-text">
         {t('title')}
       </h2>

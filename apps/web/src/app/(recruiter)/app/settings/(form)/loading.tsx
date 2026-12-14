@@ -6,7 +6,7 @@ export default async function SettingsLoading() {
   return (
     <>
       <PageHeader title={t('settings.title')} />
-      <Card loading loadingLabel={t('settings.loading')} className="max-w-3xl" />
+      <Card loading loadingLabel={t('settings.loading')} />
     </>
   );
 }

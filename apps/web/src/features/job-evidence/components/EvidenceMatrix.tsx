@@ -44,7 +44,8 @@ import {
   Card,
   DataTable,
   FilterTabs,
-  IconButton,
+  Toolbar,
+  RowActions,
   Kpi,
   buttonClassName,
   type DataTableColumn,
@@ -148,27 +149,32 @@ function evidenceColumns(
       : []),
     {
       id: 'actions',
+      actions: true,
       header: t('actions'),
       cell: (row) => (
-        <span className="flex gap-1.5">
-          {/* Every row with a claim or a competency nothing on file speaks to (AIV-P1-466): the draft asks about it. */}
-          {onRequestRow && requestGroup(row) === 'notAsked' && needsRequest(ready?.columns ?? [], row) && (
-            <IconButton
-              label={t('requestRow')}
-              aria-label={t('requestRowName', { name: nameOf(row) })}
-              icon={<MailQuestion aria-hidden="true" className="size-4" />}
-              onClick={() => onRequestRow(row)}
-            />
-          )}
-          <Link
-            href={profile(row)}
-            aria-label={t('openEvidence', { name: nameOf(row) })}
-            title={t('openEvidenceShort')}
-            className={buttonClassName('secondary', 'iconOnly')}
-          >
-            <FileText aria-hidden="true" className="size-4" />
-          </Link>
-        </span>
+        <RowActions
+          actions={[
+            // Every row with a claim or a competency nothing on file speaks to (AIV-P1-466): the draft asks about it.
+            ...(onRequestRow && requestGroup(row) === 'notAsked' && needsRequest(ready?.columns ?? [], row)
+              ? [
+                  {
+                    id: 'request',
+                    label: t('requestRow'),
+                    name: t('requestRowName', { name: nameOf(row) }),
+                    icon: <MailQuestion aria-hidden="true" className="size-4" />,
+                    onClick: () => onRequestRow(row),
+                  },
+                ]
+              : []),
+            {
+              id: 'open',
+              label: t('openEvidenceShort'),
+              name: t('openEvidence', { name: nameOf(row) }),
+              icon: <FileText aria-hidden="true" className="size-4" />,
+              link: <Link href={profile(row)} />,
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -200,11 +206,17 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
       {ready && <Stats ready={ready} />}
       <div className="flex flex-col gap-3">
         {ready?.requests && (
-          <FilterTabs
-            label={t('filter.label')}
-            value={ready.filter}
-            onValueChange={(value) => ready.onFilter(FILTERS.find((f) => f === value) ?? 'all')}
-            tabs={FILTERS.map((f) => ({ value: f, label: t(`filter.${f}`), count: ready.counts[f] }))}
+          <Toolbar
+            label={t('filter.toolbar')}
+            start={
+              <FilterTabs
+                bare
+                label={t('filter.label')}
+                value={ready.filter}
+                onValueChange={(value) => ready.onFilter(FILTERS.find((f) => f === value) ?? 'all')}
+                tabs={FILTERS.map((f) => ({ value: f, label: t(`filter.${f}`), count: ready.counts[f] }))}
+              />
+            }
           />
         )}
         <ul
