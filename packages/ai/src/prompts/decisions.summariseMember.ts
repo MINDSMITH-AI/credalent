@@ -58,9 +58,9 @@ import { NUMBER_WORDS, ONE_COUNT } from './assessment.explainRanking.ts';
 // the card shows the snapshot's own strengths.
 // @11 (AIV-P1-499, post-merge ai-eval-live of @10): a closing rule: the recommendation line is not something the candidate
 // showed, so round1 never cites it and no strength rests on it, and the recommendation cites it. On main's live run @10
-// failed fatima-round1-shortlist (`too_many_strengths`, `not_backed`, the round1 rule) after passing 3 of 3 locally: the
+// failed fatima-round1-shortlist (`too_many_strengths`, `not_backed`; the round1 rule when reproduced locally) after passing 3 of 3 locally: the
 // model read "Round 1" in the line as a Round 1 note. Tried first, as an opening rule: a long "never a strength" block
-// (0 of 6) and a short one (hala-one-excerpt failed 2 of 4, huda-hold-product-judgement's judge 4 of 6, against 0 of 6
+// (passed 0 of 6) and a short one (hala-one-excerpt failed 2 of 4, huda-hold-product-judgement's judge 4 of 6, against 0 of 6
 // on @10): the model copied the prompt's example into a strength. As the last rule, 14 runs of fatima: every one
 // passed within its two attempts, 5 of 14 needing the second; huda and hala 5 of 5 each. Then `--live --repeat 3`: 41 of 42
 // case-runs passed (sara-advance's model action read "hold" once; the stored action is code's).
