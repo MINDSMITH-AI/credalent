@@ -1,7 +1,8 @@
 import { IntakeError } from '@credalent/intake';
+import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addApplicants, addApplicantsByLink, checkCvs } from './addApplicants.ts';
+import { addApplicants, addApplicantsByLink, checkCvs, discardCvs } from './addApplicants.ts';
 
 // AIV-P1-019: the action's own gate, with the workspace context, files and intake faked. Synthetic opaque ids only.
 const W1 = '0190d4a2-0000-7000-8000-000000000001';
@@ -16,6 +17,8 @@ const fake = vi.hoisted(() => ({
   receiveBatch: vi.fn(),
   checkBatch: vi.fn(),
   useUploadLink: vi.fn(),
+  discardUploads: vi.fn(),
+  getJob: vi.fn(),
   // How each workspace transaction ended: a thrown handler rolls back.
   ended: [] as ('committed' | 'rolled back')[],
 }));
@@ -48,7 +51,10 @@ vi.mock('@credalent/workspaces/composition', () => ({
     getWorkspace: async () => ({ synthetic: true }),
   }),
 }));
-vi.mock('@/server/files', () => ({ getFiles: () => ({ files: { findCleanUpload: fake.findCleanUpload } }) }));
+vi.mock('@/server/files', () => ({
+  getFiles: () => ({ files: { findCleanUpload: fake.findCleanUpload, discardUploads: fake.discardUploads } }),
+}));
+vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: fake.getJob }) }));
 vi.mock('@/server/intake', () => ({
   getIntake: () => ({
     receiveBatch: fake.receiveBatch,
@@ -144,7 +150,6 @@ describe('addApplicants', () => {
 
   // Scenario: No candidate data outside the database: a refused check logs its code only, never a file or a name.
   it('a refused check is "failed" and logs the code alone', async () => {
-    const { log } = await import('@credalent/observability');
     fake.checkBatch.mockRejectedValue(new IntakeError('batch_too_large'));
     expect(await checkCvs({ jobId: JOB, fileIds: [F1] })).toEqual({ ok: false, error: 'failed' });
     expect(log.warn).toHaveBeenCalledWith({ area: 'intake', 'error.code': 'batch_too_large' }, 'check refused');
@@ -233,5 +238,36 @@ describe('addApplicantsByLink', () => {
     fake.authorize.mockRejectedValue(new ForbiddenError());
     await expect(addApplicantsByLink(byLink)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     expect(fake.useUploadLink).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P1-530: discarding an abandoned upload.
+const discard = () => discardCvs({ jobId: JOB, fileIds: [F1] });
+describe('discardCvs', () => {
+  it("deletes through the files module for a job of the member's workspace", async () => {
+    fake.getJob.mockResolvedValue({ id: JOB });
+    await discard();
+    expect(fake.authorize).toHaveBeenCalledWith(ctx, 'candidate.create', undefined);
+    expect(fake.discardUploads).toHaveBeenCalledWith(ctx, [F1], expect.any(Function));
+  });
+
+  // SAFETY: mutation check: removed the getJob refusal from the discard action -> this test failed
+  it('a job outside the workspace, or a refused role, deletes nothing', async () => {
+    fake.getJob.mockResolvedValue(null);
+    await expect(discard()).rejects.toThrow();
+    fake.getJob.mockResolvedValue({ id: JOB });
+    fake.authorize.mockRejectedValue(new ForbiddenError());
+    await expect(discard()).rejects.toThrow('403');
+    expect(fake.discardUploads).not.toHaveBeenCalled();
+  });
+
+  it('a failed discard is logged with the file ids only, and still fails', async () => {
+    fake.getJob.mockResolvedValue({ id: JOB });
+    fake.discardUploads.mockRejectedValue(new TypeError('storage down'));
+    await expect(discard()).rejects.toThrow('storage down');
+    expect(log.warn).toHaveBeenCalledWith(
+      { area: 'files', fileId: F1, 'error.type': 'TypeError' },
+      'unadded cv not discarded',
+    );
   });
 });

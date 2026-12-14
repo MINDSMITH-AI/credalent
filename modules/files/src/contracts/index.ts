@@ -36,6 +36,16 @@ export interface FilesContract {
    */
   requestUpload(ctx: WorkspaceContext, input: UploadRequest): Promise<UploadTicket>;
   /**
+   * Deletes, blob and record, those of `fileIds` that are the caller's own `cv` uploads, pending or clean, and that
+   * `attached` does not name (AIV-P1-530: Add CVs closed without saving). Anything else is left alone. `attached` is
+   * asked in the same transaction, after the rows are locked. Audited per file (`file.discarded`), last. `file.upload`.
+   */
+  discardUploads(
+    ctx: WorkspaceContext,
+    fileIds: string[],
+    attached: (ids: string[]) => Promise<ReadonlySet<string>>,
+  ): Promise<number>;
+  /**
    * The workspace's files' names as uploaded, by id (AIV-P1-165): shown on screen in place of a candidate's name until
    * one is read from the CV, never logged or put in a URL (AGENTS.md 1.2). `file.upload`: admins and recruiters. A file
    * uploaded before the name was kept, or another workspace's, is left out.

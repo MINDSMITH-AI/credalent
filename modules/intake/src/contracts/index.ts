@@ -127,6 +127,8 @@ export interface IntakeContract {
    * `IntakeError('job_not_found')` and a zod error for a malformed input.
    */
   checkBatch(ctx: WorkspaceContext, input: CheckBatchInput): Promise<CvCheck[]>;
+  /** Of `fileIds`, those already on an application (AIV-P1-530: never discarded). `candidate.create`. */
+  attachedFiles(ctx: WorkspaceContext, fileIds: string[]): Promise<Set<string>>;
   /**
    * A member adds a work link on an application: stored as a `recruiter` source with who added it and announced with
    * `ApplicationReceived.v1`, so evidence reads it, a GitHub repository by its commits and any other link by the guarded

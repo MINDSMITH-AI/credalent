@@ -31,6 +31,8 @@ export type IntakeStore = {
   /** Inserts the application, or returns the one this person already has for this job (unique per person and job). */
   insertOrGetApplication(application: Application): Promise<Application>;
   insertSource(source: ApplicationSource): Promise<void>;
+  /** Of `fileIds`, those on any application's arrival in the workspace. */
+  filesOnSources(workspaceId: string, fileIds: string[]): Promise<string[]>;
   /** False, writing nothing, when a batch with this id exists already (the save's idempotency key). */
   insertBatch(batch: ImportBatch): Promise<boolean>;
   /** The people's applications on every job, oldest first. */
@@ -579,6 +581,11 @@ export function applicationUseCases({
       // The last statement before commit (AGENTS.md 3.6).
       await auditBatchConfirmed(ctx, batch, new Set(applications.map((a) => a.personId)).size);
       return { batchId: batch.id, applications };
+    },
+
+    async attachedFiles(ctx: WorkspaceContext, fileIds: string[]): Promise<Set<string>> {
+      await authorize(ctx, 'candidate.create');
+      return new Set(await storeFor(ctx.tx).filesOnSources(ctx.workspaceId, fileIds));
     },
 
     async checkBatch(ctx: WorkspaceContext, input: CheckBatchInput): Promise<CvCheck[]> {
