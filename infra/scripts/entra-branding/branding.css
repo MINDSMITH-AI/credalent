@@ -37,23 +37,45 @@ a:focus:hover {
   text-underline-offset: 3px;
 }
 
-/* The app's AuthPage splits the panel and the form 5:6; Entra's default gives the form a fixed 500 px column. The main
-   section is the whole table, so the width goes on the image cell and the form cell takes the rest (checked live). */
-.ext-vertical-split-background-image-container {
-  width: 45.5%;
-}
-
+/* AIV-P1-531: External ID renders a split table with the image cell first. Reverse the
+   desktop columns for LTR pages only. Restore the reading direction inside both cells. */
 .ext-vertical-split-main-section {
   background-color: #ffffff;
 }
-
 .ext-sign-in-box {
   background-color: #ffffff;
-  border: 1px solid #e1e7f1;
-  border-radius: 22px; /* the R-SignIn artboard's card */
-  box-shadow:
-    0 30px 80px rgba(20, 35, 67, 0.1),
-    0 2px 6px rgba(20, 35, 67, 0.04);
+  border: none;
+  box-shadow: none;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 960px) {
+  html:not([dir='rtl']) .ext-vertical-split-main-section {
+    direction: rtl;
+  }
+  html:not([dir='rtl']) .ext-vertical-split-main-section > * {
+    direction: ltr;
+  }
+  .ext-vertical-split-main-section > * {
+    vertical-align: middle;
+  }
+  .ext-vertical-split-background-image-container {
+    width: 50%;
+    border: 16px solid #ffffff;
+    border-radius: 36px;
+    background-clip: padding-box;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .ext-sign-in-box {
+    width: 100%;
+    max-width: 528px;
+    margin-inline: auto;
+  }
+  .ext-sign-in-box .ext-title {
+    font-size: 40px;
+    line-height: 46px;
+  }
 }
 
 .ext-title {
@@ -79,7 +101,7 @@ a:focus:hover {
   border-radius: 10px;
   background-color: #ffffff;
   color: #142343;
-  font-size: 14px;
+  font-size: 16px;
 }
 .ext-input.ext-text-box:hover {
   border-color: #5d6c86;
@@ -101,10 +123,10 @@ a:focus:hover {
 .ext-button.ext-primary,
 .ext-button.ext-secondary {
   width: 100%; /* the artboard's primary button spans the form */
-  min-height: 48px;
+  min-height: 52px;
   border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
 }
 .ext-button.ext-primary {
   background-color: #315aeb;
@@ -135,6 +157,6 @@ a:focus:hover {
 }
 
 .ext-footer {
-  background-color: transparent;
+  background-color: #ffffff;
   color: #485875;
 }

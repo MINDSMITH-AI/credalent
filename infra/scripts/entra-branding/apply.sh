@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Applies Credalent's Company branding to an Entra External ID tenant through Microsoft Graph (owner runs it:
 # tenant settings are the owner's, CLAUDE.md). Safe to re-run: every call sets the same values.
+#   bash infra/scripts/entra-branding/apply.sh --check   # offline, no tenant access
 #   az login --tenant <tenant-id> --allow-no-subscriptions   # as an Organizational Branding Administrator
 #   bash infra/scripts/entra-branding/apply.sh <tenant-id>
 # Runbook: docs/runbooks/recruiter-sign-in.md, "Company branding".
 set -euo pipefail
 
-tenant="${1:?usage: apply.sh <tenant-id>}"
+tenant="${1:?usage: apply.sh --check or apply.sh <tenant-id>}"
 here="$(cd "$(dirname "$0")" && pwd)"
 api="https://graph.microsoft.com/v1.0/organization/$tenant/branding"
 # Language-file keys Microsoft does not document (from a Microsoft Q&A answer): check the page after a run.
@@ -17,7 +18,6 @@ strings_ours='{
 }'
 
 # Tools and Entra's limits (Graph organizationalBranding): check before touching the tenant.
-command -v az >/dev/null && command -v jq >/dev/null || { echo 'apply.sh needs az and jq.' >&2; exit 1; }
 size() { wc -c <"$here/$1" | tr -d ' '; }
 over() { echo "$1 is $(size "$1") bytes; Entra allows $2." >&2; exit 1; }
 [ "$(size assets/square-logo.png)" -le 10240 ] || over assets/square-logo.png 10240
@@ -25,6 +25,11 @@ over() { echo "$1 is $(size "$1") bytes; Entra allows $2." >&2; exit 1; }
 [ "$(size assets/background.png)" -le 307200 ] || over assets/background.png 307200
 [ "$(size branding.css)" -le 25600 ] || over branding.css 25600
 
+if [ "$tenant" = --check ]; then
+  echo 'Branding assets and stylesheet fit the upload limits. No tenant contacted.'
+  exit 0
+fi
+command -v az >/dev/null && command -v jq >/dev/null || { echo 'apply.sh needs az and jq.' >&2; exit 1; }
 token="$(az account get-access-token --tenant "$tenant" --resource-type ms-graph --query accessToken -o tsv)"
 graph() { # graph <method> <url> [curl args]: fails on any non-2xx and prints Graph's error body
   curl -sS --max-time 60 --fail-with-body -X "$1" -H "Authorization: Bearer $token" -H 'Accept-Language: 0' "$2" "${@:3}"
