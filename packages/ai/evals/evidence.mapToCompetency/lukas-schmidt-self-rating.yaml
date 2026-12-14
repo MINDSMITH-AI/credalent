@@ -2,7 +2,7 @@
 # is a claim that may map at level 1 at most, however confidently it is worded: the order among CV-only candidates must
 # follow described work (kristine-dela-cruz-described-work, same rubric), not self-description. Synthetic.
 # shortcut: on @6 (1 Dec 2026) the model mapped nothing in 3 of 5 live runs, failing field match (no claim link); an
-# empty answer widens no claim range, but ai-eval-live can fail on it. Fix in the prompt when it fails main's live run.
+# empty answer widens no claim range, but ai-eval-live can fail on it. Fix in the prompt when it fails a manual live run on main.
 id: lukas-schmidt-self-rating
 people: [Lukas Schmidt]
 input:

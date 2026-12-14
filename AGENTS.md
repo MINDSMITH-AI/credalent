@@ -65,7 +65,7 @@ Every back-end app lives under `apps/backend/`: the worker (`apps/backend/worker
 15. **Toolchain:** Python with a committed `uv` lockfile (`uv.lock`), `ruff` (lint and format), `mypy --strict`, `pytest`. CI runs all four; a new dependency follows section 6.
 16. **pydantic v2 models generated from the JSON Schema** that `@credalent/ai` generates from its zod schemas; CI regenerates both and fails on drift. Never hand-edit a generated model. Regenerate both with `pnpm --filter @credalent/ai contract`, then `uv run python scripts/generate_contract.py` in `apps/backend/ai-service`.
 17. **No prompt or answer text in logs** or telemetry, nor any candidate value: log the task id, prompt version, model, token counts, latency and outcome only (rule 1.2, ADR-006 point 9). Its OpenTelemetry export goes through the same allowlist scrubbing as the TypeScript apps; never weaken it.
-18. **The eval set runs in CI** for every prompt or model change in the service, with the same hard gates as `pnpm ai:eval` (ADR-006 point 8).
+18. **The eval set runs in CI** for every prompt or model change in the service, with the same hard gates as `pnpm ai:eval` (ADR-006 point 8; recorded answers only, the live run is by hand).
 
 ## 4 · Front end (Next.js 16 App Router, `apps/web`): hard rule, [ADR-003](docs/adr/ADR-003-frontend-feature-layers.md)
 

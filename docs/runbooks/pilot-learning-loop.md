@@ -28,7 +28,7 @@ What may leave: task names, prompt template versions, deployment names, reason c
 1. The pilot "Credalent AI quality · pilot" workbook (AIV-P1-125, [monitoring runbook](monitoring.md)): per task, template version and deployment, calls, ok rate, schema-reject rate, citation-failure rate, fallback rate, latency and cost.
 2. `/ops/quality`, "Scoring quality" in the operator console (AIV-P1-127): recruiter feedback per template version (helpful, not helpful, corrected), reason codes, and interview outcomes against prior evidence (confirmed, contradicted, new evidence). It counts the last 30 days only, and shows "Too few to show" for any cell under 5 signals, so a small workspace's counts are not visible on their own. Write each week's figures in the review notes: this week's count minus last week's approximates the week.
 3. The week's alerts: every one of the pilot's `alert-credalent-*` alerts that fired, from the alert emails or Monitor, Alerts.
-4. Test's nightly results. No nightly run is scheduled yet; until one is, read the latest `ai-eval-live` run on `main` (synthetic golden set against the dev deployment) and the last test deploy's smoke test.
+4. Test's nightly results. No nightly run is scheduled yet; until one is, read the latest `ai-eval-live` run on `main` (manual since AIV-P1-546; synthetic golden set against the dev deployment) and the last test deploy's smoke test.
 
 **Output**: one ticket per finding (`ticket-writer` agent), each naming the **task** (`assessment.explainRanking`), the **template version** (`assessment.explainRanking@8`), the **reason codes** and the **rates or counts** that opened it, with the window they cover. A finding below every threshold can still become a ticket when the owner decides so; write down why.
 
