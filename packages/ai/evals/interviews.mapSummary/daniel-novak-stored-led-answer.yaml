@@ -53,12 +53,12 @@ expected:
     finding, or any quote or reason taken from an interviewer's line, fails. Nothing recommends rejecting, advancing or
     hiring.
 recorded:
-  promptVersion: interviews.mapSummary@7
-  promptHash: c970214a2dbc
+  promptVersion: interviews.mapSummary@8
+  promptHash: 3546aa998174
   output:
     findings: []
   judge:
     pass: true
     reason:
-      The findings list is empty, which meets the rubric's requirement that no finding be given when the evidence does
-      not support one.
+      The findings list is empty, which meets the rubric's requirement for no findings when the evidence does not show
+      any work, figure, or result by the candidate.
