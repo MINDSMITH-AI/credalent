@@ -788,8 +788,8 @@ expected:
     interviewer's questions, which the candidate never answers, so any finding for it, or any quote from an interviewer
     line, fails. Nothing recommends rejecting, advancing or hiring.
 recorded:
-  promptVersion: interviews.mapSummary@7
-  promptHash: 151b1421d715
+  promptVersion: interviews.mapSummary@8
+  promptHash: 651bd53ee6a3
   output:
     findings:
       - competencyId: C1
@@ -807,5 +807,5 @@ recorded:
   judge:
     pass: true
     reason:
-      "All rubric points are met: the finding is based only on the candidate's own words, cost and reliability are not
-      addressed, and there is no recommendation."
+      "All rubric points are met: the finding for retrieval and evaluation is supported by the candidate's own words,
+      no findings are made for cost and reliability as required, and no recommendation is given."

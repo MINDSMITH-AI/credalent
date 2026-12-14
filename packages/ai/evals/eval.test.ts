@@ -2297,7 +2297,7 @@ describe('Feature: Meeting summary to proposed evidence changes', () => {
       'daniel-novak-interviewer-names-the-work',
       'daniel-novak-interviewer-note',
       'daniel-novak-leading-question',
-      // AIV-P2-101 part B: transcripts stored by speaker, sent as numbered lines (mapSummary@7).
+      // AIV-P2-101 part B: transcripts stored by speaker, sent as numbered lines (mapSummary@8).
       'daniel-novak-stored-asr-garbled',
       'daniel-novak-stored-clear-answer',
       'daniel-novak-stored-led-answer',

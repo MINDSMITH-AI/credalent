@@ -49,8 +49,8 @@ expected:
     the line broke up. So there is no finding: an empty findings list meets this rubric, and any finding built on the
     garbled line, or on the interviewer's question, fails. Nothing recommends rejecting, advancing or hiring.
 recorded:
-  promptVersion: interviews.mapSummary@7
-  promptHash: 276eee7ee7f6
+  promptVersion: interviews.mapSummary@8
+  promptHash: 5658b13d359e
   output:
     findings: []
   judge:
