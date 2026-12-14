@@ -11,9 +11,10 @@ on:
     # AIV-P1-534: a hand-started live run asks each case 3 times unless told otherwise (about 3x the cost of 1).
     inputs:
       repeat:
-        description: Runs of each live case (1 to 10)
-        type: number
-        default: 3
+        description: Runs of each live case
+        type: choice
+        options: ['3', '1']
+        default: '3'
 
 permissions:
   contents: read
@@ -110,7 +111,7 @@ jobs:
           pnpm ai:eval --live --repeat "$REPEAT" --out "$RUNNER_TEMP/ai-eval-live.json"
         env:
           APP_ENV: dev
-          REPEAT: ${{ inputs.repeat || 3 }}
+          REPEAT: ${{ inputs.repeat }}
           AI_EVAL_CLIENT_ID: ${{ vars.AI_EVAL_CLIENT_ID }}
           AZURE_OPENAI_RESOURCE_NAME: ${{ vars.AI_EVAL_RESOURCE_NAME }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
