@@ -341,6 +341,8 @@ export const missingOptions = (rows: CandidateRow[]) => [...new Set(rows.flatMap
 /** Columns the Columns menu can hide; "#" and "Candidate" always show. */
 export const HIDEABLE_COLUMNS = [
   'score',
+  'upTo',
+  'stage',
   'verified',
   'suggestion',
   'meetsNeed',
@@ -351,7 +353,13 @@ export const HIDEABLE_COLUMNS = [
 ] as const;
 export type HideableColumn = (typeof HIDEABLE_COLUMNS)[number];
 /** Hidden until asked for: the ranking opens on name, match, verified, suggestion and next action (AIV-P1-263). */
-export const HIDDEN_BY_DEFAULT: readonly HideableColumn[] = ['meetsNeed', 'confidence', 'missing', 'lastScored'];
+export const HIDDEN_BY_DEFAULT: readonly HideableColumn[] = [
+  'stage',
+  'meetsNeed',
+  'confidence',
+  'missing',
+  'lastScored',
+];
 
 /** "Compare top 3": the three highest-ranked candidates' person ids; null until three are scored or nobody is backed. */
 export const TOP_COMPARED = 3;

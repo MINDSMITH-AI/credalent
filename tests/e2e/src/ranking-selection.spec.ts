@@ -27,7 +27,8 @@ test('Scenario: Compare three, by keyboard', async ({ page }) => {
   const table = await openRanking(page);
   await expect(bar(page)).toHaveCount(0);
   await table.getByRole('checkbox', { name: 'Select all 8 shown' }).focus();
-  // The three top-ranked rows, one Tab and Space each (the name's link sits between two rows' boxes).
+  // The three top-ranked rows, one Tab and Space each (the name's link sits between two rows' boxes; the sortable
+  // headers, AIV-P1-496, sit between select-all and the first row's box, so the Tab is retried until it lands).
   for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) {
     const box = table.getByRole('checkbox', { name: `Select ${name}` });
     await expect(async () => {

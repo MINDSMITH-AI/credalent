@@ -9,6 +9,16 @@ export function replaceSelectedInUrl(ids: string[]) {
   window.history.replaceState(null, '', url);
 }
 
+// The ranking's stage, missing-evidence and suggestion filters and its sort (AIV-P1-496): replaceState, so no history
+// entry per change and no server round trip. Never the search text, which is a candidate's name (AGENTS.md 1.2).
+export function replaceListInUrl(params: Record<string, string | null>) {
+  const url = new URL(window.location.href);
+  for (const [name, value] of Object.entries(params))
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+  window.history.replaceState(null, '', url);
+}
+
 // My desk's "Invite all N" link (AIV-P1-266) is read once, then dropped, so a reload does not reopen the preview.
 export function dropInviteFromUrl() {
   const url = new URL(window.location.href);

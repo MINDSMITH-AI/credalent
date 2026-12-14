@@ -4976,6 +4976,8 @@
       "rank": "#",
       "candidate": "Candidate",
       "score": "Score",
+      "upTo": "Up to",
+      "stage": "Candidate stage",
       "verified": "Verified",
       "suggestion": "Suggestion",
       "meetsNeed": "At the needed level",
@@ -5026,6 +5028,7 @@
       "dot": "{name}, {backed}, {range}, {stage}",
       "noClaims": "no open claims",
       "empty": "No one assessed yet",
+      "emptyFiltered": "No one to chart with these filters.",
       "tableCaption": "The chart as a table",
       "backed": "Backed by evidence",
       "bound": "If claims hold",
@@ -5082,6 +5085,7 @@
     "emptyAction": "Add CVs",
     "emptyNoGuide": "No approved scoring guide yet. Nothing is ranked until one is approved.",
     "emptyFiltered": "No candidates match these filters.",
+    "clearFilters": "Clear filters",
     "loading": "Loading the ranking…",
     "error": "We could not load the ranking. Try again.",
     "retry": "Try again",
@@ -5149,7 +5153,6 @@
     "emptyNotAssessed": "No one is assessed for this job yet.",
     "notAssessed": {
       "count": "{count, number} not assessed yet",
-      "firstPass": "Run first pass",
       "label": "Not assessed yet"
     },
     "next": {
