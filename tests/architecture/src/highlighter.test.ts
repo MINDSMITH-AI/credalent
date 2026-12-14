@@ -12,12 +12,7 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
  */
 export const ALLOWED: readonly (readonly [RegExp, string])[] = [
   [/^packages\/ui\/src\/(?:styles\.css|EvidenceHighlight\.tsx)$/, 'the token itself, selection and cited evidence'],
-  [/^apps\/web\/src\/app\/globals\.css$/, 'the pen-stroke sweep and the print rules for cited evidence'],
   [/^apps\/web\/src\/app\/\(marketing\)\/marketing\.css$/, 'the website hero card: the sweep over its cited words'],
-  [
-    /^apps\/web\/src\/features\/candidate-home\/components\/CandidateHome\.tsx$/,
-    'the candidate home hero and Plus button',
-  ],
   [/^apps\/web\/src\/features\/compare\/components\/Compare\.tsx$/, 'Simple mode: the strongest on a skill'],
   [/^apps\/web\/src\/features\/mcp-widgets\/generated\//, 'generated widget bundles carry the same tokens'],
 ];

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // AIV-P1-493: headers, sign-in pages and titles fit who is reading. Pilot mode off (the main project).
 
@@ -12,10 +12,15 @@ test('Scenario: a signed-in recruiter sees a way back to the desk', async ({ rec
   await expect(header.getByRole('link', { name: 'Create workspace' })).toHaveCount(0);
 });
 
-test('Scenario: a visitor sees Sign in, and "See the product" goes to How it works', async ({ anonymous: page }) => {
+test('Scenario: a visitor sees Sign in, and can open the hiring walkthrough', async ({ anonymous: page }) => {
   await page.goto('/');
   await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'See the product' })).toHaveAttribute('href', '#how-it-works');
+  const tour = page.getByRole('button', { name: 'See how it works' });
+  await hydrated(tour);
+  await tour.click();
+  await expect(page.getByRole('dialog').getByText('Define what matters')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tour).toBeFocused();
 });
 
 test('Scenario: the candidate sign-in is clearly the candidate’s', async ({ anonymous: page }) => {

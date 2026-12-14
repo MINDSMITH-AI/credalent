@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
 import { offeredJobTypes } from '@credalent/jobs';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
-import { RoleFamilies } from './RoleFamilies.tsx';
+import { FamilyGuide } from '@/app/(marketing)/Guides.tsx';
+import userEvent from '@testing-library/user-event';
 
 vi.stubGlobal(
   'IntersectionObserver',
@@ -17,26 +18,27 @@ vi.stubGlobal(
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 
 describe('Feature: Role families', () => {
-  it('Scenario: The table matches the product catalogue: ten job types, in its order', () => {
-    render(
-      <RoleFamilies
-        title="Not only software engineers"
-        lead=""
-        noPublicWork=""
-        familyHeader="Job family"
-        evidenceHeader="Evidence that counts"
-        rows={offeredJobTypes(CATALOGUE_V1).map((j) => ({ key: j.key, family: j.label.en, evidence: j.evidence.en }))}
-        more=""
-      />,
-    );
-    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(10);
-    expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual(
-      CATALOGUE_V1.jobTypes.map((j) => j.label.en),
-    );
-    const sales = rows.find((r) => within(r).getByRole('rowheader').textContent === 'Sales');
-    expect(sales && within(sales).getByRole('cell').textContent).toBe(
-      'Closed deals, client references, pipeline records, market write-ups',
-    );
+  it('keeps the catalogue order and switches the evidence and question together', async () => {
+    const rows = offeredJobTypes(CATALOGUE_V1).map((j) => ({
+      key: j.key,
+      family: j.label.en,
+      evidence: j.evidence.en,
+      question: 'Question for ' + j.label.en,
+    }));
+    const labels = { title: 'Evidence', eyebrow: 'Jobs', ask: 'Ask', unavailable: 'Unavailable' };
+    const { rerender } = render(<FamilyGuide {...labels} rows={rows} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(10);
+    expect(buttons.map((b) => b.textContent)).toEqual(CATALOGUE_V1.jobTypes.map((j) => j.label.en));
+    expect(screen.getByRole('button', { name: 'QA and test automation' }).getAttribute('aria-pressed')).toBe('true');
+    const user = userEvent.setup();
+    screen.getByRole('button', { name: 'Sales' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Sales' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Closed deals, client references, pipeline records, market write-ups')).toBeTruthy();
+    expect(screen.getByText('Question for Sales')).toBeTruthy();
+    rerender(<FamilyGuide {...labels} rows={[]} />);
+    expect(screen.getByText('Unavailable')).toBeTruthy();
+    expect(screen.queryByText('Question for Sales')).toBeNull();
   });
 });

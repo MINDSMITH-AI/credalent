@@ -61,7 +61,7 @@ export function JobDetail(props: JobDetailProps) {
       <PageHeader
         title={title}
         description={
-          <div className="flex flex-col gap-2 text-text-2">
+          <div className="flex flex-col gap-2 border-b border-border-strong pb-4 text-text-2">
             <p className="text-body">
               {t('candidate.job.companyHidden', {
                 employer: location ? t('candidate.jobs.descriptorAndLocation', { descriptor, location }) : descriptor,

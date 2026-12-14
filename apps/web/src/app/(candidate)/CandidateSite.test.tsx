@@ -32,7 +32,10 @@ describe('CandidateSite', () => {
     expect(header().getByRole('link', { name: /^Credalent for candidates/ })).toHaveProperty('pathname', '/candidates');
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
     expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Jobs',
+      'Browse jobs',
+      'How it works',
+      'FAQs',
+      'For recruiters',
       'Sign in',
       'Create free account',
     ]);
@@ -45,7 +48,13 @@ describe('CandidateSite', () => {
   it('signed in: Jobs and My applications are links, the account menu replaces Create account (AIV-P3-012)', async () => {
     renderSite(true);
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
-    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['Jobs', 'My applications']);
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Browse jobs',
+      'My applications',
+      'How it works',
+      'FAQs',
+      'For recruiters',
+    ]);
     expect(nav.getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
     expect(screen.queryByRole('link', { name: 'Create free account' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
@@ -126,7 +135,7 @@ describe('CandidateSite', () => {
     await user.keyboard('{Enter}');
     expect(menu.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(
-      within(screen.getByRole('navigation', { name: 'Candidate site' })).getByRole('link', { name: 'Jobs' }),
+      within(screen.getByRole('navigation', { name: 'Candidate site' })).getByRole('link', { name: 'Browse jobs' }),
     );
     await user.keyboard('{Escape}');
     expect(menu.getAttribute('aria-expanded')).toBe('false');

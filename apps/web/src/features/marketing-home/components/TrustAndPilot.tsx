@@ -1,62 +1,53 @@
-import { buttonClassName, Panel } from '@credalent/ui';
+// AIV-P1-531: the approved questions replace the static trust columns. The shared ink panel keeps one action.
+import { Accordion, buttonClassName, Panel } from '@credalent/ui';
+import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { links } from '../domain/links.ts';
 import { column, sectionTitle } from '../domain/layout.ts';
-import { DrawnRule, Reveal } from './Reveal.tsx';
+import { Reveal } from './Reveal.tsx';
 
 export type TrustAndPilotProps = {
-  trustTitle: string;
+  id: string;
+  eyebrow: string;
+  trustTitle: ReactNode;
   principles: readonly { title: string; body: string }[];
-  pilotEyebrow: string;
   pilotTitle: ReactNode;
   pilotBody: string;
-  createWorkspace: string;
+  action: string;
+  href: string;
 };
 
-/**
- * The trust principles (not on the R-Website artboard, kept: they state the safety rules) and the pilot band, an ink
- * Panel (AIV-P1-516). Deviation: the band's "Sign in" link is gone, the header has it.
- */
 export function TrustAndPilot(p: TrustAndPilotProps) {
   return (
-    <>
-      <section
-        aria-labelledby="why-trust-it"
-        className={`${column} flex flex-col gap-8 pt-[clamp(40px,5vw,72px)] pb-[clamp(56px,7vw,104px)]`}
-      >
-        <h2 id="why-trust-it" tabIndex={-1} className={`${sectionTitle} max-w-[22ch]`}>
-          {p.trustTitle}
-        </h2>
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-x-10 gap-y-8">
-          {p.principles.map((pr, i) => (
-            <li key={pr.title} className="flex flex-col gap-2">
-              <span className="mb-3">
-                <DrawnRule index={i} />
-              </span>
-              <h3 className="text-section">{pr.title}</h3>
-              <p className="text-lead leading-6 text-text-2">{pr.body}</p>
-            </li>
+    <div className={`${column} pb-12`}>
+      <Reveal className="mk-block mk-split">
+        <div>
+          <p className="mk-kicker">{p.eyebrow}</p>
+          <h2 id={p.id} tabIndex={-1} className={sectionTitle}>
+            {p.trustTitle}
+          </h2>
+        </div>
+        <div className="mk-questions">
+          {p.principles.map(({ title, body }, i) => (
+            <Accordion key={title} title={title} defaultOpen={i === 0}>
+              <p className="max-w-prose text-text-2">{body}</p>
+            </Accordion>
           ))}
-        </ul>
-      </section>
-
-      <div className={`${column} pb-[clamp(56px,7vw,104px)]`}>
-        <Reveal>
-          <Panel
-            eyebrow={p.pilotEyebrow}
-            title={p.pilotTitle}
-            action={
-              // Secondary: the hero holds the page's one primary (DESIGN.md).
-              <a className={buttonClassName('secondary', 'large')} href={links.signUp}>
-                {p.createWorkspace}
-              </a>
-            }
-            className="p-[clamp(28px,5vw,48px)]"
-          >
-            {p.pilotBody}
-          </Panel>
-        </Reveal>
-      </div>
-    </>
+        </div>
+      </Reveal>
+      <Reveal>
+        <Panel
+          className="public-ink mk-closing"
+          title={p.pilotTitle}
+          action={
+            <a className={buttonClassName('secondary', 'large')} href={p.href}>
+              {p.action}
+              <ArrowRight aria-hidden size={20} className="rtl:-scale-x-100" />
+            </a>
+          }
+        >
+          {p.pilotBody}
+        </Panel>
+      </Reveal>
+    </div>
   );
 }

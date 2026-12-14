@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { CandidateHome, type CandidateHomeProps } from './CandidateHome.tsx';
 
 afterEach(cleanup); // Vitest globals are off, so Testing Library cannot register its own cleanup.
@@ -50,7 +51,7 @@ const three: NonNullable<CandidateHomeProps['newJobs']> = [
 const renderHome = (newJobs: CandidateHomeProps['newJobs'] = three) =>
   render(
     <IntlProvider {...intl}>
-      <CandidateHome newJobs={newJobs} />
+      <CandidateHome newJobs={newJobs} signedIn={false} selected={0} select={() => {}} />
     </IntlProvider>,
   );
 const newSection = () => within(screen.getByRole('region', { name: 'New this week' }));
@@ -58,24 +59,27 @@ const newSection = () => within(screen.getByRole('region', { name: 'New this wee
 describe('CandidateHome (AIV-P3-003)', () => {
   it('the hero explains the promise, and Search opens the jobs list', () => {
     renderHome();
-    expect(screen.getByRole('heading', { level: 1, name: 'Get hired for what you have done.' })).toBeDefined();
-    expect(screen.getByRole('heading', { level: 1 }).querySelector('mark')?.textContent).toBe('what you have done');
-    expect(screen.getByText(/No tests to sit\./)).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Get hired for the work you’ve done.' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1 }).querySelector('mark')).toBeNull();
+    expect(screen.getByText(/See what each job needs before you apply/)).toBeDefined();
     expect(screen.getByText('Free to browse and apply.')).toBeDefined();
     const search = screen.getByRole('searchbox', { name: 'Search jobs' });
     expect(search.closest('form')?.getAttribute('action')).toBe('/jobs');
     expect(search.getAttribute('name')).toBe('q');
-    expect(screen.getByRole('button', { name: 'Search' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Find jobs' })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Check my CV, free' })).toBeNull();
   });
 
-  it('the sample job shows what will be judged', () => {
+  it('the sample job shows what will be judged', async () => {
     renderHome();
-    const card = screen.getByRole('region', { name: 'Illustrative example: Senior AI Engineer' });
+    const card = screen.getByRole('region', { name: 'Sample job Senior AI Engineer' });
     // Sighted users see it is a sample, not only screen readers.
-    expect(within(card).getByText('Illustrative example:').className).not.toContain('sr-only');
+    expect(within(card).getByText('Sample job').className).not.toContain('sr-only');
     expect(within(card).getByText('What this job needs')).toBeDefined();
-    const rows = within(card)
+    expect(within(card).getAllByRole('listitem')).toHaveLength(3);
+    await userEvent.click(within(card).getByRole('button', { name: 'Explore the job' }));
+    const dialog = screen.getByRole('dialog');
+    const rows = within(dialog)
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(rows).toEqual([
@@ -84,14 +88,14 @@ describe('CandidateHome (AIV-P3-003)', () => {
       'Python service engineering3 of 5',
       'Product judgement3 of 5',
     ]);
-    expect(within(card).getByText('You see this before you apply, so you know what will be judged.')).toBeDefined();
+    expect(within(dialog).getByText('You see this before you apply, so you know what will be judged.')).toBeDefined();
   });
 
   it('the principles are stated', () => {
     renderHome();
-    const principle = screen.getByRole('heading', { level: 3, name: 'Nobody is rejected automatically' });
+    const principle = screen.getByRole('heading', { level: 3, name: 'Get a human decision' });
     expect(principle.nextElementSibling?.textContent).toBe(
-      'A person makes every decision. Thin evidence gets a request for more, not a silent no.',
+      'A person reviews your application. Credalent never rejects you automatically.',
     );
   });
 

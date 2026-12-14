@@ -1,116 +1,677 @@
-/* Website motion (Landing artboard, features/marketing-home). Every delay is a 150 ms step (--motion-duration) on the Case file ease; nothing moves under reduced
-   motion, and the server-rendered page is already in its final state, so no animation is needed to read it. */
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Hero entrance: each element rises in its own 150 ms step (--mk-step). */
-  .mk-rise {
-    animation: mk-rise 1200ms var(--motion-ease) both;
-    animation-delay: calc(var(--mk-step, 0) * var(--motion-duration));
-  }
-
-  /* The highlighter is laid down like a pen stroke over the cited words in the card (.mk-sweep is in globals.css). */
-  .mk-card[data-stage] mark {
-    background-color: transparent;
-    background-image: linear-gradient(var(--hl), var(--hl));
-    background-repeat: no-repeat;
-    background-position: left center;
-  }
-  [dir='rtl'] .mk-card[data-stage] mark {
-    background-position: right center;
-  }
-
-  /* The card waits (ready) until it is seen, then plays: bar, claim range, highlight. */
-  .mk-score .score-solid {
-    transform-origin: left center;
-  }
-  [dir='rtl'] .mk-score .score-solid {
-    transform-origin: right center;
-  }
-  .mk-card[data-stage='ready'] .mk-score .score-solid {
-    transform: scaleX(0);
-  }
-  .mk-card[data-stage='ready'] .mk-score [data-part='claimed'] {
-    clip-path: inset(0 100% 0 0);
-  }
-  [dir='rtl'] .mk-card[data-stage='ready'] .mk-score [data-part='claimed'] {
-    clip-path: inset(0 0 0 100%);
-  }
-  .mk-card[data-stage='ready'] mark {
-    background-size: 0 100%;
-  }
-  .mk-card[data-stage='play'] .mk-score .score-solid {
-    animation: mk-grow 1500ms var(--motion-ease) 900ms both;
-  }
-  .mk-card[data-stage='play'] .mk-score [data-part='claimed'] {
-    animation: mk-wipe 900ms var(--motion-ease) 2100ms both;
-  }
-  [dir='rtl'] .mk-card[data-stage='play'] .mk-score [data-part='claimed'] {
-    animation-name: mk-wipe-rtl;
-  }
-  .mk-card[data-stage='play'] mark {
-    animation: mk-sweep 1050ms var(--motion-ease) 2550ms both;
-  }
+/* AIV-P1-531 · Public website and CHome. Keep this stylesheet scoped across App Router navigations. */
+.mk-page {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.mk-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.mk-photo {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 68%;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent 14%, currentColor 51%);
+}
+.mk-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 68% 26%;
+}
+.mk-photo:dir(rtl) {
+  transform: scaleX(-1);
+}
+.mk-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(610px, 47vw, 745px);
+  padding-block: clamp(52px, 4.6vw, 84px);
+}
+.mk-pitch {
+  width: 48%;
+}
+.mk-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brand-text);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.mk-block .mk-kicker:before {
+  content: '';
+  width: 28px;
+  height: 2px;
+  background: currentColor;
+}
+.mk-pitch h1 {
+  font-size: clamp(68px, 6.35vw, 98px);
+  line-height: 0.985;
+  letter-spacing: -0.058em;
+  margin-block: 24px;
+}
+.mk-lead {
+  font-size: clamp(18px, 1.4vw, 20px);
+  max-width: 495px;
+  letter-spacing: -0.017em;
+  text-wrap: pretty;
+  color: var(--text-2);
+}
+.mk-actions,
+.mk-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mk-actions {
+  margin-top: 32px;
+  gap: 14px;
+}
+.mk-actions > :is(a, button),
+.mk-search button,
+.mk-closing a {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  padding-inline: 20px;
+}
+.mk-note {
+  margin-top: 21px;
+  font-size: 14px;
+  gap: 8px;
+  color: var(--text-2);
+}
+.mk-actions search {
+  width: 100%;
+  max-width: 480px;
+}
+.mk-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  padding-inline-start: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+}
+.mk-search input {
+  border-color: transparent;
+  box-shadow: none;
+  padding-inline: 0;
+  font-size: 16px;
+}
+.mk-search svg {
+  flex: none;
+}
+.mk-float {
+  position: absolute;
+  bottom: 7.5%;
+  inset-inline-start: 50%;
+  width: 350px;
+}
+.mk-sample {
+  padding: 22px 24px 9px;
+  box-shadow: var(--shadow-pop);
+  line-height: 1.55;
+}
+.mk-sample h2 {
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+.mk-sample p {
+  font-size: 14px;
+  color: var(--text-2);
+  margin-top: 2px;
+  letter-spacing: -0.014em;
+}
+.mk-tag {
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: var(--radius-tag);
+  padding: 4px 9px;
+  background: var(--brand-subtle);
+  color: var(--brand-text);
+  font-weight: 700;
+}
+.mk-score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+  font-size: 16px;
+  letter-spacing: -0.03em;
+}
+.mk-score [role='img'] {
+  zoom: 0.84;
+}
+.mk-benefits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding-block: clamp(40px, 3.6vw, 60px);
+}
+.mk-benefits li {
+  display: flex;
+  gap: 18px;
+  padding-inline: clamp(20px, 2.8vw, 50px);
+  border-inline-start: 1px solid var(--border);
+}
+.mk-benefits li:first-child {
+  padding-inline-start: 0;
+  border: none;
+}
+.mk-benefits li:last-child {
+  padding-inline-end: 0;
+}
+.mk-benefits li > span {
+  width: 48px;
+  height: 48px;
+}
+.mk-benefits :is(h2, h3) {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  margin-bottom: 7px;
+}
+.mk-benefits p {
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: -0.013em;
+  max-width: 320px;
+}
+.mk-block {
+  padding-block: clamp(70px, 7.5vw, 124px);
+}
+.mk-title,
+.mk-closing h2 {
+  font-size: clamp(36px, 4vw, 58px);
+  line-height: 1.08;
+  letter-spacing: -0.058em;
+  margin-top: 18px;
+}
+.mk-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 7%;
+}
+.mk-steps li {
+  border-top: 1px solid var(--border-strong);
+}
+.mk-steps li:has([aria-pressed='true']) {
+  border-color: var(--action);
+}
+.mk-steps button {
+  display: grid;
+  grid-template-columns: 50px 1fr auto;
+  align-items: center;
+  width: 100%;
+  line-height: 1.4;
+  font-weight: 700;
+  font-size: clamp(19px, 1.6vw, 24px);
+  text-align: start;
+  padding-block: 25px;
+  color: var(--text-2);
+  letter-spacing: -0.03em;
+}
+.mk-steps span {
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+.mk-steps p {
+  color: var(--text-2);
+  padding-inline-start: 50px;
+  margin-block: -10px 24px;
+}
+.mk-steps button[aria-pressed='true'],
+.mk-steps button:hover {
+  color: var(--brand-text);
+}
+.mk-steps button[aria-pressed='true'] svg {
+  transform: rotate(180deg);
+}
+.mk-canvas {
+  display: grid;
+  place-items: center;
+  min-height: 480px;
+  padding: 40px 8%;
+  background:
+    radial-gradient(color-mix(in srgb, var(--claim-b) 25%, transparent) 1px, transparent 1.2px) 0 0 / 16px 16px,
+    var(--brand-subtle);
+  border-radius: var(--radius-dialog);
+}
+.mk-canvas > div {
+  min-height: 365px;
+}
+.mk-example {
+  overflow-wrap: anywhere;
+}
+.mk-example h3 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.mk-example p,
+.mk-result p {
+  color: var(--text-2);
+  margin-top: 8px;
+}
+.mk-example blockquote {
+  border-inline-start: 3px solid var(--score-fill);
+  background: var(--surface-subtle);
+  padding: 14px 16px;
+  margin-block: 16px;
+  font-size: 15px;
+}
+.mk-roles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 44px;
+}
+.mk-roles button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  line-height: 1.35;
+  font-size: 15px;
+  min-height: 68px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  padding: 8px 16px;
+  overflow-wrap: anywhere;
+}
+.mk-roles svg {
+  color: var(--brand-text);
+  flex: none;
+}
+.mk-roles button:hover,
+.mk-roles button[aria-pressed='true'] {
+  background: var(--brand-subtle);
+  color: var(--brand-text);
+  border-color: var(--brand-text);
+}
+.mk-roles button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.mk-result {
+  background: var(--bg);
+}
+.mk-questions {
+  border-block: 1px solid var(--border-strong);
+}
+.mk-questions button {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  min-height: 76px;
+}
+.mk-questions p {
+  line-height: 1.7;
+  padding-bottom: 16px;
+}
+.mk-closing {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px 24px;
+  position: relative;
+  padding: clamp(36px, 5vw, 80px);
+  overflow: hidden;
+  isolation: isolate;
+}
+.mk-closing h2 {
+  font-size: clamp(32px, 3.1vw, 44px);
+  max-width: 17ch;
+  margin: 0;
+  text-wrap: balance;
+}
+.mk-closing a {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: center;
 }
 
-@keyframes mk-rise {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-    filter: blur(6px);
+@media (min-width: 1650px) {
+  .mk-photo {
+    width: min(70%, 1300px);
+    inset-inline-end: max(0px, 50% - 1000px);
+    mask-image: linear-gradient(90deg, transparent 16%, currentColor 49%, currentColor 90%, transparent);
   }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
+  .mk-photo img {
+    object-position: 68% 10%;
   }
 }
-@keyframes mk-grow {
-  from {
-    transform: scaleX(0);
+@media (max-width: 1180px) {
+  .mk-roles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  to {
-    transform: none;
+  .mk-float {
+    width: 330px;
   }
-}
-@keyframes mk-wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
+  .mk-sample {
+    padding: 18px 18px 6px;
   }
-  to {
-    clip-path: inset(0);
+  .mk-lead {
+    max-width: 430px;
   }
-}
-@keyframes mk-wipe-rtl {
-  from {
-    clip-path: inset(0 0 0 100%);
+  .mk-actions > :is(a, button) {
+    font-size: 15px;
+    padding-inline: 14px;
   }
-  to {
-    clip-path: inset(0);
+  .mk-benefits li {
+    gap: 13px;
+    padding-inline: 20px;
   }
-}
-
-/* Scroll reveals (Reveal.tsx): content is visible by default; Reveal arms [data-reveal] only after hydration, below the
-   fold and when motion is allowed. Transform only, so nothing is ever hidden. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-reveal] {
-    transition-property: transform;
-    transition-duration: var(--motion-duration);
-    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  .mk-benefits :is(h2, h3) {
+    font-size: 18px;
   }
-  .mk-reveal[data-reveal='pending'] {
-    transform: translateY(24px);
-  }
-  .mk-rule[data-reveal='pending'] {
-    transform: scaleX(0);
+  .mk-split {
+    gap: 4%;
   }
 }
-@media print {
-  [data-reveal] {
-    transform: none !important;
+@media (max-width: 1000px) {
+  .mk-actions {
+    gap: 8px;
+  }
+  .mk-pitch {
+    width: 49%;
+  }
+  .mk-pitch h1 {
+    font-size: 7.35vw;
+  }
+  .mk-actions > :is(a, button) {
+    padding-inline: 10px;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .mk-lead {
+    font-size: 17px;
+  }
+  .mk-float {
+    inset-inline-start: 51%;
+    width: 315px;
+  }
+  .mk-sample {
+    padding-inline: 14px;
+  }
+  .mk-stage {
+    min-height: 570px;
+  }
+  .mk-photo {
+    width: 65%;
+  }
+  .mk-photo img {
+    object-position: 64% 25%;
+  }
+  .mk-benefits li {
+    flex-direction: column;
+  }
+  .mk-canvas {
+    padding: 28px 5%;
+  }
+  .mk-closing {
+    display: flex;
+  }
+}
+@media (max-width: 800px) {
+  .mk-hero {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 12px;
+  }
+  .mk-stage {
+    display: contents;
+  }
+  .mk-pitch {
+    grid-area: 1/1;
+    width: 89%;
+    padding-top: 32px;
+    max-width: 540px;
+    text-align: center;
+    margin-inline: auto;
+  }
+  .mk-pitch .mk-kicker,
+  .mk-actions,
+  .mk-note {
+    justify-content: center;
+  }
+  .mk-lead {
+    max-width: 500px;
+    margin-inline: auto;
+    font-size: 16px;
+  }
+  .mk-pitch h1 {
+    font-size: clamp(40px, 13.5vw, 74px);
+    line-height: 1.01;
+    margin-block: 20px;
+  }
+  .mk-actions {
+    margin-top: 20px;
+  }
+  .mk-note {
+    margin-top: 12px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .mk-float {
+    grid-area: 2/1;
+    inset: auto;
+    width: 89%;
+    position: relative;
+    margin: auto;
+    padding-top: clamp(245px, 42vw, 316px);
+    padding-bottom: 28px;
+  }
+  .mk-sample {
+    max-width: 350px;
+    padding: 18px 18px 6px;
+  }
+  .mk-photo {
+    position: relative;
+    grid-area: 2/1;
+    height: clamp(426px, 76vw, 565px);
+    width: 100%;
+    overflow: hidden;
+    mask-image: linear-gradient(transparent, currentColor 13%, currentColor 78%, transparent);
+  }
+  .mk-photo img {
+    object-position: 67% top;
+  }
+  .mk-benefits {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-block: 36px;
+  }
+  .mk-benefits li {
+    flex-direction: row;
+    border: none;
+    padding: 0;
+    gap: 16px;
+  }
+  .mk-benefits p {
+    max-width: unset;
+  }
+  .mk-block {
+    padding-block: 60px;
+  }
+  .mk-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .mk-steps button {
+    padding-block: 18px;
+    grid-template-columns: 38px 1fr auto;
+  }
+  .mk-steps p {
+    padding-inline-start: 38px;
+  }
+  .mk-canvas {
+    min-height: 0;
+    padding: 24px 4%;
+  }
+  .mk-canvas > div {
+    min-height: 0;
+  }
+  .mk-roles {
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 28px;
+  }
+  .mk-roles button {
+    font-size: 14px;
+    padding: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .mk-sample {
+    margin: auto;
+  }
+  .mk-pitch .mk-kicker {
+    font-size: 11px;
+  }
+  .mk-sample h2 {
+    font-size: 17px;
+  }
+  .mk-score {
+    gap: 8px;
+    font-size: 15px;
+  }
+  .mk-score [role='img'] {
+    zoom: 0.72;
+  }
+  .mk-tag {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+  .mk-search {
+    padding-inline-start: 12px;
+    gap: 6px;
+  }
+  .mk-search button {
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+  .mk-search button svg {
+    display: none;
+  }
+  .mk-closing {
+    padding: 30px 20px;
+  }
+  .mk-roles button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .mk-roles svg {
+    width: 16px;
+  }
+}
+@media (max-width: 440px) {
+  .mk-actions > :is(a, button) {
+    width: 100%;
+    max-width: 330px;
+    font-size: 15px;
+  }
+  .mk-actions button[aria-haspopup='dialog'] {
+    height: 44px;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .mk-note {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .mk-sample {
+    padding: 16px 12px 6px;
+  }
+  .mk-sample p {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.mk-page) {
     scroll-behavior: smooth;
+  }
+  .mk-page {
+    --entrance: calc(var(--motion-duration) * 4);
+  }
+  .mk-photo img {
+    animation: mk-arrive calc(var(--motion-duration) * 10) var(--motion-ease) both;
+  }
+  .mk-pitch > *,
+  .mk-float {
+    animation: mk-rise var(--entrance) var(--motion-ease) both;
+  }
+  .mk-pitch h1 {
+    animation-delay: var(--motion-duration);
+  }
+  .mk-lead {
+    animation-delay: calc(2 * var(--motion-duration));
+  }
+  .mk-actions,
+  .mk-note,
+  .mk-float {
+    animation-delay: calc(3 * var(--motion-duration));
+  }
+  .mk-card[data-stage='play'] .ring-backed {
+    animation: mk-arc calc(6 * var(--motion-duration)) var(--motion-ease) both;
+  }
+  .mk-card[data-stage='play'] mark {
+    background-color: transparent;
+    background-image: linear-gradient(var(--hl), var(--hl));
+    background-repeat: no-repeat;
+    animation: mk-sweep var(--entrance) var(--motion-ease) calc(3 * var(--motion-duration)) both;
+  }
+  .mk-card:dir(rtl) mark {
+    background-position: right center;
+  }
+  .mk-reveal {
+    transition: transform var(--motion-duration) var(--motion-ease);
+  }
+  .mk-reveal[data-reveal='pending'] {
+    transform: translateY(14px);
+  }
+  .mk-example,
+  .mk-result {
+    animation: mk-rise calc(2 * var(--motion-duration)) var(--motion-ease);
+  }
+  .mk-actions svg,
+  .mk-steps svg {
+    transition: transform var(--motion-duration) var(--motion-ease);
+  }
+  .mk-actions a:hover svg {
+    transform: translateX(3px);
+  }
+}
+@keyframes mk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mk-arrive {
+  from {
+    transform: scale(1.035);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mk-arc {
+  from {
+    stroke-dasharray: 0 1000;
   }
 }

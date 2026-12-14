@@ -11,7 +11,7 @@ export type NavMenuProps = {
   navLabel: string;
   /** The links; a click on one closes the menu. */
   children: ReactNode;
-  /** Extra classes for the nav from 768 px up, where it sits inline. */
+  /** Extra classes for the nav from 1024 px up, where it sits inline. */
   className?: string | undefined;
 };
 
@@ -19,8 +19,8 @@ const menuIcon = 'M4 7h16M4 12h16M4 17h16';
 const closeIcon = 'M6 6l12 12M18 6L6 18';
 
 /**
- * The site header's navigation (AIV-P1-360): a labelled "Menu" button below 768 px that opens the links under the header
- * row, and the links inline from 768 px up. Place it as a child of a wrapping flex row: its button takes the end of
+ * The site header's navigation (AIV-P1-360): a labelled "Menu" button below 1024 px that opens the links under the header
+ * row, and the links inline from 1024 px up. Place it as a child of a wrapping flex row: its button takes the end of
  * the row and its nav drops to a full-width row of its own. The opened menu takes focus; Escape closes it and returns
  * focus to the button; the button announces whether it is expanded.
  */
@@ -56,7 +56,7 @@ export function NavMenu({ menuLabel, navLabel, children, className }: NavMenuPro
       <Button
         variant="ghost"
         ref={button}
-        className="ms-auto md:hidden"
+        className="ms-auto lg:hidden"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -72,7 +72,7 @@ export function NavMenu({ menuLabel, navLabel, children, className }: NavMenuPro
         aria-label={navLabel}
         className={cx(
           open ? 'flex' : 'hidden',
-          'order-last basis-full flex-col gap-3 pb-2 md:order-none md:flex md:basis-auto md:flex-row md:items-center md:pb-0',
+          'order-last basis-full flex-col gap-3 pb-2 lg:order-none lg:flex lg:basis-auto lg:flex-row lg:items-center lg:pb-0',
           className,
         )}
       >

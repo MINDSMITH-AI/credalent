@@ -1,3 +1,5 @@
+import { ArrowUpRight } from 'lucide-react';
+import { column, navLink } from '@/features/marketing-home/domain/layout.ts';
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Logo, PublicFooter, PublicHeader, PageContainer } from '@credalent/ui';
 import Link from 'next/link';
@@ -26,17 +28,7 @@ export type CandidateShellProps = {
   children: ReactNode;
 };
 
-// The artboard's .wlink: an ink underline draws in from the start edge on hover and stays under the current page, which
-// is also set in weight, so it never rests on colour alone.
-const navLink =
-  'inline-flex min-h-11 items-center px-1.5 font-normal text-text-2 hover:text-text ' +
-  'bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-position-[6px_calc(100%-10px)] rtl:bg-position-[calc(100%-6px)_calc(100%-10px)] bg-size-[0_1.5px] ' +
-  'transition-[background-size,color] duration-motion ease-case hover:bg-size-[calc(100%-12px)_1.5px] motion-reduce:transition-none ' +
-  'aria-[current=page]:text-text aria-[current=page]:bg-size-[calc(100%-12px)_1.5px]';
-
-// The header and footer line up with `PageContainer`, the main of every page (AIV-P1-530).
-const container = 'mx-auto w-full max-w-page px-4 md:px-9';
-
+// AIV-P1-531: a full-width candidate hero and a shared reading column on the other public routes.
 export function CandidateShell({
   signedIn,
   pathname,
@@ -48,6 +40,8 @@ export function CandidateShell({
 }: CandidateShellProps) {
   const t = useTranslations('candidate.shell');
   const footer = useTranslations('publicShell.footer');
+  const home = pathname === '/candidates';
+  const container = home ? column : 'mx-auto w-full max-w-page px-4 md:px-9';
   const current = (href: string) => (isCurrent(pathname, href) ? 'page' : undefined);
   const links = signedIn ? [...headerLinks, myApplicationsLink] : headerLinks;
   return (
@@ -60,24 +54,44 @@ export function CandidateShell({
             aria-label={t('siteTitle')}
             className="inline-flex min-h-11 items-center rounded-control"
           >
-            <Logo wordmark={t('wordmark')} suffix={t('audience')} />
+            <Logo wordmark={t('wordmark')} {...(home ? {} : { suffix: t('audience') })} />
           </Link>
         }
         menuLabel={t('nav.menu')}
         navLabel={t('nav.label')}
-        navClassName="md:flex-1"
+        navClassName="lg:flex-1 lg:gap-5"
       >
-        <ul className="flex flex-col md:mx-auto md:flex-row md:flex-wrap md:gap-x-4">
+        <ul className="flex flex-col lg:mx-auto lg:flex-row lg:flex-wrap lg:gap-x-5">
           {links.map(({ key, href }) => (
             <li key={key}>
               <Link href={href} aria-current={current(href)} className={navLink}>
-                {t(`nav.${key}`)}
+                {t(home && key === 'jobs' ? 'nav.browse' : `nav.${key}`)}
               </Link>
             </li>
           ))}
+          {home && (
+            <>
+              <li>
+                <a className={navLink} href="#your-application">
+                  {t('nav.how')}
+                </a>
+              </li>
+              <li>
+                <a className={navLink} href="#candidate-faq">
+                  {t('nav.faq')}
+                </a>
+              </li>
+              <li>
+                <Link className={navLink} href="/">
+                  {t('footer.forRecruiters')}
+                  <ArrowUpRight aria-hidden size={16} className="rtl:-scale-x-100" />
+                </Link>
+              </li>
+            </>
+          )}
         </ul>
         {!signedIn && (
-          <Link href={signInLink.href} className={`${navLink} self-start md:self-auto`}>
+          <Link href={signInLink.href} className={`${navLink} self-start lg:self-auto`}>
             {t(signInLink.key)}
           </Link>
         )}
@@ -88,16 +102,23 @@ export function CandidateShell({
           <Link
             href={accountLink.href}
             aria-current={current(accountLink.href)}
-            className={`${buttonClassName('secondary')} self-start md:self-auto`}
+            className={`${buttonClassName('secondary')} self-start lg:self-auto`}
           >
             {t(accountLink.key)}
           </Link>
         )}
       </PublicHeader>
-      <PageContainer as="main" id="content" tabIndex={-1} className="flex-1">
-        {children}
-      </PageContainer>
+      {home ? (
+        <main id="content" tabIndex={-1} className="flex-1">
+          {children}
+        </main>
+      ) : (
+        <PageContainer as="main" id="content" tabIndex={-1} className="flex-1">
+          {children}
+        </PageContainer>
+      )}
       <PublicFooter
+        wordmark={t('wordmark')}
         columnClassName={container}
         navLabel={footer('label')}
         links={[
