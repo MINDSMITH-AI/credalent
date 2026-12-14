@@ -79,6 +79,7 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
   {
     id: 'actions',
     header: t('columns.actions'),
+    actions: true,
     cell: (row) => <span className="flex justify-end gap-1.5">{row.edit}</span>,
   },
 ];

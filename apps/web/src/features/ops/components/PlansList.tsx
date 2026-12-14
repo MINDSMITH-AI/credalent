@@ -69,6 +69,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
   {
     id: 'actions',
     header: t('columns.actions'),
+    actions: true,
     cell: (row) => <span className="flex justify-end">{row.action}</span>,
   },
 ];
@@ -88,8 +89,8 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  * - The note "Prices on this screen are examples for the prototype" is left out (nothing is seeded: every price is one
  *   an operator saved), and so is "Prices exclude VAT" (VAT is chosen per plan, so each price says its own basis).
  * - The views are the shared FilterTabs (one list, a radio group with counts), not the artboard's pressed pill buttons.
- * - The section heading and its note sit above the table's card, and the Actions header is visible: the shared DataTable
- *   is itself the card, has no header slot, and takes plain-text column headers.
+ * - The section heading and its note sit above the table's card: the shared DataTable is itself the card, has no header
+ *   slot, and takes plain-text column headers. "Put on sale" is an icon row action, as every table's (AIV-P1-530).
  * - Prices the model cannot store or draw: "Free" with "14 days", "By agreement" with "invoiced yearly", "unlimited
  *   jobs" and "Any number of members" (a plan stores a price in AED and a whole number of members and live jobs):
  *   #1405 (AIV-P5-076).

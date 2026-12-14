@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
 import { DeleteLinkInvalid } from '@/features/delete-data/components/DeleteDataPage.tsx';
+import { PortalFrame } from '@/features/evidence-portal/components/PortalPage.tsx';
 import { deleteDataAllowed } from '@/features/delete-data/services/limit.ts';
 import { openDeleteLink, verifyDeleteLink } from '@/features/delete-data/services/verifyDeleteLink.ts';
 import { DeleteData } from './DeleteData.tsx';
@@ -15,6 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DeleteDataRoute({ params }: PageProps<'/l/delete/[token]'>) {
   const { token } = await params;
   const ids = (await deleteDataAllowed()) ? verifyDeleteLink(token) : null;
-  if (!ids) return <DeleteLinkInvalid />;
+  if (!ids)
+    return (
+      <PortalFrame>
+        <DeleteLinkInvalid />
+      </PortalFrame>
+    );
   return <DeleteData token={token} opened={await openDeleteLink(ids)} />;
 }

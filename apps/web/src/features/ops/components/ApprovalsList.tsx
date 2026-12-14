@@ -16,7 +16,7 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: ColumnId })[] = [
   { id: 'created', cell: (row) => <CreatedCell row={row} /> },
   { id: 'waiting', numeric: true, cell: (row) => <WaitingCell row={row} /> },
   { id: 'creator', cell: (row) => <CreatorCell row={row} /> },
-  { id: 'decision', cell: (row) => <div className="flex flex-wrap gap-2">{row.decide}</div> },
+  { id: 'decision', actions: true, cell: (row) => <div className="flex justify-end gap-1">{row.decide}</div> },
 ];
 
 /**

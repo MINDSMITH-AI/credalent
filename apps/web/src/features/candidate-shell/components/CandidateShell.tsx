@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Logo, PublicFooter, PublicHeader } from '@credalent/ui';
+import { buttonClassName, Logo, PublicFooter, PublicHeader, PageContainer } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { policyLinks } from '@/features/marketing-home/domain/links.ts';
@@ -34,8 +34,8 @@ const navLink =
   'transition-[background-size,color] duration-motion ease-case hover:bg-size-[calc(100%-12px)_1.5px] motion-reduce:transition-none ' +
   'aria-[current=page]:text-text aria-[current=page]:bg-size-[calc(100%-12px)_1.5px]';
 
-// The artboard's 1120 px column with fluid gutters.
-const container = 'mx-auto w-full max-w-280 px-[clamp(20px,4vw,40px)]';
+// The header and footer line up with `PageContainer`, the main of every page (AIV-P1-530).
+const container = 'mx-auto w-full max-w-page px-4 md:px-9';
 
 export function CandidateShell({
   signedIn,
@@ -94,9 +94,9 @@ export function CandidateShell({
           </Link>
         )}
       </PublicHeader>
-      <main id="content" tabIndex={-1} className={`${container} flex-1 pt-[clamp(24px,4vw,48px)] pb-16`}>
+      <PageContainer as="main" id="content" tabIndex={-1} className="flex-1">
         {children}
-      </main>
+      </PageContainer>
       <PublicFooter
         columnClassName={container}
         navLabel={footer('label')}
