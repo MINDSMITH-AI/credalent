@@ -29,6 +29,7 @@ export function AddToPack({ view }: { view: PackView }) {
       level={2}
       title={t('title', { count: preview.toAdd.length })}
       confirmLabel={t('confirm', { count: preview.toAdd.length })}
+      consequence={t('consequence')}
       pendingLabel={t('pending')}
       confirmDisabled={!view.canConfirm}
       cancelLabel={t('cancel')}

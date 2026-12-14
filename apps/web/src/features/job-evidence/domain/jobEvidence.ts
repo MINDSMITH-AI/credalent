@@ -15,7 +15,9 @@ export type EvidenceColumn = { competencyId: string; name: string; needed: numbe
 
 /** Where the candidate's open evidence request stands; `none` with no open request ("Not sent" or "Not needed"). */
 export type RequestLine =
-  { status: 'none' } | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null };
+  | { status: 'none' }
+  /** `undelivered`: the email bounced or failed (AIV-P1-497), so it is counted apart from "waiting". */
+  | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null; undelivered?: true };
 
 /**
  * One ranked candidate, in ranking order: a strength word per competency id (null: nothing cited), and the request
@@ -48,8 +50,8 @@ export type JobEvidenceData =
     };
 
 /** The page's filters over the request line: "Not asked yet", "Asked, waiting", "Replied". */
-export type EvidenceFilter = 'all' | 'notAsked' | 'waiting' | 'replied';
-export const FILTERS: readonly EvidenceFilter[] = ['all', 'notAsked', 'waiting', 'replied'];
+export type EvidenceFilter = 'all' | 'notAsked' | 'waiting' | 'undelivered' | 'replied';
+export const FILTERS: readonly EvidenceFilter[] = ['all', 'notAsked', 'waiting', 'undelivered', 'replied'];
 
 /** A row with the page's two numbers, whole percents of the rubric's weight (computed in the browser, never ranked on). */
 export type ScoredRow = EvidenceRow & { covers: number; backed: number; toVerify: number };
@@ -60,6 +62,8 @@ export type EvidenceStats = {
   backed: number | null;
   notAsked: number;
   waiting: number;
+  /** Sent, but the email did not arrive (AIV-P1-497). */
+  undelivered: number;
   replied: number;
 };
 
@@ -89,10 +93,18 @@ const backed = (strength: Strength | null | undefined) =>
   strength === 'strong' || strength === 'medium' || strength === 'supporting';
 
 /** The candidate's request line from the job's open requests: the send time as ISO, for the viewer's time zone. */
-export function requestLine(requests: readonly OpenRequestStatus[], candidateId: string): RequestLine {
+export function requestLine(
+  requests: readonly OpenRequestStatus[],
+  candidateId: string,
+  undelivered: ReadonlySet<string> = new Set(),
+): RequestLine {
   const open = requests.find((r) => r.candidateId === candidateId && r.status !== 'closed');
   if (!open || open.status === 'closed') return { status: 'none' };
-  return { status: open.status, sentAt: open.sentAt?.toISOString() ?? null };
+  return {
+    status: open.status,
+    sentAt: open.sentAt?.toISOString() ?? null,
+    ...(undelivered.has(open.id) && { undelivered: true as const }),
+  };
 }
 
 /**
@@ -156,7 +168,9 @@ export function coverage(columns: readonly EvidenceColumn[], row: Pick<EvidenceR
 export function requestGroup(row: Pick<EvidenceRow, 'request'>): Exclude<EvidenceFilter, 'all'> | null {
   const status = row.request?.status;
   if (!status) return null;
-  return status === 'none' || status === 'draft' ? 'notAsked' : status === 'answered' ? 'replied' : 'waiting';
+  if (status === 'none' || status === 'draft') return 'notAsked';
+  if (status === 'answered') return 'replied';
+  return row.request && 'undelivered' in row.request ? 'undelivered' : 'waiting';
 }
 
 /** Every row with its numbers, the biggest gap first; equal gaps keep the ranking's order (stable sort). */
@@ -173,6 +187,7 @@ export function evidenceStats(rows: readonly ScoredRow[]): EvidenceStats {
     backed: average(rows.map((r) => r.backed)),
     notAsked: count('notAsked'),
     waiting: count('waiting'),
+    undelivered: count('undelivered'),
     replied: count('replied'),
   };
 }

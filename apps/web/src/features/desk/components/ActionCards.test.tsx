@@ -164,6 +164,9 @@ describe('Scenario: Nothing needs her today', () => {
 
 const view = (over: Partial<ResendView> = {}): ResendView => ({
   opened: null,
+  address: '',
+  onAddress: vi.fn(),
+  error: null,
   done: null,
   sent: [],
   onOpen: vi.fn(),
@@ -186,6 +189,7 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
     job: 'Senior AI Engineer',
     candidate: 'Sara Al Qahtani',
     failure: 'bounced',
+    address: 'sara.al.qahtani@example.com',
     message: 'Hi Sara,\n\nCould you share the evaluation set?',
     since,
     age: 1,
@@ -197,20 +201,35 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
       'Evidence request not delivered: Sara Al QahtaniSenior AI Engineer. The email bounced.Send again',
       'Evidence request not delivered: an applicantSenior AI Engineer. The email could not be delivered.Send again',
     ]);
-    const [first] = screen.getAllByRole('button', { name: 'Send again: evidence request for Senior AI Engineer' });
+    // The name carries the candidate, so no two buttons read alike (AIV-P1-497).
+    const [first] = screen.getAllByRole('button', {
+      name: 'Send again: evidence request to Sara Al Qahtani for Senior AI Engineer',
+    });
+    expect(
+      screen.getByRole('button', { name: 'Send again: evidence request to an applicant for Senior AI Engineer' }),
+    ).toBeTruthy();
     fireEvent.click(first as HTMLElement);
     expect(resend.onOpen).toHaveBeenCalledWith(sara);
     expect(resend.onConfirm).not.toHaveBeenCalled();
   });
 
   it('the preview shows the message as sent; only its Send again sends', () => {
-    const resend = view({ opened: sara });
+    const resend = view({ opened: sara, address: sara.address });
     showWith([sara], resend);
     const preview = screen.getByRole('region', { name: 'Send the evidence request to Sara Al Qahtani again' });
     expect(preview.textContent).toContain('For Senior AI Engineer');
     expect(preview.textContent).toContain('Could you share the evaluation set?');
     fireEvent.click(within(preview).getByRole('button', { name: 'Send again' }));
     expect(resend.onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('the preview shows the address it went to and lets it be corrected before sending', () => {
+    const resend = view({ opened: sara, address: sara.address });
+    showWith([sara], resend);
+    const field = screen.getByLabelText('Email address') as HTMLInputElement;
+    expect(field.value).toBe('sara.al.qahtani@example.com');
+    fireEvent.change(field, { target: { value: 'sara@example.com' } });
+    expect(resend.onAddress).toHaveBeenCalledWith('sara@example.com');
   });
 
   it('a request sent again leaves the list, and the success line names who it went to', () => {

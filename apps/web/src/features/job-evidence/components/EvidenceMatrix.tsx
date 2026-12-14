@@ -1,6 +1,8 @@
 'use client';
 // The Evidence stage, redesigned (owner, Dec 2026) from docs/01-design/artboards/EvidenceNum.dc.html, "4.3b Evidence,
 // numeric". It replaces the strength-word matrix of AIV-P1-105 (Evidence.dc.html). Deviations:
+// - a fifth filter, "Not delivered" (AIV-P1-497), beside the artboard's four: a bounced request is counted apart from
+//   "waiting", and the recruiter needs to reach those rows;
 // - "Verified" square left out: no verified level exists, and nothing is called verified without a second independent
 //   source (AGENTS.md 1.6). A square is Supported (Supporting or better), Claimed in the CV (a claim) or Not mentioned.
 // - Authorship column left out: there is no job-wide authorship read; the panel under this one (AIV-P1-106) has it.
@@ -315,8 +317,12 @@ function Stats({ ready }: { ready: EvidenceMatrixView }) {
           <Kpi
             {...basis}
             label={t('stat.sent')}
-            value={t('count', { value: stats.waiting + stats.replied })}
-            detail={t('stat.sentDetail', { replied: stats.replied, waiting: stats.waiting })}
+            value={t('count', { value: stats.waiting + stats.undelivered + stats.replied })}
+            detail={t('stat.sentDetail', {
+              replied: stats.replied,
+              waiting: stats.waiting,
+              undelivered: stats.undelivered,
+            })}
           />
         </>
       )}
@@ -368,6 +374,7 @@ function RequestText({ request, needsMet }: { request: RequestLine; needsMet: bo
   const t = useTranslations('jobEvidence.requestStatus');
   if (request.status === 'none') return t(noRequestKey({ needsMet }));
   if (request.status === 'draft') return t(request.status);
+  if (request.undelivered) return t('undelivered');
   return request.sentAt ? t(request.status, { sentAt: new Date(request.sentAt) }) : t('sentUndated');
 }
 

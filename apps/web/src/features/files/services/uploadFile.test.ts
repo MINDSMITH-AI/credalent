@@ -51,6 +51,8 @@ describe('uploadFile', () => {
   it('refuses a file over the limit before asking the server', async () => {
     const s = services(['clean']);
     expect(await run(pdf(21 * 1024 * 1024), s)).toEqual({ phase: 'error', message: 'limits.evidence' });
+    // SAFETY-free wording check (AIV-P1-497): an empty file is named as empty, not as a wrong type or size.
+    expect(await run(pdf(0), s)).toEqual({ phase: 'error', message: 'empty' });
     expect(s.requestUpload).not.toHaveBeenCalled();
   });
 

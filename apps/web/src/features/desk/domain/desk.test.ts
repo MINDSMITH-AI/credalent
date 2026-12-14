@@ -330,6 +330,7 @@ describe('Scenario: My desk lists the request to send again, oldest first (AIV-P
           ['r-sara', 'Sara Al Qahtani'],
           ['r-arjun', 'Arjun Menon'],
         ]),
+        new Map([['r-sara', 'sara.al.qahtani@example.com']]),
       ),
       now,
       TZ,
@@ -342,6 +343,7 @@ describe('Scenario: My desk lists the request to send again, oldest first (AIV-P
       requestId: 'r-sara',
       job: 'Senior AI Engineer',
       failure: 'bounced',
+      address: 'sara.al.qahtani@example.com',
       message: 'Hi Sara,',
     });
   });

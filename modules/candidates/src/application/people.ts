@@ -34,6 +34,11 @@ export type CandidateStore = {
   searchPeople(workspaceId: string, page: PeoplePage): Promise<{ total: number; people: PersonListItem[] }>;
   /** Sets the name only while it is still `UNNAMED_APPLICANT`; false when the person is named, merged away or missing. */
   nameUnnamed(workspaceId: string, personId: string, name: string): Promise<boolean>;
+  /**
+   * Makes `email` (normalised) the person's first email and email identifier in place of the first one they had;
+   * 'taken' when another person holds it, 'missing' when there is no such person not merged into another. Writes nothing then.
+   */
+  replaceEmail(workspaceId: string, personId: string, email: string): Promise<'done' | 'taken' | 'missing'>;
   /** Sets the name of a person not merged into another; false, with nothing written, when there is no such person. */
   rename(workspaceId: string, personId: string, name: string): Promise<boolean>;
   /**
@@ -283,6 +288,26 @@ export function correctNameUseCase(ports: {
       throw new CandidateError('person_not_found');
     // The last statement before commit (AGENTS.md 3.6).
     await ports.audit(ctx, personId, reason);
+  };
+}
+
+/**
+ * A person corrects the address a candidate is emailed at (AIV-P1-497), when one bounced: admins and recruiters
+ * (`candidate.rename`). The audit entry, written last, holds the member and the time, never an address (AGENTS.md 1.2).
+ */
+export function correctEmailUseCase(ports: {
+  storeFor: Ports['storeFor'];
+  authorize: Ports['authorize'];
+  /** Appends `candidate.email_corrected` to the audit log in `ctx.tx`, as the member. */
+  audit(ctx: WorkspaceContext, personId: string): Promise<void>;
+}) {
+  return async (ctx: WorkspaceContext, personId: string, email: string): Promise<void> => {
+    await ports.authorize(ctx, 'candidate.rename');
+    const { value } = normaliseIdentifier({ type: 'email', value: email });
+    const done = await ports.storeFor(ctx.tx).replaceEmail(ctx.workspaceId, personId, value);
+    if (done === 'taken') throw new CandidateError('email_taken');
+    if (done === 'missing') throw new CandidateError('person_not_found');
+    await ports.audit(ctx, personId);
   };
 }
 
