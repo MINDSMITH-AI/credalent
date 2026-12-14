@@ -3,7 +3,8 @@
 // AIV-P1-049: the top-bar search, from the Desk and Main artboards' search field (docs/01-design/artboards/Desk.dc.html).
 // No artboard draws the results. Deviations:
 // - the field is a button that looks like the artboard's field and opens a palette (the shared Dialog) with the real
-//   search box: one keyboard path, and "/" opens it too;
+//   search box: one keyboard path; "/", Cmd+K and Ctrl+K open it, and the hint reads "/ or ⌘K" (AIV-P1-494) as plain
+//   text, not the R-Desk artboard's "⌘ K" chip;
 // - it reads "Search jobs and candidates", not "Search roles, candidates, evidence": the catalogue never calls a job a
 //   role, and evidence by meaning came later (AIV-P1-162);
 //   naming evidence too is AIV-P1-320 (#1151), with the Linux baselines of the top bar it re-draws;
@@ -92,10 +93,13 @@ export function SearchPalette({ view }: { view: SearchView }) {
         <button
           type="button"
           className="flex h-10 w-full min-w-0 items-center gap-2 max-md:w-10 max-md:justify-center max-md:px-0 pointer-coarse:max-md:w-11 rounded-control border border-border-strong bg-surface px-3 text-start text-body text-text-2 pointer-coarse:h-11 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          aria-keyshortcuts="/"
+          aria-keyshortcuts="/ Meta+K Control+K"
         >
           {icon}
           <span className="truncate max-md:sr-only">{t('placeholder')}</span>
+          <kbd aria-hidden="true" className="ms-auto shrink-0 font-mono text-meta text-text-2 max-md:hidden">
+            {t('shortcutHint')}
+          </kbd>
         </button>
       }
     >
