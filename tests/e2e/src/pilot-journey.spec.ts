@@ -220,7 +220,7 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
     .getByRole('button', { name: t('ranking.bulk.compare.ready') })
     .click();
   await page.waitForURL(/\/compare\?/);
-  await expect(page.getByRole('heading', { level: 1, name: t('compare.title') })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: t('compare.title') })).toBeVisible();
 
   // Daniel at a glance (AIV-P1-264): his match, the suggestion and the proof behind it, from the ranking.
   await page.goto(`/app/jobs/${jobId}/candidates`);

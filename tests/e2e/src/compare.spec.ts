@@ -125,7 +125,7 @@ test('Scenario: Trade-offs cite evidence, asked for by keyboard', async ({ page 
     'Huda Al Mansoori is the only one compared with verified work on Arabic and bilingual NLP. Source: Huda Al Mansoori’s assessment',
     /^Cited evidence for Huda Al Mansoori:.*arabic-ocr: public and documented, with most commits their own\.Source: /,
   ]);
-  await expect(huda.first().getByRole('link', { name: 'Huda Al Mansoori' })).toHaveAttribute(
+  await expect(huda.first().getByRole('link', { name: 'Huda Al Mansoori', exact: true })).toHaveAttribute(
     'href',
     /^\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/,
   );
