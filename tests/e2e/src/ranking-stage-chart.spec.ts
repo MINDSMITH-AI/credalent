@@ -39,7 +39,8 @@ test('Scenario: Sara on the chart, with an accessible point', async ({ page }) =
     name: `Sara Al Qahtani, ${backed}, up to ${bound} if claims hold, Round 1 complete`,
   });
   await expect(dot).toBeVisible();
-  await expect(dot.locator('line[stroke-dasharray]')).toHaveCount(1);
+  // An open claim is the hatched range above the dot (AIV-P1-530).
+  await expect(dot.locator('rect[data-part="claimed"]')).toHaveCount(1);
   await expectAccessible(page);
   await expect(
     chart.getByRole('row', { name: new RegExp(`^Sara Al Qahtani Round 1 complete ${backed} up to ${bound}`) }),

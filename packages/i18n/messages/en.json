@@ -5213,7 +5213,7 @@
       "compareWithOne": "Compare with #{first}",
       "summary": "At a glance",
       "rankOf": "#{rank} of {total}",
-      "rankNotAssessed": "{count, plural, one {# not assessed yet} other {# not assessed yet}}",
+      "rankNotAssessed": "{count} not assessed yet",
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is verified.",
         "interview": "Interview {name}. A strong match, and most of it is verified.",

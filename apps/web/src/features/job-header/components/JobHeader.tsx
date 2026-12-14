@@ -185,14 +185,14 @@ export function JobHeader({
               ? (round.name ?? t('interviews.roundNumber', { n: round.n }))
               : count > 0 && hasCount(page) && t(`jobHeader.detail.${page}`, { count });
             return (
-              <li key={page} className="flex">
+              <li key={page} className="flex min-h-14">
                 <Link
                   href={jobPageHref(view.jobId, page) as Route}
                   aria-current={isCurrent ? 'page' : undefined}
                   // The reason, once, as the tooltip; the page says it too (AIV-P1-479).
                   title={locked ? t('jobHeader.lockedReason') : undefined}
                   ref={isCurrent ? showInBar : undefined}
-                  className={`flex min-h-14 w-full items-center gap-2 rounded-control border-2 px-2.5 py-1 text-meta text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-score-fill bg-brand-subtle' : 'border-border bg-surface'}`}
+                  className={`flex w-full items-center gap-2 rounded-control border-2 px-2.5 py-1 text-meta text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-action bg-brand-subtle' : 'border-border bg-surface'}`}
                 >
                   <span
                     aria-hidden="true"

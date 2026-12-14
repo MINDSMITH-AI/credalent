@@ -83,7 +83,7 @@ export function needSummary(rows: readonly NeedRow[]): { meets: number; gaps: nu
 export const RADAR = { width: 720, height: 470, cx: 360, cy: 235, r: 140, levels: 5 } as const;
 
 /** Characters of a competency name one line of an axis label takes, at the label's 13 px. */
-export const LABEL_LINE = 20;
+const LABEL_LINE = 20;
 
 /** An axis label broken between words into lines of about `LABEL_LINE` characters. Never cut: the whole name shows. */
 export function radarLabel(name: string): string[] {

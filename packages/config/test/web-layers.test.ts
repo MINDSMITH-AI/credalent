@@ -54,6 +54,9 @@ describe('web layer lint rules', () => {
     ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 6'], // font-semibold
     ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 7'], // h-10
     ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 8'], // large outside a public page
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 9'], // h-8 on a button
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 10'], // arbitrary height on a button
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 11'], // 36 px outside Button
     ['test/fixtures/web/src/app/HardCoded.tsx', 'react(jsx-no-literals) at line 3'],
     ['test/fixtures/web/src/app/HardCodedLabel.tsx', 'react(jsx-no-literals) at line 3'], // aria-label
     ['test/fixtures/web/src/app/HardCodedLabel.tsx', 'react(jsx-no-literals) at line 4'], // placeholder

@@ -11,7 +11,7 @@
 //   connector's get_ranking and choose_for_interview;
 // - the Kpis: "Candidates assessed" keeps the read tally line (AIV-P1-468); "Open claims" counts competencies claimed
 //   above their proven level; "How sure are we" is the backed share of the combined "up to" and says "Not yet
-//   available" with nobody scored (AGENTS.md 1.7); it has no tile, as no icon in @credalent/ui means "certainty";
+//   available" with nobody scored (AGENTS.md 1.7); its tile is lucide's gauge (AIV-P1-530);
 // - AIV-P1-530: each row's score is the shared score bar ("68 of 100", the bar and "up to 84 if claims hold") in a
 //   fixed column, and a missing rank or score is a dash, so rows never shift;
 // - no "Meets N of 6 needs" dots: "Meets N of M" is in words under the name, and the dots would repeat it;

@@ -42,9 +42,16 @@ const STYLE = [
   // Inter ships Regular and Bold; other weight names and Tailwind's default sizes are off the scale.
   ['weight', new RegExp(`${START}font-(?:thin|extralight|light|medium|semibold|extrabold|black)(?![\\w-])`)],
   ['size', new RegExp(`${START}text-(?:xs|sm|base|lg|xl|[2-9]xl)(?![\\w-])`)],
-  // 44 px (h-11) everywhere, 52 (Button size="large") on public pages; 36 only as `pointer-fine:h-9` in a dense table.
-  ['height', /(?:^|[\s!'"]|(?<!pointer-fine):)(?:min-)?h-(?:9|10|12)(?![\w./-])/],
+  // 44 px (h-11) everywhere, 52 (Button size="large") on public pages. 36 px is Button size="compact" only.
+  ['height', new RegExp(`${START}(?:min-)?h-(?:9|10|12)(?![\\w./-])`)],
 ];
+// On a control itself, any other height is off too: 32, 56, an arbitrary one or a `size-` under 44.
+const CONTROLS = new Set(['button', 'input', 'select', 'summary', 'a', 'Button', 'Input', 'Select', 'Link']);
+const OFF_HEIGHT = new RegExp(
+  `${START}(?:(?:min-)?h-(?:\\[|(?:[4-9]|10|12|13|14|15|16)(?![\\w./-]))|size-(?:[7-9]|10)(?![\\w./-]))`,
+);
+/** The one file that may shrink a button, and only inside a dense table. */
+const BUTTON = /packages\/ui\/src\/Button\.tsx$/;
 /** The website, sign-in and candidate-site features: the only places a 52 px button is used. */
 const PUBLIC =
   /features\/(?:marketing-home|sign-in|workspace-signup|candidate-[a-z-]+|public-jobs|legal-pages|delete-data|oauth-consent|evidence-portal|interview-join|pick-time|live-task|decision-pack\/components\/ClientPage|status-page|gallery)/;
@@ -63,7 +70,8 @@ const uiScale = {
   create(context) {
     // A test may name the class it proves absent.
     if (/\.test\.tsx?$/.test(context.filename)) return {};
-    const check = (node, text) => {
+    const check = (node, raw) => {
+      const text = BUTTON.test(context.filename) ? raw.replaceAll('in-data-dense:pointer-fine:h-9', '') : raw;
       for (const [messageId, pattern] of STYLE) if (pattern.test(text)) context.report({ node, messageId });
     };
     const publicFile = PUBLIC.test(context.filename);
@@ -75,6 +83,12 @@ const uiScale = {
         check(node, node.value.raw);
       },
       JSXAttribute(node) {
+        if (node.name.name === 'className' && CONTROLS.has(node.parent.name.name)) {
+          const value = context.sourceCode.getText(node.value);
+          // A checkbox or radio is drawn small on purpose; its label is the 44 px target.
+          const boxed = !node.parent.attributes.some((a) => /checkbox|radio/.test(a.value?.value ?? ''));
+          if (boxed && OFF_HEIGHT.test(value)) context.report({ node, messageId: 'height' });
+        }
         if (!publicFile && node.name.name === 'size' && node.value?.value === 'large')
           context.report({ node, messageId: 'large' });
       },

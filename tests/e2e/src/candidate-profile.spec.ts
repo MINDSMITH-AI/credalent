@@ -573,7 +573,9 @@ test(`Scenarios: Sara at a glance: summary, needs, why, ask and proof, by keyboa
   await expect(summary).not.toContainText(`${score.backed}%`);
   // One denominator with the ranking: everyone it lists, and who is not assessed yet (AIV-P1-488, was AIV-P1-325's scored-only count).
   const { listed, notAssessed } = await seededRanking();
-  await expect(summary).toContainText(t('evidenceProfile.simple.rankOf', { rank: 1, total: listed, notAssessed }));
+  await expect(summary).toContainText(t('evidenceProfile.simple.rankOf', { rank: 1, total: listed }));
+  if (notAssessed > 0)
+    await expect(summary).toContainText(t('evidenceProfile.simple.rankNotAssessed', { count: notAssessed }));
   await expect(summary.getByText('Interview', { exact: true })).toBeVisible();
   await expect(
     summary.getByText('Interview Sara Al Qahtani. Strongest match, and most of it is verified.'),

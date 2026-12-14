@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, IconButton, NeedVsProvenBar } from '@credalent/ui';
+import { Button, Card, ClaimHatch, IconButton, NeedVsProvenBar } from '@credalent/ui';
 import { ChartBar, Radar as RadarIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import {
@@ -65,10 +65,7 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
       })}
       className="mx-auto block h-auto w-full max-w-180"
     >
-      <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-        <rect width="5" height="5" fill="var(--claim-a)" />
-        <rect width="2" height="5" fill="var(--claim-b)" />
-      </pattern>
+      <ClaimHatch id={hatch} />
       {/* SAFETY: the claim lies under the covered shape, which is masked out of it first, so a claim never shows as
           covered and never widens the green (AGENTS.md 1.6). */}
       <polygon

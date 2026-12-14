@@ -77,7 +77,7 @@ test('Scenario: A hiring owner sees only granted jobs, with the same stage and c
   // Read once the row is drawn: read straight after the navigation it came back empty (run 48262049437).
   await expect(card(page, 'Senior AI Engineer')).toHaveCount(1);
   // The stage line; the hiring owner's next action is read, not a button.
-  const cells = (p: Page) => card(p, 'Senior AI Engineer').locator('dl > div').first().textContent();
+  const cells = (p: Page) => card(p, 'Senior AI Engineer').locator('dl > dd').first().textContent();
   const adminSees = await cells(page);
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });

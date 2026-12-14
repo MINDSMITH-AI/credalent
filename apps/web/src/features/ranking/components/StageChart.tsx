@@ -18,7 +18,7 @@
 //   hatch, where the artboard draws them in ink with the names below;
 // - the card's header gap and caption width follow the artboard; nothing moves, so there is no motion to switch off.
 
-import { Card } from '@credalent/ui';
+import { Card, ClaimHatch } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
 import { useId } from 'react';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
@@ -82,10 +82,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
             role="group"
             aria-label={t('stageChart.label', { count: points.length })}
           >
-            <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-              <rect width="5" height="5" fill="var(--claim-a)" />
-              <rect width="2" height="5" fill="var(--claim-b)" />
-            </pattern>
+            <ClaimHatch id={hatch} />
             <g aria-hidden="true" className="text-meta">
               {GRID.map((v) => (
                 <g key={v}>

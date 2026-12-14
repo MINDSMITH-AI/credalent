@@ -57,8 +57,9 @@ export function EvidenceSections() {
   const t = useTranslations();
   const score = useScoreLabels();
   const compactScore = useScoreLabels(true);
-  const need = (name: string, proven: number, claimed: number, needed: number, inspected = true) => (
+  const need = (name: string, proven: number, claimed: number, needed: number, inspected = true, covered = false) => (
     <NeedVsProvenBar
+      covered={covered}
       name={name}
       proven={proven}
       claimed={claimed}
@@ -186,6 +187,8 @@ export function EvidenceSections() {
           {need(retrieval ?? '', 2, 3, 3)}
           {need(arabic ?? '', 1, 1, 3)}
           {need(production ?? '', 4, 4, 3)}
+          {/* "Against what the job needs" draws covered green (AIV-P1-530). */}
+          {need(cost ?? '', 3, 4, 3, true, true)}
           {/* AIV-P1-257: nothing inspected for the competency, with and without a claim. */}
           {need(automation ?? '', 0, 4, 4, false)}
           {need(contract ?? '', 0, 0, 3, false)}

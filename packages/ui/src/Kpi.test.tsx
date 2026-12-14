@@ -64,3 +64,29 @@ describe('Kpi and Stat', () => {
     expect(container.textContent).toBe('Up to 85if the claim holds');
   });
 });
+
+// AIV-P1-530: fixed rows, so neighbouring cards line up whether or not one has a tile or a figure.
+describe('Scenario: Every overview card lines up', () => {
+  it('keeps the label row, the value row and the basis row, with the tile in the label row', () => {
+    const { container } = render(
+      <Kpi
+        label="Open claims"
+        value={null}
+        basis="observed"
+        detail="A claim counts 0"
+        icon={<i>tile</i>}
+        {...labels}
+      />,
+    );
+    const rows = [...(container.firstElementChild?.children ?? [])];
+    expect(rows).toHaveLength(3);
+    expect(rows[0]?.textContent).toBe('Open claimstile');
+    expect(rows[1]?.className).toContain('min-h-13');
+    expect(rows[2]?.textContent).toBe('Not yet availableA claim counts 0');
+  });
+
+  it('shows the basis as a quiet square and word, never a bordered chip', () => {
+    render(<Kpi label="Open claims" value="2" basis="observed" {...labels} />);
+    expect(screen.getByText('Observed').className).not.toMatch(/border|bg-/);
+  });
+});
