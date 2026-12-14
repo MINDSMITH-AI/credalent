@@ -3,6 +3,7 @@
 id: tech-stack-list
 input:
   jobType: software_engineering
+  evidence: 'Repositories, shipped products, code reviews'
   title: Backend Developer
 sources:
   - id: S1
@@ -15,12 +16,12 @@ expected:
       - API design
       - Automated testing
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: a2ac270904a2
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: a5100a14fc8c
   output:
     competencies:
       - name: Java programming
-        evidenceExpected: Production services in Java the candidate built, with code or architecture showing Java usage
+        evidenceExpected: Repositories or shipped products showing Java code
         weight: 15
         level: 3
         type: mandatory
@@ -31,7 +32,7 @@ recorded:
             end: 90
         claim: false
       - name: Spring Boot framework
-        evidenceExpected: Applications or services developed using Spring Boot framework
+        evidenceExpected: Repositories or shipped products using Spring Boot
         weight: 10
         level: 3
         type: mandatory
@@ -42,7 +43,7 @@ recorded:
             end: 90
         claim: false
       - name: Kafka messaging system
-        evidenceExpected: Systems or components implemented with Kafka for messaging or event streaming
+        evidenceExpected: Repositories or shipped products using Kafka
         weight: 8
         level: 3
         type: desirable
@@ -53,7 +54,7 @@ recorded:
             end: 90
         claim: false
       - name: AWS cloud services
-        evidenceExpected: Deployments or infrastructure managed on AWS cloud platform
+        evidenceExpected: Repositories or shipped products deployed on AWS
         weight: 10
         level: 3
         type: mandatory
@@ -64,7 +65,7 @@ recorded:
             end: 90
         claim: false
       - name: Docker containerisation
-        evidenceExpected: Applications or services containerised using Docker technology
+        evidenceExpected: Repositories or shipped products using Docker containers
         weight: 8
         level: 3
         type: mandatory
@@ -75,7 +76,7 @@ recorded:
             end: 90
         claim: false
       - name: Kubernetes orchestration
-        evidenceExpected: Services deployed and managed using Kubernetes orchestration platform
+        evidenceExpected: Repositories or shipped products using Kubernetes
         weight: 8
         level: 3
         type: mandatory
@@ -86,7 +87,7 @@ recorded:
             end: 90
         claim: false
       - name: PostgreSQL database management
-        evidenceExpected: Database schemas, queries or applications using PostgreSQL
+        evidenceExpected: Repositories or shipped products using PostgreSQL
         weight: 8
         level: 3
         type: mandatory
@@ -97,7 +98,7 @@ recorded:
             end: 90
         claim: false
       - name: Redis caching system
-        evidenceExpected: Systems or components using Redis for caching or data storage
+        evidenceExpected: Repositories or shipped products using Redis
         weight: 7
         level: 3
         type: mandatory
@@ -108,8 +109,8 @@ recorded:
             end: 90
         claim: false
       - name: Microservices architecture
-        evidenceExpected: Designs or implementations of microservices-based systems
-        weight: 10
+        evidenceExpected: Repositories or shipped products demonstrating microservices design
+        weight: 8
         level: 3
         type: mandatory
         citations:
@@ -119,7 +120,7 @@ recorded:
             end: 90
         claim: false
       - name: CI/CD pipelines
-        evidenceExpected: Continuous integration and deployment pipelines configured and maintained
+        evidenceExpected: Repositories or code reviews showing CI/CD pipeline implementation
         weight: 8
         level: 3
         type: mandatory
@@ -133,14 +134,14 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Knowledge of software testing frameworks
-        evidenceExpected: Test suites or automated tests integrated with backend services
-        weight: 7
+      - name: Software testing and quality assurance
+        evidenceExpected: Repositories or code reviews showing testing frameworks and quality assurance practices
+        weight: 10
         level: 3
         type: desirable
         why:
-          The description lists backend technologies but omits testing frameworks, which are essential for robust backend
-          development.
+          The description lists many backend technologies but does not mention testing or quality assurance, which are
+          essential for backend development.
         citations:
           - sourceId: S1
             quote: Java, Spring Boot, Kafka, AWS, Docker, Kubernetes, PostgreSQL, Redis, microservices, CI/CD
@@ -148,13 +149,13 @@ recorded:
             end: 90
         claim: false
       - name: API design and development
-        evidenceExpected: API specifications or implementations for backend services
-        weight: 7
+        evidenceExpected: Repositories or shipped products showing API design and development
+        weight: 10
         level: 3
         type: desirable
         why:
-          The description mentions microservices but does not explicitly mention API design, which is critical for backend
-          service communication.
+          The description mentions microservices, which typically require API design and development, but does not explicitly
+          state it.
         citations:
           - sourceId: S1
             quote: Java, Spring Boot, Kafka, AWS, Docker, Kubernetes, PostgreSQL, Redis, microservices, CI/CD
@@ -175,5 +176,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of software testing frameworks: null
+      Software testing and quality assurance: null
       API design and development: null

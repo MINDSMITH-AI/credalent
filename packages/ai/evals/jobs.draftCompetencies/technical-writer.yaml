@@ -2,6 +2,7 @@
 id: technical-writer
 input:
   jobType: technical_writing_support
+  evidence: 'Published documentation, resolved tickets, help articles'
   title: 'Technical Writer'
 sources:
   - id: S1
@@ -19,14 +20,14 @@ expected:
       - Editing other writers
       - Docs tooling
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: b9f18a06d742
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: d62bf19b3f64
   output:
     competencies:
-      - name: Technical writing for product documentation
-        evidenceExpected: Task documentation for the merchant dashboard showing clear explanations of product features and usage
-        weight: 70
-        level: 3
+      - name: Writing task documentation
+        evidenceExpected: Published documentation of task instructions for the merchant dashboard
+        weight: 60
+        level: 4
         type: mandatory
         citations:
           - sourceId: S1
@@ -34,8 +35,8 @@ recorded:
             start: 0
             end: 61
         claim: false
-      - name: Product knowledge acquisition
-        evidenceExpected: Documentation or notes demonstrating understanding of the product sufficient to explain it clearly
+      - name: Product knowledge for explanation
+        evidenceExpected: Help articles or documentation demonstrating understanding of the merchant dashboard product
         weight: 20
         level: 3
         type: mandatory
@@ -45,9 +46,9 @@ recorded:
             start: 62
             end: 110
         claim: false
-      - name: Help centre content organisation
-        evidenceExpected: Help centre structure or content plan showing organised answers that are easy to find
-        weight: 10
+      - name: Help centre organisation
+        evidenceExpected: Help centre structure or documentation showing organised answers for easy finding
+        weight: 20
         level: 3
         type: mandatory
         citations:
@@ -60,28 +61,28 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Collaboration with support agents
-        evidenceExpected: Examples of coordinated work or communication with support agents drafting help centre articles
+      - name: Support ticket resolution
+        evidenceExpected: Resolved support tickets or help articles showing problem-solving for users
         weight: 30
         level: 3
         type: desirable
         why:
-          The description states support agents also draft articles for the help centre, implying collaboration with them is
-          beneficial but not explicitly required.
+          The description mentions support agents drafting articles for the help centre, implying interaction with support
+          tickets or user issues, but does not explicitly state ticket resolution.
         citations:
           - sourceId: S1
             quote: Support agents also draft articles for the help centre.
             start: 169
             end: 224
         claim: false
-      - name: User experience understanding
-        evidenceExpected: Documentation or feedback showing consideration of user needs and ease of finding information
+      - name: Technical writing tools proficiency
+        evidenceExpected: Documentation or articles created using common technical writing tools or platforms
         weight: 20
         level: 3
         type: desirable
         why:
-          Organising the help centre so answers are easy to find implies a need to understand user experience, though not
-          explicitly stated.
+          The description involves writing and organising help centre content, implying use of technical writing tools, but
+          does not specify any tools.
         citations:
           - sourceId: S1
             quote: You organise the help centre so answers are easy to find.
@@ -89,11 +90,11 @@ recorded:
             end: 168
         claim: false
   matches:
-    Clear task documentation: Technical writing for product documentation
-    Understanding the product: Product knowledge acquisition
-    Information structure: Help centre content organisation
+    Clear task documentation: Writing task documentation
+    Understanding the product: Product knowledge for explanation
+    Information structure: Help centre organisation
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Collaboration with support agents: null
-      User experience understanding: null
+      Support ticket resolution: null
+      Technical writing tools proficiency: null

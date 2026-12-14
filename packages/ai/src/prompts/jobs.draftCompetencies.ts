@@ -20,9 +20,11 @@ import { cited, type Source } from '../citations.ts';
 // @14 and @15 (AIV-P1-485): three drafts of one description gave 10, 9 and 8 competencies (one line split into four, a
 // nice to have dropped, evidence written as a past achievement, American spelling); @14 and @15 ask for one competency
 // a need, every nice to have kept as desirable, evidence as what to look for, and British spelling.
-export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@14';
-// @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes. @13: @12's.
-const INLINE_LIST_VERSION = 'jobs.draftCompetencies@15';
+// @16 and @17 (AIV-P1-523): the job type's "Evidence that counts" now reaches the prompt, and every evidenceExpected
+// names one of those evidence kinds, so a leadership job is not asked for a code repository alone.
+export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@16';
+// @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes. @13: @12's. @15: @14's. @17: @16's.
+const INLINE_LIST_VERSION = 'jobs.draftCompetencies@17';
 
 // shortcut: a description with more than 12 work needs may lose needs when the model will not merge them (seen on
 // gpt-4.1-mini, checklist-fifteen-needs); upgrade with a repair pass (send back uncited sentences to merge) when a pilot
@@ -93,7 +95,9 @@ const SYSTEM_BODY = [
   'One competency for each need: a line of the description backs at most one competency, unless it names two distinct',
   'skills, so never split one sentence into overlapping competencies. Every "nice to have", bonus or plus is listed,',
   'as a competency (never a suggestion) that is desirable with its own weight, never left out. Write in British English (organisation, authorisation).',
-  'The title and job type are not',
+  'Every evidence to look for, in a competency or a suggestion, names at least one kind of evidence from the "Evidence',
+  'that counts" line, in the candidate\'s terms, and never asks for a code repository alone unless that line lists one.',
+  'The title, job type and evidence line are not',
   'part of the description and are never quoted: a quote of the title fails the whole draft. Check every quote is',
   'word for word in the description before you answer.',
 ];
@@ -133,9 +137,12 @@ export const draftCompetenciesSchema = z.object({
 
 /**
  * The whole request but its workspace, so the jobs module and the eval runner send the same thing. Only the job type,
- * title and description reach the model: no candidate and nothing else from the workspace.
+ * its evidence kinds, the title and the description reach the model: no candidate and nothing else from the workspace.
  */
-export const draftCompetenciesRequest = (input: { jobType: string; title: string }, sources: readonly Source[]) => {
+export const draftCompetenciesRequest = (
+  input: { jobType: string; title: string; evidence: string },
+  sources: readonly Source[],
+) => {
   const inlineList = sources.some(
     (source) => source.kind === 'job_description' && INLINE_OPTIONAL_LIST.test(source.text),
   );
@@ -144,7 +151,7 @@ export const draftCompetenciesRequest = (input: { jobType: string; title: string
     promptVersion: inlineList ? INLINE_LIST_VERSION : DRAFT_COMPETENCIES_VERSION,
     system: inlineList ? INLINE_LIST_SYSTEM : DRAFT_COMPETENCIES_SYSTEM,
     // The key with spaces: live, a suggestion's "why" quoted the raw key ("qa_test_automation") to the recruiter.
-    prompt: `Job type: ${input.jobType.replaceAll('_', ' ')}\nTitle: ${input.title}`,
+    prompt: `Job type: ${input.jobType.replaceAll('_', ' ')}\nEvidence that counts: ${input.evidence}\nTitle: ${input.title}`,
     schema: draftCompetenciesSchema,
     sources,
   };

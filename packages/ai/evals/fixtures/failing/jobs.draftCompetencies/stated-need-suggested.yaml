@@ -4,6 +4,7 @@
 id: stated-need-suggested
 input:
   jobType: product_design
+  evidence: 'Case studies, design files, prototypes'
   title: Product Designer
 sources:
   - id: S1
@@ -21,8 +22,8 @@ expected:
       - Arabic and right-to-left design
       - Accessibility
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: ce8697834c6f
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: '27f85c532997'
   output:
     competencies:
       - name: Interaction design craft

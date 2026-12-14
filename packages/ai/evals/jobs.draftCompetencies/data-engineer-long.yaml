@@ -3,6 +3,7 @@
 id: data-engineer-long
 input:
   jobType: data_ml
+  evidence: 'Notebooks, evaluation sets, model cards, results write-ups'
   title: 'Data Engineer, Analytics Platform'
 sources:
   - id: S1
@@ -32,12 +33,12 @@ expected:
     suggestions[*].name:
       - Retail data knowledge
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 297d36bb03b9
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 2eed5a401382
   output:
     competencies:
       - name: Batch data pipeline development in Python and SQL
-        evidenceExpected: Batch pipelines in Python and SQL that load sales data into the warehouse
+        evidenceExpected: Notebooks or scripts showing batch pipelines loading sales data into a warehouse
         weight: 25
         level: 4
         type: mandatory
@@ -48,7 +49,7 @@ recorded:
             end: 195
         claim: false
       - name: Data warehouse table modelling
-        evidenceExpected: Warehouse tables modelled for analyst and dashboard queries
+        evidenceExpected: Model cards or documentation of warehouse tables designed for analyst and dashboard queries
         weight: 15
         level: 4
         type: mandatory
@@ -59,9 +60,9 @@ recorded:
             end: 260
         claim: false
       - name: Data quality checks implementation
-        evidenceExpected: Data quality checks added to catch broken loads before reports go out
+        evidenceExpected: Evaluation sets or reports showing data quality checks catching broken loads before report distribution
         weight: 15
-        level: 4
+        level: 3
         type: mandatory
         citations:
           - sourceId: S1
@@ -70,9 +71,11 @@ recorded:
             end: 339
         claim: false
       - name: Streaming pipeline development
-        evidenceExpected: Streaming pipelines developed to update stock levels within minutes
-        weight: 15
-        level: 4
+        evidenceExpected:
+          Notebooks or results write-ups demonstrating migration of batch pipelines to streaming for near
+          real-time stock updates
+        weight: 10
+        level: 3
         type: mandatory
         citations:
           - sourceId: S1
@@ -81,7 +84,7 @@ recorded:
             end: 420
         claim: false
       - name: Collaboration with analysts to create usable tables
-        evidenceExpected: Tables created in collaboration with analysts to answer their questions
+        evidenceExpected: Documentation or communication records showing work with analysts to translate questions into usable tables
         weight: 10
         level: 3
         type: mandatory
@@ -91,31 +94,9 @@ recorded:
             start: 423
             end: 491
         claim: false
-      - name: Proficiency in SQL
-        evidenceExpected: Work demonstrating strong SQL skills in data engineering tasks
-        weight: 10
-        level: 4
-        type: mandatory
-        citations:
-          - sourceId: S1
-            quote: Strong SQL and Python.
-            start: 508
-            end: 530
-        claim: false
-      - name: Proficiency in Python
-        evidenceExpected: Work demonstrating strong Python skills in data engineering tasks
-        weight: 10
-        level: 4
-        type: mandatory
-        citations:
-          - sourceId: S1
-            quote: Strong SQL and Python.
-            start: 508
-            end: 530
-        claim: false
-      - name: Experience with Airflow or similar scheduler
-        evidenceExpected: Use of Airflow or similar scheduler in pipeline orchestration
-        weight: 10
+      - name: Proficiency with Airflow or similar schedulers
+        evidenceExpected: Notebooks or scripts using Airflow or similar scheduling tools for pipeline orchestration
+        weight: 15
         level: 3
         type: mandatory
         citations:
@@ -125,7 +106,7 @@ recorded:
             end: 580
         claim: false
       - name: Clear written documentation of owned tables
-        evidenceExpected: Documentation of tables owned by the candidate
+        evidenceExpected: Documentation or model cards clearly describing tables owned by the candidate
         weight: 10
         level: 3
         type: mandatory
@@ -140,13 +121,13 @@ recorded:
     leftOut: null
     suggestions:
       - name: Data visualisation skills
-        evidenceExpected: Examples of dashboards or reports created or supported by the candidate
+        evidenceExpected: Dashboards or reports created to visualise data for store managers or analysts
         weight: 10
         level: 3
         type: desirable
         why:
-          The description mentions dashboards and reports but does not mention visualisation skills explicitly, which are
-          implied for effective analytics platform work.
+          The description mentions dashboards and reports for store managers but does not mention visualisation skills
+          explicitly, which are often needed to support analytics platforms.
         citations:
           - sourceId: S1
             quote: Our analytics platform gives store managers daily sales and stock reports.
@@ -154,13 +135,13 @@ recorded:
             end: 74
         claim: false
       - name: Cloud data platform
-        evidenceExpected: Work on cloud-based data warehouses or platforms supporting analytics
+        evidenceExpected: Notebooks or deployment records showing use of cloud data warehouses or platforms
         weight: 10
         level: 3
         type: desirable
         why:
-          The description involves data warehousing and pipelines but does not specify cloud platform experience, which is
-          commonly needed for modern analytics platforms.
+          The job involves data warehousing and pipelines but does not specify cloud platform experience, which is commonly
+          relevant for analytics platforms.
         citations:
           - sourceId: S1
             quote: Build and run batch pipelines in Python and SQL that load sales data into our warehouse every night.
@@ -173,7 +154,7 @@ recorded:
     Data quality: Data quality checks implementation
     Streaming pipelines: Streaming pipeline development
     Working with analysts: Collaboration with analysts to create usable tables
-    Pipeline orchestration: Experience with Airflow or similar scheduler
+    Pipeline orchestration: Proficiency with Airflow or similar schedulers
     Data documentation: Clear written documentation of owned tables
   suggestions:
     judge: evals.suggestion@3

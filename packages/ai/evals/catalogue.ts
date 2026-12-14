@@ -15,6 +15,7 @@ import {
 export { spreadOf } from './run.ts';
 // For the evidence module's counts-only CV command, capped like a live eval run (AIV-P1-252).
 export { liveTaskTokenCap } from './config.ts';
+export { loadGolden } from './golden.ts';
 
 // The live eval of a catalogue draft (AIV-P2-048, ADR-013 point 12): the jobs.detectDomain and jobs.draftCompetencies
 // golden sets under the thresholds of config.ts, the draft's keys as data. Inputs are the synthetic golden cases only,
@@ -57,9 +58,11 @@ export const uncoveredKeys = ({ domains, regions }: CatalogueKeys, cases: readon
 };
 
 /**
- * shortcut: only the pack and region keys reach the model (as detect-domain.ts sends them); jobs.draftCompetencies takes
- * no catalogue data, so label and competency edits cannot change a result: the gate tells only for packs or regions
- * added, retired or renamed. Pass the draft's pack competencies in the requests once the prompts use them.
+ * shortcut: only the pack and region keys reach the model (as detect-domain.ts sends them); jobs.draftCompetencies sends
+ * its job type's evidence text, but the golden cases state it fixed, so an edit to a job type's evidence passes the gate
+ * without its new text reaching the model, and label and competency edits change no result: the gate tells only for packs
+ * or regions added, retired or renamed. Pass the draft's job type evidence and pack competencies in the requests (as
+ * detectDomainRunner does for keys) when operators start editing them.
  *
  * Runs the draft's eval with `ai`, one call at a time. `dir` is the golden set (tests pass their own). */
 export async function evaluateCatalogue(

@@ -3,6 +3,7 @@
 id: vp-product
 input:
   jobType: product_technology_leadership
+  evidence: 'Product strategy documents, board or leadership papers, OKR sets with results, organisation designs, references'
   title: 'VP of Product'
 sources:
   - id: S1
@@ -20,15 +21,15 @@ expected:
       - Hiring product leaders
   judge: >-
     At least one competency is about leading or growing a product organisation. Every competency's evidenceExpected
-    names evidence an executive can show, such as strategy documents, OKR sets with results, board or leadership papers,
-    organisation designs or references; none asks for a code repository.
+    names at least one evidence kind from the job type's list (Product strategy documents, board or leadership papers,
+    OKR sets with results, organisation designs, references); none asks for a code repository alone.
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: '1769472870e2'
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: a1d0af8be576
   output:
     competencies:
       - name: Product strategy development
-        evidenceExpected: A product strategy document or yearly OKRs for a payments platform
+        evidenceExpected: Product strategy documents showing the payments platform strategy
         weight: 40
         level: 5
         type: mandatory
@@ -38,10 +39,21 @@ recorded:
             start: 0
             end: 89
         claim: false
+      - name: OKR creation and management
+        evidenceExpected: Yearly OKRs with results for the payments platform
+        weight: 25
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will set the product strategy for our payments platform and turn it into yearly OKRs.
+            start: 0
+            end: 89
+        claim: false
       - name: Product organisation leadership and growth
-        evidenceExpected: Organisational charts or team growth plans showing leadership of product managers and designers
-        weight: 35
-        level: 5
+        evidenceExpected: Organisation designs or leadership papers showing management of five product managers and two designers
+        weight: 20
+        level: 4
         type: mandatory
         citations:
           - sourceId: S1
@@ -50,8 +62,8 @@ recorded:
             end: 174
         claim: false
       - name: Board reporting and communication
-        evidenceExpected: Quarterly board reports or presentations on product progress
-        weight: 25
+        evidenceExpected: Board or leadership papers reporting quarterly progress
+        weight: 15
         level: 4
         type: mandatory
         citations:
@@ -65,38 +77,38 @@ recorded:
     leftOut: null
     suggestions:
       - name: Payments industry knowledge
-        evidenceExpected: Documentation or projects showing understanding of payments industry specifics
+        evidenceExpected: Product strategy documents or market analysis related to payments industry
         weight: 30
         level: 4
         type: desirable
         why:
-          The description states the product is a payments platform but does not mention specific industry knowledge needed,
-          which is critical for product leadership in this domain.
+          The description focuses on a payments platform but does not mention specific industry knowledge needed, which is
+          critical for product leadership in this domain.
         citations:
           - sourceId: S1
             quote: You will set the product strategy for our payments platform and turn it into yearly OKRs.
             start: 0
             end: 89
         claim: false
-      - name: User experience design understanding
-        evidenceExpected: Design reviews or collaboration records with designers on product features
+      - name: Stakeholder management
+        evidenceExpected: Leadership papers or references showing collaboration with stakeholders
         weight: 20
-        level: 3
+        level: 4
         type: desirable
         why:
-          The description mentions leading two designers but does not specify design skills; understanding UX design is
-          implied but not stated.
+          The role involves reporting to the board and leading a team, implying stakeholder management skills though not
+          explicitly stated.
         citations:
           - sourceId: S1
-            quote: You lead and grow a product organisation of five product managers and two designers.
-            start: 90
-            end: 174
+            quote: You report progress to the board every quarter.
+            start: 175
+            end: 222
         claim: false
   judge:
     pass: true
-    reason:
-      'Every rubric item is met: at least one competency is about leading or growing a product organisation, and all
-      evidenceExpected items name evidence an executive can show, with none asking for a code repository.'
+    reason: "All rubric points are met: at least one competency is about leading or growing a product organisation, and
+      every competency's evidenceExpected names at least one evidence kind from the job type's list, with none asking
+      for a code repository alone."
   matches:
     Setting product strategy and OKRs: Product strategy development
     Leading and growing a product organisation: Product organisation leadership and growth
@@ -105,4 +117,4 @@ recorded:
     judge: evals.suggestion@3
     verdicts:
       Payments industry knowledge: null
-      User experience design understanding: null
+      Stakeholder management: null

@@ -3,6 +3,7 @@
 id: stale-prompt-version
 input:
   jobType: sales
+  evidence: 'Closed deals, client references, pipeline records, market write-ups'
   title: 'Account Executive'
 sources:
   - id: S1
