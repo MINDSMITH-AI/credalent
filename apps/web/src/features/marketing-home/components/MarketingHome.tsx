@@ -5,9 +5,12 @@
 // - the "Evidence-based hiring" chip has no icon (the shared Chip takes one, none is drawn yet);
 // - the call to action reads "Create your workspace", where the artboard says "Start a pilot": the copy lint keeps
 //   one name for creating a workspace;
-// - the hero's second button reads "See the product" and opens the app, where the artboard's "See a candidate" opens a
+// - the hero's second button reads "See the product" and scrolls to How it works (the app, for a signed-in
+//   recruiter), where the artboard's "See a candidate" opens a
 //   candidate profile Credalent has no public sample of; the hero card keeps its bar, competency, strength and provenance
 //   (the entrance and highlighter motion of DESIGN.md) where the artboard draws a ring and one sentence;
+// - a signed-in recruiter sees "Go to your desk" in the header and the hero's first button instead of Sign in and Create
+//   workspace (AIV-P1-493), which the artboard does not draw;
 // - the Job families table and its request dialog (AIV-P5-014) and the trust principles are kept: the artboard does not
 //   draw them, and the first is a built feature;
 // - the claims-tests-work line is gone: the artboard has no such section, so the highlighter marks only the hero card's
@@ -169,8 +172,11 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
               {l.lead}
             </p>
             <div className="mk-rise flex flex-wrap gap-3" style={step(2)}>
-              <a className={`group ${buttonClassName('primary', 'touch')}`} href={links.signUp}>
-                {l.createWorkspace}
+              <a
+                className={`group ${buttonClassName('primary', 'touch')}`}
+                href={l.desk ? links.product : links.signUp}
+              >
+                {l.desk ?? l.createWorkspace}
                 {arrow}
               </a>
               <a className={buttonClassName('secondary', 'touch')} href={l.seeProductHref}>

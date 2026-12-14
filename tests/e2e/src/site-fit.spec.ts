@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-493: headers, sign-in pages and titles fit who is reading. Pilot mode off (the main project).
 
@@ -53,3 +53,23 @@ test('Scenario: recruiter signup offers Google as well as email', async ({ anony
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   await expectAccessible(page);
 });
+
+for (const theme of themes) {
+  test(`Scenario: the desk link and the candidate Jobs link work by keyboard on a phone, ${theme}`, async ({
+    recruiter: page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const desk = page.getByRole('banner').getByRole('link', { name: 'Go to your desk' });
+    await desk.focus();
+    await expect(desk).toBeFocused();
+    await expectAccessible(page);
+    await page.goto('/candidates/sign-in');
+    const jobs = page.getByRole('link', { name: 'Jobs', exact: true });
+    await jobs.focus();
+    await expect(jobs).toBeFocused();
+    await expectAccessible(page);
+  });
+}
