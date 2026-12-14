@@ -32,8 +32,11 @@ export type Host = {
 /** Connects to the host: `ui/initialize`, then `ui/notifications/initialized`, and keeps the host told of the size. */
 export function connectToHost(handlers: HostHandlers): Host {
   let nextId = 1;
-  // SAFETY: the host's origin is not known until it answers; the first message (`ui/initialize`: the widget's name and
-  // version, no data) is the only one sent to '*'. After the answer, messages go to that origin and from no other.
+  // SAFETY: the host's origin is not known until it answers, so `ui/initialize` (the widget's name and version, no data)
+  // goes to '*'. After a successful answer, messages go to that origin and are accepted from no other (bridge.test.ts).
+  // shortcut: a host that answers from an opaque origin ("null", which is no valid postMessage target) or with an error
+  // leaves the bridge unpinned: later posts go to '*' and any origin is accepted. The widget holds no token and no data
+  // beyond its own tool result; check the real hosts' origins in the trial (#902) and refuse an unpinned bridge then.
   let hostOrigin: string | null = null;
   const initializeId = nextId;
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();

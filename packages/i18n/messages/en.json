@@ -3428,8 +3428,8 @@
       "hired": "Hired",
       "stage": "{from} to {to}",
       "booked": "Booked for {time}",
-      "connector": "{client}: {tool}{phase}",
-      "connectorPreview": " (preview, nothing changed)",
+      "connector": "Used from {client}: {tool}",
+      "connectorPreview": "Used from {client}: {tool}, only prepared a change",
       "moved": "From {from} to {to}"
     },
     "invited": {
@@ -7063,7 +7063,7 @@
   },
   "mcpWidgets": {
     "loading": "Loading from Credalent…",
-    "error": "Credalent could not show this. Ask the assistant to try again.",
+    "error": "Credalent could not finish this. Try again.",
     "ranking": {
       "label": "Ranked candidates",
       "shown": "{shown} of {total} assessed",

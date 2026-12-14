@@ -324,10 +324,17 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
     confirmLine?: 'mcp.confirm.nothingSent';
     /** As `mcpTool`'s: the stored record's job, for a job-scoped write (AIV-P1-232). */
     resource?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<JobResource>;
+    /**
+     * What the preview's audit entry is about, opaque ids only: the candidate and, in `after`, the job, so the job's trail
+     * finds it and "who saw which candidate, from which assistant" can be answered. Without it, the job when the input
+     * names one, else the workspace.
+     */
+    previewAudit?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<{ subject: Subject; after?: Values }>;
   },
 ): Tool {
   const {
     confirms = (parsed: z.output<I>) => parsed,
+    previewAudit,
     confirmLine = 'mcp.confirm.nothingChanges',
     resource,
     ...rest
@@ -347,14 +354,18 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
         // client and the job when the input names one, as the last statement before commit. A failed entry fails the call.
         // SAFETY: see "A preview is audited, last" in createJobDraft.test.ts.
         const jobId = (parsed as { jobId?: unknown }).jobId;
+        const about = previewAudit
+          ? await previewAudit(ctx, parsed)
+          : typeof jobId === 'string'
+            ? { subject: { type: 'job', id: jobId }, after: { jobId } }
+            : { subject: { type: 'workspace', id: ctx.workspaceId } };
         await getAudit().record(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
           {
             action: 'connector.tool_called',
-            subject:
-              typeof jobId === 'string' ? { type: 'job', id: jobId } : { type: 'workspace', id: ctx.workspaceId },
+            subject: about.subject,
             note: t('mcp.confirm.auditPreview', { client }),
-            after: { tool: options.name, client, phase: 'preview', ...(typeof jobId === 'string' && { jobId }) },
+            after: { tool: options.name, client, phase: 'preview', ...about.after },
           },
         );
         return { ...shown, summary: `${shown.summary}\n${t(confirmLine)}`, confirmationId: prepared };

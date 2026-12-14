@@ -201,8 +201,8 @@ test('Scenario: The widget holds no secret and stores nothing', async ({ page })
   expect(requests).toEqual([]);
 });
 
-// AIV-P1-532: never a blank frame. SAFETY: mutation check (to run in CI): the widget returned null again for a missing
-// view -> this test fails (no "Loading" text, no alert).
+// AIV-P1-532: never a blank frame. Written without a local run (the e2e stack needs Azurite, the database and three dev
+// servers): CI runs it first, and the mutation check (the widget returning null for a missing view) is owed there.
 test('Scenario: The frame says it is loading, then says so when the tool returned an error', async ({ page }) => {
   const widget = await openWidget(page, 'light');
   await expect(widget.getByText('Loading from Credalent…')).toBeVisible();

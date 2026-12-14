@@ -17,7 +17,7 @@ const envelope = z.object({
   result: z.optional(z.unknown()),
   error: z.optional(z.unknown()),
 });
-export type HostMessage = z.infer<typeof envelope>;
+type HostMessage = z.infer<typeof envelope>;
 
 const theme = z.object({ theme: z.optional(z.enum(['light', 'dark'])) });
 const toolResult = z.object({

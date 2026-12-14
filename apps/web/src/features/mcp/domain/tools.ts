@@ -37,7 +37,8 @@ export function clientOf(clientId: string): McpClient {
 export const untrusted = (value: string, max = 80): string => {
   const clean = value
     .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
-    .replace(/[<>`[\]{}|\\]/g, '')
+    // Markup marks: a heading, bold, a link or an image, a quote or a table; a single underscore stays (llm_eval_harness).
+    .replace(/[<>`[\]{}|\\*#~()]|_{2,}/g, '')
     .replace(/\s+/g, ' ')
     .trim();
   const chars = [...clean];

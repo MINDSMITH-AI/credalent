@@ -250,9 +250,17 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     expect(writes).toEqual(['connector.tool_called', 'scheduled', 'connector.tool_called']);
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {
       action: 'connector.tool_called',
-      subject: { type: 'interview', id: INTERVIEW },
+      subject: { type: 'candidate', id: SARA },
       note: 'Confirmed in Claude',
-      after: { tool: 'schedule_interview', client: 'Claude', jobId: expect.any(String) },
+      after: { tool: 'schedule_interview', client: 'Claude', jobId: JOB },
+    });
+    // The preview's entry is about the candidate it showed and the job, so the job's trail finds it; ids only, no name.
+    // SAFETY: mutation check: dropped previewAudit from schedule_interview (workspace subject, no job id) -> this failed
+    expect(fake.record).toHaveBeenNthCalledWith(1, expect.anything(), {
+      action: 'connector.tool_called',
+      subject: { type: 'candidate', id: SARA },
+      note: 'Prepared in Claude, nothing changed',
+      after: { tool: 'schedule_interview', client: 'Claude', phase: 'preview', jobId: JOB },
     });
   });
 

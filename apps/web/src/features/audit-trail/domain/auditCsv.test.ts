@@ -422,7 +422,7 @@ describe('what ChatGPT or Claude did on the job (ADR-021 point 5, AIV-P1-532)', 
       used({ jobId: JOB, tool: 'request_evidence', client: 'ChatGPT', phase: 'preview' }),
     ]);
     expect(read?.[2]).toBe('ChatGPT or Claude used Credalent');
-    expect(read?.[8]).toBe('Claude: Show a job’s ranking');
-    expect(preview?.[8]).toBe('ChatGPT: Request evidence from a candidate (preview, nothing changed)');
+    expect(read?.[8]).toBe('Used from Claude: Show a job’s ranking');
+    expect(preview?.[8]).toBe('Used from ChatGPT: Request evidence from a candidate, only prepared a change');
   });
 });
