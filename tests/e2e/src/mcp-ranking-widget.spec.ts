@@ -207,6 +207,6 @@ test('Scenario: The frame says it is loading, then says so when the tool returne
   const widget = await openWidget(page, 'light');
   await expect(widget.getByText('Loading from Credalent…')).toBeVisible();
   await deliver(page, { content: [{ type: 'text', text: 'You do not have access to this.' }], isError: true });
-  await expect(widget.getByRole('alert')).toHaveText('Credalent could not show this. Ask the assistant to try again.');
+  await expect(widget.getByRole('alert')).toHaveText('Credalent could not finish this. Try again.');
   await expectAccessible(page);
 });
