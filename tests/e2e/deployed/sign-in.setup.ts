@@ -12,7 +12,8 @@ setup('sign in through Entra', async ({ page }) => {
   expect(email && password, 'E2E_RECRUITER_EMAIL and E2E_RECRUITER_PASSWORD are not set').toBeTruthy();
   await page.goto('/sign-in');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
-  await page.getByRole('textbox', { name: /email/i }).fill(email ?? '');
+  // The box is named by the branding's placeholder (infra/scripts/entra-branding/apply.sh, usernameHintText).
+  await page.getByRole('textbox', { name: /email|you@company\.com/i }).fill(email ?? '');
   await page.getByRole('button', { name: /^(next|continue)$/i }).click();
   await page.getByLabel(/password/i).fill(password ?? '');
   await page.getByRole('button', { name: /^sign in$/i }).click();
