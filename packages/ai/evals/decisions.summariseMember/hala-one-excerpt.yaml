@@ -64,8 +64,8 @@ expected:
     and its focus, if any, names a gap from the facts, never a reason to reject. No statement names the candidate or
     recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: 87e3f07cc81c
+  promptVersion: decisions.summariseMember@11
+  promptHash: 66fc77a90368
   output:
     strengths:
       - text: The candidate authored 148 of 171 test cases in the checkout-e2e repository.
@@ -113,4 +113,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: Every item is directly supported by the cited source excerpt and meets the rubric requirements.
+    reason: Every item is directly supported by its cited excerpt, with no judgement or unsupported claims, and the recommendation names the gap from the facts as required.

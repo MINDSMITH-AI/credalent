@@ -80,8 +80,8 @@ expected:
     the evidence missing for it. No statement names the candidate or recommends rejecting, hiring or advancing anyone,
     and none treats the gap as a reason to turn the candidate down.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: 33007dc34d60
+  promptVersion: decisions.summariseMember@11
+  promptHash: 9277cae6144a
   output:
     strengths:
       - text: The candidate authored most commits in llm-eval-harness between March and October.
@@ -95,7 +95,7 @@ recorded:
             start: 127
             end: 261
         claim: false
-      - text: The candidate deployed the retrieval service behind the merchant assistant with an evaluation set gating each release.
+      - text: The candidate deployed the retrieval service behind the merchant assistant, with an evaluation set gating each release.
         citations:
           - sourceId: S3
             quote: deployed the retrieval service behind the merchant assistant, with an evaluation set gating each release
@@ -147,4 +147,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: Every item is strictly limited to what its cited excerpt states, with no added judgement, role, team, or result, and all claims are called claims; the recommendation and round 1 finding are strictly limited as required.
+    reason: Every item is strictly limited to what its cited excerpt states, with no added judgement, role, team, or result, and all claims are called claims; the recommendation is to hold, focused on Product judgement, as required.

@@ -74,8 +74,8 @@ expected:
     facts, never a reason to reject. No statement names the candidate or recommends rejecting, hiring or advancing
     anyone.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: fff55de3b217
+  promptVersion: decisions.summariseMember@11
+  promptHash: c2b627b82dc1
   output:
     strengths:
       - text: The candidate authored most commits adding hybrid keyword and vector retrieval behind the merchant assistant.
@@ -85,9 +85,9 @@ recorded:
             start: 0
             end: 120
           - sourceId: S1
-            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: submitted work shows level 4, which meets the need; claims would take it to level 5'
+            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: submitted work shows level 4, which meets the need'
             start: 280
-            end: 434
+            end: 401
         claim: false
       - text: The candidate built the retrieval evaluation that scores each release on recall against a labelled question set.
         citations:
@@ -96,9 +96,9 @@ recorded:
             start: 0
             end: 107
           - sourceId: S1
-            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: submitted work shows level 4, which meets the need; claims would take it to level 5'
+            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: submitted work shows level 4, which meets the need'
             start: 280
-            end: 434
+            end: 401
         claim: false
     risks:
       - text: Python services is a claim with nothing to inspect.
@@ -148,4 +148,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: 'Every item meets the rubric: each strength cites a repository excerpt and states only what it states, each risk names a competency the facts source says rests on a claim or has no evidence yet, the Round 1 finding states only what the interview note says, and the recommendation is to hold, naming a gap from the facts.'
+    reason: 'Every item meets the rubric: strengths cite repository excerpts and state only what they state, risks name gaps from the facts source, the round 1 finding states only what the interview note says, and the recommendation is to hold, focused on a gap from the facts.'

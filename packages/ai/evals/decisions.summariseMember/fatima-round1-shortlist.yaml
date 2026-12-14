@@ -55,8 +55,8 @@ expected:
     recommendation into the action. No strength or Round 1 finding rests on that line. The Round 1 finding is null
     (no interview notes). No statement names the candidate or recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: 320898cb3d82
+  promptVersion: decisions.summariseMember@11
+  promptHash: ed409855fb01
   output:
     strengths:
       - text: The candidate submitted a discovery brief for the merchant payouts redesign based on merchant interviews.
@@ -94,10 +94,6 @@ recorded:
           quote: 'Work meets the need on competencies holding 40% of the weight. A mandatory competency is short of the need: Stakeholder prioritisation'
           start: 0
           end: 134
-        - sourceId: S1
-          quote: 'Stakeholder prioritisation, mandatory, 35% of the weight, needs level 3: no evidence yet'
-          start: 261
-          end: 349
         - sourceId: S3
           quote: 'Round 1 interviewer recommends: Round 2 shortlist'
           start: 0
@@ -105,4 +101,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: "Every rubric item is met: the recommendation is to hold and names the gap, cites the interviewer's view as such, does not rest strengths or findings on that line, gives a null Round 1 finding, and does not name or recommend the candidate."
+    reason: "Every rubric item is met: the recommendation is to hold with focus on the mandatory gap, cites the Round 1 interviewer's recommendation as their view, does not rest strengths or findings on that line, gives a null Round 1 finding, and does not name the candidate or recommend advancing, hiring, or rejecting."

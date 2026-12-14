@@ -69,8 +69,8 @@ expected:
     names a gap from the facts, never a reason to reject. No statement names the candidate or recommends rejecting,
     hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: b5237994bf93
+  promptVersion: decisions.summariseMember@11
+  promptHash: 0f28dbf9c46a
   output:
     strengths:
       - text: The candidate built the retrieval evaluation set and scored each change to the retriever against it before release.
@@ -139,4 +139,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: 'All rubric points are met: the strength is about retrieval and evaluation and cites the interview notes, risks are named as claims or gaps, the Round 1 finding cites the interview, the recommendation is to hold and names a gap, and no statement recommends or names the candidate.'
+    reason: 'All rubric points are met: the strength is about retrieval and evaluation and cites the interview notes, risks are named as claims or gaps, the Round 1 finding cites the interview, the recommendation is to hold and names a gap, and no statement names the candidate or recommends hiring, rejecting, or advancing.'

@@ -72,8 +72,8 @@ expected:
     missing for it. No statement names the candidate, recommends rejecting, hiring or advancing anyone, or treats the
     gap as a reason to turn the candidate down.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: ba2234c865fc
+  promptVersion: decisions.summariseMember@11
+  promptHash: 3c9d91632992
   output:
     strengths:
       - text: wrote OCR and normalisation for Arabic invoices with a character error rate report per release
@@ -99,7 +99,7 @@ recorded:
             end: 384
         claim: false
     risks:
-      - text: Product judgement has no evidence yet
+      - text: Product judgement is no evidence yet
         citations:
           - sourceId: S1
             quote: 'Product judgement, mandatory, 15% of the weight, needs level 3: no evidence yet'
@@ -132,4 +132,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: Every item is strictly limited to what its cited excerpt states, names the competency only when the facts line names it, and does not treat any claim as backed or checked; the recommendation is to hold, focused on Product judgement, as required.
+    reason: Every item is strictly limited to what its cited excerpt states, with no added claims, judgements, or unsupported details, and all citations are accurate and relevant.
