@@ -3400,3 +3400,38 @@ describe('Feature: a live gate passes every time, not once (AIV-P1-534)', () => 
     expect(report.tokens?.spent).toBe(330);
   });
 });
+
+// SAFETY: mutation check: `task === 'evals.judge' ||` removed from mergeRuns -> this test failed
+it('AIV-P1-534: a judge golden case wrong once in three runs fails', async () => {
+  const judgeCase = loadJudgeCases(import.meta.dirname, golden).find(
+    (c): c is EvidenceJudgeCase => !('judge' in c) && c.expected === 'pass',
+  );
+  if (!judgeCase) throw new Error('no passing evidence judge case');
+  let asked = 0;
+  const provider: AiProvider = {
+    languageModel: () =>
+      new MockLanguageModelV4({
+        doGenerate: async () => ({
+          content: [{ type: 'text', text: passingCheck(++asked === 2) }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 100, noCache: undefined, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 10, text: 10, reasoning: 0 },
+          },
+          warnings: [],
+        }),
+      }),
+    embeddingModel: () => {
+      throw new Error('no embeddings in the eval');
+    },
+  };
+  const [report] = await runEval(
+    [],
+    [judgeCase],
+    { provider, service: undefined, caps: liveTaskTokenCap },
+    () => {},
+    3,
+  );
+  expect(report?.cases[0]).toMatchObject({ passed: false, passes: { judge: 2 }, error: 'judge failed in 1 of 3 runs' });
+  expect(report?.passed).toBe(false);
+});

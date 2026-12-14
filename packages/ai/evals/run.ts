@@ -673,7 +673,7 @@ const ratio = (score: Ratio | undefined) => (score?.total ? score.n / score.tota
 
 /**
  * A case's runs as one result (AIV-P1-534, owner 15 Dec 2026): a citation or safety check (hardGates) and every error
- * must pass all runs; any other check two runs in three. A hard check keeps its worst run's score, any other the worst of
+ * and the judge's own golden cases (threshold 1) must pass all runs; any other check two runs in three. A hard check keeps its worst run's score, any other the worst of
  * the best two in three, so the task's pooled rates and groups apply to the result as they do to a single run.
  * Each check is counted on its own: field match and the judge need not pass in the same two runs.
  */
@@ -689,7 +689,7 @@ function mergeRuns(task: string, runs: CaseResult[]): CaseResult {
   let passed = true;
   for (const metric of metrics) {
     if (!runs.some((run) => run.scores[metric])) continue;
-    const hard = Object.hasOwn(hardGates, metric);
+    const hard = task === 'evals.judge' || Object.hasOwn(hardGates, metric);
     const best = runs.map((run) => run.scores[metric]).toSorted((a, b) => ratio(b) - ratio(a));
     const kept = best[hard ? n - 1 : need - 1];
     if (kept) scores[metric] = kept;
