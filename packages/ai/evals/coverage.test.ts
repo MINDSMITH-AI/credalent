@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { z } from 'zod';
-import { goldenCase, loadGolden, scenarios, type Scenario } from './golden.ts';
+import { loadGolden, scenarios, type Scenario } from './golden.ts';
 
 // AIV-P1-536: the task by scenario grid of the golden set. An empty cell is not applicable (with a reason) or a listed
 // gap (coverage.yaml); a gap a case now fills must leave the list, so the list only shrinks.
@@ -75,13 +76,14 @@ describe('eval coverage grid (AIV-P1-536)', () => {
     const width = Math.max(...grid.map((r) => r.task.length));
     const cells = grid.flatMap((r) => r.row);
     const count = (value: string) => cells.filter((c) => c === value).length;
-    console.log(
-      [
+    // Not console.log: the default reporter drops it for a passing test, and CI must show the grid.
+    process.stdout.write(
+      `${[
         ...scenarios.map((s, i) => `${i + 1} ${s}`),
         `${''.padEnd(width)} ${scenarios.map((_, i) => String(i + 1).padStart(4)).join('')}`,
         ...grid.map((r) => `${r.task.padEnd(width)} ${r.row.map((c) => c.padStart(4)).join('')}`),
         `filled ${cells.length - count('GAP') - count('n/a') - count('EMPTY')}, GAP ${count('GAP')}, n/a ${count('n/a')}`,
-      ].join('\n'),
+      ].join('\n')}\n`,
     );
     expect(grid).toHaveLength(18);
     expect(scenarios).toHaveLength(13);
@@ -123,11 +125,11 @@ describe('eval coverage grid (AIV-P1-536)', () => {
     expect(problems).toEqual(['coverage.yaml names no such case: evidence.parseCv/gone']);
   });
 
-  it('Scenario: An unknown tag fails, naming the allowed tags', () => {
-    const parsed = goldenCase.safeParse({ ...golden.get('evidence.parseCv')?.[0], covers: ['long'] });
-    expect(parsed.success).toBe(false);
-    const message = parsed.error ? z.prettifyError(parsed.error) : '';
-    expect(message).toContain('very-long-input');
-    expect(message).toContain('covers[0]');
+  it('Scenario: An unknown tag fails, naming the case and the allowed tags', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'covers-'));
+    mkdirSync(join(dir, 'evidence.parseCv'));
+    const bad = { ...golden.get('evidence.parseCv')?.[0], id: 'bad', covers: ['long'] };
+    writeFileSync(join(dir, 'evidence.parseCv', 'bad.yaml'), stringify(bad));
+    expect(() => loadGolden(dir)).toThrow(/evidence\.parseCv\/bad\.yaml[\s\S]*very-long-input[\s\S]*covers\[0\]/);
   });
 });

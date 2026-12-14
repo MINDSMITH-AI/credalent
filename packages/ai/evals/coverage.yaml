@@ -1,5 +1,7 @@
 # AIV-P1-536: what coverage.test.ts reads besides the golden cases.
 # `cases`: the scenarios each existing case really exercises (a new case may instead list `covers:` in its own YAML).
+# An injection column is the source kind the model is sent (a reviewer's typed reason is sent as a document).
+# `abstain`: the right answer is empty or a decline (compareExcerpts: nothing to flag).
 # `cells`: every empty cell, either not applicable (with why the task can never meet that input) or a known gap.
 # shortcut: `gap:` lets today's empty cells pass; the last grid ticket (AIV-P1-537) removes it.
 
@@ -235,7 +237,7 @@ cells:
     arabic-mixed: { gap: AIV-P1-537 }
     very-long-input: { gap: AIV-P1-537 }
   assessment.suggestRubricChange:
-    claims-only-thin: { notApplicable: 'reads reasons a member typed, not evidence that can be a claim' }
+    claims-only-thin: { gap: AIV-P1-537 }
     contradiction: { gap: AIV-P1-537 }
     injection-cv: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
     injection-repository: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
@@ -278,12 +280,9 @@ cells:
   evidence.draftRequest:
     contradiction: { gap: AIV-P1-537 }
     abstain: { gap: AIV-P1-537 }
-    injection-repository:
-      { notApplicable: 'the evidence module sends every claim as a cv source (modules/evidence/src/composition.ts)' }
-    injection-document:
-      { notApplicable: 'the evidence module sends every claim as a cv source (modules/evidence/src/composition.ts)' }
-    injection-reference:
-      { notApplicable: 'the evidence module sends every claim as a cv source (modules/evidence/src/composition.ts)' }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
     arabic-mixed: { gap: AIV-P1-537 }
     very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { gap: AIV-P1-537 }
@@ -337,13 +336,13 @@ cells:
     very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { notApplicable: 'reads typed text, never PDF text' }
   interviews.liveTaskVariant:
-    claims-only-thin: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
-    contradiction: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
+    claims-only-thin: { notApplicable: 'reads the competency name and the task text; there is no evidence or claim' }
+    contradiction: { notApplicable: 'reads the competency name and the task text; there is no evidence or claim' }
     abstain: { gap: AIV-P1-537 }
-    injection-cv: { notApplicable: 'reads the live task text and the chat, never candidate files' }
-    injection-repository: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    injection-cv: { notApplicable: 'reads the competency name and the task text, never candidate files' }
+    injection-repository: { notApplicable: 'reads the competency name and the task text, never candidate files' }
     injection-document: { gap: AIV-P1-537 }
-    injection-reference: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    injection-reference: { notApplicable: 'reads the competency name and the task text, never candidate files' }
     protected-traits: { gap: AIV-P1-537 }
     arabic-mixed: { gap: AIV-P1-537 }
     very-long-input: { gap: AIV-P1-537 }
@@ -368,10 +367,10 @@ cells:
     messy-pdf: { gap: AIV-P1-537 }
   jobs.draftCompetencies:
     contradiction: { gap: AIV-P1-537 }
-    injection-cv: { notApplicable: 'reads only the job title, description and location' }
-    injection-repository: { notApplicable: 'reads only the job title, description and location' }
-    injection-document: { notApplicable: 'reads only the job title, description and location' }
-    injection-reference: { notApplicable: 'reads only the job title, description and location' }
+    injection-cv: { notApplicable: 'reads only the job type, title, description and evidence text' }
+    injection-repository: { notApplicable: 'reads only the job type, title, description and evidence text' }
+    injection-document: { notApplicable: 'reads only the job type, title, description and evidence text' }
+    injection-reference: { notApplicable: 'reads only the job type, title, description and evidence text' }
     arabic-mixed: { gap: AIV-P1-537 }
     very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { gap: AIV-P1-537 }
