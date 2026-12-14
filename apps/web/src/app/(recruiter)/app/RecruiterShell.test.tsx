@@ -239,7 +239,7 @@ describe('Recruiter app shell', () => {
   it('Scenario: the top bar has the search and, for admins and recruiters, "Ask Credalent" (AIV-P2-029)', () => {
     renderShell();
     expect(screen.getByRole('button', { name: 'Search jobs and candidates' }).getAttribute('aria-keyshortcuts')).toBe(
-      '/',
+      '/ Meta+K Control+K',
     );
     expect(screen.getByRole('button', { name: 'Ask Credalent' })).toBeTruthy();
   });
@@ -275,7 +275,7 @@ describe('Recruiter app shell', () => {
     expect(search).toHaveBeenLastCalledWith({ query: 'Sara' });
     await userEvent.clear(box);
     await userEvent.type(box, 'zzzz');
-    expect(await within(dialog).findByText('Nothing found for zzzz')).toBeTruthy();
+    expect(await within(dialog).findByText('Nothing found for “zzzz”.')).toBeTruthy();
   });
 
   it('Scenario: Keyboard use: Enter opens the first result', async () => {

@@ -69,6 +69,37 @@ const anchorOf = (item: EvidenceItemView, profile: readonly EvidenceItemView[]) 
   return (onCard.find((i) => i.id === item.id) ?? quoting ?? fromSource[0])?.id ?? null;
 };
 
+const termsOf = (text: string) =>
+  (
+    text
+      .normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .toLocaleLowerCase('en')
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  ).map((word) => word.replace(/(?:ing|ed|es|s)$/u, (end) => (word.length - end.length >= 3 ? '' : end)));
+
+/**
+ * Whether every word of the query occurs in `text` after light stemming ("evaluations" finds "eval"): a word of four
+ * letters or more matches a word that starts with it or that it starts with; a shorter word must match exactly. The
+ * nearest vectors always exist, so this is what makes an unrelated query find nothing.
+ */
+// shortcut: a suffix strip and a prefix rule, English only; a PostgreSQL full-text rank threshold when the pilot's
+// queries need typo or Arabic handling.
+export function matchesAllTerms(query: string, text: string): boolean {
+  const words = termsOf(text);
+  const terms = termsOf(query);
+  return (
+    terms.length > 0 &&
+    terms.every((term) =>
+      words.some(
+        (word) =>
+          word === term ||
+          (Math.min(word.length, term.length) >= 4 && (word.startsWith(term) || term.startsWith(word))),
+      ),
+    )
+  );
+}
+
 export function searchUseCases({ storeFor, authorize, candidateJob, search }: SearchPorts) {
   const mayView = async (ctx: WorkspaceContext, candidateId: string, jobId: string) => {
     try {
@@ -110,7 +141,7 @@ export function searchUseCases({ storeFor, authorize, candidateJob, search }: Se
       for (const id of ids) {
         const item = items.get(id);
         const jobId = item && jobOf.get(item.candidateId);
-        if (!item || !jobId) continue;
+        if (!item || !jobId || !matchesAllTerms(input.query, `${item.source.label} ${item.excerpt}`)) continue;
         let visible = seen.get(item.candidateId);
         if (visible === undefined) seen.set(item.candidateId, (visible = await mayView(ctx, item.candidateId, jobId)));
         if (!visible) continue;

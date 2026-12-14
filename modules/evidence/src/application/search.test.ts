@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it } from 'vitest';
 import type { EvidenceItemView, EvidenceStore } from './evidence.ts';
-import { indexEvidence, MAX_EVIDENCE_RESULTS, searchUseCases, type EvidenceSearch } from './search.ts';
+import { indexEvidence, matchesAllTerms, MAX_EVIDENCE_RESULTS, searchUseCases, type EvidenceSearch } from './search.ts';
 
 // AIV-P1-162: the evidence search's job-visibility filter, the card a hit opens and the index job's text, with the
 // store, search and authorisation faked. Synthetic cast only (docs/00-product/personas.md).
@@ -45,7 +45,7 @@ function search(searchSimilar?: EvidenceSearch['searchSimilar'], granted = [SAE]
 }
 
 const input = {
-  query: 'Sara evaluation harness',
+  query: 'evaluation harness',
   applications: [
     { candidateId: 'p-sara', jobId: SAE },
     { candidateId: 'p-hessa', jobId: QA },
@@ -149,5 +149,25 @@ describe('indexEvidence', () => {
     );
     expect(indexed).toBe(1);
     expect(sent).toEqual([['w1', 'evidence', 'i-sara', 'llm-eval-harness\ni-sara excerpt', identifiers]]);
+  });
+});
+
+describe('Scenario: A nonsense query finds nothing; every query word must match (AIV-P1-494)', () => {
+  it.each([
+    ['evaluation harness', 'llm-eval-harness authored 412 of 460 commits', true],
+    ['harnesses', 'llm-eval-harness', true],
+    ['Postgres', 'Led the Postgres migration', true],
+    ['zzqxv<script>', 'llm-eval-harness authored 412 of 460 commits', false],
+    ['harness postgres', 'llm-eval-harness', false],
+    ['ai', 'built an air filter', false],
+    ['   ', 'anything', false],
+  ])('%j in %j: %s', (query, text, expected) => {
+    expect(matchesAllTerms(query, text)).toBe(expected);
+  });
+
+  // SAFETY: mutation check: removed the matchesAllTerms test in searchEvidence -> this test failed (the unrelated item returned)
+  it('drops a nearest-vector hit that shares no word with the query', async () => {
+    const found = await search(async () => [{ ownerId: 'i-sara' }]).searchEvidence(ctx, { ...input, query: 'zzqxv' });
+    expect(found).toEqual({ status: 'found', hits: [] });
   });
 });

@@ -47,7 +47,7 @@ test('Scenario: Workspace isolation: another workspace never finds Sara', async 
   await signIn(page, { email: 'nadia@example.com' });
   await page.goto('/app');
   const palette = await search(page, 'Sara');
-  await expect(palette.getByText('Nothing found for Sara')).toBeVisible();
+  await expect(palette.getByText('Nothing found for “Sara”.')).toBeVisible();
 });
 
 // AIV-P1-162: evidence by meaning. The seed indexes the Demo workspace's evidence as the worker would, with the fake
@@ -101,7 +101,7 @@ test('Scenario Outline: Evidence results only from jobs the member can see: an i
   await signIn(page, { email: 'noor.panel@example.com' });
   await page.goto('/app');
   const palette = await search(page, 'evaluation harness');
-  await expect(palette.getByText('Nothing found for evaluation harness')).toBeVisible();
+  await expect(palette.getByText('Nothing found for “evaluation harness”.')).toBeVisible();
 });
 
 test('Scenario: The query never travels in the URL', async ({ page }) => {
@@ -115,4 +115,44 @@ test('Scenario: The query never travels in the URL', async ({ page }) => {
   expect(page.url()).not.toContain('Sara');
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toContain('Sara');
+});
+
+// AIV-P1-494: the keyboard shortcuts, the hint and the relevance rule.
+const box = (page: Page) => page.getByRole('searchbox', { name: 'Search jobs and candidates' });
+
+for (const keys of ['Meta+K', 'Control+K']) {
+  test(`Scenario Outline: Keyboard shortcuts open search: ${keys}`, async ({ page }) => {
+    await signIn(page, { email: AP });
+    await page.goto('/app');
+    await expect(async () => {
+      await page.locator('body').press(keys);
+      await expect(box(page)).toBeFocused({ timeout: 1000 });
+    }).toPass();
+    await expectAccessible(page);
+  });
+}
+
+test('Scenario: The shortcut is shown on the top bar search button', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app');
+  const button = page.getByRole('button', { name: 'Search jobs and candidates' });
+  await expect(button).toContainText('/ or ⌘K');
+  await expect(button).toHaveAttribute('aria-keyshortcuts', '/ Meta+K Control+K');
+});
+
+test('Scenario: A nonsense query finds nothing: "zzqxv" shows Nothing found', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app');
+  const palette = await search(page, 'zzqxv');
+  await expect(palette.getByText('Nothing found for “zzqxv”.')).toBeVisible();
+  await expect(palette.getByRole('region', { name: 'Evidence' })).toHaveCount(0);
+});
+
+test('Scenario: A name search lists that person and no unrelated evidence', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app');
+  const palette = await search(page, 'Sara');
+  await expect(palette.getByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' })).toBeVisible();
+  for (const other of ['Arjun Menon', 'Priya Nair', 'Daniel Novak', 'Youssef Aziz'])
+    await expect(palette.getByRole('region', { name: 'Evidence' }).getByText(other)).toHaveCount(0);
 });
