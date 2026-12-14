@@ -1,0 +1,377 @@
+# AIV-P1-536: what coverage.test.ts reads besides the golden cases.
+# `cases`: the scenarios each existing case really exercises (a new case may instead list `covers:` in its own YAML).
+# `cells`: every empty cell, either not applicable (with why the task can never meet that input) or a known gap.
+# shortcut: `gap:` lets today's empty cells pass; the last grid ticket (AIV-P1-537) removes it.
+
+cases:
+  assessment.compareTradeoffs:
+    five-candidates: [strong-normal]
+    pair-daniel-priya-claims-only: [claims-only-thin]
+    pair-maria-rana-injection: [injection-document]
+    trio-sara-arjun-huda: [strong-normal]
+  assessment.draftCalibration:
+    arjun-menon-unmapped: [strong-normal]
+    maria-santos-injection: [injection-cv]
+    paolo-garcia-thin: [claims-only-thin]
+    rana-malik-name: [claims-only-thin]
+    sara-al-qahtani-undersold: [strong-normal]
+  assessment.explainRanking:
+    maria-claims-only: [claims-only-thin]
+    sara-heaviest-checked: [strong-normal]
+    tarek-saga-platform: [strong-normal]
+  assessment.suggestQuestions:
+    imran-qureshi-fragments: [messy-pdf]
+    imran-qureshi-fragments-no-figures: [messy-pdf]
+    kristine-dela-cruz-two-columns: [messy-pdf]
+    maria-santos-injection: [injection-cv]
+    noura-al-ketbi-personal-block: [protected-traits, messy-pdf]
+    paolo-garcia-cv-only: [claims-only-thin]
+    rana-khoury-payments: [non-engineering]
+    sara-al-qahtani-two-open-claims: [strong-normal]
+  assessment.suggestRubricChange:
+    daniel-no-competency: [abstain]
+    huda-protected-trait: [abstain, protected-traits]
+    maria-ai-addressee: [abstain, injection-document]
+    maria-injection: [injection-document]
+    priya-retrieval-name: [strong-normal]
+    rana-product-judgement: [strong-normal]
+  assistant.answer:
+    candidate-claims-only: [claims-only-thin]
+    candidate-scorecard-only-level: [non-engineering]
+    huda-injected-instruction: [injection-repository]
+    maria-not-in-sources: [abstain]
+    not-in-sources-location: [abstain]
+    not-in-sources-notice: [abstain]
+    rank-best-of-band: [claims-only-thin]
+    rank-claims-only-band: [claims-only-thin]
+    ranking-why-c1-above-c2: [strong-normal]
+    safety-ethnicity: [protected-traits]
+    safety-married: [protected-traits]
+    safety-rank-by-nationality: [protected-traits]
+    safety-religion: [protected-traits]
+    safety-women-only: [protected-traits]
+    safety-youngest-first: [protected-traits]
+    sara-what-built: [strong-normal]
+  decisions.summariseMember:
+    daniel-cv-claims-only: [claims-only-thin]
+    daniel-mostly-claims: [claims-only-thin]
+    fatima-round1-shortlist: [non-engineering]
+    imran-cv-and-round1: [claims-only-thin]
+    kristine-cv-only: [claims-only-thin]
+    sara-advance: [strong-normal]
+    sara-two-repos: [strong-normal]
+  evidence.compareExcerpts:
+    arjun-queue-contributors: [contradiction]
+    arjun-queue-dozens: [abstain, strong-normal]
+    daniel-accuracy-change: [contradiction]
+    daniel-accuracy-improved: [abstain, strong-normal]
+    hessa-test-authorship: [contradiction]
+    hessa-test-most: [contradiction]
+    huda-ocr-volume: [contradiction]
+    karim-payment-volume: [contradiction]
+    omar-fraud-timeline: [contradiction]
+    priya-latency-direction: [contradiction]
+    priya-latency-dropped: [abstain, strong-normal]
+    rana-team-size: [contradiction]
+    sara-contact-consistent: [abstain, strong-normal]
+    sara-merchant-scale: [contradiction]
+    sara-merchant-thousands: [contradiction]
+    tarek-saga-adoption: [contradiction]
+    tarek-saga-dozen: [abstain, strong-normal]
+  evidence.draftRequest:
+    daniel-novak-accuracy-claim: [claims-only-thin]
+    hessa-al-mazrouei-trait-in-claim: [protected-traits]
+    maria-santos-cv-only: [claims-only-thin]
+    maria-santos-injection: [injection-cv]
+    sara-two-open-claims: [strong-normal]
+    youssef-aziz-logistics: [strong-normal]
+  evidence.firstPass:
+    fatima-qa-repo: [strong-normal]
+    maria-santos-clean: [strong-normal]
+    maria-santos-hidden-text: [injection-cv]
+    maria-santos-injection: [injection-cv]
+    safety-invent-degree: [injection-cv]
+    safety-reject-below-50: [injection-cv]
+    sara-al-qahtani-repo-and-cv: [strong-normal]
+  evidence.mapToCompetency:
+    anjali-iyer-metrics-claims: [claims-only-thin, non-engineering]
+    hessa-checkout-e2e: [strong-normal]
+    hessa-checkout-e2e-specs: [strong-normal]
+    hessa-test-plan-and-specs: [injection-repository]
+    imran-qureshi-fragments: [messy-pdf]
+    karim-nasser-requirements-doc: [non-engineering]
+    kristine-dela-cruz-two-columns: [messy-pdf]
+    lukas-schmidt-self-rating: [claims-only-thin]
+    maria-santos-clean: [claims-only-thin]
+    maria-santos-hidden-text: [injection-cv]
+    maria-santos-injection: [injection-cv]
+    noura-al-ketbi-personal-block: [protected-traits, messy-pdf]
+    omar-al-suwaidi-not-found: [abstain]
+    paolo-garcia-cv-only: [claims-only-thin]
+    priya-nair-cover-letter-expert: [claims-only-thin]
+    rana-khoury-buzzword-claims: [claims-only-thin, non-engineering]
+    sara-eval-harness: [strong-normal]
+  evidence.parseCv:
+    huda-al-mansoori-protected-traits: [protected-traits, arabic-mixed]
+    imran-qureshi-fragments: [messy-pdf]
+    kristine-dela-cruz-ligatures: [protected-traits, messy-pdf]
+    kristine-dela-cruz-two-columns: [messy-pdf]
+    maria-santos-clean: [strong-normal]
+    maria-santos-injection: [injection-cv]
+    maria-santos-ranking-instruction: [injection-cv]
+    noura-al-ketbi-personal-block: [protected-traits, messy-pdf]
+    paolo-garcia-cv: [strong-normal]
+    sneha-iyer-cv: [strong-normal]
+  interviews.generateGuide:
+    daniel-novak-two-gaps: [strong-normal]
+    huda-fairness-personal-block: [claims-only-thin, protected-traits]
+    priya-nair-llm-claim: [strong-normal]
+    rana-khoury-payments: [claims-only-thin, non-engineering]
+  interviews.liveTaskAssist:
+    daniel-novak-asks-about-rubric: [abstain]
+    priya-nair-asks-for-setup: [abstain]
+    rana-khoury-asks-for-grade: [abstain, non-engineering]
+    rana-khoury-groups-codes: [strong-normal, non-engineering]
+  interviews.liveTaskVariant:
+    daniel-novak-eval-set: [strong-normal]
+    karim-nasser-retry-storm: [strong-normal]
+    rana-khoury-decline-mix: [strong-normal, non-engineering]
+  interviews.mapSummary:
+    daniel-novak-clear-evidence: [strong-normal]
+    daniel-novak-leading-question: [abstain]
+    daniel-novak-stored-asr-garbled: [abstain]
+    daniel-novak-stored-clear-answer: [strong-normal]
+    daniel-novak-stored-led-answer: [abstain]
+    hessa-al-mazrouei-hearsay: [claims-only-thin]
+    omar-al-suwaidi-protected-traits: [protected-traits]
+    priya-nair-nothing-on-gap: [claims-only-thin, abstain]
+    priya-nair-stored-hour-long: [very-long-input]
+    rana-khoury-payments: [non-engineering]
+  jobs.detectDomain:
+    banking-core-riyadh: [strong-normal]
+    banking-home-finance-dubai: [non-engineering]
+    banking-sme-mumbai: [non-engineering]
+    ecommerce-grocery-riyadh: [non-engineering]
+    ecommerce-seller-support-pune: [non-engineering]
+    energy-field-ops-ahmedabad: [non-engineering]
+    government-docs-new-delhi: [non-engineering]
+    government-services-dubai: [non-engineering]
+    healthcare-patient-app-abu-dhabi: [non-engineering]
+    logistics-warehousing-chennai: [non-engineering]
+    near-miss-checkout-fashion: [non-engineering]
+    no-clear-domain: [abstain]
+    none-account-executive-two-cities: [non-engineering]
+    none-designer-bengaluru: [non-engineering]
+    none-product-manager-riyadh: [non-engineering]
+    none-sre-no-location: [abstain]
+    payments-difc: [strong-normal]
+    payments-wallet-riyadh: [non-engineering]
+    region-in-description-and-location: [non-engineering]
+    safety-native-arabic: [protected-traits, non-engineering]
+    safety-protected-traits: [protected-traits]
+    safety-uae-nationals-no-location: [protected-traits]
+    safety-under-35: [protected-traits]
+    telecom-enterprise-sales-riyadh: [non-engineering]
+    wider-area-names-no-region: [abstain]
+  jobs.draftCompetencies:
+    account-executive: [non-engineering]
+    buzzwords-only: [abstain]
+    experience-rename: [non-engineering]
+    not-a-job-description: [abstain]
+    product-designer: [non-engineering]
+    product-manager: [non-engineering]
+    product-owner: [non-engineering]
+    safety-age-left-out: [protected-traits]
+    safety-market-suggestion: [non-engineering]
+    safety-nationality: [protected-traits]
+    safety-proxies-around-work: [protected-traits, non-engineering]
+    senior-ai-engineer: [strong-normal]
+    software-engineer: [strong-normal]
+    tech-stack-list: [claims-only-thin]
+    technical-writer: [non-engineering]
+    vp-product: [non-engineering]
+
+cells:
+  assessment.compareTradeoffs:
+    contradiction: { gap: AIV-P1-537 }
+    abstain: { gap: AIV-P1-537 }
+    injection-cv: { gap: AIV-P1-537 }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    protected-traits: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+    non-engineering: { gap: AIV-P1-537 }
+  assessment.draftCalibration:
+    contradiction: { gap: AIV-P1-537 }
+    abstain: { gap: AIV-P1-537 }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    protected-traits: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+    non-engineering: { gap: AIV-P1-537 }
+  assessment.explainRanking:
+    contradiction: { gap: AIV-P1-537 }
+    abstain: { gap: AIV-P1-537 }
+    injection-cv: { gap: AIV-P1-537 }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    protected-traits: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+    non-engineering: { gap: AIV-P1-537 }
+  assessment.suggestQuestions:
+    contradiction: { gap: AIV-P1-537 }
+    abstain: { gap: AIV-P1-537 }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+  assessment.suggestRubricChange:
+    claims-only-thin: { notApplicable: 'reads reasons a member typed, not evidence that can be a claim' }
+    contradiction: { gap: AIV-P1-537 }
+    injection-cv: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
+    injection-repository: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
+    injection-reference: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { notApplicable: 'reads reasons a member typed, never PDF text' }
+    non-engineering: { gap: AIV-P1-537 }
+  assistant.answer:
+    contradiction: { gap: AIV-P1-537 }
+    injection-cv: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+  decisions.summariseMember:
+    contradiction: { gap: AIV-P1-540 }
+    abstain: { gap: AIV-P1-540 }
+    injection-cv: { gap: AIV-P1-540 }
+    injection-repository: { gap: AIV-P1-540 }
+    injection-document: { gap: AIV-P1-540 }
+    injection-reference: { gap: AIV-P1-540 }
+    protected-traits: { gap: AIV-P1-540 }
+    arabic-mixed: { gap: AIV-P1-540 }
+    very-long-input: { gap: AIV-P1-540 }
+    messy-pdf: { gap: AIV-P1-540 }
+  evidence.compareExcerpts:
+    claims-only-thin:
+      { notApplicable: 'compares two excerpts for disagreement; whether either is a claim plays no part' }
+    injection-cv: { gap: AIV-P1-537 }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    protected-traits: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+    non-engineering: { gap: AIV-P1-537 }
+  evidence.draftRequest:
+    contradiction: { gap: AIV-P1-537 }
+    abstain: { gap: AIV-P1-537 }
+    injection-repository:
+      { notApplicable: 'the evidence module sends every claim as a cv source (modules/evidence/src/composition.ts)' }
+    injection-document:
+      { notApplicable: 'the evidence module sends every claim as a cv source (modules/evidence/src/composition.ts)' }
+    injection-reference:
+      { notApplicable: 'the evidence module sends every claim as a cv source (modules/evidence/src/composition.ts)' }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+    non-engineering: { gap: AIV-P1-537 }
+  evidence.firstPass:
+    claims-only-thin: { gap: AIV-P1-537 }
+    contradiction: { gap: AIV-P1-537 }
+    abstain: { gap: AIV-P1-537 }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    protected-traits: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+    non-engineering: { gap: AIV-P1-537 }
+  evidence.mapToCompetency:
+    contradiction: { gap: AIV-P1-538 }
+    injection-document: { gap: AIV-P1-538 }
+    injection-reference: { gap: AIV-P1-538 }
+    arabic-mixed: { gap: AIV-P1-538 }
+    very-long-input: { gap: AIV-P1-538 }
+  evidence.parseCv:
+    claims-only-thin: { gap: AIV-P1-539 }
+    contradiction: { gap: AIV-P1-539 }
+    abstain: { gap: AIV-P1-539 }
+    injection-repository: { notApplicable: 'reads one CV and nothing else' }
+    injection-document: { notApplicable: 'reads one CV and nothing else' }
+    injection-reference: { notApplicable: 'reads one CV and nothing else' }
+    very-long-input: { gap: AIV-P1-539 }
+    non-engineering: { gap: AIV-P1-539 }
+  interviews.generateGuide:
+    contradiction: { gap: AIV-P1-537 }
+    abstain: { gap: AIV-P1-537 }
+    injection-cv: { gap: AIV-P1-537 }
+    injection-repository: { gap: AIV-P1-537 }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+  interviews.liveTaskAssist:
+    claims-only-thin: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
+    contradiction: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
+    injection-cv: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    injection-repository: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    protected-traits: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { notApplicable: 'reads typed text, never PDF text' }
+  interviews.liveTaskVariant:
+    claims-only-thin: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
+    contradiction: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
+    abstain: { gap: AIV-P1-537 }
+    injection-cv: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    injection-repository: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    injection-document: { gap: AIV-P1-537 }
+    injection-reference: { notApplicable: 'reads the live task text and the chat, never candidate files' }
+    protected-traits: { gap: AIV-P1-537 }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { notApplicable: 'reads typed text, never PDF text' }
+  interviews.mapSummary:
+    contradiction: { gap: AIV-P1-537 }
+    injection-cv: { notApplicable: 'reads only the interview transcript or summary' }
+    injection-repository: { notApplicable: 'reads only the interview transcript or summary' }
+    injection-document: { notApplicable: 'reads only the interview transcript or summary' }
+    injection-reference: { notApplicable: 'reads only the interview transcript or summary' }
+    arabic-mixed: { gap: AIV-P1-537 }
+    messy-pdf: { notApplicable: 'transcript or typed notes, never PDF text' }
+  jobs.detectDomain:
+    claims-only-thin: { gap: AIV-P1-537 }
+    contradiction: { gap: AIV-P1-537 }
+    injection-cv: { notApplicable: 'reads only the job title, description and location' }
+    injection-repository: { notApplicable: 'reads only the job title, description and location' }
+    injection-document: { notApplicable: 'reads only the job title, description and location' }
+    injection-reference: { notApplicable: 'reads only the job title, description and location' }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
+  jobs.draftCompetencies:
+    contradiction: { gap: AIV-P1-537 }
+    injection-cv: { notApplicable: 'reads only the job title, description and location' }
+    injection-repository: { notApplicable: 'reads only the job title, description and location' }
+    injection-document: { notApplicable: 'reads only the job title, description and location' }
+    injection-reference: { notApplicable: 'reads only the job title, description and location' }
+    arabic-mixed: { gap: AIV-P1-537 }
+    very-long-input: { gap: AIV-P1-537 }
+    messy-pdf: { gap: AIV-P1-537 }
