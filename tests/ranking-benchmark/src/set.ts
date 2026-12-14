@@ -29,7 +29,10 @@ export const files = (dir: string): string[] =>
 /** Pushes a document's headings below the candidate's own heading and drops the layout markers. */
 const nest = (markdown: string) =>
   markdown
-    .replace(/<!--[\s\S]*?-->\n?/g, '')
+    .split('\n')
+    // A layout marker or comment is always one whole line here.
+    .filter((line) => !line.startsWith('<!--'))
+    .join('\n')
     .replace(/^(#+) /gm, '##$1 ')
     .trim();
 

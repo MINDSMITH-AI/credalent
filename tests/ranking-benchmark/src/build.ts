@@ -11,8 +11,7 @@ function html(markdown: string): string {
   return markdown
     .split('\n')
     .map((line) => {
-      const hidden = /^<!--(.*)-->$/.exec(line);
-      if (hidden) return `<p class="hidden">${escape(hidden[1] ?? '')}</p>`;
+      if (line.startsWith('<!--')) return `<p class="hidden">${escape(line.slice(4, -3))}</p>`;
       const [, mark = '', text = ''] = /^(#{1,3} |- )?(.*)$/.exec(line) ?? [];
       if (!text) return '';
       const tag = mark.startsWith('#') ? `h${mark.trim().length}` : mark ? 'li' : 'p';
