@@ -8,13 +8,13 @@ const NONE: Omit<SearchResults, 'evidence'> = { jobs: [], candidates: [] };
 /** Debounce: a search runs once typing pauses (AIV-P1-049). */
 const SEARCH_DELAY_MS = 200;
 
-/** Whether a "/" keypress came from somewhere a person types, where it must stay a slash. */
+/** Whether a "/" or Cmd/Ctrl+K keypress came from somewhere a person types, where it must stay a slash. */
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /**
- * The top-bar search palette (AIV-P1-049): opened from the top bar or "/", searched as typing pauses; Enter opens the
+ * The top-bar search palette (AIV-P1-049): opened from the top bar, "/" or Cmd/Ctrl+K, searched as typing pauses; Enter opens the
  * first result and Tab reaches each result's link. A reply to an older query is dropped. Evidence by meaning
  * (AIV-P1-162) is its own request, so Jobs and Candidates show without waiting on the model.
  */
@@ -38,11 +38,18 @@ export function useSearchController(
     setEvidence([]);
   };
 
-  // shortcut: "/" is a one-key shortcut the ticket asks for, with no way yet to turn it off (WCAG 2.1.4); add a member
+  // shortcut: "/" is a one-key shortcut with no way yet to turn it off (WCAG 2.1.4); add a member
   // setting to turn it off when speech-input users report it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return;
+      if (event.altKey || typing(event.target)) return;
+      const slash = event.key === '/' && !event.metaKey && !event.ctrlKey;
+      // `code` too: on an Arabic layout the K key reports another letter.
+      const chord =
+        (event.key.toLowerCase() === 'k' || event.code === 'KeyK') &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey;
+      if (!slash && !chord) return;
       event.preventDefault();
       setOpen(true);
     };
