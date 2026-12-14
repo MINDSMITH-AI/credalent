@@ -263,7 +263,8 @@ export function filesUseCases(p: Ports) {
       const kept = await attached(own.map((f) => f.id));
       // SAFETY: a file on an application is never deleted.
       const unused = own.filter((f) => !kept.has(f.id));
-      // Blob first: a failed commit leaves rows a later discard finishes, never a blob with no row.
+      // shortcut: blob first, so a failed commit never leaves a blob with no row, but it can leave a row whose blob is
+      // gone: the dialog does not retry (the web action logs the ids); sweep such rows if the log shows them.
       for (const file of unused) await p.blobs.delete(file.blobPath);
       await store.remove(
         owner,

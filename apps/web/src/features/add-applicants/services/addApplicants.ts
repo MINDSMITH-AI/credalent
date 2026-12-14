@@ -150,6 +150,9 @@ export async function checkCvs(input: CheckCvsInput): Promise<CheckCvsResult> {
  * Add CVs closed without saving (AIV-P1-530): deletes the caller's own uploads of this dialog that are on no
  * application. `candidate.create`, on a job of the workspace; the files module checks `file.upload` too.
  */
+// shortcut: only intake.application_source counts as a reference, so a crafted call could delete the caller's own CV
+// that a pending sheet import fetched or an MCP chat upload has not yet linked (the dialog never holds those ids);
+// check those too if another caller of `discardUploads` appears.
 const discard = workspaceAction(
   'candidate.create',
   async (ctx, { jobId, fileIds }: DiscardCvsInput): Promise<void> => {
@@ -163,5 +166,15 @@ const discard = workspaceAction(
 );
 
 export async function discardCvs(input: DiscardCvsInput): Promise<void> {
-  await discard(input);
+  try {
+    await discard(input);
+  } catch (error) {
+    // The browser ignores the failure, so this is its only trace: opaque file ids only (AGENTS.md 1.2).
+    for (const fileId of discardCvsSchema.safeParse(input).data?.fileIds ?? [])
+      log.warn(
+        { area: 'files', fileId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'unadded cv not discarded',
+      );
+    throw error;
+  }
 }

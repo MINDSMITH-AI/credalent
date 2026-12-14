@@ -1,4 +1,5 @@
 import { IntakeError } from '@credalent/intake';
+import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addApplicants, addApplicantsByLink, checkCvs, discardCvs } from './addApplicants.ts';
@@ -149,7 +150,6 @@ describe('addApplicants', () => {
 
   // Scenario: No candidate data outside the database: a refused check logs its code only, never a file or a name.
   it('a refused check is "failed" and logs the code alone', async () => {
-    const { log } = await import('@credalent/observability');
     fake.checkBatch.mockRejectedValue(new IntakeError('batch_too_large'));
     expect(await checkCvs({ jobId: JOB, fileIds: [F1] })).toEqual({ ok: false, error: 'failed' });
     expect(log.warn).toHaveBeenCalledWith({ area: 'intake', 'error.code': 'batch_too_large' }, 'check refused');
@@ -259,5 +259,15 @@ describe('discardCvs', () => {
     fake.authorize.mockRejectedValue(new ForbiddenError());
     await expect(discard()).rejects.toThrow('403');
     expect(fake.discardUploads).not.toHaveBeenCalled();
+  });
+
+  it('a failed discard is logged with the file ids only, and still fails', async () => {
+    fake.getJob.mockResolvedValue({ id: JOB });
+    fake.discardUploads.mockRejectedValue(new TypeError('storage down'));
+    await expect(discard()).rejects.toThrow('storage down');
+    expect(log.warn).toHaveBeenCalledWith(
+      { area: 'files', fileId: F1, 'error.type': 'TypeError' },
+      'unadded cv not discarded',
+    );
   });
 });
