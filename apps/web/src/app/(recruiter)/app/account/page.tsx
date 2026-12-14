@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadProfile } from '@/features/account/services/loadProfile.ts';
 import { loadConnectedApps } from '@/features/connected-apps/services/loadConnectedApps.ts';
-import { PageHeader } from '@credalent/ui';
+import { PageLayout } from '@credalent/ui';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { inActiveWorkspace } from '@/server/workspace';
 import { ConnectedAppsClient } from './ConnectedAppsClient.tsx';
@@ -25,9 +25,8 @@ export default async function AccountPage() {
   if (!result?.value.profile) notFound();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
-    <>
-      <PageHeader title={t('shell.nav.account')} />
+    <PageLayout title={t('shell.nav.account')} description={t('account.description')}>
       <ConnectedAppsClient apps={result.value.apps} profile={result.value.profile} />
-    </>
+    </PageLayout>
   );
 }

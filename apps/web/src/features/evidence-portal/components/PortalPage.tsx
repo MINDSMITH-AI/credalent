@@ -15,6 +15,7 @@ import {
   SuccessBanner,
   Tile,
   Textarea,
+  PageContainer,
 } from '@credalent/ui';
 import { FileText, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import Image from 'next/image';
@@ -81,10 +82,10 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 //   (AIV-P3-013), which the artboard does not draw; opened from My applications, the page sits inside the candidate site,
 //   whose header replaces this one.
 
-/** The artboard's 760 px column with fluid gutters. */
-const column = 'mx-auto w-full max-w-190 px-[clamp(20px,4vw,40px)]';
+/** The artboard's 760 px reading column, inside the header's gutters and `PageContainer`'s (AIV-P1-530). */
+const column = 'mx-auto w-full max-w-190';
 
-const logo = 'flex items-center gap-2.5 font-display text-section font-bold tracking-tight text-text';
+const logo = 'flex shrink-0 items-center gap-2.5 font-display text-section font-bold tracking-tight text-text';
 
 /**
  * The page's frame: the header with the logo and, once a link opened, the request's job. In the recruiter's preview it
@@ -105,7 +106,7 @@ export function PortalFrame({
   children: ReactNode;
 }) {
   const t = useTranslations();
-  const Main = preview ? 'div' : 'main';
+  const main = preview ? 'div' : 'main';
   if (account)
     return (
       <div className="mx-auto flex w-full max-w-170 flex-col gap-6">
@@ -129,46 +130,48 @@ export function PortalFrame({
     <>
       <header className="border-b border-border bg-surface">
         {branding && <BrandStrip accent={branding.accent} />}
-        {branding ? (
-          <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
-            <span className="flex items-center gap-3">
-              <BrandTile
-                label={t('branding.logo.alt', { name: branding.name })}
-                initials={initials(branding.name)}
-                logoSrc={branding.logoSrc}
-                accent={branding.accent}
-              />
-              <b className="text-section font-bold">{branding.name}</b>
-            </span>
-            <span className="flex flex-col gap-0.5 text-meta text-text-2 sm:items-end">
-              {header && <span>{header}</span>}
-              {/* The accent marks the workspace's links only (ADR-016); in the preview the recruiter stays on their page. */}
+        <div className="px-4 md:px-9">
+          {branding ? (
+            <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
+              <span className="flex items-center gap-3">
+                <BrandTile
+                  label={t('branding.logo.alt', { name: branding.name })}
+                  initials={initials(branding.name)}
+                  logoSrc={branding.logoSrc}
+                  accent={branding.accent}
+                />
+                <b className="text-section font-bold">{branding.name}</b>
+              </span>
+              <span className="flex flex-col gap-0.5 text-meta text-text-2 sm:items-end">
+                {header && <span>{header}</span>}
+                {/* The accent marks the workspace's links only (ADR-016); in the preview the recruiter stays on their page. */}
+                {preview ? (
+                  <span className={ACCENT_TEXT[branding.accent]}>{t('branding.preview.poweredBy')}</span>
+                ) : (
+                  <Link href="/" className={`${ACCENT_TEXT[branding.accent]} rounded-control underline`}>
+                    {t('branding.preview.poweredBy')}
+                  </Link>
+                )}
+              </span>
+            </div>
+          ) : (
+            <div className={`${column} flex items-center justify-between gap-4 py-3.5`}>
+              {/* In the preview the logo is not a link: the recruiter stays on their page. */}
               {preview ? (
-                <span className={ACCENT_TEXT[branding.accent]}>{t('branding.preview.poweredBy')}</span>
+                <span className={logo}>{mark}</span>
               ) : (
-                <Link href="/" className={`${ACCENT_TEXT[branding.accent]} rounded-control underline`}>
-                  {t('branding.preview.poweredBy')}
+                <Link href="/" className={`${logo} rounded-control no-underline`}>
+                  {mark}
                 </Link>
               )}
-            </span>
-          </div>
-        ) : (
-          <div className={`${column} flex items-center justify-between gap-4 py-3.5`}>
-            {/* In the preview the logo is not a link: the recruiter stays on their page. */}
-            {preview ? (
-              <span className={logo}>{mark}</span>
-            ) : (
-              <Link href="/" className={`${logo} rounded-control no-underline`}>
-                {mark}
-              </Link>
-            )}
-            {header && <span className="text-meta text-text-2">{header}</span>}
-          </div>
-        )}
+              {header && <span className="text-meta text-text-2">{header}</span>}
+            </div>
+          )}
+        </div>
       </header>
-      <Main id="content" tabIndex={-1} className={`${column} flex flex-col gap-6 pt-[clamp(28px,5vw,56px)] pb-16`}>
-        {children}
-      </Main>
+      <PageContainer as={main} id="content" tabIndex={-1}>
+        <div className={`${column} flex flex-col gap-6`}>{children}</div>
+      </PageContainer>
     </>
   );
   return preview ? (

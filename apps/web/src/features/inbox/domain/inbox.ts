@@ -62,6 +62,8 @@ export type InboxData = {
   rows: InboxRow[];
   /** "Worth your time today", in row order: the assessment contract's `worthYourTime`. */
   worth: string[];
+  /** The open jobs, where CVs can be added. */
+  jobs?: { id: string; title: string }[];
 };
 
 /** What the page loads per job: its new applications and their first passes. */
@@ -174,6 +176,7 @@ export function toInbox(
     })
     .toSorted(stronger);
   return {
+    jobs: jobs.map(({ id, title }) => ({ id, title })),
     rows,
     worth: worthYourTime(rows.map((row) => ({ personId: row.personId, backed: backed(row) }))).map((r) => r.personId),
   };

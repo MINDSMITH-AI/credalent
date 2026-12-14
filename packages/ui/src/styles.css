@@ -159,6 +159,8 @@
 /* The page title is not inlined, so text-title reads var(--text-title) and drops to 26px below 768px
    (credalent-blue/surfaces.md "Mobile"); tracking-tight is in em, so it tightens with it. */
 @theme {
+  /* The one page width (PageContainer, AIV-P1-530). */
+  --container-page: 1360px;
   --text-title: 34px;
   --text-title--line-height: 1.2;
   --text-title--font-weight: 700;
@@ -322,5 +324,12 @@
   [data-accent] .text-action-text {
     --action-text: var(--workspace-accent);
     text-decoration: underline;
+  }
+}
+
+/* AIV-P1-530: a page header's action row takes no space until it holds a control (a hidden assistant strip's button). */
+@utility hidden-without-controls {
+  &:not(:has(button, a, input, select)) {
+    display: none;
   }
 }

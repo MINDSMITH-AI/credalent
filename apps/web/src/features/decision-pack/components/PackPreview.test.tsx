@@ -723,3 +723,11 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
     expect(screen.getAllByText('Decision: Advance to the next stage')).toHaveLength(2);
   });
 });
+
+// AIV-P1-530: the funnel's counts are quantities. SAFETY: mutation check: bg-text -> this test failed
+it('draws the pack overview funnel in data blue, never ink', () => {
+  const { container } = renderPreview();
+  expect(container.querySelector('.bg-data-blue')).not.toBeNull();
+  // The value-basis marker is the one ink square.
+  expect(container.querySelector('.rounded-full.bg-text')).toBeNull();
+});

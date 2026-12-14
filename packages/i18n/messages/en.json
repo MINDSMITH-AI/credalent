@@ -699,6 +699,12 @@
     "sources": "{count, plural, one {# source} other {# sources}}"
   },
   "shell": {
+    "agentBanner": {
+      "hide": "Hide the assistant strip",
+      "show": "Show assistant",
+      "hint": "The assistant strip is hidden. This brings it back.",
+      "also": "Your agent can also:"
+    },
     "titleTemplate": "%s · Credalent",
     "skipToContent": "Skip to content",
     "wordmark": "Credalent",
@@ -1205,7 +1211,8 @@
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
       "draft": "Draft this job from a description"
-    }
+    },
+    "pageDescription": "Describe the job, then agree what it needs before anyone is assessed."
   },
   "jobDraft": {
     "heading": "Competencies and weights",
@@ -3027,6 +3034,7 @@
     "retry": "Try again"
   },
   "account": {
+    "description": "Your profile and the apps connected to it.",
     "profile": {
       "title": "Profile",
       "displayName": "Display name",
@@ -3425,7 +3433,8 @@
       "competency": "Competency and evidence expected",
       "weight": "Weight",
       "level": "Level the job needs",
-      "type": "Type"
+      "type": "Type",
+      "actions": "Actions"
     },
     "weight": "{weight}%",
     "level": "{level} of 5",
@@ -3571,8 +3580,7 @@
     "notCounted": "Does not count",
     "notCountedList": "Years of experience, certificates alone, tool lists.",
     "agent": {
-      "prompt": "Ask Credalent, or let your agent do it",
-      "compare": "Compare with our last scoring guide for a similar job"
+      "prompt": "Ask Credalent, or let your agent do it"
     },
     "errorLead": "Not loaded.",
     "noRubricBody": "The competencies every candidate is scored against appear here once the scoring guide is drafted."
@@ -4264,7 +4272,6 @@
       "chooseFile": "Choose a file",
       "agent": {
         "prompt": "Ask Credalent, or let your agent do it",
-        "email": "Add the CVs from my last email",
         "confirmNote": "Nothing changes until you confirm."
       },
       "stepRead": "Read",
@@ -4383,8 +4390,15 @@
     }
   },
   "packsList": {
-    "waitingOnly": "Showing the packs waiting for a decision.",
-    "allPacks": "All packs",
+    "description": "{count, plural, one {# decision pack} other {# decision packs}}. {waiting, plural, =0 {None is waiting for a decision.} one {# is waiting for a decision.} other {# are waiting for a decision.}}",
+    "filterLabel": "Filter packs",
+    "filters": {
+      "all": "All",
+      "notShared": "Not shared",
+      "waiting": "Waiting",
+      "decided": "Decided"
+    },
+    "emptyFilter": "No packs under this tab.",
     "caption": "Decision packs in this workspace",
     "columns": {
       "job": "Job",
@@ -4935,11 +4949,9 @@
     "observed": "Observed",
     "search": "Search candidates",
     "stageFilter": "Stage",
-    "stageAll": "Stage: all",
-    "stageOption": "Stage: {stage}",
+    "stageAll": "All",
     "missingFilter": "Missing evidence",
-    "missingAny": "Missing evidence: any",
-    "missingOption": "Missing evidence: {name}",
+    "missingAny": "Any",
     "columnsMenu": "Columns",
     "export": {
       "button": "Export CSV",
@@ -5205,7 +5217,8 @@
       "nothingBacked": "Nothing backed yet",
       "requestNeeded": "{total, plural, one {Request evidence from # who needs it} other {Request evidence from # who need it}}",
       "requestFirstNeeded": "Request evidence from the first {asked} of {total} who need it"
-    }
+    },
+    "toolbar": "Search and filter candidates"
   },
   "evidenceProfile": {
     "simple": {
@@ -5995,6 +6008,7 @@
     }
   },
   "roundPlan": {
+    "pageDescription": "The interview rounds every job starts with.",
     "breadcrumb": "Settings",
     "pageTitle": "Interview rounds",
     "title": "Interview rounds",
@@ -6333,7 +6347,8 @@
       "notAsked": "Not asked yet",
       "waiting": "Asked, waiting",
       "undelivered": "Not delivered",
-      "replied": "Replied"
+      "replied": "Replied",
+      "toolbar": "Filter by request"
     },
     "legend": {
       "label": "Squares",
@@ -7340,8 +7355,7 @@
     "editBranding": "Edit branding",
     "drafted": "{job} · Drafted from your decisions. Nothing is sent until you press Send.",
     "agent": {
-      "prompt": "Ask Credalent, or let your agent do it",
-      "warmer": "Make the rejection warmer"
+      "prompt": "Ask Credalent, or let your agent do it"
     },
     "groups": {
       "title": "{messages, plural, one {# message} other {# messages}}, {people, plural, one {# person} other {# people}}",

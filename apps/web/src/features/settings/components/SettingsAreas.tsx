@@ -2,6 +2,8 @@
 
 import { Accordion, Agent, Card, Tile } from '@credalent/ui';
 import { useEffect, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { INVITE_BUTTON_ID } from '../domain/settings.ts';
 
 export type SettingsArea = {
   id: string;
@@ -21,11 +23,10 @@ export type SettingsArea = {
 export function SettingsAreas({
   areas,
   agent,
-  onAsk,
 }: {
   areas: SettingsArea[];
-  agent: { prompt: string; suggestion: string };
-  onAsk?: ((question: string) => void) | undefined;
+  /** Only for an admin, who may invite: the strip's one suggestion opens "Invite member". */
+  agent?: { prompt: string; suggestion: string } | undefined;
 }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [scrollTo, setScrollTo] = useState<string | undefined>(undefined);
@@ -49,11 +50,15 @@ export function SettingsAreas({
   }, [scrollTo]);
   return (
     <div className="flex flex-col gap-4">
-      {onAsk && (
+      {agent && (
         <Agent
           prompt={agent.prompt}
           suggestions={[{ id: 'invite', label: agent.suggestion }]}
-          onSelect={() => onAsk(agent.suggestion)}
+          onSelect={() => {
+            // The dialog's button lives in the people area: open it first, then press it, so focus returns there.
+            flushSync(() => setOpen((now) => ({ ...now, people: true })));
+            document.getElementById(INVITE_BUTTON_ID)?.click();
+          }}
         />
       )}
       <Card flush>

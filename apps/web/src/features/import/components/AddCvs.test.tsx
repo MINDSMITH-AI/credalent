@@ -113,8 +113,8 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     expect(screen.getByRole('link', { name: 'Choose a file' }).getAttribute('href')).toBe('/app/jobs/j1/import/sheet');
     expect(screen.getByText('Add CVs from this chat')).toBeTruthy();
     expect(screen.getByText('Get a link to add CVs')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Add the CVs from my last email' }));
-    expect(onAsk).toHaveBeenCalledWith('Add the CVs from my last email');
+    // AIV-P1-530: every suggestion does something; there is no email the assistant could read.
+    expect(screen.queryByRole('button', { name: /last email/ })).toBeNull();
     // No CV yet: no progress card.
     expect(screen.queryByText(/Just scored|Reading|Done\./)).toBeNull();
     expect(screen.queryByRole('list', { name: 'Progress of each CV' })).toBeNull();
@@ -250,5 +250,26 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
       show({ ...base, batch: { people: 1, merged: 0, matched: 0 } });
       expect(screen.queryByText(/^1 person/)).toBeNull();
     });
+  });
+});
+
+describe('Scenario: "Add CVs from this chat" works and changes nothing without confirmation (AIV-P1-530)', () => {
+  it('opens the Add CVs dialog, which previews and waits for the confirmation; nothing else is called', async () => {
+    const calls: unknown[] = [];
+    const onAsk = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <AddCvs
+          view={base}
+          hrefs={{ results: '/r' as Route, sheet: '/s' as Route, inbox: '/i' as Route, rubric: '/g' as Route }}
+          onFiles={() => {}}
+          onAsk={onAsk}
+          upload={{ ...upload, onOpenChange: (open) => calls.push(open), onSubmit: () => calls.push('submit') }}
+        />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add CVs from this chat' }));
+    expect(calls).toEqual([true]);
+    expect(onAsk).not.toHaveBeenCalled();
   });
 });

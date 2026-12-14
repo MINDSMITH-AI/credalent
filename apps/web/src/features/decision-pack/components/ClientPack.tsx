@@ -5,6 +5,7 @@ import { clientPageOf } from '../domain/client.ts';
 import type { ClientChoicesView, ClientView, ShareDates } from '../domain/pack.ts';
 import { ClientPage } from './ClientPage.tsx';
 import { PackPreview } from './PackPreview.tsx';
+import { PageContainer, PageHeader } from '@credalent/ui';
 
 /**
  * The client's shortlist page at /share/[token] (AIV-P2-013, AIV-P2-014), drawn as Simple mode's page (AIV-P1-269,
@@ -30,7 +31,7 @@ export function ClientPack({
   const t = useTranslations('clientPack');
   if (!decided) return <ClientPage page={clientPageOf(view)} choices={choices} logoSrc={logoSrc} />;
   return (
-    <main id="content" tabIndex={-1} className="mx-auto flex w-full max-w-260 flex-col gap-6 p-4 sm:p-8">
+    <PageContainer as="main" id="content" tabIndex={-1}>
       <PackPreview
         preview={view}
         branding={{ name: view.workspace, logoSrc, accent: view.accent }}
@@ -39,7 +40,7 @@ export function ClientPack({
         renderChoice={() => null}
       />
       <p className="text-meta text-text-2">{t('notContacted')}</p>
-    </main>
+    </PageContainer>
   );
 }
 
@@ -47,9 +48,8 @@ export function ClientPack({
 export function ClientLinkLimited() {
   const t = useTranslations('clientPack');
   return (
-    <main id="content" tabIndex={-1} className="mx-auto flex w-full max-w-180 flex-col gap-3 p-8">
-      <h1 className="font-display text-title text-text">{t('pageTitle')}</h1>
-      <p className="text-body text-text-2">{t('limited')}</p>
-    </main>
+    <PageContainer as="main" id="content" tabIndex={-1}>
+      <PageHeader title={t('pageTitle')} description={t('limited')} />
+    </PageContainer>
   );
 }

@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@credalent/ui';
+import { PageLayout } from '@credalent/ui';
 import { AddCvsChooser } from '@/features/desk/components/AddCvsChooser.tsx';
 import { JobCards } from '@/features/desk/components/JobCards.tsx';
 import { MovingOnItsOwn } from '@/features/desk/components/MovingOnItsOwn.tsx';
@@ -42,32 +42,28 @@ export default async function DeskPage() {
     { backed: 0, claim: 0, unknown: 0, assessed: 0 },
   );
   return (
-    <>
-      <PageHeader
-        title={t('shell.nav.desk')}
-        description={
-          <>
-            <span className="font-bold text-text">{`${t('desk.simple.title', { part: desk.part, named: firstName ? 'yes' : 'no', name: firstName })}.`}</span>{' '}
-            <span>{t('desk.simple.lead', { today: desk.today, count: needsYou(desk) })}</span>
-          </>
-        }
-        actions={
-          desk.canAddJob &&
-          jobs.length > 0 && <AddCvsChooser jobs={jobs.map((j) => ({ id: j.jobId, title: j.title }))} />
-        }
+    <PageLayout
+      title={t('shell.nav.desk')}
+      description={
+        <>
+          <span className="font-bold text-text">{`${t('desk.simple.title', { part: desk.part, named: firstName ? 'yes' : 'no', name: firstName })}.`}</span>{' '}
+          <span>{t('desk.simple.lead', { today: desk.today, count: needsYou(desk) })}</span>
+        </>
+      }
+      actions={
+        desk.canAddJob && jobs.length > 0 && <AddCvsChooser jobs={jobs.map((j) => ({ id: j.jobId, title: j.title }))} />
+      }
+      agent={<DeskAgentStrip />}
+    >
+      <DeskKpisView
+        needsYou={needsYou(desk)}
+        oldest={you.length ? Math.max(...you) : null}
+        coverage={desk.jobs ? mix : null}
+        hires={desk.hires}
       />
-      <div className="flex flex-col gap-6">
-        <DeskAgentStrip />
-        <DeskKpisView
-          needsYou={needsYou(desk)}
-          oldest={you.length ? Math.max(...you) : null}
-          coverage={desk.jobs ? mix : null}
-          hires={desk.hires}
-        />
-        <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
-        <MovingOnItsOwn items={desk.others} />
-        {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
-      </div>
-    </>
+      <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
+      <MovingOnItsOwn items={desk.others} />
+      {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
+    </PageLayout>
   );
 }

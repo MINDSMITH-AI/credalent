@@ -253,8 +253,8 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   const table = await openRanking(page);
   // Every competency of the approved guide is in the Missing-evidence filter (here, its one).
   await expect(page.getByRole('combobox', { name: 'Missing evidence' }).getByRole('option')).toHaveText([
-    'Missing evidence: any',
-    'Missing evidence: LLM evaluation',
+    'Any',
+    'LLM evaluation',
   ]);
   await table.getByRole('link', { name: 'Priya Nair' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Priya Nair' })).toBeVisible();

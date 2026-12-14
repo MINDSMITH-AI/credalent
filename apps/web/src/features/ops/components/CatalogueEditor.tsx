@@ -91,7 +91,7 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
   const t = useTranslations('ops.catalogue.editor');
   const [confirming, setConfirming] = useState(false);
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex justify-end gap-1">
       <IconButton
         label={t('editNamed', { name })}
         icon={<Pencil aria-hidden="true" className="size-4" />}
@@ -99,6 +99,7 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
       />
       {/* Not an IconButton: it turns into words while confirming; `title` names the icon until then. */}
       <Button
+        size={confirming ? 'standard' : 'iconOnly'}
         aria-label={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
         title={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
         onClick={() => (confirming ? onDelete() : setConfirming(true))}
@@ -119,7 +120,14 @@ const endColumns = <Row extends { status: EntryStatus }>(
 ): DataTableColumn<Row>[] => [
   { id: 'status', header: t('columns.status'), cell: (row) => <EntryStatusBadge status={row.status} /> },
   ...(actions
-    ? [{ id: 'actions', header: t('columns.actions'), cell: (row: Row) => row.status !== 'retired' && actions(row) }]
+    ? [
+        {
+          id: 'actions',
+          header: t('columns.actions'),
+          actions: true,
+          cell: (row: Row) => row.status !== 'retired' && actions(row),
+        },
+      ]
     : []),
 ];
 

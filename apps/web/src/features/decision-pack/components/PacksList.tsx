@@ -59,14 +59,21 @@ const cells: Record<Column, (row: PacksListRow) => ReactNode> = {
 };
 
 /** Every decision pack the member may read, newest first, each opening its page. */
-export function PacksList({ view }: { view: PacksListView }) {
+export function PacksList({
+  view,
+  filtered = false,
+}: {
+  view: PacksListView;
+  /** There are packs, and a tab may show none of them. */
+  filtered?: boolean;
+}) {
   const t = useTranslations('packsList');
   const columns: DataTableColumn<PacksListRow>[] = PACKS_COLUMNS.map((id) => ({
     id,
     header: t(`columns.${id}`),
     cell: cells[id],
   }));
-  if (view.status === 'ready' && view.rows.length === 0)
+  if (view.status === 'ready' && view.rows.length === 0 && !filtered)
     return (
       <Card contentClassName="flex flex-col items-start gap-3 text-body text-text-2">
         <p>{t('empty')}</p>
@@ -81,7 +88,7 @@ export function PacksList({ view }: { view: PacksListView }) {
       columns={columns}
       rows={view.status === 'ready' ? view.rows : []}
       getRowId={(row) => row.id}
-      emptyMessage={null}
+      emptyMessage={t('emptyFilter')}
       loading={view.status === 'loading'}
       loadingLabel={t('loading')}
       {...(view.status === 'error' && {

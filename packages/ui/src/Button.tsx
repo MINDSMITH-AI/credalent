@@ -23,8 +23,8 @@ const sizes: Record<ButtonSize, string> = {
   standard: 'h-11 px-4 text-label whitespace-nowrap',
   touch: 'h-11 px-4 text-label whitespace-nowrap',
   large: 'h-13 px-5.5 text-card whitespace-nowrap',
-  // Square, for an icon with an aria-label (close, more).
-  iconOnly: 'size-11 whitespace-nowrap',
+  // Square, for an icon with an aria-label (close, more, a row's actions): 36 in a dense table, as `compact` is.
+  iconOnly: 'size-11 whitespace-nowrap in-data-dense:pointer-fine:size-9',
   // Text that may run to two lines (the assistant's suggested questions, AIV-P2-029): at least 44 px, start-aligned.
   // No `whitespace-nowrap` here: two classes for one property are ordered by Tailwind, not by the class list, and
   // `whitespace-nowrap` sorts after `whitespace-normal`, so a nowrap in the base kept this on one line (AIV-P1-458).

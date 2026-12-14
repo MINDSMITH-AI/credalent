@@ -134,6 +134,7 @@ export function Rubric({
               columns={columns}
               stackBelow={{
                 title: 'competency',
+                action: 'actions',
                 sortLabel: tc('sortLabel'),
                 ascendingLabel: tc('ascending'),
                 descendingLabel: tc('descending'),

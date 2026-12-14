@@ -279,3 +279,11 @@ describe('EvidenceMatrix', () => {
     expect(screen.queryByRole('button', { name: 'Request evidence from those with nothing backed' })).toBeNull();
   });
 });
+
+// AIV-P1-530: a supported skill is the score colour. SAFETY: mutation check: bg-text/55 -> this test failed
+it('draws a supported square in the score colour and none in ink', () => {
+  const { container } = show(view(), ask);
+  const squares = [...container.querySelectorAll('i')].map((i) => i.className);
+  expect(squares.some((c) => c.includes('score-solid'))).toBe(true);
+  expect(squares.some((c) => c.includes('bg-text'))).toBe(false);
+});

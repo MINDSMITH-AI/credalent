@@ -1,6 +1,16 @@
 'use client';
 
-import { Button, PageHeader } from '@credalent/ui';
+import {
+  Agent,
+  AgentPreferenceProvider,
+  Button,
+  FilterTabs,
+  PageHeader,
+  Toolbar,
+  ToolbarSearch,
+  ToolbarSelect,
+} from '@credalent/ui';
+import { useState } from 'react';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
@@ -10,6 +20,10 @@ const h = sample.pageHeader;
 export function PageHeaderSection() {
   return (
     <Section id="pageheader" title={sample.sections.pageHeader}>
+      {/* First on the page, so a hidden strip's button lands in this header's slot. */}
+      <State title={h.system}>
+        <PageSystem />
+      </State>
       <State title={h.list}>
         <PageHeader
           as="h2"
@@ -31,5 +45,35 @@ export function PageHeaderSection() {
         />
       </State>
     </Section>
+  );
+}
+
+function PageSystem() {
+  const [hidden, setHidden] = useState(false);
+  const [tab, setTab] = useState('active');
+  const [client, setClient] = useState('');
+  const { prompt, suggestion, can, ...words } = h.agent;
+  return (
+    <AgentPreferenceProvider value={{ hidden, onChange: setHidden, ...words }}>
+      <div className="flex flex-col gap-6">
+        <PageHeader as="h2" title={h.title} description={h.lead} />
+        <Agent
+          prompt={prompt}
+          suggestions={[{ id: 'a', label: suggestion }]}
+          onSelect={() => undefined}
+          actions={[can]}
+        />
+        <Toolbar
+          label={h.toolbar}
+          start={<FilterTabs bare label={h.toolbar} tabs={[...h.tabs]} value={tab} onValueChange={setTab} />}
+          end={
+            <>
+              <ToolbarSearch label={h.search} />
+              <ToolbarSelect label={h.selectLabel} value={client} onValueChange={setClient} options={h.options} />
+            </>
+          }
+        />
+      </div>
+    </AgentPreferenceProvider>
   );
 }

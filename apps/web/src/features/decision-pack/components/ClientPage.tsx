@@ -15,6 +15,7 @@ import {
   SegmentedControl,
   Textarea,
   Card as SharedCard,
+  PageContainer,
 } from '@credalent/ui';
 import Image from 'next/image';
 import { useId, type ReactNode } from 'react';
@@ -94,14 +95,14 @@ export function ClientPage({
   const readOnly = !choices || choices.sentAt !== null || choices.pending || choices.confirming;
   // Inside the recruiter's preview dialog the page is not the document: no banner or main landmark of its own.
   const Header = choices ? 'header' : 'div';
-  const Main = choices ? 'main' : 'div';
+  const main = choices ? 'main' : 'div';
   const alertId = useId();
   // "Send my answers to Layla": the recruiter's first name, as the board says it.
   const firstName = page.recruiter?.split(' ')[0] ?? null;
   return (
     <div className="flex min-h-full flex-col bg-bg text-text">
       <BrandStrip accent={page.accent}>
-        <Header className="flex flex-wrap items-center gap-3.5 px-[clamp(20px,4vw,56px)] py-5.5">
+        <Header className="mx-auto flex w-full max-w-page flex-wrap items-center gap-3.5 px-4 py-5.5 md:px-9">
           <span className="rounded-control ring-2 ring-on-accent">
             <BrandTile
               size="md"
@@ -125,10 +126,7 @@ export function ClientPage({
           )}
         </Header>
       </BrandStrip>
-      <Main
-        {...(choices && { id: 'content', tabIndex: -1 })}
-        className="mx-auto flex w-full max-w-295 flex-1 flex-col gap-7 px-[clamp(20px,4vw,56px)] pt-9 pb-10"
-      >
+      <PageContainer as={main} {...(choices && { id: 'content', tabIndex: -1 })} className="flex-1">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex max-w-160 flex-col gap-2">
             <span className="text-body text-text-2">
@@ -209,9 +207,9 @@ export function ClientPage({
           <Image src="/brand/credalent-mark.png" alt="" width={14} height={14} className="rounded-xs" />
           {t('prepared')}
         </p>
-      </Main>
+      </PageContainer>
       {choices && (
-        <footer className="sticky bottom-0 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-[clamp(20px,4vw,56px)] py-3.5 shadow-pop">
+        <footer className="sticky bottom-0 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-4 py-3.5 shadow-pop md:px-9">
           <b className="font-mono">{t('decided', { decided: choices.decided, count })}</b>
           {choices.confirming ? (
             <div className="basis-full">
@@ -249,8 +247,9 @@ export function ClientPage({
           ) : (
             <Button
               variant={choices.confirming ? 'secondary' : 'primary'}
-              size="large"
-              className="ms-auto"
+              size="wrap"
+              // Wraps: the recruiter's name can be a long unbroken address, which would widen a phone.
+              className="ms-auto max-w-full wrap-anywhere"
               disabled={choices.pending}
               onClick={choices.onSend}
             >

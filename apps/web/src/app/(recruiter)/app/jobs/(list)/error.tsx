@@ -9,9 +9,9 @@ import { JobsHeader } from './JobsHeader.tsx';
 export default withReportedError('recruiter', function JobsError({ retry }: { error: unknown; retry: () => void }) {
   const t = useTranslations();
   return (
-    <>
-      <JobsHeader title={t('shell.nav.jobs')} intro={t('jobsList.intro')} add={t('jobsList.add')} />
-      <JobsList view={{ status: 'error', onRetry: retry }} />
-    </>
+    <JobsList
+      view={{ status: 'error', onRetry: retry }}
+      header={<JobsHeader title={t('shell.nav.jobs')} intro={t('jobsList.intro')} add={t('jobsList.add')} />}
+    />
   );
 });

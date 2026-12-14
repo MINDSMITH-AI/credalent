@@ -12,7 +12,7 @@ import { useInviteController } from '@/features/members/hooks/useInviteControlle
 import { useMembersController } from '@/features/members/hooks/useMembersController.ts';
 import { SettingsSection } from '@/features/settings/components/SettingsSection.tsx';
 import { SignInTimings } from '@/features/settings/components/SignInTimings.tsx';
-import { SIGN_IN_KEYS, type WorkspaceSettings } from '@/features/settings/domain/settings.ts';
+import { INVITE_BUTTON_ID, SIGN_IN_KEYS, type WorkspaceSettings } from '@/features/settings/domain/settings.ts';
 import { useSettingsController } from '@/features/settings/hooks/useSettingsController.ts';
 
 type MembersData = { rows: MemberRow[]; jobs: Option[]; clients: Option[] | null };
@@ -56,7 +56,11 @@ function ManageMembers({
       after={after}
       action={
         <Dialog
-          trigger={<Button variant="primary">{t('invite.title')}</Button>}
+          trigger={
+            <Button id={INVITE_BUTTON_ID} variant="primary">
+              {t('invite.title')}
+            </Button>
+          }
           title={t('invite.title')}
           closeLabel={t('actions.close')}
         >

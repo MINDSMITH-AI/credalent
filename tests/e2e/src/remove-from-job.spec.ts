@@ -180,14 +180,14 @@ test('Scenario: Remove one application from the ranking after a preview, by keyb
 test('Scenario: Stage: Removed shows who removed it and why; Restore to job', async ({ page }) => {
   await openRanking(page);
   await removeDaniel(page, 'Wrong CV or duplicate');
-  await page.getByLabel('Stage', { exact: true }).selectOption({ label: 'Stage: Removed' });
+  await page.getByLabel('Stage', { exact: true }).selectOption({ label: 'Removed' });
   const removed = row(page, 'Daniel Novak');
   // No bulk action reaches a removed row: it has no checkbox.
   await expect(page.getByRole('checkbox', { name: 'Select Daniel Novak' })).toHaveCount(0);
   await expect(removed).toContainText(/Removed \d{1,2} [A-Z][a-z]{2,} by Ayesha Perera · Wrong CV or duplicate/);
   await removed.getByRole('button', { name: 'Restore to job: Daniel Novak' }).click();
   await expect(page.getByText(`Daniel Novak is back on ${JOB}.`)).toBeVisible();
-  await page.getByLabel('Stage', { exact: true }).selectOption({ label: 'Stage: all' });
+  await page.getByLabel('Stage', { exact: true }).selectOption({ label: 'All' });
   await expect(row(page, 'Daniel Novak')).toHaveCount(1);
 });
 

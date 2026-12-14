@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@credalent/ui';
+import { PageLayout } from '@credalent/ui';
 import { notFound } from 'next/navigation';
 import { loadPool } from '@/features/pool/services/loadPool.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
@@ -15,9 +15,8 @@ export default async function PoolPage() {
   const [people, t] = await Promise.all([loadPool(), getTranslations(defaultLocale, defaultTimeZone)]);
   if (!people) notFound();
   return (
-    <>
-      <PageHeader title={t('shell.nav.pool')} description={t('pool.description')} />
+    <PageLayout title={t('shell.nav.pool')} description={t('pool.description')}>
       <PoolClient people={people} />
-    </>
+    </PageLayout>
   );
 }

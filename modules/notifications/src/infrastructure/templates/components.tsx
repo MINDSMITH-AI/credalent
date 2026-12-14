@@ -460,7 +460,7 @@ export function ChangeList({ dir, label, items }: { dir: Direction; label: strin
                   className="e-text e-rule"
                   style={{ padding: '12px 0', borderTop: `1px solid ${c.border}`, ...body(dir) }}
                 >
-                  <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  <span className="e-info" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                     {icon(c.text, <path d="M5 12h14M13 6l6 6-6 6" />, 16)} {label}
                   </span>
                   {'  '}

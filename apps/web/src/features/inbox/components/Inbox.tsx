@@ -24,7 +24,7 @@
 // - AIV-P2-140: "Was archived on 3 Dec 2026", a neutral chip with the archive icon; no artboard draws it.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, buttonClassName, Card, Checkbox, Empty, FilterTabs } from '@credalent/ui';
+import { Agent, Button, buttonClassName, Card, Checkbox, Empty, FilterTabs, Toolbar } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { rowsInView, shownViews, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
@@ -55,6 +55,7 @@ export function Inbox({
   removePreview,
   request,
   onAsk,
+  onAddCvs,
 }: {
   view: InboxView;
   bulk?: InboxBulkView;
@@ -68,6 +69,8 @@ export function Inbox({
   request?: { onOpen: (row: InboxRow) => void; preview: ReactNode } | undefined;
   /** A suggestion of the assistant strip: opens Ask Credalent with that question. */
   onAsk?: ((question: string) => void) | null | undefined;
+  /** "Add CVs from this chat" on the strip: opens Add CVs, which previews and waits for a confirmation. */
+  onAddCvs?: (() => void) | undefined;
 }) {
   const t = useTranslations('inbox');
   const titles = useTranslations('mcp.titles');
@@ -76,13 +79,15 @@ export function Inbox({
   // The legend shows once, under the first bar that is drawn.
   const firstDone = ready?.rows.findIndex((row) => row.firstPass.status === 'done') ?? -1;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {onAsk && ready && (
         <Agent
           prompt={t('agent.prompt')}
-          suggestions={[{ id: 'first', label: t('agent.first') }]}
-          onSelect={() => onAsk(t('agent.first'))}
-          actions={[titles('add_cvs_from_chat')]}
+          suggestions={[
+            { id: 'first', label: t('agent.first') },
+            ...(onAddCvs ? [{ id: 'addCvs', label: titles('add_cvs_from_chat') }] : []),
+          ]}
+          onSelect={(id) => (id === 'addCvs' ? onAddCvs?.() : onAsk(t('agent.first')))}
           confirmNote={t('agent.confirmNote')}
         />
       )}
@@ -91,15 +96,21 @@ export function Inbox({
       {request?.preview}
       {bulk && <InboxBulk bulk={bulk} />}
       {ready && ready.data.rows.length > 0 && (
-        <FilterTabs
+        <Toolbar
           label={t('viewsLabel')}
-          tabs={shownViews(ready.data, ready.view).map((value) => ({
-            value,
-            label: t(`views.${value}`),
-            count: rowsInView(ready.data, value).length,
-          }))}
-          value={ready.view}
-          onValueChange={ready.onViewChange}
+          start={
+            <FilterTabs
+              bare
+              label={t('viewsLabel')}
+              tabs={shownViews(ready.data, ready.view).map((value) => ({
+                value,
+                label: t(`views.${value}`),
+                count: rowsInView(ready.data, value).length,
+              }))}
+              value={ready.view}
+              onValueChange={ready.onViewChange}
+            />
+          }
         />
       )}
       <Card

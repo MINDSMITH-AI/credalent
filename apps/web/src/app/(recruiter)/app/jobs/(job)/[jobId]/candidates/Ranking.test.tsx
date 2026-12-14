@@ -7,7 +7,7 @@ import { useEffect, useReducer } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AskAssistantProvider } from '@/features/assistant';
 import { REASSESS_WAIT_MS } from '@/features/evidence-profile/domain/cvStatus.ts';
-import { RankingTable, type RankingTableView } from '@/features/ranking/components/RankingTable.tsx';
+import { NextActionCell, RankingTable, type RankingTableView } from '@/features/ranking/components/RankingTable.tsx';
 import type { RowDuplicates } from '@/features/ranking/domain/duplicates.ts';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import type { BulkActionId } from '@/features/ranking/domain/selection.ts';
@@ -368,7 +368,7 @@ describe('Scenario: Filter by missing evidence', () => {
     showRanking(nine);
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Missing evidence' }),
-      'Missing evidence: Retrieval and evaluation',
+      'Retrieval and evaluation',
     );
     expect(bodyRows().map((r) => within(r).getAllByRole('cell')[1]?.textContent)).toEqual([
       'Arjun MenonNew',
@@ -407,8 +407,8 @@ describe('Scenario: Filter by missing evidence', () => {
       within(filter)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Missing evidence: any', ...names.map((name) => `Missing evidence: ${name}`)]);
-    await userEvent.selectOptions(filter, 'Missing evidence: Arabic NLP');
+    ).toEqual(['Any', ...names]);
+    await userEvent.selectOptions(filter, 'Arabic NLP');
     expect(bodyRows()).toHaveLength(1);
   });
 
@@ -2028,7 +2028,7 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     showRanking(nine);
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Missing evidence' }),
-      'Missing evidence: Retrieval and evaluation',
+      'Retrieval and evaluation',
     );
     await userEvent.click(within(table()).getByRole('button', { name: 'Candidate' }));
     expect(new URLSearchParams(window.location.search).get('missing')).toBe('Retrieval and evaluation');
@@ -2099,5 +2099,30 @@ describe('The ranking page always has its heading', () => {
   it.each([true, false])('awaiting the scoring guide: %s', (awaitingRubric) => {
     showRanking([], awaitingRubric);
     expect(screen.getByRole('heading', { level: 2, name: 'Who is ahead, and how sure are we?' })).toBeTruthy();
+  });
+});
+
+// AIV-P1-530: one look for every "Next action", and every overview card has its icon tile.
+// Mutation check: the request button back to Button size="compact" -> this test failed
+describe('The ranking lines up', () => {
+  it('gives a next step one link style, whether it opens a page or a preview', () => {
+    const row = scoredRow(1, 'Sara Al Qahtani', 72, 72, []);
+    render(
+      <IntlProvider {...intl}>
+        <NextActionCell row={row} jobId={JOB} onInvite={() => {}} onRequest={() => {}} />
+        <NextActionCell row={row} jobId={JOB} links />
+      </IntlProvider>,
+    );
+    const name = /, Sara Al Qahtani$/;
+    const button = screen.getByRole('button', { name });
+    expect(button.className).toBe(screen.getByRole('link', { name }).className);
+    expect(button.className).toContain('text-action-text');
+  });
+
+  it('draws an icon tile on each of the four overview cards', () => {
+    showRanking([scoredRow(1, 'Sara Al Qahtani', 72, 72, [])]);
+    const cards = screen.getByRole('region', { name: 'At a glance' }).children;
+    expect(cards).toHaveLength(4);
+    for (const one of cards) expect(one.querySelector('svg')).not.toBeNull();
   });
 });

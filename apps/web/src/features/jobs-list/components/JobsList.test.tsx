@@ -224,3 +224,17 @@ describe('AIV-P1-489: the next step is a link to where the desk sends it', () =>
     expect(link.getAttribute('href')).toBe(packHref(jobId, packId));
   });
 });
+
+// AIV-P1-530: the cards of a row share six rows, so heads, pipelines, facts and footers line up.
+// SAFETY: mutation check: dropped grid-rows-subgrid from the card -> this test failed
+describe('Job card rows line up across cards', () => {
+  it('puts six rows on the subgrid, with a 44 px next-action button', () => {
+    show(ready([qa({ nextAction: null, rubric: { approved: true, latest: 'approved' } })]), true);
+    const article = screen.getByRole('heading', { name: 'QA Automation Engineer' }).closest('article') as HTMLElement;
+    const body = article.lastElementChild as HTMLElement;
+    for (const element of [article.parentElement as HTMLElement, article, body])
+      expect(element.className).toContain('grid-rows-subgrid');
+    expect(body.children).toHaveLength(6);
+    expect(card('QA Automation Engineer').getByRole('link', { name: 'Add CVs' }).className).toContain('h-11');
+  });
+});

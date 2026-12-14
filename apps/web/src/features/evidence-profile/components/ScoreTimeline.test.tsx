@@ -105,3 +105,34 @@ describe('Scenario: How the score got here', () => {
     expect(screen.getAllByText('CV read').length).toBeGreaterThan(0);
   });
 });
+
+// AIV-P1-530: the line is the backed score. SAFETY: mutation check: stroke-text -> this test failed
+it('draws the score line and its points in the score colour, never ink', () => {
+  const { container } = show(STEPS);
+  expect(container.querySelector('polyline')?.getAttribute('class')).toBe('stroke-score-fill');
+  for (const point of container.querySelectorAll('circle'))
+    expect(point.getAttribute('class')).toContain('stroke-score-fill');
+});
+
+describe('Scenario: Score timeline icons are never clipped (AIV-P1-530)', () => {
+  // jsdom lays nothing out: this holds the cause (an outline drawn outside the circle, clipped by the scroller) out, and
+  // the PR's screenshots show the icons whole.
+  it('outlines each of many steps inside its circle', () => {
+    const many: HistoryView = Array.from({ length: 14 }, (_, i) => ({
+      kind: 'assessed',
+      at: `2026-11-${String(14 - i).padStart(2, '0')}T09:00:00.000Z`,
+      actor: { kind: 'credalent' },
+      from: i === 13 ? null : 50,
+      to: 50,
+      cause: 'evidence',
+    }));
+    show(many);
+    const steps = within(screen.getByRole('list', { name: /step/i })).getAllByRole('button');
+    expect(steps).toHaveLength(14);
+    for (const step of steps) {
+      const circle = step.querySelector('span');
+      expect(circle?.className).toContain('border-2');
+      expect(circle?.className).not.toMatch(/\bring-/);
+    }
+  });
+});

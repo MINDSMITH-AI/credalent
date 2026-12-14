@@ -51,6 +51,8 @@ export type Theme = 'light' | 'dark';
 export type ThemeChoice = Theme | 'system';
 export const themeChoices = ['system', 'light', 'dark'] as const satisfies readonly ThemeChoice[];
 export const themeCookie = 'theme';
+/** Set only while the person has hidden the assistant strip (AIV-P1-530): a flag, no personal data. */
+export const agentHiddenCookie = 'cr_agent_banner';
 /** Anything but "light" or "dark" is system, so a tampered cookie cannot put another value into data-theme. */
 export const parseTheme = (value: unknown): ThemeChoice => (value === 'dark' || value === 'light' ? value : 'system');
 

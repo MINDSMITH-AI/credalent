@@ -113,7 +113,8 @@ describe('Scenario: Ongoing interviews', () => {
       'Today, 14:00 Gulf time',
       'In progress',
       'Retrieval and evaluation, Cost and reliability',
-      'Open scorecard',
+      // Icon-only in the table: its name is on the link (AIV-P1-530).
+      '',
     ]);
   });
 
@@ -137,7 +138,10 @@ describe('Scenario: Ongoing interviews', () => {
 describe('Row action by status', () => {
   it('in progress: "Open scorecard" links to the interview', () => {
     show(ready());
-    expect(screen.getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe('/app/interviews/i1');
+    const daniels = screen.getByText('Daniel Novak').closest('tr') as HTMLElement;
+    expect(within(daniels).getByRole('link', { name: 'Open scorecard for Daniel Novak' }).getAttribute('href')).toBe(
+      '/app/interviews/i1',
+    );
     // The in-progress and the overdue rows link; a scheduled row does not.
     expect(screen.getAllByRole('link')).toHaveLength(2);
   });
@@ -151,7 +155,9 @@ describe('Row action by status', () => {
       'Overdue by 2 days',
     ]);
     // Nothing moves an interview to in progress yet, so the overdue row is how its scorecard is reached.
-    const due = screen.getByRole('link', { name: 'Overdue by 2 days' });
+    const due = within(screen.getByText('Anjali Iyer').closest('tr') as HTMLElement).getByRole('link', {
+      name: 'Open scorecard for Anjali Iyer',
+    });
     expect(due.getAttribute('href')).toMatch(/^\/app\/interviews\/./);
   });
 
@@ -165,15 +171,15 @@ describe('Row action by status', () => {
   it('Scenario: the Interviews list shows "Guide ready" once the guide is stored (AIV-P2-003)', () => {
     show(ready({ rows: [daniel, { ...karim, guide: 'ready' }, anjali] }));
     const link = screen.getByRole('link', { name: 'Guide ready: open the interview guide for Karim Nasser' });
-    expect(link.textContent).toBe('Guide ready');
+    expect(link.textContent).toBe('');
+    expect(link.closest('td')?.textContent).toBe('Guide ready');
     expect(link.getAttribute('href')).toBe('/app/interviews/i2');
   });
 
   it('a guide that could not be generated says so and opens the scorecard', () => {
     show(ready({ rows: [{ ...karim, guide: 'failed' }] }));
-    expect(screen.getByRole('link', { name: /Guide could not be generated for Karim Nasser/ }).textContent).toBe(
-      'Guide could not be generated',
-    );
+    const failed = screen.getByRole('link', { name: /Guide could not be generated for Karim Nasser/ });
+    expect(failed.closest('td')?.textContent).toBe('Guide could not be generated');
   });
 
   it('no time yet on another member’s interview, and completed: no action', () => {

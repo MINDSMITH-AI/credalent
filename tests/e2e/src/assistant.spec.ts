@@ -26,7 +26,7 @@ test.beforeAll(async () => {
 async function openDrawer(page: Page) {
   const drawer = page.getByRole('dialog', { name: 'Credalent assistant' });
   await expect(async () => {
-    await page.getByRole('button', { name: 'Ask Credalent' }).click();
+    await page.getByRole('button', { name: 'Ask Credalent', exact: true }).click();
     await expect(drawer).toBeVisible({ timeout: 1000 });
   }).toPass();
   return drawer;
@@ -58,6 +58,24 @@ test('Scenario: Asking a suggested question: the answer arrives with each citati
   );
   await evidence.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
+});
+
+// AIV-P1-530: the choice outlives a reload (a flag cookie the server reads), which only the running app can show.
+test('Scenario: The assistant banner can be closed and brought back', async ({ page, context }) => {
+  await signIn(page, { email: AP });
+  await page.goto(`/app/jobs/${ids.job}/candidates`);
+  const hide = page.getByRole('button', { name: 'Hide the assistant strip' });
+  const show = page.getByRole('button', { name: 'Show assistant' });
+  await expect(async () => {
+    await hide.press('Enter', { timeout: 1000 });
+    await expect(show).toBeFocused({ timeout: 1000 });
+  }).toPass();
+  await expect.poll(async () => (await context.cookies()).find((c) => c.name === 'cr_agent_banner')?.value).toBe('1');
+  await page.reload();
+  await expect(show).toBeVisible();
+  await expect(hide).toHaveCount(0);
+  await show.click();
+  await expect(hide).toBeVisible();
 });
 
 test('Scenario: Loading and failure, and a refused rejection', async ({ page }) => {

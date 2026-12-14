@@ -84,6 +84,7 @@ const renderShell = ({
     <RecruiterShell
       intl={intl}
       theme="light"
+      agentHidden={false}
       member={{ ...member, capabilities, workspace: { ...member.workspace, synthetic, status } }}
       screens={built}
       secondFactorMissing={secondFactorMissing}

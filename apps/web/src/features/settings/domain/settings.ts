@@ -136,3 +136,6 @@ export type SettingsView = {
   onUseDefault: (key: NumberSetting) => void;
   onSave: () => Promise<void>;
 };
+
+/** The "Invite member" button's id: the page's assistant suggestion presses it. */
+export const INVITE_BUTTON_ID = 'invite-member';

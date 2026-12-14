@@ -350,3 +350,34 @@ describe('Feature: The Value dashboard tells the same story as the rest of the a
     expect(screen.queryByText(/No interview rounds are under way yet/)).toBeNull();
   });
 });
+
+const classes = (root: ParentNode) => [...root.querySelectorAll('[class]')].map((e) => e.getAttribute('class') ?? '');
+
+// AIV-P1-530: backed is the score colour, a quantity the data blue, never ink.
+// SAFETY: mutation check: the observed bar back to bg-text -> this test failed
+describe('Value charts use the score and data colours', () => {
+  it('draws the North Star quantities in data blue', () => {
+    const { container } = show(
+      <NorthStarCard
+        rounds={rounds}
+        reading={northStar(obs(10, 1, 1))}
+        passLine={{ basis: 'baseline', value: 12.6 }}
+        baseline={null}
+      />,
+    );
+    const all = classes(container);
+    expect(all.some((c) => c.includes('bg-data-blue'))).toBe(true);
+    expect(all.some((c) => c.includes('border-data-blue'))).toBe(true);
+    // Of the 16 px bar marks, only the pass line (a 2 px reference) is ink; the value-basis marker is a small square.
+    expect(all.filter((c) => c.includes('h-4') && c.includes('bg-text') && !c.includes('w-0.5'))).toEqual([]);
+  });
+
+  it('draws backed segments of thin evidence in the score colour', () => {
+    const { container } = show(
+      <ThinEvidence rows={[thin('Arabic NLP', 'Senior AI Engineer', 15, 2)]} drafts={new Map()} />,
+    );
+    const segments = [...container.querySelectorAll('i')];
+    expect(segments.filter((s) => s.className.includes('bg-score-fill'))).toHaveLength(2);
+    expect(segments.some((s) => /(?:^| )bg-text(?![-\w/])/.test(s.className))).toBe(false);
+  });
+});

@@ -4,20 +4,21 @@ import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Agent,
-  ArrowRightIcon,
   buttonClassName,
   Chip,
   DataTable,
   FilterTabs,
-  Label,
-  Link as TextLink,
   PeopleIcon,
+  RowActions,
   Pipeline,
-  Select,
   type DataTableColumn,
+  Toolbar,
+  ToolbarSelect,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
 import { nextAction } from '@/features/ranking/domain/nextAction.ts';
@@ -78,11 +79,20 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
   { id: 'score', cell: (row) => <ScoreCell row={row.job.row} /> },
   { id: 'stage', cell: (row) => <StageLine row={row.job.row} /> },
   { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} links /> },
-  { id: 'open', cell: (row) => <OpenCell row={row} /> },
+  { id: 'open', cell: (row) => <OpenCell row={row} />, actions: true },
 ];
 
 /** Everyone in a live process, one row per person, furthest along first. Ranking orders attention (AGENTS.md 1.5). */
-export function People({ view, onAsk }: { view: PeopleView; onAsk?: ((question: string) => void) | undefined }) {
+export function People({
+  view,
+  onAsk,
+  show,
+}: {
+  view: PeopleView;
+  onAsk?: ((question: string) => void) | undefined;
+  /** Which of Candidates' two views, the page's switch. */
+  show?: ReactNode;
+}) {
   const t = useTranslations('people');
   const ready = view.status === 'ready' ? view : null;
   // No row with a step: the column is not drawn (AIV-P1-332).
@@ -92,11 +102,21 @@ export function People({ view, onAsk }: { view: PeopleView; onAsk?: ((question: 
     .map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   const people = ready?.data.people.length ?? 0;
   return (
-    <div className="flex flex-col gap-4">
-      {ready && people > 0 && (
-        <>
-          <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-col gap-6">
+      {onAsk && ready && people > 0 && (
+        <Agent
+          prompt={t('agent.prompt')}
+          suggestions={[{ id: 'waiting', label: t('agent.waiting') }]}
+          onSelect={() => onAsk(t('agent.waiting'))}
+        />
+      )}
+      <Toolbar
+        label={t('filterLabel')}
+        start={
+          ready &&
+          people > 0 && (
             <FilterTabs
+              bare
               label={t('filterLabel')}
               tabs={[
                 { value: 'all', label: t('tabs.all'), count: ready.ofJob.length },
@@ -106,28 +126,29 @@ export function People({ view, onAsk }: { view: PeopleView; onAsk?: ((question: 
               value={ready.tab}
               onValueChange={ready.onTabChange}
             />
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="people-job">{t('jobFilter')}</Label>
-              <Select id="people-job" value={ready.job} onChange={(event) => ready.onJobChange(event.target.value)}>
-                <option value={ALL_JOBS}>{t('allJobs')}</option>
-                {ready.data.jobs.map((job) => (
-                  <option key={job.id} value={job.id}>
-                    {t('jobOption', { title: job.title, count: job.count })}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          {onAsk && (
-            <Agent
-              prompt={t('agent.prompt')}
-              suggestions={[{ id: 'waiting', label: t('agent.waiting') }]}
-              onSelect={() => onAsk(t('agent.waiting'))}
-            />
-          )}
-          <PeoplePipeline view={ready} />
-        </>
-      )}
+          )
+        }
+        end={
+          <>
+            {show}
+            {ready && people > 0 && (
+              <ToolbarSelect
+                label={t('jobFilter')}
+                value={ready.job}
+                onValueChange={ready.onJobChange}
+                options={[
+                  { value: ALL_JOBS, label: t('allJobs') },
+                  ...ready.data.jobs.map((job) => ({
+                    value: job.id,
+                    label: t('jobOption', { title: job.title, count: job.count }),
+                  })),
+                ]}
+              />
+            )}
+          </>
+        }
+      />
+      {ready && people > 0 && <PeoplePipeline view={ready} />}
       <DataTable
         caption={t('caption')}
         columns={columns}
@@ -193,10 +214,18 @@ function OpenCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
   const name = row.job.row.name ?? t('ranking.unnamed');
   return (
-    <TextLink href={profileHref(row.personId, row.job.jobId)} aria-label={t('people.openFor', { name })}>
-      {t('people.open')}
-      <ArrowRightIcon />
-    </TextLink>
+    <RowActions
+      actions={[
+        {
+          id: 'open',
+          label: t('people.open'),
+          name: t('people.openFor', { name }),
+          icon: <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />,
+          // profileHref builds the path from opaque ids, which typed routes cannot check.
+          link: <Link href={profileHref(row.personId, row.job.jobId) as Route}>{t('people.open')}</Link>,
+        },
+      ]}
+    />
   );
 }
 

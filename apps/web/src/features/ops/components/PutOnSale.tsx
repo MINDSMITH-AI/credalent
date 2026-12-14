@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import { Store } from 'lucide-react';
 import type { PutOnSaleView } from '../domain/plans.ts';
 import { ReasonedChange } from './ReasonedChange.tsx';
 
@@ -26,6 +27,7 @@ export function PutOnSale(view: PutOnSaleView) {
       open={view.open}
       onOpenChange={view.onOpenChange}
       reason={{ value: view.reason, onChange: view.onReasonChange, hint: t('hint') }}
+      icon={<Store aria-hidden="true" className="size-4" />}
       canConfirm={view.canConfirm}
       onConfirm={view.onConfirm}
       done={null}

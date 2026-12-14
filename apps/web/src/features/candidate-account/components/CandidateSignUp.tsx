@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Input, Label, Select } from '@credalent/ui';
+import { Button, Card, Input, Label, Select, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
 import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { signUpHref, type SignUpState, type SignUpStep } from '../domain/signup.ts';
@@ -32,12 +32,7 @@ export function CandidateSignUp(props: CandidateSignUpProps) {
   return (
     <div className="flex max-w-245 flex-wrap items-start gap-x-14 gap-y-8">
       <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
-        <div className="flex flex-col gap-2">
-          <h1 className="font-display text-title tracking-tight">{t('title')}</h1>
-          <p className="text-body text-text-2">
-            {t('lead')} {t('free')}
-          </p>
-        </div>
+        <PageHeader title={t('title')} description={`${t('lead')} ${t('free')}`} />
         {props.step === 'signedOut' ? <Start {...props} /> : <Profile {...props} />}
       </div>
       <Card title={t('perks.title')} level={2} className="min-w-0 flex-[1_1_320px]">

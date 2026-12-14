@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName } from '@credalent/ui';
+import { buttonClassName, PageHeader } from '@credalent/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pilotMode } from '@/server/flags';
@@ -17,8 +17,7 @@ export default async function JobNotFound() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <div className="flex flex-col items-start gap-3">
-      <h1 className="font-display text-title tracking-tight">{t('candidate.job.closedTitle')}</h1>
-      <p className="text-text-2">{t('candidate.job.closedBody')}</p>
+      <PageHeader title={t('candidate.job.closedTitle')} description={t('candidate.job.closedBody')} />
       <Link href="/jobs" className={buttonClassName('secondary')}>
         {t('candidate.job.allJobs')}
       </Link>

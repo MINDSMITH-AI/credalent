@@ -55,10 +55,24 @@ describe('SettingsAreas', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('asks only when the page wires onAsk', async () => {
-    const onAsk = vi.fn();
-    render(<SettingsAreas areas={areas} agent={agent} onAsk={onAsk} />);
+  it('the suggestion opens the people area and presses "Invite member"', async () => {
+    const pressed = vi.fn();
+    const people = {
+      ...(areas[1] as SettingsArea),
+      children: (
+        <button id="invite-member" onClick={pressed}>
+          Invite member
+        </button>
+      ),
+    };
+    render(<SettingsAreas areas={[areas[0] as SettingsArea, people]} agent={agent} />);
     await userEvent.click(screen.getByRole('button', { name: 'Invite a recruiter' }));
-    expect(onAsk).toHaveBeenCalledWith('Invite a recruiter');
+    expect(screen.getByRole('button', { name: 'Show details, people' }).getAttribute('aria-expanded')).toBe('true');
+    expect(pressed).toHaveBeenCalledOnce();
+  });
+
+  it('draws no assistant strip for someone who may not invite', () => {
+    render(<SettingsAreas areas={areas} />);
+    expect(screen.queryByRole('button', { name: 'Invite a recruiter' })).toBeNull();
   });
 });

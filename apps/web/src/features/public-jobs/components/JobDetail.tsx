@@ -1,6 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { dayAsDate, type Contract, type WorkPattern } from '@credalent/jobs';
-import { Button, buttonClassName, LevelMeter, Card } from '@credalent/ui';
+import { Button, buttonClassName, LevelMeter, Card, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
 import { candidateEvidenceText } from '../domain/jobs-list.ts';
 
@@ -14,7 +14,7 @@ import { candidateEvidenceText } from '../domain/jobs-list.ts';
 //   AIV-P1-350), with the job family, contract and pattern; its text is the body size, not the artboard's 16/25.
 // - The employer line says "Company not shown": every listing names the employer by its descriptor only (AIV-P1-015).
 // - Kept from AIV-P3-005: "What this job needs" heads a bordered list rather than one card holding its heading; the
-//   meta is two lines (employer, then family, pay and posted) instead of one; the h1 is the `text-title` token, not the
+//   meta is two lines (employer, then family, pay and posted) instead of one; the h1 is the shared PageHeader's, not the
 //   artboard's clamp(30–40px); no "Jobs / title" breadcrumb, as the shared public header (#1268) leads back to Jobs.
 // - No artboard draws the application days (AIV-P3-017): "Applications close …" sits under Apply, and once closed
 //   "Applications closed on …" takes Apply's place.
@@ -58,19 +58,23 @@ export function JobDetail(props: JobDetailProps) {
   ];
   return (
     <article className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="font-display text-title tracking-tight">{title}</h1>
-        <p className="text-text-2">
-          {t('candidate.job.companyHidden', {
-            employer: location ? t('candidate.jobs.descriptorAndLocation', { descriptor, location }) : descriptor,
-          })}
-        </p>
-        <p className="flex flex-wrap gap-x-4 text-meta text-text-2">
-          <span>{jobTypeLabel}</span>
-          <span>{pay}</span>
-          <span>{t('candidate.jobs.posted', { days: postedDays })}</span>
-        </p>
-      </header>
+      <PageHeader
+        title={title}
+        description={
+          <div className="flex flex-col gap-2 text-text-2">
+            <p className="text-body">
+              {t('candidate.job.companyHidden', {
+                employer: location ? t('candidate.jobs.descriptorAndLocation', { descriptor, location }) : descriptor,
+              })}
+            </p>
+            <p className="flex flex-wrap gap-x-4">
+              <span>{jobTypeLabel}</span>
+              <span>{pay}</span>
+              <span>{t('candidate.jobs.posted', { days: postedDays })}</span>
+            </p>
+          </div>
+        }
+      />
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-6 lg:flex-[7]">

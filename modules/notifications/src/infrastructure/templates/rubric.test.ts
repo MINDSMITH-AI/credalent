@@ -74,6 +74,9 @@ describe('rubric-approval template (ERubric)', () => {
   it('renders the HTML: preheader, a real table of competencies, one button', async () => {
     const { html } = await renderEmail('rubric-approval', data, ctx(layla));
     expect(html).toContain('Version 2, with what changed. Nothing is assessed until you approve.');
+    // AIV-P1-530: the "Changed" arrow takes the dark ink in a dark client; its inline stroke alone was invisible there.
+    // SAFETY: mutation check: removed the span's e-info class -> this test failed
+    expect(html).toMatch(/<span class="e-info"[^>]*><svg/);
     expect(html).toContain('<th scope="col"');
     expect(html.match(/class="e-button"/g)).toHaveLength(1);
   });

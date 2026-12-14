@@ -10,16 +10,17 @@ import {
   IconButton,
   IconChip,
   DataTable,
-  Input,
-  Label,
   PeopleIcon,
   SegmentedControl,
+  Toolbar,
+  ToolbarSearch,
   ValueBasis,
   type DataTableColumn,
 } from '@credalent/ui';
 import { Archive, ArchiveRestore } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import type { AllPeopleRow, AllPeopleView, Place } from '../domain/allPeople.ts';
 import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
@@ -80,7 +81,16 @@ function ActionCell({
 }
 
 /** Everyone in the workspace, one row per person, a page of 50 at a time; archived people under their own filter. */
-export function AllPeople({ view, archive }: { view: AllPeopleView; archive: ArchiveView }) {
+export function AllPeople({
+  view,
+  archive,
+  show,
+}: {
+  view: AllPeopleView;
+  archive: ArchiveView;
+  /** Which of Candidates' two views, the page's switch. */
+  show?: ReactNode;
+}) {
   const t = useTranslations('people');
   const mode: ArchiveMode = view.archived ? 'restore' : 'archive';
   const rows = view.status === 'ready' ? view.data.rows : [];
@@ -90,31 +100,34 @@ export function AllPeople({ view, archive }: { view: AllPeopleView; archive: Arc
       id: 'action',
       header: t(`archive.${mode}`),
       cell: actionCell(mode, archive.onPreview),
+      actions: true,
     },
   ];
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex w-full max-w-sm flex-col gap-1.5">
-          <Label htmlFor="people-search">{t('all.searchLabel')}</Label>
-          <Input
-            id="people-search"
-            type="search"
-            autoComplete="off"
-            value={view.query}
-            onChange={(event) => view.onQueryChange(event.target.value)}
-          />
-        </div>
-        <SegmentedControl
-          legend={t('archive.show.legend')}
-          value={view.archived ? 'archived' : 'active'}
-          onValueChange={(next) => view.onArchivedChange(next === 'archived')}
-          options={[
-            { value: 'active', label: t('archive.show.active') },
-            { value: 'archived', label: t('archive.show.archived') },
-          ]}
-        />
-      </div>
+    <div className="flex flex-col gap-6">
+      <Toolbar
+        label={t('filterLabel')}
+        end={
+          <>
+            <ToolbarSearch
+              label={t('all.searchLabel')}
+              autoComplete="off"
+              value={view.query}
+              onChange={(event) => view.onQueryChange(event.target.value)}
+            />
+            {show}
+            <SegmentedControl
+              legend={<span className="sr-only">{t('archive.show.legend')}</span>}
+              value={view.archived ? 'archived' : 'active'}
+              onValueChange={(next) => view.onArchivedChange(next === 'archived')}
+              options={[
+                { value: 'active', label: t('archive.show.active') },
+                { value: 'archived', label: t('archive.show.archived') },
+              ]}
+            />
+          </>
+        }
+      />
       <ArchiveDialog view={archive} />
       <BulkActionBar<{ ids: readonly string[] }>
         label={t('archive.bulkLabel')}

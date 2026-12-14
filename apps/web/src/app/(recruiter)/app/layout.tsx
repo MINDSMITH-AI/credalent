@@ -9,6 +9,7 @@ import { AccessMessage } from '@/features/shell/components/AccessMessage.tsx';
 import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
 import {
   currentMember,
+  readAgentHidden,
   readTheme,
   sidebarClients,
   switcherWorkspaces,
@@ -98,8 +99,9 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
   // shortcut: counted when the shell renders, so it is stale until the next full load; refresh it from the action
   // that changes an interview (AIV-P2-004's scorecard submit) when one exists.
   const screens = navigation.filter((screen) => canOpen(screen, member.capabilities, enabledFlags()));
-  const [theme, intl, ongoing, worth, clients, workspaces, secondFactorMissing] = await Promise.all([
+  const [theme, agentHidden, intl, ongoing, worth, clients, workspaces, secondFactorMissing] = await Promise.all([
     readTheme(),
+    readAgentHidden(),
     // AIV-P1-353: every time in the workspace reads in its own zone (client components take it from this provider).
     inActiveWorkspace(workspaceTimeZone).then((r) => intlConfig(defaultLocale, r?.value ?? defaultTimeZone)),
     countOngoingInterviews(),
@@ -115,6 +117,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       intl={intl}
       member={member}
       theme={theme}
+      agentHidden={agentHidden}
       screens={screens}
       secondFactorMissing={secondFactorMissing}
       counts={{ ...(worth ? { inbox: worth } : {}), ...(ongoing?.total ? { interviews: ongoing.total } : {}) }}

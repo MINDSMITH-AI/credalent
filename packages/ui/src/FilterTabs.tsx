@@ -14,6 +14,8 @@ export type FilterTabsProps = {
   value: string;
   /** Fires on every arrow press, so update the URL with router.replace, not push, or each press adds history. */
   onValueChange: (value: string) => void;
+  /** Inside a `Toolbar`, which draws the line the current tab sits on. */
+  bare?: boolean;
 };
 
 // The same native radio group as SegmentedControl, drawn as an underlined tab row. Under 768 px the row never wraps: it
@@ -21,9 +23,7 @@ export type FilterTabsProps = {
 // clip and the fade. The row is positioned so the hidden radios (absolute) stay inside its clip and do not widen the page.
 const tabsLook: Look = {
   legend: 'sr-only',
-  list:
-    'relative flex gap-1 border-b border-border max-md:overflow-x-auto max-md:p-1 max-md:pe-8 ' +
-    'max-md:scroll-fade-end md:flex-wrap',
+  list: 'relative flex gap-1 max-md:overflow-x-auto max-md:p-1 max-md:pe-8 max-md:scroll-fade-end md:flex-wrap',
   option:
     '-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-label ' +
     'font-bold text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
@@ -37,7 +37,7 @@ const tabsLook: Look = {
  * Filter tabs with counts ("All 5 · Needs your action 2"). They filter one list and have no tab panels, so they are a
  * native radio group: one Tab stop, and the arrow keys move and select in the reading direction, with no custom code.
  */
-export function FilterTabs({ label, tabs, value, onValueChange }: FilterTabsProps) {
+export function FilterTabs({ label, tabs, value, onValueChange, bare }: FilterTabsProps) {
   const root = useRef<HTMLDivElement>(null);
   // Centre the current tab in the scrolling row. Scrolls the row only, never the page, and jumps (no smooth scroll).
   useEffect(() => {
@@ -51,7 +51,7 @@ export function FilterTabs({ label, tabs, value, onValueChange }: FilterTabsProp
   return (
     <div ref={root}>
       <Choices
-        look={tabsLook}
+        look={bare ? tabsLook : { ...tabsLook, list: `${tabsLook.list} border-b border-border` }}
         legend={label}
         value={value}
         onValueChange={onValueChange}
