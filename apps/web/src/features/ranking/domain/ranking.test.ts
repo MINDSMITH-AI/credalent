@@ -322,6 +322,7 @@ describe('the default columns and "Compare top 3"', () => {
   it('opens on name, match, verified, suggestion and next action', () => {
     expect(HIDEABLE_COLUMNS.filter((column) => !HIDDEN_BY_DEFAULT.includes(column))).toEqual([
       'score',
+      'upTo',
       'verified',
       'suggestion',
       'nextAction',

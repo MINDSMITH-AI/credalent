@@ -55,7 +55,7 @@ test('Scenario: Filters apply to the chart', async ({ page }) => {
   await expect(dots.first()).toHaveAccessibleName(/^Sara Al Qahtani, /);
   // No one matches: the chart says so instead of drawing empty axes.
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Nobody Called This');
-  await expect(chart.getByText('No candidates match these filters.')).toBeVisible();
+  await expect(chart.getByText('No one to chart with these filters.')).toBeVisible();
   await expect(chart.locator('svg')).toHaveCount(0);
 });
 

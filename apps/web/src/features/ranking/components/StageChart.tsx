@@ -7,7 +7,7 @@
 // - each dot is a keyboard stop named "<name>, <backed>, <range>, <stage>", and the same figures
 //   follow as a table for screen readers (the artboard's one label for the whole chart has no per-dot stop);
 // - the artboard has no empty state: with no scored row the card keeps its title and caption and draws no axes, one line
-//   saying why ("No one assessed yet", "No evidence to score yet" or "No candidates match these filters.");
+//   saying why ("No one assessed yet", "No evidence to score yet" or "No one to chart with these filters." (the table says "No candidates match these filters." once, AIV-P1-496);
 // - the caption reads "The dot is what the evidence backs so far", not "what is proven so far" (copy lint, AIV-P1-323);
 // - a claims-only row's dashed line ends in two caps, the band's ends, as its range reads in the table;
 // - dots are kept at least 31 apart in a column so seven never overlap;
@@ -34,7 +34,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
   // Rows match but none is scored: say why, never "No one assessed yet" beside a footer that counts them assessed.
   const empty =
     rows.length === 0 && anyAssessed
-      ? t('emptyFiltered')
+      ? t('stageChart.emptyFiltered')
       : rows.some((row) => row.noEvidence)
         ? t('noEvidence')
         : t('stageChart.empty');

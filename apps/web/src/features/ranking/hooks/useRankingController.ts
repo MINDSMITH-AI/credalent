@@ -21,7 +21,15 @@ import { compareHref } from '@/features/compare/domain/compare.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { compareState, parseSelected } from '../domain/selection.ts';
 import { assessedRows, suggestionCounts } from '../domain/simple.ts';
-import { replaceSelectedInUrl, revealRankedRow } from '../services/selectionUrl.ts';
+import { isDefaultSort, listParams, parseListState, sortRows, type RankingSort } from '../domain/listState.ts';
+import { replaceListInUrl, replaceSelectedInUrl, revealRankedRow } from '../services/selectionUrl.ts';
+
+// The search text is a candidate's name, so it is in neither the address nor browser storage (AGENTS.md 1.2). It is
+// kept in memory per job, so Back from a profile restores it (AIV-P1-496).
+// shortcut: lost on a reload or a new tab; keep it longer only with a rule change that allows storing it.
+const searches = new Map<string, string>();
+/** For tests: what the page remembers outlives a render, as it does across a Back. */
+export const forgetSearches = () => searches.clear();
 
 /**
  * The ranked table's search, filters and Columns menu. The rows arrive whole from the server; filtering happens here.
@@ -29,7 +37,6 @@ import { replaceSelectedInUrl, revealRankedRow } from '../services/selectionUrl.
  * (AIV-P1-322): the heading, "Select all", the chart's "of N" and the footer's "Showing N of M". The selection (AIV-P1-036) is client state, read from the URL once and mirrored to
  * it, so it survives the filters, "Show all" and a reload; it is offered only when the server allows a bulk action.
  */
-// shortcut: filters live in state, not the URL; move them to the URL if recruiters ask to link a filtered ranking.
 export function useRankingController({
   jobId,
   awaitingRubric,
@@ -43,12 +50,26 @@ export function useRankingController({
   // it would not show, and the next tick would start from the stale selection (AIV-P1-149).
   const params = useSearchParams();
   const [picked, setPicked] = useState(params.get('selected'));
-  const stageParam = params.get('stage');
   const selectedIds = parseSelected(picked, liveRows(allRows));
-  // "?stage=interview" (AIV-P1-477): the Decision panel's link opens the ranking on the people chosen for interview.
-  const [filters, setFilters] = useState<RankingFilters>(() =>
-    stageParam === 'interview' ? { ...NO_FILTERS, stage: 'interview' } : NO_FILTERS,
+  // The stage, missing-evidence and suggestion filters and the sort come from the address (AIV-P1-496); "?stage=interview"
+  // is the Decision panel's link (AIV-P1-477). A value the page does not offer is dropped.
+  const removedAny = removedRows(allRows).length > 0;
+  const [{ filters, sort }, setList] = useState(() =>
+    parseListState(
+      params,
+      {
+        stages: [...stageOptions(assessedRows(liveRows(allRows))), 'interview', ...(removedAny ? ['removed'] : [])],
+        missing: competencies ?? missingOptions(liveRows(allRows)),
+      },
+      searches.get(jobId) ?? '',
+    ),
   );
+  const setListState = (next: { filters: RankingFilters; sort: RankingSort }) => {
+    setList(next);
+    if (next.filters.query) searches.set(jobId, next.filters.query);
+    else searches.delete(jobId);
+    replaceListInUrl(listParams(next.filters, next.sort));
+  };
   const [hidden, setHidden] = useState<HideableColumn[]>([...HIDDEN_BY_DEFAULT]);
   const [panelId, setPanelId] = useState<string | null>(null);
   // A removed application leaves the list, its counts and the chart until "Stage: Removed" shows it (AIV-P1-465); the
@@ -58,7 +79,10 @@ export function useRankingController({
   const top = bulkActions.includes('compare') ? topRanked(rows) : null;
   // A row with no evidence to score was assessed too (AIV-P1-325): it is in the table, "Not yet scored".
   const assessed = assessedRows(rows);
-  const shown = filters.stage === 'removed' ? filterRows(removed, filters) : filterRows(assessed, filters);
+  const shown = sortRows(
+    filters.stage === 'removed' ? filterRows(removed, filters) : filterRows(assessed, filters),
+    sort,
+  );
   const assessing = inProgress(rows);
   // While a CV is read or assessed, the page refreshes itself until it is scored (AIV-P1-165 §7).
   useLiveRefresh(assessing > 0);
@@ -85,7 +109,13 @@ export function useRankingController({
     },
     rows: shown,
     filters,
-    onFiltersChange: (change: Partial<RankingFilters>) => setFilters({ ...filters, ...change }),
+    onFiltersChange: (change: Partial<RankingFilters>) => setListState({ filters: { ...filters, ...change }, sort }),
+    /** "Clear filters" on the empty result; the sort stays. */
+    onClearFilters: () => setListState({ filters: NO_FILTERS, sort }),
+    sort,
+    /** Claims-only bands are tied rows of the assessment's order; another order would scatter them. */
+    grouped: isDefaultSort(sort),
+    onSortChange: (next: RankingSort) => setListState({ filters, sort: next }),
     stages: [...stageOptions(assessed), ...(removed.length > 0 ? (['removed'] as const) : [])],
     // Every competency of the approved rubric, not only those someone misses (AIV-P1-278).
     missingChoices: competencies ?? missingOptions(rows),

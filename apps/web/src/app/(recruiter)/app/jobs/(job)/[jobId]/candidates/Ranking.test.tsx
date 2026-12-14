@@ -11,6 +11,7 @@ import { RankingTable, type RankingTableView } from '@/features/ranking/componen
 import type { RowDuplicates } from '@/features/ranking/domain/duplicates.ts';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import type { BulkActionId } from '@/features/ranking/domain/selection.ts';
+import { forgetSearches } from '@/features/ranking/hooks/useRankingController.ts';
 import { Ranking } from './Ranking.tsx';
 
 // AIV-P1-034: the ranked table with its controller, as the page renders it. Synthetic cast only (docs/00-product/personas.md).
@@ -59,6 +60,7 @@ vi.mock('@/features/evidence-requests/services/evidenceRequest.ts', () => ({
 }));
 afterEach(() => {
   cleanup();
+  forgetSearches();
   vi.clearAllMocks();
   replaceState(null, '', '/');
 });
@@ -168,9 +170,9 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       within(table())
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['#', 'Candidate', 'Score', 'Verified', 'Suggestion', 'Next action', 'Actions']);
+    ).toEqual(['#', 'Candidate', 'Score', 'Up to', 'Verified', 'Suggestion', 'Next action', 'Actions']);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold—Not yet availableNeeds evidenceRequest evidence',
+      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold84—Not yet availableNeeds evidenceRequest evidence',
     );
     // AIV-P1-165 §9: the other columns are one click away, in the Columns menu.
     await userEvent.click(screen.getByText('Columns'));
@@ -184,6 +186,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       '#',
       'Candidate',
       'Score',
+      'Up to',
       'Verified',
       'Suggestion',
       'At the needed level',
@@ -194,7 +197,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'Actions',
     ]);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold—Not yet availableNeeds evidence4 of 660% or more1 competencyProduct judgementSun 15 NovRequest evidence',
+      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold84—Not yet availableNeeds evidence4 of 660% or more1 competencyProduct judgementSun 15 NovRequest evidence',
     );
     // AIV-P1-043: the name opens the candidate’s profile for this job.
     expect(within(table()).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
@@ -214,7 +217,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
 
   // AIV-P1-322 "Every assessed candidate is in the table" and "The unassessed person is named, not dropped".
   // SAFETY: mutation check: dropped the NotAssessed list from RankingTable -> this test failed (Huda Rahman not on the page)
-  it('lists all 8 assessed, one number for each count, and names the one not assessed yet with "Run first pass"', () => {
+  it('lists all 8 assessed, one number for each count, and names the one not assessed yet, with no link to the Inbox', () => {
     showRanking(nine, false, ['compare']);
     expect(bodyRows()).toHaveLength(8);
     expect(screen.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeTruthy();
@@ -223,7 +226,8 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     expect(screen.getByText('Showing 8 of 8')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
     expect(screen.getByRole('heading', { name: /^1 not assessed yet/ })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Run first pass' }).getAttribute('href')).toBe('/app/inbox');
+    // AIV-P1-496: "Run first pass" went to the Inbox, an unrelated page.
+    expect(screen.queryByRole('link', { name: 'Run first pass' })).toBeNull();
     // One line says it, not one "Not yet available" in every column (AIV-P1-165 §9).
     expect(notAssessed().textContent).toBe('Huda RahmanNewNot yet scored—Not yet available');
     expect(within(table()).queryByText('Huda Rahman')).toBeNull();
@@ -2015,5 +2019,77 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
     expect(document.activeElement).toBe(menu);
+  });
+});
+
+const names = () => bodyRows().map((r) => within(r).getAllByRole('cell')[1]?.textContent?.replace('New', ''));
+
+// AIV-P1-496: filters and sort in the address, sortable headers, one empty message.
+describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)', () => {
+  it('Scenario: Refresh keeps filters and sort: the address holds them and a fresh page reads them', async () => {
+    showRanking(nine);
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Missing evidence' }),
+      'Missing evidence: Retrieval and evaluation',
+    );
+    await userEvent.click(within(table()).getByRole('button', { name: 'Candidate' }));
+    expect(new URLSearchParams(window.location.search).get('missing')).toBe('Retrieval and evaluation');
+    expect(new URLSearchParams(window.location.search).get('sort')).toBe('candidate');
+    cleanup();
+    forgetSearches();
+    showRanking(nine);
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Missing evidence' }).value).toBe(
+      'Retrieval and evaluation',
+    );
+    expect(names()).toEqual(['Arjun Menon', 'Huda Al Mansoori']);
+    expect(within(table()).getByRole('columnheader', { name: 'Candidate' }).getAttribute('aria-sort')).toBe(
+      'ascending',
+    );
+  });
+
+  it('Scenario: Back from a profile keeps the search, which never reaches the address', async () => {
+    showRanking(nine);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'priya');
+    // SAFETY: mutation check: write the query into the address -> this assertion failed (a name in the URL, AGENTS.md 1.2)
+    expect(window.location.href).not.toMatch(/priya/i);
+    expect(JSON.stringify({ ...window.sessionStorage, ...window.localStorage })).not.toMatch(/priya/i);
+    cleanup();
+    showRanking(nine);
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search candidates' }).value).toBe('priya');
+    expect(names()).toEqual(['Priya Nair']);
+  });
+
+  it('Scenario: Columns are sortable with aria-sort', async () => {
+    showRanking(nine);
+    const header = (name: string) => within(table()).getByRole('columnheader', { name });
+    expect(header('Score').getAttribute('aria-sort')).toBe('descending');
+    await userEvent.click(within(table()).getByRole('button', { name: 'Up to' }));
+    expect(header('Up to').getAttribute('aria-sort')).toBe('descending');
+    expect(header('Score').getAttribute('aria-sort')).toBeNull();
+    // Highest ceiling first: Sara 84, Huda 82, Arjun 76, then the five at 60 in rank order.
+    expect(names().slice(0, 4)).toEqual(['Sara Al Qahtani', 'Huda Al Mansoori', 'Arjun Menon', 'Daniel Novak']);
+    expect(new URLSearchParams(window.location.search).get('sort')).toBe('-upTo');
+    await userEvent.click(within(table()).getByRole('button', { name: 'Up to' }));
+    expect(header('Up to').getAttribute('aria-sort')).toBe('ascending');
+    // Back on Score, the default, the address is plain again.
+    await userEvent.click(within(table()).getByRole('button', { name: 'Score' }));
+    expect(header('Score').getAttribute('aria-sort')).toBe('descending');
+    expect(new URLSearchParams(window.location.search).has('sort')).toBe(false);
+  });
+
+  it('Scenario: One empty message with "Clear filters"', async () => {
+    showRanking(nine);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'zzz');
+    expect(screen.getAllByText('No candidates match these filters.')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(bodyRows()).toHaveLength(8);
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search candidates' }).value).toBe('');
+  });
+
+  it('Scenario: No misleading "Run first pass" link: a CV still read says so and links nowhere', () => {
+    showRanking([scoredRow(1, 'Sara Al Qahtani', 68, 84, []), unscored(2, { state: 'reading', retry: null })]);
+    const heading = screen.getByRole('heading', { name: /^1 not assessed yet.*Reading the CV…/ });
+    expect(screen.queryByRole('link', { name: 'Run first pass' })).toBeNull();
+    expect(within(heading).queryByRole('link')).toBeNull();
   });
 });

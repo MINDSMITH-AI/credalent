@@ -99,7 +99,7 @@ describe('Scenario: Claims', () => {
 
   it('says the filters match nobody, not that no one is assessed', () => {
     show([], true);
-    expect(screen.getByText('No candidates match these filters.')).toBeTruthy();
+    expect(screen.getByText('No one to chart with these filters.')).toBeTruthy();
   });
 });
 

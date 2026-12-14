@@ -189,12 +189,13 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await expect(tarek).toContainText('No evidence to score yet');
   await expect(tarek).not.toContainText('%');
   await expect(page.getByText('Showing 8 of 8')).toBeVisible();
-  // AIV-P1-322: Youssef, not assessed, is named under the table with "Run first pass", never dropped (AGENTS.md 1.5).
+  // AIV-P1-322: Youssef, not assessed, is named under the table, never dropped (AGENTS.md 1.5).
   await expect(page.getByRole('heading', { name: /^1 not assessed yet/ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Not assessed yet' })).toHaveText(
     /^Youssef AzizNewNot started: no CV was added/,
   );
-  await expect(page.getByRole('link', { name: 'Run first pass' })).toHaveAttribute('href', '/app/inbox');
+  // AIV-P1-496: the Inbox's "Run first pass" is not this candidate's; no link.
+  await expect(page.getByRole('link', { name: 'Run first pass' })).toHaveCount(0);
   await expectAccessible(page);
 });
 

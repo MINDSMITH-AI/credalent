@@ -37,6 +37,7 @@ import {
   ValueBasis,
   buttonClassName,
   type DataTableColumn,
+  type DataTableSort,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -45,7 +46,7 @@ import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/
 import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import type { DuplicatesView } from '../domain/duplicates.ts';
-import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { IN_PROGRESS, type CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import {
   HIDEABLE_COLUMNS,
   labelName,
@@ -70,6 +71,7 @@ import { RowMenu } from './RowMenu.tsx';
 import { removable, RemovedLine } from '@/features/remove-from-job';
 import { NotYet, ScoreCell } from './ScoreCell.tsx';
 import { StageLine } from './StageLine.tsx';
+import { SORT_COLUMNS, type RankingSort } from '../domain/listState.ts';
 
 // AIV-P1-034: the ranked candidates table, from the Candidates artboard (docs/01-design/artboards/Candidates.dc.html).
 // Deviations, each for a later ticket or a rule:
@@ -123,7 +125,7 @@ import { StageLine } from './StageLine.tsx';
 //   paragraph under the title and no basis line;
 // - the table lists every assessed candidate, with no "Show all" cut, so the heading ("8 assessed for this job"),
 //   "Select all", the chart's "of N" and the footer ("Showing 8 of 8") use one number each (AIV-P1-322). Candidates not
-//   yet assessed are named under the table, "1 not assessed yet" with "Run first pass", each saying where its CV is
+//   yet assessed are named under the table, "1 not assessed yet", each saying where its CV is
 //   with an icon and a word ("Reading the CV…", "We could not read this CV. Try again." with a secondary "Try again",
 //   AIV-P1-165 §7 and AIV-P1-134), or "Not yet scored" (AGENTS.md 1.5: nobody drops out); an unnamed applicant shows
 //   the CV's file name; "Assessing N CVs" sits above the table while any CV is read or assessed;
@@ -167,6 +169,13 @@ export type RankingTableView =
       rows: CandidateRow[];
       filters: RankingFilters;
       onFiltersChange: (change: Partial<RankingFilters>) => void;
+      /** "Clear filters" on the empty result (AIV-P1-496). */
+      onClearFilters?: (() => void) | undefined;
+      /** The column the rows are ordered by (AIV-P1-496); absent: the assessment's order, not sortable. */
+      sort?: RankingSort | undefined;
+      onSortChange?: ((sort: RankingSort) => void) | undefined;
+      /** False under another sort: the claims-only band headings belong to the assessment's order. */
+      grouped?: boolean | undefined;
       counts: Record<Suggestion, number>;
       panelId: string | null;
       onPanelChange: (personId: string) => void;
@@ -216,8 +225,11 @@ const scored = (render: (score: CandidateScore) => ReactNode) => (row: Candidate
 const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[] = [
   // A removed row holds no position (AIV-P1-465).
   { id: 'rank', cell: (row) => (row.score && !row.removal ? <RankCell score={row.score} /> : null) },
-  { id: 'candidate', cell: (row) => <NameCell row={row} /> },
-  { id: 'score', cell: (row) => <ScoreCell row={row} /> },
+  { id: 'candidate', sortable: true, cell: (row) => <NameCell row={row} /> },
+  { id: 'score', numeric: true, sortable: true, cell: (row) => <ScoreCell row={row} /> },
+  // The ceiling if every open claim holds, on its own column to sort by (AIV-P1-496); the score cell keeps its words.
+  { id: 'upTo', numeric: true, sortable: true, cell: scored((s) => s.upperBound) },
+  { id: 'stage', sortable: true, cell: (row) => <StageText stage={row.stage} /> },
   { id: 'verified', cell: scored((s) => <VerifiedCell score={s} />) },
   {
     id: 'suggestion',
@@ -475,10 +487,18 @@ export function RankingTable({
         }}
         rows={rows}
         getRowId={(row) => row.id}
+        {...(ready?.sort &&
+          ready.onSortChange && {
+            sort: { columnId: ready.sort.column, direction: ready.sort.direction },
+            onSortChange: ({ columnId, direction }: DataTableSort) => {
+              const column = SORT_COLUMNS.find((c) => c === columnId);
+              if (column) ready.onSortChange?.({ column, direction });
+            },
+          })}
         // Claims-only rows share a tied band of the "up to" score (AIV-P1-244): a row-group header in ink names it. The
         // heading shows no range: each row shows its exact figure, so AIV-P1-488 supersedes AIV-P1-277's "band, never exact".
         group={{
-          key: (row) => (row.score?.band ? `${row.score.band.from}` : null),
+          key: (row) => (ready?.grouped !== false && row.score?.band ? `${row.score.band.from}` : null),
           // "Tied" only heads a band of two or more: a band of one person is not tied to anyone.
           heading: (row) =>
             t(
@@ -500,7 +520,14 @@ export function RankingTable({
         })}
         emptyMessage={
           ready && ready.assessed > 0 ? (
-            t('emptyFiltered')
+            <>
+              {t('emptyFiltered')}{' '}
+              {ready.onClearFilters && (
+                <Button variant="secondary" size="compact" onClick={ready.onClearFilters}>
+                  {t('clearFilters')}
+                </Button>
+              )}
+            </>
           ) : ready?.awaitingRubric ? (
             t('emptyNoGuide')
           ) : ready && ready.total > 0 ? (
@@ -531,7 +558,7 @@ export function RankingTable({
 }
 
 /**
- * "1 not assessed yet" and "Run first pass" (AIV-P1-322): the applicants the ranking does not hold yet, each named with
+ * "1 not assessed yet" (AIV-P1-322; no "Run first pass" link since AIV-P1-496): the applicants the ranking does not hold yet, each named with
  * where its CV is and, where a person can act, "Try again". Nobody silently drops out (AGENTS.md 1.5).
  */
 function NotAssessed({
@@ -550,12 +577,9 @@ function NotAssessed({
     <Card as="section" tone="inset" aria-labelledby="not-assessed" contentClassName="flex flex-col gap-2">
       <h2 id="not-assessed" className="flex flex-wrap items-center gap-x-3 text-body text-text">
         <span className="font-semibold">{t('notAssessed.count', { count: rows.length })}</span>
-        {/* Before the scoring guide is approved nothing can be assessed: the banner above says so instead. */}
-        {/* shortcut: links to the Inbox, not this job's applicants in it, until the Inbox's own "Run first pass" (AIV-P1-333). */}
-        {!view.awaitingRubric && (
-          <Link href="/app/inbox" className="font-normal underline underline-offset-3">
-            {t('notAssessed.firstPass')}
-          </Link>
+        {/* AIV-P1-496: no link. The Inbox's "Run first pass" is not this candidate's; each row says where its CV is. */}
+        {rows.some((row) => row.cv && IN_PROGRESS.includes(row.cv.state)) && (
+          <span className="font-normal text-text-2">{t('notAssessed.reading')}</span>
         )}
       </h2>
       <ul aria-label={t('notAssessed.label')} className="flex flex-col divide-y divide-border">
@@ -767,6 +791,11 @@ function RestoreButton({ row, remove }: { row: CandidateRow; remove: RemoveRowVi
       {remove.pending ? t('restoring') : t('restore')}
     </Button>
   );
+}
+
+function StageText({ stage }: { stage: Stage }) {
+  const t = useTranslations('ranking');
+  return t(`stages.${stage}`);
 }
 
 function NameCell({
