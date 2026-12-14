@@ -110,7 +110,7 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
     show();
     const status = screen.getByRole('status');
     expect(status.textContent).toBe('');
-    expect(status.className).toBe('');
+    expect(status.className).toBe('sr-only');
   });
 
   it('after approving, says assessment has started', () => {
