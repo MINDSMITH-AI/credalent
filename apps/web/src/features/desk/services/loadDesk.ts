@@ -99,14 +99,17 @@ async function undelivered(
 ): Promise<Unaged<YouItem>[]> {
   const jobs = new Map<string, string>();
   const names = new Map<string, string | null>();
+  const addresses = new Map<string, string>();
   // One after another: the reads share the request's transaction.
   // shortcut: two reads per undelivered request; batch them if a desk holds more than a few dozen.
   for (const r of rows) {
     const job = await getJobs().getJob(ctx, r.jobId);
     if (job) jobs.set(r.jobId, titles.get(r.jobId) ?? job.title);
     names.set(r.requestId, shownName((await getCandidates().getPerson(ctx, r.candidateId))?.displayName));
+    const [address] = await getCandidates().contactEmails(ctx, r.candidateId);
+    if (address) addresses.set(r.requestId, address);
   }
-  return undeliveredItems(rows, jobs, names);
+  return undeliveredItems(rows, jobs, names, addresses);
 }
 
 /**

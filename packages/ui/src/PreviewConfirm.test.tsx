@@ -453,7 +453,8 @@ describe('SuccessBanner', () => {
       </SuccessBanner>,
     );
     const status = screen.getByRole('status');
-    expect(status.className).toBe('');
+    // Out of the layout flow, so an empty region adds no flex gap (AIV-P1-497), but still announced when it fills.
+    expect(status.className).toBe('sr-only');
     expect(status.childElementCount).toBe(0);
   });
 });

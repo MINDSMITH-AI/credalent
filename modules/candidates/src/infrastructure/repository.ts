@@ -188,6 +188,49 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .returning({ id: person.id });
       return updated.length > 0;
     },
+    async replaceEmail(workspaceId, personId, email) {
+      const [row] = await tx
+        .select({ emails: person.emails })
+        .from(person)
+        .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId), isNull(person.mergedIntoId)))
+        .for('update');
+      if (!row) return 'missing';
+      const [holder] = await tx
+        .select({ personId: personIdentifier.personId })
+        .from(personIdentifier)
+        .where(
+          and(
+            eq(personIdentifier.workspaceId, workspaceId),
+            eq(personIdentifier.type, 'email'),
+            eq(personIdentifier.value, email),
+          ),
+        );
+      if (holder && holder.personId !== personId) return 'taken';
+      const [old] = row.emails;
+      if (old !== undefined && old !== email)
+        await tx
+          .delete(personIdentifier)
+          .where(
+            and(
+              eq(personIdentifier.workspaceId, workspaceId),
+              eq(personIdentifier.type, 'email'),
+              eq(personIdentifier.value, old),
+              eq(personIdentifier.personId, personId),
+            ),
+          );
+      const added = await tx
+        .insert(personIdentifier)
+        .values({ workspaceId, type: 'email', value: email, personId })
+        .onConflictDoNothing()
+        .returning({ value: personIdentifier.value });
+      // Nothing added and not already this person's: another arrival took it since the check above.
+      if (added.length === 0 && !holder) return 'taken';
+      await tx
+        .update(person)
+        .set({ emails: [email, ...row.emails.filter((e) => e !== email && e !== old)] })
+        .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)));
+      return 'done';
+    },
     async rename(workspaceId, personId, name) {
       const updated = await tx
         .update(person)

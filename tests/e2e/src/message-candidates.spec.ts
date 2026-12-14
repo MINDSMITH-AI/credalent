@@ -264,6 +264,8 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await expect(card).toContainText(
     /Each person gets their own email from ayesha\+message-\d+ via Message \d+\. A copy is kept on each candidate’s timeline\. You cannot unsend an email once it has gone\./,
   );
+  // AIV-P1-497: the shared preview wording.
+  await expect(card).toContainText('Nothing changes until you confirm.');
   expect((await stored()).emails).toEqual([]);
   await card.getByRole('button', { name: 'Send' }).focus();
   await page.keyboard.press('Enter');

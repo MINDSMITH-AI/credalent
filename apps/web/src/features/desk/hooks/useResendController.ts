@@ -15,19 +15,33 @@ export function useResendController(): ResendView {
   const [opened, setOpened] = useState<ResendView['opened']>(null);
   const [done, setDone] = useState<ResendView['done']>(null);
   const [sent, setSent] = useState<string[]>([]);
+  const [address, setAddress] = useState('');
+  const [error, setError] = useState<ResendView['error']>(null);
   return {
     opened,
+    address,
+    onAddress: setAddress,
+    error,
     done,
     sent,
     onOpen(item) {
       setDone(null);
+      setError(null);
+      setAddress(item.address);
       setOpened(item);
     },
     onCancel: () => setOpened(null),
     async onConfirm() {
       if (!opened) return;
-      const outcome = await resendEvidenceRequest({ requestId: opened.requestId });
-      if (outcome.status !== 'sent') throw new Error(outcome.status);
+      const email = address.trim();
+      const outcome = await resendEvidenceRequest({
+        requestId: opened.requestId,
+        ...(email !== opened.address && { email }),
+      });
+      if (outcome.status !== 'sent') {
+        setError(outcome.status === 'invalidEmail' || outcome.status === 'emailTaken' ? outcome.status : 'failed');
+        throw new Error(outcome.status);
+      }
       setSent((all) => [...all, opened.requestId]);
       setDone({ candidate: opened.candidate });
       setOpened(null);

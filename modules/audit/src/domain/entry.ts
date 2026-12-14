@@ -42,6 +42,8 @@ export const ACTIONS = [
   'evidence_request.edited',
   'evidence.contradiction_resolved',
   'candidate.renamed',
+  // AIV-P1-497: a person corrected the address a candidate is emailed at; the note never holds an address.
+  'candidate.email_corrected',
   'job.hiring_owner_changed',
   'evidence.level_changed',
   'candidate.unmerged',

@@ -156,7 +156,9 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
         : upload.phase === 'checking'
           ? t(upload.slow ? 'row.slow' : 'row.checking', { name })
           : upload.phase === 'error'
-            ? t('row.error', { name, reason: tf(upload.message) })
+            ? upload.message === 'empty'
+              ? t('row.empty', { name })
+              : t('row.error', { name, reason: tf(upload.message) })
             : t(`row.${upload.phase}`, { name });
   return (
     <Dialog

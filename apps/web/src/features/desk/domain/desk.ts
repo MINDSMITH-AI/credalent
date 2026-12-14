@@ -18,6 +18,11 @@ type Queued = { key: string; job: string; since: Date; age: number };
 export type ResendView = {
   /** The row whose preview is open; null when none is. */
   opened: Extract<YouItem, { kind: 'undelivered' }> | null;
+  /** The address the recruiter is sending to: starts as the one it went to, and may be corrected (AIV-P1-497). */
+  address: string;
+  onAddress: (address: string) => void;
+  /** What the last attempt said went wrong, null before one. */
+  error: 'failed' | 'invalidEmail' | 'emailTaken' | null;
   /** The last request sent again, for its success line; null before one. */
   done: { candidate: string | null } | null;
   /** Requests sent again from this page: their rows leave at once. */
@@ -68,6 +73,8 @@ export type YouItem = Queued &
         /** Null for an applicant not yet named. */
         candidate: string | null;
         failure: 'failed' | 'bounced';
+        /** The address it went to (admins and recruiters only see this card); empty when none is on record. */
+        address: string;
         /** The message as the candidate was sent it, shown in the preview. */
         message: string;
       }
@@ -411,6 +418,7 @@ export const undeliveredItems = (
   rows: { requestId: string; jobId: string; failure: 'failed' | 'bounced'; failedAt: Date; message: string }[],
   jobs: ReadonlyMap<string, string>,
   names: ReadonlyMap<string, string | null>,
+  addresses: ReadonlyMap<string, string>,
 ): Unaged<YouItem>[] =>
   rows.flatMap((r) => {
     const job = jobs.get(r.jobId);
@@ -424,6 +432,7 @@ export const undeliveredItems = (
             job,
             candidate: names.get(r.requestId) ?? null,
             failure: r.failure,
+            address: addresses.get(r.requestId) ?? '',
             message: r.message,
             since: r.failedAt,
           },

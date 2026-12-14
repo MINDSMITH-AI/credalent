@@ -129,6 +129,14 @@ export interface CandidatesContract {
    */
   correctName(ctx: WorkspaceContext, personId: string, input: CorrectNameInput): Promise<void>;
   /**
+   * A person corrects the address a candidate is emailed at, after a bounce (AIV-P1-497): `email` becomes the person's
+   * first email and email identifier, in place of the first one they had. Audited last as `candidate.email_corrected`
+   * with the member and the time, never an address. Admins and recruiters (`candidate.rename`; `ForbiddenError`
+   * otherwise). Throws `CandidateError` (`invalid_identifier`, `email_taken` when another person holds it,
+   * `person_not_found` for another workspace's person or one merged into another).
+   */
+  correctEmail(ctx: WorkspaceContext, personId: string, email: string): Promise<void>;
+  /**
    * Team notes on a candidate for one job (AIV-P1-208): the live ones, newest first. Notes are not evidence: nothing that
    * scores, ranks, builds a decision pack or calls the AI reads them (architecture-test-enforced). Every notes call is
    * authorised against the candidate's application on the job: a hiring owner or interviewer not granted the job gets

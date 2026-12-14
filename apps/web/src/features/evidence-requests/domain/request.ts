@@ -123,7 +123,9 @@ export type SendOutcome =
 export const reissueInput = z.object({ requestId: z.uuid() });
 export type ReissueOutcome = Linked | { status: 'failed' };
 /** "Send again" for a request whose email was not delivered (AIV-P1-170); `alreadySent`: nothing was undelivered. */
-export type ResendOutcome = { status: 'sent' | 'alreadySent' | 'noEmail' | 'failed' };
+export type ResendOutcome = { status: 'sent' | 'alreadySent' | 'noEmail' | 'invalidEmail' | 'emailTaken' | 'failed' };
+/** `email`: the address the recruiter corrected it to (AIV-P1-497); saved on the person only when the send goes through. */
+export const resendInput = z.object({ requestId: z.uuid(), email: z.string().max(254).optional() });
 
 /** One person's message in the preview. */
 export type PreviewPerson = {

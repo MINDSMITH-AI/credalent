@@ -40,6 +40,8 @@ import {
   Card,
   CheckIcon,
   ClockIcon,
+  Input,
+  Label,
   PreviewBanner,
   SendIcon,
   StatusBadge,
@@ -50,7 +52,7 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
@@ -147,6 +149,7 @@ export function ActionCards({
   embedded?: boolean;
 }) {
   const t = useTranslations('desk');
+  const addressId = useId();
   const timeZone = useTimeZone();
   const shown = items.filter((item) => !(item.kind === 'undelivered' && resend?.sent.includes(item.requestId)));
   const opened = resend?.opened;
@@ -170,11 +173,23 @@ export function ActionCards({
           confirmLabel={t('sendAgain')}
           pendingLabel={t('resend.pending')}
           cancelLabel={t('resend.cancel')}
-          errorMessage={t('resend.failed')}
+          errorMessage={t(`resend.${resend.error ?? 'failed'}`)}
+          confirmDisabled={!resend.address.trim()}
           onConfirm={resend.onConfirm}
           onCancel={resend.onCancel}
         >
           <p className="text-body">{t('resend.job', { job: opened.job })}</p>
+          <div className="mt-3 flex max-w-md flex-col gap-1.5">
+            <Label htmlFor={addressId}>{t('resend.address')}</Label>
+            <Input
+              id={addressId}
+              type="email"
+              autoComplete="off"
+              value={resend.address}
+              onChange={(e) => resend.onAddress(e.target.value)}
+            />
+            <p className="text-meta text-text-2">{t('resend.addressHint')}</p>
+          </div>
           <p className="mt-2 text-meta text-text-2">{t('resend.message')}</p>
           <p className="mt-1 text-body whitespace-pre-wrap">{opened.message}</p>
         </PreviewBanner>
@@ -313,7 +328,7 @@ export function ActionCards({
                         resend && {
                           onClick: () => resend.onOpen(item),
                           label: t('sendAgain'),
-                          name: t('sendAgainLabel', { job: item.job }),
+                          name: t('sendAgainLabel', { job: item.job, ...named(item.candidate) }),
                         }
                       }
                     />

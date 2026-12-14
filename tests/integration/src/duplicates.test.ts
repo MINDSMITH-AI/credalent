@@ -959,6 +959,94 @@ describe('Scenario: The recruiter can correct a name, audited (AIV-P1-165)', () 
   });
 });
 
+const corrections = (personId: string, workspaceId = w1) =>
+  rows<{ actor_type: string; actor_id: string | null; note: string | null; before: unknown; after: unknown }>(
+    sql`select actor_type, actor_id, note, before, after from audit.entry
+      where subject_type = 'candidate' and subject_id = ${personId} and action = 'candidate.email_corrected'`,
+    workspaceId,
+  );
+const identifiersOf = (personId: string) =>
+  rows<{ value: string }>(
+    sql`select value from candidates.person_identifier where person_id = ${personId} and type = 'email' order by value`,
+  ).then((r) => r.map((x) => x.value));
+
+describe('Scenario: The recruiter can correct the address a candidate is emailed at, audited (AIV-P1-497)', () => {
+  it('replaces the first address on the person and as their email identifier, and audits who and when, never an address', async () => {
+    clock = new Date(NOW.getTime() + 2 * DAY);
+    const job = await newJob('Data Engineer');
+    const youssef = await arrive(job, 'Youssef Aziz', 'linkedin', { email: 'youssef.aziz@example.com', cv: 9301 });
+    await as(MARIA, w1, (ctx) => candidates.correctEmail(ctx, youssef.personId, ' Youssef.Aziz@Example.org '));
+    expect(await emailsOf(youssef.personId)).toEqual(['youssef.aziz@example.org']);
+    expect(await identifiersOf(youssef.personId)).toEqual(['youssef.aziz@example.org']);
+    const entries = await corrections(youssef.personId);
+    expect(entries).toEqual([{ actor_type: 'user', actor_id: MARIA, note: null, before: null, after: null }]);
+    // SAFETY: mutation check: wrote the new address in the audit entry's `after` -> the audit module refused it
+    // (`personal_data`) and this test failed; no address is in the append-only log (AGENTS.md 1.2).
+    expect(JSON.stringify(entries)).not.toMatch(/example/);
+    // The person is still found by the new address, and an application with the old one is a different person.
+    const found = await as(MARIA, w1, (ctx) =>
+      candidates.findPerson(ctx, { type: 'email', value: 'youssef.aziz@example.org' }),
+    );
+    expect(found?.id).toBe(youssef.personId);
+  });
+
+  // SAFETY: mutation check: dropped the 'taken' check in `replaceEmail` -> this test failed (the database's primary
+  // key made the insert a no-op while the person's emails changed, so two people shared an address, or `email_taken` was not thrown).
+  it("refuses an address another candidate holds, an invalid one, and an interviewer's attempt, changing nothing", async () => {
+    const job = await newJob('ML Engineer');
+    const rana = await arrive(job, 'Rana Haddad', 'linkedin', { email: 'rana.haddad@example.com', cv: 9302 });
+    await arrive(job, 'Karim Nasser', 'linkedin', { email: 'karim.nasser@example.com', cv: 9303 });
+    await expect(
+      as(MARIA, w1, (ctx) => candidates.correctEmail(ctx, rana.personId, 'karim.nasser@example.com')),
+    ).rejects.toMatchObject({ code: 'email_taken' });
+    await expect(
+      as(MARIA, w1, (ctx) => candidates.correctEmail(ctx, rana.personId, 'not an address')),
+    ).rejects.toMatchObject({ code: 'invalid_identifier' });
+    await expect(
+      as(LINA, w1, (ctx) => candidates.correctEmail(ctx, rana.personId, 'rana@example.org')),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await emailsOf(rana.personId)).toEqual(['rana.haddad@example.com']);
+    expect(await corrections(rana.personId)).toEqual([]);
+  });
+
+  it('the audit write is last: when it fails, the address is not changed', async () => {
+    const job = await newJob('BI Developer');
+    const dina = await arrive(job, 'Dina Farah', 'linkedin', { email: 'dina.farah@example.com', cv: 9304 });
+    const failing = createCandidates(workspaces, now, {
+      audit: { record: async () => Promise.reject(new Error('audit down')) },
+      applications: applicationRecords,
+      evidence: createEvidenceRecords(now),
+    });
+    await expect(as(MARIA, w1, (ctx) => failing.correctEmail(ctx, dina.personId, 'dina@example.org'))).rejects.toThrow(
+      'audit down',
+    );
+    expect(await emailsOf(dina.personId)).toEqual(['dina.farah@example.com']);
+    expect(await identifiersOf(dina.personId)).toEqual(['dina.farah@example.com']);
+  });
+
+  it("another workspace's person is not found, by the workspace filter and by row-level security", async () => {
+    const job = await newJob('Platform Engineer');
+    const lara = await arrive(job, 'Lara Saleh', 'linkedin', { email: 'lara.saleh@example.com', cv: 9305 });
+    await expect(
+      as(ALEX, w2, (ctx) => candidates.correctEmail(ctx, lara.personId, 'lara@example.org')),
+    ).rejects.toMatchObject({ code: 'person_not_found' });
+    // With no repository filter at all, row-level security still hides the rows from W2's transaction.
+    expect(
+      await rows(
+        sql`update candidates.person set emails = '{x@example.org}' where id = ${lara.personId} returning id`,
+        w2,
+      ),
+    ).toEqual([]);
+    expect(
+      await rows(
+        sql`delete from candidates.person_identifier where person_id = ${lara.personId} returning person_id`,
+        w2,
+      ),
+    ).toEqual([]);
+    expect(await emailsOf(lara.personId)).toEqual(['lara.saleh@example.com']);
+  });
+});
+
 // AIV-P1-296: the addresses an evidence request, its resend and an interview invitation go to (`contactEmails`).
 const emailsOf = (personId: string, userId = MARIA, workspaceId = w1) =>
   as(userId, workspaceId, (ctx) => candidates.contactEmails(ctx, personId));
