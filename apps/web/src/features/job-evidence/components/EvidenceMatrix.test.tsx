@@ -92,6 +92,12 @@ const show = (
 const ask = { count: 0, onPreview: () => {}, preview: null };
 
 describe('EvidenceMatrix', () => {
+  it('counts a bounced request apart from waiting (AIV-P1-497)', () => {
+    const base = view();
+    show({ ...base, stats: { ...base.stats, waiting: 1, undelivered: 1, replied: 0 } }, ask);
+    expect(screen.getByText('0 replied, 1 waiting · 1 not delivered')).toBeTruthy();
+  });
+
   it('draws the four tiles with their basis, and each row’s two numbers, squares and request line', () => {
     show(view(), ask);
     // Covers: sara 100, omar 60, arjun 100, priya 60 = 80 on average; backed: 60, 60, 0, 60 = 45.

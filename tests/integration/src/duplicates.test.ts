@@ -991,7 +991,7 @@ describe('Scenario: The recruiter can correct the address a candidate is emailed
   });
 
   // SAFETY: mutation check: dropped the 'taken' check in `replaceEmail` -> this test failed (the database's primary
-  // key raised an unhandled error instead of `email_taken`, or two people shared an address).
+  // key made the insert a no-op while the person's emails changed, so two people shared an address, or `email_taken` was not thrown).
   it("refuses an address another candidate holds, an invalid one, and an interviewer's attempt, changing nothing", async () => {
     const job = await newJob('ML Engineer');
     const rana = await arrive(job, 'Rana Haddad', 'linkedin', { email: 'rana.haddad@example.com', cv: 9302 });

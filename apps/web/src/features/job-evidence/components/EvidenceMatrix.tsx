@@ -1,6 +1,8 @@
 'use client';
 // The Evidence stage, redesigned (owner, Dec 2026) from docs/01-design/artboards/EvidenceNum.dc.html, "4.3b Evidence,
 // numeric". It replaces the strength-word matrix of AIV-P1-105 (Evidence.dc.html). Deviations:
+// - a fifth filter, "Not delivered" (AIV-P1-497), beside the artboard's four: a bounced request is counted apart from
+//   "waiting", and the recruiter needs to reach those rows;
 // - "Verified" square left out: no verified level exists, and nothing is called verified without a second independent
 //   source (AGENTS.md 1.6). A square is Supported (Supporting or better), Claimed in the CV (a claim) or Not mentioned.
 // - Authorship column left out: there is no job-wide authorship read; the panel under this one (AIV-P1-106) has it.

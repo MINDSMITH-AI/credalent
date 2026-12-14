@@ -218,10 +218,13 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
               eq(personIdentifier.personId, personId),
             ),
           );
-      await tx
+      const added = await tx
         .insert(personIdentifier)
         .values({ workspaceId, type: 'email', value: email, personId })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ value: personIdentifier.value });
+      // Nothing added and not already this person's: another arrival took it since the check above.
+      if (added.length === 0 && !holder) return 'taken';
       await tx
         .update(person)
         .set({ emails: [email, ...row.emails.filter((e) => e !== email && e !== old)] })
