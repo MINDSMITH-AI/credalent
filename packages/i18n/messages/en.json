@@ -700,8 +700,8 @@
   },
   "shell": {
     "agentBanner": {
-      "hide": "Hide Ask Credalent",
-      "show": "Ask Credalent",
+      "hide": "Hide the assistant strip",
+      "show": "Show assistant",
       "hint": "The assistant strip is hidden. This brings it back.",
       "also": "Your agent can also:"
     },
