@@ -18,6 +18,12 @@ strings_ours='{
 }'
 
 # Tools and Entra's limits (Graph organizationalBranding): check before touching the tenant.
+uploads=(bannerLogo:assets/banner-logo.png squareLogo:assets/square-logo.png favicon:assets/favicon.png \
+  backgroundImage:assets/background.png customCSS:branding.css)
+for pair in "${uploads[@]}"; do
+  file="${pair#*:}"
+  [ -s "$here/$file" ] || { echo "$file is missing or empty." >&2; exit 1; }
+done
 size() { wc -c <"$here/$1" | tr -d ' '; }
 over() { echo "$1 is $(size "$1") bytes; Entra allows $2." >&2; exit 1; }
 [ "$(size assets/square-logo.png)" -le 10240 ] || over assets/square-logo.png 10240
@@ -71,8 +77,7 @@ graph PATCH "$api" -H 'Content-Type: application/json' -d @- <<'JSON'
 }
 JSON
 
-for pair in bannerLogo:assets/banner-logo.png squareLogo:assets/square-logo.png favicon:assets/favicon.png \
-  backgroundImage:assets/background.png customCSS:branding.css; do
+for pair in "${uploads[@]}"; do
   prop="${pair%%:*}" file="${pair#*:}"
   type='image/png'; [ "$prop" = customCSS ] && type='text/css'
   echo "Upload $prop"
