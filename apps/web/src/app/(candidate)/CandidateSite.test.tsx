@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { HomeView } from './candidates/HomeView.tsx';
 import { CandidateSite } from './CandidateSite.tsx';
 
 let pathname = '/candidates';
@@ -17,16 +18,25 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const renderSite = (signedIn: boolean) =>
+const renderSite = (signedIn: boolean, children = <p>Page body</p>) =>
   render(
     <CandidateSite intl={intl} signedIn={signedIn} signOutAction={signOut} year={2026} themeControl={null}>
-      <p>Page body</p>
+      {children}
     </CandidateSite>,
   );
 const signOut = vi.fn(async () => undefined);
 const header = () => within(screen.getByRole('banner'));
 
 describe('CandidateSite', () => {
+  it.each([
+    [false, 'Create free account', '/candidates/signup'],
+    [true, 'My applications', '/candidates/me'],
+  ] as const)('uses the home action for signedIn=%s', (signedIn, label, destination) => {
+    renderSite(signedIn, <HomeView newJobs={[]} />);
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: label }).getAttribute('href')).toBe(destination);
+  });
+
   it('Scenario: Signed-out candidate: Jobs, Sign in and Create account, and no account menu', () => {
     renderSite(false);
     expect(header().getByRole('link', { name: /^Credalent for candidates/ })).toHaveProperty('pathname', '/candidates');
@@ -75,6 +85,25 @@ describe('CandidateSite', () => {
     await user.keyboard('{Escape}');
     expect(account.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(account);
+  });
+
+  it('closes the nested account menu before the mobile navigation and restores focus at each step', async () => {
+    const user = userEvent.setup();
+    renderSite(true);
+    const menu = header().getByRole('button', { name: 'Menu' });
+    menu.focus();
+    await user.keyboard('{Enter}');
+    const account = header().getByRole('button', { name: 'Account' });
+    account.focus();
+    await user.keyboard('{Enter}');
+    expect(account.getAttribute('aria-expanded')).toBe('true');
+    await user.keyboard('{Escape}');
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(account);
+    await user.keyboard('{Escape}');
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(menu);
   });
 
   it('Sign out is only in the account menu, and only when signed in', async () => {

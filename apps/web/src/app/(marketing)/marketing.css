@@ -98,7 +98,7 @@
   padding: 6px;
   padding-inline-start: 18px;
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-control);
 }
