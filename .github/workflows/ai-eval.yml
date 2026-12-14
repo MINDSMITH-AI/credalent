@@ -2,24 +2,12 @@ name: ai-eval
 # AIV-P0-029, AIV-P1-093: the AI golden set runs on every pull request (no path filter, so it can be a required check: a
 # filtered required check never reports on other PRs) and gates every change to packages/ai, which holds the client, every prompt and the evals
 # (ADR-006 point 8) or to the dev model deployment. "ai-eval" scores the recorded answers: deterministic, free, no model
-# call. "ai-eval-live" asks the dev AI deployment (synthetic eval cases only, ADR-011) on main and on a manual run only, so no
-# pull request can spend tokens or hold the eval identity; it waits for the owner to set AI_EVAL_CLIENT_ID (infra/README.md).
+# call. "ai-eval-live" asks the dev AI deployment (synthetic eval cases only, ADR-011) and costs money, so it runs only when
+# someone starts it by hand on main (AIV-P1-546): never on a pull request, a merge or a release.
 # Never weaken a step or lower a threshold to get green (AGENTS.md 2.7).
 on:
   pull_request:
-  push:
-    branches: [main]
-    # Kept filtered: every push to main would otherwise spend the live token cap.
-    # apps/backend/ai-service builds the model call for its tasks (AGENTS.md 3.18).
-    paths: ['packages/ai/**', 'apps/backend/ai-service/**', 'infra/modules/ai.bicep', '.github/workflows/ai-eval.yml']
   workflow_dispatch:
-  # AIV-P1-123: the release flow calls this on its commit; the caller grants contents: read and id-token: write. The live job
-  # keeps its own gates (main only, the ai-eval environment, the same thresholds), so a call cannot weaken them.
-  workflow_call:
-    # "true" only when the live job ran to its end: a skipped or failed live run never passes as a success for the caller.
-    outputs:
-      passed:
-        value: ${{ jobs.ai-eval-live.outputs.passed }}
 
 permissions:
   contents: read
@@ -58,8 +46,8 @@ jobs:
 
   ai-eval-live:
     needs: ai-eval
-    # Main and manual runs only: a pull request's code never runs with the eval identity or its token cap.
-    if: vars.AI_EVAL_CLIENT_ID != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Manual runs on main only: a pull request's code never runs with the eval identity or its token cap.
+    if: vars.AI_EVAL_CLIENT_ID != '' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The identity's federated credential trusts this environment only, and may only call the dev AI deployments.
@@ -67,8 +55,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    outputs:
-      passed: ${{ steps.passed.outputs.passed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -93,6 +79,3 @@ jobs:
           name: ai-eval-live-${{ github.sha }}
           path: ${{ runner.temp }}/ai-eval-live.json
           retention-days: 90
-      # Last: reached only when the live eval passed its hard gates (release.yml's test stage requires it).
-      - id: passed
-        run: echo "passed=true" >> "$GITHUB_OUTPUT"
