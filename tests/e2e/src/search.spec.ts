@@ -151,8 +151,10 @@ test('Scenario: A nonsense query finds nothing: "zzqxv" shows Nothing found', as
 test('Scenario: A name search lists that person first and no unrelated evidence', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app');
-  const palette = await search(page, 'Fatima');
-  await expect(palette.getByRole('link', { name: /^Fatima Al Hammadi/ }).first()).toBeVisible();
+  // Sara, not the ticket's Fatima: only Sara's Senior AI Engineer application is in the Demo workspace this spec reads.
+  const palette = await search(page, 'Sara');
+  await expect(palette.getByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' })).toBeVisible();
+  await expect(palette.getByRole('link').first()).toHaveAccessibleName(/^Sara Al Qahtani/);
   for (const other of ['Arjun Menon', 'Priya Nair', 'Daniel Novak', 'Youssef Aziz'])
     await expect(palette.getByRole('region', { name: 'Evidence' }).getByText(other)).toHaveCount(0);
 });
