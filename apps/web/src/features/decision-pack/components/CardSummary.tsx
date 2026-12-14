@@ -5,7 +5,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { EvidenceHighlight, NeedVsProvenBar, Note, ProvenanceTag } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
-import { numberedSources } from '../domain/pack.ts';
+import { isAssessment, numberedSources, sourceKey } from '../domain/pack.ts';
 
 // AIV-P2-011: a pack member's card text, shared by the pack page and the hiring owner's preview. Every statement names
 // the evidence it rests on by number. Each section then shows one cited excerpt and its numbered sources (AIV-P1-165),
@@ -19,7 +19,9 @@ type Citations = CitedStatement['citations'];
 type HrefFor = ((itemId: string | null) => string) | undefined;
 
 const mark = (sources: Citations, citations: Citations) =>
-  [...new Set(citations.map((c) => sources.findIndex((s) => s.itemId === c.itemId) + 1))].map((n) => `[${n}]`).join('');
+  [...new Set(citations.map((c) => sources.findIndex((s) => sourceKey(s) === sourceKey(c)) + 1))]
+    .map((n) => `[${n}]`)
+    .join('');
 
 /** One excerpt of the section's cited evidence, then every source it cites, numbered as its statements name them. */
 function Sources({ citations, hrefFor }: { citations: Citations; hrefFor: HrefFor }) {
@@ -48,11 +50,13 @@ function Sources({ citations, hrefFor }: { citations: Citations; hrefFor: HrefFo
         </div>
       )}
       <ol aria-label={t('decisionPack.summary.sources')} className="mt-1 flex flex-col gap-1 text-meta text-text-2">
-        {sources.map(({ itemId, label, claim }, i) => {
-          const text =
-            itemId === null ? t('decisionPack.summary.assessment') : t('decisionPack.summary.source', { label });
+        {sources.map((source, i) => {
+          const { itemId, label, claim } = source;
+          const text = isAssessment(source)
+            ? t('decisionPack.summary.assessment')
+            : t('decisionPack.summary.source', { label });
           return (
-            <li key={itemId ?? 'facts'} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <li key={sourceKey(source)} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span>{`[${i + 1}]`}</span>
               {claim && <ProvenanceTag provenance="claim" label={t('evidence.provenance.claim')} />}
               {hrefFor ? (

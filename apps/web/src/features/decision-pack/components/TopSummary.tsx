@@ -3,7 +3,7 @@
 import type { CitedStatement } from '@credalent/decisions';
 import { useTranslations } from '@credalent/i18n/react';
 import { Card } from '@credalent/ui';
-import { standing, type PackPage } from '../domain/pack.ts';
+import { isAssessment, standing, type PackPage } from '../domain/pack.ts';
 
 type Row = Pick<PackPage['members'][number], 'candidateId' | 'name' | 'backedScore' | 'upperBound' | 'summary'>;
 
@@ -24,7 +24,7 @@ export function TopSummary({ members }: { members: readonly Row[] }) {
         {source && (
           <span className="text-meta text-text-2">
             {' · '}
-            {source.itemId === null
+            {isAssessment(source)
               ? t('decisionPack.summary.assessment')
               : t('decisionPack.summary.source', { label: source.label })}
             {/* SAFETY: a statement resting on the candidate's own words is called a claim here too (AGENTS.md 1.6). */}

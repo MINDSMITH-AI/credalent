@@ -256,13 +256,18 @@ export function standing(members: readonly { backedScore: number }[], index: num
 
 type Citation = CitedStatement['citations'][number];
 
+/** The assessment's own facts are stored as the label the decisions module gives them (`sourcesOf`), with no item. */
+export const isAssessment = (c: Citation) => c.itemId === null && c.label === 'Assessment';
+/** One source per evidence item; the facts and an interviewer's recommendation (no item, AIV-P1-499) stay apart. */
+export const sourceKey = (c: Citation) => c.itemId ?? c.label;
+
 /**
  * The distinct sources a card section cites, in the order first cited: a statement's "[2]" is the second one. The
- * assessment's own facts (`itemId` null) are one source.
+ * assessment's own facts are one source and an interviewer's recommendation another.
  */
 export function numberedSources(citations: readonly Citation[]): Citation[] {
-  const sources = new Map<string | null, Citation>();
-  for (const c of citations) if (!sources.has(c.itemId)) sources.set(c.itemId, c);
+  const sources = new Map<string, Citation>();
+  for (const c of citations) if (!sources.has(sourceKey(c))) sources.set(sourceKey(c), c);
   return [...sources.values()];
 }
 
