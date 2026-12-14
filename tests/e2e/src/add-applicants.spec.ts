@@ -171,7 +171,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await expect(rows.nth(0)).toHaveText(
     new RegExp(
       String.raw`^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge` +
-        `${scoreText(sara).cell}${sara.verifiedPercent}% verifiedInterviewRecord Round 1 decision$`,
+        `${scoreText(sara).cell}${sara.upTo}${sara.verifiedPercent}% verifiedInterviewRecord Round 1 decision$`,
     ),
   );
   await expect(rows.nth(1)).toHaveText(
