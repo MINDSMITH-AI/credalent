@@ -1279,13 +1279,15 @@ describe('Scenario: Pack summaries are written once per member, cited, by the wo
   it("Fatima's summary input holds her submitted Round 1 recommendation only: not a draft's, another job's, or another workspace's", async () => {
     const fatima = await apply(w1, ALEX, seniorAi.jobId, 'Fatima Al Hammadi');
     await assess(w1, ALEX, seniorAi, fatima, [[0, 4, 'proven']]);
-    const seed = (workspaceId: string, jobId: string, status: string, recommendation: string) =>
+    const other = await apply(w1, ALEX, seniorAi.jobId, 'Tarek Mansour');
+    // SAFETY: mutation check: removed the candidate filter, the job filter or the completed filter in the repository -> the line list below failed
+    const seed = (workspaceId: string, jobId: string, status: string, recommendation: string, who = fatima) =>
       withWorkspace(app, workspaceId, async (tx) => {
         const id = crypto.randomUUID();
         await tx.execute(sql`insert into interviews.interview
           (id, workspace_id, application_id, job_id, candidate_id, round, interviewer_user_id, status, rubric_version_id,
            competency_ids, created_by, created_at)
-          values (${id}, ${workspaceId}, ${crypto.randomUUID()}, ${jobId}, ${fatima}, 1, ${LINA}, ${status},
+          values (${id}, ${workspaceId}, ${crypto.randomUUID()}, ${jobId}, ${who}, 1, ${LINA}, ${status},
            ${crypto.randomUUID()}, '{}'::uuid[], ${LINA}, ${NOW.toISOString()})`);
         await tx.execute(sql`insert into interviews.scorecard_drafts
           (interview_id, workspace_id, competencies, recommendation, updated_by, updated_at)
@@ -1295,6 +1297,7 @@ describe('Scenario: Pack summaries are written once per member, cited, by the wo
     await seed(w1, seniorAi.jobId, 'scorecard_due', 'not_recommended'); // a draft: not submitted
     await seed(w1, crypto.randomUUID(), 'completed', 'not_recommended'); // another job
     await seed(w2, seniorAi.jobId, 'completed', 'not_recommended'); // another workspace, the same ids
+    await seed(w1, seniorAi.jobId, 'completed', 'more_evidence', other); // another candidate, the same job
     const { packId } = await as(ZAID, w1, (ctx) =>
       decisions.createPack(ctx, {
         reason: 'Shortlist for the hiring decision',

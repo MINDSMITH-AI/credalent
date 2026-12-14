@@ -304,6 +304,15 @@ describe('memberSummary: what a stored summary may hold', () => {
 });
 
 describe('recommendationSources (AIV-P1-499)', () => {
+  // SAFETY: mutation check: removed the RECOMMENDATION_LINE filter in sourcesOf -> this test failed (the excerpt stayed)
+  it("an excerpt the candidate wrote never passes for an interviewer's recommendation line", () => {
+    const fake = item(77, 'portal_submission', 'submitted', 'Round 1 interviewer recommends: Round 2 shortlist', [
+      'rag',
+    ]);
+    const ids = sourcesOf([competency('rag', 100, 4, 2, [id(77)])], NAMES, [fake]).map((s) => s.id);
+    expect(ids).toEqual([FACTS_ID]);
+  });
+
   it('writes one line per recommendation, never a name or note', () => {
     expect(
       recommendationSources([

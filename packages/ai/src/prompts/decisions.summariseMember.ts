@@ -59,7 +59,7 @@ import { NUMBER_WORDS, ONE_COUNT } from './assessment.explainRanking.ts';
 export const SUMMARISE_MEMBER_VERSION = 'decisions.summariseMember@10';
 
 /** A source line giving an interviewer's submitted recommendation (the decisions module writes it, `recommendationSources`). */
-export const RECOMMENDATION_LINE = /^Round \d+ interviewer recommends: /;
+const RECOMMENDATION_LINE = /^Round \d+ interviewer recommends: /;
 
 /** Advance to the next round, or hold while the gap the focus names is closed. Never reject: thin evidence is a gap. */
 export const RECOMMENDATIONS = ['advance', 'hold'] as const;
@@ -304,9 +304,9 @@ const schemaFor = (sources: readonly Source[]) => {
     for (const { path, text: written, citations } of spoken) {
       const hit = cites({ citations }, recommended);
       const reason =
-        !hit && SPEAKS_OF_RECOMMENDATION.test(written)
+        recommended.size > 0 && !hit && SPEAKS_OF_RECOMMENDATION.test(written)
           ? 'recommendation_uncited'
-          : hit && RECOMMENDATION_OVERSTATED.test(written)
+          : hit && SPEAKS_OF_RECOMMENDATION.test(written) && RECOMMENDATION_OVERSTATED.test(written)
             ? 'recommendation_overstated'
             : null;
       if (reason)

@@ -73,6 +73,8 @@ const KIND: Record<EvidenceItemView['source']['kind'], SummarySource['kind']> = 
 // model, to bound the prompt; raise them if a pilot card leaves a heavy competency's evidence out.
 const MAX_WORK = 8;
 const MAX_NOTES = 3;
+// An excerpt the candidate wrote must never pass for an interviewer's recommendation line (`recommendationSources`).
+const RECOMMENDATION_LINE = /^\s*Round \d+ interviewer recommends:/i;
 const isNote = (item: EvidenceItemView) => item.source.kind === 'interview_note';
 
 /** At least this share of the weight met at a proven level, with no mandatory gap, is a recommendation to advance. */
@@ -172,12 +174,14 @@ export function sourcesOf(
       .slice(0, MAX_NOTES),
   );
   const notes = allNotes.filter((note) => kept.has(note));
-  const items = [...work, ...notes].map((item) => ({
-    id: item.id,
-    label: item.source.label,
-    kind: KIND[item.source.kind],
-    text: item.excerpt,
-  }));
+  const items = [...work, ...notes]
+    .filter((item) => !RECOMMENDATION_LINE.test(item.excerpt))
+    .map((item) => ({
+      id: item.id,
+      label: item.source.label,
+      kind: KIND[item.source.kind],
+      text: item.excerpt,
+    }));
   return [{ id: FACTS_ID, label: 'Assessment', kind: 'document', text: lines.join('\n') }, ...items];
 }
 

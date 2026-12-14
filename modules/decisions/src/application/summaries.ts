@@ -41,7 +41,7 @@ export type SummaryPorts = {
   ): Promise<{ id: string; competencies: readonly { id: string; name: string }[] } | null>;
   /** The candidate's evidence for the job (the evidence composition's `readEvidenceForJobAsSystem`). */
   evidence(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<EvidenceItemView[]>;
-  /** The candidate's submitted scorecard recommendations on the job (the interviews composition's `readSubmittedRecommendationsAsSystem`); drafts and other jobs never. */
+  /** (The recommendation values mirror the interviews module's `RECOMMENDATIONS`.) The candidate's submitted scorecard recommendations on the job (the interviews composition's `readSubmittedRecommendationsAsSystem`); drafts and other jobs never. */
   recommendations(
     tx: Tx,
     workspaceId: string,
