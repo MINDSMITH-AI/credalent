@@ -373,6 +373,55 @@ describe('Scenario: Closing without adding deletes what was uploaded', () => {
     // Again, as a second close would: nothing left to delete.
     expect(await discard(ALEX, all)).toBe(0);
   });
+
+  // SAFETY: mutation check: dropped the status filter, then the `cv` purpose check, from discardUploads -> this test
+  // failed both times (the infected file's record, then the evidence file, was deleted)
+  it('keeps the record of a refused file, and never deletes a file that is not a CV', async () => {
+    const infected = await upload(cvOf(9010), 'pending', ALEX, scanned);
+    await scan(infected.blobUri, 'Malicious');
+    const other = await as(ALEX, (ctx) =>
+      files.requestUpload(ctx, { purpose: 'evidence', fileName: 'work.pdf', contentType: PDF, size: 10 }),
+    );
+    const ids = [infected.fileId, other.fileId];
+    expect(await discard(ALEX, ids)).toBe(0);
+    expect((await rowsOf(ids)).toSorted()).toEqual(ids.toSorted());
+  });
+
+  // SAFETY: mutation check: findCleanUpload without its row lock -> this test failed (the file being saved was deleted)
+  it('waits for a save that holds the file, then keeps it', async () => {
+    const { fileId } = await upload(cvOf(9011));
+    const locked = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const save = as(ALEX, async (ctx) => {
+      const clean = await files.findCleanUpload(ctx, fileId);
+      locked.resolve();
+      await gate.promise;
+      await intake.receiveBatch(ctx, {
+        jobId,
+        rightToProcessConfirmed: true,
+        wordingKey: 'import.rightToProcess.v1',
+        arrivals: [
+          {
+            person: {
+              displayName: 'Unnamed applicant',
+              identifiers: [{ type: 'cv_hash', value: clean?.sha256 ?? '' }],
+              synthetic: true,
+            },
+            source: 'email',
+            fileIds: [fileId],
+          },
+        ],
+      });
+    });
+    await locked.promise;
+    const discarded = discard(ALEX, [fileId]);
+    // Long enough for an unlocked discard to finish before the save writes its application.
+    await new Promise((done) => setTimeout(done, 1000));
+    gate.resolve();
+    await save;
+    expect(await discarded).toBe(0);
+    expect(await rowsOf([fileId])).toEqual([fileId]);
+  });
 });
 
 describe('Scenario: Only recruiters upload', () => {
