@@ -1,6 +1,6 @@
 import type { Competency } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
-import { Chip, IconButton, Input, Select, type DataTableColumn } from '@credalent/ui';
+import { Chip, Input, RowActions, Select, type DataTableColumn } from '@credalent/ui';
 import { Trash2 } from 'lucide-react';
 import type { RubricEditorView } from '../domain/rubric.ts';
 
@@ -11,11 +11,14 @@ const LEVELS = [1, 2, 3, 4, 5] as const;
 const TYPES = ['mandatory', 'desirable'] as const;
 
 // Module-level cell renderers (stable across renders) for edit mode; the table adds the translated headers.
-export const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'competency' | 'weight' | 'level' | 'type' })[] = [
+export const cells: (Omit<DataTableColumn<Row>, 'header'> & {
+  id: 'competency' | 'weight' | 'level' | 'type' | 'actions';
+})[] = [
   { id: 'competency', cell: (row) => <CompetencyCell row={row} /> },
   { id: 'weight', numeric: true, cell: (row) => <WeightCell row={row} /> },
   { id: 'level', cell: (row) => <LevelCell row={row} /> },
   { id: 'type', cell: (row) => <TypeCell row={row} /> },
+  { id: 'actions', actions: true, cell: (row) => <ActionsCell row={row} /> },
 ];
 
 const label = (row: Row, unnamed: string) => row.name.trim() || unnamed;
@@ -26,39 +29,47 @@ function CompetencyCell({ row }: { row: Row }) {
   // A competency added in edit mode is named here; one already agreed keeps its name and evidence.
   const naming = row.origin === 'added_by_recruiter';
   return (
-    <div className="flex min-w-48 items-start gap-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {naming ? (
-          <>
-            <Input
-              aria-label={t('edit.name', { number: row.index + 1 })}
-              value={row.name}
-              maxLength={200}
-              onChange={(e) => editor.onChange(row.index, { name: e.target.value })}
-            />
-            <Input
-              aria-label={t('edit.evidence', { number: row.index + 1 })}
-              value={row.evidenceExpected}
-              maxLength={1000}
-              onChange={(e) => editor.onChange(row.index, { evidenceExpected: e.target.value })}
-            />
-          </>
-        ) : (
-          <>
-            <div className="font-bold">{row.name}</div>
-            <div className="text-meta text-text-2">{row.evidenceExpected}</div>
-          </>
-        )}
-        {row.origin === 'suggested_by_aivera' && <Chip className="mt-0.5">{t('suggestedAccepted')}</Chip>}
-      </div>
-      <IconButton
-        variant="ghost"
-        label={t('edit.removeShort')}
-        aria-label={t('edit.remove', { name: label(row, t('edit.unnamed')) })}
-        icon={<Trash2 aria-hidden="true" className="size-4" />}
-        onClick={() => editor.onRemove(row.index)}
-      />
+    <div className="flex min-w-48 flex-col gap-1">
+      {naming ? (
+        <>
+          <Input
+            aria-label={t('edit.name', { number: row.index + 1 })}
+            value={row.name}
+            maxLength={200}
+            onChange={(e) => editor.onChange(row.index, { name: e.target.value })}
+          />
+          <Input
+            aria-label={t('edit.evidence', { number: row.index + 1 })}
+            value={row.evidenceExpected}
+            maxLength={1000}
+            onChange={(e) => editor.onChange(row.index, { evidenceExpected: e.target.value })}
+          />
+        </>
+      ) : (
+        <>
+          <div className="font-bold">{row.name}</div>
+          <div className="text-meta text-text-2">{row.evidenceExpected}</div>
+        </>
+      )}
+      {row.origin === 'suggested_by_aivera' && <Chip className="mt-0.5">{t('suggestedAccepted')}</Chip>}
     </div>
+  );
+}
+
+function ActionsCell({ row }: { row: Row }) {
+  const t = useTranslations('rubric');
+  return (
+    <RowActions
+      actions={[
+        {
+          id: 'remove',
+          label: t('edit.removeShort'),
+          name: t('edit.remove', { name: label(row, t('edit.unnamed')) }),
+          icon: <Trash2 aria-hidden="true" className="size-4" />,
+          onClick: () => row.editor.onRemove(row.index),
+        },
+      ]}
+    />
   );
 }
 

@@ -1,6 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { ROLES } from '@credalent/workspaces';
-import { Button, DataTable, Dialog, DialogFooter, IconButton, Select, type DataTableColumn } from '@credalent/ui';
+import { Button, DataTable, Dialog, DialogFooter, RowActions, Select, type DataTableColumn } from '@credalent/ui';
 import { Briefcase, Link2, Pencil, Trash2, X } from 'lucide-react';
 import {
   JOB_SCOPED,
@@ -11,7 +11,7 @@ import {
   type MemberRow,
   type Option,
 } from '../domain/members.ts';
-import { useRef, type MouseEvent, type ReactNode } from 'react';
+import { startTransition, useRef, type MouseEvent, type ReactNode } from 'react';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
@@ -66,79 +66,88 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'member' | 'role' | '
   { id: 'member', cell: (row) => <MemberCell row={row} /> },
   { id: 'role', cell: (row) => <RoleCell row={row} /> },
   { id: 'jobs', cell: (row) => <JobsCell row={row} /> },
-  { id: 'actions', cell: (row) => row.actions },
+  { id: 'actions', actions: true, cell: (row) => row.actions },
 ];
 
 const iconClass = 'size-4';
 
-type RowActionsProps = Pick<MembersTableProps, 'action' | 'pending'> & {
+type MemberActionsProps = Pick<MembersTableProps, 'action' | 'pending'> & {
   row: MemberRow;
   /** Opens a dialog for the row from the button pressed, which gets the focus back when the dialog closes. */
   open: (kind: MemberDialog['kind']) => (event: MouseEvent<HTMLButtonElement>) => void;
 };
 
 /** A row's icon buttons: a member's role, jobs and removal; an invitation's new link and revoke. */
-function RowActions({ row, action, pending, open }: RowActionsProps) {
+function MemberActions({ row, action, pending, open }: MemberActionsProps) {
   const t = useTranslations('members.actions');
+  const send = (intent: 'reissue' | 'revoke') => () => {
+    const data = new FormData();
+    data.set('intent', intent);
+    data.set('invitationId', row.id);
+    startTransition(() => action(data));
+  };
+  const person = { person: row.label };
   if (row.kind === 'invitation')
     return (
-      <div className="flex items-center gap-1">
-        {row.channel === 'link' && (
-          <form action={action}>
-            <Hidden name="intent" value="reissue" />
-            <Hidden name="invitationId" value={row.id} />
-            <IconButton
-              type="submit"
-              variant="ghost"
-              disabled={pending}
-              label={t('newLink')}
-              aria-label={t('newLinkFor', { person: row.label })}
-              icon={<Link2 aria-hidden="true" className={iconClass} />}
-            />
-          </form>
-        )}
-        <form action={action}>
-          <Hidden name="intent" value="revoke" />
-          <Hidden name="invitationId" value={row.id} />
-          <IconButton
-            type="submit"
-            variant="ghost"
-            disabled={pending}
-            label={t('revoke')}
-            aria-label={t('revokeFor', { person: row.label })}
-            icon={<X aria-hidden="true" className={iconClass} />}
-          />
-        </form>
-      </div>
+      <RowActions
+        actions={[
+          ...(row.channel === 'link'
+            ? [
+                {
+                  id: 'reissue',
+                  label: t('newLink'),
+                  name: t('newLinkFor', person),
+                  icon: <Link2 aria-hidden="true" className={iconClass} />,
+                  disabled: pending,
+                  onClick: send('reissue'),
+                },
+              ]
+            : []),
+          {
+            id: 'revoke',
+            label: t('revoke'),
+            name: t('revokeFor', person),
+            icon: <X aria-hidden="true" className={iconClass} />,
+            disabled: pending,
+            onClick: send('revoke'),
+          },
+        ]}
+      />
     );
   return (
-    <div className="flex items-center gap-1">
-      <IconButton
-        variant="ghost"
-        label={t('changeRole')}
-        aria-label={t('changeRoleFor', { person: row.label })}
-        icon={<Pencil aria-hidden="true" className={iconClass} />}
-        onClick={open('role')}
-      />
-      {JOB_SCOPED.includes(row.role) && (
-        <IconButton
-          variant="ghost"
-          label={t('editJobs')}
-          aria-label={t('editJobsFor', { person: row.label })}
-          icon={<Briefcase aria-hidden="true" className={iconClass} />}
-          onClick={open('jobs')}
-        />
-      )}
-      {!row.self && (
-        <IconButton
-          variant="ghost"
-          label={t('remove')}
-          aria-label={t('removeFor', { person: row.label })}
-          icon={<Trash2 aria-hidden="true" className={iconClass} />}
-          onClick={open('remove')}
-        />
-      )}
-    </div>
+    <RowActions
+      actions={[
+        {
+          id: 'role',
+          label: t('changeRole'),
+          name: t('changeRoleFor', person),
+          icon: <Pencil aria-hidden="true" className={iconClass} />,
+          onClick: open('role'),
+        },
+        ...(JOB_SCOPED.includes(row.role)
+          ? [
+              {
+                id: 'jobs',
+                label: t('editJobs'),
+                name: t('editJobsFor', person),
+                icon: <Briefcase aria-hidden="true" className={iconClass} />,
+                onClick: open('jobs'),
+              },
+            ]
+          : []),
+        ...(row.self
+          ? []
+          : [
+              {
+                id: 'remove',
+                label: t('remove'),
+                name: t('removeFor', person),
+                icon: <Trash2 aria-hidden="true" className={iconClass} />,
+                onClick: open('remove'),
+              },
+            ]),
+      ]}
+    />
   );
 }
 
@@ -168,7 +177,7 @@ export function MembersTable(props: MembersTableProps) {
   const withActions = named.map((row) => ({
     ...row,
     actions: (
-      <RowActions
+      <MemberActions
         row={row}
         action={action}
         pending={pending}

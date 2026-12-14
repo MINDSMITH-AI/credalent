@@ -229,7 +229,7 @@ export function JobHeader({
       </nav>
       {/* Add CVs, Calibrate and Decision draw their own heading (Add CVs: the focus target after a save): one heading per step (AIV-P1-453). */}
       {heading && !(current && OWN_HEADING.includes(current)) && (
-        <div className="mt-6 flex flex-wrap items-baseline gap-x-4">
+        <div className="flex flex-wrap items-baseline gap-x-4">
           <h2 className="font-display text-section text-text">{heading}</h2>
           {onDescription && onEditDescription && (
             <button

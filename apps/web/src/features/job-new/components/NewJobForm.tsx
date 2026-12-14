@@ -160,20 +160,14 @@ export function NewJobForm(props: NewJobFormProps) {
   const collapsed = props.drafted && !props.detailsOpen && !errors.title && !errors.jobType;
   return (
     <>
-      <Steps
-        className="mb-6"
-        label={labels.steps}
-        steps={labels.stepList}
-        current={props.drafted ? 1 : 0}
-        doneLabel={labels.stepDone}
-      />
+      <Steps label={labels.steps} steps={labels.stepList} current={props.drafted ? 1 : 0} doneLabel={labels.stepDone} />
       {state.error && (
-        <p role="alert" className="mb-4 text-body text-text">
+        <p role="alert" className="text-body text-text">
           {labels.errors[state.error]}
         </p>
       )}
       {props.restored && (
-        <output className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <output className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="text-body text-text">{labels.restored}</span>
           <Button size="compact" onClick={props.onStartAgain}>
             {labels.startAgain}

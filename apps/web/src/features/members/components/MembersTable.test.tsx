@@ -74,14 +74,22 @@ const ROWS: MemberRow[] = [
   },
 ];
 
-function Table({ dialog = null, onOpenDialog = vi.fn() }: { dialog?: MemberDialog | null; onOpenDialog?: () => void }) {
+function Table({
+  dialog = null,
+  onOpenDialog = vi.fn(),
+  action = vi.fn(),
+}: {
+  dialog?: MemberDialog | null;
+  onOpenDialog?: () => void;
+  action?: (form: FormData) => void;
+}) {
   return (
     <IntlProvider {...intl}>
       <MembersTable
         rows={ROWS}
         jobs={[]}
         clients={null}
-        action={vi.fn()}
+        action={action}
         state={initialManageState}
         pending={false}
         dialog={dialog}
@@ -153,6 +161,17 @@ describe('Members and roles: the table', () => {
       [{ kind: 'role', id: 'u2' }],
       [{ kind: 'jobs', id: 'u2' }],
       [{ kind: 'remove', id: 'u2' }],
+    ]);
+  });
+
+  it('an invitation’s icon buttons post its intent and id', async () => {
+    const action = vi.fn<(form: FormData) => void>();
+    render(<Table action={action} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Make a new link for d***@example.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Revoke the invitation for d***@example.com' }));
+    expect(action.mock.calls.map(([form]) => Object.fromEntries(form))).toEqual([
+      { intent: 'reissue', invitationId: 'i2' },
+      { intent: 'revoke', invitationId: 'i2' },
     ]);
   });
 

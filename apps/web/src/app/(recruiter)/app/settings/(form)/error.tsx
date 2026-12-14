@@ -10,10 +10,12 @@ export default withReportedError('recruiter', function SettingsError({ retry }: 
   return (
     <>
       <PageHeader title={t('title')} />
-      <p role="alert" className="mb-4 text-body text-text">
+      <p role="alert" className="text-body text-text">
         {t('error')}
       </p>
-      <Button onClick={retry}>{t('retry')}</Button>
+      <Button onClick={retry} className="self-start">
+        {t('retry')}
+      </Button>
     </>
   );
 });

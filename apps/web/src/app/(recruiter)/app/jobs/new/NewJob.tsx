@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { CatalogueContent } from '@credalent/jobs';
-import { PageHeader } from '@credalent/ui';
+import { PageLayout } from '@credalent/ui';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { CompetencyDraft } from '@/features/job-new/components/CompetencyDraft.tsx';
 import { NewJobForm } from '@/features/job-new/components/NewJobForm.tsx';
@@ -61,8 +61,7 @@ function AddJob({
   });
   const t = useTranslations();
   return (
-    <>
-      <PageHeader breadcrumb={breadcrumb} title={title} />
+    <PageLayout breadcrumb={breadcrumb} title={title} description={t('jobNew.pageDescription')}>
       <NewJobForm
         {...props}
         {...job}
@@ -100,6 +99,6 @@ function AddJob({
           />
         }
       />
-    </>
+    </PageLayout>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { cloneElement, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { buttonClassName } from './Button.tsx';
 import { IconButton } from './IconButton.tsx';
 import { Tooltip } from './Tooltip.tsx';
@@ -15,7 +15,8 @@ export type RowAction = {
   icon: ReactNode;
   /** A link: pass the app's own link element, e.g. `<Link href={…} />`; it gets the class, name and icon. */
   link?: ReactElement<{ className?: string; 'aria-label'?: string; children?: ReactNode }>;
-  onClick?: () => void;
+  /** The event's target is the button pressed, for a dialog that returns focus to it. */
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
 };
 

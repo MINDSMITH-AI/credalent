@@ -23,6 +23,7 @@ import {
   Button,
   Card,
   IconButton,
+  RowActions,
   Chip,
   DataTable,
   EvidenceHighlight,
@@ -130,7 +131,7 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'competency' | 'weigh
     { id: 'weight', numeric: true, cell: (row) => <WeightCell row={row} /> },
     { id: 'level', cell: (row) => <LevelCell row={row} /> },
     { id: 'type', cell: (row) => <TypeCell row={row} /> },
-    { id: 'actions', cell: (row) => <ActionsCell row={row} /> },
+    { id: 'actions', actions: true, cell: (row) => <ActionsCell row={row} /> },
   ];
 
 /** Add a job, step 2 "Competencies, drafted and suggested" (RoleNew artboard, AIV-P1-008, AIV-P1-009). */
@@ -640,41 +641,40 @@ function TypeCell({ row }: { row: Row }) {
 function ActionsCell({ row }: { row: Row }) {
   const t = useTranslations('jobDraft');
   const name = row.name || t('newCompetency');
+  const toggle = !row.removed ? 'removeAction' : isSuggestion(row) ? 'addAction' : 'restoreAction';
+  const Icon = !row.removed ? Trash2 : isSuggestion(row) ? Plus : Undo2;
   return (
-    <div className="flex gap-2">
-      {/* One button for Edit and Done, so focus stays on it when editing ends. */}
-      {!row.removed && (
-        <IconButton
-          label={row.editing ? t('done') : t('editAction')}
-          icon={
-            row.editing ? (
-              <Check aria-hidden="true" className="size-4" />
-            ) : (
-              <Pencil aria-hidden="true" className="size-4" />
-            )
-          }
-          aria-label={row.editing ? undefined : t('edit', { name })}
-          onClick={() => (row.editing ? row.on.onDone(row.id) : row.on.onEdit(row.id))}
-        />
-      )}
-      {/* One button for Remove and Restore (Add for a suggestion), in the same place, so focus stays on it. */}
-      <IconButton
-        variant="ghost"
-        label={!row.removed ? t('removeAction') : isSuggestion(row) ? t('addAction') : t('restoreAction')}
-        icon={
-          !row.removed ? (
-            <Trash2 aria-hidden="true" className="size-4" />
-          ) : isSuggestion(row) ? (
-            <Plus aria-hidden="true" className="size-4" />
-          ) : (
-            <Undo2 aria-hidden="true" className="size-4" />
-          )
-        }
-        aria-label={
-          !row.removed ? t('remove', { name }) : isSuggestion(row) ? t('addFromPack', { name }) : t('restore', { name })
-        }
-        onClick={() => (row.removed ? row.on.onRestore(row.id) : row.on.onRemove(row.id))}
-      />
-    </div>
+    <RowActions
+      actions={[
+        // One button for Edit and Done, so focus stays on it when editing ends.
+        ...(row.removed
+          ? []
+          : [
+              {
+                id: 'edit',
+                label: row.editing ? t('done') : t('editAction'),
+                ...(!row.editing && { name: t('edit', { name }) }),
+                icon: row.editing ? (
+                  <Check aria-hidden="true" className="size-4" />
+                ) : (
+                  <Pencil aria-hidden="true" className="size-4" />
+                ),
+                onClick: () => (row.editing ? row.on.onDone(row.id) : row.on.onEdit(row.id)),
+              },
+            ]),
+        // One button for Remove and Restore (Add for a suggestion), in the same place, so focus stays on it.
+        {
+          id: 'remove',
+          label: t(toggle),
+          name: !row.removed
+            ? t('remove', { name })
+            : isSuggestion(row)
+              ? t('addFromPack', { name })
+              : t('restore', { name }),
+          icon: <Icon aria-hidden="true" className="size-4" />,
+          onClick: () => (row.removed ? row.on.onRestore(row.id) : row.on.onRemove(row.id)),
+        },
+      ]}
+    />
   );
 }

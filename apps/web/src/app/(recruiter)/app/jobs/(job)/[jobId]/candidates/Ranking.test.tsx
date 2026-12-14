@@ -368,7 +368,7 @@ describe('Scenario: Filter by missing evidence', () => {
     showRanking(nine);
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Missing evidence' }),
-      'Missing evidence: Retrieval and evaluation',
+      'Retrieval and evaluation',
     );
     expect(bodyRows().map((r) => within(r).getAllByRole('cell')[1]?.textContent)).toEqual([
       'Arjun MenonNew',
@@ -407,8 +407,8 @@ describe('Scenario: Filter by missing evidence', () => {
       within(filter)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Missing evidence: any', ...names.map((name) => `Missing evidence: ${name}`)]);
-    await userEvent.selectOptions(filter, 'Missing evidence: Arabic NLP');
+    ).toEqual(['Any', ...names]);
+    await userEvent.selectOptions(filter, 'Arabic NLP');
     expect(bodyRows()).toHaveLength(1);
   });
 
@@ -2028,7 +2028,7 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     showRanking(nine);
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Missing evidence' }),
-      'Missing evidence: Retrieval and evaluation',
+      'Retrieval and evaluation',
     );
     await userEvent.click(within(table()).getByRole('button', { name: 'Candidate' }));
     expect(new URLSearchParams(window.location.search).get('missing')).toBe('Retrieval and evaluation');

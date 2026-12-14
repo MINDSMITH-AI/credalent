@@ -31,7 +31,7 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
   // draws no such link.
   const withDescription = (page: ReactNode) => (
     <>
-      <p className="mb-4 text-body">
+      <p className="text-body">
         <Link
           href={`/app/jobs/${jobId}/description` as Route}
           className="text-text underline underline-offset-2 hover:text-text-2"

@@ -5,7 +5,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // The job header's own actions: close and reopen (AIV-P1-206), edit the job's details (AIV-P1-207). Each test gets a fresh
@@ -154,6 +154,8 @@ test('Scenario: A stale tab on a closed job says the job is closed', async ({ pa
 
   const other = await page.context().newPage();
   await other.goto(`/app/jobs/${jobId}/candidates`);
+  // A click before the page hydrates is lost.
+  await hydrated(other.getByRole('button', { name: 'Close job' }));
   await other.getByRole('button', { name: 'Close job' }).click();
   const close = other.getByRole('dialog', { name: 'Close this job' });
   await close.getByRole('button', { name: 'Close job' }).click();
