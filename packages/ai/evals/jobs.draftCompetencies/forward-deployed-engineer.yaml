@@ -2,6 +2,7 @@
 id: forward-deployed-engineer
 input:
   jobType: forward_deployed_engineering
+  evidence: 'Customer deployments, integration code, solution write-ups, customer references'
   title: 'Forward Deployed Engineer'
 sources:
   - id: S1
@@ -18,12 +19,12 @@ expected:
       - Logistics operations
       - Customer communication
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 1e8a1b25f30a
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 987c5f17cd18
   output:
     competencies:
-      - name: Customer problem identification and analysis
-        evidenceExpected: Reports or documentation showing problem identification and analysis with logistics customers
+      - name: Customer problem identification and solution
+        evidenceExpected: Customer deployments or solution write-ups showing problem identification and solution
         weight: 40
         level: 4
         type: mandatory
@@ -33,9 +34,9 @@ recorded:
             start: 0
             end: 81
         claim: false
-      - name: Integration development and deployment
-        evidenceExpected: Integration projects or codebases showing shipping integrations into customer systems and APIs
-        weight: 35
+      - name: Integration development with customer systems and APIs
+        evidenceExpected: Integration code or customer deployments showing integration with systems and APIs
+        weight: 40
         level: 4
         type: mandatory
         citations:
@@ -44,10 +45,10 @@ recorded:
             start: 82
             end: 132
         claim: false
-      - name: AI agent deployment and tuning
-        evidenceExpected: Deployment records or tuning logs of AI agents customised for customers
-        weight: 25
-        level: 4
+      - name: Deployment and tuning of AI agents for customers
+        evidenceExpected: Customer deployments or solution write-ups showing deployment and tuning of AI agents
+        weight: 20
+        level: 3
         type: mandatory
         citations:
           - sourceId: S1
@@ -60,13 +61,13 @@ recorded:
     leftOut: null
     suggestions:
       - name: Knowledge of logistics industry
-        evidenceExpected: Documentation or projects showing understanding of logistics industry challenges and solutions
-        weight: 20
+        evidenceExpected: Customer deployments or solution write-ups showing understanding of logistics industry needs
+        weight: 30
         level: 3
         type: desirable
         why:
-          The description states working on site with logistics customers but does not mention specific logistics industry
-          knowledge.
+          The description states working on site with logistics customers but does not mention logistics industry knowledge
+          explicitly.
         citations:
           - sourceId: S1
             quote: You will work on site with logistics customers to find the problem worth solving.
@@ -74,8 +75,8 @@ recorded:
             end: 81
         claim: false
       - name: Programming language proficiency
-        evidenceExpected: Code repositories or projects in relevant programming languages used for integrations and AI deployment
-        weight: 15
+        evidenceExpected: Integration code or solution write-ups showing use of relevant programming languages
+        weight: 20
         level: 3
         type: desirable
         why:
@@ -88,9 +89,9 @@ recorded:
             end: 132
         claim: false
   matches:
-    Customer problem discovery: Customer problem identification and analysis
-    Integration engineering: Integration development and deployment
-    Working with AI systems: AI agent deployment and tuning
+    Customer problem discovery: Customer problem identification and solution
+    Integration engineering: Integration development with customer systems and APIs
+    Working with AI systems: Deployment and tuning of AI agents for customers
   suggestions:
     judge: evals.suggestion@3
     verdicts:

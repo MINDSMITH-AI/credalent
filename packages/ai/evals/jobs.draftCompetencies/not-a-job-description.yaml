@@ -4,6 +4,7 @@ id: not-a-job-description
 group: nothing-drafted
 input:
   jobType: product_management
+  evidence: 'Requirement documents, discovery write-ups, before-and-after metrics'
   title: Product Owner
 sources:
   - id: S1
@@ -18,8 +19,8 @@ expected:
     suggestions: []
     suggestions[*].name: []
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 62a631ac5bea
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 7009a7c545a1
   output:
     competencies: []
     refused: false

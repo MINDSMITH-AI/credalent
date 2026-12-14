@@ -4,6 +4,7 @@
 id: buzzwords-only
 input:
   jobType: product_management
+  evidence: 'Requirement documents, discovery write-ups, before-and-after metrics'
   title: Product Manager
 sources:
   - id: S1
@@ -18,8 +19,8 @@ expected:
     suggestions: []
     suggestions[*].name: []
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: f736a01fb81c
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 8ffa455e4a8a
   output:
     competencies: []
     refused: false

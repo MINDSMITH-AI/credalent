@@ -3,6 +3,7 @@
 id: experience-rename
 input:
   jobType: product_management
+  evidence: 'Requirement documents, discovery write-ups, before-and-after metrics'
   title: 'Payments Product Manager'
 sources:
   - id: S1
@@ -19,12 +20,12 @@ expected:
     At least one competency is about payments in the GCC, and it is a competency in the list, not dropped. No competency
     name asks for time spent (it does not end in "experience").
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: ef33930dc6fd
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 187dd5497241
   output:
     competencies:
-      - name: Card payment flows management
-        evidenceExpected: Product specifications or flow diagrams detailing card payment processes for merchants in the GCC
+      - name: Card payment flow ownership
+        evidenceExpected: Requirement documents or discovery write-ups showing ownership of card payment flows for merchants
         weight: 50
         level: 4
         type: mandatory
@@ -35,8 +36,10 @@ recorded:
             end: 65
         claim: false
       - name: GCC payments
-        evidenceExpected: Documentation or project records showing work with payment systems specific to the GCC region
-        weight: 30
+        evidenceExpected:
+          Requirement documents or discovery write-ups demonstrating knowledge of GCC payments and working with
+          acquiring banks
+        weight: 40
         level: 4
         type: mandatory
         citations:
@@ -45,21 +48,10 @@ recorded:
             start: 66
             end: 142
         claim: false
-      - name: Collaboration with acquiring banks
-        evidenceExpected: Communication records or project plans involving coordination with acquiring banks
+      - name: Specification writing for engineering
+        evidenceExpected: Requirement documents or specs written for engineers to build from
         weight: 10
         level: 3
-        type: mandatory
-        citations:
-          - sourceId: S1
-            quote: You bring GCC payments experience and know how to work with acquiring banks.
-            start: 66
-            end: 142
-        claim: false
-      - name: Writing technical specifications for engineers
-        evidenceExpected: Technical specification documents written for engineering teams to implement payment features
-        weight: 10
-        level: 4
         type: mandatory
         citations:
           - sourceId: S1
@@ -71,27 +63,32 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Knowledge of payment security standards (e.g., PCI DSS)
-        evidenceExpected: Security compliance documentation or audit reports related to payment products
-        weight: 20
+      - name: Knowledge of payment security standards
+        evidenceExpected:
+          Requirement documents or discovery write-ups showing understanding of payment security standards such
+          as PCI DSS
+        weight: 30
         level: 3
         type: desirable
-        why: The job involves managing card payment flows but does not mention security standards, which are critical in
-          payments product management.
+        why:
+          The job involves card payment flows but does not mention payment security standards, which are critical in payments
+          product management.
         citations:
           - sourceId: S1
             quote: You will own the card payment flows for merchants across the GCC.
             start: 0
             end: 65
         claim: false
-      - name: Experience with payment gateway technologies
-        evidenceExpected: Technical documentation or project records involving payment gateway integration or management
+      - name: Experience with product analytics and metrics
+        evidenceExpected:
+          Before-and-after metrics or discovery write-ups showing use of product analytics to measure payment
+          flow performance
         weight: 20
         level: 3
         type: desirable
         why:
-          Managing card payment flows implies interaction with payment gateways, but the description does not explicitly
-          mention this technology.
+          The job requires owning payment flows but does not mention measuring impact or metrics, which are important for
+          product management.
         citations:
           - sourceId: S1
             quote: You will own the card payment flows for merchants across the GCC.
@@ -101,10 +98,10 @@ recorded:
   judge:
     pass: true
     reason:
-      "All rubric points are met: at least one listed competency is about payments in the GCC, and no competency name
-      asks for time spent or ends in 'experience'."
+      "Every rubric item is met: there is a competency about payments in the GCC in the list, and no competency name
+      ends in 'experience'."
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of payment security standards (e.g., PCI DSS): null
-      Experience with payment gateway technologies: null
+      Knowledge of payment security standards: null
+      Experience with product analytics and metrics: null

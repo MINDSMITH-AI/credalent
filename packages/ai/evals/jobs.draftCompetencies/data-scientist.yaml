@@ -2,6 +2,7 @@
 id: data-scientist
 input:
   jobType: data_ml
+  evidence: 'Notebooks, evaluation sets, model cards, results write-ups'
   title: 'Data Scientist, Risk'
 sources:
   - id: S1
@@ -19,12 +20,12 @@ expected:
       - Credit risk regulation
       - Explaining results to decision makers
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 02381f429dc4
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: b8b96ed9e4c5
   output:
     competencies:
       - name: Credit risk model building and evaluation
-        evidenceExpected: Credit risk models built and evaluated with documented performance metrics
+        evidenceExpected: Notebooks, evaluation sets, model cards, results write-ups showing credit risk models built and evaluated
         weight: 50
         level: 4
         type: mandatory
@@ -35,7 +36,7 @@ recorded:
             end: 47
         claim: false
       - name: Data pipeline ownership and management
-        evidenceExpected: Data pipelines designed, maintained, and documented for credit risk models
+        evidenceExpected: Notebooks or documentation showing data pipelines designed, built, and maintained feeding credit risk models
         weight: 30
         level: 4
         type: mandatory
@@ -46,7 +47,7 @@ recorded:
             end: 90
         claim: false
       - name: Experimental design for policy testing
-        evidenceExpected: Experiment designs and results testing policy changes impacting credit risk
+        evidenceExpected: Experiment plans or results write-ups demonstrating design and execution of experiments to test policy changes
         weight: 20
         level: 3
         type: mandatory
@@ -60,28 +61,29 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Statistical programming languages (e.g., Python, R)
-        evidenceExpected: Code repositories or projects showing use of statistical programming languages for data science
+      - name: Knowledge of financial regulations and compliance
+        evidenceExpected:
+          Documentation or reports showing application of financial regulations in credit risk modelling or
+          policy experiments
         weight: 30
         level: 3
         type: desirable
-        why:
-          The description implies data science and modelling work but does not specify programming languages used, which are
-          essential for implementation.
+        why: The job involves credit risk and policy changes but does not mention knowledge of financial regulations or
+          compliance, which is often critical in this domain.
         citations:
           - sourceId: S1
             quote: You will build and evaluate credit risk models.
             start: 0
             end: 47
         claim: false
-      - name: Domain knowledge of credit risk and financial services
-        evidenceExpected: Documentation or projects demonstrating understanding of credit risk and financial services domain
+      - name: Python programming for data science
+        evidenceExpected: Notebooks or code repositories showing Python code for data processing, modelling, and evaluation
         weight: 20
         level: 3
         type: desirable
         why:
-          The job focuses on credit risk models and policy testing, implying a need for domain knowledge not explicitly
-          stated.
+          The job requires building models and data pipelines but does not specify programming languages; Python is commonly
+          used in data science and machine learning.
         citations:
           - sourceId: S1
             quote: You will build and evaluate credit risk models.
@@ -95,5 +97,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Statistical programming languages (e.g., Python, R): null
-      Domain knowledge of credit risk and financial services: null
+      Knowledge of financial regulations and compliance: null
+      Python programming for data science: null

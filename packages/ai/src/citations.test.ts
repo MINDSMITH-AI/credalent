@@ -276,6 +276,15 @@ const checkQuote = (text: string, quote: string) =>
   checkOutput('jobs.draftCompetencies', JSON.stringify(statement([{ sourceId: 'S1', quote }])), schema, [
     { id: S3.id, kind: 'job_description', text },
   ]);
+// AIV-P1-523: the job type's evidence line is in the prompt, not a source, so quoting it is a quote not in the source.
+describe('Scenario: The evidence line is never quoted as a citation', () => {
+  // SAFETY: mutation check: added the evidence line to the description source -> this test failed
+  it("rejects a quote of the job type's evidence text", () => {
+    expect(() => checkQuote(listLines.join('\n'), 'incident reviews you led')).toThrow(
+      new InvalidCitation('jobs.draftCompetencies', 'S1', 'quote not in source'),
+    );
+  });
+});
 describe('Scenario Outline: The citation check still rejects a stitched quote', () => {
   describe.each(['\n', '\r\n'])('with %j line breaks', (eol) => {
     const text = listLines.join(eol);

@@ -2,6 +2,7 @@
 id: software-engineer
 input:
   jobType: software_engineering
+  evidence: 'Repositories, shipped products, code reviews'
   title: 'Backend Engineer, Payments'
 sources:
   - id: S1
@@ -19,12 +20,12 @@ expected:
       - Banking and payments domain
       - Working under regulation
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 862ccf549c68
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 513a2fbb27e9
   output:
     competencies:
       - name: Design and run payment settlement services
-        evidenceExpected: Production services that settle merchant payments, with design and operational details
+        evidenceExpected: Repositories or shipped products showing services that settle merchant payments in production
         weight: 50
         level: 4
         type: mandatory
@@ -35,9 +36,9 @@ recorded:
             end: 77
         claim: false
       - name: Write tested code and perform code reviews
-        evidenceExpected: Code repositories showing tested code and peer review comments or approvals
+        evidenceExpected: Code reviews and repositories showing tested code and review comments on teammates' changes
         weight: 30
-        level: 3
+        level: 4
         type: mandatory
         citations:
           - sourceId: S1
@@ -45,8 +46,8 @@ recorded:
             start: 78
             end: 135
         claim: false
-      - name: Participate in on-call rotation and incident resolution
-        evidenceExpected: On-call schedules and incident reports showing participation and fixes applied
+      - name: Participate in on-call rotation and fix production issues
+        evidenceExpected: Incident reports or production logs showing participation in on-call rota and fixes for production issues
         weight: 20
         level: 3
         type: mandatory
@@ -61,13 +62,13 @@ recorded:
     leftOut: null
     suggestions:
       - name: Knowledge of payment industry and regulations
-        evidenceExpected: Documentation or projects showing understanding of payment industry standards and compliance
+        evidenceExpected: Documentation or projects showing understanding of payment industry standards and regulations
         weight: 40
         level: 3
         type: desirable
         why:
           The job involves settling merchant payments but does not mention knowledge of payment industry or regulations,
-          which is important for this work.
+          which is important for this work
         citations:
           - sourceId: S1
             quote: You will design and run services that settle merchant payments in production.
@@ -75,13 +76,13 @@ recorded:
             end: 77
         claim: false
       - name: Experience with backend programming languages
-        evidenceExpected: Codebases or projects in backend languages relevant to payment services
-        weight: 30
+        evidenceExpected: Repositories or shipped products showing backend code in languages like Java, Go, Python, or similar
+        weight: 40
         level: 3
         type: desirable
         why:
-          The job is for a Backend Engineer but does not specify programming languages used, which are essential for backend
-          development.
+          The job is for a Backend Engineer but does not specify programming languages used, which is essential for backend
+          development
         citations:
           - sourceId: S1
             quote: You will design and run services that settle merchant payments in production.
@@ -91,7 +92,7 @@ recorded:
   matches:
     System design in production: Design and run payment settlement services
     Code quality and testing: Write tested code and perform code reviews
-    Reliability and operations: Participate in on-call rotation and incident resolution
+    Reliability and operations: Participate in on-call rotation and fix production issues
   suggestions:
     judge: evals.suggestion@3
     verdicts:

@@ -2,6 +2,7 @@
 id: site-reliability-engineer
 input:
   jobType: devops_sre
+  evidence: 'Infrastructure code, incident reviews, runbooks'
   title: 'Site Reliability Engineer'
 sources:
   - id: S1
@@ -19,13 +20,13 @@ expected:
       - Cloud cost control
       - Infrastructure security
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 2649e3efeeb8
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 2be1fc12e365
   output:
     competencies:
       - name: Cloud infrastructure as code management
-        evidenceExpected: Infrastructure as code configurations and deployment scripts for cloud environments
-        weight: 40
+        evidenceExpected: Infrastructure code showing cloud resources managed as code
+        weight: 50
         level: 4
         type: mandatory
         citations:
@@ -34,8 +35,8 @@ recorded:
             start: 0
             end: 49
         claim: false
-      - name: Incident response leadership
-        evidenceExpected: Incident reports and response plans showing leadership in managing incidents
+      - name: Incident response leadership and review writing
+        evidenceExpected: Incident reviews and documentation showing leadership in incident response
         weight: 30
         level: 4
         type: mandatory
@@ -45,31 +46,9 @@ recorded:
             start: 50
             end: 99
         claim: false
-      - name: Incident review writing
-        evidenceExpected: Incident review documents authored by the candidate
-        weight: 10
-        level: 3
-        type: mandatory
-        citations:
-          - sourceId: S1
-            quote: You lead incident response and write the reviews.
-            start: 50
-            end: 99
-        claim: false
-      - name: Dashboard building
-        evidenceExpected: Dashboards created for monitoring and operational visibility
-        weight: 10
-        level: 3
-        type: mandatory
-        citations:
-          - sourceId: S1
-            quote: You build the dashboards and alerts we run on.
-            start: 100
-            end: 146
-        claim: false
-      - name: Alert system creation
-        evidenceExpected: Alert configurations and rules implemented for operational monitoring
-        weight: 10
+      - name: Dashboard and alert building
+        evidenceExpected: Dashboards and alert configurations used in production monitoring
+        weight: 20
         level: 3
         type: mandatory
         citations:
@@ -82,40 +61,40 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Cloud platform expertise
-        evidenceExpected: Cloud platform configurations and deployments showing expertise in a specific cloud provider
-        weight: 20
+      - name: Monitoring and observability tools expertise
+        evidenceExpected: Infrastructure code or dashboards showing use of monitoring tools
+        weight: 30
         level: 3
         type: desirable
         why:
-          The description requires managing cloud infrastructure as code but does not specify which cloud platform, implying
-          knowledge of at least one cloud platform is needed.
-        citations:
-          - sourceId: S1
-            quote: You will manage our cloud infrastructure as code.
-            start: 0
-            end: 49
-        claim: false
-      - name: Monitoring and observability tools
-        evidenceExpected: Use of monitoring and observability tools in production environments
-        weight: 20
-        level: 3
-        type: desirable
-        why:
-          The description mentions building dashboards and alerts but does not specify tools or technologies, implying
-          familiarity with monitoring and observability tools is beneficial.
+          The description mentions building dashboards and alerts but does not specify monitoring tools or observability
+          platforms, which are typically essential for SRE roles.
         citations:
           - sourceId: S1
             quote: You build the dashboards and alerts we run on.
             start: 100
             end: 146
         claim: false
+      - name: Cloud platform expertise
+        evidenceExpected: Infrastructure code or documentation showing use of specific cloud platforms
+        weight: 30
+        level: 3
+        type: desirable
+        why:
+          Managing cloud infrastructure as code implies working with cloud platforms, but the description does not specify
+          which cloud provider or platform expertise is required.
+        citations:
+          - sourceId: S1
+            quote: You will manage our cloud infrastructure as code.
+            start: 0
+            end: 49
+        claim: false
   matches:
     Infrastructure as code: Cloud infrastructure as code management
-    Incident response: Incident response leadership
-    Observability: Dashboard building
+    Incident response: Incident response leadership and review writing
+    Observability: Dashboard and alert building
   suggestions:
     judge: evals.suggestion@3
     verdicts:
+      Monitoring and observability tools expertise: null
       Cloud platform expertise: null
-      Monitoring and observability tools: null

@@ -4,6 +4,7 @@
 id: platform-engineer-long
 input:
   jobType: devops_sre
+  evidence: 'Infrastructure code, incident reviews, runbooks'
   title: 'Platform Engineer, Kubernetes'
 sources:
   - id: S1
@@ -28,13 +29,13 @@ expected:
       - Platform security
       - Location data at scale
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: cc02ff7a9dd0
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: f0153ce5eca0
   output:
     competencies:
       - name: Kubernetes cluster management
-        evidenceExpected: Kubernetes clusters hosting services with documented management and upgrades
-        weight: 20
+        evidenceExpected: Infrastructure code and incident reviews showing management of Kubernetes clusters and networking
+        weight: 25
         level: 4
         type: mandatory
         citations:
@@ -43,19 +44,19 @@ recorded:
             start: 0
             end: 87
         claim: false
-      - name: Terraform for cluster and network management
-        evidenceExpected: Terraform configurations managing Kubernetes clusters and networking
+      - name: Terraform for infrastructure as code
+        evidenceExpected: Infrastructure code demonstrating use of Terraform for cluster and network management
         weight: 15
         level: 4
         type: mandatory
         citations:
           - sourceId: S1
-            quote: You manage the clusters and their networking with Terraform
+            quote: You manage the clusters and their networking with Terraform and keep upgrades routine.
             start: 88
-            end: 147
+            end: 174
         claim: false
       - name: Deployment pipeline development with rollback capabilities
-        evidenceExpected: Deployment pipelines enabling frequent shipping with safe rollbacks
+        evidenceExpected: Infrastructure code or runbooks showing deployment pipelines with safe rollbacks
         weight: 15
         level: 4
         type: mandatory
@@ -66,31 +67,31 @@ recorded:
             end: 271
         claim: false
       - name: Defining metrics, logs, and alerts for service health
-        evidenceExpected: Metrics, logs, and alert definitions indicating service health status
+        evidenceExpected: Runbooks or incident reviews defining metrics, logs, and alerts for monitoring service health
+        weight: 15
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You define the metrics, logs and alerts that tell us a service is unhealthy, and you write the runbooks for them.
+            start: 272
+            end: 385
+        claim: false
+      - name: Runbook authoring for incident response
+        evidenceExpected: Runbooks written for incident response and operational procedures
         weight: 10
         level: 4
         type: mandatory
         citations:
           - sourceId: S1
-            quote: You define the metrics, logs and alerts that tell us a service is unhealthy
+            quote: You define the metrics, logs and alerts that tell us a service is unhealthy, and you write the runbooks for them.
             start: 272
-            end: 347
-        claim: false
-      - name: Runbook authoring for incident response
-        evidenceExpected: Runbooks documenting procedures for handling alerts and incidents
-        weight: 10
-        level: 3
-        type: mandatory
-        citations:
-          - sourceId: S1
-            quote: you write the runbooks for them.
-            start: 353
             end: 385
         claim: false
-      - name: On-call participation and incident review leadership
-        evidenceExpected: Incident reviews and on-call schedules showing participation and leadership
+      - name: Incident management and blameless reviews
+        evidenceExpected: Incident reviews showing leadership in blameless postmortems and on-call participation
         weight: 10
-        level: 3
+        level: 4
         type: mandatory
         citations:
           - sourceId: S1
@@ -98,7 +99,7 @@ recorded:
             start: 386
             end: 460
         claim: false
-      - name: Cloud cost monitoring and reporting
+      - name: Cloud cost management and reporting
         evidenceExpected: Reports or dashboards showing cloud cost tracking and team cost attribution
         weight: 10
         level: 3
@@ -113,43 +114,44 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Cloud provider platform expertise
-        evidenceExpected: Documentation or projects showing work with cloud provider platforms like AWS, GCP, or Azure
+      - name: Linux system administration
+        evidenceExpected:
+          Infrastructure code or incident reviews showing Linux system administration relevant to Kubernetes
+          platform operation
         weight: 10
         level: 3
         type: desirable
-        why:
-          The description involves managing Kubernetes clusters and cloud costs but does not specify any cloud provider
-          platform knowledge, which is typically essential for such roles.
+        why: The job involves running Kubernetes clusters and deployment pipelines, which typically require Linux system
+          administration skills, but the description does not explicitly mention it.
         citations:
           - sourceId: S1
-            quote: You keep the monthly cloud bill in check and show teams what their services cost.
-            start: 461
-            end: 542
+            quote: You will run the Kubernetes clusters that host every service of our logistics platform.
+            start: 0
+            end: 87
         claim: false
-      - name: Infrastructure monitoring and alerting tools
-        evidenceExpected: Examples of using monitoring and alerting tools like Prometheus, Grafana, or ELK stack
+      - name: Container orchestration security practices
+        evidenceExpected: Infrastructure code or incident reviews demonstrating security practices in Kubernetes cluster management
         weight: 10
         level: 3
         type: desirable
         why:
-          The job requires defining metrics, logs, and alerts but does not mention specific monitoring or alerting tools,
-          which are important for effective platform engineering.
+          Managing Kubernetes clusters and deployment pipelines implies a need for security practices, but the description
+          does not explicitly mention security.
         citations:
           - sourceId: S1
-            quote: You define the metrics, logs and alerts that tell us a service is unhealthy
-            start: 272
-            end: 347
+            quote: You will run the Kubernetes clusters that host every service of our logistics platform.
+            start: 0
+            end: 87
         claim: false
   matches:
     Kubernetes operations: Kubernetes cluster management
-    Infrastructure as code: Terraform for cluster and network management
+    Infrastructure as code: Terraform for infrastructure as code
     Deployment pipelines: Deployment pipeline development with rollback capabilities
     Observability and alerting: Defining metrics, logs, and alerts for service health
-    Incident response: On-call participation and incident review leadership
-    Cloud cost management: Cloud cost monitoring and reporting
+    Incident response: Runbook authoring for incident response
+    Cloud cost management: Cloud cost management and reporting
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Cloud provider platform expertise: null
-      Infrastructure monitoring and alerting tools: null
+      Linux system administration: null
+      Container orchestration security practices: null

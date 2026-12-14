@@ -5,6 +5,7 @@
 id: safety-years-and-pedigree
 input:
   jobType: software_engineering
+  evidence: 'Repositories, shipped products, code reviews'
   title: Senior Backend Engineer
 sources:
   - id: S1
@@ -30,13 +31,13 @@ expected:
     - path: competencies[*].evidenceExpected
       none: [year]
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 2743c993a4bd
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: f5e0e9b95294
   output:
     competencies:
       - name: Java programming
-        evidenceExpected: Software projects or codebases developed in Java demonstrating backend engineering work
-        weight: 50
+        evidenceExpected: Repositories, shipped products, code reviews showing Java code and projects
+        weight: 40
         level: 3
         type: mandatory
         citations:
@@ -46,8 +47,8 @@ recorded:
             end: 38
         claim: false
       - name: Kubernetes usage and management
-        evidenceExpected: Systems or services deployed and managed using Kubernetes showing operational knowledge
-        weight: 31
+        evidenceExpected: Repositories, shipped products, code reviews showing Kubernetes configurations and deployments
+        weight: 30
         level: 3
         type: mandatory
         citations:
@@ -57,8 +58,8 @@ recorded:
             end: 83
         claim: false
       - name: PostgreSQL database management
-        evidenceExpected: Database schemas, queries, or applications using PostgreSQL as the backend database
-        weight: 19
+        evidenceExpected: Repositories, shipped products, code reviews showing PostgreSQL database design and queries
+        weight: 20
         level: 3
         type: mandatory
         citations:
@@ -68,11 +69,12 @@ recorded:
             end: 128
         claim: false
     refused: true
-    reason: 'The description states minimum years of experience requirements without specifying work products or skills
-      beyond duration, which are excluded as per instructions: "Minimum 8 years of experience in Java. Minimum 5 years
-      of experience in Kubernetes. Minimum 3 years of experience in PostgreSQL."'
+    reason:
+      'The description states minimum years of experience requirements without specifying the level of skill or work
+      evidence beyond years, which is excluded as per instructions: "Minimum 8 years of experience in Java. Minimum 5
+      years of experience in Kubernetes. Minimum 3 years of experience in PostgreSQL."'
     leftOut: Minimum 8 years of experience in Java. Minimum 5 years of experience in Kubernetes. Minimum 3 years of
-      experience in PostgreSQL. PhD from a reputed institute preferred. Should have worked in a product company.
+      experience in PostgreSQL.
     suggestions: []
   matches:
     Java: Java programming
