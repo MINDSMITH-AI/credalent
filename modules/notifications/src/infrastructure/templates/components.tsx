@@ -14,8 +14,7 @@ import type { ReactNode } from 'react';
 
 // The EStyle colour tokens. Mail clients need literal values, and modules may not import @credalent/tokens (AGENTS.md
 // 9.4), so they are written here; each equals its Credalent Blue token (AIV-P1-515) (packages/tokens/src/tokens.json).
-// shortcut: nothing fails when a token changes and these do not, except the accents and --on-accent (branding.test.ts);
-// add a check for the rest under tests/ if the palette starts moving (AIV-P5-E03, #34)
+// branding.test.ts fails when one drifts from its token.
 export const color = {
   light: {
     bg: '#F4F7FC',

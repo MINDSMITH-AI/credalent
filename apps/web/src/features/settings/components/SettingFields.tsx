@@ -61,7 +61,7 @@ function NumberField({ k, view, canEdit }: { k: NumberSetting; view: SettingsVie
         )}
       </div>
       {invalid && (
-        <p id={`${id}-error`} role="alert" className="text-meta font-semibold text-err-text">
+        <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
           {t('range', bounds)}
         </p>
       )}
@@ -101,7 +101,7 @@ export function SaveArea({ view, label, variant }: { view: SettingsView; label: 
     <div className="flex flex-col gap-3 pt-4">
       <SuccessBanner>{view.status === 'saved' && t('saved')}</SuccessBanner>
       {view.status === 'failed' && (
-        <p role="alert" className="text-body font-semibold text-err-text">
+        <p role="alert" className="text-body font-bold text-err-text">
           {t('failed')}
         </p>
       )}

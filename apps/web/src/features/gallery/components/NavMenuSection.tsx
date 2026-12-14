@@ -19,7 +19,7 @@ export function NavMenuSection() {
                 <li key={link}>
                   <a
                     href="#navmenu"
-                    className="inline-flex min-h-11 items-center px-1.5 font-medium text-text-2 hover:text-text"
+                    className="inline-flex min-h-11 items-center px-1.5 font-normal text-text-2 hover:text-text"
                   >
                     {link}
                   </a>

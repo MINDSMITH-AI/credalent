@@ -1,6 +1,15 @@
 import type { CompetencyResult } from '@credalent/assessment';
 import { describe, expect, it } from 'vitest';
-import { claimedLevels, LABEL_LINE, needRows, needSummary, radarLabel, radarShape, type NeedRow } from './needs.ts';
+import {
+  claimedLevels,
+  needRows,
+  needSummary,
+  radarLabel,
+  radarPoint,
+  RADAR,
+  radarShape,
+  type NeedRow,
+} from './needs.ts';
 
 // AIV-P1-044. Sara as the Candidate artboard draws her: [name, weight, proven, claimed, needed].
 const SARA: [string, number, number, number, number][] = [
@@ -127,8 +136,11 @@ const levels = (proven: number[], claimed: number[]) =>
   claimedLevels(proven.map((p, i) => ({ ...row(p, claimed[i] ?? 0, 3), competencyId: `c${i}` })));
 
 describe('radarShape', () => {
-  it("draws the artboard's backed shape for Sara's six levels", () => {
-    expect(radarShape([5, 5, 3, 3, 1, 0])).toBe('270,70 365.3,125 327.2,213 270,246 250.9,191 270,180');
+  it("draws Sara's six levels from the centre, level 5 on the outer ring", () => {
+    expect(radarShape([5, 5, 3, 3, 1, 0]).split(' ')).toEqual(
+      [5, 5, 3, 3, 1, 0].map((level, i) => radarPoint(i, 6, (level / RADAR.levels) * RADAR.r).join(',')),
+    );
+    expect(radarPoint(0, 6, RADAR.r)).toEqual([360, 95]);
   });
 
   // AIV-P1-172 "The claimed outline is a whole shape".
@@ -143,18 +155,15 @@ describe('radarLabel (AIV-P1-165 §11)', () => {
   it.each([
     ['Arabic NLP', ['Arabic NLP']],
     ['Retrieval and evaluation', ['Retrieval and', 'evaluation']],
-    // AIV-P1-172: three lines, so the rubric's names stay whole.
-    ['Working with engineering and design', ['Working with', 'engineering and', 'design']],
     ['LLM system deployment and reliability', ['LLM system', 'deployment and', 'reliability']],
-    ['Cloud infrastructure management', ['Cloud', 'infrastructure', 'management']],
-    ['Internationalisation', ['Internationalisat…']],
-    ['Working with engineering, design and research teams', ['Working with', 'engineering,', 'design and resear…']],
+    // AIV-P1-530: never cut, however long the name or the word.
+    ['Internationalisation', ['Internationalisation']],
+    [
+      'Working with engineering, design and research teams',
+      ['Working with', 'engineering, design', 'and research teams'],
+    ],
   ])('%s -> %j', (name, lines) => {
     expect(radarLabel(name)).toEqual(lines);
-  });
-
-  it('never gives a line the chart has no room for', () => {
-    for (const name of ['Cost and reliability', 'LLM systems in production at scale', 'A'.repeat(60)])
-      for (const line of radarLabel(name)) expect(line.length).toBeLessThanOrEqual(LABEL_LINE);
+    expect(radarLabel(name).join(' ')).toBe(name);
   });
 });

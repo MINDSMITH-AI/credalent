@@ -56,7 +56,7 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
       target="_blank"
       rel="noopener noreferrer"
       onClick={open(view.link)}
-      className="inline-flex min-h-10 items-center rounded-xs text-meta font-medium underline underline-offset-3"
+      className="inline-flex min-h-11 items-center rounded-xs text-meta font-normal underline underline-offset-3"
     >
       {t('mcpWidgets.candidate.open')}
     </a>
@@ -71,7 +71,7 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
     <main className="flex flex-col gap-4 p-4 text-body text-text">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h1 className="text-body font-semibold">{view.name}</h1>
+          <h1 className="text-body font-bold">{view.name}</h1>
           {profileLink}
         </div>
         {view.score ? (
@@ -98,14 +98,14 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
 
       {view.competencies.length > 0 && (
         <section aria-labelledby="competencies" className="flex flex-col gap-2">
-          <h2 id="competencies" className="text-meta font-semibold text-text-2">
+          <h2 id="competencies" className="text-meta font-bold text-text-2">
             {t('mcpWidgets.candidate.competencies')}
           </h2>
           <ul className="flex flex-col divide-y divide-border">
             {view.competencies.map((competency) => (
               <li key={competency.name} className="flex flex-col gap-2 py-3">
                 <div>
-                  <h3 className="font-semibold">{competency.name}</h3>
+                  <h3 className="font-bold">{competency.name}</h3>
                   <p className="text-meta text-text-2">{competency.text}</p>
                 </div>
                 {competency.evidence.map((evidence) => (
@@ -124,7 +124,7 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
 
       {view.gaps.length > 0 && (
         <section aria-labelledby="gaps" className="flex flex-col gap-2">
-          <h2 id="gaps" className="text-meta font-semibold text-text-2">
+          <h2 id="gaps" className="text-meta font-bold text-text-2">
             {t('mcpWidgets.candidate.gaps')}
           </h2>
           <ul className="flex flex-col gap-1.5">
@@ -145,7 +145,7 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
             {requesting && <p className="text-meta text-text-2">{t('mcpWidgets.candidate.requesting')}</p>}
             {reply && (
               <Card tone="inset" contentClassName="flex flex-col gap-1">
-                {reply.preview && <p className="font-semibold">{t('mcpWidgets.candidate.preview')}</p>}
+                {reply.preview && <p className="font-bold">{t('mcpWidgets.candidate.preview')}</p>}
                 <p className="text-meta whitespace-pre-line">{reply.text}</p>
                 {reply.preview && reply.link && (
                   <p className="text-meta text-text-2">
@@ -155,7 +155,7 @@ export function CandidateCard({ view, requesting, reply, failed, onRequestEviden
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={open(reply.link)}
-                      className="inline-flex min-h-10 items-center rounded-xs font-medium text-text underline underline-offset-3"
+                      className="inline-flex min-h-11 items-center rounded-xs font-normal text-text underline underline-offset-3"
                     >
                       {t('mcpWidgets.candidate.openRequest')}
                     </a>
@@ -202,7 +202,7 @@ function Evidence({
         rel="noopener noreferrer"
         aria-label={t('mcpWidgets.candidate.openSource', { source: reference })}
         onClick={onOpen(citation.link)}
-        className="inline-flex min-h-10 items-center self-start rounded-xs text-meta underline underline-offset-3"
+        className="inline-flex min-h-11 items-center self-start rounded-xs text-meta underline underline-offset-3"
       >
         {reference}
       </a>

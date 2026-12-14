@@ -67,7 +67,7 @@ export function ListedProfiles({
                 </p>
               )}
               <p className="max-w-[72ch] text-meta text-text-2">
-                <strong className="font-semibold text-text">{t('candidateProfile.limit')}</strong>{' '}
+                <strong className="font-bold text-text">{t('candidateProfile.limit')}</strong>{' '}
                 {t(`candidateProfile.listedProfile.${claim.status === 'pending' ? 'pendingLimit' : 'limit'}`)}
               </p>
               {claim.readerAppUnavailable && <AppUnavailableLine />}
@@ -107,7 +107,7 @@ export function ListedProfiles({
               </div>
               {link.url && <p className="font-mono text-meta break-all text-text-2">{link.url}</p>}
               <p className="max-w-[72ch] text-meta text-text-2">
-                <strong className="font-semibold text-text">{t('candidateProfile.limit')}</strong>{' '}
+                <strong className="font-bold text-text">{t('candidateProfile.limit')}</strong>{' '}
                 {t(link.via === 'portal' ? 'candidateProfile.cvLink.limitAnswer' : 'candidateProfile.cvLink.limit')}
               </p>
               {/* A link sent as an answer is not asked about again: the candidate has just been asked (AIV-P1-500). */}

@@ -91,7 +91,7 @@ export function Statements({
   const sources = numberedSources(citations);
   return (
     <div className="flex flex-col gap-1">
-      <span id={titleId} className="text-meta font-semibold text-text-2">
+      <span id={titleId} className="text-meta font-bold text-text-2">
         {title}
       </span>
       {statements.length === 0 ? (
@@ -182,7 +182,7 @@ export function Needs({ title, rows, empty }: { title: string; rows: NeedRow[]; 
   const titleId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <span id={titleId} className="text-meta font-semibold text-text-2">
+      <span id={titleId} className="text-meta font-bold text-text-2">
         {title}
       </span>
       {rows.length === 0 ? (

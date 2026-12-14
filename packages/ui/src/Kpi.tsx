@@ -40,8 +40,9 @@ export function Kpi({
   error,
 }: KpiProps) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface p-5 shadow-1">
-      <p className="flex items-center justify-between gap-3 text-label text-text-2">
+    <div className="flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface p-5 shadow-1">
+      {/* Fixed rows, so the figures of neighbouring cards sit at one height with or without a tile. */}
+      <p className="flex min-h-8.5 items-center justify-between gap-3 text-label text-text-2">
         {label}
         {icon}
       </p>
@@ -49,24 +50,26 @@ export function Kpi({
         <p className="text-body text-text">{error}</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <p className="flex min-h-13 items-baseline gap-1.5">
             {value !== null && (
-              <span className="text-metric text-text tabular-nums">
-                {value}
-                {unit && <small className="ms-1 text-lg tracking-tight text-text-3">{unit}</small>}
-              </span>
+              <>
+                <span className="text-metric text-text tabular-nums">{value}</span>
+                {unit && <small className="text-body text-text-2">{unit}</small>}
+              </>
             )}
+          </p>
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-text-2">
             {/* No figure: the marker's words alone say so, never a 0. */}
             {value === null ? (
               <ValueBasis basis="not-available" label={notAvailableLabel} />
             ) : (
               <ValueBasis basis={basis} label={basisLabel} />
             )}
-          </div>
-          {detail && <p className="text-meta text-text-3">{detail}</p>}
+            {detail && <span>{detail}</span>}
+          </p>
         </>
       )}
-      {action && <div className="mt-auto pt-1 text-body font-medium">{action}</div>}
+      {action && <div className="mt-auto pt-1 text-body">{action}</div>}
     </div>
   );
 }

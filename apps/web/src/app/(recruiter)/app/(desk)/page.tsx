@@ -47,7 +47,7 @@ export default async function DeskPage() {
         title={t('shell.nav.desk')}
         description={
           <>
-            <span className="font-semibold text-text">{`${t('desk.simple.title', { part: desk.part, named: firstName ? 'yes' : 'no', name: firstName })}.`}</span>{' '}
+            <span className="font-bold text-text">{`${t('desk.simple.title', { part: desk.part, named: firstName ? 'yes' : 'no', name: firstName })}.`}</span>{' '}
             <span>{t('desk.simple.lead', { today: desk.today, count: needsYou(desk) })}</span>
           </>
         }

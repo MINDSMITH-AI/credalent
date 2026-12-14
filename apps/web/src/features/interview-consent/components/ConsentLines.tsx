@@ -52,7 +52,7 @@ export function ConsentWording({ version }: { version: string }) {
   if (version !== 'interview-consent@1') return null;
   return (
     <details className="text-meta text-text-2">
-      <summary className="min-h-10 cursor-pointer font-semibold hover:text-text">{label('asked')}</summary>
+      <summary className="min-h-11 cursor-pointer font-bold hover:text-text">{label('asked')}</summary>
       <div className="flex max-w-[62ch] flex-col gap-2 pb-2">
         <p>{t('transcriptionQuestion')}</p>
         <p>{t('transcriptionDetail')}</p>

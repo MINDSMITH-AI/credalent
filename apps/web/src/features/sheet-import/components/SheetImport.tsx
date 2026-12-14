@@ -265,7 +265,7 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
       />
       {notes.length > 0 && (
         <section aria-labelledby="sheet-notes" className="flex flex-col gap-2">
-          <h4 id="sheet-notes" className="text-meta font-semibold text-text">
+          <h4 id="sheet-notes" className="text-meta font-bold text-text">
             {t('notes')}
           </h4>
           <ul className="flex flex-col gap-1">

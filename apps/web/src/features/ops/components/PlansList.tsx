@@ -39,7 +39,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
     header: t('columns.plan'),
     cell: (row) => (
       <span className="flex flex-col">
-        <span className="font-semibold text-text">{row.name}</span>
+        <span className="font-bold text-text">{row.name}</span>
         <span className="text-meta text-text-2">{row.description}</span>
       </span>
     ),
@@ -51,7 +51,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
       const { amount, rest } = text.price(row);
       return (
         <span className="flex flex-col">
-          <span className="font-semibold text-text">{amount}</span>
+          <span className="font-bold text-text">{amount}</span>
           <span className="text-meta text-text-2">{rest}</span>
         </span>
       );

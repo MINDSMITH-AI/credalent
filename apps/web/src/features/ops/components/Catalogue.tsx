@@ -9,25 +9,25 @@ type Entry = PackJobType['core'][number];
 
 const LEVELS = [1, 3, 5] as const;
 const summary =
-  'flex min-h-10 cursor-pointer items-center gap-2 rounded-control px-2 font-semibold text-text pointer-coarse:min-h-11';
+  'flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 font-bold text-text pointer-coarse:min-h-11';
 
 /** One competency: what it means, the evidence that counts and its level guide. Always desirable. */
 function CatalogueEntry({ entry }: { entry: Entry }) {
   const t = useTranslations('ops.catalogue');
   return (
     <li className="flex flex-col gap-2 border-t border-border pt-3">
-      <h4 className="text-body font-semibold text-text">{entry.name}</h4>
+      <h4 className="text-body font-bold text-text">{entry.name}</h4>
       <p className="text-body text-text-2">{entry.meaning}</p>
       <p className="flex flex-wrap gap-2">
         <Chip>{t('desirable')}</Chip>
         <Chip>{t('levelNeeded', { level: entry.levelNeeded })}</Chip>
       </p>
       <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_1fr]">
-        <dt className="text-meta font-semibold text-text-2">{t('evidence')}</dt>
+        <dt className="text-meta font-bold text-text-2">{t('evidence')}</dt>
         <dd className="text-body text-text">{entry.evidence}</dd>
         {LEVELS.map((level) => (
           <div key={level} className="contents">
-            <dt className="text-meta font-semibold text-text-2">{t('level', { level })}</dt>
+            <dt className="text-meta font-bold text-text-2">{t('level', { level })}</dt>
             <dd className="text-body text-text">{entry.levels[level]}</dd>
           </div>
         ))}
@@ -40,7 +40,7 @@ function EntryGroup({ title, entries }: { title: string; entries: readonly Entry
   if (!entries.length) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-meta font-semibold text-text-2">{title}</h3>
+      <h3 className="text-meta font-bold text-text-2">{title}</h3>
       <ul className="flex flex-col gap-3">
         {entries.map((entry) => (
           <CatalogueEntry key={entry.name} entry={entry} />
@@ -64,13 +64,13 @@ export function Catalogue({ view }: { view: CatalogueView }) {
           <table className="w-full text-start text-body">
             <thead className="text-meta text-text-2">
               <tr>
-                <th scope="col" className="py-2 pe-4 text-start font-semibold">
+                <th scope="col" className="py-2 pe-4 text-start font-bold">
                   {t('ops.catalogue.columns.jobType')}
                 </th>
-                <th scope="col" className="py-2 pe-4 text-start font-semibold">
+                <th scope="col" className="py-2 pe-4 text-start font-bold">
                   {t('ops.catalogue.evidence')}
                 </th>
-                <th scope="col" className="py-2 text-start font-semibold">
+                <th scope="col" className="py-2 text-start font-bold">
                   {t('ops.catalogue.columns.starters')}
                 </th>
               </tr>
@@ -78,7 +78,7 @@ export function Catalogue({ view }: { view: CatalogueView }) {
             <tbody>
               {view.jobTypes.entries.map((entry) => (
                 <tr key={entry.key} className="border-t border-border align-top">
-                  <th scope="row" className="py-2 pe-4 text-start font-semibold text-text">
+                  <th scope="row" className="py-2 pe-4 text-start font-bold text-text">
                     {entry.label}
                   </th>
                   <td className="py-2 pe-4 text-text-2">{entry.evidence}</td>

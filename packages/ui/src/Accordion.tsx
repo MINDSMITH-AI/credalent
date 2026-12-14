@@ -79,7 +79,7 @@ export function Accordion({
         <div className="flex items-center gap-4 py-3 ps-6 pe-4 text-label">
           {leading}
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-text">{title}</div>
+            <div className="font-bold text-text">{title}</div>
             {meta && <div className="text-meta text-text-2">{meta}</div>}
           </div>
           {action}
@@ -114,7 +114,7 @@ export function Accordion({
         aria-expanded={shown}
         aria-controls={panel}
         onClick={toggle}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control py-2.5 text-start font-semibold text-text"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control py-2.5 text-start font-bold text-text"
       >
         {title}
         {chevron}

@@ -34,7 +34,7 @@ export function TrustAndPilot(p: TrustAndPilotProps) {
                 <DrawnRule index={i} />
               </span>
               <h3 className="text-section">{pr.title}</h3>
-              <p className="text-[16px] leading-6 text-text-2">{pr.body}</p>
+              <p className="text-lead leading-6 text-text-2">{pr.body}</p>
             </li>
           ))}
         </ul>

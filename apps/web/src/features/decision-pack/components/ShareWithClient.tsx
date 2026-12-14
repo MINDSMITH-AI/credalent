@@ -46,13 +46,13 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
         {links.outbound && (
           <section aria-label={t('emailPreview')} className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
             <span className="flex flex-wrap items-center gap-2">
-              <span className="text-meta font-semibold text-text-2">{t('emailPreview')}</span>
+              <span className="text-meta font-bold text-text-2">{t('emailPreview')}</span>
               <Chip>{t('notSent')}</Chip>
             </span>
             <p className="text-body text-text">
               <span className="text-text-2">{t('subject')}</span> {tEmail('subject', { jobTitle: pack.job })}
             </p>
-            <p className="text-body font-semibold text-text">{tEmail('heading')}</p>
+            <p className="text-body font-bold text-text">{tEmail('heading')}</p>
             <p className="text-body text-text">
               {tEmail('intro', {
                 sender: links.sender,
@@ -162,7 +162,7 @@ export function ClientSaid({ links, candidateId }: { links: ClientLinks; candida
   if (!said) return null;
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-4">
-      <span className="text-body font-semibold text-text">{t('clientSaid', { choice: said.choice })}</span>
+      <span className="text-body font-bold text-text">{t('clientSaid', { choice: said.choice })}</span>
       <span className="text-meta text-text-2">
         {t('clientSaidBy', { client: said.link.clientName, date: said.link.respondedAt ?? said.link.sharedAt })}
       </span>

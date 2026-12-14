@@ -92,7 +92,7 @@ function Row({ job }: { job: JobCard }) {
         </span>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-meta font-semibold text-text-2">{t('best')}</span>
+        <span className="text-meta font-bold text-text-2">{t('best')}</span>
         <Score score={job.best} />
       </div>
       <Mix
@@ -160,7 +160,7 @@ export function JobCards({
           <form action={switchTo.bind(null, demo.workspaceId)} className="px-6 pb-6 text-center">
             <button
               type="submit"
-              className="inline-flex min-h-10 cursor-pointer items-center text-body font-semibold text-text underline underline-offset-2"
+              className="inline-flex min-h-11 cursor-pointer items-center text-body font-bold text-text underline underline-offset-2"
             >
               {t('demoWorkspace', { name: demo.name })}
             </button>

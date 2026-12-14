@@ -318,12 +318,12 @@ describe('DataTable structure', () => {
     // Without onSortChange or selection there are no sort buttons and no checkbox column.
     expect(screen.queryAllByRole('button')).toHaveLength(1);
     expect(screen.queryByRole('checkbox')).toBeNull();
-    // Credalent Blue: numbers align to the start, in tabular figures, in 14 px body text.
+    // Credalent Blue: numbers align to the start, in tabular figures, in 13 px text.
     const numberCell = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell')[1];
     expect(numberCell?.className).toContain('tabular-nums');
     expect(numberCell?.className).toContain('text-start');
     expect(numberCell?.className).not.toContain('text-end');
-    expect(table.className).toContain('text-sm');
+    expect(table.className).toContain('text-meta');
     // 24 px at the first and last cell of a row.
     const cells = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell');
     expect(cells[0]?.className).toContain('first:ps-6');
@@ -615,4 +615,23 @@ describe('the card breakpoint', () => {
     );
     expect(queries).toContain('(max-width: 767.98px)');
   });
+});
+
+// AIV-P1-530: a narrow column such as "Up to" is given its width, and its header stays on one line.
+// SAFETY: mutation check: dropped the header's style -> this test failed
+it('a column width is set on its header, which never wraps', () => {
+  render(
+    <DataTable
+      caption="Widths"
+      columns={[{ id: 'upTo', header: 'Up to', cell: () => 1, width: '8rem' }]}
+      rows={[{ id: 'a' }]}
+      getRowId={(row) => row.id}
+      emptyMessage="None"
+    />,
+  );
+  const header = screen.getByRole('columnheader', { name: 'Up to' });
+  expect(header.style.width).toBe('8rem');
+  expect(header.className).toContain('whitespace-nowrap');
+  // The table marks itself dense: the one place a compact button is 36px.
+  expect(screen.getByRole('table').hasAttribute('data-dense')).toBe(true);
 });

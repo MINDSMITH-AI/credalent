@@ -175,10 +175,10 @@ export function ClientPage({
         </ol>
         <SharedCard as="section" contentClassName="grid gap-7 md:grid-cols-2">
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-section font-semibold">{t('sideBySide')}</h2>
+            <h2 className="font-display text-section font-bold">{t('sideBySide')}</h2>
             {page.members.map((m) => (
               <div key={m.candidateId} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-center gap-3">
-                <span className="font-semibold">{m.name ?? tr('ranking.unnamed')}</span>
+                <span className="font-bold">{m.name ?? tr('ranking.unnamed')}</span>
                 {/* The backed score only: the link stores no claim range, so the bar has no hatched part. */}
                 <ScoreWithUncertainty
                   compact
@@ -194,7 +194,7 @@ export function ClientPage({
             ))}
           </div>
           <div className="flex flex-col gap-2.5 text-body text-text-2">
-            <h2 className="font-display text-section font-semibold text-text">{t('meaning')}</h2>
+            <h2 className="font-display text-section font-bold text-text">{t('meaning')}</h2>
             <p>
               {t.rich(page.interviewed ? 'matchWithInterviews' : 'match', {
                 skills: page.members[0]?.atLevel.of ?? 0,

@@ -54,7 +54,7 @@ export function JoinFields({
       />
       {join.willJoin && (
         <fieldset className="flex flex-col gap-2" aria-describedby={toFix ? `${id}-fix` : undefined}>
-          <legend className="mb-1 text-meta font-semibold text-text">
+          <legend className="mb-1 text-meta font-bold text-text">
             {t('times', { name, timeZone: zoneLabel(timeZone) })}
           </legend>
           {join.times.map((time, i) => (

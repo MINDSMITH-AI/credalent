@@ -25,11 +25,11 @@ const notYet = (t: Translate) => (
 // The arrow between two steps: an ink line and head, from the artboard's `.fb:after` and `:before` (wide screens only).
 const ARROW =
   'xl:after:absolute xl:after:-end-6 xl:after:top-1/2 xl:after:h-0.5 xl:after:w-5 xl:after:bg-text xl:after:content-[""] ' +
-  'xl:before:absolute xl:before:-end-[26px] xl:before:top-[calc(50%-5px)] xl:before:border-[6px] xl:before:border-transparent ' +
+  'xl:before:absolute xl:before:-end-[26px] xl:before:top-[calc(50%-5px)] xl:before:border-6 xl:before:border-transparent ' +
   'xl:before:border-s-text xl:before:content-[""]';
 
 const groupHeading = (t: Translate) => (row: FeatureMasterRow) => (
-  <span className="font-bold uppercase tracking-[.04em] text-text-2">{t(`groups.${row.group}`)}</span>
+  <span className="font-bold uppercase tracking-wide text-text-2">{t(`groups.${row.group}`)}</span>
 );
 
 const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
@@ -38,8 +38,8 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
     header: t('columns.feature'),
     cell: (row) => (
       <span className="flex flex-col">
-        <span className="font-semibold text-text">{row.label}</span>
-        <span className="font-mono text-[12px] text-text-2">{row.key}</span>
+        <span className="font-bold text-text">{row.label}</span>
+        <span className="font-mono text-chip text-text-2">{row.key}</span>
       </span>
     ),
   },
@@ -61,7 +61,7 @@ const featureColumns = (t: Translate): DataTableColumn<FeatureMasterRow>[] => [
         {row.routes.slice(0, SHOWN_ROUTES).map((route) => (
           <li
             key={route}
-            className="whitespace-nowrap rounded-tag bg-surface-subtle px-1.5 py-0.5 font-mono text-[12px] text-text"
+            className="whitespace-nowrap rounded-tag bg-surface-subtle px-1.5 py-0.5 font-mono text-chip text-text"
           >
             {route}
           </li>
@@ -130,11 +130,11 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
             {STEPS.map((step, index) => (
               <li
                 key={step}
-                className={`relative flex flex-col gap-1 rounded-[14px] border p-4 xl:me-7 ${
+                className={`relative flex flex-col gap-1 rounded-card border p-4 xl:me-7 ${
                   index === 0 ? 'border-panel bg-panel text-on-panel' : 'border-border-strong bg-surface text-text'
                 } ${index < STEPS.length - 1 ? ARROW : ''}`}
               >
-                <span aria-hidden="true" className="font-mono text-[11px] opacity-70">
+                <span aria-hidden="true" className="font-mono text-caption opacity-70">
                   {index + 1}
                 </span>
                 <b>{t(`flow.${step}.name`)}</b>

@@ -270,3 +270,27 @@ describe('The email accents (ADR-016 point 1)', () => {
     });
   }
 });
+
+// AIV-P1-530: mail clients need literal colours, and a module may not import @credalent/tokens (AGENTS.md 9.4), so
+// every one of the email's colours is held to its token here.
+// SAFETY: mutation check: light text #142343 -> #000000 -> "light: every email colour is its token" failed
+describe('email colours are the tokens', () => {
+  const tokenOf: Record<keyof typeof color.light, string> = {
+    bg: 'bg',
+    card: 'surface',
+    text: 'text',
+    textMuted: 'text-2',
+    border: 'border',
+    logoBorder: 'border-strong',
+    subtle: 'surface-subtle',
+    onAccent: 'on-accent',
+    highlight: 'hl',
+    onHighlight: 'hl-text',
+    ok: 'ok-text',
+    warn: 'warn-text',
+  };
+  it.each(['light', 'dark'] as const)('%s: every email colour is its token', (theme) => {
+    for (const [name, token] of Object.entries(tokenOf))
+      expect(color[theme][name as keyof typeof color.light], name).toBe(tokens.color[theme][token]);
+  });
+});

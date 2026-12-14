@@ -46,7 +46,7 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
           contentClassName="flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
         >
           <div className="flex flex-1 basis-90 flex-col gap-1">
-            <h2 id={`request-${request.id}`} className="text-[16px] leading-6 font-semibold">
+            <h2 id={`request-${request.id}`} className="text-lead leading-6 font-bold">
               {t('myApplications.asked', { count: request.count })}
             </h2>
             <p className="text-meta text-text-2">
@@ -84,7 +84,7 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
                 className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4 last:pb-0"
               >
                 <div className="min-w-0 flex-1 basis-64">
-                  <h3 className="font-semibold">{a.title}</h3>
+                  <h3 className="font-bold">{a.title}</h3>
                   <p className="text-meta text-text-2 empty:hidden">
                     {a.descriptor && a.location
                       ? t('jobs.descriptorAndLocation', { descriptor: a.descriptor, location: a.location })
@@ -92,7 +92,7 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
                   </p>
                 </div>
                 <div className="min-w-0 flex-1 basis-52">
-                  <p className="font-medium">{t(`myApplications.stage.${a.stage}`, { round: a.round ?? 0 })}</p>
+                  <p className="font-normal">{t(`myApplications.stage.${a.stage}`, { round: a.round ?? 0 })}</p>
                   <p className="text-meta text-text-2">
                     {t(`myApplications.next.${a.stage}`, { round: a.round ?? 0, next: (a.round ?? 0) + 1 })}
                   </p>

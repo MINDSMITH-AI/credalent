@@ -31,7 +31,7 @@ function AppCell({ app }: { app: ConnectedApp }) {
   const timeZone = useTimeZone();
   return (
     <div className="flex flex-col">
-      <span className="font-semibold text-text">{app.name}</span>
+      <span className="font-bold text-text">{app.name}</span>
       <span className="text-meta text-text-2">
         {t('detail', {
           connectedAt: new Date(app.connectedAt),

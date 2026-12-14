@@ -47,7 +47,7 @@ export function TopSummary({ members }: { members: readonly Row[] }) {
               return (
                 <li key={m.candidateId}>
                   <p>
-                    <strong className="font-semibold">{nameOf(m)}</strong>
+                    <strong className="font-bold">{nameOf(m)}</strong>
                     <span className="tabular-nums">
                       {' · '}
                       {t('score.backedUpToCompact', { backed: m.backedScore, upTo: m.upperBound })}

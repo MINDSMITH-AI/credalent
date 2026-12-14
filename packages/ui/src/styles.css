@@ -129,6 +129,27 @@
   --text-eyebrow--font-weight: 700;
   --text-eyebrow--letter-spacing: 1.5px;
 
+  /* Public pages (website, sign-in, candidate site): the reading sizes and display headlines. */
+  --text-lead: 16px;
+  --text-lead--line-height: 1.6;
+  --text-lede: clamp(17px, 1.5vw, 20px);
+  --text-lede--line-height: 1.5;
+  --text-hero: clamp(28px, 4vw, 36px);
+  --text-hero--line-height: 1.15;
+  --text-hero--letter-spacing: -0.02em;
+  --text-headline: clamp(28px, 3.4vw, 40px);
+  --text-headline--line-height: 1.15;
+  --text-headline--letter-spacing: -0.025em;
+  --text-legal: clamp(32px, 4vw, 44px);
+  --text-legal--line-height: 1.1;
+  --text-legal--letter-spacing: -0.025em;
+  --text-home: clamp(40px, 5.6vw, 72px);
+  --text-home--line-height: 1.03;
+  --text-home--letter-spacing: -0.035em;
+  --text-website: clamp(44px, 6.4vw, 84px);
+  --text-website--line-height: 1.02;
+  --text-website--letter-spacing: -0.035em;
+
   --ease-case: var(--motion-ease);
   /* duration-motion: every hover and state transition reads the one token (150ms), off under reduced motion. */
   --transition-duration-motion: var(--motion-duration);
@@ -195,6 +216,28 @@
 @utility score-track {
   @media (forced-colors: active) {
     outline: 1px solid CanvasText;
+  }
+}
+/* NeedVsProvenBar's columns: the name on its own line until the row has room for all three. */
+@utility need-columns {
+  grid-template-columns: minmax(0, 1fr) auto;
+  & > :first-child {
+    grid-column: 1 / -1;
+  }
+  @container (width >= 30rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, 12rem) 13rem;
+    & > :first-child {
+      grid-column: auto;
+    }
+  }
+}
+/* "Against what the job needs" (DESIGN.md): covered by evidence is light green with a visible outline. */
+@utility score-covered {
+  background: var(--ok-border);
+  box-shadow: inset 0 0 0 1px var(--ok-text);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }
 @utility score-solid {

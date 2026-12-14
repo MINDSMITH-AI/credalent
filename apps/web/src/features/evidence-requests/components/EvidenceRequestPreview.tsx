@@ -322,7 +322,7 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
   const { claims, asks, links, listedProfile, confirmLogin } = person;
   return (
     <section aria-labelledby={id} className="mt-3 flex flex-col gap-1.5">
-      <h3 id={id} className="text-meta font-semibold text-text">
+      <h3 id={id} className="text-meta font-bold text-text">
         {t('items.title')}
       </h3>
       <ol className="flex list-decimal flex-col gap-1 ps-5 text-body">
@@ -377,7 +377,7 @@ function LinkPanel({ view }: { view: RequestPreviewView }) {
         {t('link.title', { name })}
       </h2>
       <StatusBadge status="informational" label={t('link.status')} />
-      {view.link.reason && <p className="text-body font-semibold">{t(`link.why.${view.link.reason}`)}</p>}
+      {view.link.reason && <p className="text-body font-bold">{t(`link.why.${view.link.reason}`)}</p>}
       <p className="text-body">{t('link.once', { name })}</p>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={linkId}>{t('link.linkLabel')}</Label>

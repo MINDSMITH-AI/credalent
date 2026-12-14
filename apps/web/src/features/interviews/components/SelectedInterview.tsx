@@ -75,7 +75,7 @@ function Chosen({
         </span>
         <Match row={first} />
       </div>
-      <p className="flex gap-2 font-semibold">
+      <p className="flex gap-2 font-bold">
         <span className="flex h-lh items-center">
           <ClockIcon className="size-3.5" />
         </span>
@@ -109,7 +109,7 @@ function Chosen({
       )}
       {tests.length > 0 && (
         <div>
-          <h4 className="text-meta font-semibold text-text-2">{c('test')}</h4>
+          <h4 className="text-meta font-bold text-text-2">{c('test')}</h4>
           <ul className="mt-1.5 flex flex-col gap-1">
             {tests.map((name) => (
               <li key={name} className="flex gap-2">
@@ -217,7 +217,7 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
       </div>
       {openRows.length > 0 && (starts.length > 0 || schedule || (!live && join)) && (
         <details className="border-t border-border pt-2" onToggle={(event) => setMore(event.currentTarget.open)}>
-          <summary className="flex min-h-10 cursor-pointer items-center text-meta font-semibold text-text-2 hover:text-text">
+          <summary className="flex min-h-11 cursor-pointer items-center text-meta font-bold text-text-2 hover:text-text">
             {c('more')}
             <ArrowIcon className="ms-1.5 size-3.5 -rotate-90" />
           </summary>

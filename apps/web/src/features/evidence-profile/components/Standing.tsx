@@ -45,7 +45,7 @@ export function LimitLine({ card }: { card: Pick<EvidenceCard, 'claimOnly' | 'li
   if (!card.claimOnly && card.limits.length === 0) return null;
   return (
     <p className="max-w-[72ch] text-meta text-text-2">
-      <strong className="font-semibold text-text">{t('limit')}</strong>{' '}
+      <strong className="font-bold text-text">{t('limit')}</strong>{' '}
       {/* SAFETY: claim-only is decided by what backs the proven level, never by the lead's stored strength. */}
       {card.claimOnly ? t('claimLimit') : card.limits.join(' ')}
     </p>
@@ -79,7 +79,7 @@ export function FindingLines({
           : t('byInterviewer');
     return (
       <figure key={i} className="flex max-w-[72ch] flex-col gap-1 text-body text-text">
-        <span className="text-meta font-semibold">{round === null ? t('titleNoRound') : t('title', { round })}</span>
+        <span className="text-meta font-bold">{round === null ? t('titleNoRound') : t('title', { round })}</span>
         {f.note && (
           <blockquote className="border-s-2 border-border-strong ps-3">{t('quote', { note: f.note })}</blockquote>
         )}

@@ -93,7 +93,7 @@ const ready = (overrides: Partial<Extract<InboxView, { status: 'ready' }>> = {})
 const rowOf = (name: string) =>
   within(screen.getByRole('region', { name: 'New applications, strongest first pass first' }))
     .getAllByRole('listitem')
-    .find((li) => li.querySelector('.font-semibold')?.textContent === name) as HTMLElement;
+    .find((li) => li.querySelector('.font-bold')?.textContent === name) as HTMLElement;
 
 describe('Inbox', () => {
   it('says it is loading', () => {

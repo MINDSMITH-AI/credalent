@@ -33,7 +33,7 @@ export function PlanFeatureFields({
   if (features.length === 0) return null;
   return (
     <fieldset className="flex flex-col gap-3 sm:col-span-2">
-      <legend className="text-body font-semibold text-text">{t('form.features.legend')}</legend>
+      <legend className="text-body font-bold text-text">{t('form.features.legend')}</legend>
       <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
         {features.map((feature) => {
           const id = `${base}-${feature.key}`;
@@ -103,7 +103,7 @@ export function PlanFeatureFields({
                 </FieldRow>
               )}
               {message && (
-                <p id={`${id}-error`} role="alert" className="text-meta font-semibold text-err-text">
+                <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
                   {message}
                 </p>
               )}

@@ -32,7 +32,7 @@ function Row({ title, help, children }: { title: ReactNode; help?: ReactNode; ch
 function Locked({ name }: { name: 'noRejection' | 'humanDecision' }) {
   const t = useTranslations('settings.defaults');
   return (
-    <Row title={<span className="font-semibold text-text">{t(`${name}.label`)}</span>}>
+    <Row title={<span className="font-bold text-text">{t(`${name}.label`)}</span>}>
       <Chip icon={<Lock aria-hidden="true" className="size-3.5 shrink-0" />}>{t('alwaysOn')}</Chip>
     </Row>
   );
@@ -102,7 +102,7 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
       </Row>
       {/* The default interview rounds (AIV-P2-096) have their own editor; only an admin opens it. */}
       {canEdit && (
-        <Row title={<span className="font-semibold text-text">{t('rounds.label')}</span>}>
+        <Row title={<span className="font-bold text-text">{t('rounds.label')}</span>}>
           <Link href="/app/settings/rounds" className={buttonClassName('secondary', 'compact')}>
             {t('rounds.edit')}
           </Link>

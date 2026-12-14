@@ -274,7 +274,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             </>
           )}
           {props.over > 0 && (
-            <p role="alert" className="flex items-center gap-1.5 text-meta font-semibold text-err-text">
+            <p role="alert" className="flex items-center gap-1.5 text-meta font-bold text-err-text">
               {errorIcon}
               {t('over', { count: props.over })}
             </p>
@@ -297,7 +297,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
         <DialogFooter>
           <div className={`flex w-full flex-col gap-2 ${error || result?.ok ? '' : '-mb-2'}`}>
             {error && (
-              <p role="alert" className="flex items-center gap-1.5 text-meta font-semibold text-err-text">
+              <p role="alert" className="flex items-center gap-1.5 text-meta font-bold text-err-text">
                 {errorIcon}
                 {error}
               </p>
@@ -357,7 +357,7 @@ export function CheckFlags({ check, repeat }: { check: CvCheck; repeat: boolean 
   const placed = check.onJob || check.alsoIn.length > 0 || check.submitted !== null;
   return (
     <span className="flex flex-wrap items-center gap-1">
-      {check.name && <span className="font-semibold">{check.name}</span>}
+      {check.name && <span className="font-bold">{check.name}</span>}
       {(repeat || (check.known && !placed)) && <Chip>{t('duplicate')}</Chip>}
       {!repeat && !check.known && <Chip>{t('new')}</Chip>}
       {check.onJob && <Chip>{t('onJob')}</Chip>}

@@ -175,6 +175,9 @@ importers:
       '@credalent/ops':
         specifier: workspace:*
         version: link:../../modules/ops
+      '@credalent/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
       '@credalent/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -215,9 +218,6 @@ importers:
       '@credalent/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@credalent/tokens':
-        specifier: workspace:*
-        version: link:../../packages/tokens
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5

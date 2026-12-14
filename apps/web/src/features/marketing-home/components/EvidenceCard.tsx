@@ -113,7 +113,7 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
       {/* role="img" with a fixed name: the number inside is presentational, so it is announced once, by the name. */}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn score, not an image file; ARIA img names it */}
       <div role="img" aria-label={l.scoreName} className="flex items-center gap-4">
-        <span className="min-w-[2ch] font-display text-[40px] leading-11 font-bold tracking-tight tabular-nums">
+        <span className="min-w-[2ch] font-display text-entry leading-11 font-bold tracking-tight tabular-nums">
           {backed}
         </span>
         <span className="mk-score min-w-0 flex-1">
@@ -130,7 +130,7 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
 
       <div className="flex flex-col gap-2.5 border-t border-border pt-4">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <span className="flex-1 basis-40 font-semibold text-text">
+          <span className="flex-1 basis-40 font-bold text-text">
             {l.competency} <span className="text-meta font-normal text-text-2 tabular-nums">{l.weight}</span>
           </span>
           <StrengthMeter strength="strong" label={l.strength} />
@@ -138,7 +138,7 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
         <div>
           <ProvenanceTag provenance="corroborated" label={l.provenance} />
         </div>
-        <p className="text-[15px] leading-6 text-text">
+        <p className="text-body leading-6 text-text">
           <EvidenceHighlight text={evidence} citations={citations} markLabel={l.markLabel} source={l.sourceRepo} />
         </p>
         <ul aria-label={l.sources} className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2">

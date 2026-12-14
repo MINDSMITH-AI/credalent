@@ -70,7 +70,8 @@ export function JobCard({
   const counts = [String(row.imported), String(row.assessed), '—', '—'];
   const places = [canImport ? 'import' : 'candidates', 'evidence', 'interviews', 'pack'] as const;
   return (
-    <Card as="article" contentClassName="flex flex-col gap-4">
+    // Six rows shared with the cards beside it (subgrid), so heads, pipelines, facts and footers line up (AIV-P1-530).
+    <Card as="article" className={SUBGRID} contentClassName={`${SUBGRID} gap-y-4`}>
       <div className="flex items-center gap-3">
         <Tile>
           <Briefcase aria-hidden="true" className="size-4.5" />
@@ -98,7 +99,7 @@ export function JobCard({
           href: jobPageHref(row.id, places[i] ?? 'candidates'),
         }))}
       />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-3">
         {percent === null ? (
           <NotAvailable label={t('notYetAvailable')} />
         ) : (
@@ -110,8 +111,12 @@ export function JobCard({
             unavailableLabel={t('notYetAvailable')}
           />
         )}
-        <span className="min-w-0 flex-1 text-meta text-text-2">{t('backedByEvidence')}</span>
-        {percent !== null && <ValueBasis basis="observed" label={t('observed')} />}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-label text-text">{t('backedByEvidence')}</span>
+          {percent !== null && <ValueBasis basis="observed" label={t('observed')} />}
+        </span>
+      </div>
+      <div>
         <Chip tone={PACE[pace].tone} icon={<PaceIcon aria-hidden="true" className="size-3.5" />}>
           {t(`pace.${pace}`)}
         </Chip>
@@ -121,31 +126,38 @@ export function JobCard({
   );
 }
 
+const SUBGRID = 'grid row-span-6 grid-rows-subgrid';
+
 /** What the table carried: stage, client and hiring owner, the highest score and the next action. */
 function JobFacts({ row, canImport }: { row: JobRow; canImport: boolean }) {
   const t = useTranslations('jobsList');
   const top = useTopScore(row);
   return (
-    <dl className="flex flex-col gap-1 border-t border-border pt-3 text-meta text-text-2">
-      <Fact name={t('columns.stage')}>
-        <Stage row={row} />
-      </Fact>
-      <Fact name={t('columns.rubric')}>{t(`rubric.${rubricLabel(row.rubric)}`)}</Fact>
-      <Fact name={t('columns.hiringOwner')}>{row.hiringOwner ?? t('noHiringOwner')}</Fact>
-      {row.best !== undefined && <Fact name={t('columns.assessed')}>{top}</Fact>}
-      <Fact name={t('columns.nextAction')}>
-        {canImport && rowButton(row) ? <NextActionButton row={row} /> : <NextAction row={row} />}
-      </Fact>
-    </dl>
+    <>
+      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] content-start gap-x-3 gap-y-1.5 border-t border-border pt-3 text-meta text-text-2">
+        <Fact name={t('columns.stage')}>
+          <Stage row={row} />
+        </Fact>
+        <Fact name={t('columns.rubric')}>{t(`rubric.${rubricLabel(row.rubric)}`)}</Fact>
+        <Fact name={t('columns.hiringOwner')}>{row.hiringOwner ?? t('noHiringOwner')}</Fact>
+        {row.best !== undefined && <Fact name={t('columns.assessed')}>{top}</Fact>}
+      </dl>
+      <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border pt-3 text-meta text-text-2">
+        <span>{t('columns.nextAction')}</span>
+        <span className="text-end font-bold text-text">
+          {canImport && rowButton(row) ? <NextActionButton row={row} /> : <NextAction row={row} />}
+        </span>
+      </div>
+    </>
   );
 }
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2">
+    <>
       <dt>{name}</dt>
-      <dd className="font-semibold text-text">{children}</dd>
-    </div>
+      <dd className="font-bold text-text">{children}</dd>
+    </>
   );
 }
 
@@ -199,7 +211,7 @@ function NextActionButton({ row }: { row: JobRow }) {
     // A closed job reopens from its header, on any of its pages (AIV-P1-478).
     <Link
       href={jobPageHref(row.id, page === 'reopen' ? 'rubric' : page) as Route}
-      className={buttonClassName('secondary', 'compact')}
+      className={buttonClassName('secondary')}
     >
       {page === 'import' && <Upload aria-hidden="true" className="size-3.5" />}
       {t(page === 'import' ? 'import' : page === 'reopen' ? 'reopen' : 'nextAction.approve_rubric')}

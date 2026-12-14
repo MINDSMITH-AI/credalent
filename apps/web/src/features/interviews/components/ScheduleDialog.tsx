@@ -130,7 +130,7 @@ export function ScheduleDialog({
               </div>
               {forJob.length > 1 && (
                 <fieldset className="flex flex-col">
-                  <legend className="mb-1 text-meta font-semibold text-text">{t('schedule.panel')}</legend>
+                  <legend className="mb-1 text-meta font-bold text-text">{t('schedule.panel')}</legend>
                   {forJob
                     .filter((option) => option.value !== view.interviewerUserId)
                     .map((option) => (
@@ -192,7 +192,7 @@ export function ScheduleDialog({
           )}
           <DialogFooter>
             {view.error && (
-              <p id={errorId} role="alert" className="w-full text-meta font-semibold text-err-text">
+              <p id={errorId} role="alert" className="w-full text-meta font-bold text-err-text">
                 {view.error === 'notOnJob' && view.notOnJob
                   ? t('schedule.moveNotOnJob', { interviewer: nameOf(view.notOnJob) })
                   : t(`schedule.errors.${view.error}`)}
@@ -204,7 +204,7 @@ export function ScheduleDialog({
                 className="flex w-full flex-col gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-warn-text"
               >
                 {view.clashes.map(({ interviewerUserId, at }) => (
-                  <p key={interviewerUserId} className="flex items-start gap-2 text-meta font-semibold">
+                  <p key={interviewerUserId} className="flex items-start gap-2 text-meta font-bold">
                     <WarnIcon />
                     {t('schedule.clash', {
                       interviewer: nameOf(interviewerUserId),

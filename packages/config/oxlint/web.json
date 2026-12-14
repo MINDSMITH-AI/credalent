@@ -5,6 +5,7 @@
   "jsPlugins": ["./plugins/credalent.mjs"],
   "rules": {
     "credalent/metric-value-with-basis": "error",
+    "credalent/ui-scale": "error",
     "react/react-in-jsx-scope": "off",
     "react/jsx-no-literals": ["error", { "restrictedAttributes": ["aria-label", "title", "placeholder"] }]
   },

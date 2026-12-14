@@ -100,7 +100,7 @@ function AuthorshipLine({ row, onAskLive }: { row: AuthorshipRow; onAskLive: Aut
   return (
     <li className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-border py-3">
       <span className="min-w-0 flex-[1_1_200px]">
-        <span className="font-semibold">{name}</span>
+        <span className="font-bold">{name}</span>
         <span className="block text-meta text-text-2">{row.repository}</span>
       </span>
       <Chip tone={tone} icon={glyph}>

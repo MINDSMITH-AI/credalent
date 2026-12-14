@@ -32,7 +32,7 @@ export function StrengthMeter({ strength, label, countsAsZeroLabel }: StrengthMe
         ))}
         {strength === 'none' && <span data-dash className="ms-0.75 w-2 border-t-2 border-text-2" />}
       </span>
-      <span className="font-medium text-text">{label}</span>
+      <span className="font-normal text-text">{label}</span>
       {strength === 'claim' && countsAsZeroLabel && <span className="text-meta text-text-2">{countsAsZeroLabel}</span>}
     </span>
   );

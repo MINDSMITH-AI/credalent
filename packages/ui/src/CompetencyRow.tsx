@@ -47,7 +47,7 @@ export function CompetencyRow(p: CompetencyRowProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border py-3 text-body first:border-t-0">
       <div className="min-w-0 flex-1 basis-40">
-        <div className="font-semibold text-text">{p.name}</div>
+        <div className="font-bold text-text">{p.name}</div>
         {p.weightLabel && <div className="text-meta text-text-2">{p.weightLabel}</div>}
       </div>
       <span
@@ -78,7 +78,7 @@ export function CompetencyRow(p: CompetencyRowProps) {
       </Chip>
       <a
         href={p.sourcesHref}
-        className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-action-text hover:underline"
+        className="inline-flex min-h-11 items-center gap-1.5 font-bold text-action-text hover:underline"
       >
         {p.sourcesLabel}
         <svg

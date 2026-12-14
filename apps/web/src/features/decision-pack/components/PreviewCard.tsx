@@ -144,7 +144,7 @@ function Questions({ questions }: { questions: PackQuestions }) {
   const titleId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <span id={titleId} className="text-meta font-semibold text-text-2">
+      <span id={titleId} className="text-meta font-bold text-text-2">
         {t('questions')}
       </span>
       {questions.status === 'suggested' ? (
@@ -209,7 +209,7 @@ function Facts({ facts }: { facts: Member['facts'] }) {
     : [];
   return (
     <div className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
-      <span id={titleId} className="text-meta font-semibold text-text-2">
+      <span id={titleId} className="text-meta font-bold text-text-2">
         {t('title')}
       </span>
       {given ? (
@@ -244,7 +244,7 @@ function Decided({
   const tRound = useTranslations('interviews');
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-4">
-      <span className="text-body font-semibold text-text">
+      <span className="text-body font-bold text-text">
         {t('preview.decision', {
           decision:
             decision === 'advance' ? roundLabels(tRecord, tRound, next).advance : t(`record.options.${decision}`),

@@ -42,14 +42,14 @@ export function ChangeHiringOwner({
             <button
               type="button"
               aria-label={t('changeTitle')}
-              className="cursor-pointer text-body font-semibold text-text underline underline-offset-2"
+              className="cursor-pointer text-body font-bold text-text underline underline-offset-2"
             >
               {t('change')}
             </button>
           ) : (
             <button
               type="button"
-              className="cursor-pointer self-start text-body font-semibold text-text underline underline-offset-2"
+              className="cursor-pointer self-start text-body font-bold text-text underline underline-offset-2"
             >
               {t('assignOne')}
             </button>

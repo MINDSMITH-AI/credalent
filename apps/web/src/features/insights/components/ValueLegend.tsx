@@ -7,7 +7,7 @@ export function ValueLegend() {
   const tBasis = useTranslations('insights.basis');
   return (
     <Card tone="inset" contentClassName="flex flex-wrap items-center gap-x-5 gap-y-2">
-      <span className="text-meta font-semibold text-text-2">{t('title')}</span>
+      <span className="text-meta font-bold text-text-2">{t('title')}</span>
       {(['observed', 'baseline', 'projection'] as const).map((basis) => (
         <span key={basis} className="flex items-center gap-2">
           <ValueBasis basis={basis} label={tBasis(basis)} />

@@ -43,7 +43,7 @@ describe('Scenario: The list shows the master', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Feature master' })).toBeTruthy();
     expect(screen.getByText('Add a feature')).toBeTruthy();
     expect(screen.getByText('In 3 groups')).toBeTruthy();
-    expect(screen.getByText('Arabic interview guides', { selector: 'p' })).toBeTruthy();
+    expect(screen.getByText('Arabic interview guides', { selector: 'p > span' })).toBeTruthy();
     // The plan tile has no figure: "Not yet available", never a 0.
     expect(screen.getByText('plans use them').parentElement?.textContent).toContain('Not yet available');
   });

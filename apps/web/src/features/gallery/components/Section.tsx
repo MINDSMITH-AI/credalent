@@ -15,7 +15,7 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 export function State({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-meta font-semibold text-text-2">{title}</h3>
+      <h3 className="text-meta font-bold text-text-2">{title}</h3>
       {children}
     </div>
   );

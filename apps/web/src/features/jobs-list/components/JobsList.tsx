@@ -153,7 +153,7 @@ export function JobsList({
       ) : (
         <ul aria-label={t('caption')} className="grid grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-4">
           {view.rows.map((row) => (
-            <li key={row.id} className="flex flex-col *:flex-1">
+            <li key={row.id} className="row-span-6 grid grid-rows-subgrid *:min-w-0">
               <JobCard row={row} canImport={canImport} agency={view.clients !== null} />
             </li>
           ))}

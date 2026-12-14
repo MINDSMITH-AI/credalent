@@ -281,7 +281,7 @@ export function EvidenceCards({
                         competency: card.name,
                       })}
                       onClick={() => toggle(card.competencyId)}
-                      className="-ms-1 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-control px-1 text-start hover:bg-surface-subtle pointer-coarse:min-h-11"
+                      className="-ms-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control px-1 text-start hover:bg-surface-subtle pointer-coarse:min-h-11"
                     >
                       {chevron(shown)}
                       {card.name}
@@ -357,7 +357,7 @@ export function EvidenceCards({
             {notes.map((note) => (
               // Neutral ink with an icon and the words: a note is not a warning and changes no score (AGENTS.md 1.5).
               <li key={note.key} className="flex flex-col gap-1 text-body text-text">
-                <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="inline-flex items-center gap-1.5 font-normal">
                   {noteIcon}
                   {t('evidence.unusualContent.title')}
                 </span>

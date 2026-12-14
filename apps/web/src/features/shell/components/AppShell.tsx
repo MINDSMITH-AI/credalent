@@ -77,12 +77,12 @@ export type AppShellProps = {
 };
 
 const navLink =
-  'flex h-10 items-center gap-2.5 rounded-control px-2.5 font-medium text-text-2 pointer-coarse:min-h-11 ' +
+  'flex h-11 items-center gap-2.5 rounded-control px-2.5 font-normal text-text-2 pointer-coarse:min-h-11 ' +
   'transition-colors duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
-  'aria-[current=page]:bg-action aria-[current=page]:font-semibold aria-[current=page]:text-on-action';
+  'aria-[current=page]:bg-action aria-[current=page]:font-bold aria-[current=page]:text-on-action';
 
 const avatar =
-  'grid size-9 place-items-center rounded-full border border-border bg-surface-subtle text-meta font-semibold text-text-2 pointer-coarse:size-11';
+  'grid size-11 place-items-center rounded-full border border-border bg-surface-subtle text-meta font-bold text-text-2';
 
 const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true };
 
@@ -278,7 +278,7 @@ export function AppShell({
               />
             )}
             {member?.workspace.synthetic && (
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-tag border border-info-border bg-info-bg px-2 text-meta font-semibold text-info-text">
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-tag border border-info-border bg-info-bg px-2 text-meta font-bold text-info-text">
                 <svg {...icon} className="size-4">
                   <circle cx="12" cy="12" r="9" />
                   <path d="M12 11v5M12 8h.01" />
@@ -312,7 +312,7 @@ export function AppShell({
             <Link
               href="/app/account"
               aria-current={activeId === 'account' ? 'page' : undefined}
-              className={`flex items-center gap-2 text-meta font-semibold text-text-2 hover:text-text ${search ? '' : 'max-md:ms-auto'}`}
+              className={`flex items-center gap-2 text-meta font-bold text-text-2 hover:text-text ${search ? '' : 'max-md:ms-auto'}`}
             >
               <span aria-hidden="true" className={avatar}>
                 {member.initials}
@@ -347,7 +347,7 @@ export function AppShell({
         <Link
           href={operator?.home ?? '/app'}
           onClick={onCloseNav}
-          className={`flex items-center gap-2.5 px-2.5 font-display text-section text-text pointer-coarse:min-h-11 ${operator ? 'min-h-10' : 'h-10'}`}
+          className={`flex items-center gap-2.5 px-2.5 font-display text-section text-text ${operator ? 'min-h-11' : 'h-11'}`}
         >
           <Image
             src="/brand/credalent-mark.png"
@@ -436,7 +436,7 @@ export function AppShell({
             <div className="mb-3 flex flex-col gap-3">
               <p className="px-2.5 text-meta text-text-2">{operator.notice}</p>
               <p className="flex min-w-0 flex-col rounded-control bg-surface-subtle p-2.5">
-                <span className="truncate text-body font-semibold text-text">{operator.who.name}</span>
+                <span className="truncate text-body font-bold text-text">{operator.who.name}</span>
                 <span className="truncate text-meta text-text-2" title={operator.who.email}>
                   {operator.who.email}
                 </span>

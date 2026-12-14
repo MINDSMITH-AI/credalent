@@ -66,7 +66,7 @@ export function Recipients({
                 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border py-2.5"
               >
                 <span className="flex min-w-0 flex-[1_1_200px] flex-col">
-                  <span className="font-semibold text-text">{name}</span>
+                  <span className="font-bold text-text">{name}</span>
                   <span className="text-meta text-text-2">{p.reachable || onCopy ? line : t('noEmail')}</span>
                 </span>
                 <Delivery status={p.delivery} decided={kind !== 'own'} />

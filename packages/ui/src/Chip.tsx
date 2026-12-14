@@ -29,8 +29,8 @@ export function Chip({ children, tone = 'neutral', icon, className }: ChipProps)
   return (
     <span
       className={cx(
-        // min-h and max-w-full: a long flag wraps inside a narrow cell instead of overflowing it.
-        'inline-flex min-h-6.5 max-w-full items-center gap-1.5 rounded-tag border px-2.25 py-1.25 text-chip [&>svg]:size-3.5',
+        // One line always (AIV-P1-530): the column or line around a chip makes room for it.
+        'inline-flex min-h-6.5 items-center whitespace-nowrap gap-1.5 rounded-tag border px-2.25 py-1.25 text-chip [&>svg]:size-3.5',
         chipTones[tone],
         className,
       )}

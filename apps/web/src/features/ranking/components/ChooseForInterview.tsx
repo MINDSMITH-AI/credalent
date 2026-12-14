@@ -47,7 +47,7 @@ export function ChooseForInterview({ view }: { view: ChooseView }) {
       <ul className="flex flex-col divide-y divide-border">
         {preview.people.map((row) => (
           <li key={row.id} className="flex flex-col gap-1 py-2">
-            <span className="font-semibold">{row.name ?? t('unnamed')}</span>
+            <span className="font-bold">{row.name ?? t('unnamed')}</span>
             {chosenOrDecided(row.stage) ? (
               <span className="text-meta text-text-2">
                 {t(

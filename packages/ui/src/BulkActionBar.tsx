@@ -56,7 +56,7 @@ export function BulkActionBar<P extends object>({
         open && className,
       )}
     >
-      <output className={open ? 'text-body font-semibold text-text tabular-nums' : 'sr-only'}>
+      <output className={open ? 'text-body font-bold text-text tabular-nums' : 'sr-only'}>
         {open ? [selectedLabel, hiddenLabel].filter(Boolean).join(' · ') : ''}
       </output>
       {open && (

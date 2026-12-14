@@ -79,7 +79,7 @@ function Start({ startAction, next }: CandidateSignUpProps) {
       </form>
       <p className="text-text-2">
         {t('haveAccount')}{' '}
-        <Link href={signInHref(next)} className="font-semibold text-text underline underline-offset-3">
+        <Link href={signInHref(next)} className="font-bold text-text underline underline-offset-3">
           {t('signIn')}
         </Link>
       </p>
@@ -92,7 +92,7 @@ function Profile({ next, workTypes, plusEnabled, action, state, pending }: Candi
   const error = (field: keyof SignUpState['errors']) => {
     const key = state.errors[field];
     return key ? (
-      <p id={`signup-${field}-error`} className="text-meta font-semibold text-text">
+      <p id={`signup-${field}-error`} className="text-meta font-bold text-text">
         {t(`candidate.signup.errors.${key}`)}
       </p>
     ) : null;

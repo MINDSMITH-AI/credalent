@@ -40,7 +40,7 @@ export function CatalogueVersionDetail({
         <dl className="divide-y divide-border">
           {facts.map(([term, value]) => (
             <div key={term} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2">
-              <dt className="text-meta font-semibold text-text-2">{term}</dt>
+              <dt className="text-meta font-bold text-text-2">{term}</dt>
               <dd className="text-body text-text">{value}</dd>
             </div>
           ))}

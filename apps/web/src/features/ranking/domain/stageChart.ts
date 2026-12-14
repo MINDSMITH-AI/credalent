@@ -3,14 +3,15 @@ import { scored } from './simple.ts';
 
 // The "Who is ahead, and how sure are we?" chart (AIV-P1-035). Pure: stage mapping and the artboard's scale.
 
-export const CHART = { width: 1000, height: 304, left: 70, right: 980, top: 24, bottom: 264, labelY: 290 } as const;
+// The stage names sit above the plot (labelY), and 32 is left under 0 so a dot at 0 is whole and clear (AIV-P1-530).
+export const CHART = { width: 1000, height: 330, left: 70, right: 980, top: 56, bottom: 298, labelY: 22 } as const;
 export const STAGES = 4;
 /** The most dots drawn: the top seven scored rows, so the labels stay readable. */
 const CHART_MAX = 7;
 const MIN_SPACING = 31;
 const columnWidth = (CHART.right - CHART.left) / STAGES;
 
-/** Score 0-100 to a y coordinate, 264 to 24 as the artboard. */
+/** Score 0-100 to a y coordinate, 298 to 56. */
 export const scoreY = (score: number) => CHART.bottom - (score / 100) * (CHART.bottom - CHART.top);
 export const columnEdge = (column: number) => CHART.left + columnWidth * column;
 export const columnCentre = (column: number) => columnEdge(column) + columnWidth / 2;

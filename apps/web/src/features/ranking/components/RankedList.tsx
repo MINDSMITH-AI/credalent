@@ -12,9 +12,8 @@
 // - the Kpis: "Candidates assessed" keeps the read tally line (AIV-P1-468); "Open claims" counts competencies claimed
 //   above their proven level; "How sure are we" is the backed share of the combined "up to" and says "Not yet
 //   available" with nobody scored (AGENTS.md 1.7); it has no tile, as no icon in @credalent/ui means "certainty";
-// - each row's score is the shared Ring (the backed score solid, the claims dotted, its name "68 of 100 backed by
-//   evidence · up to 84 if claims hold"), not the artboard's number and bar; a claims-only row's ring runs to its band's
-//   top and its name states the band, never an exact "up to" its order contradicts (AIV-P1-277);
+// - AIV-P1-530: each row's score is the shared score bar ("68 of 100", the bar and "up to 84 if claims hold") in a
+//   fixed column, and a missing rank or score is a dash, so rows never shift;
 // - no "Meets N of 6 needs" dots: "Meets N of M" is in words under the name, and the dots would repeat it;
 // - the rank marker reads "Tied #2–3" or "Claims only" on a claims-only row (AIV-P1-277); the top pick is marked only
 //   when strictly ahead, with the words "#1 · Top pick" and an ink outline, not the artboard's filled rank (Simple mode);
@@ -40,15 +39,16 @@
 //   "Tied #2–3" fits; the avatar's initials are first and last, as the stage chart draws them.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, Button, Card, Chip, Empty, NeedLevelBar, Ring, Tile, buttonClassName } from '@credalent/ui';
+import { Accordion, Button, Card, Chip, Empty, NeedLevelBar, NotAvailable, Tile, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { rankedRowId, rowName, type CandidateRow } from '../domain/ranking.ts';
-import { formatScore, scoreOf } from '../domain/score.ts';
+import { scoreOf } from '../domain/score.ts';
 import { assessedRows, topPick } from '../domain/simple.ts';
 import { chartInitials } from '../domain/stageChart.ts';
 import { RankWords, ReasonLine, SuggestionBadge } from './RankingTable.tsx';
+import { Score } from './Score.tsx';
 
 export function RankedList({
   jobId,
@@ -143,8 +143,6 @@ function Row({
   const name = rowName(row, t('ranking.unnamed'), t('ranking.nameNotRead'));
   const { score } = row;
   const figures = scoreOf(score);
-  // SAFETY: the ring's solid arc is the backed score; the dotted arc runs to the exact "up to" its name states (AGENTS.md 1.6).
-  const upTo = figures && Math.max(figures.backed, figures.upTo);
   return (
     <Accordion
       open={open}
@@ -152,13 +150,19 @@ function Row({
       toggleLabel={t('ranking.board.details', { name })}
       leading={
         <span className="flex flex-none items-center gap-3">
-          {score && (
-            // SAFETY: the top pick is named in words with an ink outline, never by colour alone (DESIGN.md).
-            <Chip tone={isPick ? 'ink' : 'neutral'} className="whitespace-nowrap tabular-nums">
-              {isPick ? t('ranking.simple.topPick') : <RankWords score={score} />}
-            </Chip>
-          )}
-          {!row.fileName && row.name && <Tile className="rounded-full">{chartInitials(row.name)}</Tile>}
+          <span className="flex w-28">
+            {score ? (
+              // SAFETY: the top pick is named in words with an ink outline, never by colour alone (DESIGN.md).
+              <Chip tone={isPick ? 'ink' : 'neutral'} className="tabular-nums">
+                {isPick ? t('ranking.simple.topPick') : <RankWords score={score} />}
+              </Chip>
+            ) : (
+              <NotAvailable label={t('ranking.notYetAvailable')} />
+            )}
+          </span>
+          <Tile className="rounded-full">
+            {!row.fileName && row.name ? chartInitials(row.name) : t('ranking.stageChart.initialsUnknown')}
+          </Tile>
         </span>
       }
       title={<h3 className="text-card text-text">{name}</h3>}
@@ -168,18 +172,14 @@ function Row({
           : t('ranking.noEvidence')
       }
       action={
-        <span className="flex flex-none items-center gap-4">
-          {figures && upTo !== null && (
-            <Ring
-              size="inline"
-              value={figures.backed}
-              upTo={upTo}
-              label={formatScore(t, figures).caption}
-              unavailableLabel={t('score.unavailable')}
-            />
-          )}
-          {/* Nothing to score reads "Needs more evidence", as its bucket counts it (AIV-P1-325). */}
-          <SuggestionBadge score={score ?? { backedScore: 0, verifiedScore: null }} />
+        <span className="flex flex-none flex-col items-end gap-2 lg:flex-row lg:items-center lg:gap-4">
+          <span className="flex w-36 lg:w-80">
+            {figures ? <Score compact score={figures} /> : <NotAvailable label={t('ranking.notYetAvailable')} />}
+          </span>
+          <span className="flex lg:w-36">
+            {/* Nothing to score reads "Needs more evidence", as its bucket counts it (AIV-P1-325). */}
+            <SuggestionBadge score={score ?? { backedScore: 0, verifiedScore: null }} />
+          </span>
         </span>
       }
     >
@@ -225,13 +225,12 @@ function Row({
             <Link
               href={profileHref(row.personId, jobId) as Route}
               aria-label={t('ranking.board.openProfileFor', { name })}
-              className={buttonClassName('secondary', 'compact')}
+              className={buttonClassName('secondary')}
             >
               {t('ranking.board.openProfile')}
             </Link>
             {onChoose && score && (
               <Button
-                size="compact"
                 variant="secondary"
                 aria-label={t('ranking.simple.inviteFor', { name })}
                 onClick={() => onChoose(row.id)}

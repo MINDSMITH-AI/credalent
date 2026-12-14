@@ -225,10 +225,19 @@ test(`Scenarios: Sara's competencies, Summary count, Screen reader text: against
   await openSara(page);
   const section = page.getByRole('region', { name: 'Against what the job needs' });
   await expect(section.getByRole('heading', { level: 2, name: 'Against what the job needs' })).toBeVisible();
+  // AIV-P1-530: the radar is the default; the keyboard switches to the level bars and back, and focus stays.
+  const radar = section.getByRole('group', { name: /^Radar of 6 competencies/ });
+  await expect(radar).toBeVisible();
+  await expectAccessible(page);
+  const toggle = section.getByRole('button', { name: 'Show level bars' });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(radar).toHaveCount(0);
+  await expect(section.getByRole('button', { name: 'Show radar' })).toBeFocused();
   await expect(
     section.getByRole('heading', { level: 3, name: 'At the needed level on 4 of 6 competencies' }),
   ).toBeVisible();
-  for (const legend of ['Backed by evidence', 'Claimed', 'What the job needs'])
+  for (const legend of ['Covered by evidence', 'Claim, counts 0', 'What the job needs'])
     await expect(section.getByText(legend, { exact: true })).toBeVisible();
   // Heaviest first, as "Competency by competency" orders them: [competency, line, verdict, the bar's text].
   const rows = [

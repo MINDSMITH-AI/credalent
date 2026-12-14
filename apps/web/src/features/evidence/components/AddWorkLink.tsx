@@ -57,7 +57,7 @@ export function AddWorkLink({ view, name }: { view: AddWorkLinkView; name: strin
         <p className="text-meta text-text-2">{t('note')}</p>
         <DialogFooter>
           {view.error && (
-            <p id={`${id}-error`} role="alert" className="w-full text-meta font-semibold text-err-text">
+            <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
               {t(`errors.${view.error}`, { name })}
             </p>
           )}

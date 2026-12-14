@@ -94,7 +94,7 @@ export function MeetingSummary({ view }: { view: MeetingSummaryView }) {
           {view.kept ? t('interviewSummary.kept', { days: TRANSCRIPT_RETENTION_DAYS }) : undefined}
         </SuccessBanner>
         {summary?.unusual && status !== 'failed' && status !== 'refused' && (
-          <p className="text-meta font-semibold text-text">{t('interviewSummary.unusual')}</p>
+          <p className="text-meta font-bold text-text">{t('interviewSummary.unusual')}</p>
         )}
         {view.error && (
           <p role="alert" className="text-body text-err-text">
@@ -213,7 +213,7 @@ function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: Summ
   const summaryId = view.panel.summary?.summaryId;
   return (
     <div className="flex flex-col gap-2">
-      <span className="font-semibold">
+      <span className="font-bold">
         {t('interviewSummary.rating', { name, rating: t(`scorecard.ratings.${finding}`) })}
       </span>
       <q className="text-body text-text">

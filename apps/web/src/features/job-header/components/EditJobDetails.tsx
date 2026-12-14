@@ -96,7 +96,7 @@ export function EditJobDetails({
           />
         </div>
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-body font-semibold">{t('deadline')}</legend>
+          <legend className="mb-1.5 text-body font-bold">{t('deadline')}</legend>
           <p id={`${id}-deadline-help`} className="text-meta text-text-2">
             {t('deadlineHelp')}
           </p>

@@ -153,7 +153,7 @@ export function RubricDecisionActions({
           <ul className="flex flex-col gap-2">
             {review.competencies.map((c) => (
               <li key={c.name} className="flex flex-col">
-                <span className="font-semibold">{c.name}</span>
+                <span className="font-bold">{c.name}</span>
                 <span className="text-meta text-text-2">
                   {[
                     tr('weight', { weight: c.weightPercent }),

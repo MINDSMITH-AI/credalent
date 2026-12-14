@@ -169,7 +169,7 @@ export function Pipeline({ stages, current, mini }: PipelineProps) {
             <b
               className={cx(
                 'font-bold tracking-tight tabular-nums',
-                mini ? 'text-lg' : 'text-2xl',
+                mini ? 'text-card' : 'text-section',
                 i !== current && 'text-text',
               )}
             >

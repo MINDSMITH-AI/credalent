@@ -23,8 +23,8 @@ import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
 
-const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
-const lead = 'max-w-[62ch] text-[16px] leading-6 text-text-2';
+const heading = 'font-display text-hero font-bold text-balance';
+const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
 /** A task link that is not open, however it closed, or too many tries: nothing of the job, the task or anyone. */
 export function TaskClosed({ reason }: { reason: 'gone' | 'limited' | 'sent' | 'timeUp' }) {
@@ -54,14 +54,14 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
       </div>
       <Card contentClassName="flex flex-col gap-4">
         {/* The server sends the scenario once the page's script has started the time box. */}
-        <p className="max-w-[72ch] text-[16px] leading-6 whitespace-pre-line">{page.scenario ?? t('loading')}</p>
-        <p className="text-body font-semibold">{t(`aiPolicy.${page.aiPolicy}`)}</p>
+        <p className="max-w-[72ch] text-lead leading-6 whitespace-pre-line">{page.scenario ?? t('loading')}</p>
+        <p className="text-body font-bold">{t(`aiPolicy.${page.aiPolicy}`)}</p>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-body text-text-2">
           <span>{t('suggested', { minutes: page.minutes })}</span>
           {page.extraMinutes > 0 && <span>{t('extra', { minutes: page.extraMinutes })}</span>}
           <span>
             {t('timeLeft')}{' '}
-            <span role="timer" className="font-semibold text-text tabular-nums">
+            <span role="timer" className="font-bold text-text tabular-nums">
               {clock(model.remainingMs)}
             </span>
           </span>
@@ -86,7 +86,7 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
             disabled={page.scenario === null}
             aria-describedby={hintId}
             {...(code && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', dir: 'ltr' })}
-            className={code ? 'font-mono text-[13px] leading-5' : undefined}
+            className={code ? 'font-mono text-meta leading-5' : undefined}
           />
           <p id={hintId} className="text-meta text-text-2">
             {t('answerHint')}
@@ -120,7 +120,7 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
       </div>
       {/* Mounted empty, so a line that appears is announced. */}
       <output className="block text-meta text-text-2 empty:hidden">{page.timeRequested && t('asked')}</output>
-      <p role="alert" className="text-meta font-semibold text-err-text empty:hidden">
+      <p role="alert" className="text-meta font-bold text-err-text empty:hidden">
         {problem && t(problem)}
       </p>
     </>
@@ -138,7 +138,7 @@ function Assistant({ model }: { model: TaskPageModel }) {
   const asking = model.assistant === 'asking';
   return (
     <Card as="section" aria-labelledby={headingId} contentClassName="flex flex-col gap-4">
-      <h2 id={headingId} className="text-[16px] leading-6 font-semibold">
+      <h2 id={headingId} className="text-lead leading-6 font-bold">
         {t('title')}
       </h2>
       {page.assistant.length === 0 ? (
@@ -148,10 +148,10 @@ function Assistant({ model }: { model: TaskPageModel }) {
           {page.assistant.map((turn, i) => (
             <li key={i} className="flex flex-col gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
               <p className="text-body whitespace-pre-line">
-                <strong className="font-semibold">{t('you')}</strong> {turn.prompt}
+                <strong className="font-bold">{t('you')}</strong> {turn.prompt}
               </p>
               <p className="text-body whitespace-pre-line">
-                <strong className="font-semibold">{t('helper')}</strong> {turn.reply}
+                <strong className="font-bold">{t('helper')}</strong> {turn.reply}
               </p>
             </li>
           ))}
@@ -183,7 +183,7 @@ function Assistant({ model }: { model: TaskPageModel }) {
         </Button>
       </div>
       {/* Mounted empty, so a line that appears is announced. */}
-      <output className="block text-body font-semibold empty:hidden">
+      <output className="block text-body font-bold empty:hidden">
         {used ? t('allowanceUsed') : model.assistant === 'unavailable' ? t('unavailable') : null}
       </output>
     </Card>

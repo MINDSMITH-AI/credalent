@@ -133,7 +133,8 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
 
   it("one name per step: the breadcrumb and the heading say the current step's name", () => {
     show(null);
-    expect(screen.getByRole('heading', { level: 2, name: 'Ranking' })).toBeTruthy();
+    // AIV-P1-530: the Ranking page asks its own question as its heading, so the header draws none.
+    expect(screen.queryByRole('heading', { level: 2, name: 'Ranking' })).toBeNull();
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Ranking')).toBeTruthy();
   });
 

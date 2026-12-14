@@ -137,7 +137,8 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
         actions={null}
       />,
     );
-    screen.getByText('#1 of 3 · 2 not assessed yet');
+    screen.getByText('#1 of 3');
+    screen.getByText('2 not assessed yet');
   });
 
   it("another candidate's band names no top pick", () => {

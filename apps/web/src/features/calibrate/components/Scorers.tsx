@@ -74,21 +74,21 @@ export function Scorers({ data }: { data: Ready }) {
             <table aria-labelledby="calibrate-differ" className="w-full min-w-190 border-collapse text-start text-body">
               <thead>
                 <tr className="text-meta text-text-2">
-                  <th scope="col" className="px-5 py-2.5 text-start font-semibold">
+                  <th scope="col" className="px-5 py-2.5 text-start font-bold">
                     {t('scorers.candidate')}
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-start font-semibold">
+                  <th scope="col" className="px-3 py-2.5 text-start font-bold">
                     {t('scorers.you')}
                   </th>
                   {data.others.map((o) => (
-                    <th key={o.userId} scope="col" className="px-3 py-2.5 text-start font-semibold">
+                    <th key={o.userId} scope="col" className="px-3 py-2.5 text-start font-bold">
                       {o.name}
                     </th>
                   ))}
-                  <th scope="col" className="px-3 py-2.5 text-start font-semibold">
+                  <th scope="col" className="px-3 py-2.5 text-start font-bold">
                     {t('scorers.credalent')}
                   </th>
-                  <th scope="col" className="px-5 py-2.5 text-start font-semibold">
+                  <th scope="col" className="px-5 py-2.5 text-start font-bold">
                     {t('scorers.agreement')}
                   </th>
                 </tr>
@@ -98,7 +98,7 @@ export function Scorers({ data }: { data: Ready }) {
                   const state = agreementOf(card);
                   return (
                     <tr key={card.candidateId} className="border-t border-border">
-                      <th scope="row" className="px-5 py-3 text-start font-semibold text-text">
+                      <th scope="row" className="px-5 py-3 text-start font-bold text-text">
                         {card.name ?? t('unnamed')}
                       </th>
                       {[

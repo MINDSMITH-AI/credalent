@@ -225,7 +225,7 @@ export function RecordSection({
                       const noReason = record.unreasoned.includes(m.candidateId);
                       return (
                         <li key={m.candidateId} className="flex flex-col gap-1 py-2">
-                          <span className="font-semibold">{name}</span>
+                          <span className="font-bold">{name}</span>
                           <span className="text-meta text-text-2">
                             {/* shortcut: intake has one advance stage, named for Round 2; the line names it only when
                                 Round 2 is the next round, so it never contradicts the label. Name the stage by round

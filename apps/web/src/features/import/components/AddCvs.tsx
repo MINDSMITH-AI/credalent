@@ -171,7 +171,7 @@ function NeedLook({ count, inbox }: { count: number; inbox: Route }) {
   const t = useTranslations('importPage.simple');
   if (count === 0) return null;
   return (
-    <Link href={inbox} className="text-body font-semibold text-text underline underline-offset-3">
+    <Link href={inbox} className="text-body font-bold text-text underline underline-offset-3">
       {t('needLook', { count })}
     </Link>
   );

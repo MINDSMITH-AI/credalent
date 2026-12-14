@@ -4,6 +4,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Agent, Button, CheckIcon, ClockIcon, Kpi, PeopleIcon, Tile, buttonClassName } from '@credalent/ui';
+import { Gauge } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
@@ -142,6 +143,11 @@ export function RankingOverview({
           value={share === null ? null : String(share)}
           unit={t('board.backedUnit')}
           detail={t('board.sureDetail')}
+          icon={
+            <Tile className="size-8.5">
+              <Gauge aria-hidden="true" className="size-4" />
+            </Tile>
+          }
           {...tile}
         />
       </section>

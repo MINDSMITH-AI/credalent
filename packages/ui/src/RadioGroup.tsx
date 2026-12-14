@@ -38,7 +38,7 @@ export type Look = { legend: string; list: string; option: string; input: string
 
 const iconOnly = 'grid size-11 place-items-center';
 
-const visibleLegend = 'mb-2 text-meta font-semibold text-text';
+const visibleLegend = 'mb-2 text-meta font-bold text-text';
 
 const radio: Look = {
   legend: visibleLegend,
@@ -56,8 +56,9 @@ const segmented: Look = {
   legend: visibleLegend,
   list: 'inline-flex flex-wrap gap-0.5 rounded-control bg-surface-subtle p-0.75',
   option:
-    'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-3 text-meta ' +
-    'font-bold text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
+    // 38px in a 3px track: 44 in all, the same text as a button. The ::before keeps the hit area at 44.
+    'relative inline-flex min-h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-3 text-label ' +
+    'before:absolute before:inset-x-0 before:-inset-y-0.75 text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
     'hover:text-text has-checked:bg-surface has-checked:text-text has-checked:shadow-control ' +
     'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3 ' +

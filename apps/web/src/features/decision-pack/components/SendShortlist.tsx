@@ -78,7 +78,7 @@ import { SentShortlist } from './SentShortlist.tsx';
 // (DecisionPack.tsx), where decisions are recorded: a decision needs a pack, and none exists here before "Send".
 
 // A button with a long label ('Send to Head of Engineering') wraps on a phone instead of widening the page (200% zoom).
-const WRAP_ON_PHONE = 'max-sm:h-auto max-sm:min-h-12 max-sm:whitespace-normal max-sm:py-2';
+const WRAP_ON_PHONE = 'max-sm:h-auto max-sm:min-h-11 max-sm:whitespace-normal max-sm:py-2';
 
 export function SendShortlist({ page, view, branding }: { page: SendPage; view: SendView; branding: BrandingView }) {
   const t = useTranslations('decisionPack.send');
@@ -166,7 +166,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
               )}
             </div>
             <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-labelledby="client-sees">
-              <span id="client-sees" className="text-meta font-semibold text-text-2">
+              <span id="client-sees" className="text-meta font-bold text-text-2">
                 {name ? t('sees', { name }) : t('seesNoName')}
               </span>
               <ClientGlance {...glance} />
@@ -252,7 +252,7 @@ function ConfirmSend({
       onConfirm={view.onSend}
       onCancel={() => {}}
     >
-      <p className="text-body font-semibold text-text">{t('nothingChanges')}</p>
+      <p className="text-body font-bold text-text">{t('nothingChanges')}</p>
       <ul className="flex flex-col gap-1.5 text-body text-text">
         <li>{t('confirmPeople', { count: chosen.length, names: chosen.map((r) => r.name ?? '').join(', ') })}</li>
         <li>{t('confirmTo', { emails: view.recipients.map((r) => r.email.trim()).join(', ') })}</li>
@@ -323,7 +323,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
         {n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <h3 id={id} className="font-display text-section font-semibold text-text">
+        <h3 id={id} className="font-display text-section font-bold text-text">
           {title}
         </h3>
         {children}
@@ -362,7 +362,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
                     {t('score.ofHundred', { score: r.match })}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-semibold text-text">{r.name ?? t('ranking.unnamed')}</span>
+                    <span className="font-bold text-text">{r.name ?? t('ranking.unnamed')}</span>
                     <span className="text-meta text-text-2">
                       {r.verified === null
                         ? t('decisionPack.send.verifiedNone')
@@ -410,7 +410,7 @@ function Unscored({ rows }: { rows: UnscoredRow[] }) {
     <ul aria-label={t('decisionPack.send.unscoredLabel')} className="flex flex-col gap-1 text-meta text-text-2">
       {rows.map((r) => (
         <li key={r.candidateId}>
-          <span className="font-semibold">{r.name ?? t('ranking.unnamed')}</span>
+          <span className="font-bold">{r.name ?? t('ranking.unnamed')}</span>
           {' · '}
           {t(r.noEvidence ? 'decisionPack.send.noEvidenceYet' : 'decisionPack.send.notAssessedYet')}
         </li>
@@ -500,7 +500,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
       <div className="flex flex-wrap items-start gap-x-8 gap-y-4.5">
         {/* One way to send, so plain text, not a one-option control. */}
         <p className="flex flex-col gap-1.5">
-          <span className="text-meta font-semibold text-text-2">{t('sendAs')}</span>
+          <span className="text-meta font-bold text-text-2">{t('sendAs')}</span>
           <span>{t('secureLink')}</span>
         </p>
         <SegmentedControl

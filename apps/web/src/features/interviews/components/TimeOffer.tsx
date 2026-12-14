@@ -183,7 +183,7 @@ function Times({ view }: { view: TimeOfferView }) {
       </div>
       {view.fields.map((field, i) => (
         <fieldset key={i} className="flex flex-wrap gap-4">
-          <legend className="mb-1 text-meta font-semibold text-text-2">{o('time', { n: i + 1 })}</legend>
+          <legend className="mb-1 text-meta font-bold text-text-2">{o('time', { n: i + 1 })}</legend>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-date-${i}`}>{t('date')}</Label>
             <Input
@@ -207,7 +207,7 @@ function Times({ view }: { view: TimeOfferView }) {
       <p className="text-meta text-text-2">{o('help')}</p>
       <DialogFooter>
         {says && (
-          <p id={`${id}-error`} role="alert" className="w-full text-meta font-semibold text-err-text">
+          <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
             {says}
           </p>
         )}
@@ -250,7 +250,7 @@ function Preview({
       onConfirm={view.onSend}
       onCancel={view.onBack}
     >
-      <p className="text-meta font-semibold text-text-2">{o('notSent')}</p>
+      <p className="text-meta font-bold text-text-2">{o('notSent')}</p>
       {view.offers[row.id]?.state === 'waiting' && <p className="mt-2 text-meta">{o('replaces')}</p>}
       {!byLink && (
         <p className="mt-2">

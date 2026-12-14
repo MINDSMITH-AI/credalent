@@ -15,7 +15,7 @@ function block(css: string, head: string): string {
 
 describe('Inter ships two weights only (credalent-blue.md "Type")', () => {
   // SAFETY: mutation check: removed --font-weight-semibold from styles.css -> this test failed
-  it('maps font-medium to 400 and font-semibold to 700 in the Tailwind theme', () => {
+  it('maps font-normal to 400 and font-bold to 700 in the Tailwind theme', () => {
     const theme = block(stylesCss, '@theme inline');
     expect(theme).toMatch(/--font-weight-medium: 400;/);
     expect(theme).toMatch(/--font-weight-semibold: 700;/);

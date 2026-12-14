@@ -117,12 +117,12 @@ export function DuplicateActions({
               confirmDisabled={!view.canConfirm(duplicates, 'merge')}
               onConfirm={() => view.onConfirm(duplicates, 'merge')}
             >
-              <p className="font-semibold">{t('basis', { basis: basisKey(p.reasons) })}</p>
+              <p className="font-bold">{t('basis', { basis: basisKey(p.reasons) })}</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Side heading={t('stays', { name: p.survivor.name })} side={p.survivor} different={different} />
                 <Side heading={t('mergedIn', { name: p.merged.name })} side={p.merged} different={different} />
               </div>
-              <p className="mt-4 font-semibold">{t('nothingDeleted', { name: p.survivor.name })}</p>
+              <p className="mt-4 font-bold">{t('nothingDeleted', { name: p.survivor.name })}</p>
               {reasonField}
             </PreviewConfirmCard>
           </span>
@@ -149,7 +149,7 @@ function Side({
     list.length === 0 ? <span className="text-text-2">{t('noneOnFile')}</span> : list.join(', ');
   return (
     <Card as="section" tone="inset" contentClassName="flex flex-col gap-2">
-      <h3 className="text-body font-semibold text-text">{heading}</h3>
+      <h3 className="text-body font-bold text-text">{heading}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-meta">
         <dt className="text-text-2">{t('fields.name')}</dt>
         <dd className="flex flex-wrap items-center gap-1.5 break-words">

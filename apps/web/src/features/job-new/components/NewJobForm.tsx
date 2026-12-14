@@ -207,7 +207,7 @@ export function NewJobForm(props: NewJobFormProps) {
             <input type="hidden" name="rubric" value={props.rubric} />
             {props.drafted && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p tabIndex={-1} ref={focusOnMount} className="text-body font-semibold text-text">
+                <p tabIndex={-1} ref={focusOnMount} className="text-body font-bold text-text">
                   {[props.title.trim(), chosen?.label].filter(Boolean).join(' · ')}
                 </p>
                 <Button
@@ -234,7 +234,7 @@ export function NewJobForm(props: NewJobFormProps) {
                 aria-describedby={errors.title ? id('title-error') : undefined}
               />
               {errors.title && (
-                <p id={id('title-error')} role="alert" className="text-meta font-semibold text-err-text">
+                <p id={id('title-error')} role="alert" className="text-meta font-bold text-err-text">
                   {labels.errors.title}
                 </p>
               )}
@@ -263,7 +263,7 @@ export function NewJobForm(props: NewJobFormProps) {
                 {chosen?.evidence && ` ${labels.evidence} ${chosen.evidence}`}
               </p>
               {errors.jobType && (
-                <p id={id('type-error')} role="alert" className="text-meta font-semibold text-err-text">
+                <p id={id('type-error')} role="alert" className="text-meta font-bold text-err-text">
                   {labels.errors.jobType}
                 </p>
               )}
@@ -327,7 +327,7 @@ export function NewJobForm(props: NewJobFormProps) {
                 </>
               ) : (
                 <div className="flex flex-col gap-1">
-                  <p className="text-meta font-semibold text-text">
+                  <p className="text-meta font-bold text-text">
                     {labels.hiringOwner}
                     {optional}
                   </p>

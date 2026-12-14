@@ -132,8 +132,8 @@ export function FeatureForm(view: FeatureFormView) {
           )}
         </FieldRow>
         <section aria-label={t('form.preview')} className="rounded-control border border-border bg-surface-subtle p-3">
-          <h3 className="text-meta font-semibold text-text-2">{t('form.preview')}</h3>
-          <p className="text-body font-semibold text-text">{label || empty}</p>
+          <h3 className="text-meta font-bold text-text-2">{t('form.preview')}</h3>
+          <p className="text-body font-bold text-text">{label || empty}</p>
           <p className="font-mono text-meta text-text-2">{values.key || empty}</p>
           <p className="text-meta text-text-2">
             {[values.group && t(`groups.${values.group}`), values.type && t(`types.${values.type}`)]

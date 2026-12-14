@@ -9,8 +9,8 @@ import { buttonClassName, Card, Checkbox, Note } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { GUIDELINE_LINES, type JoinModel } from '../domain/joinInterview.ts';
 
-const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
-const lead = 'max-w-[62ch] text-[16px] leading-6 text-text-2';
+const heading = 'font-display text-hero font-bold text-balance';
+const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
 /**
  * A link that is not open, or too many tries: no name of anyone or of the job. A link that closes mid-visit says what
@@ -52,14 +52,14 @@ export function JoinPage({ model, consent }: { model: JoinModel; consent?: React
         </p>
       </div>
       <Card>
-        <p className="text-meta font-semibold text-text-2">{t('whenLabel')}</p>
-        <p className="mt-1 text-[18px] font-semibold tabular-nums">{t('when', { at, zone })}</p>
+        <p className="text-meta font-bold text-text-2">{t('whenLabel')}</p>
+        <p className="mt-1 text-section font-bold tabular-nums">{t('when', { at, zone })}</p>
       </Card>
       <section aria-labelledby="before-you-join" className="flex flex-col gap-4">
-        <h2 id="before-you-join" className="font-display text-[20px] font-bold">
+        <h2 id="before-you-join" className="font-display text-section font-bold">
           {g('heading')}
         </h2>
-        <ul className="flex list-disc flex-col gap-2 ps-6 text-[16px] leading-6">
+        <ul className="flex list-disc flex-col gap-2 ps-6 text-lead leading-6">
           {GUIDELINE_LINES.map((line) => (
             <li key={line}>{g(line)}</li>
           ))}
@@ -73,12 +73,12 @@ export function JoinPage({ model, consent }: { model: JoinModel; consent?: React
           aria-describedby={errorId}
         />
         {/* Mounted empty, so a message that appears is announced. */}
-        <p id={errorId} role="alert" className="text-meta font-semibold text-err-text empty:hidden">
+        <p id={errorId} role="alert" className="text-meta font-bold text-err-text empty:hidden">
           {problem && t(problem)}
         </p>
       </section>
       {consent}
-      {page.meetingTool === null && <p className="text-[16px] leading-6">{t('noLink')}</p>}
+      {page.meetingTool === null && <p className="text-lead leading-6">{t('noLink')}</p>}
       {page.meetingTool && page.meetingUrl && (
         <div className="flex flex-col gap-3">
           <a

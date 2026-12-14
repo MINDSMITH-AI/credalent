@@ -48,7 +48,7 @@ export function SuggestedChange({ controller, canPropose }: { controller: Sugges
             {view.raised.map((r, i) => (
               <Fragment key={r.name}>
                 {i > 0 && t('and')}
-                <strong className="font-semibold">{r.name}</strong>{' '}
+                <strong className="font-bold">{r.name}</strong>{' '}
                 <span className="text-text-2">{t('raise', { from: r.from, to: r.to })}</span>
               </Fragment>
             ))}

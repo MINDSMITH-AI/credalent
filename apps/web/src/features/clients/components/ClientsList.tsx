@@ -50,7 +50,7 @@ export function ClientsList({ view }: { view: ClientsView }) {
     ...row,
     label: (
       <>
-        <span className="font-semibold text-text">{row.name}</span>
+        <span className="font-bold text-text">{row.name}</span>
         {row.archived && <span className="ms-2 text-meta text-text-2">{t('archived')}</span>}
       </>
     ),
@@ -80,7 +80,7 @@ export function ClientsList({ view }: { view: ClientsView }) {
     <div className="flex max-w-3xl flex-col gap-6">
       <SuccessBanner>{view.done && t(`done.${view.done}`)}</SuccessBanner>
       {view.error === 'failed' && (
-        <p role="alert" className="text-body font-semibold text-err-text">
+        <p role="alert" className="text-body font-bold text-err-text">
           {t('errors.failed')}
         </p>
       )}
@@ -108,7 +108,7 @@ export function ClientsList({ view }: { view: ClientsView }) {
           </Button>
         </div>
         {fieldError && (
-          <p id="client-name-error" role="alert" className="text-meta font-semibold text-err-text">
+          <p id="client-name-error" role="alert" className="text-meta font-bold text-err-text">
             {t(`errors.${fieldError}`)}
           </p>
         )}
@@ -146,7 +146,7 @@ export function ClientsList({ view }: { view: ClientsView }) {
             aria-describedby={view.renaming?.error ? 'client-rename-error' : undefined}
           />
           {view.renaming?.error && (
-            <p id="client-rename-error" role="alert" className="text-meta font-semibold text-err-text">
+            <p id="client-rename-error" role="alert" className="text-meta font-bold text-err-text">
               {t(`errors.${view.renaming.error}`)}
             </p>
           )}

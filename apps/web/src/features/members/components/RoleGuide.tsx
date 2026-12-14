@@ -14,7 +14,7 @@ export function RoleGuide() {
       <dl>
         {ROLES.map((role) => (
           <div key={role} className="flex flex-wrap gap-x-5 gap-y-1 border-t border-border py-3">
-            <dt className="flex-[0_0_160px] font-semibold text-text">{t(`roles.${role}`)}</dt>
+            <dt className="flex-[0_0_160px] font-bold text-text">{t(`roles.${role}`)}</dt>
             <dd className="flex-[1_1_300px] text-text-2">{t(`roleGuide.${role}`)}</dd>
           </div>
         ))}

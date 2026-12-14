@@ -19,7 +19,7 @@ export type JobsListProps = {
   onFilterChange: (key: 'family' | 'city', value: string) => void;
 };
 
-const link = 'font-semibold text-text underline-offset-4 hover:underline';
+const link = 'font-bold text-text underline-offset-4 hover:underline';
 
 export function JobsList({
   q,

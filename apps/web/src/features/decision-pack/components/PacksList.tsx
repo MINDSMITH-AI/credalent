@@ -48,7 +48,7 @@ const cells: Record<Column, (row: PacksListRow) => ReactNode> = {
   job: (row) => row.job,
   pack: (row) => (
     // packHref builds the path from opaque ids, which typed routes cannot check.
-    <Link href={packHref(row.jobId, row.id) as Route} className="font-semibold text-text underline underline-offset-3">
+    <Link href={packHref(row.jobId, row.id) as Route} className="font-bold text-text underline underline-offset-3">
       {row.name}
     </Link>
   ),

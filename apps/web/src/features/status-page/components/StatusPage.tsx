@@ -44,13 +44,13 @@ export async function StatusPage({ code, title, body, children, inShell }: Statu
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
       <header className="px-[clamp(20px,4vw,40px)] py-5">
-        <span className="flex items-center gap-2.5 font-display text-[20px] font-bold tracking-[-0.01em]">
+        <span className="flex items-center gap-2.5 font-display text-section font-bold tracking-tight">
           <Image
             src="/brand/credalent-mark.png"
             alt=""
             width={34}
             height={34}
-            className="rounded-[9px] ring-1 ring-border-strong"
+            className="rounded-control ring-1 ring-border-strong"
           />
           {t('shell.wordmark')}
         </span>

@@ -115,7 +115,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
               </text>
             </g>
           ))}
-          <polyline points={pointsOf.join(' ')} fill="none" strokeWidth="2.5" className="stroke-text" />
+          <polyline points={pointsOf.join(' ')} fill="none" strokeWidth="2.5" className="stroke-score-fill" />
           {ordered.map((step, i) => (
             <g key={`${i}:${step.at}`}>
               <circle
@@ -123,7 +123,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
                 cy={yOf(step.to)}
                 r={i === ordered.length - 1 ? 7 : 5}
                 strokeWidth="2"
-                className={i === at ? 'fill-text stroke-text' : 'fill-surface stroke-text'}
+                className={i === at ? 'fill-score-fill stroke-score-fill' : 'fill-surface stroke-score-fill'}
               />
               <text
                 x={x(i)}
@@ -155,7 +155,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
                   className="flex min-h-11 min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-card px-1 pb-2 text-center text-text"
                 >
                   <span
-                    className={`mb-1 grid size-10 place-items-center rounded-full ring-2 ring-text ${
+                    className={`mb-1 grid size-10 place-items-center rounded-full ring-2 ring-score-fill ${
                       i === at ? 'bg-panel text-on-panel' : 'bg-surface'
                     }`}
                   >

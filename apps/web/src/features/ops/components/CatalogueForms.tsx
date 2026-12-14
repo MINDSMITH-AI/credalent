@@ -51,7 +51,7 @@ function Field({
         </p>
       )}
       {refused && error && (
-        <p id={errorId(field)} role="alert" className="text-meta font-semibold text-err-text">
+        <p id={errorId(field)} role="alert" className="text-meta font-bold text-err-text">
           <RefusalText error={error} />
         </p>
       )}
@@ -67,7 +67,7 @@ function FormRefusal({ view, shown }: { view: EditorViewModel; shown: readonly (
   const { error } = view;
   if (!error || (error.field && shown.includes(error.field))) return null;
   return (
-    <div role="alert" className="flex w-full flex-wrap items-center gap-2 text-body font-semibold text-err-text">
+    <div role="alert" className="flex w-full flex-wrap items-center gap-2 text-body font-bold text-err-text">
       <RefusalText error={error} />
       {error.error === 'stale' && <Button onClick={view.onReload}>{t('reload')}</Button>}
     </div>
@@ -197,7 +197,7 @@ export function JobTypeFormDialog({ view }: { view: EditorViewModel }) {
             className="flex flex-col gap-2"
             aria-describedby={startersRefused ? errorId('starters') : undefined}
           >
-            <legend className="mb-1 text-body font-semibold text-text">{t('fields.starters')}</legend>
+            <legend className="mb-1 text-body font-bold text-text">{t('fields.starters')}</legend>
             {form.starters.map((starter, i) => (
               <div key={i} className="flex flex-col gap-1">
                 <Label htmlFor={`catalogue-starter-${i}`}>{t('fields.starter', { n: i + 1 })}</Label>
@@ -213,7 +213,7 @@ export function JobTypeFormDialog({ view }: { view: EditorViewModel }) {
               </div>
             ))}
             {startersRefused && view.error && (
-              <p id={errorId('starters')} role="alert" className="text-meta font-semibold text-err-text">
+              <p id={errorId('starters')} role="alert" className="text-meta font-bold text-err-text">
                 <RefusalText error={view.error} />
               </p>
             )}
@@ -255,7 +255,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
   const form = view.competencyForm;
   const jobTypeGroup = (list: 'appliesTo' | 'core', legend: string, hint?: string) => (
     <fieldset className="flex flex-col" aria-describedby={view.error?.field === list ? errorId(list) : undefined}>
-      <legend className="mb-1 text-body font-semibold text-text">{legend}</legend>
+      <legend className="mb-1 text-body font-bold text-text">{legend}</legend>
       {hint && <p className="text-meta text-text-2">{hint}</p>}
       <div className="grid sm:grid-cols-2">
         {view.draft.jobTypes.map((jobType) => (
@@ -268,7 +268,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
         ))}
       </div>
       {view.error?.field === list && (
-        <p id={errorId(list)} role="alert" className="text-meta font-semibold text-err-text">
+        <p id={errorId(list)} role="alert" className="text-meta font-bold text-err-text">
           <RefusalText error={view.error} />
         </p>
       )}
@@ -323,7 +323,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
             </div>
           ))}
           {view.error?.field === 'levels' && (
-            <p id={errorId('levels')} role="alert" className="text-meta font-semibold text-err-text">
+            <p id={errorId('levels')} role="alert" className="text-meta font-bold text-err-text">
               <RefusalText error={view.error} />
             </p>
           )}
@@ -336,7 +336,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
             onValueChange={(value) => view.onCompetencyChange({ levelNeeded: value === '2' ? 2 : 3 })}
           />
           <dl className="flex flex-col gap-1">
-            <dt className="text-body font-semibold text-text">{t('fields.type')}</dt>
+            <dt className="text-body font-bold text-text">{t('fields.type')}</dt>
             <dd className="text-body text-text">{t('fields.desirable')}</dd>
             <dd className="text-meta text-text-2">{t('fields.typeHint')}</dd>
           </dl>

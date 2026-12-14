@@ -27,7 +27,7 @@ export function ApplicationDaysFields({
   const id = useId();
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-body font-semibold">{t('legend')}</legend>
+      <legend className="mb-1.5 text-body font-bold">{t('legend')}</legend>
       <p id={`${id}-help`} className="text-meta text-text-2">
         {t('help')}
       </p>

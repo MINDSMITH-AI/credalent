@@ -79,7 +79,7 @@ const arrow = (
 
 // The ink underline draws in from the start edge on hover, as on the artboard's .wlink.
 const navLink =
-  'inline-flex min-h-11 items-center px-1.5 font-medium text-text-2 hover:text-text ' +
+  'inline-flex min-h-11 items-center px-1.5 font-normal text-text-2 hover:text-text ' +
   'bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-position-[6px_calc(100%-10px)] rtl:bg-position-[calc(100%-6px)_calc(100%-10px)] bg-size-[0_1.5px] ' +
   'transition-[background-size,color] duration-240 ease-case hover:bg-size-[calc(100%-12px)_1.5px] motion-reduce:transition-none';
 
@@ -100,10 +100,7 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
         actions={
           <div className="flex items-center gap-2">
             {l.desk ? (
-              <a
-                className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body max-md:hidden`}
-                href={links.product}
-              >
+              <a className={`${buttonClassName('secondary')} max-md:hidden`} href={links.product}>
                 {l.desk}
               </a>
             ) : (
@@ -111,10 +108,7 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
                 <a className={`${buttonClassName('ghost')} max-md:hidden`} href={links.signIn}>
                   {l.signIn}
                 </a>
-                <a
-                  className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body max-md:hidden`}
-                  href={links.signUp}
-                >
+                <a className={`${buttonClassName('secondary')} max-md:hidden`} href={links.signUp}>
                   {l.createWorkspaceShort}
                 </a>
               </>
@@ -159,16 +153,10 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
             <span className="mk-rise self-start" style={step(0)}>
               <Chip tone="info">{l.eyebrow}</Chip>
             </span>
-            <h1
-              className="mk-rise font-display text-[clamp(44px,6.4vw,84px)] leading-[1.02] font-bold tracking-[-0.035em] text-balance"
-              style={step(0)}
-            >
+            <h1 className="mk-rise font-display text-website font-bold text-balance" style={step(0)}>
               {l.headline}
             </h1>
-            <p
-              className="mk-rise max-w-[54ch] text-[clamp(17px,1.5vw,20px)] leading-normal text-text-2"
-              style={step(1)}
-            >
+            <p className="mk-rise max-w-[54ch] text-lede leading-normal text-text-2" style={step(1)}>
               {l.lead}
             </p>
             <div className="mk-rise flex flex-wrap gap-3" style={step(2)}>

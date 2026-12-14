@@ -45,12 +45,12 @@ export function NotesPanel({ view }: { view: NotesView }) {
             onChange={(event) => view.onDraftChange(event.target.value)}
           />
           {view.tooLong && (
-            <p id={`${id}-limit`} className="text-meta font-semibold text-err-text">
+            <p id={`${id}-limit`} className="text-meta font-bold text-err-text">
               {t('tooLong')}
             </p>
           )}
           {view.failed && (
-            <p role="alert" className="text-meta font-semibold text-err-text">
+            <p role="alert" className="text-meta font-bold text-err-text">
               {t('failed')}
             </p>
           )}
@@ -69,7 +69,7 @@ export function NotesPanel({ view }: { view: NotesView }) {
                 key={note.id}
                 className="flex flex-col gap-1 border-border not-first:mt-3 not-first:border-t not-first:pt-3"
               >
-                <span id={`${id}-${note.id}`} className="text-body font-semibold text-text">
+                <span id={`${id}-${note.id}`} className="text-body font-bold text-text">
                   {note.authorName ?? t('byUnknown')}{' '}
                   <span className="font-normal text-text-2 tabular-nums">
                     {tHistory('atTime', { at: new Date(note.at), timeZone: zoneLabel(timeZone) })}

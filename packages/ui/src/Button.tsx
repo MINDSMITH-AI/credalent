@@ -4,7 +4,8 @@ import { cx } from './cx.ts';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 export type ButtonSize = 'compact' | 'standard' | 'touch' | 'large' | 'iconOnly' | 'wrap';
 
-// DESIGN.md (Credalent Blue): 36 compact (dense tables), 44 standard and touch, 52 large (website and sign-in pages). One primary per view.
+// DESIGN.md (Credalent Blue): 44 everywhere, 52 large (website and sign-in pages). `compact` is 36 only inside a dense
+// table (`data-dense`, the DataTable's) with a fine pointer, so it cannot shrink a button anywhere else. One primary per view.
 const base =
   'inline-flex items-center justify-center gap-2 rounded-control border font-bold ' +
   'pointer-coarse:min-h-11 cursor-pointer transition-colors duration-motion ease-case motion-reduce:transition-none ' +
@@ -17,7 +18,8 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  compact: 'h-9 px-3 text-meta whitespace-nowrap',
+  compact:
+    'h-11 px-4 text-label whitespace-nowrap in-data-dense:pointer-fine:h-9 in-data-dense:px-3 in-data-dense:text-meta',
   standard: 'h-11 px-4 text-label whitespace-nowrap',
   touch: 'h-11 px-4 text-label whitespace-nowrap',
   large: 'h-13 px-5.5 text-card whitespace-nowrap',

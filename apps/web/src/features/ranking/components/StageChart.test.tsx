@@ -57,11 +57,13 @@ describe('Scenario: Accessible points', () => {
 });
 
 describe('Scenario: Sara on the chart', () => {
-  it('draws the dashed line from the backed score up to the bound', () => {
+  it('hatches the claim from the backed score up to the bound, with a cobalt dot', () => {
     show([row(1, 'Sara Al Qahtani', 68, 84, 1)]);
-    const dash = document.querySelector('line[stroke-dasharray]');
-    expect(Number(dash?.getAttribute('y1'))).toBeCloseTo(scoreY(68));
-    expect(Number(dash?.getAttribute('y2'))).toBeCloseTo(scoreY(84));
+    const claim = document.querySelector('rect[data-part="claimed"]');
+    expect(Number(claim?.getAttribute('y'))).toBeCloseTo(scoreY(84));
+    expect(Number(claim?.getAttribute('height'))).toBeCloseTo(scoreY(68) - scoreY(84));
+    expect(claim?.getAttribute('fill')).toContain('url(#');
+    expect(document.querySelector('circle')?.getAttribute('class')).toContain('fill-score-fill');
   });
 });
 
@@ -82,8 +84,8 @@ describe('Scenario: Claims', () => {
     const banded = screen.getByRole('img', {
       name: 'Blair Sample, 0, up to 67 if claims hold, Evidence assessed',
     });
-    // The dashed line ends in a cap at each end of the band.
-    expect(banded.querySelectorAll('line:not([stroke-dasharray])')).toHaveLength(2);
+    // The hatched range ends in a cap at each end of the band.
+    expect(banded.querySelectorAll('line')).toHaveLength(2);
     expect(screen.getByRole('img', { name: 'Alex Sample, 55, no open claims, Evidence assessed' })).toBeTruthy();
   });
 
@@ -104,9 +106,9 @@ describe('Scenario: Claims', () => {
 });
 
 describe('Scenario: Neutral colours', () => {
-  it('draws dots in ink, never a status colour', () => {
+  it('draws dots in the score colour, never a status colour', () => {
     show([row(1, 'Sara Al Qahtani', 68, 84, 1)]);
-    expect(document.querySelector('circle')?.getAttribute('class')).toBe('fill-text');
+    expect(document.querySelector('circle')?.getAttribute('class')).toBe('fill-score-fill stroke-surface');
     expect(document.querySelector('svg')?.innerHTML).not.toMatch(/ok-|danger|warn|red|green/);
   });
 });

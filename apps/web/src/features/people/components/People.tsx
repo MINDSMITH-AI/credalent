@@ -182,7 +182,7 @@ function PersonCell({ row }: { row: PersonRow }) {
     // profileHref builds the path from opaque ids, which typed routes cannot check.
     <Link
       href={profileHref(row.personId, row.job.jobId) as Route}
-      className="font-semibold text-text underline-offset-2 hover:underline"
+      className="font-bold text-text underline-offset-2 hover:underline"
     >
       {row.job.row.name ?? t('ranking.unnamed')}
     </Link>
@@ -204,10 +204,10 @@ function JobCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
   return (
     <>
-      <span className="font-semibold">{row.job.jobTitle}</span>
+      <span className="font-bold">{row.job.jobTitle}</span>
       {row.others.length > 0 && (
         <details className="text-meta text-text-2">
-          <summary className="min-h-10 cursor-pointer py-2 pointer-coarse:min-h-11">
+          <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">
             <Chip tone="info" icon={<PeopleIcon />}>
               {t('people.inJobs', { count: row.others.length + 1 })}
             </Chip>

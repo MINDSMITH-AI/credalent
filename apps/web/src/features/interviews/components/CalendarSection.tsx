@@ -151,7 +151,7 @@ export function CalendarSection({
               aria-labelledby={`${selectedId}-title`}
               contentClassName="flex flex-col gap-2.5"
             >
-              <h2 id={`${selectedId}-title`} className="text-meta font-semibold text-text-2">
+              <h2 id={`${selectedId}-title`} className="text-meta font-bold text-text-2">
                 {c('selected.title')}
               </h2>
               <SelectedInterview key={view.selected?.id} view={view} schedule={schedule} />

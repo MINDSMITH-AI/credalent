@@ -88,7 +88,7 @@ export function SuggestedQuestions({
         <h2 id="questions" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
           {areas ? tSimple('ask') : t('title')}
         </h2>
-        {probes.length > 0 && <p className="text-meta font-semibold text-text">{t('probes')}</p>}
+        {probes.length > 0 && <p className="text-meta font-bold text-text">{t('probes')}</p>}
         {probes.length > 0 && (
           <ul aria-label={t('probes')} className="flex max-w-[72ch] flex-col gap-1 text-body text-text">
             {probes.map((probe) => (
@@ -145,10 +145,10 @@ export function SuggestedQuestions({
                           );
                         })}
                         <span className="text-meta text-text-2">
-                          <strong className="font-semibold text-text">{t('strong')}</strong> {question.strongAnswer}
+                          <strong className="font-bold text-text">{t('strong')}</strong> {question.strongAnswer}
                         </span>
                         <span className="text-meta text-text-2">
-                          <strong className="font-semibold text-text">{t('weak')}</strong> {question.weakAnswer}
+                          <strong className="font-bold text-text">{t('weak')}</strong> {question.weakAnswer}
                         </span>
                         {feedback && view.status === 'suggested' && (
                           <AiFeedback

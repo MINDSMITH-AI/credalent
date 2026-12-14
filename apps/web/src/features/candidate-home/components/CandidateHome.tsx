@@ -38,13 +38,10 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
     <div className="flex flex-col gap-7">
       <section className="flex flex-wrap items-center gap-x-14 gap-y-10 py-[clamp(16px,3vw,40px)]">
         <div className="flex min-w-0 flex-[6_1_420px] flex-col gap-5.5">
-          <h1
-            className="mk-rise font-display text-[clamp(40px,5.6vw,72px)] leading-[1.03] font-bold tracking-[-0.035em] text-balance"
-            style={step(0)}
-          >
+          <h1 className="mk-rise font-display text-home font-bold text-balance" style={step(0)}>
             {t.rich('candidate.home.title', { mark })}
           </h1>
-          <p className="mk-rise max-w-[52ch] text-[clamp(17px,1.5vw,20px)] leading-normal text-text-2" style={step(1)}>
+          <p className="mk-rise max-w-[52ch] text-lede leading-normal text-text-2" style={step(1)}>
             {t('candidate.home.lead')}
           </p>
           <JobSearch className="mk-rise" style={step(2)} />
@@ -66,7 +63,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
               {SAMPLE.map(([key, level]) => (
                 <li
                   key={key}
-                  className="flex items-center justify-between gap-3 border-t border-border py-2.5 font-medium"
+                  className="flex items-center justify-between gap-3 border-t border-border py-2.5 font-normal"
                 >
                   <span>{t(`candidate.home.sample.${key}`)}</span>
                   <LevelMeter level={level} label={t('candidate.job.level', { level })} />
@@ -88,7 +85,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
             <li key={key} className="flex flex-col gap-2">
               <span aria-hidden="true" className="mb-3 block h-0.5 bg-text" />
               <h3 className="text-section">{t(`candidate.home.principles.${key}.title`)}</h3>
-              <p className="text-[16px] leading-6 text-text-2">{t(`candidate.home.principles.${key}.body`)}</p>
+              <p className="text-lead leading-6 text-text-2">{t(`candidate.home.principles.${key}.body`)}</p>
             </li>
           ))}
         </ul>
@@ -102,7 +99,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
           action={
             <Link
               href="/jobs"
-              className="inline-flex min-h-10 items-center font-medium text-text underline underline-offset-4"
+              className="inline-flex min-h-11 items-center font-normal text-text underline underline-offset-4"
             >
               {t('candidate.home.allJobs')}
             </Link>
@@ -132,7 +129,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
         className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-card bg-surface p-[clamp(20px,3vw,28px)] text-text"
       >
         {/* One honest line, no dead end: Plus is not open, and paying never changes ranking. */}
-        <p className="max-w-[70ch] text-[17px] leading-6.5 text-text-2">
+        <p className="max-w-[70ch] text-lead leading-6.5 text-text-2">
           {t('candidate.home.plusBody')} {t('candidate.home.payRule')}
         </p>
         {/* Deviation from the CHome artboard: no "See what Plus adds" call to action until Plans is built (AIV-P1-095). */}

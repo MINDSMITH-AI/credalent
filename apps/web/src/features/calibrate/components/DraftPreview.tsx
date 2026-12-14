@@ -93,13 +93,13 @@ function DraftCard({
   return (
     <li className="flex flex-col gap-2 border-t border-border py-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <span className="w-7 font-semibold text-text-2 tabular-nums">{t('rank', { rank: row.rank })}</span>
+        <span className="w-7 font-bold text-text-2 tabular-nums">{t('rank', { rank: row.rank })}</span>
         <div className="min-w-0 flex-[1_1_14rem]">
-          <p className="font-semibold text-text">
+          <p className="font-bold text-text">
             {name}{' '}
             <span className="font-normal text-text-2 tabular-nums">{t('score', { score: row.backedScore })}</span>
           </p>
-          <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-semibold text-text">
+          <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-bold text-text">
             {view && <span aria-hidden="true">{ICONS[view]}</span>}
             {!word
               ? t('draft.none')

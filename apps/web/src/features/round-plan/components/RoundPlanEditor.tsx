@@ -42,7 +42,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
               <li key={key} className="flex flex-col gap-3 rounded-control border border-border p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex flex-col">
-                    <RoundHeading className="font-semibold text-text">{label}</RoundHeading>
+                    <RoundHeading className="font-bold text-text">{label}</RoundHeading>
                     {/* Held interviews are numbered by their round's place, so it stays where it is. */}
                     {inUse && <span className="text-meta text-text-2">{t('inUse')}</span>}
                   </span>
