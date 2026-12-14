@@ -48,7 +48,7 @@ type Row = ConnectedApp & { action: ReactNode };
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'app' | 'actions' })[] = [
   { id: 'app', cell: (row) => <AppCell app={row} /> },
-  { id: 'actions', cell: (row) => row.action },
+  { id: 'actions', cell: (row) => row.action, actions: true },
 ];
 
 export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {

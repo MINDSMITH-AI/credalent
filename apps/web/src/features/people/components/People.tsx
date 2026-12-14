@@ -4,13 +4,12 @@ import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Agent,
-  ArrowRightIcon,
   buttonClassName,
   Chip,
   DataTable,
   FilterTabs,
-  Link as TextLink,
   PeopleIcon,
+  RowActions,
   Pipeline,
   type DataTableColumn,
   Toolbar,
@@ -18,6 +17,7 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
@@ -79,7 +79,7 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
   { id: 'score', cell: (row) => <ScoreCell row={row.job.row} /> },
   { id: 'stage', cell: (row) => <StageLine row={row.job.row} /> },
   { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} links /> },
-  { id: 'open', cell: (row) => <OpenCell row={row} /> },
+  { id: 'open', cell: (row) => <OpenCell row={row} />, actions: true },
 ];
 
 /** Everyone in a live process, one row per person, furthest along first. Ranking orders attention (AGENTS.md 1.5). */
@@ -214,10 +214,18 @@ function OpenCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
   const name = row.job.row.name ?? t('ranking.unnamed');
   return (
-    <TextLink href={profileHref(row.personId, row.job.jobId)} aria-label={t('people.openFor', { name })}>
-      {t('people.open')}
-      <ArrowRightIcon />
-    </TextLink>
+    <RowActions
+      actions={[
+        {
+          id: 'open',
+          label: t('people.open'),
+          name: t('people.openFor', { name }),
+          icon: <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />,
+          // profileHref builds the path from opaque ids, which typed routes cannot check.
+          link: <Link href={profileHref(row.personId, row.job.jobId) as Route}>{t('people.open')}</Link>,
+        },
+      ]}
+    />
   );
 }
 

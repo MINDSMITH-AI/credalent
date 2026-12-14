@@ -100,6 +100,7 @@ export function AllPeople({
       id: 'action',
       header: t(`archive.${mode}`),
       cell: actionCell(mode, archive.onPreview),
+      actions: true,
     },
   ];
   return (

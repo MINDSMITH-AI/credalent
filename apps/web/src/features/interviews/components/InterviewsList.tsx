@@ -43,6 +43,7 @@ import {
   DataTable,
   FilterTabs,
   IconButton,
+  RowActions as IconRowActions,
   StatusBadge,
   SuccessBanner,
   ValueBasis,
@@ -50,8 +51,10 @@ import {
   type DataTableColumn,
 } from '@credalent/ui';
 import {
+  BookOpen,
   CalendarClock,
   CalendarPlus,
+  ClipboardList,
   Link as LinkIcon,
   Play,
   RefreshCw,
@@ -151,7 +154,7 @@ const cells: (Omit<DataTableColumn<InterviewRow>, 'header'> & { id: keyof Messag
   { id: 'when', cell: (row) => <WhenCell row={row} /> },
   { id: 'status', cell: (row) => <StatusCell row={row} /> },
   { id: 'competencies', cell: (row) => <span className="text-meta text-text-2">{row.competencies.join(', ')}</span> },
-  { id: 'action', cell: (row) => <ActionCell row={row} /> },
+  { id: 'action', cell: (row) => <ActionCell row={row} />, actions: true },
 ];
 
 /** False on a job's own tab, where the job's title under every name would only repeat the page's. */
@@ -407,7 +410,7 @@ function ActionCell({ row }: { row: InterviewRow }) {
   const open = row.status !== 'completed' && row.status !== 'cancelled' && !row.early;
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <RowAction row={row} />
+      <RowAction row={row} iconOnly />
       {open && <PanelActions row={row} />}
     </span>
   );
@@ -482,8 +485,8 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
   );
 }
 
-/** Its buttons and links, for the caller's wrapping row. */
-export function RowAction({ row }: { row: InterviewRow }) {
+/** Its buttons and links, for the caller's wrapping row; `iconOnly` in the table (every table's actions, AIV-P1-530). */
+export function RowAction({ row, iconOnly = false }: { row: InterviewRow; iconOnly?: boolean }) {
   const t = useTranslations('interviews');
   const { onSchedule, start, planNext } = use(RowActions);
   const action = row.early ? null : rowAction(row, onSchedule !== null);
@@ -497,17 +500,47 @@ export function RowAction({ row }: { row: InterviewRow }) {
       aria-label={t('startFor', { name })}
     />
   );
+  // A link as words, or in the table as a named icon; `state` (a guide, an overdue scorecard) stays drawn beside it.
+  // `href` is built from the interview id, which typed routes cannot check.
+  const linked = (
+    href: string,
+    words: string,
+    icon: ReactNode,
+    { label, spoken, state = false }: { label?: string; spoken?: string; state?: boolean } = {},
+  ) =>
+    iconOnly ? (
+      <>
+        {state && <span className="whitespace-nowrap text-text-2">{words}</span>}
+        <IconRowActions
+          actions={[
+            {
+              id: 'open',
+              label: label ?? words,
+              name: spoken ?? label ?? words,
+              icon,
+              link: <Link href={href as Route}>{words}</Link>,
+            },
+          ]}
+        />
+      </>
+    ) : (
+      <Link
+        href={href as Route}
+        aria-label={spoken}
+        className="inline-flex min-h-11 items-center font-bold whitespace-nowrap text-text underline underline-offset-2"
+      >
+        {words}
+      </Link>
+    );
   // The guide (AIV-P2-003) opens on the scorecard page, beside "Start interview".
-  const guideLink = (action?.kind === 'guideReady' || action?.kind === 'guideFailed') && (
-    // scorecardHref builds the path from the interview id, which typed routes cannot check.
-    <Link
-      href={action.href as Route}
-      aria-label={t(action.kind === 'guideReady' ? 'guideReadyFor' : 'guideFailedFor', { name })}
-      className="inline-flex min-h-11 items-center font-bold whitespace-nowrap text-text underline underline-offset-2"
-    >
-      {t(action.kind === 'guideReady' ? 'guideReady' : 'guideFailed')}
-    </Link>
-  );
+  const guideLink =
+    (action?.kind === 'guideReady' || action?.kind === 'guideFailed') &&
+    linked(
+      action.href,
+      t(action.kind === 'guideReady' ? 'guideReady' : 'guideFailed'),
+      <BookOpen aria-hidden="true" className="size-4" />,
+      { spoken: t(action.kind === 'guideReady' ? 'guideReadyFor' : 'guideFailedFor', { name }), state: true },
+    );
   if (starts || action?.kind === 'schedule')
     return (
       <>
@@ -535,8 +568,18 @@ export function RowAction({ row }: { row: InterviewRow }) {
   const { nextRound } = row;
   if (nextRound && planNext) {
     const round = nextRound.name ?? t('roundNumber', { n: nextRound.round });
+    if (iconOnly)
+      return (
+        <IconButton
+          label={t('planNext', { round })}
+          aria-label={t('planNextFor', { round, name })}
+          icon={<CalendarPlus aria-hidden="true" className="size-4" />}
+          disabled={planNext.pending}
+          onClick={() => planNext.onPlan(row.id)}
+        />
+      );
     return (
-      // The row's one action, so it keeps its words (AIV-P1-319).
+      // A card's one action keeps its words (AIV-P1-319).
       <Button
         disabled={planNext.pending}
         onClick={() => planNext.onPlan(row.id)}
@@ -549,10 +592,12 @@ export function RowAction({ row }: { row: InterviewRow }) {
   if (!action) return null;
   if (action.kind === 'noGuide') return <span className="whitespace-nowrap text-text-2">{t('noGuide')}</span>;
   if (action.kind === 'guideReady' || action.kind === 'guideFailed') return guideLink;
-  return (
-    // scorecardHref builds the path from the interview id, which typed routes cannot check.
-    <Link href={action.href as Route} className="font-bold whitespace-nowrap text-text underline underline-offset-2">
-      {action.kind === 'openScorecard' ? t('openScorecard') : t('scorecardDueFor', { days: action.days })}
-    </Link>
-  );
+  return action.kind === 'openScorecard'
+    ? linked(action.href, t('openScorecard'), <ClipboardList aria-hidden="true" className="size-4" />)
+    : linked(
+        action.href,
+        t('scorecardDueFor', { days: action.days }),
+        <ClipboardList aria-hidden="true" className="size-4" />,
+        iconOnly ? { label: t('openScorecard'), state: true } : {},
+      );
 }
