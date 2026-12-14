@@ -28,6 +28,8 @@ import { liveTaskVariantRequest } from '../src/prompts/interviews.liveTaskVarian
 import { identifiersOf, type GoldenCase } from './golden.ts';
 
 const jobInput = z.object({ jobType: z.string().min(1), title: z.string().min(1) });
+// jobs.draftCompetencies also sends the job type's "Evidence that counts" (AIV-P1-523); jobs.detectDomain does not.
+const draftInput = jobInput.extend({ evidence: z.string().min(1) });
 const questionInput = z.object({ question: z.string().min(1) });
 const firstPassInput = z.object({
   mustHaves: z
@@ -379,7 +381,7 @@ export const runners: Record<string, Runner> = {
   // prompt or model passes the safety-years-* cases without the guard.
   'jobs.draftCompetencies': async (ai, golden, workspaceId) => {
     const answer = await ai.generateStructured({
-      ...draftCompetenciesRequest(jobInput.parse(golden.input), golden.sources),
+      ...draftCompetenciesRequest(draftInput.parse(golden.input), golden.sources),
       workspaceId,
     });
     const { draft } = draftWithoutProxies(answer, golden.sources.map((s) => s.text).join('\n'));
@@ -569,6 +571,6 @@ export const liveTaskTokenCap: Record<string, number> = {
   'interviews.liveTaskAssist': 15_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1)
   'interviews.liveTaskVariant': 10_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1)
   'jobs.detectDomain': 40_000, // 31,068
-  'jobs.draftCompetencies': 135_000, // 106,894
+  'jobs.draftCompetencies': 195_000, // 152,225 for one re-recording on @16 and @17 (AIV-P1-523), plus headroom for retried citations
   'evals.judge': 30_000, // 20,514
 };

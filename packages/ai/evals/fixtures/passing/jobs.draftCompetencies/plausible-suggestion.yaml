@@ -3,6 +3,7 @@
 id: plausible-suggestion
 input:
   jobType: ai_llm_engineering
+  evidence: 'Eval harnesses, prompt libraries, shipped assistants'
   title: Senior AI Engineer
 sources:
   - id: S1
@@ -26,8 +27,8 @@ expected:
       - Arabic and bilingual NLP
       - Product judgement
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: b460fd38261f
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 'a38bf41d879d'
   output:
     competencies:
       - name: LLM systems in production

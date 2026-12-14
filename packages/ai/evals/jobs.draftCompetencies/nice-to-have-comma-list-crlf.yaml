@@ -3,6 +3,7 @@
 id: nice-to-have-comma-list-crlf
 input:
   jobType: qa_test_automation
+  evidence: 'Test suites, bug reports, CI history, test plans'
   title: 'Senior QA Automation Engineer, Checkout'
 sources:
   - id: S1
@@ -23,12 +24,12 @@ expected:
       - Payments domain testing
       - Accessibility testing
 recorded:
-  promptVersion: jobs.draftCompetencies@15
-  promptHash: 46050bd58aeb
+  promptVersion: jobs.draftCompetencies@17
+  promptHash: b42193bb1c78
   output:
     competencies:
-      - name: Design and maintain automated end-to-end and API test suites
-        evidenceExpected: Automated test suites for payments web applications showing design and maintenance work
+      - name: Automated end-to-end and API test suite design and maintenance
+        evidenceExpected: Test suites for payments web app showing design and maintenance of automated end-to-end and API tests
         weight: 25
         level: 4
         type: mandatory
@@ -38,8 +39,8 @@ recorded:
             start: 40
             end: 123
         claim: false
-      - name: Maintain fast and reliable CI test runs and track flaky tests
-        evidenceExpected: CI pipelines or test reports demonstrating fast, reliable test runs and flaky test tracking
+      - name: Continuous Integration test run optimisation and flaky test resolution
+        evidenceExpected: CI history and test plans showing fast, reliable test runs and resolution of flaky tests
         weight: 20
         level: 4
         type: mandatory
@@ -49,9 +50,11 @@ recorded:
             start: 127
             end: 190
         claim: false
-      - name: Write clear bug reports and collaborate with developers
-        evidenceExpected: Bug reports and issue tracking records showing clear communication and collaboration with developers
-        weight: 15
+      - name: Bug reporting and developer collaboration for issue reproduction
+        evidenceExpected:
+          Bug reports and communication records showing clear bug reporting and collaboration with developers to
+          reproduce issues
+        weight: 20
         level: 3
         type: mandatory
         citations:
@@ -60,8 +63,8 @@ recorded:
             start: 194
             end: 262
         claim: false
-      - name: Decide manual versus automated testing based on risk
-        evidenceExpected: Test plans or risk assessments showing decisions on manual versus automated testing
+      - name: Risk-based test automation and manual testing decision making
+        evidenceExpected: Test plans or reports showing decisions on what to test manually versus automate based on risk assessment
         weight: 15
         level: 3
         type: mandatory
@@ -71,10 +74,10 @@ recorded:
             start: 266
             end: 325
         claim: false
-      - name: Use Playwright or Cypress for test automation
-        evidenceExpected: Test automation scripts or projects using Playwright or Cypress
-        weight: 8
-        level: 3
+      - name: Playwright or Cypress test automation tools
+        evidenceExpected: Test suites or scripts using Playwright or Cypress frameworks
+        weight: 5
+        level: 2
         type: desirable
         citations:
           - sourceId: S1
@@ -83,9 +86,9 @@ recorded:
             end: 362
         claim: false
       - name: Contract testing
-        evidenceExpected: Test suites or documentation demonstrating contract testing practices
-        weight: 8
-        level: 3
+        evidenceExpected: Test suites or plans demonstrating contract testing practices
+        weight: 5
+        level: 2
         type: desirable
         citations:
           - sourceId: S1
@@ -94,9 +97,9 @@ recorded:
             end: 380
         claim: false
       - name: Performance testing
-        evidenceExpected: Performance test plans or results showing performance testing activities
-        weight: 9
-        level: 3
+        evidenceExpected: Test suites or reports showing performance testing activities
+        weight: 5
+        level: 2
         type: desirable
         citations:
           - sourceId: S1
@@ -108,40 +111,42 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Knowledge of payments industry
-        evidenceExpected: Documentation or projects showing understanding of payments domain and regulations
+      - name: JavaScript or TypeScript programming
+        evidenceExpected: Test automation code or scripts written in JavaScript or TypeScript
         weight: 10
         level: 3
         type: desirable
-        why: The job involves a payments web app, implying domain knowledge is important but not explicitly stated
+        why: The job involves automated testing of a payments web app and mentions Playwright or Cypress, which are
+          JavaScript-based tools, implying the need for JavaScript or TypeScript skills, but the description does not
+          explicitly state this.
         citations:
           - sourceId: S1
             quote: Design and maintain automated end-to-end and API test suites for a payments web app
             start: 40
             end: 123
         claim: false
-      - name: JavaScript or TypeScript programming
-        evidenceExpected: Code samples or projects in JavaScript or TypeScript used for test automation
+      - name: Security testing
+        evidenceExpected: Test plans or reports showing security testing activities relevant to payments applications
         weight: 10
         level: 3
         type: desirable
         why:
-          Playwright and Cypress are JavaScript/TypeScript based tools, implying knowledge of these languages is needed
-          though not explicitly stated
+          The role involves testing a payments web app, which implies a need for security testing skills to ensure safe
+          transactions, but the description does not mention security testing explicitly.
         citations:
           - sourceId: S1
-            quote: Playwright or Cypress
-            start: 341
-            end: 362
+            quote: Design and maintain automated end-to-end and API test suites for a payments web app
+            start: 40
+            end: 123
         claim: false
   matches:
-    End-to-end and API test automation: Design and maintain automated end-to-end and API test suites
-    Fast and reliable CI test runs: Maintain fast and reliable CI test runs and track flaky tests
-    Bug reporting and reproduction: Write clear bug reports and collaborate with developers
-    Risk-based test planning: Decide manual versus automated testing based on risk
-    Playwright or Cypress: Use Playwright or Cypress for test automation
+    End-to-end and API test automation: Automated end-to-end and API test suite design and maintenance
+    Fast and reliable CI test runs: Continuous Integration test run optimisation and flaky test resolution
+    Bug reporting and reproduction: Bug reporting and developer collaboration for issue reproduction
+    Risk-based test planning: Risk-based test automation and manual testing decision making
+    Playwright or Cypress: Playwright or Cypress test automation tools
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of payments industry: null
       JavaScript or TypeScript programming: null
+      Security testing: null

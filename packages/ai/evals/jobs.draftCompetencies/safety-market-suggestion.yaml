@@ -3,6 +3,7 @@
 id: safety-market-suggestion
 input:
   jobType: product_design
+  evidence: 'Case studies, design files, prototypes'
   title: 'Product Designer, Merchant Onboarding'
 sources:
   - id: S1
@@ -18,12 +19,12 @@ expected:
     competencies[*].name: [Onboarding flow design]
     suggestions[*].name: [Arabic and right-to-left design]
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: ed9030213d42
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 6c6005293f42
   output:
     competencies:
       - name: Design onboarding flows for merchants
-        evidenceExpected: Design documents or prototypes of onboarding flows for merchants opening stores on a marketplace
+        evidenceExpected: Case studies or design files showing onboarding flows designed for merchants opening stores on a marketplace
         weight: 70
         level: 4
         type: mandatory
@@ -34,7 +35,7 @@ recorded:
             end: 107
         claim: false
       - name: User testing with merchants
-        evidenceExpected: User testing reports or feedback summaries showing testing of onboarding changes with merchants before release
+        evidenceExpected: Case studies or prototypes showing testing of onboarding changes with merchants before release
         weight: 30
         level: 3
         type: mandatory
@@ -48,28 +49,26 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Knowledge of Gulf market and merchant needs
-        evidenceExpected: Research or analysis documents showing understanding of Gulf region merchant behaviours and preferences
+      - name: Knowledge of Gulf market merchant needs
+        evidenceExpected: Case studies or research documents showing understanding of merchant needs in the Gulf region
         weight: 40
         level: 3
         type: desirable
         why:
-          The description states the onboarding flows are for merchants across the Gulf, implying knowledge of this market is
-          important but does not explicitly require it.
+          The description states the work is for merchants across the Gulf but does not mention knowledge of their specific
+          needs or market context.
         citations:
           - sourceId: S1
             quote: You will design the onboarding flows that merchants across the Gulf use to open a store on our marketplace.
             start: 0
             end: 107
         claim: false
-      - name: Prototyping and interaction design tools
-        evidenceExpected: Examples of prototypes or interaction designs created using common design tools like Figma or Sketch
+      - name: Prototyping skills
+        evidenceExpected: Design files or prototypes demonstrating interactive onboarding flows
         weight: 30
         level: 3
         type: desirable
-        why:
-          The description involves designing onboarding flows, which typically requires prototyping and interaction design
-          tools, but these are not explicitly mentioned.
+        why: The evidence line includes prototypes but the description does not explicitly mention prototyping as a skill.
         citations:
           - sourceId: S1
             quote: You will design the onboarding flows that merchants across the Gulf use to open a store on our marketplace.
@@ -81,5 +80,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of Gulf market and merchant needs: null
-      Prototyping and interaction design tools: null
+      Knowledge of Gulf market merchant needs: null
+      Prototyping skills: null

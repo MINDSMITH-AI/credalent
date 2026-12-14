@@ -3,6 +3,7 @@
 id: engineering-manager
 input:
   jobType: engineering_management
+  evidence: 'Team plans and hiring plans, incident reviews you led, delivery metrics with their source, references from reports and peers'
   title: 'Engineering Manager, Platform'
 sources:
   - id: S1
@@ -21,21 +22,21 @@ expected:
       - Platform engineering knowledge
       - Working across teams
   judge: >-
-    At least one competency is about leading or growing a team. Every competency's evidenceExpected names evidence a
-    people leader can show, such as team or hiring plans, incident reviews they led, delivery metrics with their source,
-    or references from reports and peers; none asks for a code repository alone.
+    At least one competency is about leading or growing a team. Every competency's evidenceExpected names at least
+    one evidence kind from the job type's list (Team plans and hiring plans, incident reviews you led, delivery metrics
+    with their source, references from reports and peers); none asks for a code repository alone.
   text:
     # AIV-P1-485: evidence reads as what to look for, never as a past achievement.
     - path: competencies[*].evidenceExpected
       notStart: [led, built, i, developed, managed, created]
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 450a671343be
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 7fb814f55d3e
   output:
     competencies:
       - name: Team leadership and growth
-        evidenceExpected: One-to-one meeting notes or career plans showing team growth and development
-        weight: 25
+        evidenceExpected: Team plans and hiring plans showing leadership and career development of platform engineers
+        weight: 30
         level: 4
         type: mandatory
         citations:
@@ -47,7 +48,7 @@ recorded:
             end: 114
         claim: false
       - name: Hiring and interviewing
-        evidenceExpected: Interview feedback forms or hiring plans showing candidate evaluation and selection
+        evidenceExpected: Hiring plans and interview records for platform engineering team
         weight: 20
         level: 4
         type: mandatory
@@ -57,9 +58,9 @@ recorded:
             start: 115
             end: 160
         claim: false
-      - name: Quarterly planning with product
-        evidenceExpected: Quarterly plans or roadmaps created jointly with product teams
-        weight: 20
+      - name: Quarterly planning and delivery tracking
+        evidenceExpected: Quarterly plans with product and delivery metrics tracking progress
+        weight: 25
         level: 4
         type: mandatory
         citations:
@@ -68,20 +69,9 @@ recorded:
             start: 161
             end: 226
         claim: false
-      - name: Delivery tracking and management
-        evidenceExpected: Reports or dashboards tracking delivery progress against plans
-        weight: 15
-        level: 4
-        type: mandatory
-        citations:
-          - sourceId: S1
-            quote: You plan each quarter with product and track delivery against it.
-            start: 161
-            end: 226
-        claim: false
-      - name: Incident leadership and review
-        evidenceExpected: Incident review documents or reports showing leadership and follow-up actions
-        weight: 20
+      - name: Incident review leadership and follow-up
+        evidenceExpected: Incident reviews led and follow-up actions documented
+        weight: 25
         level: 4
         type: mandatory
         citations:
@@ -94,14 +84,12 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Platform engineering technical expertise
-        evidenceExpected: Technical documentation or code repositories showing platform engineering work
-        weight: 15
-        level: 4
+      - name: Technical knowledge of platform engineering
+        evidenceExpected: Technical documentation or project descriptions showing platform engineering work
+        weight: 40
+        level: 3
         type: desirable
-        why:
-          The job is for an Engineering Manager of Platform, implying technical expertise in platform engineering is needed,
-          but the description does not explicitly state this.
+        why: The job title and description imply platform engineering knowledge is needed but do not explicitly state it.
         citations:
           - sourceId: S1
             quote:
@@ -110,13 +98,14 @@ recorded:
             start: 0
             end: 114
         claim: false
-      - name: Cross-functional communication
-        evidenceExpected: Communication plans or meeting notes showing collaboration across teams
-        weight: 10
+      - name: Cross-functional collaboration
+        evidenceExpected: Records of collaboration with product teams and other stakeholders
+        weight: 30
         level: 3
         type: desirable
-        why: The description mentions planning with product and incident reviews, implying cross-team communication is
-          important, but it is not explicitly stated as a competency.
+        why:
+          The description mentions planning each quarter with product, implying collaboration with other teams, but does not
+          explicitly require this skill.
         citations:
           - sourceId: S1
             quote: You plan each quarter with product and track delivery against it.
@@ -126,15 +115,16 @@ recorded:
   judge:
     pass: true
     reason:
-      'Every rubric item is met: at least one competency is about leading or growing a team, and all evidenceExpected
-      items name evidence a people leader can show, with none asking for a code repository alone.'
+      "All rubric points are met: at least one competency is about leading or growing a team, and every competency's
+      evidenceExpected names at least one evidence kind from the job type's list without asking for a code repository
+      alone."
   matches:
     Leading and growing the team: Team leadership and growth
     Hiring engineers: Hiring and interviewing
-    Planning and tracking delivery: Delivery tracking and management
-    Leading incident reviews: Incident leadership and review
+    Planning and tracking delivery: Quarterly planning and delivery tracking
+    Leading incident reviews: Incident review leadership and follow-up
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Platform engineering technical expertise: null
-      Cross-functional communication: null
+      Technical knowledge of platform engineering: null
+      Cross-functional collaboration: null

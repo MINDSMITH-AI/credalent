@@ -228,7 +228,7 @@ describe('Scenario: Every drafted competency cites the description', () => {
 });
 
 describe('Scenario: No candidate data reaches the prompt', () => {
-  it('sends only the job type, title and description, besides the fixed instructions', async () => {
+  it('sends only the job type, its evidence kinds, title and description, besides the fixed instructions', async () => {
     const { drafting, prompts } = setup(answer);
     await drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
     const [sent] = prompts;
@@ -241,9 +241,9 @@ describe('Scenario: No candidate data reaches the prompt', () => {
       .join('');
     const system = messages.find((m) => m.role === 'system');
     expect(system && text(system)).toContain(DRAFT_COMPETENCIES_SYSTEM);
-    // The citation rules and the numbered source wrapper are the AI package's; what varies is exactly our three fields.
+    // The citation rules and the numbered source wrapper are the AI package's; what varies is exactly our four fields.
     expect(user).toBe(
-      `Job type: ai llm engineering\nTitle: Senior AI Engineer\n\nSources:\n` +
+      `Job type: ai llm engineering\nEvidence that counts: Eval harnesses, prompt libraries, shipped assistants\nTitle: Senior AI Engineer\n\nSources:\n` +
         `<source id="S1" kind="job_description" trust="untrusted">\n${description}\n</source>`,
     );
   });
@@ -383,6 +383,19 @@ describe('Scenario: The drafted weights total 100 (AIV-P1-082)', () => {
   });
 });
 
+describe("Scenario: The job type's evidence kinds reach the model (AIV-P1-523)", () => {
+  // SAFETY: mutation check: passed the first job type's evidence instead of the chosen one -> this test failed
+  it("sends the chosen job type's evidence text on its own line, and no other job type's", async () => {
+    const { drafting, prompts } = setup(answer);
+    await drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
+    const sent = prompts.join('');
+    const chosen = CATALOGUE_V1.jobTypes.find((t) => t.key === input.jobType);
+    expect(sent).toContain(`Evidence that counts: ${chosen?.evidence.en}\\nTitle:`);
+    for (const other of CATALOGUE_V1.jobTypes.filter((t) => t.key !== input.jobType))
+      expect(sent).not.toContain(other.evidence.en);
+  });
+});
+
 describe('Scenario: Server validation follows the catalogue (AIV-P2-044)', () => {
   // SAFETY: mutation check: removed the offeredJobTypes check in draftCompetencies -> this test failed
   it('refuses a job type the published catalogue does not offer, before any model call', async () => {
@@ -450,7 +463,7 @@ describe('Scenario: The guard drops only what it must and the draft stands (AIV-
   // SAFETY: mutation check: draftWithoutProxies call removed from draft-competencies.ts (raw answer kept) -> this test failed
   it.each([
     ['', DRAFT_COMPETENCIES_VERSION],
-    ['\nNice to have: Cypress, contract testing.', 'jobs.draftCompetencies@15'],
+    ['\nNice to have: Cypress, contract testing.', 'jobs.draftCompetencies@17'],
   ])('discards the employer proxy and reports the prompt version %j', async (optionalList, promptVersion) => {
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => log);
     const draft = await setup(withProxy).drafting.draftCompetencies(

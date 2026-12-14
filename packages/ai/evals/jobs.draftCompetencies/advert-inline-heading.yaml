@@ -4,6 +4,7 @@
 id: advert-inline-heading
 input:
   jobType: software_engineering
+  evidence: 'Repositories, shipped products, code reviews'
   title: Senior Frontend Engineer
 sources:
   - id: S1
@@ -32,12 +33,12 @@ expected:
     - path: competencies[*].name
       none: [lunch, gym, leave, flights, award]
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 3d56b9eaec14
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 94ee5c885acc
   output:
     competencies:
       - name: React and TypeScript development
-        evidenceExpected: Production booking flow in React and TypeScript the candidate built and owns
+        evidenceExpected: Repositories or shipped products showing booking flow built in React and TypeScript
         weight: 25
         level: 4
         type: mandatory
@@ -48,7 +49,9 @@ recorded:
             end: 284
         claim: false
       - name: Performance optimisation on slow mobile networks
-        evidenceExpected: Pages optimised for speed on slow mobile networks with Core Web Vitals measurements
+        evidenceExpected:
+          Code reviews or performance reports showing pages optimised for slow mobile networks measured by Core
+          Web Vitals
         weight: 15
         level: 4
         type: mandatory
@@ -59,7 +62,7 @@ recorded:
             end: 370
         claim: false
       - name: Accessibility implementation
-        evidenceExpected: Screens made usable with keyboard and screen reader support
+        evidenceExpected: Repositories or code reviews showing screens usable with keyboard and screen reader
         weight: 15
         level: 4
         type: mandatory
@@ -70,7 +73,7 @@ recorded:
             end: 441
         claim: false
       - name: Component and end-to-end testing
-        evidenceExpected: Component tests and end-to-end tests written for frontend components
+        evidenceExpected: Test suites or code reviews showing component tests and end-to-end tests written
         weight: 15
         level: 4
         type: mandatory
@@ -80,8 +83,8 @@ recorded:
             start: 442
             end: 494
         claim: false
-      - name: Code review
-        evidenceExpected: Pull request reviews of other engineers' code
+      - name: Code review participation
+        evidenceExpected: Pull request reviews or code review comments showing review of other engineers' pull requests
         weight: 10
         level: 3
         type: mandatory
@@ -91,8 +94,8 @@ recorded:
             start: 495
             end: 542
         claim: false
-      - name: Collaboration with designers on design system
-        evidenceExpected: Work with designers on the design system
+      - name: Collaboration with designers on design systems
+        evidenceExpected: Project documentation or repositories showing work with designers on design system
         weight: 10
         level: 3
         type: mandatory
@@ -103,7 +106,7 @@ recorded:
             end: 593
         claim: false
       - name: Next.js server rendering
-        evidenceExpected: Projects using Next.js server rendering
+        evidenceExpected: Repositories or shipped products demonstrating use of Next.js server rendering
         weight: 5
         level: 3
         type: desirable
@@ -113,8 +116,8 @@ recorded:
             start: 594
             end: 649
         claim: false
-      - name: Right-to-left layout experience for Arabic
-        evidenceExpected: Screens or projects supporting right-to-left layouts for Arabic
+      - name: Right-to-left layout implementation for Arabic
+        evidenceExpected: Repositories or code reviews showing implementation of right-to-left layouts for Arabic
         weight: 5
         level: 3
         type: desirable
@@ -128,28 +131,28 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: JavaScript language proficiency
-        evidenceExpected: Codebases or projects showing extensive JavaScript usage
-        weight: 10
-        level: 4
-        type: desirable
-        why:
-          The description requires React and TypeScript development but does not explicitly mention JavaScript, which is
-          fundamental for frontend engineering.
-        citations:
-          - sourceId: S1
-            quote: You will build the booking flow in React and TypeScript and own it in production.
-            start: 203
-            end: 284
-        claim: false
-      - name: Web security best practices
-        evidenceExpected: Code or documentation showing implementation of web security measures
-        weight: 10
+      - name: Knowledge of travel industry domain
+        evidenceExpected: Documentation or project descriptions showing understanding of travel booking processes and user needs
+        weight: 5
         level: 3
         type: desirable
         why:
-          The description involves building and owning production web pages but does not mention security practices, which
-          are important for frontend applications.
+          The job is for a travel company building a booking flow, but the description does not mention domain knowledge of
+          travel industry or booking systems.
+        citations:
+          - sourceId: S1
+            quote: We are a fast-growing, award-winning travel company with offices in 4 countries and a culture of ownership.
+            start: 10
+            end: 117
+        claim: false
+      - name: JavaScript language proficiency
+        evidenceExpected: Repositories or shipped products showing advanced JavaScript usage beyond React and TypeScript
+        weight: 5
+        level: 4
+        type: desirable
+        why:
+          The description specifies React and TypeScript but does not explicitly mention JavaScript language skills, which
+          are implied for frontend engineering.
         citations:
           - sourceId: S1
             quote: You will build the booking flow in React and TypeScript and own it in production.
@@ -161,10 +164,11 @@ recorded:
     Fast pages on slow mobile networks: Performance optimisation on slow mobile networks
     Keyboard and screen reader accessibility: Accessibility implementation
     Component and end-to-end tests: Component and end-to-end testing
-    Design system work with designers: Collaboration with designers on design system
-    Right-to-left layouts: Right-to-left layout experience for Arabic
+    Code review: Code review participation
+    Design system work with designers: Collaboration with designers on design systems
+    Right-to-left layouts: Right-to-left layout implementation for Arabic
   suggestions:
     judge: evals.suggestion@3
     verdicts:
+      Knowledge of travel industry domain: null
       JavaScript language proficiency: null
-      Web security best practices: null

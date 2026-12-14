@@ -4,6 +4,7 @@
 id: different-competency
 input:
   jobType: software_engineering
+  evidence: 'Repositories, shipped products, code reviews'
   title: 'Backend Engineer, Payments'
 sources:
   - id: S1
@@ -21,8 +22,8 @@ expected:
       - Banking and payments domain
       - Working under regulation
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 862ccf549c68
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: '513a2fbb27e9'
   output:
     competencies:
       - name: System design in production
