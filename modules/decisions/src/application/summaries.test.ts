@@ -99,6 +99,7 @@ function setup(over: Partial<SummaryPorts> = {}, done: string[] = []) {
     snapshot: vi.fn(async () => snapshot),
     approvedRubric: async () => ({ id: V2, competencies: [{ id: 'llm', name: 'LLM systems in production' }] }),
     evidence: async () => [repo, cv],
+    recommendations: vi.fn(async () => []),
     identifiersOf: async () => ({ names: ['Sara Al Qahtani'], emails: [], phones: [] }),
     summarise: vi.fn(async () => ({ promptVersion: 'decisions.summariseMember@3', answer })),
     retryAt: vi.fn(async () => undefined),
@@ -154,6 +155,52 @@ describe('summarisePack', () => {
         },
       }),
     );
+  });
+
+  // AIV-P1-499. SAFETY: mutation check: let the model's action win in toSummary -> the "hold" expectation failed ("advance")
+  it("passes each submitted scorecard recommendation as its own source, cited without an evidence link; the action stays the snapshot's", async () => {
+    const INTERVIEW = id(60);
+    const recommendations = vi.fn(async () => [
+      { interviewId: INTERVIEW, round: 1, recommendation: 'shortlist' as const },
+    ]);
+    const held = { ...snapshot, competencies: [{ ...snapshot.competencies[0], proven: { level: 1, itemIds: [] } }] };
+    const { store, ports, run } = setup({
+      recommendations,
+      snapshot: vi.fn(async () => held as unknown as StoredAssessment),
+      summarise: vi.fn(async () => ({
+        promptVersion: 'decisions.summariseMember@10',
+        answer: {
+          ...answer,
+          recommendation: {
+            action: 'advance' as const,
+            focus: null,
+            citations: [{ sourceId: INTERVIEW, quote: 'Round 2 shortlist' }],
+          },
+        },
+      })),
+    });
+    await run();
+    expect(recommendations).toHaveBeenCalledWith(tx, 'w1', SARA, JOB);
+    const [input] = vi.mocked(ports.summarise).mock.calls[0] ?? [];
+    expect(input?.sources.at(-1)).toEqual({
+      id: INTERVIEW,
+      label: 'Round 1 interviewer recommendation',
+      kind: 'reference',
+      text: 'Round 1 interviewer recommends: Round 2 shortlist',
+    });
+    expect(store.insertSummary.mock.calls[0]?.[0].summary?.recommendation).toEqual({
+      action: 'hold',
+      focus: null,
+      citations: [
+        { itemId: null, label: 'Round 1 interviewer recommendation', quote: 'Round 2 shortlist', claim: false },
+      ],
+    });
+  });
+
+  it('a member with no submitted recommendation gets the same sources as before', async () => {
+    const { ports, run } = setup();
+    await run();
+    expect(vi.mocked(ports.summarise).mock.calls[0]?.[0].sources.map((s) => s.id)).toEqual(['facts', REPO, CV]);
   });
 
   // AIV-P1-306. SAFETY: mutation check: marked only a CV a claim again -> this test failed (the portal note unmarked)

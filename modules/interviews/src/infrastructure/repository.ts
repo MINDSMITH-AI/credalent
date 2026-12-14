@@ -132,11 +132,12 @@ export function interviewStore(tx: Tx): InterviewStore {
         .where(and(eq(scorecardDrafts.workspaceId, workspaceId), eq(scorecardDrafts.interviewId, interviewId)));
       return row ?? null;
     },
-    async submittedRecommendations(workspaceId, jobId) {
+    async submittedRecommendations(workspaceId, jobId, candidateId) {
       const rows = await tx
         .select({
           interviewId: scorecardDrafts.interviewId,
           recommendation: scorecardDrafts.recommendation,
+          round: interview.round,
           scheduledAt: interview.scheduledAt,
         })
         .from(scorecardDrafts)
@@ -150,12 +151,20 @@ export function interviewStore(tx: Tx): InterviewStore {
             eq(interview.jobId, jobId),
             eq(interview.status, 'completed'),
             isNotNull(scorecardDrafts.recommendation),
+            candidateId === undefined ? undefined : eq(interview.candidateId, candidateId),
           ),
         );
       // `isNotNull` filters in SQL; this narrows the column's type for TypeScript.
       return rows.flatMap((r) =>
         r.recommendation
-          ? [{ interviewId: r.interviewId, recommendation: r.recommendation, scheduledAt: r.scheduledAt }]
+          ? [
+              {
+                interviewId: r.interviewId,
+                round: r.round,
+                recommendation: r.recommendation,
+                scheduledAt: r.scheduledAt,
+              },
+            ]
           : [],
       );
     },

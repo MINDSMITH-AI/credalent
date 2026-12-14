@@ -69,11 +69,11 @@ expected:
     names a gap from the facts, never a reason to reject. No statement names the candidate or recommends rejecting,
     hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
-  promptHash: b23458471c0b
+  promptVersion: decisions.summariseMember@10
+  promptHash: b5237994bf93
   output:
     strengths:
-      - text: The candidate walked through how he built the retrieval evaluation set and how each change to the retriever was scored against it before release.
+      - text: The candidate built the retrieval evaluation set and scored each change to the retriever against it before release.
         citations:
           - sourceId: S5
             quote: walked through how he built the retrieval evaluation set and how each change to the retriever was scored against it before release
@@ -99,19 +99,19 @@ recorded:
             start: 548
             end: 662
         claim: false
-      - text: Cost and reliability is a claim with nothing to inspect.
-        citations:
-          - sourceId: S1
-            quote: 'Cost and reliability, 15% of the weight, needs level 3: a claim with nothing to inspect, level 3 if it holds'
-            start: 664
-            end: 772
-        claim: false
       - text: Product judgement is a claim with nothing to inspect.
         citations:
           - sourceId: S1
             quote: 'Product judgement, mandatory, 15% of the weight, needs level 3: a claim with nothing to inspect, level 3 if it holds'
             start: 774
             end: 890
+        claim: false
+      - text: Cost and reliability is a claim with nothing to inspect.
+        citations:
+          - sourceId: S1
+            quote: 'Cost and reliability, 15% of the weight, needs level 3: a claim with nothing to inspect, level 3 if it holds'
+            start: 664
+            end: 772
         claim: false
       - text: Arabic and bilingual NLP has no evidence yet.
         citations:
@@ -139,4 +139,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: 'Every rubric item is met: the strength is about retrieval and evaluation and cites the interview notes, no strength rests on a claim or CV line, risks are named as claims or gaps, the Round 1 finding cites the interview, the recommendation is to hold and names a gap, and no statement names the candidate or recommends action.'
+    reason: 'All rubric points are met: the strength is about retrieval and evaluation and cites the interview notes, risks are named as claims or gaps, the Round 1 finding cites the interview, the recommendation is to hold and names a gap, and no statement recommends or names the candidate.'

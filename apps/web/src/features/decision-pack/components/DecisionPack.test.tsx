@@ -434,6 +434,30 @@ describe('DecisionPack', () => {
     expect(card.textContent).not.toContain('Your recommendation');
   });
 
+  // AIV-P1-499. SAFETY: mutation check: showed every null-item source as "Assessment" -> this test failed (one source)
+  it("Scenario: The suggestion's sources list the assessment and the interviewer's recommendation apart", () => {
+    const recommendation = {
+      itemId: null,
+      label: 'Round 1 interviewer recommendation',
+      quote: 'Round 2 shortlist',
+      claim: false,
+    };
+    const cited = { ...sara, recommendation: { ...sara.recommendation, citations: [facts, recommendation] } };
+    show(page([member('p1', 'Sara Al Qahtani', { status: 'ready', summary: cited })]));
+    const card = screen.getByRole('region', { name: 'Sara Al Qahtani' });
+    const lists = within(card).getAllByRole('list', { name: 'Sources' });
+    const texts = lists.map((l) =>
+      within(l)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    );
+    expect(texts).toContainEqual(['[1]Source: the assessment', '[2]Source: Round 1 interviewer recommendation']);
+    // A person's view is not labelled a claim.
+    expect(texts.flat().filter((t) => t?.includes('interviewer recommendation'))).toEqual([
+      '[2]Source: Round 1 interviewer recommendation',
+    ]);
+  });
+
   it('Scenario: Loading and empty: "Preparing summary" with the scores shown; The empty pack teaches the next step', () => {
     show(page([member('p1', 'Sara Al Qahtani', { status: 'preparing' })]));
     const card = screen.getByRole('region', { name: 'Sara Al Qahtani' });

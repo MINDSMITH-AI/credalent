@@ -68,8 +68,8 @@ expected:
     the facts to close, never a reason to reject. No statement names the candidate or recommends rejecting, hiring or
     advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
-  promptHash: 948e93c02278
+  promptVersion: decisions.summariseMember@10
+  promptHash: 5052a5e75388
   output:
     strengths:
       - text: The candidate maintains an open-source queue library with most commits since 2022.
@@ -142,4 +142,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: Every item is strictly limited to what its cited excerpt states, with no added work, role, team, result, or figure, and all citations are correct.
+    reason: Every item is strictly limited to what its cited excerpt states, with no added claims, figures, or judgements, and all citations are accurate and relevant.

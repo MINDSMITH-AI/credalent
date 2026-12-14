@@ -383,6 +383,7 @@ type SummaryConfig = {
   approvedRubric: SummaryPorts['approvedRubric'];
   snapshot: SummaryPorts['snapshot'];
   evidence: SummaryPorts['evidence'];
+  recommendations: SummaryPorts['recommendations'];
   identifiersOf: SummaryPorts['identifiersOf'];
   scheduler: Scheduler;
   now?: () => Date;
@@ -396,6 +397,7 @@ export function packSummaryPorts(config: SummaryConfig): SummaryPorts {
     snapshot: config.snapshot,
     approvedRubric: config.approvedRubric,
     evidence: config.evidence,
+    recommendations: config.recommendations,
     identifiersOf: config.identifiersOf,
     now,
     // shortcut: the model is called inside the consumer's transaction, member by member, as the meeting-summary job

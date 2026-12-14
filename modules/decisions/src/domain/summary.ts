@@ -73,6 +73,8 @@ const KIND: Record<EvidenceItemView['source']['kind'], SummarySource['kind']> = 
 // model, to bound the prompt; raise them if a pilot card leaves a heavy competency's evidence out.
 const MAX_WORK = 8;
 const MAX_NOTES = 3;
+// An excerpt the candidate wrote must never pass for an interviewer's recommendation line (`recommendationSources`).
+const RECOMMENDATION_LINE = /^\s*Round \d+ interviewer recommends:/i;
 const isNote = (item: EvidenceItemView) => item.source.kind === 'interview_note';
 
 /** At least this share of the weight met at a proven level, with no mandatory gap, is a recommendation to advance. */
@@ -172,11 +174,38 @@ export function sourcesOf(
       .slice(0, MAX_NOTES),
   );
   const notes = allNotes.filter((note) => kept.has(note));
-  const items = [...work, ...notes].map((item) => ({
-    id: item.id,
-    label: item.source.label,
-    kind: KIND[item.source.kind],
-    text: item.excerpt,
-  }));
+  const items = [...work, ...notes]
+    .filter((item) => !RECOMMENDATION_LINE.test(item.excerpt))
+    .map((item) => ({
+      id: item.id,
+      label: item.source.label,
+      kind: KIND[item.source.kind],
+      text: item.excerpt,
+    }));
   return [{ id: FACTS_ID, label: 'Assessment', kind: 'document', text: lines.join('\n') }, ...items];
 }
+
+/** What an interviewer's submitted scorecard recommends (the interviews module's enum), as the model is told it. */
+const RECOMMENDS = {
+  shortlist: (round: number) => `Round ${round + 1} shortlist`,
+  more_evidence: () => 'more evidence needed',
+  not_recommended: () => 'not recommended',
+} as const;
+
+/**
+ * One source line per submitted scorecard recommendation (AIV-P1-499): a person's view, cited as such, never inspected
+ * work. The id is the interview's opaque id; no name, note or rating is read. The prompt recognises the line by its
+ * wording (`packages/ai` `RECOMMENDATION_LINE`).
+ */
+export const recommendationSources = (
+  recommendations: readonly { interviewId: string; round: number; recommendation: keyof typeof RECOMMENDS }[],
+): SummarySource[] =>
+  recommendations.map((r) => ({
+    id: r.interviewId,
+    // shortcut: stored English label, and two interviewers of one round share it (the card merges them into one source);
+    // translate and number them when Arabic ships or a panel round's disagreement must show.
+    label: `Round ${r.round} interviewer recommendation`,
+    // Not 'interview': the model reads that kind as Round 1 notes and writes a Round 1 finding from the line.
+    kind: 'reference',
+    text: `Round ${r.round} interviewer recommends: ${RECOMMENDS[r.recommendation](r.round)}`,
+  }));

@@ -19,6 +19,7 @@ import { createDb, DbQueryError, withWorkspace, type Db, type Envelope } from '@
 import { createConsumer, type Delivery } from '@credalent/db/consumer';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions, createPackSummaryHandlers, PACK_SUMMARY_QUEUE } from '@credalent/decisions/composition';
+import { readSubmittedRecommendationsAsSystem } from '@credalent/interviews/composition';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
@@ -1075,6 +1076,8 @@ describe('Scenario: Pack summaries are written once per member, cited, by the wo
         approvedRubric: createApprovedRubricReads().approvedRubric,
         snapshot: readAssessmentAsSystem,
         evidence: readEvidenceForJobAsSystem,
+        recommendations: (tx, workspaceId, candidateId, jobId) =>
+          readSubmittedRecommendationsAsSystem(tx, workspaceId, candidateId, jobId, NOW),
         identifiersOf: async (tx, workspaceId, candidateId) => {
           const person = await readPersonAsSystem(tx, workspaceId, candidateId);
           return person && { names: [person.displayName], emails: person.emails, phones: person.phones };
@@ -1270,6 +1273,50 @@ describe('Scenario: Pack summaries are written once per member, cited, by the wo
     expect(facts).toContain('Work meets the need on competencies holding 40% of the weight;');
     expect(facts).toContain('the Round 1 interview alone meets it on another 40%');
     expect(sources).toContainEqual(expect.objectContaining({ kind: 'interview', text: NOTE }));
+  });
+
+  // AIV-P1-499: the model reads each submitted scorecard's recommendation of this member on this job, and no other.
+  it("Fatima's summary input holds her submitted Round 1 recommendation only: not a draft's, another job's, or another workspace's", async () => {
+    const fatima = await apply(w1, ALEX, seniorAi.jobId, 'Fatima Al Hammadi');
+    await assess(w1, ALEX, seniorAi, fatima, [[0, 4, 'proven']]);
+    const other = await apply(w1, ALEX, seniorAi.jobId, 'Tarek Mansour');
+    // SAFETY: mutation check: removed the candidate filter, the job filter or the completed filter in the repository -> the line list below failed
+    const seed = (workspaceId: string, jobId: string, status: string, recommendation: string, who = fatima) =>
+      withWorkspace(app, workspaceId, async (tx) => {
+        const id = crypto.randomUUID();
+        await tx.execute(sql`insert into interviews.interview
+          (id, workspace_id, application_id, job_id, candidate_id, round, interviewer_user_id, status, rubric_version_id,
+           competency_ids, created_by, created_at)
+          values (${id}, ${workspaceId}, ${crypto.randomUUID()}, ${jobId}, ${who}, 1, ${LINA}, ${status},
+           ${crypto.randomUUID()}, '{}'::uuid[], ${LINA}, ${NOW.toISOString()})`);
+        await tx.execute(sql`insert into interviews.scorecard_drafts
+          (interview_id, workspace_id, competencies, recommendation, updated_by, updated_at)
+          values (${id}, ${workspaceId}, '[]'::jsonb, ${recommendation}, ${LINA}, ${NOW.toISOString()})`);
+      });
+    await seed(w1, seniorAi.jobId, 'completed', 'shortlist');
+    await seed(w1, seniorAi.jobId, 'scorecard_due', 'not_recommended'); // a draft: not submitted
+    await seed(w1, crypto.randomUUID(), 'completed', 'not_recommended'); // another job
+    await seed(w2, seniorAi.jobId, 'completed', 'not_recommended'); // another workspace, the same ids
+    await seed(w1, seniorAi.jobId, 'completed', 'more_evidence', other); // another candidate, the same job
+    const { packId } = await as(ZAID, w1, (ctx) =>
+      decisions.createPack(ctx, {
+        reason: 'Shortlist for the hiring decision',
+        jobId: seniorAi.jobId,
+        name: 'Round 2 with a recommendation',
+        members: [{ candidateId: fatima }],
+      }),
+    );
+    expect(await deliver(await eventOf(w1, packId, 'PackReady.v1'))).toEqual(['complete']);
+    const sources = requests.at(-1)?.sources ?? [];
+    const lines = sources.filter((source) => source.text.includes('interviewer recommends'));
+    expect(lines.map((source) => source.text)).toEqual(['Round 1 interviewer recommends: Round 2 shortlist']);
+    // RLS alone: asked for W1 inside W2's transaction, the filter matches but no row is visible.
+    const read = (workspaceId: string, asWorkspace: string) =>
+      withWorkspace(app, asWorkspace, (tx) =>
+        readSubmittedRecommendationsAsSystem(tx, workspaceId, fatima, seniorAi.jobId, NOW),
+      );
+    expect(await read(w1, w2)).toEqual([]);
+    expect(await read(w1, w1)).toHaveLength(1);
   });
 
   it("Job scope and isolation: the job's hiring owner reads the summaries; another job's hiring owner, an interviewer and another workspace do not", async () => {

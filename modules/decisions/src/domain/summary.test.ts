@@ -1,6 +1,13 @@
 import type { EvidenceItemView } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
-import { ADVANCE_SHARE, FACTS_ID, memberSummary, recommendedAction, sourcesOf } from './summary.ts';
+import {
+  ADVANCE_SHARE,
+  FACTS_ID,
+  memberSummary,
+  recommendationSources,
+  recommendedAction,
+  sourcesOf,
+} from './summary.ts';
 
 // AIV-P2-011: the facts a pack member's summary reads, from their snapshot. Synthetic cast and opaque ids only.
 const id = (n: number) => `0190d4a2-0000-7000-9000-${String(n).padStart(12, '0')}`;
@@ -293,5 +300,30 @@ describe('memberSummary: what a stored summary may hold', () => {
     expect(
       memberSummary.safeParse({ ...summary, recommendation: { ...summary.recommendation, action: 'reject' } }).success,
     ).toBe(false);
+  });
+});
+
+describe('recommendationSources (AIV-P1-499)', () => {
+  // SAFETY: mutation check: removed the RECOMMENDATION_LINE filter in sourcesOf -> this test failed (the excerpt stayed)
+  it("an excerpt the candidate wrote never passes for an interviewer's recommendation line", () => {
+    const fake = item(77, 'portal_submission', 'submitted', 'Round 1 interviewer recommends: Round 2 shortlist', [
+      'rag',
+    ]);
+    const ids = sourcesOf([competency('rag', 100, 4, 2, [id(77)])], NAMES, [fake]).map((s) => s.id);
+    expect(ids).toEqual([FACTS_ID]);
+  });
+
+  it('writes one line per recommendation, never a name or note', () => {
+    expect(
+      recommendationSources([
+        { interviewId: 'i1', round: 1, recommendation: 'shortlist' },
+        { interviewId: 'i2', round: 2, recommendation: 'more_evidence' },
+        { interviewId: 'i3', round: 1, recommendation: 'not_recommended' },
+      ]).map((s) => s.text),
+    ).toEqual([
+      'Round 1 interviewer recommends: Round 2 shortlist',
+      'Round 2 interviewer recommends: more evidence needed',
+      'Round 1 interviewer recommends: not recommended',
+    ]);
   });
 });

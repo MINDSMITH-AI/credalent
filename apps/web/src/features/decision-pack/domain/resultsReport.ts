@@ -3,7 +3,7 @@ import type { getTranslations } from '@credalent/i18n';
 import type { PackResultsData } from '@credalent/notifications';
 import { z } from 'zod';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
-import { numberedSources, type PackPage, type ShareView } from './pack.ts';
+import { isAssessment, numberedSources, type PackPage, type ShareView } from './pack.ts';
 
 // AIV-P1-306: a decided pack's results as one report. The email's body, its preview and "Copy report" all come from
 // `resultsReport` (and notifications' `resultsText` for plain text), so what the recruiter checks is what leaves.
@@ -54,9 +54,11 @@ export function resultsReport(
   const cited = (statement: CitedStatement) => ({
     text: statement.text,
     source: numberedSources(statement.citations)
-      .map(({ itemId, label, claim }) => {
-        const source =
-          itemId === null ? t('decisionPack.summary.assessment') : t('decisionPack.summary.source', { label });
+      .map((cite) => {
+        const { label, claim } = cite;
+        const source = isAssessment(cite)
+          ? t('decisionPack.summary.assessment')
+          : t('decisionPack.summary.source', { label });
         // SAFETY: the candidate's own word is labelled a claim wherever it is cited (AGENTS.md 1.6).
         return claim ? t('emails.packResults.claimSource', { claim: t('evidence.provenance.claim'), source }) : source;
       })

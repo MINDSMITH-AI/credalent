@@ -46,14 +46,8 @@
           "tableFrom": "client_response",
           "tableTo": "pack_share",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "share_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id"
-          ],
+          "columnsFrom": ["workspace_id", "share_id"],
+          "columnsTo": ["workspace_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -61,11 +55,7 @@
       "compositePrimaryKeys": {
         "client_response_pkey": {
           "name": "client_response_pkey",
-          "columns": [
-            "workspace_id",
-            "share_id",
-            "candidate_id"
-          ]
+          "columns": ["workspace_id", "share_id", "candidate_id"]
         }
       },
       "uniqueConstraints": {},
@@ -74,9 +64,7 @@
           "name": "client_response_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"client_response\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"client_response\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -147,16 +135,8 @@
           "tableFrom": "decision",
           "tableTo": "pack_member",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
+          "columnsFrom": ["workspace_id", "pack_id", "candidate_id"],
+          "columnsTo": ["workspace_id", "pack_id", "candidate_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -164,11 +144,7 @@
       "compositePrimaryKeys": {
         "decision_pkey": {
           "name": "decision_pkey",
-          "columns": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ]
+          "columns": ["workspace_id", "pack_id", "candidate_id"]
         }
       },
       "uniqueConstraints": {},
@@ -177,9 +153,7 @@
           "name": "decision_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"decision\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"decision\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -250,16 +224,8 @@
           "tableFrom": "hire",
           "tableTo": "decision",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
+          "columnsFrom": ["workspace_id", "pack_id", "candidate_id"],
+          "columnsTo": ["workspace_id", "pack_id", "candidate_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -267,21 +233,14 @@
       "compositePrimaryKeys": {
         "hire_pkey": {
           "name": "hire_pkey",
-          "columns": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ]
+          "columns": ["workspace_id", "pack_id", "candidate_id"]
         }
       },
       "uniqueConstraints": {
         "hire_job_unique": {
           "name": "hire_job_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "job_id"
-          ]
+          "columns": ["workspace_id", "job_id"]
         }
       },
       "policies": {
@@ -289,9 +248,7 @@
           "name": "hire_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"hire\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"hire\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -338,10 +295,7 @@
       "compositePrimaryKeys": {
         "inbox_consumer_message_id_pk": {
           "name": "inbox_consumer_message_id_pk",
-          "columns": [
-            "consumer",
-            "message_id"
-          ]
+          "columns": ["consumer", "message_id"]
         }
       },
       "uniqueConstraints": {},
@@ -350,9 +304,7 @@
           "name": "inbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -445,16 +397,8 @@
           "tableFrom": "member_facts",
           "tableTo": "pack_member",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
+          "columnsFrom": ["workspace_id", "pack_id", "candidate_id"],
+          "columnsTo": ["workspace_id", "pack_id", "candidate_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -462,11 +406,7 @@
       "compositePrimaryKeys": {
         "member_facts_pkey": {
           "name": "member_facts_pkey",
-          "columns": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ]
+          "columns": ["workspace_id", "pack_id", "candidate_id"]
         }
       },
       "uniqueConstraints": {},
@@ -475,9 +415,7 @@
           "name": "member_facts_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"member_facts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"member_facts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -560,16 +498,8 @@
           "tableFrom": "member_summary",
           "tableTo": "pack_member",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ],
+          "columnsFrom": ["workspace_id", "pack_id", "candidate_id"],
+          "columnsTo": ["workspace_id", "pack_id", "candidate_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -577,11 +507,7 @@
       "compositePrimaryKeys": {
         "member_summary_pkey": {
           "name": "member_summary_pkey",
-          "columns": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ]
+          "columns": ["workspace_id", "pack_id", "candidate_id"]
         }
       },
       "uniqueConstraints": {},
@@ -590,9 +516,7 @@
           "name": "member_summary_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"member_summary\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"member_summary\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -699,10 +623,7 @@
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "dedupe_key"
-          ]
+          "columns": ["workspace_id", "dedupe_key"]
         }
       },
       "policies": {
@@ -710,18 +631,14 @@
           "name": "outbox_relay_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "aivera_relay"
-          ],
+          "to": ["aivera_relay"],
           "using": "true"
         },
         "outbox_relay_mark": {
           "name": "outbox_relay_mark",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": [
-            "aivera_relay"
-          ],
+          "to": ["aivera_relay"],
           "using": "true",
           "withCheck": "true"
         },
@@ -729,9 +646,7 @@
           "name": "outbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -806,10 +721,7 @@
         "pack_workspace_id_key": {
           "name": "pack_workspace_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "id"
-          ]
+          "columns": ["workspace_id", "id"]
         }
       },
       "policies": {
@@ -817,9 +729,7 @@
           "name": "pack_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"pack\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"pack\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -902,14 +812,8 @@
           "tableFrom": "pack_member",
           "tableTo": "pack",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "pack_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id"
-          ],
+          "columnsFrom": ["workspace_id", "pack_id"],
+          "columnsTo": ["workspace_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -917,22 +821,14 @@
       "compositePrimaryKeys": {
         "pack_member_pkey": {
           "name": "pack_member_pkey",
-          "columns": [
-            "workspace_id",
-            "pack_id",
-            "candidate_id"
-          ]
+          "columns": ["workspace_id", "pack_id", "candidate_id"]
         }
       },
       "uniqueConstraints": {
         "pack_member_position_key": {
           "name": "pack_member_position_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "pack_id",
-            "position"
-          ]
+          "columns": ["workspace_id", "pack_id", "position"]
         }
       },
       "policies": {
@@ -940,9 +836,7 @@
           "name": "pack_member_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"pack_member\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"pack_member\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -1005,14 +899,8 @@
           "tableFrom": "pack_note",
           "tableTo": "pack",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "pack_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id"
-          ],
+          "columnsFrom": ["workspace_id", "pack_id"],
+          "columnsTo": ["workspace_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1020,10 +908,7 @@
       "compositePrimaryKeys": {
         "pack_note_pkey": {
           "name": "pack_note_pkey",
-          "columns": [
-            "workspace_id",
-            "pack_id"
-          ]
+          "columns": ["workspace_id", "pack_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1032,9 +917,7 @@
           "name": "pack_note_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"pack_note\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"pack_note\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -1143,14 +1026,8 @@
           "tableFrom": "pack_share",
           "tableTo": "pack",
           "schemaTo": "decisions",
-          "columnsFrom": [
-            "workspace_id",
-            "pack_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id"
-          ],
+          "columnsFrom": ["workspace_id", "pack_id"],
+          "columnsTo": ["workspace_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1160,17 +1037,12 @@
         "pack_share_workspace_id_key": {
           "name": "pack_share_workspace_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "id"
-          ]
+          "columns": ["workspace_id", "id"]
         },
         "pack_share_token_hash_key": {
           "name": "pack_share_token_hash_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {
@@ -1178,9 +1050,7 @@
           "name": "pack_share_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"decisions\".\"pack_share\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"decisions\".\"pack_share\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         },
@@ -1188,9 +1058,7 @@
           "name": "pack_share_public_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "current_user = 'aivera_public' and \"decisions\".\"pack_share\".\"token_hash\" = nullif(current_setting('app.pack_share_token_hash', true), '')"
         }
       },

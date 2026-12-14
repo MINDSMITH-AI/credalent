@@ -45,7 +45,21 @@ import { NUMBER_WORDS, ONE_COUNT } from './assessment.explainRanking.ts';
 // Live, the longer first facts line made the model add a second strength from Round 1 notes for a member with one
 // backed competency (`too_many_strengths`, 4 of 4 runs of hala-one-excerpt): the notes now give a strength only when
 // a facts line says the interview shows a level (5 of 5 runs passed).
-export const SUMMARISE_MEMBER_VERSION = 'decisions.summariseMember@9';
+// @10 (AIV-P1-499): a submitted scorecard's recommendation is a source line of its own ("Round 1 interviewer recommends:
+// Round 2 shortlist", kind `reference`), a person's view: never inspected work, a Round 1 note or the recruiter's own;
+// the suggestion cites it when the input holds one and a statement that speaks of it cites it and never calls it
+// inspected (`recommendation_uncited`, `recommendation_overstated`). The action is still decided in code. Before, the
+// summary of a member whose interviewer recommended the Round 2 shortlist read as if nobody had interviewed them (QA
+// C18). Live, the model filled the Round 1 finding from the line (kind `interview`) and left it out of the suggestion's
+// citations: the kind, the round1 sentence and the citation rule name it. On @10, 40 of 42 live runs (14 cases, 3
+// passes) passed; sara-advance's action read "hold" once (the stored action is code's) and sara-two-repos was stopped
+// by the task's token cap (raised to 95,000). fatima-round1-shortlist, the one case with the line, passed 3 of 3 there
+// and 3 of 4 in a separate tally (the fourth was rejected on both attempts): such a member is stored unavailable and
+// the card shows the snapshot's own strengths.
+export const SUMMARISE_MEMBER_VERSION = 'decisions.summariseMember@10';
+
+/** A source line giving an interviewer's submitted recommendation (the decisions module writes it, `recommendationSources`). */
+const RECOMMENDATION_LINE = /^Round \d+ interviewer recommends: /;
 
 /** Advance to the next round, or hold while the gap the focus names is closed. Never reject: thin evidence is a gap. */
 export const RECOMMENDATIONS = ['advance', 'hold'] as const;
@@ -87,13 +101,27 @@ const SUMMARISE_MEMBER_SYSTEM = [
   'round1: one statement on what a Round 1 interview note says the candidate showed (with several, the first), in',
   'its words shortened to the word limit, citing only',
   'those notes: never a level, a share or a facts line, and never the words of a strength; or null when there are no',
-  'interview notes;',
+  'interview notes, which is so when the only source mentioning Round 1 begins "Round N interviewer recommends:" (that is',
+  'not a note and never the Round 1 finding: round1 is null then);',
+  'A source whose text begins "Round N interviewer recommends:" is what an interviewer recommended after their',
+  "interview: a person's view, not inspected work, not a Round 1 note and not the",
+  "recruiter's recommendation. It is never a strength, never counted among the facts lines saying work or the Round 1",
+  'interview shows a level, and never the Round 1 finding: with no Round 1 note besides it, round1 is null and, when no',
+  'facts line says work or the interview shows a level, strengths is an empty list. When there is one, the',
+  "recommendation's citations include it as well as the facts lines it rests on, and its focus may name the",
+  "interviewer's view beside the gap (for example \"the interviewer's Round 2 shortlist recommendation against the open",
+  'gap in <competency>"), saying "the interviewer recommends", never "inspected", "your recommendation" or the action',
+  "itself; the action follows the facts, not that line. A statement that speaks of the interviewer's recommendation",
+  'cites that line.',
   'recommendation: action "advance" when the first facts line says the need is met on at least half of the weight (in',
   'all, when it gives a total) and names no mandatory competency short of the need, otherwise "hold"; focus, the gap',
   'from the facts to look into next, as a noun phrase with no verb and no full stop (the competency, or the evidence',
   'missing for it), or null; when the first facts line names a mandatory competency short of the need, the focus is',
   'never null: it names a competency that line names, by its name as the facts write it (a focus naming none',
-  'of them is rejected); cite the facts lines the recommendation rests on.',
+  'of them is rejected); cite the facts lines the recommendation rests on. When a source begins "Round N',
+  'interviewer recommends:", the recommendation always has a citation to that source as well (its own sourceId, quoting',
+  'what it recommends, for example "Round 2 shortlist"), whatever the action and the focus: an answer without it is',
+  'rejected.',
   `Each statement is at most ${MAX_STATEMENT_WORDS} words and says only what the sources it cites state. Never call`,
   'anything verified, proven or confirmed: say "independently checked" only where the facts say so.',
   'Never write a number word or a word that counts ("both", "one of", "single", "twice"), even one an excerpt uses:',
@@ -132,6 +160,10 @@ export const figuresQuoted = (written: string, quotes: readonly string[]) => {
   return (written.replace(/\bRound \d\b/g, '').match(FIGURE) ?? []).every((figure) => quoted.has(figure));
 };
 
+// A recommendation line is a person's view: never inspected work, and never the recruiter's ("your").
+const SPEAKS_OF_RECOMMENDATION = /\binterviewer\b.*\brecommend|\brecommend.*\binterviewer\b/i;
+const RECOMMENDATION_OVERSTATED = /\binspect|\byour recommend/i;
+
 const quotes = (s: { citations: { quote: string }[] }) => s.citations.map((c) => c.quote);
 const statement = cited(z.object({ text })).refine((s) => figuresQuoted(s.text, quotes(s)), rule('figure_not_quoted'));
 
@@ -153,6 +185,7 @@ export const summariseMemberSchema = z.object({
   ),
 });
 
+const isLine = (s: Source) => RECOMMENDATION_LINE.test(s.text);
 const cites = (s: { citations: { sourceId: string }[] }, among: ReadonlySet<string>) =>
   s.citations.some((c) => among.has(c.sourceId));
 
@@ -169,7 +202,9 @@ const BACKED = /\b(?:work|Round 1 interview) shows level \d/;
 const schemaFor = (sources: readonly Source[]) => {
   const labels = (keep: (s: Source, i: number) => boolean) =>
     new Set(sources.flatMap((s, i) => (keep(s, i) ? [sourceLabel(i)] : [])));
-  const work = labels((s, i) => i > 0 && s.kind !== 'cv');
+  // An interviewer's recommendation line is a person's view: neither work nor a Round 1 note.
+  const recommended = labels((s) => isLine(s));
+  const work = labels((s, i) => i > 0 && s.kind !== 'cv' && !isLine(s));
   const interview = labels((s) => s.kind === 'interview');
   // The competencies the facts name, one per line ("<name>, 25% of the weight, needs level 4: ...", with "mandatory, "
   // before the weight when the job requires it), each matched as a whole phrase, so a short name ("AI", "Go") inside a
@@ -250,6 +285,33 @@ const schemaFor = (sources: readonly Source[]) => {
         message: 'names every open gap',
         params: { reason: 'gap_skipped' },
       });
+    // The suggestion cites an interviewer's recommendation when the input holds one (AIV-P1-499), so the card never
+    // reads as if no interviewer had spoken.
+    if (recommended.size > 0 && !cites(recommendation, recommended))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['recommendation', 'citations'],
+        message: 'cites the interviewer recommendation',
+        params: { reason: 'recommendation_uncited' },
+      });
+    // A statement speaking of the interviewer's recommendation cites its line and never calls it work or the recruiter's.
+    const spoken: { path: (string | number)[]; text: string; citations: { sourceId: string }[] }[] = [
+      ...strengths.map((x, i) => ({ path: ['strengths', i], ...x })),
+      ...risks.map((x, i) => ({ path: ['risks', i], ...x })),
+      ...(round1 ? [{ path: ['round1'], ...round1 }] : []),
+      { path: ['recommendation', 'focus'], text: recommendation.focus ?? '', citations: recommendation.citations },
+    ];
+    for (const { path, text: written, citations } of spoken) {
+      const hit = cites({ citations }, recommended);
+      const reason =
+        recommended.size > 0 && !hit && SPEAKS_OF_RECOMMENDATION.test(written)
+          ? 'recommendation_uncited'
+          : hit && SPEAKS_OF_RECOMMENDATION.test(written) && RECOMMENDATION_OVERSTATED.test(written)
+            ? 'recommendation_overstated'
+            : null;
+      if (reason)
+        ctx.addIssue({ code: 'custom', path, message: 'a recommendation is cited as a view', params: { reason } });
+    }
     // With no notes given, any finding cites none of them.
     if (round1 && !cites(round1, interview))
       ctx.addIssue({ code: 'custom', path: ['round1'], message: 'cites the notes', params: { reason: 'not_round1' } });

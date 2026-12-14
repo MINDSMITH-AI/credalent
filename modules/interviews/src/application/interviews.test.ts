@@ -71,7 +71,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     closeLinks: vi.fn<InterviewStore['closeLinks']>(async () => undefined),
     moveLinks: vi.fn<InterviewStore['moveLinks']>(async () => undefined),
     submittedRecommendations: vi.fn<InterviewStore['submittedRecommendations']>(async () => [
-      { interviewId: id(70), recommendation: 'shortlist', scheduledAt: null },
+      { interviewId: id(70), round: 1, recommendation: 'shortlist', scheduledAt: null },
     ]),
   };
   const ports: Ports = {

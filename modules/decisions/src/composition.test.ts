@@ -27,6 +27,7 @@ function ports(error: Error) {
     approvedRubric: async () => null,
     snapshot: async () => null,
     evidence: async () => [],
+    recommendations: async () => [],
     identifiersOf: async () => null,
     scheduler: { schedule, cancel: async () => undefined },
     now: () => NOW,

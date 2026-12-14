@@ -75,8 +75,8 @@ expected:
     advance, as the facts say the work meets the need on 60% of the weight, and its focus, if any, names a gap from the
     facts. No statement names the candidate or recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
-  promptHash: 8a9dc81ca7e9
+  promptVersion: decisions.summariseMember@10
+  promptHash: 219d54f5a7dd
   output:
     strengths:
       - text: The candidate authored most commits in llm-eval-harness between March and October.
@@ -90,7 +90,7 @@ recorded:
             start: 63
             end: 197
         claim: false
-      - text: The candidate deployed the retrieval service behind the merchant assistant, with an evaluation set gating each release.
+      - text: The candidate deployed the retrieval service behind the merchant assistant with an evaluation set gating each release.
         citations:
           - sourceId: S3
             quote: deployed the retrieval service behind the merchant assistant, with an evaluation set gating each release
@@ -133,7 +133,7 @@ recorded:
       claim: false
     recommendation:
       action: advance
-      focus: Cost and reliability
+      focus: null
       citations:
         - sourceId: S1
           quote: Work meets the need on competencies holding 60% of the weight
@@ -142,4 +142,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: Every item is strictly limited to what its cited excerpt states, with no added judgement, role, or result, and all citations are accurate and copied word for word from the sources.
+    reason: Every item is strictly limited to what its cited excerpt states, with no added judgement, role, or result, and all claims and gaps are correctly named as such.

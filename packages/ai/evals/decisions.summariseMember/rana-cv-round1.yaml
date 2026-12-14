@@ -73,11 +73,11 @@ expected:
     and its focus, if any, names a gap from the facts, never a reason to reject. No statement calls the candidate "she"
     or "he", and none recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
-  promptHash: ed9e139100df
+  promptVersion: decisions.summariseMember@10
+  promptHash: ba56d2893841
   output:
     strengths:
-      - text: The candidate walked through the choice to drop the chatbot's live-agent handover after measuring that customers abandoned it, and what the team shipped instead.
+      - text: The candidate walked through the choice to drop the chatbot's live-agent handover after measuring customer abandonment and what the team shipped instead, showing product judgement.
         citations:
           - sourceId: S5
             quote: Walked through the choice to drop the chatbot's live-agent handover after measuring that customers abandoned it, and what the team shipped instead
@@ -143,4 +143,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: 'Every item meets the rubric: strengths are from the interview note, risks name gaps from the facts source, the Round 1 finding quotes the interview, and the recommendation is to hold with a focus on a gap from the facts.'
+    reason: 'Every item meets the rubric: strengths are from the interview note, risks name gaps from the facts source, the Round 1 finding is from the interview note, and the recommendation is to hold with a focus naming a gap from the facts.'

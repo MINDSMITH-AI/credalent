@@ -7,6 +7,7 @@ import {
   byNeed,
   copyToEmptyReasons,
   NOTE_MAX,
+  isAssessment,
   numberedSources,
   packQuestions,
   recordDecisionsSchema,
@@ -76,6 +77,15 @@ describe('numberedSources', () => {
   it('numbers each source once, in the order first cited, the facts included', () => {
     const [repo, facts, again] = [cite('repo', 'a'), cite(null, 'b'), cite('repo', 'c')];
     expect(numberedSources([repo, facts, again, cite(null, 'd')])).toEqual([repo, facts]);
+  });
+
+  // AIV-P1-499. SAFETY: mutation check: keyed numberedSources by itemId alone -> this test failed (one source, "Assessment")
+  it("keeps an interviewer's recommendation (no item) apart from the assessment's facts", () => {
+    const facts = cite(null, 'a');
+    const recommendation = { ...cite(null, 'Round 2 shortlist'), label: 'Round 1 interviewer recommendation' };
+    expect(numberedSources([recommendation, facts, recommendation])).toEqual([recommendation, facts]);
+    expect(isAssessment(facts)).toBe(true);
+    expect(isAssessment(recommendation)).toBe(false);
   });
 });
 
