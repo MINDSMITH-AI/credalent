@@ -49,7 +49,7 @@ jobs:
     # Manual runs on main only: a pull request's code never runs with the eval identity or its token cap.
     if: vars.AI_EVAL_CLIENT_ID != '' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     # The identity's federated credential trusts this environment only, and may only call the dev AI deployments.
     environment: ai-eval
     permissions:
@@ -68,11 +68,32 @@ jobs:
           client-id: ${{ vars.AI_EVAL_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           allow-no-subscriptions: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked --no-dev
+        working-directory: apps/backend/ai-service
       # Each task capped by its own liveTaskTokenCap in packages/ai/evals/config.ts (AIV-P1-211).
-      - run: pnpm ai:eval --live --out "$RUNNER_TEMP/ai-eval-live.json"
+      # AIV-P1-533: the deployed AI service has internal ingress only, so this commit's service runs here, on localhost,
+      # with its own auth: it accepts only this identity's token. The audience is the model resource's own, which needs
+      # no app registration and is the token the eval already holds (the OIDC assertion behind azure/login is short-lived).
+      # shortcut: proves this commit's service and the model deployment, not the deployed image, ingress or api://
+      # audience; run it from inside the environment (a Container Apps job) if those must be gated too.
+      - name: live eval
+        run: |
+          token=$(az account get-access-token --resource "$AI_SERVICE_AUDIENCE" --query accessToken -o tsv)
+          echo "::add-mask::$token"
+          AI_SERVICE_ALLOWED_CALLERS=$(node -p 'JSON.parse(Buffer.from(process.argv[1].split(".")[1], "base64url")).oid' "$token")
+          export AI_SERVICE_ALLOWED_CALLERS
+          (cd apps/backend/ai-service && exec uv run --no-sync uvicorn --factory ai_service.app:app_from_env \
+            --host 127.0.0.1 --port 8080 --no-access-log) &
+          trap 'kill $!' EXIT
+          curl -fsS -o /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$AI_SERVICE_URL/readyz"
+          pnpm ai:eval --live --out "$RUNNER_TEMP/ai-eval-live.json"
         env:
           APP_ENV: dev
           AZURE_OPENAI_RESOURCE_NAME: ${{ vars.AI_EVAL_RESOURCE_NAME }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AI_SERVICE_URL: http://127.0.0.1:8080
+          AI_SERVICE_AUDIENCE: https://cognitiveservices.azure.com
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -959,14 +959,26 @@ export async function runEval(
     reports.push(kept);
   };
   for (const [task, cases] of tasks) {
-    if (live && !runners[task]) {
-      log(`SKIP ${task}: no prompt registered yet, so nothing to run live (the recorded answers still gate CI)`);
-      continue;
-    }
-    // shortcut: the AI service has internal ingress only, so a GitHub runner cannot reach it; its live run needs a
-    // runner inside the environment (AI_SERVICE_URL). The recorded answers still gate CI. Upgrade with a self-hosted runner.
-    if (live && Object.hasOwn(serviceTasks, task) && !live.service) {
-      log(`SKIP ${task}: served by the AI service and AI_SERVICE_URL is not set`);
+    // AIV-P1-533: a live run that leaves a task out has not run its gates, so it fails and names the task.
+    const skipped = !live
+      ? undefined
+      : !runners[task]
+        ? 'no prompt registered'
+        : Object.hasOwn(serviceTasks, task) && !live.service
+          ? 'AI_SERVICE_URL is not set'
+          : undefined;
+    if (skipped) {
+      log(`FAIL ${task}: skipped in a live run (${skipped})`);
+      // No case ran, so no rate exists to compare with a threshold.
+      const none = Object.fromEntries(metrics.map((metric) => [metric, null])) as Record<Metric, number | null>;
+      reports.push({
+        task,
+        passed: false,
+        cases: [],
+        rates: none,
+        thresholds: { ...hardGates, fieldMatch: 1, judge: 1 },
+        groups: [],
+      });
       continue;
     }
     const outputs = new Map<string, unknown[]>();
