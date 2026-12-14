@@ -1,5 +1,5 @@
-# Tamer Fouad
-tamer.fouad@example.com · +44 7700 900137 · Dubai · https://tamer.credalent.example
+# Tamer Shalaby
+tamer.shalaby@example.com · +44 7700 900137 · Dubai · https://tamer.credalent.example
 
 ## Experience
 ### Product Designer, a logistics platform (2020 to now)

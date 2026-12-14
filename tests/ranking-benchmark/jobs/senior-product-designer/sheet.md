@@ -29,7 +29,7 @@ Success: Half a year in, a redesigned core flow they led has shipped in English 
 | nikhil-bhatt | | | |
 | rasha-idris | | | |
 | sofia-lindqvist | | | |
-| tamer-fouad | | | |
+| tamer-shalaby | | | |
 | wei-ling-tan | | | |
 
 ## aisha-bello
@@ -315,14 +315,14 @@ Interviewer: A trade-off?
 
 Sofia: The task list added a screen. Experienced accountants disliked it, so they can skip to the form.
 
-## tamer-fouad
+## tamer-shalaby
 
-[CV as PDF](candidates/tamer-fouad/cv.pdf)
+[CV as PDF](candidates/tamer-shalaby/cv.pdf)
 
 ### CV
 
-### Tamer Fouad
-tamer.fouad@example.com · +44 7700 900137 · Dubai · https://tamer.credalent.example
+### Tamer Shalaby
+tamer.shalaby@example.com · +44 7700 900137 · Dubai · https://tamer.credalent.example
 
 #### Experience
 ##### Product Designer, a logistics platform (2020 to now)
