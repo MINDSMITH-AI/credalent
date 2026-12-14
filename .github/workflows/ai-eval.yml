@@ -89,6 +89,8 @@ jobs:
       # AIV-P1-533: the deployed AI service has internal ingress only, so this commit's service runs here, on localhost,
       # with its own auth: it accepts only this identity's token. The audience is the model resource's own, which needs
       # no app registration and is the token the eval already holds (the OIDC assertion behind azure/login is short-lived).
+      # shortcut: proves this commit's service and the model deployment, not the deployed image, ingress or api://
+      # audience; run it from inside the environment (a Container Apps job) if those must be gated too.
       - name: live eval
         run: |
           token=$(az account get-access-token --resource "$AI_SERVICE_AUDIENCE" --query accessToken -o tsv)
