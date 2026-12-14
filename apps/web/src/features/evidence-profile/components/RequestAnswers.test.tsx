@@ -18,6 +18,7 @@ const AT = new Date('2026-12-06T10:00:00.000Z');
 const row = (over: Partial<AnswerRow>): AnswerRow => ({
   competencyId: 'e2e',
   name: 'End-to-end testing',
+  linkItem: false,
   answer: 'file',
   fileName: 'e2e-approach.docx',
   href: '/api/files/f-e2e/link',

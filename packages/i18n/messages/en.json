@@ -5221,6 +5221,7 @@
       "link": "A link",
       "note": "A note",
       "cannotShare": "I cannot share this",
+      "linkItem": "A link in the CV we could not open",
       "none": "No answer",
       "status": {
         "used": "Used as evidence",
@@ -5412,6 +5413,7 @@
       "title": "Link listed, could not be read: {reason}",
       "limit": "Credalent could not read this page, so none of its work was inspected and it counts zero. The candidate can send it another way.",
       "request": "Ask the candidate for this work another way",
+      "limitAnswer": "Credalent could not read this link, which the candidate sent as an answer, so none of its work was inspected and it counts zero.",
       "notRead": "{count, plural, one {# more link in the CV was not read} other {# more links in the CV were not read}}",
       "reason": {
         "refused_url": "only https links without a password can be read",

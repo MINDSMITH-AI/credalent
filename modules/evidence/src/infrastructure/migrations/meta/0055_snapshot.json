@@ -1,5 +1,5 @@
 {
-  "id": "2344a1a5-7dfc-4761-9c42-64bc2cfc2c98",
+  "id": "8dc1a283-d65b-455e-87df-80782b8bc5c5",
   "prevId": "af4640d2-beb2-4538-93ec-4ed37f8a2b40",
   "version": "7",
   "dialect": "postgresql",
@@ -2897,17 +2897,7 @@
           ]
         }
       },
-      "uniqueConstraints": {
-        "request_item_source_key": {
-          "name": "request_item_source_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "request_id",
-            "source_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {
         "request_item_tenant_isolation": {
           "name": "request_item_tenant_isolation",

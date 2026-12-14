@@ -36,7 +36,7 @@ export type CvLink = {
   url: string | null;
   reason: NonNullable<LinkRead['failure']> | 'unknown';
   /** `portal`: a link the candidate sent as an answer (AIV-P1-500), listed the same way but not asked about again. */
-  via: 'cv' | 'portal';
+  via: NonNullable<LinkRead['via']>;
 };
 
 /** The CV's links, and the links sent as answers, that could not be read, in the order they were queued (CV order). */

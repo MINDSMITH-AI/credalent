@@ -10,7 +10,7 @@ import { createCandidates, readPersonAsSystem } from '@credalent/candidates/comp
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
-import type { EvidenceContract, EvidencePortal } from '@credalent/evidence';
+import { EvidenceMappingRequestedV1, type EvidenceContract, type EvidencePortal } from '@credalent/evidence';
 import {
   createEvidence,
   createEvidenceMappingHandlers,
@@ -41,6 +41,7 @@ const HIRING_OWNER = '0190d4a2-0000-7000-8000-00000000a1f2';
 const INTERVIEWER = '0190d4a2-0000-7000-8000-00000000a1f3';
 const NOW = new Date('2026-11-20T09:00:00.000Z');
 const JOB = '0190d4a2-0000-7000-8000-000000000b01';
+const JOB2 = '0190d4a2-0000-7000-8000-000000000b02';
 const RUBRIC = '0190d4a2-0000-7000-8000-0000000a0001';
 const COST = '0190d4a2-0000-7000-8000-0000000c0e02';
 const PUBLIC = '93.184.215.14';
@@ -224,7 +225,7 @@ beforeAll(async () => {
       }),
       approvedRubric,
       applications: {
-        jobsForCandidate: async () => [JOB],
+        jobsForCandidate: async () => [JOB, JOB2],
         candidatesForJob: async () => [],
       },
       readPerson: readPersonAsSystem,
@@ -270,6 +271,7 @@ describe('Feature: Request evidence offers an unreadable CV link as an item (AIV
     cvLink = await unreadableCvLink(tarek, DEAD_LINK);
   });
 
+  // SAFETY: mutation check: made `readLink` store an evidence item for a page it could not read -> this test failed (the unreadable link counted)
   it('Background: his CV link returned 404 and is listed as not read, counting zero', async () => {
     expect(await workLinks(tarek)).toMatchObject([
       { kind: 'link', sourceId: cvLink, via: 'cv', status: 'not_reachable', failure: 'not_found' },
@@ -334,28 +336,24 @@ describe('Feature: Request evidence offers an unreadable CV link as an item (AIV
   });
 
   it('Scenario: The database refuses a link item with no source, a claim, or a kind it does not know', async () => {
-    const insert = (values: string) =>
+    const insert = (competencyId: string, kind: string, sourceId: string | null, claim: string) =>
       withWorkspace(app, w1, (tx) =>
         tx.execute(
-          sql.raw(
-            `insert into evidence.request_item (workspace_id, request_id, competency_id, kind, item_id, source_id, claim)
-             values ('${w1}', '${requestId}', ${values})`,
-          ),
+          sql`insert into evidence.request_item (workspace_id, request_id, competency_id, kind, item_id, source_id, claim)
+            values (${w1}, ${requestId}, ${competencyId}, ${kind}, null, ${sourceId}, ${claim})`,
         ),
       );
     const other = '0190d4a2-0000-7000-8000-0000000c0e09';
     // link with no source; link with words on it; link whose key is not its source; a claim with a source; a new kind.
-    await expect(insert(`'${other}', 'link', null, null, ''`)).rejects.toThrow(/request_item_shape_check/);
-    await expect(insert(`'${cvLink}', 'link', null, '${cvLink}', 'words'`)).rejects.toThrow(/request_item_shape_check/);
-    await expect(insert(`'${other}', 'link', null, '${cvLink}', ''`)).rejects.toThrow(/request_item_shape_check/);
-    await expect(insert(`'${other}', 'ask', null, '${cvLink}', 'x'`)).rejects.toThrow(/request_item_shape_check/);
-    await expect(insert(`'${other}', 'other', null, null, 'x'`)).rejects.toThrow(/request_item_kind_check/);
+    await expect(insert(other, 'link', null, '')).rejects.toThrow(/request_item_shape_check/);
+    await expect(insert(cvLink, 'link', cvLink, 'words')).rejects.toThrow(/request_item_shape_check/);
+    await expect(insert(other, 'link', cvLink, '')).rejects.toThrow(/request_item_shape_check/);
+    await expect(insert(other, 'ask', cvLink, 'x')).rejects.toThrow(/request_item_shape_check/);
+    await expect(insert(other, 'other', null, 'x')).rejects.toThrow(/request_item_kind_check/);
     // The same source twice in one request is refused.
-    await expect(insert(`'${cvLink}', 'link', null, '${cvLink}', ''`)).rejects.toThrow(
-      /request_item_(pkey|source_key)/,
-    );
+    await expect(insert(cvLink, 'link', cvLink, '')).rejects.toThrow(/request_item_pkey/);
     // The shape that existed before (an ask) still passes; removed again so the draft keeps its one item.
-    await insert(`'${other}', 'ask', null, null, 'Work someone can inspect.'`);
+    await insert(other, 'ask', null, 'Work someone can inspect.');
     await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`delete from evidence.request_item where competency_id = ${other}`),
     );
@@ -417,6 +415,37 @@ describe('Feature: Request evidence offers an unreadable CV link as an item (AIV
     expect(items.some((i) => i.sourceId === cvLink)).toBe(false);
   });
 
+  // SAFETY: mutation check: portalSubmissionStore.scope freed a link answer for every job (no empty set for another job) -> this test failed (the answer backed a competency of another job)
+  it("Scenario: an answer backs competencies of the request's job only, never another job's", async () => {
+    const envelope: Envelope = {
+      id: crypto.randomUUID(),
+      type: EvidenceMappingRequestedV1.type,
+      workspaceId: w1,
+      occurredAt: NOW.toISOString(),
+      payload: { candidateId: tarek, jobId: JOB2 },
+      correlationId: null,
+    };
+    await consumer.handle({
+      body: envelope,
+      deliveryCount: 1,
+      complete: async () => undefined,
+      abandon: async () => undefined,
+      deadLetter: async (reason) => Promise.reject(new Error(reason)),
+    } satisfies Delivery);
+    const other = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, tarek, JOB2));
+    expect(other.filter((i) => i.competencies.some((c) => c.jobId === JOB2))).toEqual([]);
+    // The request's own job still has it.
+    const own = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, tarek, JOB));
+    expect(own.some((i) => i.competencies.some((c) => c.jobId === JOB))).toBe(true);
+  });
+
+  it('Scenario: the answer is listed under "Answers to your request" even when it backs nothing', async () => {
+    const answers = await as(w1, (ctx) => evidence.getRequestAnswers(ctx, tarek, JOB));
+    const row = answers?.rows.find((r) => r.linkItem);
+    expect(row).toMatchObject({ competencyId: cvLink, answer: 'link', link: ANSWER_LINK });
+    expect(row?.sourceIds).toHaveLength(1);
+  });
+
   // SAFETY: mutation check: removed the private-address check in linkFetch.ts -> this test failed (the metadata address was fetched)
   it('Scenario: An answer link to an internal address is refused and nothing is fetched', async () => {
     const hessa = await person('Hessa Al Mansoori');
@@ -438,5 +467,75 @@ describe('Feature: Request evidence offers an unreadable CV link as an item (AIV
       status: 'not_reachable',
       failure: 'refused_address',
     });
+  });
+});
+
+// The migration applied to rows that already exist: claim and ask items from before it.
+describe('Feature: migration 0055 on a database that already has claim and ask items', () => {
+  const migration = readFileSync(
+    join(
+      import.meta.dirname,
+      '..',
+      '..',
+      '..',
+      'modules',
+      'evidence',
+      'src',
+      'infrastructure',
+      'migrations',
+      '0055_request_item_link.sql',
+    ),
+    'utf8',
+  );
+  it('keeps every existing item and enforces the new shape afterwards', async () => {
+    const sara = await person('Sara Al Qahtani');
+    const claimed = await as(w1, (ctx) =>
+      evidence.recordEvidence(ctx, {
+        candidateId: sara,
+        source: {
+          kind: 'cv',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          {
+            excerpt: 'Cut the cost per request by 40%.',
+            excerptSpan: 'page 1',
+            provenance: 'claim',
+            strength: 'supporting',
+            limit: 'A claim.',
+            competencies: [{ jobId: JOB, competencyId: COST, level: 3 }],
+          },
+        ],
+        synthetic: true,
+      }),
+    );
+    expect(claimed).toBeDefined();
+    const claimDraft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: sara, jobId: JOB }));
+    const lina = await person('Lina Haddad');
+    const askDraft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: lina, jobId: JOB }));
+    const kinds = () =>
+      rows<{ kind: string }>(w1, sql`select kind from evidence.request_item where kind <> 'link' order by kind`);
+    expect((await kinds()).map((r) => r.kind)).toEqual(['ask', 'claim']);
+    expect([claimDraft.items[0]?.itemId, askDraft.items[0]?.itemId]).toEqual([expect.any(String), null]);
+    // Back to the database as 0054 left it, then the migration file itself, statement by statement.
+    await admin.execute(sql`delete from evidence.request_item where kind = 'link'`);
+    await admin.execute(sql`update evidence.link_read set via = null where via = 'portal'`);
+    for (const statement of [
+      'alter table evidence.request_item drop constraint request_item_shape_check',
+      'alter table evidence.request_item drop constraint request_item_kind_check',
+      'alter table evidence.request_item drop constraint request_item_source_fk',
+      'alter table evidence.request_item drop column source_id',
+      "alter table evidence.request_item add constraint request_item_ask_check check ((kind = 'ask') = (item_id is null))",
+      'alter table evidence.link_read drop constraint link_read_via_check',
+      "alter table evidence.link_read add constraint link_read_via_check check (via in ('cv'))",
+    ])
+      await admin.$client.unsafe(statement);
+    for (const statement of migration.split('--> statement-breakpoint')) await admin.$client.unsafe(statement);
+    expect((await kinds()).map((r) => r.kind)).toEqual(['ask', 'claim']);
   });
 });

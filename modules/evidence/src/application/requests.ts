@@ -401,8 +401,7 @@ export function requestUseCases(ports: RequestPorts) {
             // Counts only, never the ask's text (AGENTS.md 1.2).
             after: {
               status: 'draft',
-              asks: added.filter((a) => !a.sourceId).length,
-              ...(links.length > 0 && { links: added.length }),
+              ...(links.length > 0 ? { links: added.length } : { asks: added.length }),
               ...(cleared && { messageCleared: true }),
             },
           });

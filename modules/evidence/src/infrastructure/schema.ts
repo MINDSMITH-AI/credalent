@@ -507,8 +507,7 @@ export const requestItem = evidence
         'request_item_shape_check',
         sql`(${t.kind} = 'claim') = (${t.itemId} is not null) and (${t.kind} = 'link') = (${t.sourceId} is not null) and (${t.kind} <> 'link' or (${t.competencyId} = ${t.sourceId} and ${t.claim} = ''))`,
       ),
-      // At most one item per source per request.
-      unique('request_item_source_key').on(t.workspaceId, t.requestId, t.sourceId),
+      // At most one item per source per request: the key (`competency_id = source_id` for a link, by the shape check).
       // `source` is keyed by id alone; the application reads it in the same workspace (link store `find`).
       foreignKey({ name: 'request_item_source_fk', columns: [t.sourceId], foreignColumns: [source.id] }).onDelete(
         'cascade',

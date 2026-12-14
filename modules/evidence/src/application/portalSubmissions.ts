@@ -29,6 +29,8 @@ export type RequestAnswers = {
   answered: boolean;
   rows: {
     competencyId: string;
+    /** A link item (AIV-P1-500): `competencyId` is its source id, which names no competency. */
+    linkItem?: true;
     answer: 'file' | 'link' | 'note' | 'cannot_share' | null;
     fileId: string | null;
     link: string | null;
