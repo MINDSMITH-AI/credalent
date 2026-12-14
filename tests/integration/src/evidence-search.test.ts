@@ -370,6 +370,18 @@ describe('Scenario: Find evidence by meaning', () => {
   });
 });
 
+describe('Scenario: A nonsense query finds nothing; every query word must match (AIV-P1-494)', () => {
+  // SAFETY: mutation check: removed the matchesAllTerms test in searchEvidence -> this test failed (the nearest unrelated items returned)
+  it('"harness zzqxv" shares one word with llm-eval-harness and still finds nothing; "harness" alone finds it', async () => {
+    expect(await searchAs(AYESHA, meridian, 'harness zzqxv')).toEqual({ status: 'found', hits: [] });
+    expect(hitIds(await searchAs(AYESHA, meridian, 'harness'))).toContain(harness);
+  });
+
+  it('a query that is only an HTML tag and a nonsense word finds nothing', async () => {
+    expect(await searchAs(AYESHA, meridian, 'zzqxv<script>')).toEqual({ status: 'found', hits: [] });
+  });
+});
+
 describe('Scenario: A claim is labelled a claim', () => {
   it('"cost reduction" finds the CV claim first, as a claim, and the search writes nothing', async () => {
     const counts = () =>
