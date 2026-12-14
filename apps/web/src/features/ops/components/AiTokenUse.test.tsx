@@ -122,3 +122,10 @@ describe('the budget form', () => {
     expect(screen.getByRole('status').textContent).toBe('Daily AI budget set to 500,000.');
   });
 });
+
+// AIV-P1-530: tokens used are a quantity, drawn in data blue. SAFETY: mutation check: bg-text -> this test failed
+it('draws the share of the daily budget in data blue, never ink', () => {
+  const { container } = show(<AiTokenUse ai={use()} />);
+  expect(container.querySelector('.bg-data-blue')).not.toBeNull();
+  expect(container.querySelector('.rounded-full.bg-text')).toBeNull();
+});

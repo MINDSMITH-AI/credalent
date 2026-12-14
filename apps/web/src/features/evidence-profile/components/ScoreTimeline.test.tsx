@@ -105,3 +105,11 @@ describe('Scenario: How the score got here', () => {
     expect(screen.getAllByText('CV read').length).toBeGreaterThan(0);
   });
 });
+
+// AIV-P1-530: the line is the backed score. SAFETY: mutation check: stroke-text -> this test failed
+it('draws the score line and its points in the score colour, never ink', () => {
+  const { container } = show(STEPS);
+  expect(container.querySelector('polyline')?.getAttribute('class')).toBe('stroke-score-fill');
+  for (const point of container.querySelectorAll('circle'))
+    expect(point.getAttribute('class')).toContain('stroke-score-fill');
+});

@@ -335,3 +335,16 @@ describe('JobHeader: a closed job (AIV-P1-478)', () => {
     expect(screen.queryByText('This job is closed. Reopen it to make changes.')).toBeNull();
   });
 });
+
+// AIV-P1-530: seven equal steps. SAFETY: mutation check: grid back to flex -> this test failed
+describe('The step bar has seven equal columns', () => {
+  it('lays the seven steps on equal grid tracks, the current one outlined in cobalt', () => {
+    show(null);
+    const list = within(screen.getByRole('navigation', { name: 'Stages of this job' })).getByRole('list');
+    expect(list.className).toContain('grid-flow-col');
+    expect(list.className).toContain('auto-cols-[minmax(8rem,1fr)]');
+    expect(list.children).toHaveLength(7);
+    expect(steps()[3]?.className).toContain('border-action');
+    expect(steps().filter((step) => step.className.includes('border-action'))).toHaveLength(1);
+  });
+});
