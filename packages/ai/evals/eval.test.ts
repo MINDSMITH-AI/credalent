@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, matchesGlob } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MockLanguageModelV4 } from 'ai/test';
 import { parse, stringify } from 'yaml';
@@ -919,16 +919,15 @@ describe('Feature: AI eval harness with a golden set', () => {
   });
 
   it(
-    'Scenario: CI runs on every pull request and on pushes that change AI code, and posts the summary',
+    'Scenario: CI runs on every pull request, the live run only by hand (AIV-P1-546), and posts the summary',
     () => {
-      const workflow = parse(readFileSync(join(import.meta.dirname, '../../../.github/workflows/ai-eval.yml'), 'utf8'));
-      // Pull requests always run it (AIV-P1-093: a required check must report); pushes to main only for AI code.
+      const dir = join(import.meta.dirname, '../../../.github/workflows');
+      const workflow = parse(readFileSync(join(dir, 'ai-eval.yml'), 'utf8'));
+      // Pull requests always run the free gate (AIV-P1-093); nothing but a person starts the paid live run.
+      expect(Object.keys(workflow.on)).toEqual(['pull_request', 'workflow_dispatch']);
       expect(workflow.on.pull_request).toBeNull();
-      const paths: string[] = workflow.on.push.paths;
-      const runs = (file: string) => paths.some((glob) => matchesGlob(file, glob));
-      expect(runs('apps/web/src/features/jobs/components/RoleNew.tsx')).toBe(false);
-      expect(runs('packages/ai/src/prompts/jobs.draftCompetencies.ts')).toBe(true);
-      expect(runs('packages/ai/evals/jobs.draftCompetencies/senior-ai-engineer.yaml')).toBe(true);
+      expect(workflow.jobs['ai-eval-live'].if).toContain("github.event_name == 'workflow_dispatch'");
+      expect(readFileSync(join(dir, 'release.yml'), 'utf8')).not.toContain('ai-eval.yml');
 
       const summary = join(mkdtempSync(join(tmpdir(), 'ai-eval-')), 'summary.md');
       execFileSync('touch', [summary]);
@@ -1279,11 +1278,6 @@ describe('Feature: Evals for industry detection (AIV-P1-066)', () => {
 
   it('Scenario: CI runs on prompt changes', () => {
     const workflow = parse(readFileSync(join(import.meta.dirname, '../../../.github/workflows/ai-eval.yml'), 'utf8'));
-    const paths: string[] = workflow.on.push.paths;
-    expect(paths.some((glob) => matchesGlob('packages/ai/src/prompts/jobs.detectDomain.ts', glob))).toBe(true);
-    expect(paths.some((glob) => matchesGlob('packages/ai/evals/jobs.detectDomain/payments-difc.yaml', glob))).toBe(
-      true,
-    );
     // The job runs every task (no --task), so these cases, and posts the summary table (tested above).
     const evalRun = workflow.jobs['ai-eval'].steps.find((step: { run?: string }) =>
       step.run?.startsWith('pnpm ai:eval --out'),
