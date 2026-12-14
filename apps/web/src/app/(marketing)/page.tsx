@@ -13,6 +13,7 @@ import { links, policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { citeExact, heroCandidate as h } from '@/features/marketing-home/domain/hero.ts';
 import { howSteps, trustPrinciples, valueKeys } from '@/features/marketing-home/domain/sections.ts';
 import { ROLE_REQUEST_NOTE_MAX } from '@/features/marketing-home/domain/roleRequest.ts';
+import { getSessionUserId } from '@/server/auth';
 import { pilotMode } from '@/server/flags';
 import { getTeamInbox } from '@/server/notifications';
 import { ThemeControl } from '../ThemeControl.tsx';
@@ -33,11 +34,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { absolute: t('home.seo.title') }, description: t('home.lead'), alternates: { canonical: '/' } };
 }
 
-// Public: the website (AIV-P5-001). It reads no session and no candidate data; the job types come from the published
+// Public: the website (AIV-P5-001). It reads only whether a recruiter session exists (never who), and no candidate data; the job types come from the published
 // catalogue (ADR-013 point 15).
 export default async function WebsitePage() {
-  const [t, catalogue] = await Promise.all([
+  const [t, signedIn, catalogue] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
+    getSessionUserId().then(
+      (id) => id !== null,
+      () => false,
+    ),
     // A failed read leaves out the role families, never a list from code; the rest of the website still renders.
     getCatalogue()
       .getPublishedCatalogue()
@@ -81,11 +86,13 @@ export default async function WebsitePage() {
         candidates: pilotMode() ? undefined : t('home.nav.candidates'),
         signIn: t('home.signIn'),
         createWorkspaceShort: t('home.nav.createWorkspace'),
+        desk: signedIn ? t('access.goToDesk') : undefined,
         eyebrow: t('home.eyebrow'),
         headline: t.rich('home.headline', { mark }),
         lead: t('home.lead'),
         createWorkspace: t('home.createWorkspace'),
         seeProduct: t('home.seeProduct'),
+        seeProductHref: signedIn ? links.product : links.howItWorks,
         reassurance: t('home.reassurance'),
       }}
       card={{

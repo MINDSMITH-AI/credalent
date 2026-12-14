@@ -5,9 +5,12 @@
 // - the "Evidence-based hiring" chip has no icon (the shared Chip takes one, none is drawn yet);
 // - the call to action reads "Create your workspace", where the artboard says "Start a pilot": the copy lint keeps
 //   one name for creating a workspace;
-// - the hero's second button reads "See the product" and opens the app, where the artboard's "See a candidate" opens a
+// - the hero's second button reads "See the product" and scrolls to How it works (the app, for a signed-in
+//   recruiter), where the artboard's "See a candidate" opens a
 //   candidate profile Credalent has no public sample of; the hero card keeps its bar, competency, strength and provenance
 //   (the entrance and highlighter motion of DESIGN.md) where the artboard draws a ring and one sentence;
+// - a signed-in recruiter sees "Go to your desk" in the header and the hero's first button instead of Sign in and Create
+//   workspace (AIV-P1-493), which the artboard does not draw;
 // - the Job families table and its request dialog (AIV-P5-014) and the trust principles are kept: the artboard does not
 //   draw them, and the first is a built feature;
 // - the claims-tests-work line is gone: the artboard has no such section, so the highlighter marks only the hero card's
@@ -35,6 +38,8 @@ export type MarketingHomeLabels = {
   candidates?: string | undefined;
   signIn: string;
   createWorkspaceShort: string;
+  /** "Go to your desk", set when a recruiter is signed in: it replaces Sign in and Create workspace in the header. */
+  desk?: string | undefined;
   /** The small tag above the headline: "Evidence-based hiring". */
   eyebrow: string;
   /** The headline, its last words in the brand colour. */
@@ -42,6 +47,8 @@ export type MarketingHomeLabels = {
   lead: string;
   createWorkspace: string;
   seeProduct: string;
+  /** Where "See the product" goes: the app for a signed-in recruiter, the How it works section for a visitor. */
+  seeProductHref: string;
   reassurance: string;
 };
 
@@ -92,15 +99,26 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
         navClassName="md:gap-x-4"
         actions={
           <div className="flex items-center gap-2">
-            <a className={`${buttonClassName('ghost')} max-md:hidden`} href={links.signIn}>
-              {l.signIn}
-            </a>
-            <a
-              className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body max-md:hidden`}
-              href={links.signUp}
-            >
-              {l.createWorkspaceShort}
-            </a>
+            {l.desk ? (
+              <a
+                className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body max-md:hidden`}
+                href={links.product}
+              >
+                {l.desk}
+              </a>
+            ) : (
+              <>
+                <a className={`${buttonClassName('ghost')} max-md:hidden`} href={links.signIn}>
+                  {l.signIn}
+                </a>
+                <a
+                  className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body max-md:hidden`}
+                  href={links.signUp}
+                >
+                  {l.createWorkspaceShort}
+                </a>
+              </>
+            )}
           </div>
         }
       >
@@ -119,12 +137,20 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
           </a>
         )}
         {/* Sign in and Create workspace sit in the opened menu on a phone, so the header row is the logo and Menu. */}
-        <a className={`${navLink} md:hidden`} href={links.signIn}>
-          {l.signIn}
-        </a>
-        <a className={`${navLink} md:hidden`} href={links.signUp}>
-          {l.createWorkspaceShort}
-        </a>
+        {l.desk ? (
+          <a className={`${navLink} md:hidden`} href={links.product}>
+            {l.desk}
+          </a>
+        ) : (
+          <>
+            <a className={`${navLink} md:hidden`} href={links.signIn}>
+              {l.signIn}
+            </a>
+            <a className={`${navLink} md:hidden`} href={links.signUp}>
+              {l.createWorkspaceShort}
+            </a>
+          </>
+        )}
       </PublicHeader>
 
       <main id="content" tabIndex={-1} className="flex-1">
@@ -146,11 +172,14 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
               {l.lead}
             </p>
             <div className="mk-rise flex flex-wrap gap-3" style={step(2)}>
-              <a className={`group ${buttonClassName('primary', 'touch')}`} href={links.signUp}>
-                {l.createWorkspace}
+              <a
+                className={`group ${buttonClassName('primary', 'touch')}`}
+                href={l.desk ? links.product : links.signUp}
+              >
+                {l.desk ?? l.createWorkspace}
                 {arrow}
               </a>
-              <a className={buttonClassName('secondary', 'touch')} href={links.product}>
+              <a className={buttonClassName('secondary', 'touch')} href={l.seeProductHref}>
                 {l.seeProduct}
               </a>
             </div>

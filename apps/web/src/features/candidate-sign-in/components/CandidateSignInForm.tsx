@@ -24,6 +24,7 @@ type Props = {
     points: readonly string[];
     title: string;
     lead: string;
+    jobs: string;
     signIn: string;
     passwordNote: string;
     or: string;
@@ -43,6 +44,8 @@ export function CandidateSignInForm({ action, next, error, labels: l }: Props) {
       points={l.points}
       title={l.title}
       lead={l.lead}
+      homeHref="/candidates"
+      headerLink={{ label: l.jobs, href: '/jobs' }}
     >
       {error && (
         <p role="alert" className="text-body text-text">

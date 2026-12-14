@@ -1,4 +1,5 @@
 import { Card, Logo, Panel, Ring } from '@credalent/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { initials } from '@/features/shell/domain/shell.ts';
@@ -11,6 +12,8 @@ import { initials } from '@/features/shell/domain/shell.ts';
 //   Microsoft" (neither is built: AIV-P1-057, AIV-P1-058);
 // - the panel keeps its plain-words points under the card (AIV-P1-165 §15), which the artboard does not draw;
 // - no "Sample" chip beside the name, and no other "illustrative" marker (owner, 14 Dec 2026, AIV-P1-528);
+// - the candidate's door has a "Jobs" link beside the logo and its logo goes to the candidate site, not the website
+//   (AIV-P1-493);
 // - the layout stacks below 780 px with the form first, so it is above the fold on a phone (AIV-P1-348 A-20).
 
 type AuthPageProps = {
@@ -26,6 +29,10 @@ type AuthPageProps = {
   proof?: ProofLabels;
   title: string;
   lead: string;
+  /** Where the logo goes: the website by default, the candidate site's home for a candidate's door. */
+  homeHref?: string;
+  /** A link beside the logo (the candidate door's "Jobs"). */
+  headerLink?: { label: string; href: string };
   children: ReactNode;
 };
 
@@ -83,6 +90,8 @@ export function AuthPage({
   proof,
   title,
   lead,
+  homeHref = '/',
+  headerLink,
   children,
 }: AuthPageProps) {
   return (
@@ -92,9 +101,19 @@ export function AuthPage({
         tabIndex={-1}
         className={`${pad} flex flex-col justify-center gap-6 min-[780px]:flex-[1_1_420px]`}
       >
-        <Link href="/" className="self-start no-underline">
-          <Logo wordmark={wordmark} />
-        </Link>
+        <div className="flex items-center gap-6 self-start">
+          <Link href={homeHref as Route} className="no-underline">
+            <Logo wordmark={wordmark} />
+          </Link>
+          {headerLink && (
+            <Link
+              href={headerLink.href as Route}
+              className="inline-flex min-h-11 items-center font-medium text-text-2 hover:text-text"
+            >
+              {headerLink.label}
+            </Link>
+          )}
+        </div>
         <div className="flex flex-col gap-1.5">
           <h1 className="font-display text-title text-balance md:text-entry">{title}</h1>
           <p className="text-body text-text-2">{lead}</p>

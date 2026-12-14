@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = (await params).slug;
   const found = await openJob(slug);
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  if (!found) return { title: t('candidate.job.closedTitle') };
+  if (!found) return { title: t('candidate.job.notFoundTitle') };
   const { job, closed } = found;
   const description = t('candidate.job.metaDescription', { title: job.title });
   return {
