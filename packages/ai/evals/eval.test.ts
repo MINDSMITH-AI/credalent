@@ -1052,7 +1052,8 @@ describe('Feature: AI eval harness with a golden set', () => {
       expect(tokenTotals(reports)).toEqual({ total: 0, cap: 0, starved: 1, costMicros: 0 });
     });
 
-    it('a live run still skips, with the same reasons, a task with no runner or served by an unreachable AI service', async () => {
+    // SAFETY: mutation check: restored the bare `continue` on a skipped task in runEval -> this test failed
+    it('Scenario: a skipped service task fails the live run', async () => {
       const lines: string[] = [];
       const reports = await runEval(
         [
@@ -1064,11 +1065,20 @@ describe('Feature: AI eval harness with a golden set', () => {
         { provider, service: undefined, caps: liveTaskTokenCap },
         (line) => lines.push(line),
       );
-      expect(reports).toEqual([]);
       expect(lines).toEqual([
-        'SKIP assistant.answer: served by the AI service and AI_SERVICE_URL is not set',
-        'SKIP example.noRunner: no prompt registered yet, so nothing to run live (the recorded answers still gate CI)',
+        'FAIL assistant.answer: skipped in a live run (AI_SERVICE_URL is not set)',
+        'FAIL example.noRunner: skipped in a live run (no prompt registered)',
       ]);
+      expect(reports.map((r) => [r.task, r.passed, r.cases])).toEqual([
+        ['assistant.answer', false, []],
+        ['example.noRunner', false, []],
+      ]);
+      expect(summaryTable(reports)).toContain('| assistant.answer | 0 |');
+    });
+
+    it('Scenario: narrowing to a task with no service is not a skip', async () => {
+      const reports = await liveRun([['jobs.detectDomain', copies(domain, 1)]], { 'jobs.detectDomain': 1000 });
+      expect(reports.map((r) => [r.task, r.passed])).toEqual([['jobs.detectDomain', true]]);
     });
 
     it('every task with a runner, and the judge, has its own live cap', () => {

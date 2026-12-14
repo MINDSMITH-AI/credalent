@@ -25,6 +25,10 @@ uv run python scripts/generate_contract.py     # JSON Schema -> pydantic
 
 `packages/ai/src/service.test.ts` and `tests/test_contract.py` fail when either side drifts. `contract/examples/` holds one request and one response that both sides validate.
 
+## Live eval
+
+`ai-eval-live` ([ai-eval.yml](../../../.github/workflows/ai-eval.yml), AIV-P1-533) starts this commit's service on the runner's localhost, allowing only the eval identity, and runs `assistant.answer` through it. It proves the code and the dev model deployment, not the deployed image or its ingress.
+
 ## Configuration
 
 | Variable                     | What                                                                |
