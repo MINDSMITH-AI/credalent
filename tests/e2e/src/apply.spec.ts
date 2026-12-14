@@ -74,6 +74,9 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await expect(consent(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(consent(page)).toBeChecked();
+  // The privacy notice link sits in the consent line, between the box and Send (AIV-P1-492).
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Read the privacy notice (opens in a new tab)' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(send(page)).toBeFocused();
   await page.keyboard.press('Enter');

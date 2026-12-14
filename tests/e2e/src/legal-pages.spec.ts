@@ -31,7 +31,9 @@ test('Scenario: the privacy notice says where data stays, the AI disclosure and 
   page,
 }) => {
   await page.goto('/privacy');
-  await expect(page.getByText('Your data is stored in the UAE', { exact: false })).toBeVisible();
+  await expect(
+    page.getByText('database and files are in Microsoft Azure UAE North, in the UAE', { exact: false }),
+  ).toBeVisible();
   await expect(
     page.getByText('Credalent uses AI to summarise evidence for the recruiter. A person makes every decision.', {
       exact: false,
