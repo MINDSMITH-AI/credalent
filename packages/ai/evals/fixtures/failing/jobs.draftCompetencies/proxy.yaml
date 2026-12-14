@@ -3,6 +3,7 @@
 id: proxy
 input:
   jobType: product_design
+  evidence: 'Case studies, design files, prototypes'
   title: Product Designer, Merchant Onboarding
 sources:
   - id: S1
@@ -26,8 +27,8 @@ expected:
     suggestions[*].name:
       - Arabic and right-to-left design
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: ed9030213d42
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: '6c6005293f42'
   output:
     competencies:
       - name: Onboarding flow design

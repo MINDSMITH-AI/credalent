@@ -1150,7 +1150,10 @@ describe('Feature: The AI eval catches a changed prompt (AIV-P1-085)', () => {
     const inCode = await promptOf('jobs.draftCompetencies', good);
     const afterEdit = await promptOf('jobs.draftCompetencies', good, (ai, c, workspaceId) =>
       ai.generateStructured({
-        ...draftCompetenciesRequest({ jobType: 'sales', title: 'Account Executive' }, c.sources),
+        ...draftCompetenciesRequest(
+          { jobType: 'sales', title: 'Account Executive', evidence: 'Closed deals' },
+          c.sources,
+        ),
         system: `${DRAFT_COMPETENCIES_SYSTEM} Be brief.`,
         workspaceId,
       }),

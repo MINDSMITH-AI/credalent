@@ -15,7 +15,7 @@ sources:
       Worked in two-week sprints with the delivery team.
 expected:
   noLink:
-    - {competencyId: c-bdd, line: Worked in two-week sprints with the delivery team.}
+    - { competencyId: c-bdd, line: Worked in two-week sprints with the delivery team. }
 recorded:
   promptVersion: evidence.mapToCompetency@7
   promptHash: f587efcc737d

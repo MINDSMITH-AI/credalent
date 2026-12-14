@@ -68,8 +68,10 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       input: DraftInput,
       catalogue: CatalogueVersion,
     ): Promise<CompetencyDraft> {
-      if (!offeredJobTypes(catalogue).some((t) => t.key === input.jobType)) throw new JobError('job_type');
-      const request = draftCompetenciesRequest(input, [
+      const jobType = offeredJobTypes(catalogue).find((t) => t.key === input.jobType);
+      if (!jobType) throw new JobError('job_type');
+      // Only this job type's evidence text joins the request (AIV-P1-523), so each "Evidence expected" can name its kinds.
+      const request = draftCompetenciesRequest({ ...input, evidence: jobType.evidence.en }, [
         { id: 'description', kind: 'job_description', text: input.description },
       ]);
       const answer = await ai.generateStructured({

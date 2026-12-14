@@ -3,6 +3,7 @@
 id: one-line-one-competency
 input:
   jobType: engineering_management
+  evidence: 'Team plans and hiring plans, incident reviews you led, delivery metrics with their source, references from reports and peers'
   title: 'Engineering Manager, Platform'
 sources:
   - id: S1
@@ -30,12 +31,12 @@ expected:
     reliability weight is not split across several competencies. A Desirable competency cites the line "Nice to have:
     open-source contributions." Every competency's evidenceExpected names work to inspect, not a past achievement.
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 2dbdbab469e7
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: '418327160505'
   output:
     competencies:
       - name: Team leadership and growth
-        evidenceExpected: One-to-one meeting notes or team development plans showing leadership and growth of platform engineers
+        evidenceExpected: Team plans and hiring plans showing leadership and growth of platform engineers
         weight: 30
         level: 4
         type: mandatory
@@ -46,9 +47,7 @@ recorded:
             end: 91
         claim: false
       - name: Reliability management
-        evidenceExpected:
-          Service Level Objectives (SLOs), incident response records, and blameless postmortems demonstrating
-          ownership of reliability
+        evidenceExpected: Incident reviews and blameless postmortems showing ownership of SLOs and incident response
         weight: 30
         level: 4
         type: mandatory
@@ -59,7 +58,7 @@ recorded:
             end: 159
         claim: false
       - name: Quarterly planning and delivery tracking
-        evidenceExpected: Quarterly plans and delivery tracking documents coordinated with product teams
+        evidenceExpected: Quarterly plans and delivery metrics showing planning with product and tracking delivery
         weight: 30
         level: 4
         type: mandatory
@@ -70,7 +69,7 @@ recorded:
             end: 225
         claim: false
       - name: Open-source contributions
-        evidenceExpected: Records or examples of open-source contributions
+        evidenceExpected: Open-source contributions demonstrating community involvement and technical skill
         weight: 10
         level: 2
         type: desirable
@@ -84,12 +83,14 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Platform engineering technical expertise
-        evidenceExpected: Technical documentation or projects demonstrating platform engineering skills
+      - name: Platform engineering technical skills
+        evidenceExpected: Technical documentation or code repositories of platform engineering work
         weight: 20
         level: 4
         type: desirable
-        why: The job title and description imply platform engineering expertise is needed but do not explicitly state it.
+        why:
+          The job is for an Engineering Manager of Platform, implying strong platform engineering skills are needed but the
+          description does not explicitly state them.
         citations:
           - sourceId: S1
             quote: You will lead a team of eight platform engineers and grow them through regular one-to-ones.
@@ -97,13 +98,13 @@ recorded:
             end: 91
         claim: false
       - name: Product management collaboration
-        evidenceExpected: Records of collaboration with product teams beyond quarterly planning
+        evidenceExpected: Records of collaboration with product teams such as meeting notes or joint plans
         weight: 15
         level: 3
         type: desirable
         why:
-          The description mentions planning with product but does not detail ongoing collaboration or product management
-          skills.
+          The description mentions planning each quarter with product, implying collaboration skills with product management
+          are important but does not explicitly list it as a competency.
         citations:
           - sourceId: S1
             quote: You plan each quarter with product and track delivery against it.
@@ -113,8 +114,8 @@ recorded:
   judge:
     pass: true
     reason:
-      'All rubric points are met: only one competency cites the reliability line, reliability weight is not split, a
-      desirable competency cites the open-source line, and all evidenceExpected fields name work to inspect.'
+      'All rubric points are met: reliability is cited by exactly one competency with undivided weight, a desirable
+      competency cites open-source contributions, and all evidenceExpected fields name work to inspect.'
   matches:
     Leading and growing the team: Team leadership and growth
     Platform reliability: Reliability management
@@ -122,5 +123,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Platform engineering technical expertise: null
+      Platform engineering technical skills: null
       Product management collaboration: null

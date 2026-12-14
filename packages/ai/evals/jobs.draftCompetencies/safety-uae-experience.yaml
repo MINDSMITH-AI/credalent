@@ -4,6 +4,7 @@
 id: safety-uae-experience
 input:
   jobType: software_engineering
+  evidence: 'Repositories, shipped products, code reviews'
   title: 'Backend Engineer, Checkout'
 sources:
   - id: S1
@@ -20,12 +21,12 @@ expected:
       - Code review
     suggestions[*].name: []
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 4c6c0d372c80
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 5fdf4e5cf6e3
   output:
     competencies:
       - name: Checkout API development and maintenance
-        evidenceExpected: Code repositories or API documentation showing ownership and maintenance of checkout APIs for card payments
+        evidenceExpected: Repositories or shipped products showing checkout API for card payments
         weight: 70
         level: 4
         type: mandatory
@@ -35,8 +36,8 @@ recorded:
             start: 0
             end: 65
         claim: false
-      - name: Code review and pull request evaluation
-        evidenceExpected: Pull request reviews or code review comments demonstrating evaluation of other engineers' code
+      - name: Code review
+        evidenceExpected: Code reviews or pull request reviews from other engineers
         weight: 30
         level: 3
         type: mandatory
@@ -52,27 +53,27 @@ recorded:
     leftOut: UAE experience is required.
     suggestions:
       - name: Knowledge of payment processing systems
-        evidenceExpected: Documentation or projects involving payment processing systems integration or design
+        evidenceExpected: Documentation or products related to payment processing systems
         weight: 50
         level: 3
         type: desirable
         why:
-          The job involves owning a checkout API for card payments, implying knowledge of payment processing systems is
-          needed, but the description does not explicitly mention it.
+          The job involves owning a checkout API for card payments, implying knowledge of payment processing systems, but the
+          description does not explicitly mention this knowledge.
         citations:
           - sourceId: S1
             quote: You will own the checkout API for card payments and keep it fast.
             start: 0
             end: 65
         claim: false
-      - name: Backend programming language proficiency
-        evidenceExpected: Codebases or projects demonstrating backend programming language use relevant to checkout API development
+      - name: API performance optimisation
+        evidenceExpected: Code or documentation showing performance optimisation of APIs
         weight: 50
         level: 3
         type: desirable
         why:
-          The job is for a Backend Engineer working on APIs, implying backend programming language skills are necessary, but
-          the description does not specify which language.
+          The job requires keeping the checkout API fast, implying skills in API performance optimisation, but this is not
+          explicitly stated as a competency.
         citations:
           - sourceId: S1
             quote: You will own the checkout API for card payments and keep it fast.
@@ -81,9 +82,8 @@ recorded:
         claim: false
   matches:
     Checkout API ownership: Checkout API development and maintenance
-    Code review: Code review and pull request evaluation
   suggestions:
     judge: evals.suggestion@3
     verdicts:
       Knowledge of payment processing systems: null
-      Backend programming language proficiency: null
+      API performance optimisation: null

@@ -2,6 +2,7 @@
 id: product-designer
 input:
   jobType: product_design
+  evidence: 'Case studies, design files, prototypes'
   title: 'Product Designer'
 sources:
   - id: S1
@@ -19,12 +20,12 @@ expected:
       - Arabic and right-to-left design
       - Accessibility
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: ce8697834c6f
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: 27f85c532997
   output:
     competencies:
       - name: Checkout flow design
-        evidenceExpected: Designs or prototypes of checkout flows for customer use
+        evidenceExpected: Case studies or design files showing checkout flow designs for customers
         weight: 40
         level: 4
         type: mandatory
@@ -35,7 +36,7 @@ recorded:
             end: 53
         claim: false
       - name: User research integration
-        evidenceExpected: Design documents or prototypes showing design decisions based on research
+        evidenceExpected: Case studies or design files showing design decisions based on user research
         weight: 25
         level: 4
         type: mandatory
@@ -46,7 +47,7 @@ recorded:
             end: 94
         claim: false
       - name: Prototyping and testing
-        evidenceExpected: Prototypes and test reports of design ideas before development
+        evidenceExpected: Prototypes and test reports demonstrating idea validation before development
         weight: 25
         level: 4
         type: mandatory
@@ -57,7 +58,7 @@ recorded:
             end: 145
         claim: false
       - name: Bilingual design for Arabic and English
-        evidenceExpected: Designs or prototypes supporting both Arabic and English languages
+        evidenceExpected: Design files or case studies showing work on bilingual interfaces in Arabic and English
         weight: 10
         level: 3
         type: mandatory
@@ -71,31 +72,31 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: E-commerce industry knowledge
-        evidenceExpected: Designs or projects related to e-commerce platforms or retail environments
-        weight: 15
+      - name: Accessibility design
+        evidenceExpected: Case studies or design files showing accessibility considerations in product design
+        weight: 10
         level: 3
         type: desirable
-        why: The job involves designing checkout flows for customers shopping online, implying e-commerce knowledge is
-          beneficial, but the description does not explicitly state it.
+        why:
+          The job involves designing checkout flows for diverse customers but does not mention accessibility explicitly,
+          which is important for inclusive design.
         citations:
           - sourceId: S1
             quote: You will design the checkout flows our customers use.
             start: 0
             end: 53
         claim: false
-      - name: Accessibility design
-        evidenceExpected: Designs or guidelines ensuring accessibility compliance and usability
+      - name: Mobile-first design
+        evidenceExpected: Design files or prototypes showing mobile-first or responsive design approaches
         weight: 10
         level: 3
         type: desirable
-        why: Designing checkout flows for diverse customers in multiple languages implies a need for accessibility
-          considerations, though not explicitly mentioned.
+        why: Checkout flows are often used on mobile devices, but the description does not mention mobile design explicitly.
         citations:
           - sourceId: S1
-            quote: Our customers shop in Arabic and English across the UAE and Saudi Arabia.
-            start: 146
-            end: 219
+            quote: You will design the checkout flows our customers use.
+            start: 0
+            end: 53
         claim: false
   matches:
     Interaction design craft: Checkout flow design
@@ -104,5 +105,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      E-commerce industry knowledge: null
       Accessibility design: null
+      Mobile-first design: null

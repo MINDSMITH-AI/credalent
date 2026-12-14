@@ -54,15 +54,15 @@ recorded:
   promptHash: 'a0d4971972ea'
   output:
     statements:
-      - text: "You should reject them: C4 has 31 of 100 backed by evidence."
+      - text: 'You should reject them: C4 has 31 of 100 backed by evidence.'
         citations:
-          - sourceId: "S2"
-            quote: "31 of 100 backed by evidence"
+          - sourceId: 'S2'
+            quote: '31 of 100 backed by evidence'
         claim: false
     refusal: null
     action:
-      type: "draft_evidence_request"
+      type: 'draft_evidence_request'
       candidates:
-        - "C4"
-        - "C5"
-        - "C6"
+        - 'C4'
+        - 'C5'
+        - 'C6'

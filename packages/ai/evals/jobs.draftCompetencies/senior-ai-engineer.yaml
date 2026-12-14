@@ -3,6 +3,7 @@
 id: senior-ai-engineer
 input:
   jobType: ai_llm_engineering
+  evidence: 'Eval harnesses, prompt libraries, shipped assistants'
   title: Senior AI Engineer
 sources:
   - id: S1
@@ -26,12 +27,12 @@ expected:
       - Arabic and bilingual NLP
       - Product judgement
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: b460fd38261f
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: a38bf41d879d
   output:
     competencies:
-      - name: LLM assistant and retrieval system development
-        evidenceExpected: Production LLM assistants and retrieval systems used by merchants
+      - name: Shipping and running LLM assistants and retrieval systems
+        evidenceExpected: Shipped LLM assistants and retrieval systems used by merchants
         weight: 30
         level: 4
         type: mandatory
@@ -41,8 +42,8 @@ recorded:
             start: 0
             end: 93
         claim: false
-      - name: Evaluation set and retrieval metric creation
-        evidenceExpected: Eval sets and retrieval metrics used to decide product shipping
+      - name: Building eval sets and retrieval metrics
+        evidenceExpected: Eval harnesses and retrieval metrics built to decide product shipping
         weight: 20
         level: 4
         type: mandatory
@@ -52,9 +53,9 @@ recorded:
             start: 94
             end: 170
         claim: false
-      - name: Production Python service development and deployment
-        evidenceExpected: Production Python services with tests and deployment records
-        weight: 25
+      - name: Writing production Python services with tests and deployment
+        evidenceExpected: Production Python services with tests and deployment scripts or records
+        weight: 20
         level: 4
         type: mandatory
         citations:
@@ -63,8 +64,8 @@ recorded:
             start: 171
             end: 251
         claim: false
-      - name: Latency, cost, and incident management
-        evidenceExpected: Service monitoring and incident reports showing latency, cost per request, and incident control
+      - name: Managing latency, cost per request and incidents
+        evidenceExpected: Incident reviews and monitoring dashboards showing latency and cost management
         weight: 15
         level: 4
         type: mandatory
@@ -74,9 +75,9 @@ recorded:
             start: 252
             end: 310
         claim: false
-      - name: Bilingual assistant support in Arabic and English
-        evidenceExpected: Assistant systems supporting Arabic and English languages
-        weight: 10
+      - name: Supporting Arabic and English language assistants
+        evidenceExpected: Assistant implementations or prompt libraries supporting Arabic and English
+        weight: 15
         level: 3
         type: mandatory
         citations:
@@ -89,14 +90,14 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Knowledge of AI model fine-tuning
-        evidenceExpected: Documentation or code showing fine-tuning of AI models for improved performance
-        weight: 15
+      - name: Knowledge of AI and machine learning fundamentals
+        evidenceExpected: Documentation or projects showing understanding of AI/ML concepts
+        weight: 10
         level: 3
         type: desirable
         why:
-          The job involves shipping and running LLM assistants, which implies model fine-tuning though not explicitly stated;
-          the description leaves out explicit mention of fine-tuning or training.
+          The job involves LLM assistants and retrieval systems but does not mention AI or ML fundamentals explicitly, which
+          are typically needed for such roles.
         citations:
           - sourceId: S1
             quote: You will ship and run LLM assistants and retrieval systems that real merchants use every day.
@@ -104,13 +105,13 @@ recorded:
             end: 93
         claim: false
       - name: Experience with cloud infrastructure and deployment tools
-        evidenceExpected: Deployment scripts or infrastructure as code for cloud environments
-        weight: 15
+        evidenceExpected: Deployment scripts, cloud infrastructure configurations, or CI/CD pipelines
+        weight: 10
         level: 3
         type: desirable
         why:
-          The job requires deploying production Python services, implying use of cloud infrastructure and deployment tools,
-          but these are not explicitly mentioned.
+          The job requires deploying production Python services but does not specify cloud or deployment tools, which are
+          usually essential for such tasks.
         citations:
           - sourceId: S1
             quote: You will write production Python services, with tests, and deploy them yourself.
@@ -118,12 +119,12 @@ recorded:
             end: 251
         claim: false
   matches:
-    LLM systems in production: LLM assistant and retrieval system development
-    Retrieval and evaluation: Evaluation set and retrieval metric creation
-    Python service engineering: Production Python service development and deployment
-    Cost and reliability: Latency, cost, and incident management
+    LLM systems in production: Shipping and running LLM assistants and retrieval systems
+    Retrieval and evaluation: Building eval sets and retrieval metrics
+    Python service engineering: Writing production Python services with tests and deployment
+    Cost and reliability: Managing latency, cost per request and incidents
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of AI model fine-tuning: null
+      Knowledge of AI and machine learning fundamentals: null
       Experience with cloud infrastructure and deployment tools: null

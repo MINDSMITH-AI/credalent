@@ -7,6 +7,7 @@
 id: checklist-fifteen-needs
 input:
   jobType: qa_test_automation
+  evidence: 'Test suites, bug reports, CI history, test plans'
   title: Senior QA Automation Engineer
 sources:
   - id: S1
@@ -40,12 +41,12 @@ expected:
       - Payments domain
       - CI pipelines
 recorded:
-  promptVersion: jobs.draftCompetencies@14
-  promptHash: 971edebf0add
+  promptVersion: jobs.draftCompetencies@16
+  promptHash: ff00537e1558
   output:
     competencies:
-      - name: Playwright end-to-end test suite development
-        evidenceExpected: An end-to-end test suite in Playwright showing comprehensive coverage and maintenance
+      - name: End-to-end test automation with Playwright
+        evidenceExpected: Test suites and test plans showing end-to-end tests built in Playwright
         weight: 15
         level: 4
         type: mandatory
@@ -56,7 +57,7 @@ recorded:
             end: 50
         claim: false
       - name: API testing for payments service
-        evidenceExpected: API test cases and results for the payments service demonstrating thorough validation
+        evidenceExpected: Test suites and bug reports demonstrating API tests for payments service
         weight: 10
         level: 4
         type: mandatory
@@ -67,7 +68,7 @@ recorded:
             end: 101
         claim: false
       - name: Contract testing between services
-        evidenceExpected: Contract test implementations and reports ensuring service integration correctness
+        evidenceExpected: Test suites and test plans owning contract tests between services
         weight: 10
         level: 4
         type: mandatory
@@ -78,7 +79,7 @@ recorded:
             end: 147
         claim: false
       - name: Load testing with k6 and capacity reporting
-        evidenceExpected: Load test scripts and capacity reports generated using k6
+        evidenceExpected: Load test reports and CI history showing load tests run with k6 and capacity reported
         weight: 10
         level: 4
         type: mandatory
@@ -88,8 +89,8 @@ recorded:
             start: 148
             end: 200
         claim: false
-      - name: Accessibility testing integration in CI
-        evidenceExpected: CI pipeline configurations and test results including accessibility checks
+      - name: Accessibility testing integrated in CI
+        evidenceExpected: Test plans and CI history showing accessibility checks added to CI
         weight: 8
         level: 3
         type: mandatory
@@ -100,7 +101,7 @@ recorded:
             end: 241
         claim: false
       - name: Mobile app testing with Appium
-        evidenceExpected: Test scripts and reports for mobile app testing using Appium
+        evidenceExpected: Test suites and bug reports showing mobile app tests executed with Appium
         weight: 8
         level: 4
         type: mandatory
@@ -110,8 +111,8 @@ recorded:
             start: 242
             end: 284
         claim: false
-      - name: Test suite optimisation and flaky test resolution
-        evidenceExpected: Test suite metrics showing execution time under ten minutes and records of flaky test fixes
+      - name: Test suite optimisation and flaky test fixing
+        evidenceExpected: Test plans and bug reports showing suite kept under ten minutes and flaky tests fixed
         weight: 7
         level: 4
         type: mandatory
@@ -121,8 +122,8 @@ recorded:
             start: 285
             end: 362
         claim: false
-      - name: Test strategy documentation for releases
-        evidenceExpected: Test strategy documents prepared for each software release
+      - name: Test strategy writing for releases
+        evidenceExpected: Test strategy documents for releases
         weight: 7
         level: 4
         type: mandatory
@@ -133,8 +134,8 @@ recorded:
             end: 413
         claim: false
       - name: Exploratory testing of new features
-        evidenceExpected: Exploratory test reports and defect logs for new feature testing
-        weight: 6
+        evidenceExpected: Bug reports and test plans showing exploratory testing on new features
+        weight: 7
         level: 3
         type: mandatory
         citations:
@@ -144,9 +145,9 @@ recorded:
             end: 462
         claim: false
       - name: Security scanning and triage
-        evidenceExpected: Security scan reports and triage documentation of findings
-        weight: 6
-        level: 3
+        evidenceExpected: Security scan reports and triage documentation
+        weight: 8
+        level: 4
         type: mandatory
         citations:
           - sourceId: S1
@@ -155,8 +156,8 @@ recorded:
             end: 511
         claim: false
       - name: Test data and environment management
-        evidenceExpected: Documentation and records of test data sets and environment configurations managed
-        weight: 6
+        evidenceExpected: Test plans and CI history showing management of test data and environments
+        weight: 5
         level: 3
         type: mandatory
         citations:
@@ -166,8 +167,8 @@ recorded:
             end: 555
         claim: false
       - name: Mentoring junior testers
-        evidenceExpected: Records or feedback of mentoring activities for junior testers
-        weight: 7
+        evidenceExpected: Documentation or reports showing mentoring of junior testers
+        weight: 5
         level: 3
         type: mandatory
         citations:
@@ -180,28 +181,28 @@ recorded:
     reason: null
     leftOut: null
     suggestions:
-      - name: Knowledge of QA automation frameworks beyond Playwright
-        evidenceExpected: Examples of work using other QA automation frameworks not mentioned in the description
-        weight: 5
+      - name: Knowledge of payment industry standards
+        evidenceExpected: Test plans or documentation showing understanding of payment industry standards
+        weight: 6
         level: 3
         type: desirable
         why:
-          The description focuses on Playwright but does not mention other automation frameworks, which could be beneficial
-          for broader testing capabilities.
+          The job involves testing the payments service but does not mention knowledge of payment industry standards or
+          regulations, which is important for thorough testing.
         citations:
           - sourceId: S1
-            quote: You will build the end-to-end suite in Playwright.
-            start: 0
-            end: 50
+            quote: You will write API tests for the payments service.
+            start: 51
+            end: 101
         claim: false
-      - name: Proficiency in programming languages for test automation
-        evidenceExpected: Test automation codebases in languages commonly used for automation such as JavaScript or Python
-        weight: 5
+      - name: Proficiency in scripting languages for automation
+        evidenceExpected: Test suites or CI history showing use of scripting languages for automation tasks
+        weight: 6
         level: 3
         type: desirable
         why:
-          The description implies coding skills for test automation but does not specify programming languages, which are
-          essential for writing and maintaining tests.
+          The job requires building and maintaining test suites and running various tests but does not specify scripting
+          languages used, which are typically essential for automation.
         citations:
           - sourceId: S1
             quote: You will build the end-to-end suite in Playwright.
@@ -209,13 +210,13 @@ recorded:
             end: 50
         claim: false
   matches:
-    End-to-end tests in Playwright: Playwright end-to-end test suite development
+    End-to-end tests in Playwright: End-to-end test automation with Playwright
     API testing: API testing for payments service
     Contract testing: Contract testing between services
     Load testing: Load testing with k6 and capacity reporting
-    Accessibility checks in CI: Accessibility testing integration in CI
-    Fixing flaky tests: Test suite optimisation and flaky test resolution
-    Test strategy: Test strategy documentation for releases
+    Accessibility checks in CI: Accessibility testing integrated in CI
+    Fixing flaky tests: Test suite optimisation and flaky test fixing
+    Test strategy: Test strategy writing for releases
     Exploratory testing: Exploratory testing of new features
     Security scanning: Security scanning and triage
     Test data and environments: Test data and environment management
@@ -225,5 +226,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of QA automation frameworks beyond Playwright: null
-      Proficiency in programming languages for test automation: null
+      Knowledge of payment industry standards: null
+      Proficiency in scripting languages for automation: null
