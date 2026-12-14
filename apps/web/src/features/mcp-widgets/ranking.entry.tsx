@@ -10,10 +10,11 @@ import { useRankingController } from './hooks/useRankingController.ts';
 declare const WIDGET_MESSAGES: Messages;
 
 function Ranking() {
-  const { view, loading, failed, focusRank, onFocused, showMore, open } = useRankingController();
+  const { view, status, loading, failed, focusRank, onFocused, showMore, open } = useRankingController();
   return (
     <RankingWidget
       view={view}
+      status={status}
       loading={loading}
       failed={failed}
       focusRank={focusRank}

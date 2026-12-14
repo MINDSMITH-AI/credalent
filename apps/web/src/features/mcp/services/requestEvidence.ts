@@ -26,7 +26,7 @@ import {
   requestEvidenceOutput,
   requestEvidenceResult,
 } from '../domain/evidenceRequest';
-import type { McpClient } from '../domain/tools';
+import { shownName, untrusted, type McpClient } from '../domain/tools';
 
 // request_evidence (AIV-P1-235): the app's "Request evidence" and its send (AIV-P1-038, AIV-P1-039) from ChatGPT or
 // Claude, through the evidence module's own path: the candidate's open draft or a new one (`createDraftRequest`, naming
@@ -52,7 +52,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   const link = `${origin()}${profileHref(candidateId, jobId)}`;
   const applicant = (await getIntake().listApplicationsForJob(ctx, jobId)).find((a) => a.personId === candidateId);
   if (!applicant) throw new McpRefusal('mcp.notOnJob');
-  const candidate = applicant.displayName ?? t('mcp.unnamed');
+  const candidate = shownName(applicant.displayName, t('mcp.unnamed'));
   const email = getNotifications();
   // Her first email on record, or a merged record's (AIV-P1-296), as the app's send picks it.
   const [address] = await getCandidates().contactEmails(ctx, candidateId);
@@ -89,7 +89,8 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   const message = composeMessage(
     text,
     list,
-    { name: applicant.displayName, jobTitle: job.title },
+    // The message goes to the chat too, so the name in its greeting is the cleaned one (ADR-021 point 1).
+    { name: applicant.displayName && untrusted(applicant.displayName), jobTitle: job.title },
     {
       requestId: request.id,
       saved: request.message,
@@ -189,6 +190,10 @@ export const requestEvidence = mcpWriteTool(
       return { jobId: job.id, clientId: job.clientId };
     },
     // SAFETY: bound to the message the preview saved: an edit in Credalent after the preview makes the confirm stale.
+    previewAudit: async (_ctx, { candidateId, jobId }) => ({
+      subject: { type: 'candidate', id: candidateId },
+      after: { jobId },
+    }),
     confirms: async (input, ctx) => ({
       ...input,
       message: (await getEvidence().getOpenRequest(ctx, input.candidateId, input.jobId))?.message ?? null,

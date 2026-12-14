@@ -319,6 +319,21 @@ describe('Feature: The ranking and evidence tools (AIV-P1-233, AIV-P1-234)', () 
     ]);
   });
 
+  // SAFETY: mutation check: dropped 'connector.tool_called' from JOB_TRAIL_ACTIONS -> this test failed (AIV-P1-532)
+  it("the call is in the job's audit trail, so the recruiter's export shows who asked, from which assistant", async () => {
+    await asCaller(OMAR, (ctx) => toolCalled(ctx, staffBackend, 20));
+    const trail = await asCaller(OMAR, (ctx) =>
+      audit.listForJob(gulf, { jobId: staffBackend, resultIds: [] }, { tx: ctx.tx }),
+    );
+    expect(trail).toContainEqual(
+      expect.objectContaining({
+        action: 'connector.tool_called',
+        actor: { type: 'user', id: OMAR },
+        after: { count: 20, tool: 'get_ranking', client: 'Claude' },
+      }),
+    );
+  });
+
   it('the entry commits or rolls back with the call: a call that fails after it leaves none', async () => {
     await expect(
       asCaller(OMAR, async (ctx) => {

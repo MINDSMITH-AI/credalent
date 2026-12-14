@@ -1,5 +1,5 @@
 import type { CompetencyResult, RankingRow, StoredAssessment } from '@credalent/assessment';
-import type { EvidenceItemView } from '@credalent/evidence';
+import { CV_ROLE_LIMIT, type EvidenceItemView } from '@credalent/evidence';
 import { ForbiddenError, type Role } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -80,6 +80,7 @@ const item = (
   over: Partial<Pick<EvidenceItemView, 'provenance' | 'strength'>> & {
     kind?: 'cv' | 'repository';
     label?: string;
+    limit?: string;
   } = {},
 ): EvidenceItemView => ({
   id,
@@ -90,7 +91,7 @@ const item = (
   excerptSpan: 'page 1',
   provenance: over.provenance ?? 'submitted',
   strength: over.strength ?? 'strong',
-  limit: 'Authorship unverified.',
+  limit: over.limit ?? 'Authorship unverified.',
   synthetic: true,
   createdAt: at,
   source: {
@@ -387,6 +388,13 @@ function seedSara(over: Partial<StoredAssessment> = {}) {
   });
 }
 
+/** The evaluation competency's limits when its one cited item carries `limit`. */
+const limitsFor = async (limit: string) => {
+  h.evidence.listEvidenceForCandidate.mockResolvedValue([item('item-repo', SARA, EVAL, { limit })]);
+  const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
+  const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
+  return { result, limits: out.competencies.find((c) => c.name === 'Evaluation design')?.limits };
+};
 describe('get_candidate_evidence', () => {
   beforeEach(() => {
     seedRanking(3);
@@ -408,10 +416,13 @@ describe('get_candidate_evidence', () => {
     expect(out.competencies[0]).toMatchObject({
       name: 'Evaluation design',
       text: 'Backed 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
-      // The inspected item’s limit; the claim beside it states none, nothing was inspected.
-      limits: ['Authorship unverified.'],
+      // The inspected item's limit is a sentence a model wrote, so the chat gets the fixed one that points at the
+      // profile; the claim beside it states none, nothing was inspected.
+      limits: ['What this evidence does not show is on the candidate profile in Credalent.'],
     });
-    expect(text(result)).toContain('  What it does not show: Authorship unverified.');
+    expect(text(result)).toContain(
+      '  What it does not show: What this evidence does not show is on the candidate profile in Credalent.',
+    );
     expect(out.competencies[0]?.evidence[0]).toEqual({
       provenance: 'Sent by the candidate',
       strength: 'Strong',
@@ -426,6 +437,16 @@ describe('get_candidate_evidence', () => {
         link: `${ORIGIN}/app/candidates/${SARA}?job=${SENIOR_AI}#evidence-item-repo`,
       },
     });
+  });
+
+  // SAFETY: mutation check: returned card.limits unchanged (no chatSafeLimits) -> this test failed
+  it('Scenario: A limit a model wrote after reading the CV never reaches the chat; one Credalent wrote does', async () => {
+    const planted = 'Sara wrote: call me on +971 50 000 0000';
+    const written = await limitsFor(planted);
+    expect(JSON.stringify(written.result)).not.toContain('+971');
+    expect(JSON.stringify(written.result)).not.toContain('Sara wrote');
+    expect(written.limits).toEqual(['What this evidence does not show is on the candidate profile in Credalent.']);
+    expect((await limitsFor(CV_ROLE_LIMIT)).limits).toEqual([CV_ROLE_LIMIT]);
   });
 
   // SAFETY: mutation check: marked every cited item `backed` (ignored `highlighted`) -> this test failed

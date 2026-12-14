@@ -56,6 +56,8 @@ export const getCvUploadLink = mcpTool(
     output: cvUploadLinkOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     resource: jobResource,
+    // The link is a bearer token to add CVs to the job: who asked for one and when is on the record.
+    audit: ({ jobId }) => ({ subject: { type: 'job', id: jobId } }),
   },
 );
 
@@ -103,6 +105,7 @@ export const addCvsFromChat = mcpWriteTool(
         {
           action: 'connector.tool_called',
           subject: { type: 'job', id: job.id },
+          note: (await getTranslations(defaultLocale, defaultTimeZone))('mcp.confirm.auditReason', { client }),
           after: { count: fileIds.length, tool: 'add_cvs_from_chat', client },
         },
       );
