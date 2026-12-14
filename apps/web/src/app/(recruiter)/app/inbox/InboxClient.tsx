@@ -57,6 +57,12 @@ export function InboxClient({
     removal.onCancel();
     view.onViewChange(next);
   };
+  // A new source filter hides rows too: same rule as a new view (AIV-P3-018).
+  const onSourceChange = (next: string) => {
+    bulk.clearSelection();
+    removal.onCancel();
+    view.onSourceChange(next);
+  };
   // AIV-P1-465: the application on the job each selected row shows. One preview at a time: one Confirm in the view.
   const onRemove = (personIds: readonly string[]) => {
     bulk.onCancel();
@@ -93,7 +99,7 @@ export function InboxClient({
         }
       />
       <Inbox
-        view={{ ...view, onViewChange }}
+        view={{ ...view, onViewChange, onSourceChange }}
         bulk={bulkView}
         onAsk={onAsk}
         onAddCvs={

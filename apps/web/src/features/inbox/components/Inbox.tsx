@@ -15,6 +15,7 @@
 // - "Assess all N" (InboxBulk's AssessAll) previews everyone in the open view, up to the bulk limit (over it, the
 //   button says so), and moves nobody until the person confirms; "Run first pass on N" stays the page's one primary
 //   while anyone waits for a first pass;
+// - The Source filter (AIV-P3-018) is not on the R-Inbox artboard: a labelled Select above the list, shown once two sources are in the Inbox;
 // - "Applied via link" and the like are the person's sources in words; the assistant strip shows only for a member
 //   who may ask (`onAsk`);
 // - the Note reads "First pass only. A full assessment collects evidence for every competency.", not "all six": the

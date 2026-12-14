@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 
 // AIV-P3-008, journey J5 step 6: the apply form at /jobs/[slug]/apply, for the five synthetic jobs published
@@ -126,7 +127,7 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
   await page.goto('/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).click();
   const href = await page.getByRole('link', { name: 'Apply' }).getAttribute('href');
-  // Signed out, an unknown and a repeated source are dropped on the way; only the exact tag survives sign-up.
+  // The tag rides in the page's own address through sign-up, so it belongs to this job's form only.
   await page.goto(`${href}?source=linkedin`);
   await page.getByRole('main').getByRole('link', { name: 'Create free account' }).click();
   await completeCandidateSignUp(page, name, email);
@@ -148,7 +149,10 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
   // The source filter lists LinkedIn once two sources are in the Inbox.
   await recruiter.getByLabel('Source').selectOption({ label: 'LinkedIn' });
   await expect(row).toBeVisible();
-  await expectAccessible(recruiter);
+  // Keyboard: the filter is a labelled select, reached and changed from the keyboard.
+  await recruiter.getByLabel('Source').focus();
+  await expect(recruiter.getByLabel('Source')).toBeFocused();
+  await expectAccessibleInBothThemes(recruiter);
   await recruiter.context().close();
 });
 

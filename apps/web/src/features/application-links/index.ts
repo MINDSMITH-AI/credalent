@@ -1,6 +1,6 @@
 // The application links feature's API for other features (ADR-003).
 export { ApplicationLinks } from './components/ApplicationLinks.tsx';
-export { applicationLinks, type ApplicationLinks as ApplicationLinksView } from './domain/applicationLinks.ts';
+export type { ApplicationLinks as ApplicationLinksView } from './domain/applicationLinks.ts';
 export { useCopyLink } from './hooks/useCopyLink.ts';
 export type { CopyLink } from './domain/copyLink.ts';
 export { SourceBreakdown } from './components/SourceBreakdown.tsx';

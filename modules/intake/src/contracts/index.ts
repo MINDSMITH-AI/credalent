@@ -172,7 +172,7 @@ export interface IntakeContract {
   /**
    * The job's applications by source (AIV-P3-018): each source counts the applications that arrived through it, once
    * each however many times they were sent, so an application that arrived by two sources shows under both and the
-   * counts can add up to more than `countApplications`. A source with none is absent (zero). Same access and
+   * counts can add up to more than `countApplications`. A source with none is absent (zero); a member's added work link (source `recruiter`) is not an arrival and is left out. Same access and
    * `IntakeError('job_not_found')` as `countApplications`. Writes nothing.
    */
   countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>>;

@@ -99,6 +99,17 @@ const rowOf = (name: string) =>
     .find((li) => li.querySelector('.font-bold')?.textContent === name) as HTMLElement;
 
 describe('Inbox', () => {
+  it('AIV-P3-018: the Source filter lists the sources in the Inbox, only when there are two or more, and reports the choice', async () => {
+    const onSourceChange = vi.fn();
+    show(<Inbox view={ready({ sources: ['linkedin', 'careers_page'], onSourceChange })} />);
+    await userEvent.selectOptions(screen.getByLabelText('Source'), 'linkedin');
+    expect(onSourceChange).toHaveBeenCalledWith('linkedin');
+    expect(screen.getByRole('option', { name: 'All sources' })).toBeTruthy();
+    cleanup();
+    show(<Inbox view={ready({ sources: ['linkedin'] })} />);
+    expect(screen.queryByLabelText('Source')).toBeNull();
+  });
+
   it('says it is loading', () => {
     show(<Inbox view={{ status: 'loading' }} />);
     expect(screen.getByRole('status').textContent).toContain('Loading your inbox…');

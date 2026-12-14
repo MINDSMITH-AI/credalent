@@ -1,5 +1,6 @@
 import { NAME_MAX } from '@credalent/candidates';
 import { UPLOAD_LIMITS } from '@credalent/files';
+import type { ApplySource } from '@credalent/intake';
 import { SLUG } from '@credalent/jobs';
 import { z } from 'zod';
 import type { DirectUpload } from '@/features/files/domain/files.ts';
@@ -99,8 +100,8 @@ export type SendResult =
         | 'failed';
     };
 
-/** The account's own fields, prefilled. */
-export type ApplyPrefill = { fullName: string; location: string };
+/** The account's own fields, prefilled, and the tagged link the form was opened from (AIV-P3-018). */
+export type ApplyPrefill = { fullName: string; location: string; source?: ApplySource };
 
 export type ApplyPhase = 'editing' | 'sending' | 'sent';
 

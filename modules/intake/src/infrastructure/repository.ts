@@ -1,11 +1,11 @@
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { IntakeStore } from '../application/applications.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
-import { APPLY_SOURCES, assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
+import { assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
 import { application, applicationSource, importBatch, sheetImport, uploadLink } from './schema.ts';
 
 /**
@@ -76,8 +76,9 @@ export function intakeStore(tx: Tx): IntakeStore {
           and(
             eq(applicationSource.workspaceId, workspaceId),
             eq(applicationSource.applicationId, applicationId),
-            // A LinkedIn-tagged form is the same apply form (AIV-P3-018).
-            inArray(applicationSource.source, [...APPLY_SOURCES]),
+            // The apply form's own arrivals (careers page, or LinkedIn-tagged: AIV-P3-018), never a source a recruiter
+            // recorded as LinkedIn: that must not refuse the candidate, nor tell them the workspace holds them.
+            or(eq(applicationSource.source, 'careers_page'), isNotNull(applicationSource.applyKey)),
           ),
         )
         .limit(1);
@@ -330,7 +331,14 @@ export function intakeStore(tx: Tx): IntakeStore {
             eq(applicationSource.applicationId, application.id),
           ),
         )
-        .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)))
+        // A member's added work link is stored as a `recruiter` source: not an arrival, so not counted.
+        .where(
+          and(
+            eq(application.workspaceId, workspaceId),
+            eq(application.jobId, jobId),
+            ne(applicationSource.source, 'recruiter'),
+          ),
+        )
         .groupBy(applicationSource.source);
       return Object.fromEntries(rows.map((row) => [row.source, row.total]));
     },

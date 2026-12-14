@@ -4,8 +4,9 @@
 // - AIV-P1-509: the page's H2 stays "Add CVs" (the job step's one name, AIV-P1-337), not "Bring in candidates", under the
 //   job header's own H1, and its fourth step reads "Score against scoring guide" (the app never says rubric); the
 //   artboard's second line ("Three ways in...") sits under it;
-// - "Share one link" is not drawn: a job's public apply link belongs to the candidate site, after the pilot gate, and no
-//   recruiter-side service makes a link to copy here (the CV upload link is made from ChatGPT or Claude: get_cv_upload_link);
+// - "Share one link" is the Application links panel (AIV-P3-018) under these cards, not a card in the grid, with a direct
+//   and a LinkedIn link and the LinkedIn how-to; shown only while the job is published and the candidate site is open (the
+//   CV upload link is made from ChatGPT or Claude: get_cv_upload_link);
 // - "Import an export" says "From a CSV or Excel file", the exports the sheet import reads, not "your ATS, LinkedIn";
 // - the progress card has no "About 2 minutes left" (no measured basis, AGENTS.md 1.7) and no Mix: "Evidence links
 //   found" reads "Not yet available", as nothing counts them; the cards stay on the page after a save, so "Add more CVs"

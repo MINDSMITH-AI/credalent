@@ -473,6 +473,25 @@ describe('Feature: Apply for a job', () => {
     expect(await count(`intake.application_source where application_id = '${done.applicationId}'`)).toBe(1);
   });
 
+  it('a LinkedIn source a recruiter recorded does not refuse the candidate who then applies, nor tell them they are known', async () => {
+    const nadia = accountFor('nadia.rahal@example.com');
+    await as((ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: sae,
+        source: 'linkedin',
+        person: {
+          displayName: 'Nadia Rahal',
+          synthetic: true,
+          identifiers: [{ type: 'email', value: nadia.verifiedEmail }],
+        },
+      }),
+    );
+    // SAFETY: mutation check: hasCareersSource back to `source in (linkedin, careers_page)` -> this test failed (already_applied)
+    await expect(apply(sae, { name: 'Nadia Rahal', source: 'linkedin' }, nadia)).resolves.toMatchObject({
+      applicationId: expect.any(String),
+    });
+  });
+
   it('Scenario: Applying twice to the same job as the same signed-in candidate: refused, writing nothing; another job is fine', async () => {
     const tables = [
       'intake.application',

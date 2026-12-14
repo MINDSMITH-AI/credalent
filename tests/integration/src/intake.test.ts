@@ -494,6 +494,24 @@ describe('AIV-P3-018: countApplicationsBySource', () => {
     expect(await as(ALEX, w1, (ctx) => intake.countApplicationsBySource(ctx, empty))).toEqual({});
   });
 
+  it("a member's added work link is a `recruiter` source, not an arrival: it adds no source count", async () => {
+    const job = await newJob(w1, 'Link count job');
+    const { applications } = await as(ALEX, w1, (ctx) =>
+      intake.receiveBatch(ctx, batchOf(job, [[420, 'Sara Al Qahtani']])),
+    );
+    const before = await as(ALEX, w1, (ctx) => intake.countApplicationsBySource(ctx, job));
+    await as(ALEX, w1, (ctx) =>
+      intake.addLink(
+        ctx,
+        applications[0]?.applicationId ?? '',
+        'https://portfolio.credalent.example/sara',
+        'candidate',
+      ),
+    );
+    // SAFETY: mutation check: the `source <> 'recruiter'` filter removed from countBySource -> this test failed (a recruiter: 1 row appeared)
+    expect(await as(ALEX, w1, (ctx) => intake.countApplicationsBySource(ctx, job))).toEqual(before);
+  });
+
   // SAFETY: mutation check: jobResource lookup and authorize dropped from countApplicationsBySource -> this test failed (Huda read the ungranted job's source counts)
   it("a hiring owner not granted the job, and another workspace's job, are refused: no source count leaks", async () => {
     const granted = await newJob(w1, 'Granted source job');

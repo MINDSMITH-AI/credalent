@@ -3436,12 +3436,12 @@
     "copy": { "direct": "Copy direct link", "linkedin": "Copy LinkedIn link" },
     "copied": "{which} copied.",
     "copyFailed": "The link was not copied. Select it and copy it by hand.",
-    "help": "Copy the LinkedIn application link and use it as the external application website when posting this job on LinkedIn. Applications received through this link will be labelled LinkedIn in your recruitment dashboard. Credalent does not post to LinkedIn for you.",
+    "help": "Copy the LinkedIn application link and use it as the external application website when posting this job on LinkedIn. Applications received through this link will be labelled LinkedIn in your Inbox and on this job. Credalent does not post to LinkedIn for you.",
     "viewListing": "View public listing",
     "sources": {
       "title": "Where applications came from",
       "total": "Total applications",
-      "basis": "Observed: applications received, not page visits. An application that arrived by two sources shows under both, so the sources can add up to more than the total. The source is never used in scoring or ranking."
+      "basis": "Applications received, not page visits. An application that arrived by two sources shows under both, so the sources can add up to more than the total. The source is never used in scoring or ranking."
     }
   },
   "rubric": {
