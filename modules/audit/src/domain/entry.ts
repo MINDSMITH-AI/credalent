@@ -49,6 +49,8 @@ export const ACTIONS = [
   'candidate.unmerged',
   'intake.batch_confirmed',
   'file.link_issued',
+  // AIV-P1-530: a member's CV upload that was closed without being added to a job was deleted.
+  'file.discarded',
   'application.stage_changed',
   'pack.created',
   'pack.member_added',

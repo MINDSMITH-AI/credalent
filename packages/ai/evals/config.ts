@@ -556,8 +556,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'assessment.explainRanking': 30_000, // 23,861
   'assessment.suggestRubricChange': 15_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
   'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
-  // Served by the AI service, which a GitHub runner cannot reach, so CI skips it live (cli.ts). Measured with the
-  // service's own model call made from a developer's machine.
+  // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
   'decisions.summariseMember': 95_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
   'evidence.compareExcerpts': 15_000, // 9,946

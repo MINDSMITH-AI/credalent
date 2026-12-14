@@ -80,17 +80,40 @@ export function needSummary(rows: readonly NeedRow[]): { meets: number; gaps: nu
  * The radar's geometry: level 5 at 140 from the centre of a 720 by 470 box, wide enough for whole competency names
  * beside it (AIV-P1-530).
  */
-export const RADAR = { width: 720, height: 470, cx: 360, cy: 235, r: 140, levels: 5 } as const;
+export const RADAR = {
+  width: 720,
+  height: 470,
+  cx: 360,
+  cy: 235,
+  r: 140,
+  levels: 5,
+  font: 13,
+  leading: 16,
+  /** Characters of a competency name one line of an axis label takes. */
+  line: 20,
+} as const;
 
-/** Characters of a competency name one line of an axis label takes, at the label's 13 px. */
-const LABEL_LINE = 20;
+/** The box in a narrow card (a phone): drawn near its own width, so a label stays about 12 px on screen. */
+export const RADAR_NARROW = {
+  width: 320,
+  height: 240,
+  cx: 160,
+  cy: 120,
+  r: 72,
+  levels: 5,
+  font: 12,
+  leading: 14,
+  line: 13,
+} as const;
 
-/** An axis label broken between words into lines of about `LABEL_LINE` characters. Never cut: the whole name shows. */
-export function radarLabel(name: string): string[] {
+export type RadarBox = typeof RADAR | typeof RADAR_NARROW;
+
+/** An axis label broken between words into lines of about `max` characters. Never cut: the whole name shows. */
+export function radarLabel(name: string, max: number = RADAR.line): string[] {
   const lines: string[] = [];
   for (const word of name.trim().split(/\s+/)) {
     const last = lines.at(-1);
-    if (last !== undefined && `${last} ${word}`.length <= LABEL_LINE) lines[lines.length - 1] = `${last} ${word}`;
+    if (last !== undefined && `${last} ${word}`.length <= max) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
   }
   return lines;
@@ -105,11 +128,11 @@ export const claimedLevels = (rows: readonly NeedRow[]) => rows.map((row) => Mat
 const round = (v: number) => Math.round(v * 10) / 10;
 
 /** The point on axis `i` of `n` at `distance` from the centre; axis 0 points up and the axes run clockwise. */
-export function radarPoint(i: number, n: number, distance: number): [x: number, y: number] {
+export function radarPoint(i: number, n: number, distance: number, box: RadarBox = RADAR): [x: number, y: number] {
   const angle = (2 * Math.PI * i) / n;
-  return [round(RADAR.cx + distance * Math.sin(angle)), round(RADAR.cy - distance * Math.cos(angle))];
+  return [round(box.cx + distance * Math.sin(angle)), round(box.cy - distance * Math.cos(angle))];
 }
 
 /** The SVG `points` of the shape that joins one level per axis: "270,60 365.3,115 …". */
-export const radarShape = (levels: readonly number[]): string =>
-  levels.map((level, i) => radarPoint(i, levels.length, (level / RADAR.levels) * RADAR.r).join(',')).join(' ');
+export const radarShape = (levels: readonly number[], box: RadarBox = RADAR): string =>
+  levels.map((level, i) => radarPoint(i, levels.length, (level / box.levels) * box.r, box).join(',')).join(' ');

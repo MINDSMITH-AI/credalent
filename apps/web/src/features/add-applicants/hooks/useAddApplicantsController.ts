@@ -12,7 +12,7 @@ import {
   type CvRow,
   type UploadSource,
 } from '../domain/addApplicants.ts';
-import { addApplicants, checkCvs } from '../services/addApplicants.ts';
+import { addApplicants, checkCvs, discardCvs } from '../services/addApplicants.ts';
 
 // A few uploads at a time: each is a handful of server actions plus a status poll every 2 s, and Next.js runs a tab's
 // server actions one after another, so 30 at once would queue every other request of the tab behind them. One queue
@@ -22,7 +22,7 @@ import { addApplicants, checkCvs } from '../services/addApplicants.ts';
 const AT_ONCE = 3;
 
 // One object for every render: the check's effect depends on it, so a fresh default would rerun it on each render.
-const SERVICES = { addApplicants, checkCvs, uploadFile };
+const SERVICES = { addApplicants, checkCvs, discardCvs, uploadFile };
 
 /**
  * The Add CVs dialog for one job (AIV-P1-019, AIV-P1-165): several CVs per pick, each uploaded straight to Blob storage
@@ -37,6 +37,8 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
   const session = useRef(0);
   const keys = useRef(0);
   const queue = useRef<{ key: string; file: File }[]>([]);
+  // The ids of this session's uploads not yet added: deleted if the dialog goes without adding them.
+  const unadded = useRef(new Set<string>());
   // Each listed file by its row, so "Try again" can send it again; never stored beyond this dialog session.
   const chosen = useRef(new Map<string, File>());
   const workers = useRef(0);
@@ -96,6 +98,27 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     (r) => r.upload.phase === 'idle' || r.upload.phase === 'uploading' || r.upload.phase === 'checking',
   );
 
+  // Best effort: a failure leaves an unattached file, as an abandoned tab does.
+  // shortcut: a closed tab or a crashed browser sends nothing, so its unadded CVs stay in storage; sweep unattached
+  // `cv` files by age in the worker's daily run if pilot storage shows them (AIV-P1-530).
+  const discard = (fileIds: string[]) => {
+    if (fileIds.length) void services.discardCvs({ jobId, fileIds }).catch(() => undefined);
+  };
+  /** Ends the dialog session: stops its uploads and deletes what it uploaded and did not add. */
+  const end = () => {
+    session.current++;
+    queue.current = [];
+    chosen.current.clear();
+    discard([...unadded.current]);
+    unadded.current.clear();
+  };
+  // Leaving the page with the dialog open ("From a sheet", Back) closes it without `onOpenChange`.
+  const leave = useRef(end);
+  useEffect(() => {
+    leave.current = end;
+  });
+  useEffect(() => () => leave.current(), []);
+
   /** Uploads each file in turn, a few at a time, for this dialog session only. */
   function enqueue(files: { key: string; file: File }[]) {
     setResult(null);
@@ -114,7 +137,10 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
         while (alive()) {
           const next = queue.current.shift();
           if (!next) return;
-          await services.uploadFile('cv', next.file, patch(next.key), alive);
+          const fileId = await services.uploadFile('cv', next.file, patch(next.key), alive);
+          // Closed meanwhile: its PUT is over now, so the blob can be deleted.
+          if (fileId && !alive()) discard([fileId]);
+          else if (fileId) unadded.current.add(fileId);
         }
       } finally {
         workers.current--;
@@ -128,9 +154,7 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
     onOpenChange(next: boolean) {
       setOpen(next);
       if (!next) {
-        session.current++;
-        queue.current = [];
-        chosen.current.clear();
+        end();
         setSource(null);
         setRows([]);
         setOver(0);
@@ -206,6 +230,7 @@ export function useAddApplicantsController(jobId: string, services = SERVICES) {
         }
         setResult(outcome);
         if (!outcome.ok) return;
+        for (const r of ready) unadded.current.delete(r.fileId);
         // Intake answers in the order the CVs were sent.
         const added = new Map(
           ready.map((r, i) => [r.key, outcome.applications[i]?.created === false ? 'sourceAdded' : 'created'] as const),

@@ -575,6 +575,13 @@
       "when": 1797225480137,
       "tag": "0081_email_corrected_action",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797281863845,
+      "tag": "0082_file_discarded_action",
+      "breakpoints": true
     }
   ]
 }

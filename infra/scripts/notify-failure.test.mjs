@@ -52,7 +52,7 @@ test('a green run closes the open issue, and does nothing when none is open', ()
   assert.deepEqual(none.writes(), []);
 });
 
-// The release's test stage reports "report" when its own specs passed: only promotable, which also sees the live eval, closes.
+// The release's test stage reports "report" when its own specs passed: only promotable, which sees every stage, closes.
 test('a report neither opens nor closes the issue, and still files flaky bugs', () => {
   const { gh, writes } = fake([[7, TITLE]]);
   notify({ gh, title: TITLE, outcome: 'report', runUrl: RUN, retried: ['a.spec.ts > one'] });
