@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { files, JOBS_DIR, jobOf, list, read, renderSheet } from './set.ts';
 
-const JOBS = ['senior-product-manager-payments', 'staff-backend-engineer'];
+const JOBS = [
+  'qa-automation-engineer',
+  'real-estate-sales-consultant',
+  'senior-product-designer',
+  'senior-product-manager-payments',
+  'staff-backend-engineer',
+];
 const personas = read(resolve(import.meta.dirname, '../../../docs/00-product/personas.md'));
 
 describe.each(JOBS)('%s', (slug) => {
@@ -46,6 +52,21 @@ describe.each(JOBS)('%s', (slug) => {
     expect(top3).toEqual(order.slice(0, 3));
     for (const row of ranking) expect(row.reason, row.candidate).toBeTruthy();
   });
+});
+
+const arabicShare = (text: string) => {
+  const arabic = text.match(/\p{Script=Arabic}/gu)?.length ?? 0;
+  return arabic / (arabic + (text.match(/\p{Script=Latin}/gu)?.length ?? 0));
+};
+
+it('has an Arabic CV, a mixed Arabic and English CV and a two-column PDF CV', () => {
+  const cvs = files(JOBS_DIR)
+    .filter((f) => f.endsWith('/cv.md'))
+    .map((f) => read(JOBS_DIR, f));
+  // An Arabic CV keeps its email and phone in Latin letters, so it is never all Arabic.
+  expect(cvs.some((cv) => arabicShare(cv) > 0.8)).toBe(true);
+  expect(cvs.some((cv) => arabicShare(cv) > 0.1 && arabicShare(cv) < 0.8)).toBe(true);
+  expect(cvs.some((cv) => cv.startsWith('<!-- columns -->'))).toBe(true);
 });
 
 it('holds only synthetic emails, hosts and phone numbers', () => {

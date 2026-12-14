@@ -1,0 +1,8 @@
+url: https://code.credalent.example/liza-villanueva/booking-cypress
+githubLogin: liza-credalent-example
+authoredCommits: 205
+totalCommits: 410
+commits:
+  - { date: 2021-05-03, author: liza-credalent-example, message: Price-charged-equals-price-shown check across currencies }
+  - { date: 2022-10-12, author: liza-credalent-example, message: Retry flaky calendar tests 3 times }
+  - { date: 2023-11-20, author: liza-credalent-example, message: Run nightly instead of per merge; too slow for merges }

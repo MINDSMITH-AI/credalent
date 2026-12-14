@@ -1,0 +1,15 @@
+title: Real Estate Sales Consultant
+jobType: sales
+team: Sales
+location: Dubai
+repository: false
+description: |
+  A property brokerage is hiring a sales consultant to sell off-plan and ready apartments and villas in Dubai. Most of our buyers are end users and first-time investors, and many prefer to deal in Arabic or in a second language.
+
+  You will build your own pipeline, qualify buyers before you show them anything, run viewings and negotiate offers through to transfer. We want to see deals you closed, what clients say about working with you, and pipeline records you keep yourself. We do not want anyone who promises a return on a property.
+successStatement: By the end of the second quarter they close their own deals from their own pipeline, with complete records and no client complaint about what they were told.
+competencies:
+  - { name: Closing sales, evidence: Closed deals with what was their own part, weight: 30, level: 3, type: mandatory }
+  - { name: Prospecting and pipeline, evidence: Pipeline records they keep and how leads became buyers, weight: 25, level: 3, type: mandatory }
+  - { name: Client relationships, evidence: 'Client references and repeat or referred business', weight: 25, level: 4, type: mandatory }
+  - { name: Negotiation, evidence: A negotiation they handled and what each side gave, weight: 20, level: 3, type: mandatory }

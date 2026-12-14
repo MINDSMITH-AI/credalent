@@ -1,0 +1,17 @@
+title: Senior Product Designer
+jobType: product_design
+team: Design
+location: Abu Dhabi
+repository: false
+description: |
+  The way merchants onboard and verify their business is the first thing they see of us, and it is slow and text-heavy. We are looking for a senior product designer to redesign that flow for English and Arabic, including right-to-left layouts.
+
+  You will run research with merchants, prototype and test options before committing to one, and contribute to our component library as you go. We care about how you reached a decision more than how the final screens look, so bring the reasoning behind your work.
+successStatement: Half a year in, a redesigned core flow they led has shipped in English and Arabic, tested with users before and after launch.
+competencies:
+  - { name: Interaction design craft, evidence: 'Design files or case studies showing flows, states and edge cases', weight: 25, level: 4, type: mandatory }
+  - { name: Research to decisions, evidence: Research that changed a design, weight: 20, level: 4, type: mandatory }
+  - { name: Design systems, evidence: Components or tokens they defined and maintained, weight: 15, level: 3, type: mandatory }
+  - { name: Prototyping, evidence: A working prototype used to test an idea, weight: 15, level: 3, type: mandatory }
+  - { name: Accessible design, evidence: A shipped flow with its accessibility checks and what they changed, weight: 15, level: 3, type: mandatory }
+  - { name: Right-to-left layouts, evidence: Arabic or other right-to-left screens they designed and tested, weight: 10, level: 3, type: desirable }
