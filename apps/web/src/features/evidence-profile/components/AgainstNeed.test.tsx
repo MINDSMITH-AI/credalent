@@ -288,3 +288,39 @@ describe('Scenario: The radar is the default and switches to level bars and back
     expect(document.querySelectorAll('.score-covered.absolute')).toHaveLength(3);
   });
 });
+
+// AIV-P1-530: on a phone the wide chart is scaled to under half, which left its labels unreadable.
+describe('Scenario: Axis labels stay readable at phone width', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a narrow card draws a narrow chart: labels at least 11 px on screen, every name whole', () => {
+    const width = 318; // the chart's room in the card at 390 px
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        report: (entries: { contentRect: { width: number } }[]) => void;
+        constructor(report: (entries: { contentRect: { width: number } }[]) => void) {
+          this.report = report;
+        }
+        observe() {
+          this.report([{ contentRect: { width } }]);
+        }
+        disconnect() {}
+      },
+    );
+    const names = [
+      'LLM system deployment and reliability',
+      'Cloud infrastructure and cost',
+      'Evaluation and observability',
+      'Python in production',
+      'Data retrieval',
+      'Communication',
+    ];
+    show(rows(names.map((name) => [name, 2, 3, 4])));
+    const radar = screen.getByRole('group', { name: /^Radar of/ });
+    const [, , boxWidth = 0] = (radar.getAttribute('viewBox') ?? '').split(' ').map(Number);
+    for (const text of radar.querySelectorAll('text'))
+      expect((Number(text.getAttribute('font-size')) * width) / boxWidth).toBeGreaterThanOrEqual(11);
+    expect([...radar.querySelectorAll('text')].map((t) => t.textContent)).toEqual(names);
+  });
+});

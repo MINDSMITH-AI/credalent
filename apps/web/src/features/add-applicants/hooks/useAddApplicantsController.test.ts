@@ -49,7 +49,7 @@ const checkOf = (known: Record<string, string> = {}) =>
 
 function setup(
   addApplicants = vi.fn(async (input: { fileIds: string[] }) => saved(input.fileIds.length)),
-  uploadFile = cleanUpload,
+  uploadFile: (...args: Parameters<typeof cleanUpload>) => Promise<unknown> = cleanUpload,
   checkCvs = checkOf(),
 ) {
   const discardCvs = vi.fn(async () => undefined);

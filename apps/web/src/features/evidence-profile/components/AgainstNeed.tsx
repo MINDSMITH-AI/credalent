@@ -3,11 +3,12 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, ClaimHatch, IconButton, NeedVsProvenBar } from '@credalent/ui';
 import { ChartBar, Radar as RadarIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import {
   claimedLevels,
   needSummary,
   RADAR,
+  RADAR_NARROW,
   radarLabel,
   radarPoint,
   radarShape,
@@ -37,118 +38,148 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
   const t = useTranslations('againstNeed');
   const hatch = useId();
   const n = rows.length;
-  const rings = Array.from({ length: RADAR.levels }, (_, i) => i + 1);
-  const covered = radarShape(rows.map((row) => row.proven));
-  const claim = radarShape(claimedLevels(rows));
+  // Scaled down, the wide box's labels are unreadable on a phone, so a narrow card draws its own box. SVG has no
+  // CSS way to change its geometry, hence the measurement.
+  const [narrow, setNarrow] = useState(false);
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setNarrow((entry?.contentRect.width ?? 0) < 560));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const box = narrow ? RADAR_NARROW : RADAR;
+  const shape = (levels: readonly number[]) => radarShape(levels, box);
+  const point = (i: number, distance: number) => radarPoint(i, n, distance, box);
+  const rings = Array.from({ length: box.levels }, (_, i) => i + 1);
+  const covered = shape(rows.map((row) => row.proven));
+  const claim = shape(claimedLevels(rows));
   const labels = rows.map((row, i) => {
-    const [x, y] = radarPoint(i, n, RADAR.r + 16);
-    const lines = radarLabel(row.name);
-    // Lines are 16 apart; above the centre they grow upward, below it downward, so they stay clear of the rings.
-    const above = y < RADAR.cy - 4;
-    const below = y > RADAR.cy + 4;
-    const first = y + 4 - (above ? (lines.length - 1) * 16 : below ? -8 : (lines.length - 1) * 8);
-    const side = Math.round(x - RADAR.cx);
+    const [x, y] = point(i, box.r + (narrow ? 12 : 16));
+    const lines = radarLabel(row.name, box.line);
+    // Lines are `leading` apart; above the centre they grow upward, below it downward, so they stay clear of the rings.
+    const above = y < box.cy - 4;
+    const below = y > box.cy + 4;
+    const rise = (lines.length - 1) * box.leading;
+    const first = y + 4 - (above ? rise : below ? -box.leading / 2 : rise / 2);
+    const side = Math.round(x - box.cx);
     return { row, x, lines, first, anchor: Math.abs(side) < 4 ? 'middle' : side > 0 ? 'start' : 'end' } as const;
   });
-  // The box grows to hold the tallest label, so no name is ever clipped.
-  const top = Math.min(0, ...labels.map((l) => l.first - 16));
-  const bottom = Math.max(RADAR.height, ...labels.map((l) => l.first + l.lines.length * 16));
+  // The box grows to hold the tallest and widest labels, so no name is ever clipped. The width of a line is
+  // estimated from its characters, generously.
+  const top = Math.min(0, ...labels.map((l) => l.first - box.leading));
+  const bottom = Math.max(box.height, ...labels.map((l) => l.first + l.lines.length * box.leading));
+  const widest = (l: (typeof labels)[number]) => Math.max(...l.lines.map((line) => line.length)) * box.font * 0.58;
+  const left = Math.min(0, ...labels.map((l) => (l.anchor === 'end' ? l.x - widest(l) : 0)));
+  const right = Math.max(box.width, ...labels.map((l) => (l.anchor === 'start' ? l.x + widest(l) : 0)));
   return (
-    <svg
-      viewBox={`0 ${top} ${RADAR.width} ${bottom - top}`}
-      // A group, not an image: its axis labels are tab stops (AIV-P1-172). The label still names every competency.
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart has no HTML grouping tag
-      role="group"
-      aria-label={t('radar', {
-        count: n,
-        levels: rows.map(({ name, proven, claimed, needed }) => t('bar', { name, proven, claimed, needed })).join('; '),
-      })}
-      className="mx-auto block h-auto w-full max-w-180"
-    >
-      <ClaimHatch id={hatch} />
-      {/* SAFETY: the claim lies under the covered shape, which is masked out of it first, so a claim never shows as
+    <div ref={measure}>
+      <svg
+        viewBox={`${left} ${top} ${right - left} ${bottom - top}`}
+        // A group, not an image: its axis labels are tab stops (AIV-P1-172). The label still names every competency.
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart has no HTML grouping tag
+        role="group"
+        aria-label={t('radar', {
+          count: n,
+          levels: rows
+            .map(({ name, proven, claimed, needed }) => t('bar', { name, proven, claimed, needed }))
+            .join('; '),
+        })}
+        className={`mx-auto block h-auto w-full ${narrow ? 'max-w-100' : 'max-w-180'}`}
+      >
+        <ClaimHatch id={hatch} />
+        {/* SAFETY: the claim lies under the covered shape, which is masked out of it first, so a claim never shows as
           covered and never widens the green (AGENTS.md 1.6). */}
-      <polygon
-        data-part="claimed"
-        points={claim}
-        fill={`url(#${hatch})`}
-        strokeWidth="1.5"
-        strokeDasharray="4 4"
-        className="stroke-claim-b"
-      />
-      <polygon points={covered} className="fill-surface" />
-      {rings.map((level) => (
         <polygon
-          key={level}
-          points={radarShape(rows.map(() => level))}
-          fill="none"
-          strokeWidth="1"
-          className="stroke-border-strong"
+          data-part="claimed"
+          points={claim}
+          fill={`url(#${hatch})`}
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          className="stroke-claim-b"
         />
-      ))}
-      {rows.map((row, i) => {
-        const [x, y] = radarPoint(i, n, RADAR.r);
-        return (
-          <line
-            key={row.competencyId}
-            x1={RADAR.cx}
-            y1={RADAR.cy}
-            x2={x}
-            y2={y}
+        <polygon points={covered} className="fill-surface" />
+        {rings.map((level) => (
+          <polygon
+            key={level}
+            points={shape(rows.map(() => level))}
+            fill="none"
             strokeWidth="1"
-            className="stroke-border"
+            className="stroke-border-strong"
           />
-        );
-      })}
-      <polygon
-        data-part="covered"
-        points={covered}
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-        className="fill-ok-border/60 stroke-ok-text"
-      />
-      <polygon
-        data-part="need"
-        points={radarShape(rows.map((row) => row.needed))}
-        fill="none"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-        className="stroke-score-fill"
-      />
-      {rows.map((row, i) => {
-        const [x, y] = radarPoint(i, n, (row.needed / RADAR.levels) * RADAR.r);
-        return <rect key={row.competencyId} x={x - 3.5} y={y - 3.5} width="7" height="7" className="fill-score-fill" />;
-      })}
-      {rows.map((row, i) => {
-        if (row.claimed <= row.proven) return null;
-        const [x, y] = radarPoint(i, n, (row.claimed / RADAR.levels) * RADAR.r);
-        return (
-          <circle key={row.competencyId} cx={x} cy={y} r="4" strokeWidth="2" className="fill-surface stroke-claim-b" />
-        );
-      })}
-      {labels.map(({ row, x, lines, first, anchor }) => (
-        <g
-          key={row.competencyId}
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG label has no HTML tag; ARIA img names it
-          role="img"
-          aria-label={row.name}
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the axis label is reachable so its full name is announced (AIV-P1-172)
-          tabIndex={0}
-          className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          <title>{row.name}</title>
-          {/* Logical anchors would flip with the page's direction; the chart's geometry does not. */}
-          <text textAnchor={anchor} direction="ltr" fontSize="13" className="fill-text">
-            {lines.map((line, at) => (
-              <tspan key={`${at}:${line}`} x={x} y={first + at * 16}>
-                {/* A line break is a word break: without the space, the text reads "inproduction". */}
-                {at < lines.length - 1 ? `${line} ` : line}
-              </tspan>
-            ))}
-          </text>
-        </g>
-      ))}
-    </svg>
+        ))}
+        {rows.map((row, i) => {
+          const [x, y] = point(i, box.r);
+          return (
+            <line
+              key={row.competencyId}
+              x1={box.cx}
+              y1={box.cy}
+              x2={x}
+              y2={y}
+              strokeWidth="1"
+              className="stroke-border"
+            />
+          );
+        })}
+        <polygon
+          data-part="covered"
+          points={covered}
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          className="fill-ok-border/60 stroke-ok-text"
+        />
+        <polygon
+          data-part="need"
+          points={shape(rows.map((row) => row.needed))}
+          fill="none"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          className="stroke-score-fill"
+        />
+        {rows.map((row, i) => {
+          const [x, y] = point(i, (row.needed / box.levels) * box.r);
+          return (
+            <rect key={row.competencyId} x={x - 3.5} y={y - 3.5} width="7" height="7" className="fill-score-fill" />
+          );
+        })}
+        {rows.map((row, i) => {
+          if (row.claimed <= row.proven) return null;
+          const [x, y] = point(i, (row.claimed / box.levels) * box.r);
+          return (
+            <circle
+              key={row.competencyId}
+              cx={x}
+              cy={y}
+              r="4"
+              strokeWidth="2"
+              className="fill-surface stroke-claim-b"
+            />
+          );
+        })}
+        {labels.map(({ row, x, lines, first, anchor }) => (
+          <g
+            key={row.competencyId}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG label has no HTML tag; ARIA img names it
+            role="img"
+            aria-label={row.name}
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the axis label is reachable so its full name is announced (AIV-P1-172)
+            tabIndex={0}
+            className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <title>{row.name}</title>
+            {/* Logical anchors would flip with the page's direction; the chart's geometry does not. */}
+            <text textAnchor={anchor} direction="ltr" fontSize={box.font} className="fill-text">
+              {lines.map((line, at) => (
+                <tspan key={`${at}:${line}`} x={x} y={first + at * box.leading}>
+                  {/* A line break is a word break: without the space, the text reads "inproduction". */}
+                  {at < lines.length - 1 ? `${line} ` : line}
+                </tspan>
+              ))}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
   );
 }
 
