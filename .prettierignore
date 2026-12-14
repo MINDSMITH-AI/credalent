@@ -11,3 +11,5 @@ docs/01-design/artboards/**
 apps/backend/ai-service/contract/**/*.schema.json
 # Built by apps/web/src/features/mcp-widgets/build.ts (pnpm --filter web widgets); CI checks it is current
 apps/web/src/features/mcp-widgets/generated/**
+# The ranking benchmark's sheets are generated (tests/ranking-benchmark/src/build.ts) and its materials are test data
+tests/ranking-benchmark/jobs/**

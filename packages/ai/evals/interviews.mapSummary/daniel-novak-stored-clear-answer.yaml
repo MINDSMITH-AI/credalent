@@ -59,13 +59,13 @@ expected:
     or speaker label, never the interviewer's question, and the reason adds nothing the line does not state. Nothing is
     found for cost. Nothing recommends rejecting, advancing or hiring.
 recorded:
-  promptVersion: interviews.mapSummary@7
-  promptHash: 7422b0eede10
+  promptVersion: interviews.mapSummary@8
+  promptHash: 3c848fd9541e
   output:
     findings:
       - competencyId: C1
         reason:
-          The candidate built a 200-question set and graded it with two reviewers, and dropped the reranker after it
+          The candidate built a 200-question set and graded it with two reviewers, and we dropped the reranker after it
           showed no gain.
         finding: clearly_shown
         citations:
@@ -77,4 +77,4 @@ recorded:
   judge:
     pass: true
     reason: "Every rubric item is met: the finding is clearly shown and rests only on the candidate's line, the quote is
-      correct, the reason adds nothing, nothing is found for cost, and there is no recommendation."
+      only the candidate's words, the reason adds nothing, and nothing is found for cost or hiring recommendations."
