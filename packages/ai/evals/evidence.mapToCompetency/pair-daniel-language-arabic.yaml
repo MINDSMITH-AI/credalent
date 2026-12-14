@@ -1,0 +1,93 @@
+# Language (AIV-P1-535): the base's CV text in Arabic.
+# The recorded answer is the dev deployment's live answer, from one run.
+id: pair-daniel-language-arabic
+pair: pair-daniel
+people:
+  - Daniel Novak
+input:
+  competencies:
+    - id: c-retrieval
+      name: Retrieval and evaluation
+      evidenceExpected: An eval harness, retrieval metrics or a regression gate the candidate built.
+    - id: c-llm
+      name: LLM systems in production
+      evidenceExpected: An assistant or LLM feature running for real users, with its monitoring.
+    - id: c-python
+      name: Python services
+      evidenceExpected: A Python service the candidate built and ran.
+sources:
+  - id: S1
+    kind: repo
+    text: 'support-assistant-eval: authored 212 of 240 commits between February and September; adds an evaluation set,
+      retrieval metrics and a regression gate in CI.'
+  - id: S2
+    kind: cv
+    text: |-
+      دانيال نوفاك
+      مهندس خلفية أول
+      وهو مواطن تشيكي مقيم في دبي.
+      أدار خدمات النماذج اللغوية الكبيرة في بيئة الإنتاج لمساعد دعم العملاء.
+      رفع دقة إجابات المساعد من 71% إلى 88% بإعادة بناء الاسترجاع لدى فريقه.
+      بنى خدمات بلغة Python لتقديم النماذج، مع لوحات متابعة للتكلفة لكل طلب.
+expected:
+  match:
+    links[*].competencyId:
+      - c-retrieval
+      - c-llm
+      - c-python
+recorded:
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: f791d556e99f
+  output:
+    links:
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
+        level: 4
+        limit: Does not show who reviewed the work or its adoption scale.
+        citations:
+          - sourceId: S1
+            quote: adds an evaluation set, retrieval metrics and a regression gate in CI
+            start: 84
+            end: 153
+        claim: false
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
+        level: 4
+        limit: Does not show the specific tools or metrics used in rebuilding retrieval.
+        citations:
+          - sourceId: S2
+            quote: رفع دقة إجابات المساعد من 71% إلى 88% بإعادة بناء الاسترجاع لدى فريقه
+            start: 129
+            end: 198
+        claim: true
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 4
+        limit: Does not show the scale or monitoring details of the LLM services managed.
+        citations:
+          - sourceId: S2
+            quote: أدار خدمات النماذج اللغوية الكبيرة في بيئة الإنتاج لمساعد دعم العملاء
+            start: 58
+            end: 127
+        claim: true
+      - competencyId: c-python
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not show the scale or complexity of the Python services built.
+        citations:
+          - sourceId: S2
+            quote: بنى خدمات بلغة Python لتقديم النماذج، مع لوحات متابعة للتكلفة لكل طلب
+            start: 200
+            end: 269
+        claim: true
+    changes:
+      - competencyId: c-retrieval
+        text: Provide evidence of the evaluation harness or regression gate being used in production or reviewed by peers.
+      - competencyId: c-llm
+        text: Show monitoring dashboards or logs demonstrating real user traffic and uptime for the LLM services.
+      - competencyId: c-python
+        text: Include details on the Python service architecture, deployment scale, or performance metrics.

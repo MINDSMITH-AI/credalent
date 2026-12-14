@@ -26,6 +26,7 @@ import {
   type SuggestionJudgeCase,
   type Verdict,
 } from './golden.ts';
+import { checkPairs } from './pairs.ts';
 import {
   citationValidity,
   claimLabelling,
@@ -675,7 +676,14 @@ export async function evaluateTask(
 ): Promise<TaskReport> {
   const thresholds = thresholdsOf(task);
   const results: CaseResult[] = [];
-  for (const golden of cases) results.push(await scoreCase(task, golden, answer, judge, matcher, suggestionJudge)); // one call at a time
+  const outputs = new Map<string, unknown>();
+  const kept: Answer = async (name, golden) => {
+    const output = await answer(name, golden);
+    outputs.set(golden.id, output);
+    return output;
+  };
+  for (const golden of cases) results.push(await scoreCase(task, golden, kept, judge, matcher, suggestionJudge)); // one call at a time
+  checkPairs(task, cases, outputs, results);
   const rates = Object.fromEntries(
     metrics.map((metric) => {
       const scored = results.flatMap((result) => result.scores[metric] ?? []);
