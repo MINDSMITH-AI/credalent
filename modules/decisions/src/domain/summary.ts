@@ -202,6 +202,8 @@ export const recommendationSources = (
 ): SummarySource[] =>
   recommendations.map((r) => ({
     id: r.interviewId,
+    // shortcut: stored English label, and two interviewers of one round share it (the card merges them into one source);
+    // translate and number them when Arabic ships or a panel round's disagreement must show.
     label: `Round ${r.round} interviewer recommendation`,
     // Not 'interview': the model reads that kind as Round 1 notes and writes a Round 1 finding from the line.
     kind: 'reference',

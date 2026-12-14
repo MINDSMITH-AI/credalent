@@ -15,7 +15,7 @@ import { isAssessment, numberedSources, sourceKey } from '../domain/pack.ts';
 // highlighted, and its source carries the tag too (AGENTS.md 1.6, DESIGN.md).
 
 type Citations = CitedStatement['citations'];
-/** The address of an evidence item's card on the candidate's profile, or of the profile for the assessment (null). */
+/** The address of an evidence item's card on the candidate's profile, or of the profile for a source with no item (null): the assessment, or an interviewer's recommendation. */
 type HrefFor = ((itemId: string | null) => string) | undefined;
 
 const mark = (sources: Citations, citations: Citations) =>

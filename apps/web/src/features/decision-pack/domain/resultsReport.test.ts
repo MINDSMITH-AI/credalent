@@ -198,6 +198,23 @@ describe('resultsReport', () => {
     expect(JSON.stringify(report)).not.toContain('@');
   });
 
+  // AIV-P1-499. SAFETY: mutation check: labelled every null-item source "the assessment" in resultsReport -> this test failed
+  it("an interviewer's recommendation is its own source in the email, apart from the assessment", () => {
+    const recommendation = {
+      itemId: null,
+      label: 'Round 1 interviewer recommendation',
+      quote: 'Round 2 shortlist',
+      claim: false,
+    };
+    const lines = linesOf({
+      summary: {
+        status: 'ready',
+        summary: { ...summary, strengths: [{ text: 'Built it.', citations: [facts, recommendation] }] },
+      },
+    });
+    expect(lines).toContain('  Source: the assessment · Source: Round 1 interviewer recommendation');
+  });
+
   it('a person with no summary shows the assessment competencies, each with its source and its claim labelled', () => {
     const lines = linesOf({
       summary: {
