@@ -1,6 +1,20 @@
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayOverlaps,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import type { IntakeStore } from '../application/applications.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
@@ -37,6 +51,15 @@ export function intakeStore(tx: Tx): IntakeStore {
     },
     async insertSource(values) {
       await tx.insert(applicationSource).values(values);
+    },
+    async filesOnSources(workspaceId, fileIds) {
+      if (fileIds.length === 0) return [];
+      const rows = await tx
+        .select({ fileIds: applicationSource.fileIds })
+        .from(applicationSource)
+        .where(and(eq(applicationSource.workspaceId, workspaceId), arrayOverlaps(applicationSource.fileIds, fileIds)));
+      const asked = new Set(fileIds);
+      return rows.flatMap((r) => r.fileIds.filter((id) => asked.has(id)));
     },
     async insertBatch(values) {
       // The id is the save's idempotency key: a second confirm of the same save waits for the first, then inserts nothing.

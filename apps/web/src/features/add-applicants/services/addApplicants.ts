@@ -3,19 +3,23 @@
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
+import { ForbiddenError } from '@credalent/workspaces';
 import { ZodError } from 'zod';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
+import { getJobs } from '@/server/jobs';
 import { getWorkspaces, workspaceAction } from '@/server/workspace';
 import {
   addApplicantsByLinkSchema,
   addApplicantsSchema,
   checkCvsSchema,
+  discardCvsSchema,
   type AddApplicantsByLinkInput,
   type AddApplicantsInput,
   type AddApplicantsResult,
   type CheckCvsInput,
   type CheckCvsResult,
+  type DiscardCvsInput,
 } from '../domain/addApplicants.ts';
 import { checkCleanCvs, linkCleanCvs } from '../domain/linkCleanCvs.ts';
 
@@ -138,6 +142,39 @@ export async function checkCvs(input: CheckCvsInput): Promise<CheckCvsResult> {
       if (error.code !== 'job_not_found') log.warn({ area: 'intake', 'error.code': error.code }, 'check refused');
       return { ok: false, error: error.code === 'job_not_found' ? 'jobNotFound' : 'failed' };
     }
+    throw error;
+  }
+}
+
+/**
+ * Add CVs closed without saving (AIV-P1-530): deletes the caller's own uploads of this dialog that are on no
+ * application. `candidate.create`, on a job of the workspace; the files module checks `file.upload` too.
+ */
+// shortcut: only intake.application_source counts as a reference, so a crafted call could delete the caller's own CV
+// that a pending sheet import fetched or an MCP chat upload has not yet linked (the dialog never holds those ids);
+// check those too if another caller of `discardUploads` appears.
+const discard = workspaceAction(
+  'candidate.create',
+  async (ctx, { jobId, fileIds }: DiscardCvsInput): Promise<void> => {
+    const files = getFiles()?.files;
+    if (!files) return;
+    // SAFETY: see "a job outside the workspace" in addApplicants.test.ts.
+    if (!(await getJobs().getJob(ctx, jobId))) throw new ForbiddenError();
+    await files.discardUploads(ctx, fileIds, (ids) => getIntake().attachedFiles(ctx, ids));
+  },
+  { input: discardCvsSchema },
+);
+
+export async function discardCvs(input: DiscardCvsInput): Promise<void> {
+  try {
+    await discard(input);
+  } catch (error) {
+    // The browser ignores the failure, so this is its only trace: opaque file ids only (AGENTS.md 1.2).
+    for (const fileId of discardCvsSchema.safeParse(input).data?.fileIds ?? [])
+      log.warn(
+        { area: 'files', fileId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'unadded cv not discarded',
+      );
     throw error;
   }
 }

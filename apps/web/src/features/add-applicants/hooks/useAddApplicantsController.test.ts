@@ -9,7 +9,7 @@ import { useAddApplicantsController } from './useAddApplicantsController.ts';
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
-vi.mock('../services/addApplicants.ts', () => ({ addApplicants: vi.fn(), checkCvs: vi.fn() }));
+vi.mock('../services/addApplicants.ts', () => ({ addApplicants: vi.fn(), checkCvs: vi.fn(), discardCvs: vi.fn() }));
 vi.mock('@/features/files', () => ({ uploadFile: vi.fn() }));
 
 const MB = 1024 * 1024;
@@ -25,6 +25,7 @@ const cleanUpload = vi.fn(async (_p: 'cv', file: File, set: (u: DirectUpload) =>
       ? { phase: 'done', fileId: idOf(file.name) }
       : { phase: 'error', message: 'limits.cv' },
   );
+  return idOf(file.name) as string | undefined;
 });
 const saved = (count: number, created = true) => ({
   ok: true as const,
@@ -48,13 +49,14 @@ const checkOf = (known: Record<string, string> = {}) =>
 
 function setup(
   addApplicants = vi.fn(async (input: { fileIds: string[] }) => saved(input.fileIds.length)),
-  uploadFile = cleanUpload,
+  uploadFile: (...args: Parameters<typeof cleanUpload>) => Promise<unknown> = cleanUpload,
   checkCvs = checkOf(),
 ) {
-  const services = { addApplicants, uploadFile, checkCvs } as never;
-  const { result } = renderHook(() => useAddApplicantsController(JOB, services));
+  const discardCvs = vi.fn(async () => undefined);
+  const services = { addApplicants, uploadFile, checkCvs, discardCvs } as never;
+  const { result, unmount } = renderHook(() => useAddApplicantsController(JOB, services));
   act(() => result.current.onOpenChange(true));
-  return { result, addApplicants, uploadFile, checkCvs };
+  return { result, addApplicants, uploadFile, checkCvs, discardCvs, unmount };
 }
 const pick = async (result: ReturnType<typeof setup>['result'], files: File[]) => {
   await act(async () => result.current.onSelectCvs(files));
@@ -398,5 +400,47 @@ describe('Scenario: Try again sends a file whose upload did not finish, and keep
     await act(async () => result.current.onRetry(key));
     expect(failing).toHaveBeenCalledTimes(1);
     expect(result.current.rows).toEqual([]);
+  });
+});
+
+// AIV-P1-530: nothing stays stored for CVs the recruiter did not add.
+describe('Scenario: Closing without adding discards the uploads', () => {
+  it('Cancel deletes what this session uploaded; leaving the page does too', async () => {
+    const closed = setup();
+    await pick(closed.result, [pdf(1), pdf(2)]);
+    act(() => closed.result.current.onOpenChange(false));
+    expect(closed.discardCvs).toHaveBeenCalledExactlyOnceWith({
+      jobId: JOB,
+      fileIds: [pdf(1), pdf(2)].map((f) => idOf(f.name)),
+    });
+
+    const left = setup();
+    await pick(left.result, [pdf(3)]);
+    left.unmount();
+    expect(left.discardCvs).toHaveBeenCalledExactlyOnceWith({ jobId: JOB, fileIds: [idOf(pdf(3).name)] });
+  });
+
+  it('CVs that were added are not discarded', async () => {
+    const { result, discardCvs } = setup();
+    await pick(result, [pdf(1)]);
+    act(() => result.current.onSourceChange('email'));
+    act(() => result.current.onConfirmedChange(true));
+    await act(async () => result.current.onSubmit());
+    act(() => result.current.onOpenChange(false));
+    expect(discardCvs).not.toHaveBeenCalled();
+  });
+
+  it('an upload still running when the dialog closes is discarded once it ends', async () => {
+    const gate = Promise.withResolvers<void>();
+    const slow = vi.fn(async (purpose: 'cv', file: File, set: (u: DirectUpload) => void) => {
+      await gate.promise;
+      return cleanUpload(purpose, file, set);
+    });
+    const { result, discardCvs } = setup(undefined, slow);
+    await act(async () => result.current.onSelectCvs([pdf(1)]));
+    act(() => result.current.onOpenChange(false));
+    expect(discardCvs).not.toHaveBeenCalled();
+    await act(async () => gate.resolve());
+    expect(discardCvs).toHaveBeenCalledExactlyOnceWith({ jobId: JOB, fileIds: [idOf(pdf(1).name)] });
   });
 });

@@ -19,14 +19,16 @@ export type LinkPorts = {
 
 /** Each file's hash, re-read from the files module, or null when any one is not a clean CV. */
 async function readCleanCvs(files: LinkPorts['files'], ctx: WorkspaceContext, fileIds: string[]) {
-  const cvs = [];
-  for (const fileId of fileIds) {
+  const hashes = new Map<string, string>();
+  // Each read locks its row: in sorted order, as `discardUploads` locks them, so the two cannot deadlock.
+  for (const fileId of fileIds.toSorted()) {
     // SAFETY: the browser's word that a file is clean is never trusted; the files module's own record decides.
     const clean = await files.findCleanUpload(ctx, fileId);
     if (clean?.purpose !== 'cv') return null;
-    cvs.push({ fileId, sha256: clean.sha256 });
+    hashes.set(fileId, clean.sha256);
   }
-  return cvs;
+  // In the caller's order: its results are matched to the files by position. Every id was read above.
+  return fileIds.map((fileId) => ({ fileId, sha256: hashes.get(fileId) as string }));
 }
 
 /**

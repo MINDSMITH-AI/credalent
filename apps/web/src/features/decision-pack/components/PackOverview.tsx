@@ -73,7 +73,7 @@ function Tiles({ preview }: { preview: PackPreview }) {
   return (
     <section aria-label={t('decisionPack.overview.tiles')}>
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4">
-        <li className="flex">
+        <li className="grid">
           <Kpi
             {...basis}
             label={t('decisionPack.overview.top')}
@@ -86,7 +86,7 @@ function Tiles({ preview }: { preview: PackPreview }) {
             }
           />
         </li>
-        <li className="flex">
+        <li className="grid">
           <Kpi
             {...basis}
             label={t('decisionPack.overview.met')}
@@ -98,7 +98,7 @@ function Tiles({ preview }: { preview: PackPreview }) {
             detail={top && met === 0 ? t('decisionPack.overview.metNone') : undefined}
           />
         </li>
-        <li className="flex">
+        <li className="grid">
           <Kpi
             {...basis}
             label={t('decisionPack.overview.assessed')}
