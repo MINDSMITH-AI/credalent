@@ -167,6 +167,7 @@ const view = (over: Partial<ResendView> = {}): ResendView => ({
   done: null,
   sent: [],
   address: '',
+  error: 'failed',
   onAddressChange: vi.fn(),
   onOpen: vi.fn(),
   onCancel: vi.fn(),
@@ -229,6 +230,26 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
     expect(field.value).toBe('sara.alqahtani@example.com');
     fireEvent.change(field, { target: { value: 'sara.new@example.com' } });
     expect(resend.onAddressChange).toHaveBeenCalledWith('sara.new@example.com');
+  });
+
+  it('a refused address says so in the preview, not the general failure', async () => {
+    const resend = view({
+      opened: sara,
+      error: 'emailTaken',
+      onConfirm: vi.fn(async () => {
+        throw new Error('emailTaken');
+      }),
+    });
+    showWith([sara], resend);
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Send the evidence request to Sara Al Qahtani again' })).getByRole(
+        'button',
+        { name: 'Send again' },
+      ),
+    );
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Another candidate already has that email address. Nothing was sent.',
+    );
   });
 
   it('a request sent again leaves the list, and the success line names who it went to', () => {

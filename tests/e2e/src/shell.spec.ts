@@ -31,8 +31,16 @@ test('the skip link moves focus to main', async ({ page }) => {
 });
 
 // AIV-P1-497: the browser asks for /favicon.ico on every page, so a 404 was the one console error of a whole QA run.
-test('the favicon is served from the brand icon', async ({ page }) => {
+test('the favicon is served from the brand icon, with no console error or 404 on a page load', async ({ page }) => {
+  const errors: string[] = [];
+  const missing: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  page.on('response', (response) => response.status() === 404 && missing.push(new URL(response.url()).pathname));
+  await page.goto('/app');
   const response = await page.request.get('/favicon.ico');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toMatch(/^image\//);
+  await page.waitForLoadState('networkidle');
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
 });

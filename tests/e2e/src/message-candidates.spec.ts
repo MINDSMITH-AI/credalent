@@ -262,6 +262,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await page.getByRole('button', { name: 'Review and send' }).focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('region', { name: 'Send these emails?' });
+  await expect(card).toContainText('Nothing changes until you confirm.'); // AIV-P1-497
   await expect(card).toContainText(
     /Each person gets their own email from ayesha\+message-\d+ via Message \d+\. A copy is kept on each candidate’s timeline\. You cannot unsend an email once it has gone\./,
   );

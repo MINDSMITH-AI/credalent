@@ -222,12 +222,14 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
               eq(personIdentifier.workspaceId, workspaceId),
               eq(personIdentifier.personId, personId),
               eq(personIdentifier.type, 'email'),
-              eq(personIdentifier.value, from),
+              inArray(personIdentifier.value, [from, from.toLowerCase()]),
             ),
           );
       await tx
         .update(person)
-        .set({ emails: [to, ...row.emails.filter((e) => e !== from && e !== to)] })
+        .set({
+          emails: [to, ...row.emails.filter((e) => e !== to && e.toLowerCase() !== from?.toLowerCase())],
+        })
         .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)));
       return true;
     },

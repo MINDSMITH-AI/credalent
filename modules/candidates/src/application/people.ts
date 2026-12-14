@@ -305,9 +305,10 @@ export function correctEmailUseCase(ports: {
   return async (ctx: WorkspaceContext, personId: string, input: { from: string | null; to: string }): Promise<void> => {
     await ports.authorize(ctx, 'candidate.rename');
     const to = normaliseIdentifier({ type: 'email', value: input.to }).value;
-    const from = input.from === null ? null : normaliseIdentifier({ type: 'email', value: input.from }).value;
+    // `from` is matched as stored, not validated: a malformed stored address must still be correctable.
+    const from = input.from?.trim() ?? null;
     const store = ports.storeFor(ctx.tx);
-    if (from === to) return; // nothing to correct, nothing to audit
+    if (from?.toLowerCase() === to) return; // nothing to correct, nothing to audit
     if (!(await store.getPerson(ctx.workspaceId, personId))) throw new CandidateError('person_not_found');
     if (!(await store.replaceEmail(ctx.workspaceId, personId, from, to))) throw new CandidateError('email_taken');
     await ports.audit(ctx, personId);

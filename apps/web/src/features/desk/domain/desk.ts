@@ -26,6 +26,8 @@ export type ResendView = {
   onCancel: () => void;
   /** The address the preview sends to: the one on record until the member types another (AIV-P1-497). */
   address: string;
+  /** Why the last confirm sent nothing: shown in the preview instead of the general failure. */
+  error: 'failed' | 'invalidEmail' | 'emailTaken';
   onAddressChange: (address: string) => void;
   /** Sends it again; rejects when nothing was sent, so the preview says so. */
   onConfirm: () => Promise<void>;

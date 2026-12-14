@@ -260,11 +260,11 @@ const resend = workspaceAction(
     if (!job || !person) return { status: 'failed' };
     // The first email on record (hers, then a merged record's), as the first send, unless the recruiter corrected it
     // in the preview (AIV-P1-497): then it is saved on the person, audited, and this send goes there.
-    const [onRecord] = await getCandidates().contactEmails(ctx, person.id);
-    if (corrected && corrected.toLowerCase() !== onRecord) {
-      await getCandidates().correctEmail(ctx, person.id, { from: onRecord ?? null, to: corrected });
+    let [address] = await getCandidates().contactEmails(ctx, person.id);
+    if (corrected && corrected.toLowerCase() !== address) {
+      await getCandidates().correctEmail(ctx, person.id, { from: address ?? null, to: corrected });
+      [address] = await getCandidates().contactEmails(ctx, person.id);
     }
-    const [address] = await getCandidates().contactEmails(ctx, person.id);
     if (!address) return { status: 'noEmail' };
     await getEvidence().resendRequest(
       ctx,
@@ -294,8 +294,8 @@ export async function resendEvidenceRequest(input: { requestId: string; address?
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
-    if (error instanceof CandidateError && (error.code === 'invalid_identifier' || error.code === 'email_taken'))
-      return { status: 'invalidEmail' };
+    if (error instanceof CandidateError && error.code === 'invalid_identifier') return { status: 'invalidEmail' };
+    if (error instanceof CandidateError && error.code === 'email_taken') return { status: 'emailTaken' };
     failed('evidence request resend failed', error);
     return { status: 'failed' };
   }

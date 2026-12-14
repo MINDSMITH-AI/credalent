@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { AiUnavailable, createAiClient, fakeProvider, memoryTokenBudget, type AiClient } from '@credalent/ai';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import { createCandidates } from '@credalent/candidates/composition';
 import { createDb, uuidv7, withWorkspace, type Db } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
 import {
@@ -18,10 +19,12 @@ import {
 } from '@credalent/evidence';
 import {
   createEvidence,
+  createEvidenceRecords,
   createNotDeliveredHandler,
   createRequestOutcomeRecorder,
   EVIDENCE_QUEUE,
 } from '@credalent/evidence/composition';
+import { applicationRecords } from '@credalent/intake/composition';
 import { EmailNotDeliveredV1 } from '@credalent/notifications';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createNotifications } from '@credalent/notifications/composition';
@@ -115,8 +118,25 @@ const record = (
 });
 
 // The candidate's email, queued in the send's transaction through the notifications module (AIV-P2-063).
+const NOTIFICATIONS_KEY = randomBytes(32).toString('base64');
+// The send log's recipient hash (modules/notifications seal.ts): the only form of an address it keeps.
+const recipientHash = (email: string) =>
+  createHmac(
+    'sha256',
+    Buffer.from(
+      hkdfSync(
+        'sha256',
+        Buffer.from(NOTIFICATIONS_KEY, 'base64'),
+        Buffer.alloc(0),
+        'aivera notifications recipient hash v1',
+        32,
+      ),
+    ),
+  )
+    .update(email)
+    .digest('hex');
 const notifications = createNotifications({
-  encryptionKey: randomBytes(32).toString('base64'),
+  encryptionKey: NOTIFICATIONS_KEY,
   origin: 'https://credalent.example',
   synthetic: true,
   now: () => NOW,
@@ -991,6 +1011,65 @@ describe('Feature: An evidence request whose email is not delivered (AIV-P1-170)
       await db2.$client.end();
     }
     expect(await queuedFor(id)).toBe(2);
+  });
+
+  // SAFETY: mutation check: sent the resend to the old address instead of the corrected one -> this test failed (the
+  // recipient hash was the old address's).
+  it('Scenario: Send again with a corrected address saves it on the person, audits it, and sends once, to the new address', async () => {
+    const candidates = createCandidates(workspaces, () => NOW, {
+      audit,
+      applications: applicationRecords,
+      evidence: createEvidenceRecords(() => NOW),
+    });
+    const OLD = 'youssef.aziz@example.com';
+    const NEW = 'youssef.aziz.new@example.com';
+    const personId = (
+      await as(w1, (ctx) =>
+        candidates.findOrCreatePerson(ctx, {
+          displayName: 'Youssef Aziz',
+          identifiers: [{ type: 'email', value: OLD }],
+          synthetic: true,
+        }),
+      )
+    ).personId;
+    const id = await draftFor(personId, 'led the payments migration');
+    await as(w1, (ctx) => evidence.sendRequest(ctx, id, SEND, emailTo(ctx, OLD)));
+    const { messageId } = (await delivery(id)) ?? { messageId: '' };
+    await consumeNotDelivered(w1, {
+      messageId: messageId ?? '',
+      causedBy: id,
+      template: 'evidence-request',
+      status: 'bounced',
+    });
+    const hashes = async () =>
+      (
+        await withWorkspace(app, w1, (tx) =>
+          tx.execute<{ recipient_hash: string }>(
+            sql`select recipient_hash from notifications.message where caused_by = ${id} order by created_at, id`,
+          ),
+        )
+      ).map((r) => r.recipient_hash);
+    // What the "Send again" action does in one transaction: correct the address, then send to what is on record.
+    const sendAgainTo = (to: string) =>
+      as(w1, async (ctx) => {
+        const [onRecord] = await candidates.contactEmails(ctx, personId);
+        await candidates.correctEmail(ctx, personId, { from: onRecord ?? null, to });
+        const [address] = await candidates.contactEmails(ctx, personId);
+        await evidence.resendRequest(ctx, id, emailTo(ctx, address ?? ''));
+      });
+    await sendAgainTo(NEW);
+    expect(await hashes()).toEqual([recipientHash(OLD), recipientHash(NEW)]);
+    expect(await as(w1, (ctx) => candidates.contactEmails(ctx, personId))).toEqual([NEW]);
+    const corrections = (await audit.listFor(w1, { type: 'candidate', id: personId })).filter(
+      (e) => e.action === 'candidate.email_corrected',
+    );
+    expect(corrections.map((e) => e.actor)).toEqual([{ type: 'user', id: ALEX }]);
+    expect(JSON.stringify(corrections)).not.toContain('example.com');
+    expect((await audit.listFor(w1, { type: 'evidence_request', id })).at(-1)?.action).toBe('evidence_request.resent');
+    // A second press finds nothing undelivered: it sends nothing and the whole transaction, correction included, rolls back.
+    await expect(sendAgainTo('youssef.third@example.com')).rejects.toMatchObject({ code: 'request_status' });
+    expect(await hashes()).toHaveLength(2);
+    expect(await as(w1, (ctx) => candidates.contactEmails(ctx, personId))).toEqual([NEW]);
   });
 
   // SAFETY: mutation check: removed the authorize call from resendRequest -> this test failed (an interviewer resent it)

@@ -101,7 +101,7 @@ async function undelivered(
   const names = new Map<string, string | null>();
   const addresses = new Map<string, string | null>();
   // One after another: the reads share the request's transaction.
-  // shortcut: two reads per undelivered request; batch them if a desk holds more than a few dozen.
+  // shortcut: three reads per undelivered request; batch them if a desk holds more than a few dozen.
   for (const r of rows) {
     const job = await getJobs().getJob(ctx, r.jobId);
     if (job) jobs.set(r.jobId, titles.get(r.jobId) ?? job.title);

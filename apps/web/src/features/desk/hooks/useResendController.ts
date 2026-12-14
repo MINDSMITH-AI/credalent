@@ -16,14 +16,17 @@ export function useResendController(): ResendView {
   const [done, setDone] = useState<ResendView['done']>(null);
   const [sent, setSent] = useState<string[]>([]);
   const [address, setAddress] = useState('');
+  const [error, setError] = useState<ResendView['error']>('failed');
   return {
     opened,
     done,
     sent,
     address,
+    error,
     onAddressChange: setAddress,
     onOpen(item) {
       setDone(null);
+      setError('failed');
       setAddress(item.address ?? '');
       setOpened(item);
     },
@@ -36,7 +39,10 @@ export function useResendController(): ResendView {
         requestId: opened.requestId,
         ...(corrected && corrected.toLowerCase() !== opened.address ? { address: corrected } : {}),
       });
-      if (outcome.status !== 'sent') throw new Error(outcome.status);
+      if (outcome.status !== 'sent') {
+        setError(outcome.status === 'invalidEmail' || outcome.status === 'emailTaken' ? outcome.status : 'failed');
+        throw new Error(outcome.status);
+      }
       setSent((all) => [...all, opened.requestId]);
       setDone({ candidate: opened.candidate });
       setOpened(null);

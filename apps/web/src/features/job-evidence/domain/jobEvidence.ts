@@ -176,7 +176,9 @@ const average = (values: number[]) =>
 
 export function evidenceStats(rows: readonly ScoredRow[]): EvidenceStats {
   const count = (group: Exclude<EvidenceFilter, 'all'>) => rows.filter((row) => requestGroup(row) === group).length;
-  const notDelivered = rows.filter((row) => row.request && 'notDelivered' in row.request).length;
+  const notDelivered = rows.filter(
+    (row) => requestGroup(row) === 'waiting' && row.request && 'notDelivered' in row.request,
+  ).length;
   return {
     covers: average(rows.map((r) => r.covers)),
     backed: average(rows.map((r) => r.backed)),

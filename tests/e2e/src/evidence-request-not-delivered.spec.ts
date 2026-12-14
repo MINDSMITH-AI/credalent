@@ -1,3 +1,4 @@
+import { createHmac, hkdfSync } from 'node:crypto';
 import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
@@ -24,6 +25,23 @@ import { approvedWorkspace } from './workspaces.ts';
 // PostgreSQL (tests/integration notifications.test.ts, evidence-requests.test.ts). OUTBOUND is on, so "Send again"
 // queues the email; nothing is delivered. Serial: the last test sends Sara's again.
 test.describe.configure({ mode: 'serial' });
+
+// The send log's recipient hash (modules/notifications seal.ts) under the key playwright.config.ts gives the app.
+const recipientHash = (email: string) =>
+  createHmac(
+    'sha256',
+    Buffer.from(
+      hkdfSync(
+        'sha256',
+        Buffer.from('e2e-only-not-a-secret-e2e-only!!'),
+        Buffer.alloc(0),
+        'aivera notifications recipient hash v1',
+        32,
+      ),
+    ),
+  )
+    .update(email)
+    .digest('hex');
 
 const SARA = 'Sara Al Qahtani';
 const ARJUN = 'Arjun Menon';
@@ -268,9 +286,16 @@ test('Scenario: Send again shows and corrects the address, and the change is aud
   await expect(page.getByRole('status').filter({ hasText: 'again' })).toHaveText(
     `Evidence request sent to ${ARJUN} again. Nothing else changed.`,
   );
-  const personId = people.get(ARJUN)?.personId ?? '';
+  const { personId, requestId } = people.get(ARJUN) ?? { personId: '', requestId: '' };
   const db = createDb(databaseUrl, { max: 1 });
   try {
+    // Exactly one email, to the corrected address only: the send log keeps its HMAC, never the address.
+    const queued = await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute<{ recipient_hash: string }>(
+        sql`select recipient_hash from notifications.message where caused_by = ${requestId}`,
+      ),
+    );
+    expect(queued.map((m) => m.recipient_hash)).toEqual([recipientHash('arjun.menon.new@example.com')]);
     const [row] = await withWorkspace(db, workspaceId, (tx) =>
       tx.execute<{ emails: string[] }>(sql`select emails from candidates.person where id = ${personId}`),
     );

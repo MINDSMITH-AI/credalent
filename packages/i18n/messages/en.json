@@ -4024,6 +4024,8 @@
       "pending": "Sending…",
       "cancel": "Cancel",
       "failed": "That did not go through.",
+      "invalidEmail": "That is not a valid email address. Nothing was sent.",
+      "emailTaken": "Another candidate already has that email address. Nothing was sent.",
       "sent": "Evidence request sent to {named, select, yes {{name}} other {the applicant}} again. Nothing else changed."
     },
     "triage": "Triage new applications",

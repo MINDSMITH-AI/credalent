@@ -23,7 +23,12 @@ export function useEvidenceMatrixController(data: Extract<JobEvidenceData, { sta
     rows,
     stats,
     filter,
-    counts: { all: all.length, notAsked: stats.notAsked, waiting: stats.waiting, replied: stats.replied },
+    counts: {
+      all: all.length,
+      notAsked: stats.notAsked,
+      waiting: stats.waiting + stats.notDelivered,
+      replied: stats.replied,
+    },
     onFilter: setFilter,
     selectedIds: selected.filter((id) => shown.has(id)),
     onSelectedIds: setSelected,
