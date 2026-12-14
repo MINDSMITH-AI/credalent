@@ -11,6 +11,7 @@ const shown = {
   candidate: 'Sara Al Qahtani',
   title: 'Senior AI Engineer',
   groups: [{ competencies: ['Evaluation design'], citation }],
+  links: 0,
   listedProfile: false,
   confirmLogin: false,
   message: 'Hi Sara',
@@ -40,6 +41,13 @@ describe('requestEvidenceResult', async () => {
     });
     expect(items).toEqual([
       { competencies: ['Evaluation design'], text: 'Claim · nothing to inspect · counts zero', citation: null },
+    ]);
+  });
+
+  it('names a link item in Credalent’s words, with no address', () => {
+    const { items } = requestEvidenceResult(t, { ...shown, groups: [], links: 1 });
+    expect(items).toEqual([
+      { competencies: [], text: 'The work behind a link in the CV that could not be opened', citation: null },
     ]);
   });
 

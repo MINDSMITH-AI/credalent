@@ -131,10 +131,12 @@ export async function ingestAnswered(
               kind: 'portal_submission',
             })
           ).sourceId
-        : await queueLinkRead(ports, tx, workspaceId, {
+        : // The same guarded reader and limits as a CV link (AIV-P1-500); `portal` lets the profile list one it refused.
+          await queueLinkRead(ports, tx, workspaceId, {
             ...base,
             url: submission.link,
             kind: 'portal_submission',
+            via: 'portal',
           }).then((r) => (r.queued ? r.sourceId : null));
     if (sourceId === null) continue;
     sources++;

@@ -1541,7 +1541,7 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
           tx.execute(sql`insert into evidence.request_item (workspace_id, request_id, competency_id, kind, item_id, claim)
             values (${w1}, ${draftId}, ${'0190d4a2-0000-7000-8000-0000000c0e09'}, ${kind}, ${itemId}, 'x')`),
         ),
-      ).rejects.toThrow(/request_item_ask_check/);
+      ).rejects.toThrow(/request_item_shape_check/);
   });
 
   // SAFETY: mutation check: ALTER POLICY request_item_tenant_isolation USING (true) -> this test failed (W2 read the asks)

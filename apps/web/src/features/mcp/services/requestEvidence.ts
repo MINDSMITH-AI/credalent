@@ -74,9 +74,9 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
   const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const));
   // One per claim sentence, and one per competency ask (AIV-P1-466), each named in Credalent's words below.
-  const groups = claimGroups(request.items);
+  const groups = claimGroups(request.items).filter((g) => g.sourceId === null);
   // Claims quoted, competency asks named from the approved rubric, as the app's preview reads them (AIV-P1-466).
-  const { claims, asks } = requestItems(
+  const { claims, asks, links } = requestItems(
     inAskOrder(request.items, rubric?.competencies ?? []),
     rubric?.competencies ?? [],
   );
@@ -95,6 +95,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
       saved: request.message,
       claims,
       asks,
+      links,
       drafted: drafted ? drafted.drafted : null,
       listedProfile,
       confirmLogin,
@@ -122,6 +123,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
     candidate,
     title: job.title,
     groups: shownGroups,
+    links: links.length,
     listedProfile,
     confirmLogin,
     message,

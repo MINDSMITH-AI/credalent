@@ -1,0 +1,8 @@
+ALTER TABLE "evidence"."link_read" DROP CONSTRAINT "link_read_via_check";--> statement-breakpoint
+ALTER TABLE "evidence"."request_item" DROP CONSTRAINT "request_item_ask_check";--> statement-breakpoint
+ALTER TABLE "evidence"."request_item" ADD COLUMN "source_id" uuid;--> statement-breakpoint
+ALTER TABLE "evidence"."request_item" ADD CONSTRAINT "request_item_source_fk" FOREIGN KEY ("source_id") REFERENCES "evidence"."source"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "evidence"."request_item" ADD CONSTRAINT "request_item_source_key" UNIQUE("workspace_id","request_id","source_id");--> statement-breakpoint
+ALTER TABLE "evidence"."link_read" ADD CONSTRAINT "link_read_via_check" CHECK ("evidence"."link_read"."via" in ('cv', 'portal'));--> statement-breakpoint
+ALTER TABLE "evidence"."request_item" ADD CONSTRAINT "request_item_kind_check" CHECK ("evidence"."request_item"."kind" in ('claim', 'ask', 'link'));--> statement-breakpoint
+ALTER TABLE "evidence"."request_item" ADD CONSTRAINT "request_item_shape_check" CHECK (("evidence"."request_item"."kind" = 'claim') = ("evidence"."request_item"."item_id" is not null) and ("evidence"."request_item"."kind" = 'link') = ("evidence"."request_item"."source_id" is not null) and ("evidence"."request_item"."kind" <> 'link' or ("evidence"."request_item"."competency_id" = "evidence"."request_item"."source_id" and "evidence"."request_item"."claim" = '')));

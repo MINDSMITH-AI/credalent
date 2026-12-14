@@ -31,13 +31,26 @@ export type AddedLink = {
  * A work link written in the CV that could not be read (AIV-P1-470): "Link listed, could not be read: {reason}". It counts
  * zero; `reason` is `unknown` for a read from before reasons were kept. `url` is null for a job-scoped member.
  */
-export type CvLink = { sourceId: string; url: string | null; reason: NonNullable<LinkRead['failure']> | 'unknown' };
+export type CvLink = {
+  sourceId: string;
+  url: string | null;
+  reason: NonNullable<LinkRead['failure']> | 'unknown';
+  /** `portal`: a link the candidate sent as an answer (AIV-P1-500), listed the same way but not asked about again. */
+  via: 'cv' | 'portal';
+};
 
-/** The CV's links that could not be read, in the order they were queued (CV order). */
+/** The CV's links, and the links sent as answers, that could not be read, in the order they were queued (CV order). */
 export function unreadCvLinks(reads: readonly WorkLinkRead[], seesLinks: boolean): CvLink[] {
   return reads.flatMap((read) =>
-    read.kind === 'link' && read.via === 'cv' && read.status === 'not_reachable'
-      ? [{ sourceId: read.sourceId, url: seesLinks ? read.url : null, reason: read.failure ?? 'unknown' }]
+    read.kind === 'link' && (read.via === 'cv' || read.via === 'portal') && read.status === 'not_reachable'
+      ? [
+          {
+            sourceId: read.sourceId,
+            url: seesLinks ? read.url : null,
+            reason: read.failure ?? 'unknown',
+            via: read.via,
+          },
+        ]
       : [],
   );
 }

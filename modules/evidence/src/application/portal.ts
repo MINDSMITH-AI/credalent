@@ -36,6 +36,8 @@ export type PortalView = {
     claim: string;
     listedProfile: boolean;
     ask: boolean;
+    /** A CV link Credalent could not open (AIV-P1-500): keyed `itemId` by its source id, its `claim` the address. */
+    link: boolean;
   }[];
   /** What the candidate saved so far. */
   answers: PortalAnswer[];
@@ -172,14 +174,17 @@ export function portalUseCases(p: PortalPorts) {
   ): Promise<PortalView> {
     const { jobTitle, candidateName, competencyNames, competencies } = await p.describe(tx, request);
     // The asks in the order the recruiter's preview showed them (AIV-P1-466).
-    const items = claimGroups(inAskOrder(request.items, competencies)).map(({ competencyIds, itemId, claim }) => ({
-      competencyId: competencyIds[0] as string,
-      itemId: itemId ?? (competencyIds[0] as string),
-      names: competencyIds.flatMap((id) => competencyNames.get(id) ?? []),
-      claim,
-      listedProfile: false,
-      ask: itemId === null,
-    }));
+    const items = claimGroups(inAskOrder(request.items, competencies)).map(
+      ({ competencyIds, itemId, claim, sourceId }) => ({
+        competencyId: competencyIds[0] as string,
+        itemId: itemId ?? (competencyIds[0] as string),
+        names: competencyIds.flatMap((id) => competencyNames.get(id) ?? []),
+        claim,
+        listedProfile: false,
+        ask: itemId === null && sourceId === null,
+        link: sourceId !== null,
+      }),
+    );
     const listed = request.listedProfile;
     if (listed)
       items.push({
@@ -189,6 +194,7 @@ export function portalUseCases(p: PortalPorts) {
         claim: listed.login,
         listedProfile: true,
         ask: false,
+        link: false,
       });
     return {
       jobTitle,

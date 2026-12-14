@@ -7,8 +7,11 @@ import { isInterviewFinding, type EvidenceItem, type SourceKind } from './eviden
 export const REQUEST_STATUSES = ['draft', 'sent', 'opened', 'answered', 'quiet', 'closed'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
-/** A request item asks about an open claim, or for evidence of a competency with nothing on file (AIV-P1-455). */
-export const REQUEST_ITEM_KINDS = ['claim', 'ask'] as const;
+/**
+ * A request item asks about an open claim, for evidence of a competency with nothing on file (AIV-P1-455), or for the
+ * work behind a CV link Credalent could not open (`link`, AIV-P1-500).
+ */
+export const REQUEST_ITEM_KINDS = ['claim', 'ask', 'link'] as const;
 
 /** How a sent request reached the candidate: Credalent's email, or a link the recruiter copied and sent (AIV-P1-204). */
 export const REQUEST_CHANNELS = ['email', 'link'] as const;
@@ -89,7 +92,19 @@ const OPEN_CLAIM: readonly EvidenceItem['provenance'][] = ['claim', 'awaiting-de
  * `itemId` null and `claim` the approved rubric's "Evidence expected" line for a competency nothing on file speaks to.
  * An ask is the workspace's own words, never the candidate's, and counts zero until an answer is inspected (AGENTS.md 1.6).
  */
-export type OpenClaim = { competencyId: string; itemId: string | null; claim: string };
+export type OpenClaim = { competencyId: string; itemId: string | null; claim: string; sourceId?: string | null };
+
+/**
+ * A link item (AIV-P1-500): the work behind a CV link Credalent could not open. `sourceId` is that source, and also the
+ * item's key (`competencyId`), so an answer keys on it; it names no competency and counts zero. `claim` is the address
+ * as read from the link read when a view is built (candidate personal data), never stored on the item.
+ */
+export const linkItem = (sourceId: string, url = ''): OpenClaim => ({
+  competencyId: sourceId,
+  itemId: null,
+  claim: url,
+  sourceId,
+});
 
 /** A competency of the job's approved rubric as a request asks about it. */
 export type AskableCompetency = { id: string; evidenceExpected: string; type?: 'mandatory' | 'desirable' };
@@ -162,10 +177,11 @@ export function openClaims(
 
 /**
  * A request's items in the order a reader sees them (AIV-P1-466): the claims as stored, then the competency asks,
- * mandatory first, then heaviest, then in the rubric's order; an ask off the rubric (a re-approval since) comes last.
+ * mandatory first, then heaviest, then in the rubric's order; an ask off the rubric (a re-approval since) comes last,
+ * then the link items (AIV-P1-500).
  * The store returns items by competency id, which says nothing to the recruiter or the candidate.
  */
-export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId'>>(
+export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId' | 'sourceId'>>(
   items: readonly T[],
   rubric: readonly { id: string; type?: string; weightPercent?: number }[],
 ): T[] {
@@ -183,12 +199,15 @@ export function inAskOrder<T extends Pick<OpenClaim, 'competencyId' | 'itemId'>>
   };
   return [
     ...items.filter((i) => i.itemId !== null),
-    ...items.filter((i) => i.itemId === null).toSorted((a, b) => rank(a.competencyId) - rank(b.competencyId)),
+    ...items
+      .filter((i) => i.itemId === null && !i.sourceId)
+      .toSorted((a, b) => rank(a.competencyId) - rank(b.competencyId)),
+    ...items.filter((i) => i.sourceId),
   ];
 }
 
 /** One ask of a request: a claim sentence, once, with every competency it rests on (AIV-P1-172); `itemId` null: an ask. */
-export type ClaimGroup = { itemId: string | null; claim: string; competencyIds: string[] };
+export type ClaimGroup = { itemId: string | null; claim: string; competencyIds: string[]; sourceId: string | null };
 
 /**
  * A request's items grouped by claim sentence, in the request's order: a claim that maps to two competencies is asked
@@ -197,11 +216,11 @@ export type ClaimGroup = { itemId: string | null; claim: string; competencyIds: 
  */
 export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
   const groups = new Map<string, ClaimGroup>();
-  for (const { competencyId, itemId, claim } of items) {
+  for (const { competencyId, itemId, claim, sourceId = null } of items) {
     const key = itemId === null ? `ask:${competencyId}` : `claim:${claim}`;
     const group = groups.get(key);
     if (group) group.competencyIds.push(competencyId);
-    else groups.set(key, { itemId, claim, competencyIds: [competencyId] });
+    else groups.set(key, { itemId, claim, competencyIds: [competencyId], sourceId });
   }
   return [...groups.values()];
 }

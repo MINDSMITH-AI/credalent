@@ -28,6 +28,8 @@ type ShownRequest = {
   title: string;
   /** The open claims by competency names and source, in the request's order; never the claim's wording. */
   groups: readonly { competencies: string[]; citation: Citation | null }[];
+  /** The CV links the request asks for the work behind (AIV-P1-500): a count, never an address. */
+  links: number;
   listedProfile: boolean;
   confirmLogin: boolean;
   message: string;
@@ -52,6 +54,7 @@ export function requestEvidenceResult(
       text: citation ? t('mcp.evidence.claim', { kind: citation.kind }) : t('mcp.evidence.claimNoSource'),
       citation,
     })),
+    ...(shown.links > 0 ? [own(t('mcp.evidenceRequest.link'))] : []),
     ...(shown.listedProfile ? [own(t('mcp.evidenceRequest.listedProfile'))] : []),
     ...(shown.confirmLogin ? [own(t('mcp.evidenceRequest.login'))] : []),
   ];

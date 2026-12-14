@@ -230,6 +230,7 @@ describe('Feature: Candidate evidence upload portal', () => {
           claim: 'cut cost per request by 40%',
           listedProfile: false,
           ask: false,
+          link: false,
         },
         {
           competencyId: ARABIC,
@@ -238,6 +239,7 @@ describe('Feature: Candidate evidence upload portal', () => {
           claim: 'built a Gulf Arabic evaluation set',
           listedProfile: false,
           ask: false,
+          link: false,
         },
       ].toSorted((a, b) => a.competencyId.localeCompare(b.competencyId)),
       answers: [],
@@ -436,6 +438,7 @@ describe('Feature: One ask per claim (AIV-P1-172)', () => {
         claim: rag,
         listedProfile: false,
         ask: false,
+        link: false,
       },
     ]);
     const first = view?.items[0]?.competencyId ?? '';

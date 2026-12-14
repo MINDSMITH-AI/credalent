@@ -127,6 +127,7 @@ describe('openEvidenceRequest', () => {
     expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).toEqual({
       status: 'ready',
       draft: {
+        links: [],
         requestId: REQUEST,
         saved: null,
         claims: ['Cut the cost per request by 40%.'],

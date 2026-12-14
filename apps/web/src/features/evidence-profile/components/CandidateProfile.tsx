@@ -426,6 +426,7 @@ export function CandidateProfile({
               cvLinks={view.cvLinks}
               cvLinksNotRead={view.cvLinksNotRead}
               onRequestEvidence={actions?.requestEvidence ?? null}
+              onRequestLink={actions?.requestLink ?? null}
             />
           )}
           {roles && roles.jobs.length > 0 && <AcrossJobs roles={roles} />}

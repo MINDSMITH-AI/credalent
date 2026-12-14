@@ -10,6 +10,7 @@ import {
   claimGroups,
   competencyAsk,
   competencyAsks,
+  linkItem,
   openClaims,
   PORTAL_TOKEN_DAYS,
   REISSUABLE,
@@ -21,6 +22,7 @@ import {
   type RequestStatus,
 } from '../domain/request.ts';
 import type { CandidateJob, EvidenceStore } from './evidence.ts';
+import type { LinkReadStore } from './linkRead.ts';
 import type { MappingStore } from './mapping.ts';
 import { listedProfileClaims, type ProfileExpansionStore } from './profileExpansion.ts';
 import type { ApprovedRubricPort } from './repositoryRead.ts';
@@ -214,6 +216,8 @@ export type RequestPorts = {
   followUpSettings(ctx: WorkspaceContext): Promise<FollowUpPolicy>;
   mappingStoreFor(tx: Tx): Pick<MappingStore, 'newest'>;
   profileStoreFor(tx: Tx): Pick<ProfileExpansionStore, 'listForCandidate'>;
+  /** The link reads, to check a link item names an unreadable CV link of this candidate (AIV-P1-500). */
+  linkStoreFor(tx: Tx): Pick<LinkReadStore, 'find'>;
   /** The candidate's application for the job, as the intake resolver sees it for the member; null when none. */
   candidateJob: CandidateJob;
   /**
@@ -246,6 +250,7 @@ export function requestUseCases(ports: RequestPorts) {
     followUpSettings,
     approvedRubric,
     candidateJob,
+    linkStoreFor,
   } = ports;
 
   const loadDraft = async (ctx: WorkspaceContext, requestId: string) => {
@@ -318,6 +323,10 @@ export function requestUseCases(ports: RequestPorts) {
             followUpAfterDays: policy.afterDays,
             followUpMaxCount,
             channel,
+            // The link items by source id (AIV-P1-500): opaque ids, never the address.
+            ...(found.items.some((i) => i.sourceId) && {
+              linkSources: found.items.flatMap((i) => (i.sourceId ? [i.sourceId] : [])).join(','),
+            }),
             // Whether the listed-profile item went out or the person left it out (AIV-P1-210).
             ...(hadListedProfile && { listedProfile: found.listedProfile !== null }),
             ...(send.connector && { via: 'connector', client: send.connector.client, tool: send.connector.tool }),
@@ -336,13 +345,15 @@ export function requestUseCases(ports: RequestPorts) {
      * read, one listed-profile item (AIV-P1-210); with the default follow-up policy. With `competencyId` (a matrix cell,
      * AIV-P1-455) it asks for that competency unless an open claim already does, and joins the candidate's open draft
      * for the job (audited `evidence_request.edited`; nothing changes, nor is audited, when it already asks about it); a
-     * request already sent is returned unchanged. Throws `EvidenceError('not_on_rubric')` for a competency not on the
+     * request already sent is returned unchanged. With `linkSourceId` (AIV-P1-500) it adds the link item for a CV link
+     * that could not be read, the same way (one per source per request); `link_not_requestable` for any other source.
+     * Throws `EvidenceError('not_on_rubric')` for a competency not on the
      * approved rubric, `nothing_to_request` "Nothing rests on a claim for this job" and creates nothing when there is
      * nothing to ask, and `open_request` when the candidate already has an open request for the job.
      */
     async createDraftRequest(
       ctx: WorkspaceContext,
-      input: { candidateId: string; jobId: string; competencyId?: string },
+      input: { candidateId: string; jobId: string; competencyId?: string; linkSourceId?: string },
     ): Promise<EvidenceRequestView> {
       // The candidate's application for the job (the intake resolver): a job-scoped member is checked on it.
       const job = await candidateJob(ctx, input.candidateId, input.jobId);
@@ -354,18 +365,30 @@ export function requestUseCases(ports: RequestPorts) {
       const asked =
         input.competencyId === undefined ? null : rubric?.competencies.find((c) => c.id === input.competencyId);
       if (asked === undefined) throw new EvidenceError('not_on_rubric');
+      // SAFETY: a link item names a CV link of this candidate that could not be read, never any other source (AIV-P1-500).
+      const linkSource =
+        input.linkSourceId === undefined ? null : await linkStoreFor(ctx.tx).find(ctx.workspaceId, input.linkSourceId);
+      if (input.linkSourceId !== undefined) {
+        const read = linkSource?.read;
+        if (read?.candidateId !== input.candidateId || read.via !== 'cv' || read.status !== 'not_reachable')
+          throw new EvidenceError('link_not_requestable');
+      }
+      const links = linkSource ? [linkItem(linkSource.read.sourceId, linkSource.read.url)] : [];
       const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId: input.candidateId }, input.jobId);
       const claims = openClaims(input.jobId, stored);
-      const asks = asked
-        ? claims.some((c) => c.competencyId === asked.id)
-          ? []
-          : [competencyAsk(asked)]
-        : competencyAsks(input.jobId, rubric?.competencies ?? [], stored, claims);
-      if (asked) {
+      const asks = linkSource
+        ? []
+        : asked
+          ? claims.some((c) => c.competencyId === asked.id)
+            ? []
+            : [competencyAsk(asked)]
+          : competencyAsks(input.jobId, rubric?.competencies ?? [], stored, claims);
+      if (asked || linkSource) {
         if (!job) throw new EvidenceError('not_found');
         const open = await requestStoreFor(ctx.tx).getOpen(ctx.workspaceId, input.candidateId, input.jobId);
         if (open) {
-          const added = asks.filter((a) => !open.items.some((i) => i.competencyId === a.competencyId));
+          // The same competency or link is never asked twice in one request.
+          const added = [...asks, ...links].filter((a) => !open.items.some((i) => i.competencyId === a.competencyId));
           if (open.status !== 'draft' || added.length === 0) return open;
           const store = requestStoreFor(ctx.tx);
           // A second click racing the first adds nothing and audits nothing.
@@ -376,15 +399,20 @@ export function requestUseCases(ports: RequestPorts) {
             action: 'evidence_request.edited',
             subject: { type: 'evidence_request', id: open.id },
             // Counts only, never the ask's text (AGENTS.md 1.2).
-            after: { status: 'draft', asks: added.length, ...(cleared && { messageCleared: true }) },
+            after: {
+              status: 'draft',
+              asks: added.filter((a) => !a.sourceId).length,
+              ...(links.length > 0 && { links: added.length }),
+              ...(cleared && { messageCleared: true }),
+            },
           });
           return { ...open, ...(cleared && { message: null }), items: [...open.items, ...added] };
         }
       }
       // SAFETY: asks name the job's rubric, so only for a candidate on that job: an id from another workspace, or of
       // someone never on the job, drafts nothing (AGENTS.md 1.3, 1.4). Claims need no such check: they are her items.
-      if (asks.length > 0 && !job) throw new EvidenceError('not_found');
-      const items = [...claims, ...asks];
+      if ((asks.length > 0 || links.length > 0) && !job) throw new EvidenceError('not_found');
+      const items = [...claims, ...asks, ...links];
       // At most one per request (the table's key): the first by login.
       const [listed] = listedProfileClaims(
         await profileStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, input.candidateId),
@@ -419,6 +447,7 @@ export function requestUseCases(ports: RequestPorts) {
           jobId: request.jobId,
           items: items.length,
           ...(asks.length > 0 && { asks: asks.length }),
+          ...(links.length > 0 && { links: links.length }),
           ...(listedProfile && { listedProfile: true }),
           // That it asks, never the login (AGENTS.md 1.2).
           ...(loginSourceId && { confirmLogin: true }),

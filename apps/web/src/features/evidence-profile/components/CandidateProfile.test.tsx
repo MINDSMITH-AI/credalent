@@ -377,12 +377,15 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     const onRequest = vi.fn();
     show(
       ready(scored, null, {
-        cvLinks: [{ sourceId: 'c1', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'not_found' }],
+        cvLinks: [
+          { sourceId: 'c1', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'not_found', via: 'cv' },
+          { sourceId: 'c2', url: 'https://169.254.169.254/latest/meta-data', reason: 'refused_address', via: 'portal' },
+        ],
         cvLinksNotRead: 3,
       }),
       false,
       undefined,
-      { actions: actions({ requestEvidence: onRequest }) },
+      { actions: actions({ requestLink: onRequest }) },
     );
     const link = screen.getByRole('article', { name: 'Link listed, could not be read: the page was not found' });
     within(link).getByText('https://portfolio.credalent.example/tarek/gone');
@@ -390,7 +393,11 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     expect(link.querySelector('mark')).toBeNull();
     screen.getByText('3 more links in the CV were not read');
     fireEvent.click(within(link).getByRole('button', { name: 'Ask the candidate for this work another way' }));
-    expect(onRequest).toHaveBeenCalledOnce();
+    // The request item is for this very link (AIV-P1-500).
+    expect(onRequest).toHaveBeenCalledExactlyOnceWith('c1');
+    // An answer link the reader refused is listed the same way, with its reason, and offers no second request.
+    const answer = screen.getByRole('article', { name: 'Link listed, could not be read: this address is not allowed' });
+    expect(within(answer).queryByRole('button')).toBeNull();
   });
 
   // AIV-P1-469: a link a member added says who added it, when, and that it is being read; never "verified".

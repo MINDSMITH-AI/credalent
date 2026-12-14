@@ -27,6 +27,7 @@ const page = {
       claim: 'I cut cost per request by 40%.',
       listedProfile: false,
       ask: false,
+      link: false,
     },
   ],
   answers: [],
@@ -99,6 +100,7 @@ describe('Scenario: The candidate gives a repository link in its own slot', () =
         claim: 'I built a Gulf Arabic evaluation set.',
         listedProfile: false,
         ask: false,
+        link: false,
       },
       {
         competencyId: E1,
@@ -107,6 +109,7 @@ describe('Scenario: The candidate gives a repository link in its own slot', () =
         claim: 'maria-santos-credalent-example',
         listedProfile: true,
         ask: false,
+        link: false,
       },
     ],
   };
@@ -322,6 +325,7 @@ describe('the portal page: a competency ask', () => {
       claim: 'Eval sets and retrieval metrics, and how they changed decisions',
       listedProfile: false,
       ask: true,
+      link: false,
     };
     const asked = { ...page, candidateName: 'Maria Santos', items: [ask] };
     show(model({ items: { [C1]: item() } }), asked);

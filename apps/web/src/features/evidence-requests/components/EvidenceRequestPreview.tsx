@@ -148,7 +148,8 @@ function Card({ view }: { view: RequestPreviewView }) {
           ? t(view.canSend ? 'consequenceOne' : 'consequenceLink', {
               count: one.competencies,
               asks: one.asks.length,
-              profileOnly: one.competencies === 0 && one.asks.length === 0 ? 'yes' : 'no',
+              links: one.links.length,
+              profileOnly: one.competencies === 0 && one.asks.length === 0 && one.links.length === 0 ? 'yes' : 'no',
             })
           : !view.canSend
             ? t('consequenceOff')
@@ -316,7 +317,7 @@ function Message({
 function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
   const id = useId();
-  const { claims, asks, listedProfile, confirmLogin } = person;
+  const { claims, asks, links, listedProfile, confirmLogin } = person;
   return (
     <section aria-labelledby={id} className="mt-3 flex flex-col gap-1.5">
       <h3 id={id} className="text-meta font-semibold text-text">
@@ -331,10 +332,17 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
             {t('items.nothingOnFile', { competency: ask.name ?? t('items.thisCompetency'), expected: ask.expected })}
           </li>
         ))}
+        {links.map((url, i) => (
+          <li key={`link-${i}`}>
+            {/* A CV link is the recruiter's to see here, never in the message (AIV-P1-500); the item is always sent. */}
+            <Checkbox label={t('items.link')} checked disabled />
+            <span className="block ps-7 font-mono text-meta break-all text-text-2">{url}</span>
+          </li>
+        ))}
         {listedProfile !== null && (
           <li>
             {/* The only item cannot be left out: there would be nothing to send. */}
-            {claims.length === 0 && asks.length === 0 ? (
+            {claims.length === 0 && asks.length === 0 && links.length === 0 ? (
               t('items.listedProfile')
             ) : (
               <Checkbox
@@ -347,7 +355,7 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
         )}
         {confirmLogin && <li>{t('items.confirmLogin')}</li>}
       </ol>
-      {listedProfile !== null && claims.length + asks.length > 0 && (
+      {listedProfile !== null && claims.length + asks.length + links.length > 0 && (
         <p className="text-meta text-text-2">{t('items.leaveOut')}</p>
       )}
     </section>

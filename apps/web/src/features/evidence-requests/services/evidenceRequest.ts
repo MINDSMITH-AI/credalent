@@ -46,7 +46,7 @@ const failed = (area: string, error: unknown) =>
 export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> {
   const parsed = openInput.safeParse(input);
   if (!parsed.success) notFound();
-  const { candidateId, jobId, competencyId } = parsed.data;
+  const { candidateId, jobId, competencyId, linkSourceId } = parsed.data;
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => {
@@ -54,11 +54,18 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
         // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
         noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
-        // One competency's ask joins the open draft, or starts one; a sent request comes back unchanged (AIV-P1-455).
-        request: competencyId
-          ? await evidence.createDraftRequest(ctx, { candidateId, jobId, competencyId })
-          : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
-            (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
+        // One competency's ask, or one unreadable CV link's item (AIV-P1-500), joins the open draft, or starts one; a
+        // sent request comes back unchanged (AIV-P1-455).
+        request:
+          competencyId || linkSourceId
+            ? await evidence.createDraftRequest(ctx, {
+                candidateId,
+                jobId,
+                ...(competencyId && { competencyId }),
+                ...(linkSourceId && { linkSourceId }),
+              })
+            : ((await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
+              (await evidence.createDraftRequest(ctx, { candidateId, jobId }))),
       };
     });
     if (!opened) forbidden();
@@ -75,7 +82,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
       ? ((await inActiveWorkspace((ctx) => getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)))
           ?.value?.competencies ?? [])
       : [];
-    const { claims, asks } = requestItems(inAskOrder(request.items, rubric), rubric);
+    const { claims, asks, links } = requestItems(inAskOrder(request.items, rubric), rubric);
     const listedProfile = request.listedProfile !== null;
     const confirmLogin = !!request.loginSourceId;
     return {
@@ -85,6 +92,7 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
         saved: request.message,
         claims,
         asks,
+        links,
         drafted,
         listedProfile,
         confirmLogin,

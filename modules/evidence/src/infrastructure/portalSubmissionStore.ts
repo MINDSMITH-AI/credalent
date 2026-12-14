@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
 import {
@@ -108,7 +108,26 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       const rows = await tx
         .select({ sourceId: portalSubmission.sourceId, competencyId: portalSubmission.competencyId })
         .from(portalSubmission)
-        .where(and(eq(portalSubmission.workspaceId, workspaceId), eq(portalSubmission.candidateId, candidateId)));
+        .where(
+          and(
+            eq(portalSubmission.workspaceId, workspaceId),
+            eq(portalSubmission.candidateId, candidateId),
+            // A link item's answer (AIV-P1-500) names no competency, so the source it makes maps to any of them.
+            notExists(
+              tx
+                .select({ one: sql`1` })
+                .from(requestItem)
+                .where(
+                  and(
+                    eq(requestItem.workspaceId, portalSubmission.workspaceId),
+                    eq(requestItem.requestId, portalSubmission.requestId),
+                    eq(requestItem.competencyId, portalSubmission.competencyId),
+                    eq(requestItem.kind, 'link'),
+                  ),
+                ),
+            ),
+          ),
+        );
       for (const { sourceId, competencyId } of rows)
         requested.set(sourceId, (requested.get(sourceId) ?? new Set()).add(competencyId));
       const deferred = await tx
@@ -200,7 +219,15 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
             eq(requestAnswer.competencyId, requestItem.competencyId),
           ),
         )
-        .where(and(eq(requestItem.workspaceId, workspaceId), eq(requestItem.requestId, sent.id)));
+        // shortcut: a link item's answer (AIV-P1-500) names no competency, so it is not a row here; its source is listed
+        // with the profile's links. Add a row if recruiters want it under "Answers to your request".
+        .where(
+          and(
+            eq(requestItem.workspaceId, workspaceId),
+            eq(requestItem.requestId, sent.id),
+            ne(requestItem.kind, 'link'),
+          ),
+        );
       const made = await tx
         .select({ competencyId: portalSubmission.competencyId, sourceId: portalSubmission.sourceId })
         .from(portalSubmission)
