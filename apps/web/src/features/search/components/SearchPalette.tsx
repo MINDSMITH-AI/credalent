@@ -3,7 +3,8 @@
 // AIV-P1-049: the top-bar search, from the Desk and Main artboards' search field (docs/01-design/artboards/Desk.dc.html).
 // No artboard draws the results. Deviations:
 // - the field is a button that looks like the artboard's field and opens a palette (the shared Dialog) with the real
-//   search box: one keyboard path, and "/" opens it too;
+//   search box: one keyboard path; "/", Cmd+K and Ctrl+K open it, and the hint reads "/ or ⌘K" (AIV-P1-494) as plain
+//   text, not the R-Desk artboard's "⌘ K" chip;
 // - it reads "Search jobs and candidates", not "Search roles, candidates, evidence": the catalogue never calls a job a
 //   role, and evidence by meaning came later (AIV-P1-162);
 //   naming evidence too is AIV-P1-320 (#1151), with the Linux baselines of the top bar it re-draws;

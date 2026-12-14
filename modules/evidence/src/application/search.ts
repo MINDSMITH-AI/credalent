@@ -6,7 +6,8 @@ import type { EvidenceItemView, Ports } from './evidence.ts';
 
 // AIV-P1-162: evidence found by meaning from the top-bar search. Each recorded item's source label and excerpt is
 // indexed after its source commits (`indexEvidence`, the `evidence.search.index` job); @credalent/ai redacts the
-// candidate's identifiers before anything is embedded. Search reads only what the member may see. It ranks nothing:
+// candidate's identifiers before anything is embedded. A hit is shown only when it holds every word of the query
+// (`matchesAllTerms`), so evidence search is a keyword match among the nearest vectors. Search reads only what the member may see. It ranks nothing:
 // no score, rank or stage reads it.
 
 /** The vectors' owner module in `search.chunk`. */
@@ -69,6 +70,8 @@ const anchorOf = (item: EvidenceItemView, profile: readonly EvidenceItemView[]) 
   return (onCard.find((i) => i.id === item.id) ?? quoting ?? fromSource[0])?.id ?? null;
 };
 
+const STOP_WORDS = ['a', 'an', 'and', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with'];
+
 const termsOf = (text: string) =>
   (
     text
@@ -83,11 +86,15 @@ const termsOf = (text: string) =>
  * letters or more matches a word that starts with it or that it starts with; a shorter word must match exactly. The
  * nearest vectors always exist, so this is what makes an unrelated query find nothing.
  */
-// shortcut: a suffix strip and a prefix rule, English only; a PostgreSQL full-text rank threshold when the pilot's
-// queries need typo or Arabic handling.
-export function matchesAllTerms(query: string, text: string): boolean {
+// shortcut: a suffix strip and a prefix rule (loose: "postgres" matches "post"), English only, applied to the 20 nearest
+// vectors (OVERFETCH) so an item outside them is missed; a PostgreSQL full-text query in the store when the pilot's
+// queries need typo or Arabic handling or recall on a large workspace.
+export function matchesAllTerms(query: string, text: string, names: readonly string[] = []): boolean {
   const words = termsOf(text);
-  const terms = termsOf(query);
+  // Stop words and the workspace's own people's names are not content: a name never occurs in an excerpt (names are
+  // redacted before embedding), so "Sara evaluation harness" must find the harness, and "Fatima" alone finds no evidence.
+  const skip = new Set([...STOP_WORDS, ...termsOf(names.join(' '))]);
+  const terms = termsOf(query).filter((term) => !skip.has(term));
   return (
     terms.length > 0 &&
     terms.every((term) =>
@@ -119,12 +126,13 @@ export function searchUseCases({ storeFor, authorize, candidateJob, search }: Se
       if (jobOf.size === 0) return { status: 'found', hits: [] };
       if (!search) return { status: 'unavailable' };
       let found: { ownerId: string }[];
+      // Every name in the workspace, not only the member's applicants: no name a query holds reaches the model.
+      const names = await search.names(ctx.tx, ctx.workspaceId);
       try {
-        // Every name in the workspace, not only the member's applicants: no name a query holds reaches the model.
         found = await search.searchSimilar(ctx.workspaceId, input.query, {
           ownerModule: SEARCH_OWNER,
           limit: OVERFETCH,
-          names: await search.names(ctx.tx, ctx.workspaceId),
+          names,
         });
       } catch (error) {
         if (error instanceof AiUnavailable || error instanceof BudgetExceeded) return { status: 'unavailable' };
@@ -141,7 +149,7 @@ export function searchUseCases({ storeFor, authorize, candidateJob, search }: Se
       for (const id of ids) {
         const item = items.get(id);
         const jobId = item && jobOf.get(item.candidateId);
-        if (!item || !jobId || !matchesAllTerms(input.query, `${item.source.label} ${item.excerpt}`)) continue;
+        if (!item || !jobId || !matchesAllTerms(input.query, `${item.source.label} ${item.excerpt}`, names)) continue;
         let visible = seen.get(item.candidateId);
         if (visible === undefined) seen.set(item.candidateId, (visible = await mayView(ctx, item.candidateId, jobId)));
         if (!visible) continue;

@@ -155,6 +155,9 @@ describe('indexEvidence', () => {
 describe('Scenario: A nonsense query finds nothing; every query word must match (AIV-P1-494)', () => {
   it.each([
     ['evaluation harness', 'llm-eval-harness authored 412 of 460 commits', true],
+    ['commits of the harness', 'llm-eval-harness authored 412 of 460 commits', true],
+    ['Sara evaluation harness', 'llm-eval-harness authored 412 of 460 commits', true],
+    ['Sara', 'llm-eval-harness authored 412 of 460 commits', false],
     ['harnesses', 'llm-eval-harness', true],
     ['Postgres', 'Led the Postgres migration', true],
     ['zzqxv<script>', 'llm-eval-harness authored 412 of 460 commits', false],
@@ -162,7 +165,7 @@ describe('Scenario: A nonsense query finds nothing; every query word must match 
     ['ai', 'built an air filter', false],
     ['   ', 'anything', false],
   ])('%j in %j: %s', (query, text, expected) => {
-    expect(matchesAllTerms(query, text)).toBe(expected);
+    expect(matchesAllTerms(query, text, ['Sara Al Qahtani'])).toBe(expected);
   });
 
   // SAFETY: mutation check: removed the matchesAllTerms test in searchEvidence -> this test failed (the unrelated item returned)

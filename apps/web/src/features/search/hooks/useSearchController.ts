@@ -38,13 +38,17 @@ export function useSearchController(
     setEvidence([]);
   };
 
-  // shortcut: "/" is a one-key shortcut the ticket asks for, with no way yet to turn it off (WCAG 2.1.4); add a member
+  // shortcut: "/" is a one-key shortcut with no way yet to turn it off (WCAG 2.1.4); add a member
   // setting to turn it off when speech-input users report it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || typing(event.target)) return;
       const slash = event.key === '/' && !event.metaKey && !event.ctrlKey;
-      const chord = event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey);
+      // `code` too: on an Arabic layout the K key reports another letter.
+      const chord =
+        (event.key.toLowerCase() === 'k' || event.code === 'KeyK') &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey;
       if (!slash && !chord) return;
       event.preventDefault();
       setOpen(true);
