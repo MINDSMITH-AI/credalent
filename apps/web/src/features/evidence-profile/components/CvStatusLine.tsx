@@ -73,7 +73,7 @@ export function CvStatusLine({
         <Link
           href={cv.anotherCv as Route}
           aria-label={t('anotherCvFor', { name })}
-          className="text-meta font-semibold text-text underline underline-offset-2"
+          className="text-meta font-bold text-text underline underline-offset-2"
         >
           {t('anotherCv')}
         </Link>

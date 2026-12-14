@@ -84,7 +84,7 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 /** The artboard's 760 px column with fluid gutters. */
 const column = 'mx-auto w-full max-w-190 px-[clamp(20px,4vw,40px)]';
 
-const logo = 'flex items-center gap-2.5 font-display text-[20px] font-bold tracking-[-0.01em] text-text';
+const logo = 'flex items-center gap-2.5 font-display text-section font-bold tracking-tight text-text';
 
 /**
  * The page's frame: the header with the logo and, once a link opened, the request's job. In the recruiter's preview it
@@ -120,7 +120,7 @@ export function PortalFrame({
         alt=""
         width={34}
         height={34}
-        className="rounded-[9px] ring-1 ring-border-strong"
+        className="rounded-control ring-1 ring-border-strong"
       />
       {t('shell.wordmark')}
     </>
@@ -187,10 +187,8 @@ export function PortalGone({ message }: { message: string }) {
   const t = useTranslations('portal');
   return (
     <PortalFrame>
-      <h1 className="font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
-        {t('pageTitle')}
-      </h1>
-      <p className="max-w-[62ch] text-[16px] leading-6 text-text-2">{message}</p>
+      <h1 className="font-display text-hero font-bold text-balance">{t('pageTitle')}</h1>
+      <p className="max-w-[62ch] text-lead leading-6 text-text-2">{message}</p>
     </PortalFrame>
   );
 }
@@ -221,7 +219,7 @@ export function PortalPage({
     >
       {model.preview && <Note>{t('previewNote', { named, firstName })}</Note>}
       <div className="flex flex-col gap-2.5">
-        <h1 className="font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
+        <h1 className="font-display text-hero font-bold text-balance">
           {t('heading', {
             named,
             firstName,
@@ -230,7 +228,7 @@ export function PortalPage({
             told: page.items.every((item) => item.ask || item.link) ? 'no' : 'yes',
           })}
         </h1>
-        <p className="max-w-[62ch] text-[16px] leading-6 text-text-2">{t('lead', { jobTitle: page.jobTitle })}</p>
+        <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
       {!sent && (
         <form
@@ -279,17 +277,15 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
   return (
     <PortalFrame header={t('header', { jobTitle: page.jobTitle })} branding={branding}>
       <div className="flex flex-col gap-2.5">
-        <h1 className="font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
-          {t('sentHeading')}
-        </h1>
-        <p className="max-w-[62ch] text-[16px] leading-6 text-text-2">{t('sentLead', { jobTitle: page.jobTitle })}</p>
+        <h1 className="font-display text-hero font-bold text-balance">{t('sentHeading')}</h1>
+        <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('sentLead', { jobTitle: page.jobTitle })}</p>
       </div>
       {!deleted && (
         <Card contentClassName="flex flex-col gap-3">
           <p className="max-w-[62ch]">{t('deleteLead', { jobTitle: page.jobTitle })}</p>
           {phase === 'confirming' || phase === 'deleting' ? (
             <fieldset className="flex flex-col gap-3">
-              <legend className="mb-3 font-semibold">{t('deleteConfirm')}</legend>
+              <legend className="mb-3 font-bold">{t('deleteConfirm')}</legend>
               <div className="flex flex-wrap gap-2">
                 {/* Not `disabled` while busy, so focus stays on the button; the hook makes a second press a no-op. */}
                 <Button

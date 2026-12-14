@@ -1,6 +1,7 @@
 import 'server-only';
 import { isReachable } from '@credalent/db/client';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import tokens from '@credalent/tokens/tokens.json' with { type: 'json' };
 import { getProbeDb } from './db';
 import { env } from './env';
 
@@ -20,10 +21,10 @@ export async function siteUnavailable(now = Date.now()): Promise<boolean> {
 }
 
 const HEADERS = { 'Retry-After': '30', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' };
-// The shared Logo's mark (packages/ui Logo.tsx) inline, with system colours: this page loads no stylesheet. #FFE873 is the
-// highlighter tick, the logo's fixed exception.
-const MARK =
-  '<svg aria-hidden="true" viewBox="0 0 512 512" width="32" height="32" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect width="512" height="512" rx="128" fill="CanvasText"/><path d="M329 162A119 119 0 1 0 329 350" stroke-width="48" stroke="Canvas"/><path d="M198 256l50 48 118-97" stroke-width="46" stroke="#FFE873"/></svg>';
+// The shared Logo's mark (packages/ui Logo.tsx) inline: this page loads no stylesheet, so the cobalt tile, white C and
+// mint tick take their values from the tokens package.
+const { brand, 'on-brand': onBrand, 'brand-mint': mint } = tokens.color.light;
+const MARK = `<svg aria-hidden="true" viewBox="0 0 40 40" width="32" height="32" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect width="40" height="40" rx="12" fill="${brand}"/><path d="M25 10a11.3 11.3 0 1 0 3.4 17.8" stroke="${onBrand}"/><path d="m16 19 4.6 4.6L32 12" stroke="${mint}"/></svg>`;
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** The 503 for a path: JSON for the API, a self-contained branded page for everything else (no stylesheet to fail). */

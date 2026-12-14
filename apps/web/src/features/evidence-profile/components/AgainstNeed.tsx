@@ -1,7 +1,9 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, NeedVsProvenBar } from '@credalent/ui';
+import { Button, Card, ClaimHatch, IconButton, NeedVsProvenBar } from '@credalent/ui';
+import { ChartBar, Radar as RadarIcon } from 'lucide-react';
+import { useId, useState } from 'react';
 import {
   claimedLevels,
   needSummary,
@@ -12,50 +14,48 @@ import {
   type NeedRow,
 } from '../domain/needs.ts';
 
-// AIV-P1-044: "Against what the job needs" of the Candidate artboard (docs/01-design/artboards/Candidate.dc.html): the
-// heading and intro, the radar of proven, claimed and needed levels with its legend, then "At the needed level on 4 of 6
-// competencies", one need-versus-proven bar per competency and the footnote.
+// AIV-P1-044, AIV-P1-530: "Against what the job needs" of the Candidate artboard. The radar of covered, claimed and
+// needed levels is the default view; an icon button switches to "At the needed level on 3 of 8 competencies", one
+// need-versus-proven bar per competency, and back. The choice is not remembered: every visit starts on the radar.
 // Deviations, each for a rule, the data or the shared components:
-// - a row is the shared NeedVsProvenBar (AIV-P0-023), which wraps (name, bar, verdict) where the artboard draws a
-//   three-column grid: the shared component is used as it is, never copied (AGENTS.md 4);
-// - a bar's text equivalent is "Cost and reliability: proven 1, claimed 4, job needs 2" (the ticket's Gherkin), not the
-//   artboard's "Proven 1 of 5, claimed 4, the job needs 2": it names its competency, so it reads alone;
-// - the rows and the radar's axes are in the order of "Competency by competency" (heaviest first, the rubric's order
-//   between equal weights), so the artboard's "Product judgement" before "Cost and reliability" can come out reversed;
-// - the radar's axis labels are the rubric's competency names on up to three lines of 18 characters, in ink, not the
-//   artboard's hand-shortened "LLM in production" or "Arabic NLP" in muted grey: nothing stores a short name, and a
-//   label must stay whole inside the chart in light and dark (AIV-P1-165 §11, AIV-P1-172). The box is 20 taller than
-//   the artboard's to hold three lines. Each label is a tab stop with a title and accessible name in full (only a name
-//   too long for three lines ends in "…"), so the chart is a labelled group, not one image;
-// - the dashed "Claimed" outline is drawn at max(proven, claimed) on every axis, with a dot where the claim is above
-//   what is proven (AIV-P1-172): the artboard draws only claims above proven, so it has no dots;
-// - the radar's text equivalent says "6 competencies", not "six target competencies", and names each competency with
-//   all three of its levels, not three separate lists: one message that reads right for any number of them;
-// - with fewer than three competencies there is no radar, legend or "proven shape" sentence: two axes enclose no
-//   shape. The artboard draws only six;
-// - the legend's "Proven by evidence" swatch is the radar's own fill and outline (12% ink, solid ink edge); the
-//   artboard's swatch fades its edge with the fill, which matches nothing in the chart;
-// - the footnote's "The two gaps would close if her claims hold" says "their" (a person's gender is not recorded), is
-//   left out when there is no gap or no claim reaches a need, and reads "1 of the 2 gaps would close…" when only some
-//   do: the artboard draws one case, and a claim that does not reach the need closes nothing (AGENTS.md 1.6);
-// - the padding is the shared Card's 16 px, not 24 px, and the summary is the 16 px card heading, not 15 px:
-//   @credalent/ui and the tokens have neither;
-// - AIV-P1-257 (owner's word, 4 Dec 2026): a row nothing was inspected for reads "Not inspected yet" or "Not inspected
-//   yet · claimed" on the shared Chip's neutral tone, where the artboard draws a warning "N short" chip on every row
-//   below the need: with nothing looked at there is no shortfall to report (AGENTS.md 1.6). Every other verdict keeps
-//   the Chip's "ok" and "warn" tones as drawn (chip-ok, chip-warn), each with its icon and words; the bars and the
-//   radar are neutral ink;
-// - AIV-P1-455: a row nothing was inspected for carries "Request evidence" for that competency, which the artboard does
-//   not draw. The evidence matrix's per-cell request it replaces is gone from the numeric Evidence page (its squares are
-//   13 px, under the 40 px target), so the per-competency ask lives on the candidate's own competency rows.
+// - one view at a time with a switch (owner, 14 Dec 2026), where the artboard draws the two side by side;
+// - covered by evidence is light green with an outline and the job need a cobalt line (owner, DESIGN.md), where
+//   backed is cobalt everywhere else; a claim is the hatch with a dashed edge, never green, and counts 0;
+// - the radar view lists the competencies nothing was inspected for under the chart, with their "Request evidence",
+//   so that action is not hidden behind the switch;
+// - a bar's text equivalent is "Cost and reliability: proven 1, claimed 4, job needs 2" (the ticket's Gherkin);
+// - rows and axes are in the order of "Competency by competency" (heaviest first);
+// - with fewer than three competencies there is only the bars view and no switch: two axes enclose no shape;
+// - the footnote says "their claims", is left out when no claim reaches a need, and reads "1 of the 2 gaps would
+//   close…" when only some do (AGENTS.md 1.6);
+// - AIV-P1-257: a row nothing was inspected for reads "Not inspected yet" (neutral), never "N short";
+// - AIV-P1-455: such a row carries "Request evidence" for that competency; it opens a preview and sends nothing.
+
+const swatch = 'h-2.5 w-4.5 rounded-xs';
 
 function Radar({ rows }: { rows: readonly NeedRow[] }) {
   const t = useTranslations('againstNeed');
+  const hatch = useId();
   const n = rows.length;
   const rings = Array.from({ length: RADAR.levels }, (_, i) => i + 1);
+  const covered = radarShape(rows.map((row) => row.proven));
+  const claim = radarShape(claimedLevels(rows));
+  const labels = rows.map((row, i) => {
+    const [x, y] = radarPoint(i, n, RADAR.r + 16);
+    const lines = radarLabel(row.name);
+    // Lines are 16 apart; above the centre they grow upward, below it downward, so they stay clear of the rings.
+    const above = y < RADAR.cy - 4;
+    const below = y > RADAR.cy + 4;
+    const first = y + 4 - (above ? (lines.length - 1) * 16 : below ? -8 : (lines.length - 1) * 8);
+    const side = Math.round(x - RADAR.cx);
+    return { row, x, lines, first, anchor: Math.abs(side) < 4 ? 'middle' : side > 0 ? 'start' : 'end' } as const;
+  });
+  // The box grows to hold the tallest label, so no name is ever clipped.
+  const top = Math.min(0, ...labels.map((l) => l.first - 16));
+  const bottom = Math.max(RADAR.height, ...labels.map((l) => l.first + l.lines.length * 16));
   return (
     <svg
-      viewBox={`0 0 ${RADAR.width} ${RADAR.height}`}
+      viewBox={`0 ${top} ${RADAR.width} ${bottom - top}`}
       // A group, not an image: its axis labels are tab stops (AIV-P1-172). The label still names every competency.
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart has no HTML grouping tag
       role="group"
@@ -63,8 +63,20 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
         count: n,
         levels: rows.map(({ name, proven, claimed, needed }) => t('bar', { name, proven, claimed, needed })).join('; '),
       })}
-      className="block h-auto w-full max-w-130"
+      className="mx-auto block h-auto w-full max-w-180"
     >
+      <ClaimHatch id={hatch} />
+      {/* SAFETY: the claim lies under the covered shape, which is masked out of it first, so a claim never shows as
+          covered and never widens the green (AGENTS.md 1.6). */}
+      <polygon
+        data-part="claimed"
+        points={claim}
+        fill={`url(#${hatch})`}
+        strokeWidth="1.5"
+        strokeDasharray="4 4"
+        className="stroke-claim-b"
+      />
+      <polygon points={covered} className="fill-surface" />
       {rings.map((level) => (
         <polygon
           key={level}
@@ -89,66 +101,53 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
         );
       })}
       <polygon
+        data-part="covered"
+        points={covered}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+        className="fill-ok-border/60 stroke-ok-text"
+      />
+      <polygon
+        data-part="need"
         points={radarShape(rows.map((row) => row.needed))}
         fill="none"
-        strokeWidth="3"
+        strokeWidth="2.5"
         strokeLinejoin="round"
-        className="stroke-text-3"
+        className="stroke-score-fill"
       />
-      <polygon
-        points={radarShape(claimedLevels(rows))}
-        fill="none"
-        strokeWidth="1.5"
-        strokeDasharray="4 4"
-        className="stroke-text-2"
-      />
-      <polygon
-        points={radarShape(rows.map((row) => row.proven))}
-        strokeWidth="2"
-        strokeLinejoin="round"
-        className="fill-text/12 stroke-text"
-      />
+      {rows.map((row, i) => {
+        const [x, y] = radarPoint(i, n, (row.needed / RADAR.levels) * RADAR.r);
+        return <rect key={row.competencyId} x={x - 3.5} y={y - 3.5} width="7" height="7" className="fill-score-fill" />;
+      })}
       {rows.map((row, i) => {
         if (row.claimed <= row.proven) return null;
         const [x, y] = radarPoint(i, n, (row.claimed / RADAR.levels) * RADAR.r);
-        return <circle key={row.competencyId} cx={x} cy={y} r="3.5" className="fill-text-2" />;
-      })}
-      {rows.map((row, i) => {
-        // 24 past the outer ring, and 5 down so the text's middle, not its baseline, sits on the axis.
-        const [x, y] = radarPoint(i, n, RADAR.r + 24);
-        const side = Math.round(x - RADAR.cx);
-        const lines = radarLabel(row.name);
-        // Lines are 16 apart and centred on the axis; above the centre they grow upward, away from the rings.
-        const first = y + 5 - (lines.length - 1) * (y < RADAR.cy ? 16 : y > RADAR.cy ? 0 : 8);
-        const anchor = side === 0 ? 'middle' : side > 0 ? 'start' : 'end';
         return (
-          <g
-            key={row.competencyId}
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG label has no HTML tag; ARIA img names it
-            role="img"
-            aria-label={row.name}
-            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the axis label is reachable so its full name is announced (AIV-P1-172)
-            tabIndex={0}
-            className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            <title>{row.name}</title>
-            <text
-              // Logical anchors would flip with the page's direction; the chart's geometry does not.
-              textAnchor={anchor}
-              direction="ltr"
-              fontSize="13"
-              className="fill-text"
-            >
-              {lines.map((line, at) => (
-                <tspan key={`${at}:${line}`} x={x} y={first + at * 16}>
-                  {/* A line break is a word break: without the space, the text reads "inproduction". */}
-                  {at < lines.length - 1 ? `${line} ` : line}
-                </tspan>
-              ))}
-            </text>
-          </g>
+          <circle key={row.competencyId} cx={x} cy={y} r="4" strokeWidth="2" className="fill-surface stroke-claim-b" />
         );
       })}
+      {labels.map(({ row, x, lines, first, anchor }) => (
+        <g
+          key={row.competencyId}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG label has no HTML tag; ARIA img names it
+          role="img"
+          aria-label={row.name}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the axis label is reachable so its full name is announced (AIV-P1-172)
+          tabIndex={0}
+          className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <title>{row.name}</title>
+          {/* Logical anchors would flip with the page's direction; the chart's geometry does not. */}
+          <text textAnchor={anchor} direction="ltr" fontSize="13" className="fill-text">
+            {lines.map((line, at) => (
+              <tspan key={`${at}:${line}`} x={x} y={first + at * 16}>
+                {/* A line break is a word break: without the space, the text reads "inproduction". */}
+                {at < lines.length - 1 ? `${line} ` : line}
+              </tspan>
+            ))}
+          </text>
+        </g>
+      ))}
     </svg>
   );
 }
@@ -164,80 +163,115 @@ export function AgainstNeed({
   const t = useTranslations();
   const { meets, gaps, closing } = needSummary(rows);
   const charted = rows.length >= 3;
-  // Without the radar there is no left column to hold the title: it leads the list instead of leaving half the card empty.
-  const heading = (
-    <h2 id="needs" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
-      {t('againstNeed.title')}
-    </h2>
-  );
+  // The radar every time the profile opens: the choice is deliberately not stored.
+  const [bars, setBars] = useState(false);
+  const radar = charted && !bars;
+  const unseen = rows.filter((row) => row.inspected === false && row.proven < row.needed);
+  // Nothing inspected for it yet: ask the candidate for work that shows it (AIV-P1-455).
+  const request = (row: NeedRow) =>
+    onRequest && (
+      <Button
+        className="mb-2.5"
+        aria-label={t('againstNeed.requestFor', { name: row.name })}
+        onClick={() => onRequest(row.competencyId)}
+      >
+        {t('againstNeed.request')}
+      </Button>
+    );
   return (
     <Card>
-      <section aria-labelledby="needs" className="flex flex-wrap items-center gap-x-10 gap-y-6">
-        {charted && (
-          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
-            {heading}
+      <section aria-labelledby="needs" className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="needs" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
+            {t('againstNeed.title')}
+          </h2>
+          {charted && (
+            <IconButton
+              label={t(bars ? 'againstNeed.showRadar' : 'againstNeed.showBars')}
+              icon={
+                bars ? (
+                  <RadarIcon aria-hidden="true" className="size-4" />
+                ) : (
+                  <ChartBar aria-hidden="true" className="size-4" />
+                )
+              }
+              onClick={() => setBars(!bars)}
+            />
+          )}
+        </div>
+        {radar ? (
+          <>
             <Radar rows={rows} />
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="h-2.5 w-4.5 rounded-xs border-2 border-text bg-text/12" />
-                {t('againstNeed.legendProven')}
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="w-4.5 border-t-2 border-dashed border-text-2" />
-                {t('againstNeed.legendClaimed')}
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="w-4.5 border-t-3 border-text-3" />
-                {t('againstNeed.legendNeeded')}
-              </li>
+            {unseen.length > 0 && (
+              <ul className="flex flex-col">
+                {unseen.map((row) => (
+                  <li
+                    key={row.competencyId}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-2.5"
+                  >
+                    <span className="min-w-0 flex-1 basis-60">
+                      <span className="block text-body font-bold text-text">{row.name}</span>
+                      <span className="block pb-2.5 text-meta text-text-2">
+                        {t(row.claimed > 0 ? 'score.notInspectedClaimed' : 'score.notInspected')}
+                      </span>
+                    </span>
+                    {request(row)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col">
+            <h3 className="pb-2.5 text-card text-text">{t('againstNeed.summary', { meets, count: rows.length })}</h3>
+            <ul>
+              {rows.map((row) => (
+                <li key={row.competencyId} className="border-t border-border">
+                  <NeedVsProvenBar
+                    covered
+                    name={row.name}
+                    proven={row.proven}
+                    claimed={row.claimed}
+                    needed={row.needed}
+                    levelLabel={(v) => t('score.level', v)}
+                    barLabel={(v) => t('againstNeed.bar', { ...v, name: row.name })}
+                    aboveLabel={t('score.aboveNeed')}
+                    meetsLabel={t('score.meetsNeed')}
+                    shortLabel={(short, claimed) => t(claimed ? 'score.shortClaimed' : 'score.short', { short })}
+                    partlyLabel={(short) => t('score.shortPartlyClaimed', { short })}
+                    // SAFETY: only for a row nothing was inspected for; inspected work below the need stays "N short".
+                    notInspectedLabel={
+                      row.inspected === false
+                        ? (claimed) => t(claimed ? 'score.notInspectedClaimed' : 'score.notInspected')
+                        : undefined
+                    }
+                    unavailableLabel={t('score.unavailable')}
+                  />
+                  {row.inspected === false && row.proven < row.needed && request(row)}
+                </li>
+              ))}
             </ul>
           </div>
         )}
-        <div className="flex min-w-0 flex-[1.2_1_380px] flex-col">
-          {!charted && heading}
-          <h3 className="pb-2.5 text-card text-text">{t('againstNeed.summary', { meets, count: rows.length })}</h3>
-          <ul>
-            {rows.map((row) => (
-              <li key={row.competencyId} className="border-t border-border">
-                <NeedVsProvenBar
-                  name={row.name}
-                  proven={row.proven}
-                  claimed={row.claimed}
-                  needed={row.needed}
-                  levelLabel={(v) => t('score.level', v)}
-                  barLabel={(v) => t('againstNeed.bar', { ...v, name: row.name })}
-                  aboveLabel={t('score.aboveNeed')}
-                  meetsLabel={t('score.meetsNeed')}
-                  shortLabel={(short, claimed) => t(claimed ? 'score.shortClaimed' : 'score.short', { short })}
-                  partlyLabel={(short) => t('score.shortPartlyClaimed', { short })}
-                  // SAFETY: only for a row nothing was inspected for; inspected work below the need stays "N short".
-                  notInspectedLabel={
-                    row.inspected === false
-                      ? (claimed) => t(claimed ? 'score.notInspectedClaimed' : 'score.notInspected')
-                      : undefined
-                  }
-                  unavailableLabel={t('score.unavailable')}
-                />
-                {/* Nothing inspected for it yet: ask the candidate for work that shows it (AIV-P1-455). */}
-                {onRequest && row.inspected === false && row.proven < row.needed && (
-                  <Button
-                    size="compact"
-                    className="mb-2.5"
-                    aria-label={t('againstNeed.requestFor', { name: row.name })}
-                    onClick={() => onRequest(row.competencyId)}
-                  >
-                    {t('againstNeed.request')}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="border-t border-border pt-3 text-meta text-text-2">
-            {t('againstNeed.footnote')}
-            {closing > 0 &&
-              ` ${t(closing === gaps ? 'againstNeed.gapsClose' : 'againstNeed.gapsCloseSome', { gaps, closing })}`}
-          </p>
-        </div>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
+          <li className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className={`score-covered ${swatch}`} />
+            {t('againstNeed.legendProven')}
+          </li>
+          <li className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className="w-4.5 border-t-3 border-score-fill" />
+            {t('againstNeed.legendNeeded')}
+          </li>
+          <li className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className={`score-hatch ${swatch}`} />
+            {t('againstNeed.legendClaimed')}
+          </li>
+        </ul>
+        <p className="border-t border-border pt-3 text-meta text-text-2">
+          {t('againstNeed.footnote')}
+          {closing > 0 &&
+            ` ${t(closing === gaps ? 'againstNeed.gapsClose' : 'againstNeed.gapsCloseSome', { gaps, closing })}`}
+        </p>
       </section>
     </Card>
   );

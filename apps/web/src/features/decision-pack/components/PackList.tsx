@@ -14,7 +14,7 @@ export function PackList({ jobId, packs }: { jobId: string; packs: PackLink[] })
       {packs.map((p) => (
         <li key={p.id}>
           {/* packHref builds the path from opaque ids, which typed routes cannot check. */}
-          <Link href={packHref(jobId, p.id) as Route} className="font-semibold text-text underline underline-offset-3">
+          <Link href={packHref(jobId, p.id) as Route} className="font-bold text-text underline underline-offset-3">
             {p.name}
           </Link>{' '}
           <span className="text-meta text-text-2">{t('decisionPack.members', { count: p.members })}</span>

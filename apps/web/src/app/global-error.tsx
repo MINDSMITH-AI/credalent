@@ -30,7 +30,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           <button
             type="button"
             onClick={retry}
-            className="self-start rounded-control bg-action px-4 py-2.5 font-semibold text-on-action"
+            className="self-start rounded-control bg-action px-4 py-2.5 font-bold text-on-action"
           >
             {CRASH_STRINGS.retry}
           </button>

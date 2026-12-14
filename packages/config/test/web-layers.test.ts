@@ -47,6 +47,16 @@ describe('web layer lint rules', () => {
     ['alpha/hooks/useAlphaController.ts', 'eslint(no-restricted-imports)'],
     ['alpha/services/ImportsReact.ts', 'eslint(no-restricted-imports)'],
     // AIV-P0-026: hard-coded copy anywhere in a web app or packages/ui, as JSX text or in aria-label, title, placeholder.
+    // AIV-P1-530: arbitrary sizes, radii and borders, off-scale weights and sizes, and other control heights.
+    // SAFETY: mutation check: removed credalent/ui-scale from web.json -> the OffScale.tsx cases failed
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 4'], // text-[16px]
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 5'], // border-[1.5px]
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 6'], // font-semibold
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 7'], // h-10
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 8'], // large outside a public page
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 9'], // h-8 on a button
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 10'], // arbitrary height on a button
+    ['test/fixtures/web/src/app/OffScale.tsx', 'credalent(ui-scale) at line 11'], // 36 px outside Button
     ['test/fixtures/web/src/app/HardCoded.tsx', 'react(jsx-no-literals) at line 3'],
     ['test/fixtures/web/src/app/HardCodedLabel.tsx', 'react(jsx-no-literals) at line 3'], // aria-label
     ['test/fixtures/web/src/app/HardCodedLabel.tsx', 'react(jsx-no-literals) at line 4'], // placeholder

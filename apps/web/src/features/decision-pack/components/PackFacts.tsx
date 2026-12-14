@@ -59,7 +59,7 @@ export function PackNote({ view }: { view: NoteView }) {
           onChange={(event) => view.onNoteChange(event.target.value)}
         />
         {view.error && (
-          <p id={`${id}-error`} role="alert" className="text-meta font-semibold text-err-text">
+          <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
             {view.error === 'failed' ? t('failed') : message(tAll, view.error)}
           </p>
         )}
@@ -101,7 +101,7 @@ export function MemberFacts({
           </p>
         )}
         {error && (
-          <p id={`${id}-${key}-error`} className="text-meta font-semibold text-err-text">
+          <p id={`${id}-${key}-error`} className="text-meta font-bold text-err-text">
             {message(tAll, error)}
           </p>
         )}
@@ -158,7 +158,7 @@ export function MemberFacts({
         )}
         {field('salary', (p) => (
           <fieldset className="flex flex-col gap-1" aria-describedby={p.describedBy}>
-            <legend className="text-meta font-semibold text-text">{t('fields.salary')}</legend>
+            <legend className="text-meta font-bold text-text">{t('fields.salary')}</legend>
             <div className="flex flex-wrap gap-2">
               <span className="flex min-w-28 flex-1 flex-col gap-1">
                 <Label htmlFor={`${p.id}-min`}>{t('fields.salaryMin')}</Label>
@@ -212,7 +212,7 @@ export function MemberFacts({
         ))}
         <DialogFooter>
           {view.failed && (
-            <p role="alert" className="w-full text-meta font-semibold text-err-text">
+            <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('failed')}
             </p>
           )}

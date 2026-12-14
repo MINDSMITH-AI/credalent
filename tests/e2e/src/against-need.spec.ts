@@ -140,6 +140,7 @@ const section = (page: Page) => page.getByRole('region', { name: 'Against what t
 // this test failed (the partly claimed row read "Below target" against a claimed level counted as proven)
 test('Scenario Outline: The badge matches the striped bar', async ({ page }) => {
   await openProfile(page);
+  await section(page).getByRole('button', { name: 'Show level bars' }).click();
   for (const [name, badge] of [
     ['LLM system deployment and reliability', '3 short, partly claimed'],
     ['Cloud infrastructure management', '3 short, claimed'],

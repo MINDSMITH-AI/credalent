@@ -82,7 +82,7 @@ export function AiFeedback({ view }: { view: FeedbackView }) {
       )}
       <output className="text-meta text-text-2 empty:hidden">{view.recorded && t('thanks')}</output>
       {view.failed && (
-        <p role="alert" className="text-meta font-semibold text-err-text">
+        <p role="alert" className="text-meta font-bold text-err-text">
           {t('failed')}
         </p>
       )}

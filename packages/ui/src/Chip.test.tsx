@@ -73,7 +73,8 @@ describe('StatusBadge tokens', () => {
         'rounded-tag',
         'text-chip',
         'min-h-6.5',
-        'max-w-full',
+        // AIV-P1-530: a chip such as "Needs evidence" stays on one line.
+        'whitespace-nowrap',
       ]),
     );
     expect(

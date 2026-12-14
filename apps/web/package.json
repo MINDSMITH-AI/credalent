@@ -32,6 +32,7 @@
     "@credalent/notifications": "workspace:*",
     "@credalent/observability": "workspace:*",
     "@credalent/ops": "workspace:*",
+    "@credalent/tokens": "workspace:*",
     "@credalent/ui": "workspace:*",
     "@credalent/workspaces": "workspace:*",
     "@fullcalendar/react": "7.1.5",
@@ -47,7 +48,6 @@
   },
   "devDependencies": {
     "@credalent/config": "workspace:*",
-    "@credalent/tokens": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

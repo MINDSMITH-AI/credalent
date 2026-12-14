@@ -48,7 +48,7 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
         >
           <ul className="flex flex-col divide-y divide-border">
             {preview.people.map((person) => (
-              <li key={person.id} className="py-2 font-semibold">
+              <li key={person.id} className="py-2 font-bold">
                 {person.name ?? t('unnamed')}
               </li>
             ))}

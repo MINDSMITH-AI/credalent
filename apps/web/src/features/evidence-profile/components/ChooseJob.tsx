@@ -23,7 +23,7 @@ export function ChooseJob({
           {jobs.map((job) => (
             <li key={job.jobId}>
               {/* Built from opaque ids, which typed routes cannot check. */}
-              <Link href={job.href as Route} className="text-body font-semibold text-text underline underline-offset-2">
+              <Link href={job.href as Route} className="text-body font-bold text-text underline underline-offset-2">
                 {job.title}
               </Link>
             </li>

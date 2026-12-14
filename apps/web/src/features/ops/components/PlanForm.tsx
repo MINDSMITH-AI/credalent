@@ -30,12 +30,12 @@ import { PlanFeatureFields } from './PlanFeatureFields.tsx';
 
 const SEPARATOR = '/';
 const masterLink = (chunks: ReactNode) => (
-  <Link href="/ops/billing/features" className="font-semibold underline">
+  <Link href="/ops/billing/features" className="font-bold underline">
     {chunks}
   </Link>
 );
 const seeIt = (chunks: ReactNode) => (
-  <Link href="/ops/billing/plans" className="font-semibold underline">
+  <Link href="/ops/billing/plans" className="font-bold underline">
     {chunks}
   </Link>
 );
@@ -308,7 +308,7 @@ export function PlanForm(view: PlanFormView) {
             </div>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-y border-border py-3.5">
               <div className="flex min-w-0 flex-[1_1_320px] flex-col">
-                <span className="text-body font-semibold text-text">{t('new.ranking.title')}</span>
+                <span className="text-body font-bold text-text">{t('new.ranking.title')}</span>
                 <span className="text-meta text-text-2">{t('new.ranking.body')}</span>
               </div>
               <Chip tone="neutral" icon={<ShieldCheck aria-hidden="true" className="size-3.5" />}>
@@ -322,19 +322,19 @@ export function PlanForm(view: PlanFormView) {
             aria-label={t('new.previewTitle')}
             className="flex flex-col gap-3 rounded-control border border-text p-4"
           >
-            <h2 className="text-body font-semibold text-text">{t('new.previewTitle')}</h2>
+            <h2 className="text-body font-bold text-text">{t('new.previewTitle')}</h2>
             <Card className="max-w-80" contentClassName="flex flex-col gap-2">
-              <span className="text-[18px] font-bold text-text">{plan.name}</span>
+              <span className="text-section font-bold text-text">{plan.name}</span>
               <span className="text-meta text-text-2">{plan.description}</span>
               <span>
-                <span className="font-display text-[28px] font-bold text-text">{card.amount}</span>{' '}
+                <span className="font-display text-stat font-bold text-text">{card.amount}</span>{' '}
                 <span className="text-meta text-text-2">{card.rest}</span>
               </span>
               <span className="text-meta text-text-2">{card.includes}</span>
             </Card>
             <p className="text-meta text-text-2">{t('new.draftNote')}</p>
             {view.failure && (
-              <p role="alert" className="text-meta font-semibold text-err-text">
+              <p role="alert" className="text-meta font-bold text-err-text">
                 {t(`form.errors.${view.failure}`)}
               </p>
             )}

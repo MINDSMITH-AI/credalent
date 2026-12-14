@@ -87,12 +87,12 @@ export function DataTableCards<Row>({
                 if (input) input.indeterminate = select.all.indeterminate;
               }}
               onChange={select.all.onChange}
-              label={<span className="text-meta font-semibold">{select.all.label}</span>}
+              label={<span className="text-meta font-bold">{select.all.label}</span>}
             />
           )}
           {sortable.length > 0 && onSortChange && (
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Label htmlFor={sortId} className="shrink-0 text-meta font-semibold text-text-2">
+              <Label htmlFor={sortId} className="shrink-0 text-meta font-bold text-text-2">
                 {stack.sortLabel}
               </Label>
               <Select
@@ -137,7 +137,7 @@ export function DataTableCards<Row>({
         runs.map(({ key, rows }, i) => (
           <ul key={`${key ?? 'rows'}-${i}`} className="m-0 list-none p-0">
             {key !== null && heading && rows[0] !== undefined && (
-              <li className="border-b border-border bg-surface-subtle px-3 py-2.5 text-meta font-semibold text-text">
+              <li className="border-b border-border bg-surface-subtle px-3 py-2.5 text-meta font-bold text-text">
                 {heading(rows[0])}
               </li>
             )}
@@ -171,7 +171,7 @@ export function DataTableCards<Row>({
                       if (!hasContent(value)) return null;
                       return (
                         <div key={column.id} className="grid grid-cols-5 items-start gap-x-3">
-                          <dt className="col-span-2 flex flex-wrap items-center gap-1.5 font-semibold text-text-2">
+                          <dt className="col-span-2 flex flex-wrap items-center gap-1.5 font-bold text-text-2">
                             {column.header}
                             {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
                           </dt>

@@ -413,7 +413,7 @@ export function Scorecard({
                       </Button>
                     </div>
                     {view.blocked && (
-                      <p role="alert" className="text-body font-medium text-text">
+                      <p role="alert" className="text-body font-normal text-text">
                         {t('scorecard.rateOrMark')}
                       </p>
                     )}
@@ -423,7 +423,7 @@ export function Scorecard({
                         role="alert"
                         className="flex flex-col gap-2.5 rounded-control border border-border-strong p-3"
                       >
-                        <p className="text-body font-medium text-text">
+                        <p className="text-body font-normal text-text">
                           {t('scorecard.early.ask', { at: new Date(view.early), zone: zoneLabel(timeZone) })}
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -442,7 +442,7 @@ export function Scorecard({
                         role="alert"
                         className="flex flex-col gap-2.5 rounded-control border border-border-strong p-3"
                       >
-                        <p className="text-body font-medium text-text">{t('scorecard.unrated.ask', view.unrated)}</p>
+                        <p className="text-body font-normal text-text">{t('scorecard.unrated.ask', view.unrated)}</p>
                         <div className="flex flex-wrap gap-2">
                           <Button variant="secondary" onClick={view.onRateThem}>
                             {t('scorecard.unrated.rateThem')}
@@ -470,7 +470,7 @@ export function Scorecard({
                         }}
                       >
                         <div className="flex flex-col gap-3">
-                          <span className="font-semibold">{t('scorecard.confirm.adds')}</span>
+                          <span className="font-bold">{t('scorecard.confirm.adds')}</span>
                           {confirmBody}
                         </div>
                       </PreviewBanner>
@@ -483,7 +483,7 @@ export function Scorecard({
                   </>
                 )}
                 {/* Both stay mounted, outside the editable state the submit ends, so a result is announced. */}
-                <output className="text-body font-medium text-text">
+                <output className="text-body font-normal text-text">
                   {view.outcome && !done && t(`scorecard.outcome.${view.outcome}`, { name, count: view.noNote.length })}
                 </output>
                 {view.outcome === 'incomplete' && view.noNote.length > 0 && <ErrorSummary view={view} />}
@@ -516,7 +516,7 @@ export function RatingScale() {
   const t = useTranslations();
   const line = (label: string, effect: string) => (
     <div key={label} className="flex flex-wrap gap-x-1.5">
-      <dt className="font-semibold text-text">{t('scorecard.ratingLabel', { rating: label })}</dt>
+      <dt className="font-bold text-text">{t('scorecard.ratingLabel', { rating: label })}</dt>
       <dd>{effect}</dd>
     </div>
   );
@@ -527,11 +527,11 @@ export function RatingScale() {
           {t('scorecard.scale.title')}
         </h2>
         <div id="rating-scale" className="flex max-w-[72ch] flex-col gap-1 text-meta text-text-2">
-          <p className="font-semibold text-text">{t('scorecard.scale.ratings')}</p>
+          <p className="font-bold text-text">{t('scorecard.scale.ratings')}</p>
           <dl className="flex flex-col gap-1">
             {RATINGS.toReversed().map((r) => line(t(`scorecard.ratings.${r}`), t(`scorecard.ratingEffects.${r}`)))}
           </dl>
-          <p className="mt-1.5 font-semibold text-text">{t('scorecard.scale.marks')}</p>
+          <p className="mt-1.5 font-bold text-text">{t('scorecard.scale.marks')}</p>
           <dl className="flex flex-col gap-1">
             {MARKS.map((m) => line(t(`scorecard.marks.${m}`), t(`scorecard.markEffects.${m}`)))}
           </dl>
@@ -555,7 +555,7 @@ function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
           {view.assessed && tick}
         </span>
         <span className="flex flex-col">
-          <span className="font-semibold text-text">{t('scorecard.assessed')}</span>
+          <span className="font-bold text-text">{t('scorecard.assessed')}</span>
           <span className="flex flex-wrap items-center gap-2 text-meta text-text-2">
             {view.assessed
               ? t('scorecard.assessedOn', {
@@ -585,7 +585,7 @@ function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
               {done && tick}
             </span>
             <span className="flex flex-col">
-              <span className="font-semibold text-text">{name ?? t('interviews.roundNumber', { n: i + 1 })}</span>
+              <span className="font-bold text-text">{name ?? t('interviews.roundNumber', { n: i + 1 })}</span>
               <span className="text-meta text-text-2">
                 {t(
                   done
@@ -625,7 +625,7 @@ function ErrorSummary({ view }: { view: Ready }) {
           <li key={id}>
             <button
               type="button"
-              className="inline-flex min-h-10 items-center text-start text-body text-text underline underline-offset-2"
+              className="inline-flex min-h-11 items-center text-start text-body text-text underline underline-offset-2"
               onClick={() => focusNow(document.getElementById(`note-${id}`))}
             >
               {t('scorecard.fixNote', { name: names.get(id) ?? '' })}
@@ -679,12 +679,12 @@ export function Competency({
         )}
         {competency.description && (
           <p className="flex max-w-[72ch] flex-col gap-0.5 text-body text-text">
-            <span className="text-meta font-semibold">{t('scorecard.guide.forCandidate')}</span>
+            <span className="text-meta font-bold">{t('scorecard.guide.forCandidate')}</span>
             {competency.description}
           </p>
         )}
         <div className="flex flex-col gap-1.5">
-          <span className="text-meta font-semibold text-text">{t('scorecard.questions')}</span>
+          <span className="text-meta font-bold text-text">{t('scorecard.questions')}</span>
           {competency.questions.length === 0 && (
             <p className="text-meta text-text-2">
               {t('scorecard.noQuestions')}{' '}
@@ -706,11 +706,11 @@ export function Competency({
                   {suggested && (
                     <>
                       <span className="text-meta text-text-2">
-                        <strong className="font-semibold text-text">{t('suggestedQuestions.strong')}</strong>{' '}
+                        <strong className="font-bold text-text">{t('suggestedQuestions.strong')}</strong>{' '}
                         {suggested.strongAnswer}
                       </span>
                       <span className="text-meta text-text-2">
-                        <strong className="font-semibold text-text">{t('suggestedQuestions.weak')}</strong>{' '}
+                        <strong className="font-bold text-text">{t('suggestedQuestions.weak')}</strong>{' '}
                         {suggested.weakAnswer}
                       </span>
                     </>
@@ -745,7 +745,7 @@ export function Competency({
         {view.guide?.status === 'ready' &&
           (competency.liveTask ? (
             <div className="flex max-w-[72ch] flex-col gap-1 text-body text-text">
-              <span className="text-meta font-semibold">{t('scorecard.guide.liveTask')}</span>
+              <span className="text-meta font-bold">{t('scorecard.guide.liveTask')}</span>
               <span>{competency.liveTask.scenario}</span>
               <span className="text-meta text-text-2">
                 {t('scorecard.guide.taskMeta', {
@@ -754,7 +754,7 @@ export function Competency({
                 })}
               </span>
               <span className="text-meta text-text-2">
-                <strong className="font-semibold text-text">{t('scorecard.guide.probes')}</strong>{' '}
+                <strong className="font-bold text-text">{t('scorecard.guide.probes')}</strong>{' '}
                 {competency.liveTask.quotes.map((quote) => `“${quote}”`).join(' ')}
               </span>
             </div>
@@ -777,7 +777,7 @@ export function Competency({
             aria-describedby={untested ? `untested-${id} rating-scale` : 'rating-scale'}
           />
           {untested && (
-            <p id={`untested-${id}`} className="text-body font-medium text-text">
+            <p id={`untested-${id}`} className="text-body font-normal text-text">
               {t('scorecard.notAssessed')}
             </p>
           )}
@@ -801,7 +801,7 @@ export function Competency({
               {t('scorecard.noteCount', { count: draft.note.length, max: NOTE_MAX })}
             </p>
             {noNote && (
-              <p id={`no-note-${id}`} role="alert" className="text-body font-medium text-text">
+              <p id={`no-note-${id}`} role="alert" className="text-body font-normal text-text">
                 {/* Not shown lowers the evidence: its note says what was asked and what was missing (AIV-P1-274). */}
                 {t(draft.rating === 'not_shown' ? 'scorecard.addNoteNotShown' : 'scorecard.addNote')}
               </p>

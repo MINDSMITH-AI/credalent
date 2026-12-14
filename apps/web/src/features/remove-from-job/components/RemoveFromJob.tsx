@@ -69,7 +69,7 @@ export function RemoveFromJob({ view, level = 2 }: { view: RemoveFromJobView; le
         >
           <ul className="mb-3 flex flex-col divide-y divide-border">
             {preview.targets.map((target) => (
-              <li key={target.applicationId} className="py-2 font-semibold">
+              <li key={target.applicationId} className="py-2 font-bold">
                 {name(target.name)}
               </li>
             ))}

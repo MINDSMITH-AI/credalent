@@ -105,7 +105,7 @@ function FilterLine({ status, sort }: WorkspacesFilter) {
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-text-2">
       {status && <span>{t('filteredBy', { status: t(`status.${status}`) })}</span>}
       {sort === 'ai' && <span>{t('sortedByAi')}</span>}
-      <Link href="/ops/workspaces" className="font-medium text-text underline underline-offset-2">
+      <Link href="/ops/workspaces" className="font-normal text-text underline underline-offset-2">
         {t('showAll')}
       </Link>
     </p>
@@ -144,7 +144,7 @@ function NameCell({ row }: { row: WorkspaceRow }) {
       <Link
         href={workspaceHref(row.id)}
         prefetch={false}
-        className="font-semibold text-text underline-offset-2 hover:underline"
+        className="font-bold text-text underline-offset-2 hover:underline"
       >
         {row.name}
       </Link>

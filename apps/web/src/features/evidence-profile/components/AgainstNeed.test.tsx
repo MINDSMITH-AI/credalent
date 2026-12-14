@@ -32,6 +32,7 @@ const show = (needs: NeedRow[]) =>
       <AgainstNeed rows={needs} />
     </IntlProvider>,
   );
+const showBars = () => userEvent.click(screen.getByRole('button', { name: 'Show level bars' }));
 const rowOf = (name: string) => {
   const row = screen.getAllByRole('listitem').find((li) => li.textContent.startsWith(name));
   if (!row) throw new Error(`no row for ${name}`);
@@ -46,12 +47,12 @@ const QA = (inspected: boolean[]): NeedRow[] =>
     ['CI pipeline ownership', 1, 1, 3],
     ['Performance testing', 0, 2, 3],
   ]).map((row, i) => ({ ...row, inspected: inspected[i] ?? true }));
-const chipOf = (name: string) => rowOf(name).firstElementChild?.lastElementChild as HTMLElement;
+const chipOf = (name: string) => rowOf(name).querySelector('.need-columns')?.lastElementChild as HTMLElement;
 /** What must not change with the wording: the count, every bar's text and the footnote. */
 const read = () => ({
   heading: screen.getByRole('heading', { level: 3 }).textContent,
   bars: screen.getAllByRole('img').map((img) => img.getAttribute('aria-label')),
-  footnote: screen.getByText(/^Solid is backed/).textContent,
+  footnote: screen.getByText(/^Green is covered/).textContent,
 });
 
 describe('Feature: Against what the job needs', () => {
@@ -60,29 +61,32 @@ describe('Feature: Against what the job needs', () => {
     ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'Meets target'],
     ['Cost and reliability', 'Backed 1 of 5 · job needs 2', '1 short, claimed'],
     ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs 2', '2 short, claimed'],
-  ])("Scenario Outline: Sara's competencies: %s shows %s and %s", (name, line, verdict) => {
+  ])("Scenario Outline: Sara's competencies: %s shows %s and %s", async (name, line, verdict) => {
     show(SARA);
+    await showBars();
     expect(rowOf(name).textContent).toBe(name + line + verdict);
   });
 
-  it('Scenario: Summary count, with the legend and the footnote', () => {
+  it('Scenario: Summary count, with the legend and the footnote', async () => {
     show(SARA);
+    await showBars();
     const section = screen.getByRole('region', { name: 'Against what the job needs' });
     expect(within(section).getByRole('heading', { level: 3 }).textContent).toBe(
       'At the needed level on 4 of 6 competencies',
     );
-    for (const legend of ['Backed by evidence', 'Claimed', 'What the job needs'])
+    for (const legend of ['Covered by evidence', 'Claim, counts 0', 'What the job needs'])
       expect(within(section).getByText(legend, { exact: true })).toBeTruthy();
     expect(
       within(section).getByText(
-        'Solid is backed, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
+        'Green is covered by evidence, stripes are a claim, and cobalt marks the level the job needs. The two gaps would close if their claims hold.',
       ),
     ).toBeTruthy();
   });
 
-  it('Scenario: Screen reader text: every bar and the radar have a text equivalent that names the competency', () => {
+  it('Scenario: Screen reader text: every bar and the radar have a text equivalent that names the competency', async () => {
     show(SARA);
     const radar = screen.getByRole('group', { name: /^Radar of 6 competencies/ }).getAttribute('aria-label');
+    await showBars();
     const bars = screen
       .getAllByRole('img')
       .filter((img) => img.tagName === 'SPAN')
@@ -107,8 +111,8 @@ describe('Feature: Against what the job needs', () => {
     expect(screen.queryByText(/would close/)).toBeNull();
     // Fewer than three competencies enclose no shape: no radar, no legend, no "backed shape" sentence.
     expect(screen.getAllByRole('img')).toHaveLength(1);
-    expect(screen.queryByText('Backed by evidence')).toBeNull();
-    expect(screen.queryByText(/backed shape/)).toBeNull();
+    expect(document.querySelector('svg[role="group"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
   });
 
   // SAFETY: mutation check (backed evidence never reads "Claim only"): the two claimed labels set to "Claim only" -> the
@@ -120,19 +124,22 @@ describe('Feature: Against what the job needs', () => {
     ['API and contract testing', 'Not inspected yet', 'text-text-2'],
     ['CI pipeline ownership', 'Below target', 'text-text-2'],
     ['Performance testing', '3 short, partly claimed', 'text-warn-text'],
-  ])('Scenario Outline: %s reads "%s", with an icon and its tone', (name, verdict, tone) => {
+  ])('Scenario Outline: %s reads "%s", with an icon and its tone', async (name, verdict, tone) => {
     show(QA([false, false, true, true]));
+    await showBars();
     const chip = chipOf(name);
     expect(chip.textContent).toBe(verdict);
     expect(chip.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(chip.className.split(' ')).toContain(tone);
   });
 
-  it('Scenario: The counts do not change: 0 of 4, the bars and the footnote read as with "N short"', () => {
+  it('Scenario: The counts do not change: 0 of 4, the bars and the footnote read as with "N short"', async () => {
     show(QA([true, true, true, true]));
+    await showBars();
     const before = read();
     cleanup();
     show(QA([false, false, true, true]));
+    await showBars();
     expect(read()).toEqual(before);
     expect(before.heading).toBe('At the needed level on 0 of 4 competencies');
     expect(before.footnote).toContain('1 of the 4 gaps would close if their claims hold.');
@@ -149,7 +156,7 @@ describe('Feature: Against what the job needs', () => {
     expect(screen.getByText(/would close/).textContent).toContain('1 of the 2 gaps would close if their claims hold.');
   });
 
-  it('the radar breaks a long competency name over two lines on its axis and keeps it whole in its row', () => {
+  it('the radar breaks a long competency name over two lines on its axis and keeps it whole in its row', async () => {
     show(SARA);
     const radar = screen.getByRole('group', { name: /^Radar of/ });
     const label = [...radar.querySelectorAll('text')].find((text) => text.textContent.startsWith('Python'));
@@ -160,6 +167,7 @@ describe('Feature: Against what the job needs', () => {
     ]);
     // AIV-P1-388: the line break is a word break in the text, never "serviceengineering".
     expect(label?.textContent).toBe('Python service engineering');
+    await showBars();
     expect(rowOf('Python service engineering')).toBeTruthy();
   });
 
@@ -191,7 +199,7 @@ describe('Feature: Against what the job needs', () => {
     );
     show(sara);
     const radar = screen.getByRole('group', { name: /^Radar of/ });
-    const claimed = radar.querySelector('polygon[stroke-dasharray]');
+    const claimed = radar.querySelector('polygon[data-part="claimed"]');
     expect(claimed?.getAttribute('points')).toBe(radarShape([3, 2, 0, 3, 4, 2]));
     // Claims above proven on the first and fifth axes only.
     expect([...radar.querySelectorAll('circle')].map((c) => `${c.getAttribute('cx')},${c.getAttribute('cy')}`)).toEqual(
@@ -225,13 +233,58 @@ describe('Scenario: A competency with nothing inspected opens a request for that
   });
 });
 
-// AIV-P1-511: with fewer than three competencies there is no radar, so the title leads the list, not an empty half.
-describe('Scenario: Fewer than three competencies draw no empty left half', () => {
-  // Layout: the left column renders only with the radar, so the title never sits alone in it.
-  it('puts the title in the same column as the list, and draws no radar', () => {
+// AIV-P1-511, AIV-P1-530: with fewer than three competencies there is no radar and no switch, only the bars.
+describe('Scenario: Fewer than three competencies show only the level bars', () => {
+  it('lists the bars under the title, with no radar and no switch button', () => {
     show(QA([true, true, true, true]).slice(0, 2));
-    const title = document.querySelector('h2#needs') as HTMLElement;
-    expect(title.parentElement).toBe(screen.getAllByRole('list')[0]?.parentElement);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('At the needed level on 0 of 2 competencies');
     expect(document.querySelector('svg[role="group"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull();
+  });
+});
+
+describe('Scenario: The radar is the default and switches to level bars and back', () => {
+  it('toggles by keyboard with focus kept on the button, and starts on the radar again', async () => {
+    const view = show(SARA);
+    expect(screen.getByRole('group', { name: /^Radar of 6/ })).toBeTruthy();
+    expect(screen.queryByText(/^At the needed level/)).toBeNull();
+    const button = screen.getByRole('button', { name: 'Show level bars' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('At the needed level on 4 of 6 competencies');
+    expect(screen.queryByRole('group', { name: /^Radar of/ })).toBeNull();
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-label')).toBe('Show radar');
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('group', { name: /^Radar of 6/ })).toBeTruthy();
+    view.unmount();
+    show(SARA);
+    expect(screen.getByRole('group', { name: /^Radar of 6/ })).toBeTruthy();
+  });
+
+  it('offers "Request evidence" in the radar view too, on the competencies nothing was inspected for', () => {
+    render(
+      <IntlProvider {...intl}>
+        <AgainstNeed rows={QA([false, false, true, true])} onRequest={vi.fn()} />
+      </IntlProvider>,
+    );
+    expect(screen.getAllByRole('button', { name: /^Request evidence for / })).toHaveLength(2);
+  });
+
+  // SAFETY: mutation check: drew the covered polygon and bar to max(proven, claimed) -> this test failed
+  it('a claim-only competency adds nothing to the covered shape or bar (AGENTS.md 1.6)', async () => {
+    const claimOnly = rows([
+      ['Test automation frameworks', 0, 4, 4],
+      ['API and contract testing', 0, 3, 3],
+      ['CI pipeline ownership', 0, 5, 3],
+    ]);
+    show(claimOnly);
+    const radar = screen.getByRole('group', { name: /^Radar of/ });
+    expect(radar.querySelector('[data-part="covered"]')?.getAttribute('points')).toBe(radarShape([0, 0, 0]));
+    expect(radar.querySelector('[data-part="claimed"]')?.getAttribute('points')).toBe(radarShape([4, 3, 5]));
+    await showBars();
+    for (const bar of document.querySelectorAll<HTMLElement>('.score-covered.absolute'))
+      expect(bar.style.width).toBe('0%');
+    expect(document.querySelectorAll('.score-covered.absolute')).toHaveLength(3);
   });
 });

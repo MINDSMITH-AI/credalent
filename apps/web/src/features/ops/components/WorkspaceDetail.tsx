@@ -38,9 +38,9 @@ export function WorkspaceDetail({
         <Card title={t('detail.facts')} level={2}>
           <dl className="flex flex-col divide-y divide-border">
             {facts.map(([term, value]) => (
-              <div key={term} className="flex min-h-10 items-center justify-between gap-4 py-2">
+              <div key={term} className="flex min-h-11 items-center justify-between gap-4 py-2">
                 <dt className="text-meta text-text-2">{term}</dt>
-                <dd className="text-end text-body font-medium text-text tabular-nums">{value}</dd>
+                <dd className="text-end text-body font-normal text-text tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>

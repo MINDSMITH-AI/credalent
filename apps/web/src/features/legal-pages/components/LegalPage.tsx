@@ -26,7 +26,7 @@ export type LegalPageProps = {
 };
 
 const navLink =
-  'inline-flex min-h-11 items-center px-1.5 font-medium text-text-2 hover:text-text aria-[current=page]:text-text aria-[current=page]:underline aria-[current=page]:underline-offset-8';
+  'inline-flex min-h-11 items-center px-1.5 font-normal text-text-2 hover:text-text aria-[current=page]:text-text aria-[current=page]:underline aria-[current=page]:underline-offset-8';
 
 export function LegalPage({ labels, nav, title, updated, sections, themeControl }: LegalPageProps) {
   return (
@@ -50,9 +50,7 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
       </PublicHeader>
       <main id="content" tabIndex={-1} className={`${column} flex-1 py-[clamp(32px,6vw,72px)]`}>
         <article className="max-w-180">
-          <h1 className="font-display text-[clamp(32px,4vw,44px)] leading-[1.1] font-bold tracking-[-0.025em] text-balance">
-            {title}
-          </h1>
+          <h1 className="font-display text-legal font-bold text-balance">{title}</h1>
           <p className="mt-3 text-meta text-text-2">{updated}</p>
           {sections.map((s) => (
             <section key={s.key} className="mt-8" aria-labelledby={`legal-${s.key}`}>

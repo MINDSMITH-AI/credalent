@@ -61,11 +61,11 @@ export function CandidateSignInForm({ action, next, error, labels: l }: Props) {
         <Button type="submit" size="large">
           {l.google}
         </Button>
-        <p className="rounded-[10px] bg-surface-subtle p-3.5 text-meta text-text-2">{l.passwordNote}</p>
+        <p className="rounded-control bg-surface-subtle p-3.5 text-meta text-text-2">{l.passwordNote}</p>
       </form>
       <p className="text-body text-text-2">
         {l.noAccount}{' '}
-        <Link href={signUpHref(next)} className="font-semibold text-text underline decoration-1 underline-offset-3">
+        <Link href={signUpHref(next)} className="font-bold text-text underline decoration-1 underline-offset-3">
           {l.createAccount}
         </Link>
       </p>

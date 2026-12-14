@@ -101,7 +101,7 @@ export function PackPreview({
               </span>
             </span>
             <span className="flex max-w-90 flex-col gap-0.5 text-meta sm:text-end">
-              <span className="font-semibold">
+              <span className="font-bold">
                 {share
                   ? t('decisionPack.preview.sharedOn', { date: share.sharedAt })
                   : t('decisionPack.preview.prepared', { date: preview.preparedAt })}

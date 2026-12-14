@@ -119,7 +119,7 @@ type Row = DraftRow & {
 };
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
-const strong = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
+const strong = (chunks: ReactNode) => <strong className="font-bold">{chunks}</strong>;
 // Stable, so it runs once when the field mounts (Edit or Add competency), not on every render.
 const focusOnMount = (element: HTMLInputElement | null) => element?.focus();
 
@@ -205,7 +205,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       {notice && (
         <p
           role={alert ? 'alert' : undefined}
-          className={alert ? 'text-body font-semibold text-text' : 'text-body text-text-2'}
+          className={alert ? 'text-body font-bold text-text' : 'text-body text-text-2'}
         >
           {notice}
         </p>
@@ -240,9 +240,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         </form>
       )}
       {drafted && (
-        <h3 className="text-body font-semibold text-text">
-          {t('fromDescription', { count: kept('from_description') })}
-        </h3>
+        <h3 className="text-body font-bold text-text">{t('fromDescription', { count: kept('from_description') })}</h3>
       )}
       {drafted &&
         result.leftOutNonSkill &&
@@ -283,7 +281,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         />
       )}
       {drafted && (
-        <h3 className="mt-3 text-body font-semibold text-text">{t('suggestions', { count: suggested.length })}</h3>
+        <h3 className="mt-3 text-body font-bold text-text">{t('suggestions', { count: suggested.length })}</h3>
       )}
       {drafted && suggested.length === 0 && <p className="text-body text-text-2">{t('noSuggestions')}</p>}
       {suggested.length > 0 && (
@@ -365,7 +363,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           )}
           {industryLabel && (fromPack.length > 0 || props.more.length > 0) && (
             <>
-              <h3 className="mt-3 text-body font-semibold text-text">
+              <h3 className="mt-3 text-body font-bold text-text">
                 {t('packSuggestions', {
                   key: industry,
                   industry: industryLabel,
@@ -383,11 +381,11 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
               )}
               {props.more.length > 0 && (
                 <>
-                  <h3 className="mt-3 text-body font-semibold text-text">{t('more')}</h3>
+                  <h3 className="mt-3 text-body font-bold text-text">{t('more')}</h3>
                   <ul className="flex flex-col gap-2">
                     {props.more.map((c) => (
                       <li key={c.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="font-semibold text-text">{c.name}</span>
+                        <span className="font-bold text-text">{c.name}</span>
                         <span className="text-meta text-text-2">
                           {t('evidenceExpected', { evidence: c.evidenceExpected })}
                         </span>
@@ -410,23 +408,23 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       )}
       {rows.some((row) => !row.removed) &&
         (total === 100 ? (
-          <p className="text-meta font-semibold text-text">{t('weightsTotal', { total })}</p>
+          <p className="text-meta font-bold text-text">{t('weightsTotal', { total })}</p>
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-meta font-semibold text-text">{t('weightsOff', { total })}</p>
+            <p className="text-meta font-bold text-text">{t('weightsOff', { total })}</p>
             <Button size="compact" onClick={props.onBalance}>
               {t('balance')}
             </Button>
           </div>
         ))}
       {props.totalRefused && (
-        <p role="alert" className="text-meta font-semibold text-err-text">
+        <p role="alert" className="text-meta font-bold text-err-text">
           {t('weightsMust')}
         </p>
       )}
       {props.evidence && (
         <dl className="flex flex-wrap gap-x-2 text-meta">
-          <dt className="font-semibold text-text">{t('evidenceCounts')}</dt>
+          <dt className="font-bold text-text">{t('evidenceCounts')}</dt>
           <dd className="text-text-2">{props.evidence}</dd>
         </dl>
       )}
@@ -437,7 +435,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         </div>
       )}
       {props.emptyRubric && (
-        <p role="alert" className="text-meta font-semibold text-err-text">
+        <p role="alert" className="text-meta font-bold text-err-text">
           {t('emptyRubric')}
         </p>
       )}
@@ -487,7 +485,7 @@ function useFieldLabel(row: Row) {
 /** A kept row's field to fix before saving (AIV-P1-010), shown in edit and view mode. */
 function FieldError({ id, children }: { id: string; children: string }) {
   return (
-    <p id={id} className="text-meta font-semibold text-err-text">
+    <p id={id} className="text-meta font-bold text-err-text">
       {children}
     </p>
   );
@@ -537,7 +535,7 @@ function CompetencyCell({ row }: { row: Row }) {
     <div className="flex max-w-xl flex-col items-start gap-1">
       {row.origin === 'suggested_by_aivera' && <Chip>{t('suggestedBy')}</Chip>}
       {row.packLabel && <Chip>{t('fromPack', { industry: row.packLabel })}</Chip>}
-      <span className="font-semibold text-text">{row.name || t('newCompetency')}</span>
+      <span className="font-bold text-text">{row.name || t('newCompetency')}</span>
       {nameError}
       {row.evidenceExpected && (
         <span className="text-meta text-text-2">
@@ -551,7 +549,7 @@ function CompetencyCell({ row }: { row: Row }) {
         excerpts
       ) : (
         <details className="text-meta text-text">
-          <summary className="cursor-pointer font-semibold underline underline-offset-2">{t('whySuggested')}</summary>
+          <summary className="cursor-pointer font-bold underline underline-offset-2">{t('whySuggested')}</summary>
           <p className="mt-1">{row.why}</p>
           {excerpts}
         </details>
@@ -631,7 +629,7 @@ function TypeCell({ row }: { row: Row }) {
       </Select>
       {/* An alert, so the refusal is read out where the recruiter is. */}
       {row.refused && (
-        <p id={`${row.id}-type-error`} role="alert" className="text-meta font-semibold text-err-text">
+        <p id={`${row.id}-type-error`} role="alert" className="text-meta font-bold text-err-text">
           {t('regionalDesirable')}
         </p>
       )}

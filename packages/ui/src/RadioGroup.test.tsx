@@ -49,11 +49,14 @@ const segmentClasses = (name: string) =>
   screen.getByRole('radio', { name }).closest('label')?.className.split(' ') ?? [];
 
 describe('SegmentedControl size and disabled state', () => {
-  // SAFETY: mutation check: min-h-11 -> h-8 -> failed
-  // Deviation from .cr-seg's 36 px segments: AGENTS.md section 4 targets are 44 px.
-  it('each segment is 44px at every pointer (AGENTS.md §4)', () => {
+  // SAFETY: mutation check: min-h-9.5 -> h-8 -> failed
+  // AIV-P1-530: a 38px segment in a 3px track is a 44px control; the ::before keeps the 44px hit area (AGENTS.md §4).
+  it('the track is 44px: 38px segments, the text of a button, a 44px hit area', () => {
     render(<SegmentedControl legend="Shown in evidence" options={shown} />);
-    expect(segmentClasses('Not shown')).toContain('min-h-11');
+    expect(segmentClasses('Not shown')).toEqual(
+      expect.arrayContaining(['min-h-9.5', 'before:-inset-y-0.75', 'text-label']),
+    );
+    expect(screen.getByRole('radio', { name: 'Not shown' }).closest('div')?.className).toContain('p-0.75');
     // Credalent Blue .cr-seg: the checked segment is a raised surface, not the action colour.
     expect(segmentClasses('Not shown')).toEqual(
       expect.arrayContaining(['has-checked:bg-surface', 'has-checked:shadow-control']),

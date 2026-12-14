@@ -179,7 +179,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     )}
                   </FieldRow>
                   {view.search.failed && (
-                    <p role="alert" className="text-meta font-semibold text-err-text">
+                    <p role="alert" className="text-meta font-bold text-err-text">
                       {t('form.searchFailed')}
                     </p>
                   )}
@@ -359,7 +359,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
             <div className="flex flex-col gap-3">
               {invoice && (
                 <>
-                  <h3 id={`${base}-invoice`} className="text-meta font-semibold text-text-2">
+                  <h3 id={`${base}-invoice`} className="text-meta font-bold text-text-2">
                     {t('invoice.title')}
                   </h3>
                   <dl aria-labelledby={`${base}-invoice`} className="flex max-w-96 flex-col gap-1.5">
@@ -386,10 +386,10 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       <dd className="font-mono text-body text-text">{money(invoice.vat)}</dd>
                     </div>
                     <div className="flex justify-between gap-4 border-t border-border pt-1.5">
-                      <dt className="text-body font-semibold text-text">
+                      <dt className="text-body font-bold text-text">
                         {t('invoice.total', { date: dayOf(invoice.dueOn) })}
                       </dt>
-                      <dd className="font-mono text-body font-semibold text-text">{money(invoice.total)}</dd>
+                      <dd className="font-mono text-body font-bold text-text">{money(invoice.total)}</dd>
                     </div>
                   </dl>
                 </>
@@ -404,7 +404,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                 <li>{t('previewItems.notYet')}</li>
               </ul>
               {view.failure && (
-                <p role="alert" className="text-meta font-semibold text-err-text">
+                <p role="alert" className="text-meta font-bold text-err-text">
                   {t(`errors.${view.failure}`)}
                 </p>
               )}
@@ -413,7 +413,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
         ) : (
           <>
             {view.failure && (
-              <p role="alert" className="text-meta font-semibold text-err-text">
+              <p role="alert" className="text-meta font-bold text-err-text">
                 {t(`errors.${view.failure}`)}
               </p>
             )}

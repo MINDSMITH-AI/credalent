@@ -1,3 +1,4 @@
+import tokens from '@credalent/tokens/tokens.json' with { type: 'json' };
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const isReachable = vi.fn<(db: unknown, timeoutMs: number) => Promise<boolean>>();
@@ -45,6 +46,10 @@ describe('unavailableResponse', () => {
     expect(html).toContain('href="https://status.credalent.example"');
     expect(html).toContain('Try again');
     expect(html).toContain('<svg');
+    // AIV-P1-530: the cobalt tile with the mint tick, never the old yellow one.
+    expect(html).toContain(`fill="${tokens.color.light.brand}"`);
+    expect(html).toContain(`stroke="${tokens.color.light['brand-mint']}"`);
+    expect(html).not.toContain('FFE873');
     expect(html).toContain('name="robots" content="noindex"');
   });
 

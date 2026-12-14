@@ -55,9 +55,9 @@ export function CalibrateCard({
   const stored = state.status === 'saved' || (view === card.view && state.text === card.text);
   return (
     <li ref={row} className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-border px-5 py-4">
-      <span className="w-7 font-semibold text-text-2 tabular-nums">{t('rank', { rank: card.rank })}</span>
+      <span className="w-7 font-bold text-text-2 tabular-nums">{t('rank', { rank: card.rank })}</span>
       <div className="min-w-0 flex-[1_1_16rem]">
-        <p className="font-semibold text-text">
+        <p className="font-bold text-text">
           {name} <span className="font-normal text-text-2 tabular-nums">{t('score', { score: card.backedScore })}</span>
         </p>
         {card.reason && (
@@ -69,7 +69,7 @@ export function CalibrateCard({
           </p>
         )}
         {view && stored && (
-          <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-semibold text-text">
+          <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-bold text-text">
             <span aria-hidden="true">{ICONS[view]}</span>
             {t('yourView', { view: t(`views.${view}`) })}
           </p>

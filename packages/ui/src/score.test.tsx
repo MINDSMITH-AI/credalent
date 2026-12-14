@@ -313,3 +313,26 @@ describe('NeedLevelBar (AIV-P1-175)', () => {
     vi.unstubAllEnvs();
   });
 });
+
+// AIV-P1-530: "Against what the job needs" draws covered green, in three columns that start at one place in every row.
+// SAFETY: mutation check: `covered` ignored by Track -> this test failed
+describe('NeedVsProvenBar: covered by evidence', () => {
+  it.each([
+    [true, '.score-covered', '.score-solid:not([data-part])'],
+    [false, '.score-solid:not([data-part])', '.score-covered'],
+  ])('covered %s draws %s and no %s, on the shared columns', (covered, drawn, absent) => {
+    const { container } = render(
+      <NeedVsProvenBar
+        {...needLabels}
+        name="Cost and reliability"
+        proven={1}
+        claimed={4}
+        needed={2}
+        covered={covered}
+      />,
+    );
+    expect(container.querySelector(drawn)).not.toBeNull();
+    expect(container.querySelector(absent)).toBeNull();
+    expect(container.querySelector('.need-columns')?.children).toHaveLength(3);
+  });
+});

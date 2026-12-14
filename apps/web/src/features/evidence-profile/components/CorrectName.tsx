@@ -53,7 +53,7 @@ export function CorrectName({ view }: { view: NameView }) {
         </div>
         <DialogFooter>
           {view.failed && (
-            <p role="alert" className="w-full text-meta font-semibold text-err-text">
+            <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('failed')}
             </p>
           )}

@@ -16,9 +16,7 @@ export function MovingOnItsOwn({ items }: { items: OthersItem[] }) {
   return (
     <Card tone="inset">
       <details>
-        <summary className="cursor-pointer text-card font-semibold">
-          {t('simple.moving', { count: items.length })}
-        </summary>
+        <summary className="cursor-pointer text-card font-bold">{t('simple.moving', { count: items.length })}</summary>
         <ul className="mt-3 flex flex-col">
           {items.map((item) =>
             item.kind === 'approval' ? (

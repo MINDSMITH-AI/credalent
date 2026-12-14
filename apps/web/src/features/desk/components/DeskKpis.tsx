@@ -65,7 +65,7 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
             level={2}
             contentClassName="flex flex-col gap-3"
             title={
-              <span className="flex items-center justify-between gap-3">
+              <span className="flex flex-wrap items-center justify-between gap-3">
                 {t('coverage')}
                 <Chip>{t('assessed', { count: coverage.assessed })}</Chip>
               </span>
@@ -150,7 +150,7 @@ function HiresCard({ before, now, target }: { before: MetricValue; now: MetricVa
       <ul className="flex flex-col gap-1.5 text-meta text-text-2">
         {rows.map((r) => (
           <li key={r.key} className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-text">{`${r.label} ${r.text}`}</span>
+            <span className="font-bold text-text">{`${r.label} ${r.text}`}</span>
             {/* The target is cut from a baseline but is not one, as the Value page's north-star card words it. */}
             <ValueBasis basis={r.basis} label={r.key === 'target' ? northStar('targetBasis') : basis(r.basis)} />
             {r.note && <span>{note(r.note)}</span>}

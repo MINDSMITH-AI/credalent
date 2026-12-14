@@ -62,24 +62,24 @@ function Row({
           <span className="block h-4 rounded-xs border border-border bg-surface-subtle" />
         ) : bar === 'pass' ? (
           <>
-            <span className="absolute start-0 top-[7px] border-t-[1.5px] border-dotted border-text-3" style={style} />
+            <span className="absolute start-0 top-[7px] border-t-2 border-dotted border-text-3" style={style} />
             <span className="absolute top-0 h-4 w-0.5 bg-text" style={{ insetInlineStart: `${width}%` }} />
           </>
         ) : (
           <span
             className={
               bar === 'outline'
-                ? 'block h-4 rounded-xs border-[1.5px] border-text-2'
+                ? 'block h-4 rounded-xs border-2 border-data-blue'
                 : bar === 'hatch'
                   ? 'block h-4 rounded-xs score-hatch'
-                  : 'block h-4 rounded-xs bg-text'
+                  : 'block h-4 rounded-xs bg-data-blue'
             }
             style={style}
           />
         )}
       </span>
       <span className="flex items-center justify-end gap-2">
-        <span className={value.value === null ? 'font-semibold text-text-3' : 'font-semibold tabular-nums'}>
+        <span className={value.value === null ? 'font-bold text-text-3' : 'font-bold tabular-nums'}>
           {text === null ? t('none') : isApproximate(value) ? tValue('about', { value: text }) : text}
         </span>
         <ValueBasis basis={basisKind(value)} label={basisLabel ?? tBasis(value.basis)} />
@@ -124,7 +124,7 @@ export function NorthStarCard({
       </div>
       <div className="flex flex-col gap-2.5 border-t border-border pt-4">
         <p className="text-body">
-          <strong className="font-semibold">{t('meaningLabel')}</strong>{' '}
+          <strong className="font-bold">{t('meaningLabel')}</strong>{' '}
           <span className="text-text-2">
             {note.key === 'projection'
               ? `${t('projectionMeaning', { fraction: note.fraction })} ${t('restsOn', { interviews: note.interviews, jobs: note.jobs })}`

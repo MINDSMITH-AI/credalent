@@ -56,7 +56,7 @@ const overviewColumns = (t: ReturnType<typeof useTranslations<'ops.catalogue'>>)
     cell: (row) => (
       <Link
         href={masterDataHref(row.list) as Route}
-        className="inline-flex min-h-10 items-center font-semibold text-text underline underline-offset-2 pointer-coarse:min-h-11"
+        className="inline-flex min-h-11 items-center font-bold text-text underline underline-offset-2 pointer-coarse:min-h-11"
       >
         {t(`lists.names.${row.list}`)}
       </Link>
@@ -124,7 +124,7 @@ export function EvalRuns({ runs }: { runs: EvalRunRow[] }) {
   const timeZone = useTimeZone();
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-body font-semibold text-text">{t('title')}</h2>
+      <h2 className="text-body font-bold text-text">{t('title')}</h2>
       <DataTable
         caption={t('title')}
         columns={runColumns(t, timeZone ?? '')}

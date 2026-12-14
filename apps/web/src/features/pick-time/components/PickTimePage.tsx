@@ -9,8 +9,8 @@ import { Button, Card, Note, RadioGroup, SuccessBanner } from '@credalent/ui';
 import { useId } from 'react';
 import type { PickModel } from '../domain/pickTime.ts';
 
-const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
-const lead = 'max-w-[62ch] text-[16px] leading-6 text-text-2';
+const heading = 'font-display text-hero font-bold text-balance';
+const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
 
 /** A link that is not open, or too many tries: no name of anyone or of the job. */
 export function PickClosed({ reason }: { reason: 'gone' | 'limited' }) {
@@ -75,7 +75,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
           </Card>
           <Note>{t('note')}</Note>
           {/* Mounted empty, so a message that appears is announced. */}
-          <p id={errorId} role="alert" className="text-meta font-semibold text-err-text empty:hidden">
+          <p id={errorId} role="alert" className="text-meta font-bold text-err-text empty:hidden">
             {problem && t(problem)}
           </p>
           <Button
@@ -91,7 +91,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
       )}
       <SuccessBanner>{booked && t('booked', { at: booked, zone })}</SuccessBanner>
       {booked && <p className={lead}>{t('bookedNext')}</p>}
-      {!booked && !open && <output className="block text-[16px] leading-6">{t('allGone')}</output>}
+      {!booked && !open && <output className="block text-lead leading-6">{t('allGone')}</output>}
     </>
   );
 }

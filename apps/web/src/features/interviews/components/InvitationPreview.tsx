@@ -37,7 +37,7 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       onConfirm={view.onSendInvitation}
       onCancel={view.onNotNow}
     >
-      <p className="text-meta font-semibold text-text-2">{link ? t('link.notSent') : t('notSent')}</p>
+      <p className="text-meta font-bold text-text-2">{link ? t('link.notSent') : t('notSent')}</p>
       {draft.moved && <p className="mt-2 text-meta">{link ? t('link.moved') : t('moved')}</p>}
       {!link && (
         <p className="mt-2">
@@ -59,10 +59,10 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       {draft.meetingTool && <p className="mt-3">{email(`call.${draft.meetingTool}`)}</p>}
       <p className="mt-3">{email('pageLead')}</p>
       {/* The page link is made when the invitation is sent, or the link created: only the button's name is drafted here. */}
-      <p className="mt-3 font-semibold">{email('button')}</p>
+      <p className="mt-3 font-bold">{email('button')}</p>
       <p className="mt-3">{email.rich('reply', { hl: (chunks) => chunks })}</p>
       {view.invitationError && (
-        <p role="alert" className="mt-3 text-meta font-semibold text-err-text">
+        <p role="alert" className="mt-3 text-meta font-bold text-err-text">
           {link
             ? t(`link.errors.${view.invitationError === 'noEmail' ? 'failed' : view.invitationError}`)
             : t(`errors.${view.invitationError}`)}

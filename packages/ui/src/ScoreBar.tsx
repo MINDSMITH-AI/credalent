@@ -14,10 +14,24 @@ export function refuse(component: string, unavailableLabel: string) {
 }
 
 /** Percentages of the track. The need mark is an upright tick; see styles.css for the forced-colours fallback. */
-export function Track({ solid, upTo, mark }: { solid: number; upTo: number; mark?: number }) {
+export function Track({
+  solid,
+  upTo,
+  mark,
+  covered = false,
+}: {
+  solid: number;
+  upTo: number;
+  mark?: number;
+  /** "Against what the job needs" only: covered by evidence is light green with an outline (DESIGN.md). */
+  covered?: boolean;
+}) {
   return (
     <span className="score-track relative block h-2 min-w-22 flex-1 rounded-full bg-score-track">
-      <span className="score-solid absolute inset-y-0 start-0 rounded-full" style={{ width: `${solid}%` }} />
+      <span
+        className={cx('absolute inset-y-0 start-0 rounded-full', covered ? 'score-covered' : 'score-solid')}
+        style={{ width: `${solid}%` }}
+      />
       {upTo > solid && (
         <span
           data-part="claimed"
@@ -77,7 +91,7 @@ export function ScoreWithUncertainty({
     // role="img" makes the children presentational, so the caption is read once, as the accessible name.
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a CSS-drawn bar, not an image file; ARIA img names it
     <span role="img" aria-label={caption} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body">
-      {compact && <span className="font-semibold text-text tabular-nums">{scaleLabel(backed)}</span>}
+      {compact && <span className="font-bold text-text tabular-nums">{scaleLabel(backed)}</span>}
       <Track solid={backed} upTo={upTo} />
       {compact ? (
         open && <span className="text-meta text-text-2 tabular-nums">{upToLabel(upTo)}</span>
@@ -122,6 +136,8 @@ export type NeedVsProvenBarProps = {
    */
   notInspectedLabel?: ((claimed: boolean) => string) | undefined;
   unavailableLabel: string;
+  /** Draws the backed part light green with an outline instead of cobalt. */
+  covered?: boolean;
 };
 
 export const check = <path d="m5 12.5 4.5 4.5L19 7.5" />;
@@ -164,39 +180,44 @@ export function NeedVsProvenBar(p: NeedVsProvenBarProps) {
   const pct = (n: number) => (n / LEVELS) * 100;
   const levels = { proven, claimed, needed, levels: LEVELS };
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 py-3 text-body">
-      <span className="min-w-0 flex-1 basis-40 font-medium text-text">
-        {p.name}
-        <span className="block text-meta font-normal text-text-2 tabular-nums">{p.levelLabel(levels)}</span>
-      </span>
-      <span
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a CSS-drawn bar, not an image file; ARIA img names it
-        role="img"
-        aria-label={p.barLabel(levels)}
-        className="flex min-w-22 flex-1 basis-22"
-      >
-        <Track solid={pct(proven)} upTo={pct(claimed)} mark={pct(needed)} />
-      </span>
-      {/* Status travels with an icon and a word (DESIGN.md), on the shared Chip. */}
-      <Chip
-        tone={outcome.tone}
-        icon={
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-3.5 flex-none"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {outcome.icon}
-          </svg>
-        }
-      >
-        {outcome.label}
-      </Chip>
+    // Three columns (name with its levels, bar, verdict) that start at the same place in every row; in a narrow
+    // container the name takes its own line.
+    <div className="@container">
+      <div className="need-columns grid items-center gap-x-4 gap-y-1.5 py-3 text-body">
+        <span className="min-w-0 font-bold text-text">
+          {p.name}
+          <span className="block text-meta font-normal text-text-2 tabular-nums">{p.levelLabel(levels)}</span>
+        </span>
+        <span
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a CSS-drawn bar, not an image file; ARIA img names it
+          role="img"
+          aria-label={p.barLabel(levels)}
+          className="flex min-w-22"
+        >
+          <Track solid={pct(proven)} upTo={pct(claimed)} mark={pct(needed)} covered={p.covered === true} />
+        </span>
+        {/* Status travels with an icon and a word (DESIGN.md), on the shared Chip. */}
+        <Chip
+          className="justify-self-start"
+          tone={outcome.tone}
+          icon={
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-3.5 flex-none"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {outcome.icon}
+            </svg>
+          }
+        >
+          {outcome.label}
+        </Chip>
+      </div>
     </div>
   );
 }

@@ -318,7 +318,7 @@ export function RankingTable({
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
       ...(column.id === 'score' && { cell: scoreCell(retry) }),
       // The ceiling is a figure read from the assessment: its basis is stated once, in the header (AGENTS.md 1.7).
-      ...(column.id === 'upTo' && { basis: { kind: 'observed' as const, label: t('observed') } }),
+      ...(column.id === 'upTo' && { basis: { kind: 'observed' as const, label: t('observed') }, width: '8rem' }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
       header:
         column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
@@ -331,7 +331,7 @@ export function RankingTable({
         {ready?.orderBasis === 'claims' ? (
           <>
             <StatusBadge status="informational" label={t('allZero.tag')} />
-            <span className="font-semibold text-text">{t('allZero.banner')}</span>
+            <span className="font-bold text-text">{t('allZero.banner')}</span>
           </>
         ) : (
           <span>{t('introShort')}</span>
@@ -359,7 +359,7 @@ export function RankingTable({
       </div>
       {ready?.awaitingRubric && (
         <Note className="max-w-none">
-          <span className="font-semibold">{t('awaitingRubric')}</span>{' '}
+          <span className="font-bold">{t('awaitingRubric')}</span>{' '}
           {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
           <Link href={jobPageHref(ready.jobId, 'rubric') as Route} className="underline underline-offset-3">
             {t('sendRubric')}
@@ -582,7 +582,7 @@ function NotAssessed({
   return (
     <Card as="section" tone="inset" aria-labelledby="not-assessed" contentClassName="flex flex-col gap-2">
       <h2 id="not-assessed" className="flex flex-wrap items-center gap-x-3 text-body text-text">
-        <span className="font-semibold">{t('notAssessed.count', { count: rows.length })}</span>
+        <span className="font-bold">{t('notAssessed.count', { count: rows.length })}</span>
         {/* AIV-P1-496: no link. The Inbox's "Run first pass" is not this candidate's; each row says where its CV is. */}
       </h2>
       <ul aria-label={t('notAssessed.label')} className="flex flex-col divide-y divide-border">
@@ -820,12 +820,12 @@ function NameCell({
         // profileHref builds the path from opaque ids, which typed routes cannot check.
         <Link
           href={profileHref(row.personId, jobId) as Route}
-          className="font-semibold text-text underline-offset-2 hover:underline"
+          className="font-bold text-text underline-offset-2 hover:underline"
         >
           {name}
         </Link>
       ) : (
-        <span className="font-semibold">{name}</span>
+        <span className="font-bold">{name}</span>
       )}
       {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
       {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
@@ -867,7 +867,7 @@ export function ReasonLine({
   return (
     <span className="mt-1 flex max-w-[64ch] flex-wrap items-center gap-x-1.5 gap-y-1 text-meta text-text-2">
       {/* Neutral words, as on the profile and in Compare: the amber pill read as a failed check (#677 §10, §11). */}
-      {reason.claim && !short && <span className="font-semibold text-text">{t('evidence.provenance.claim')}</span>}
+      {reason.claim && !short && <span className="font-bold text-text">{t('evidence.provenance.claim')}</span>}
       <span>
         {t(short ? 'ranking.reason.claimShort' : reason.claim ? 'ranking.reason.claim' : 'ranking.reason.backed')}{' '}
         {/* Built from opaque ids, which typed routes cannot check. */}
@@ -957,6 +957,10 @@ function MissingCell({ score }: { score: CandidateScore }) {
   );
 }
 
+// One look for every next step, whether it opens a page or a preview (AIV-P1-530).
+const NEXT_ACTION =
+  'inline-flex min-h-11 cursor-pointer items-center font-bold whitespace-nowrap text-action-text underline underline-offset-2';
+
 /**
  * The row's next step (AIV-P1-332), from the shared `nextAction`: the ranking and Candidates show the same one. Invite
  * and Request evidence are buttons that open their previews where the page holds them (`onInvite`, `onRequest`), links
@@ -982,20 +986,21 @@ export function NextActionCell({
   const round = (n: number, roundName: string | null) => roundName ?? t('roundNumber', { n });
   // Each href is built from opaque ids, which typed routes cannot check.
   const link = (href: string, label: string) => (
-    <Link
-      href={href as Route}
-      aria-label={t('next.for', { action: label, name })}
-      className="font-semibold whitespace-nowrap text-text underline underline-offset-2"
-    >
+    <Link href={href as Route} aria-label={t('next.for', { action: label, name })} className={NEXT_ACTION}>
       {label}
     </Link>
   );
   // SAFETY: a state change only opens its preview; nothing changes until a person confirms (AGENTS.md 1.5).
   const act = (label: string, onClick: (() => void) | undefined, href: string) =>
     onClick ? (
-      <Button size="compact" aria-label={t('next.for', { action: label, name })} onClick={onClick}>
+      <button
+        type="button"
+        aria-label={t('next.for', { action: label, name })}
+        onClick={onClick}
+        className={NEXT_ACTION}
+      >
         {label}
-      </Button>
+      </button>
     ) : links ? (
       link(href, label)
     ) : (

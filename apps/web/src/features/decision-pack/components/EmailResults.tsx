@@ -81,7 +81,7 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
             {outbound && (
               <>
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-meta font-semibold text-text-2">{t('email')}</span>
+                  <span className="text-meta font-bold text-text-2">{t('email')}</span>
                   <Chip>{tShare('notSent')}</Chip>
                 </span>
                 <p>
@@ -114,7 +114,7 @@ function Report({ report }: { report: PackResultsData }) {
         <section key={i} aria-label={person.name} className="flex flex-col gap-2 border-t border-border pt-3">
           <div>
             <h4 className="text-section text-text">{person.name}</h4>
-            <p className="font-semibold">{person.decision}</p>
+            <p className="font-bold">{person.decision}</p>
             {person.scores.map((line) => (
               <p key={line} className="tabular-nums">
                 {line}
@@ -123,7 +123,7 @@ function Report({ report }: { report: PackResultsData }) {
           </div>
           {person.sections.map((s) => (
             <div key={s.title}>
-              <h5 className="text-meta font-semibold text-text-2">{s.title}</h5>
+              <h5 className="text-meta font-bold text-text-2">{s.title}</h5>
               <ul className="flex list-disc flex-col gap-1 ps-4.5">
                 {s.items.map((item, n) => (
                   <li key={n}>

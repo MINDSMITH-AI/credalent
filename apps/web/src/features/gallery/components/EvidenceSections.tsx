@@ -6,6 +6,7 @@ import {
   EvidenceHighlight,
   LevelMeter,
   NeedLevelBar,
+  ClaimHatch,
   NeedVsProvenBar,
   ProvenanceTag,
   ScoreWithUncertainty,
@@ -57,8 +58,9 @@ export function EvidenceSections() {
   const t = useTranslations();
   const score = useScoreLabels();
   const compactScore = useScoreLabels(true);
-  const need = (name: string, proven: number, claimed: number, needed: number, inspected = true) => (
+  const need = (name: string, proven: number, claimed: number, needed: number, inspected = true, covered = false) => (
     <NeedVsProvenBar
+      covered={covered}
       name={name}
       proven={proven}
       claimed={claimed}
@@ -84,6 +86,11 @@ export function EvidenceSections() {
           <ValueBasis basis="baseline" label={sample.basis.baseline} />
           <ValueBasis basis="projection" label={sample.basis.projection} />
           <ValueBasis basis="not-available" label={sample.basis.notAvailable} />
+          {/* The claim stripes an SVG chart fills with (ClaimHatch); decorative here. */}
+          <svg aria-hidden="true" viewBox="0 0 48 12" className="h-3 w-12">
+            <ClaimHatch id="gallery-claim-hatch" />
+            <rect width="48" height="12" rx="6" fill="url(#gallery-claim-hatch)" />
+          </svg>
         </div>
         {/* The basis once in the column header; unavailable cells are an em dash (AIV-P1-383). */}
         <DataTable
@@ -186,6 +193,8 @@ export function EvidenceSections() {
           {need(retrieval ?? '', 2, 3, 3)}
           {need(arabic ?? '', 1, 1, 3)}
           {need(production ?? '', 4, 4, 3)}
+          {/* "Against what the job needs" draws covered green (AIV-P1-530). */}
+          {need(cost ?? '', 3, 4, 3, true, true)}
           {/* AIV-P1-257: nothing inspected for the competency, with and without a claim. */}
           {need(automation ?? '', 0, 4, 4, false)}
           {need(contract ?? '', 0, 0, 3, false)}

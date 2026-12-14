@@ -63,7 +63,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
         )}
         {!preview && model.library && (
           <section aria-labelledby={libraryId} className="flex flex-col gap-2">
-            <h3 id={libraryId} className="text-body font-semibold">
+            <h3 id={libraryId} className="text-body font-bold">
               {t('libraryTitle')}
             </h3>
             {model.library.length === 0 ? (
@@ -73,7 +73,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                 {model.library.map((task) => (
                   <li key={task.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex flex-col text-body">
-                      <span className="font-semibold">{task.title}</span>
+                      <span className="font-bold">{task.title}</span>
                       <span className="text-meta text-text-2">
                         {t('probes', { competency: nameOf(task.competencyId) })}
                       </span>
@@ -147,11 +147,11 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               {model.variant ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   <section aria-label={t('original')} className="flex flex-col gap-1.5">
-                    <h3 className="text-body font-semibold">{t('original')}</h3>
+                    <h3 className="text-body font-bold">{t('original')}</h3>
                     <p className="whitespace-pre-line">{preview.scenario}</p>
                   </section>
                   <section aria-label={t('variant')} className="flex flex-col gap-1.5">
-                    <h3 className="text-body font-semibold">{t('variant')}</h3>
+                    <h3 className="text-body font-bold">{t('variant')}</h3>
                     <p className="whitespace-pre-line">{model.variant.scenario}</p>
                     <p className="text-meta text-text-2">{t('variantCites', { quote: model.variant.quote })}</p>
                     {model.variant.evidence.map((quote) => (
@@ -187,7 +187,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               </p>
               {/* Mounted empty, so a line that appears is announced. */}
               <output className="block text-meta text-text-2 empty:hidden">{model.saved && t('saved')}</output>
-              <p role="alert" className="text-meta font-semibold text-err-text empty:hidden">
+              <p role="alert" className="text-meta font-bold text-err-text empty:hidden">
                 {(model.error === 'variant_failed' || model.error === 'variant_duplicate') &&
                   t(`errors.${model.error}`)}
               </p>
@@ -195,7 +195,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
           </PreviewBanner>
         )}
         {!preview && model.error && (
-          <p role="alert" className="text-meta font-semibold text-err-text">
+          <p role="alert" className="text-meta font-bold text-err-text">
             {t(`errors.${model.error}`)}
           </p>
         )}
@@ -234,14 +234,14 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
             : t('status.closedAnswered', time);
   return (
     <li className="flex flex-col gap-2 border-t border-border pt-3">
-      <h3 className="text-body font-semibold">{task.title}</h3>
+      <h3 className="text-body font-bold">{task.title}</h3>
       <p className="text-meta text-text-2">{t('probes', { competency })}</p>
-      <p className="text-body font-medium tabular-nums">
+      <p className="text-body font-normal tabular-nums">
         {status}
         {task.extraMinutes > 0 && ` · ${t('extraGiven', { minutes: task.extraMinutes })}`}
       </p>
       {/* Mounted empty, so the candidate's request is announced when it arrives. */}
-      <output className="block text-body font-semibold empty:hidden">{task.timeRequested && t('requested')}</output>
+      <output className="block text-body font-bold empty:hidden">{task.timeRequested && t('requested')}</output>
       {open && (
         <div className="flex flex-wrap gap-2">
           <Button size="compact" disabled={model.busy} onClick={() => void model.onExtend(task.id)}>
@@ -255,17 +255,17 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
       {task.aiPolicy === 'allowed_with_disclosure' && (
         <div className="flex flex-col gap-1.5">
           <p className="text-meta text-text-2">{t('aiAllowedNote')}</p>
-          <h4 className="text-meta font-semibold">{t('trailTitle', { count: task.prompts.length })}</h4>
+          <h4 className="text-meta font-bold">{t('trailTitle', { count: task.prompts.length })}</h4>
           {task.prompts.length > 0 && (
             <ol className="flex flex-col gap-2">
               {task.prompts.map((turn, i) => (
                 <li key={i} className="flex flex-col gap-0.5 text-body">
                   <span className="text-meta text-text-2 tabular-nums">{t('trailAt', minSec(turn.seconds))}</span>
                   <span className="whitespace-pre-line">
-                    <strong className="font-semibold">{t('trailPrompt')}</strong> {turn.prompt}
+                    <strong className="font-bold">{t('trailPrompt')}</strong> {turn.prompt}
                   </span>
                   <span className="whitespace-pre-line">
-                    <strong className="font-semibold">{t('trailReply')}</strong> {turn.reply}
+                    <strong className="font-bold">{t('trailReply')}</strong> {turn.reply}
                   </span>
                 </li>
               ))}
@@ -275,12 +275,10 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
       )}
       {task.answer !== null && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-meta font-semibold">
-            {t('answerLabel', { format: t(`format.${task.answerFormat}`) })}
-          </span>
+          <span className="text-meta font-bold">{t('answerLabel', { format: t(`format.${task.answerFormat}`) })}</span>
           {task.answer ? (
             <pre
-              className={`rounded-control border border-border bg-surface-subtle p-3 break-words whitespace-pre-wrap ${task.answerFormat === 'code' ? 'font-mono text-[13px] leading-5' : 'font-sans text-body'}`}
+              className={`rounded-control border border-border bg-surface-subtle p-3 break-words whitespace-pre-wrap ${task.answerFormat === 'code' ? 'font-mono text-meta leading-5' : 'font-sans text-body'}`}
             >
               {task.answer}
             </pre>
@@ -289,7 +287,7 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
           )}
           {task.aiPolicy === 'allowed_with_disclosure' && (
             <p className="text-body">
-              <strong className="font-semibold">{t('disclosureLabel')}</strong> {task.disclosure || t('noDisclosure')}
+              <strong className="font-bold">{t('disclosureLabel')}</strong> {task.disclosure || t('noDisclosure')}
             </p>
           )}
           <p className="text-meta text-text-2">{t('rateNote', { competency })}</p>

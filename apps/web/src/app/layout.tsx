@@ -53,7 +53,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {/* On every page (AIV-P1-346); each page's main is `id="content"`. */}
         <a
           href="#content"
-          className="sr-only rounded-control bg-action px-3 py-2 font-semibold text-on-action focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 print:hidden"
+          className="sr-only rounded-control bg-action px-3 py-2 font-bold text-on-action focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 print:hidden"
         >
           {t('shell.skipToContent')}
         </a>

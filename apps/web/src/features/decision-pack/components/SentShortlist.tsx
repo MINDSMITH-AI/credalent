@@ -34,7 +34,7 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
   return (
     <Card as="section" tone="ink" aria-labelledby="shortlist-sent" contentClassName="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id="shortlist-sent" className="font-display text-section font-semibold text-text">
+        <h3 id="shortlist-sent" className="font-display text-section font-bold text-text">
           {t('sent', { name: sent.client })}
         </h3>
         {view.undoOpen && (
@@ -46,7 +46,10 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
       <ol aria-label={t('progress')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {steps.map(([label, value, reached]) => (
           <li key={label} className="flex flex-col gap-1.5">
-            <span aria-hidden="true" className={`h-1.5 rounded-full ${reached ? 'bg-text' : 'bg-surface-subtle'}`} />
+            <span
+              aria-hidden="true"
+              className={`h-1.5 rounded-full ${reached ? 'bg-score-fill' : 'bg-surface-subtle'}`}
+            />
             <span className="font-bold text-text">{label}</span>
             <span className="text-meta text-text-2">{value}</span>
           </li>

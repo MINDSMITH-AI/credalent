@@ -71,7 +71,7 @@ export function MasterDataTabs({ current }: { current?: MasterDataList }) {
             <Link
               href={masterDataHref(list) as Route}
               aria-current={list === current ? 'page' : undefined}
-              className="inline-flex min-h-10 items-center border-b-2 border-transparent px-3 text-body text-text-2 hover:text-text aria-[current=page]:border-action aria-[current=page]:font-semibold aria-[current=page]:text-text pointer-coarse:min-h-11"
+              className="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-body text-text-2 hover:text-text aria-[current=page]:border-action aria-[current=page]:font-bold aria-[current=page]:text-text pointer-coarse:min-h-11"
             >
               {t(`names.${list}`)}
             </Link>
@@ -84,7 +84,7 @@ export function MasterDataTabs({ current }: { current?: MasterDataList }) {
 
 const muted = (value: string) => <span className="text-text-2">{value}</span>;
 const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
-const strong = (value: string) => <span className="font-semibold">{value}</span>;
+const strong = (value: string) => <span className="font-bold">{value}</span>;
 
 /** Edit and Delete. Delete is soft (the entry stays, marked "Deleted") and takes a second press. */
 function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
@@ -144,7 +144,7 @@ function List<Row>({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-body font-semibold text-text">{title}</h2>
+        <h2 className="text-body font-bold text-text">{title}</h2>
         {add && (
           <Button aria-label={add.name} title={add.name ?? add.label} onClick={add.onClick}>
             <Plus aria-hidden="true" className="size-4" />
@@ -199,7 +199,7 @@ const live = (rows: readonly { status: EntryStatus }[]) => rows.filter((r) => r.
 const packLink = (row: PackRow) => (
   <Link
     href={packHref(row.key) as Route}
-    className="inline-flex min-h-10 items-center font-semibold text-text underline underline-offset-2 pointer-coarse:min-h-11"
+    className="inline-flex min-h-11 items-center font-bold text-text underline underline-offset-2 pointer-coarse:min-h-11"
   >
     {row.label}
   </Link>
@@ -250,12 +250,12 @@ const entryColumns = (t: T, draft: DraftModel): DataTableColumn<CompetencyRow>[]
         <div className="flex flex-col gap-1">
           <span>{row.evidence}</span>
           <details className="text-meta text-text-2">
-            <summary className="min-h-10 cursor-pointer content-center pointer-coarse:min-h-11">
+            <summary className="min-h-11 cursor-pointer content-center pointer-coarse:min-h-11">
               {t('columns.levels')}
             </summary>
             {([1, 3, 5] as const).map((level) => (
               <p key={level}>
-                <span className="font-semibold">{t('level', { level })}</span> {row.levels[level]}
+                <span className="font-bold">{t('level', { level })}</span> {row.levels[level]}
               </p>
             ))}
           </details>
@@ -344,7 +344,7 @@ export function CatalogueEditor({ view, children }: { view: EditorViewModel; chi
   return (
     <div className="flex flex-col gap-6">
       {!formOpen && view.error && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-body font-semibold text-err-text">
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-body font-bold text-err-text">
           <RefusalText error={view.error} />
           {view.error.error === 'stale' && <Button onClick={view.onReload}>{t('editor.reload')}</Button>}
         </div>

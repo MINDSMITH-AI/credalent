@@ -41,7 +41,7 @@ function MemberCell({ row }: { row: MemberRow }) {
   const detail = [row.name, row.title].filter(Boolean).join(' · ');
   return (
     <div className="flex min-w-45 flex-col">
-      <span className="font-semibold text-text">{detail || row.email}</span>
+      <span className="font-bold text-text">{detail || row.email}</span>
       {detail && <span className="text-meta text-text-2">{row.email}</span>}
     </div>
   );

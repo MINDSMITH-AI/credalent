@@ -38,7 +38,7 @@ const show = (r: CandidateRow) => ({ name: r.name ?? '', initials: 'XX' });
 
 describe('stageChart', () => {
   it('scales as the artboard', () => {
-    expect([scoreY(0), scoreY(50), scoreY(100)]).toEqual([264, 144, 24]);
+    expect([scoreY(0), scoreY(50), scoreY(100)]).toEqual([298, 177, 56]);
     expect([0, 1, 2, 3].map(columnCentre)).toEqual([183.75, 411.25, 638.75, 866.25]);
   });
 

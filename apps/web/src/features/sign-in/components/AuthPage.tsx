@@ -108,7 +108,7 @@ export function AuthPage({
           {headerLink && (
             <Link
               href={headerLink.href as Route}
-              className="inline-flex min-h-11 items-center font-medium text-text-2 hover:text-text"
+              className="inline-flex min-h-11 items-center font-normal text-text-2 hover:text-text"
             >
               {headerLink.label}
             </Link>

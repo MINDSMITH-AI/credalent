@@ -47,7 +47,7 @@ export function AiBudgetForm({ overridden, view }: { overridden: boolean; view: 
           {t('hint', bounds)}
         </p>
         {error === 'bounds' && (
-          <p id={`${BUDGET_INPUT}-bounds-error`} role="alert" className="text-meta font-semibold text-err-text">
+          <p id={`${BUDGET_INPUT}-bounds-error`} role="alert" className="text-meta font-bold text-err-text">
             {t('bounds', bounds)}
           </p>
         )}
@@ -63,7 +63,7 @@ export function AiBudgetForm({ overridden, view }: { overridden: boolean; view: 
           aria-describedby={described('reason')}
         />
         {error === 'reason' && (
-          <p id={`${BUDGET_INPUT}-reason-error`} role="alert" className="text-meta font-semibold text-err-text">
+          <p id={`${BUDGET_INPUT}-reason-error`} role="alert" className="text-meta font-bold text-err-text">
             {t('reasonRequired')}
           </p>
         )}

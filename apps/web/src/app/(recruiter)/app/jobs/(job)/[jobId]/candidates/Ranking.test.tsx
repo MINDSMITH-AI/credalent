@@ -2092,3 +2092,12 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     expect(within(notAssessed()).getByText('Reading the CV…')).toBeTruthy();
   });
 });
+
+// AIV-P1-530: the job header draws no "Ranking" heading, so the page draws one in every state.
+// SAFETY: mutation check: removed the awaiting-rubric heading -> this test failed
+describe('The ranking page always has its heading', () => {
+  it.each([true, false])('awaiting the scoring guide: %s', (awaitingRubric) => {
+    showRanking([], awaitingRubric);
+    expect(screen.getByRole('heading', { level: 2, name: 'Who is ahead, and how sure are we?' })).toBeTruthy();
+  });
+});

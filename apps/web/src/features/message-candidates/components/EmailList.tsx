@@ -33,7 +33,7 @@ export function EmailList({
         {emails === 'failed' ? (
           <p className="text-body text-text-2">
             {t('candidateProfile.emails.failed')}{' '}
-            <a href={retryHref} className="font-medium text-text underline underline-offset-2">
+            <a href={retryHref} className="font-normal text-text underline underline-offset-2">
               {t('candidateProfile.emails.retry')}
             </a>
           </p>

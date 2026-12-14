@@ -36,7 +36,7 @@ export function IntegrationsSection({
   return (
     <div className={row}>
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-0.5">
-        <h3 className="text-body font-semibold text-text">{tc('name')}</h3>
+        <h3 className="text-body font-bold text-text">{tc('name')}</h3>
         <p className={note}>{tc('description')}</p>
         {!canEdit && <p className={note}>{tc('readOnly')}</p>}
       </div>
@@ -67,7 +67,7 @@ export function IntegrationsSection({
                   <p>{tc('who', { workspace })}</p>
                 </>
               )}
-              <a href={PRIVACY_HREF} className="w-fit font-semibold text-text underline underline-offset-2">
+              <a href={PRIVACY_HREF} className="w-fit font-bold text-text underline underline-offset-2">
                 {tc('privacy')}
               </a>
               <div className="flex flex-col gap-1.5">

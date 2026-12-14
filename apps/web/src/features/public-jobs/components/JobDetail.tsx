@@ -144,7 +144,7 @@ export function JobDetail(props: JobDetailProps) {
             {t('candidate.job.applyTitle')}
           </h2>
           {closed && closeDay ? (
-            <p className="font-semibold">{t('applicationDates.closedOn', { day: closeDay })}</p>
+            <p className="font-bold">{t('applicationDates.closedOn', { day: closeDay })}</p>
           ) : (
             <>
               <Link href={`/jobs/${slug}/apply`} className={buttonClassName('primary', 'large')}>

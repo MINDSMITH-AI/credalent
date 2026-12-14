@@ -203,7 +203,7 @@ export function LiveInterview({
               <h2 id="coverage-title" className="text-card">
                 {t('scorecard.live.coverageTitle')}
               </h2>
-              <p className="font-semibold text-text tabular-nums">
+              <p className="font-bold text-text tabular-nums">
                 {t('scorecard.live.coverage', { covered: coverage.rated, of: coverage.competencies })}
               </p>
               <p className="text-meta text-text-2 tabular-nums">

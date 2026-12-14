@@ -19,7 +19,7 @@ export type AccountMenuProps = {
 };
 
 const item =
-  'flex min-h-11 w-full items-center rounded-control px-3 text-start font-medium text-text hover:bg-surface-subtle ' +
+  'flex min-h-11 w-full items-center rounded-control px-3 text-start font-normal text-text hover:bg-surface-subtle ' +
   'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus';
 
 /** The signed-in candidate's account menu: My applications and Sign out. */

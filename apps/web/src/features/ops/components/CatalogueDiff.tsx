@@ -30,7 +30,7 @@ export function CatalogueDiff({ changes }: { changes: readonly CatalogueChange[]
         return (
           rows.length > 0 && (
             <section key={group} className="flex flex-col gap-1">
-              <h3 className="text-body font-semibold text-text">{t(`groups.${group}`)}</h3>
+              <h3 className="text-body font-bold text-text">{t(`groups.${group}`)}</h3>
               <ul className="flex flex-col gap-1 text-body text-text">
                 {rows.map((change) => (
                   <ChangeLines key={change.id} change={change} />

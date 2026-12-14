@@ -38,7 +38,7 @@ export function ProfileSection({ view, profile }: { view: ProfileView; profile: 
           aria-describedby={view.invalid ? error : undefined}
         />
         {view.invalid && (
-          <p id={error} role="alert" className="text-meta font-semibold text-err-text">
+          <p id={error} role="alert" className="text-meta font-bold text-err-text">
             {t('invalid')}
           </p>
         )}

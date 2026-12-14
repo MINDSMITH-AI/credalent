@@ -547,7 +547,7 @@ function ScoreNowLine({ now, joined, added }: { now: ScoreNow; joined: number; a
       : t(`cause.${now.cause.kind}`));
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2 text-meta text-text-2">
-      <span className="font-semibold text-text tabular-nums">
+      <span className="font-bold text-text tabular-nums">
         {added
           ? t('line', { now: now.backedScore, joined, date: added })
           : t('lineUndated', { now: now.backedScore, joined })}

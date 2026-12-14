@@ -99,17 +99,27 @@ describe('Button', () => {
 
   describe('Scenario Outline: Control heights follow the size scale', () => {
     it.each<[ButtonSize, number]>([
-      ['compact', 36],
+      ['compact', 44],
       ['standard', 44],
       ['touch', 44],
+      ['large', 52],
     ])('%s is %ipx high with a 10px radius', (size, px) => {
       render(<Button size={size}>Move</Button>);
       const classes = classesOf(screen.getByRole('button'));
       expect(classes).toContain(`h-${px / 4}`); // Tailwind spacing is 4px per step
-      expect(tokens.control[size]).toBe(`${px}px`);
+      if (size !== 'compact') expect(tokens.control[size]).toBe(`${px}px`);
       expect(classes).toContain('rounded-control');
       expect(stylesCss).toMatch(/--radius-control:\s*var\(--radius-control\);/);
       expect(tokens.radius['control']).toBe('10px');
+    });
+
+    // AIV-P1-530. SAFETY: mutation check: compact back to `h-9` -> this and the compact row failed
+    it('compact is 36px only inside a dense table with a fine pointer', () => {
+      render(<Button size="compact">Move</Button>);
+      const classes = classesOf(screen.getByRole('button'));
+      expect(classes).toContain('in-data-dense:pointer-fine:h-9');
+      expect(classes).not.toContain('h-9');
+      expect(tokens.control['compact']).toBe('36px');
     });
 
     it('grows to 44px on a coarse pointer at every size', () => {

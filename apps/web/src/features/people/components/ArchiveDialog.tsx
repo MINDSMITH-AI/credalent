@@ -66,7 +66,7 @@ export function ArchiveDialog({ view }: { view: ArchiveView }) {
               <p>{t(`will.${preview.mode}`, { count: preview.people.length })}</p>
               <ul className="mt-1 flex flex-col divide-y divide-border">
                 {preview.people.map((person) => (
-                  <li key={person.id} className="py-2 font-semibold">
+                  <li key={person.id} className="py-2 font-bold">
                     {person.name ?? unnamed}
                   </li>
                 ))}

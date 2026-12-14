@@ -41,10 +41,10 @@ type ConsentFormProps = {
 function List({ id, title, items }: { id: string; title: string; items: readonly string[] }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="text-[16px] leading-6 font-semibold">
+      <h2 id={id} className="text-lead leading-6 font-bold">
         {title}
       </h2>
-      <ul className="flex list-disc flex-col gap-1.5 ps-5 text-[15px] leading-6 text-text-2">
+      <ul className="flex list-disc flex-col gap-1.5 ps-5 text-body leading-6 text-text-2">
         {items.map((item) => (
           <li key={item}>{item}</li>
         ))}
@@ -72,12 +72,12 @@ export function ConsentForm({
       <form action={action} className="flex flex-col gap-6">
         <Fields fields={fields} />
         {/* A phished approval of a flow someone else started is the risk this line names (AIV-P1-417). */}
-        <div className="flex flex-col gap-1 text-[15px] leading-6 text-text">
-          <p className="font-semibold">{l.warning}</p>
+        <div className="flex flex-col gap-1 text-body leading-6 text-text">
+          <p className="font-bold">{l.warning}</p>
           {l.clientHost && <p className="text-text-2">{l.clientHost}</p>}
         </div>
         {/* Which account the client will act as, so a session left in this browser is never granted unseen. */}
-        <p className="flex flex-wrap items-center gap-x-2 text-[15px] leading-6 text-text">
+        <p className="flex flex-wrap items-center gap-x-2 text-body leading-6 text-text">
           {l.signedInAs}
           <button
             type="submit"
@@ -107,7 +107,7 @@ export function ConsentForm({
         />
         <List id="consent-can" title={l.canTitle} items={l.can} />
         <List id="consent-cannot" title={l.cannotTitle} items={l.cannot} />
-        <p className="text-[14px] leading-5 text-text-2">{l.region}</p>
+        <p className="text-meta leading-5 text-text-2">{l.region}</p>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" name="decision" value="allow" variant="primary" size="large">
             {l.allow}

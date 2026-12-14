@@ -116,7 +116,7 @@ export function FilePicker({
       </div>
       {selected && (
         <div className="flex flex-wrap items-center gap-3 text-body text-text">
-          <span className="min-w-0 break-all font-semibold">{selected.name}</span>
+          <span className="min-w-0 break-all font-bold">{selected.name}</span>
           <span className="text-meta text-text-2">{selected.size}</span>
           <Button variant="ghost" aria-label={selected.removeLabel} onClick={selected.onRemove}>
             {selected.removeText}

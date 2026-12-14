@@ -77,25 +77,15 @@ export function needSummary(rows: readonly NeedRow[]): { meets: number; gaps: nu
 }
 
 /**
- * The radar's geometry, as the Candidate artboard draws it (level 5 at 110 from the centre), in a 540 by 360 box: 20
- * taller than the artboard's, so a label of three lines stays inside it (AIV-P1-172).
+ * The radar's geometry: level 5 at 140 from the centre of a 720 by 470 box, wide enough for whole competency names
+ * beside it (AIV-P1-530).
  */
-export const RADAR = { width: 540, height: 360, cx: 270, cy: 180, r: 110, levels: 5 } as const;
+export const RADAR = { width: 720, height: 470, cx: 360, cy: 235, r: 140, levels: 5 } as const;
 
-/** Characters of a competency name one line of an axis label has room for beside the radar, at the label's 13 px. */
-export const LABEL_LINE = 18;
+/** Characters of a competency name one line of an axis label takes, at the label's 13 px. */
+const LABEL_LINE = 20;
 
-/** Lines an axis label may take: three hold the rubric's names whole ("LLM system deployment and reliability"). */
-const LABEL_LINES = 3;
-
-const cut = (line: string) => (line.length > LABEL_LINE ? `${line.slice(0, LABEL_LINE - 1).trimEnd()}…` : line);
-
-/**
- * An axis label as up to three lines of at most `LABEL_LINE` characters, broken between words, so the whole label
- * stays inside the chart's box (AIV-P1-165 §11, AIV-P1-172). Only a name too long for three lines, or one word longer
- * than a line, ends in "…": the label's own title and accessible name, the rows beside the radar and its text
- * equivalent carry every name in full.
- */
+/** An axis label broken between words into lines of about `LABEL_LINE` characters. Never cut: the whole name shows. */
 export function radarLabel(name: string): string[] {
   const lines: string[] = [];
   for (const word of name.trim().split(/\s+/)) {
@@ -103,9 +93,7 @@ export function radarLabel(name: string): string[] {
     if (last !== undefined && `${last} ${word}`.length <= LABEL_LINE) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
   }
-  const kept = lines.slice(0, LABEL_LINES - 1);
-  const rest = lines.slice(LABEL_LINES - 1).join(' ');
-  return [...kept, ...(rest ? [rest] : [])].map(cut);
+  return lines;
 }
 
 /**

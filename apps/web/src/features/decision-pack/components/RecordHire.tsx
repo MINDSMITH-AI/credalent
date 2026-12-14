@@ -87,7 +87,7 @@ export function HireSection({
                         </PreviewBanner>
                       ) : (
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <span className="font-semibold">{name}</span>
+                          <span className="font-bold">{name}</span>
                           {owner && (
                             <Button
                               size="compact"

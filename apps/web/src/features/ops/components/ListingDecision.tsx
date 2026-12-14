@@ -33,7 +33,7 @@ export function ListingDecision({
     <Card>
       <section aria-labelledby={headingId} className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="inline-flex h-6 items-center rounded-control border border-border bg-surface-subtle px-2 text-meta font-medium text-text-2">
+          <span className="inline-flex h-6 items-center rounded-control border border-border bg-surface-subtle px-2 text-meta font-normal text-text-2">
             {t('jobListing')}
           </span>
           <h2 id={headingId} className="min-w-0 flex-1 text-card text-text">
@@ -103,7 +103,7 @@ export function ListingDecision({
 
 function FieldError({ id, children }: { id?: string; children: string }) {
   return (
-    <p id={id} role="alert" className="text-meta font-semibold text-err-text">
+    <p id={id} role="alert" className="text-meta font-bold text-err-text">
       {children}
     </p>
   );

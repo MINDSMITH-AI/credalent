@@ -14,13 +14,13 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-[760px] items-center gap-2.5 px-[clamp(16px,4vw,32px)] py-3.5 font-display text-[18px] font-bold">
+        <div className="mx-auto flex w-full max-w-[760px] items-center gap-2.5 px-[clamp(16px,4vw,32px)] py-3.5 font-display text-section font-bold">
           <Image
             src="/brand/credalent-mark.png"
             alt=""
             width={34}
             height={34}
-            className="rounded-[9px] ring-1 ring-border-strong"
+            className="rounded-control ring-1 ring-border-strong"
           />
           {t('shell.wordmark')}
         </div>
@@ -36,7 +36,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
+const heading = 'font-display text-hero font-bold text-balance';
 
 /** A link that is malformed or changed: nothing is recorded, and nothing says whose it was. */
 export function DeleteLinkInvalid() {
@@ -44,7 +44,7 @@ export function DeleteLinkInvalid() {
   return (
     <Frame>
       <h1 className={heading}>{t('title')}</h1>
-      <p role="alert" className="max-w-[62ch] text-[16px] leading-6 text-text-2">
+      <p role="alert" className="max-w-[62ch] text-lead leading-6 text-text-2">
         {t('invalid')}
       </p>
     </Frame>
@@ -61,10 +61,10 @@ export function DeleteDataPage({ model }: { model: DeleteDataModel }) {
   return (
     <Frame>
       <h1 className={heading}>{t('title')}</h1>
-      <p className="max-w-[62ch] text-[16px] leading-6 text-text-2">{t('body')}</p>
+      <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('body')}</p>
       <SuccessBanner>{done && t(model.result === 'recorded' ? 'recorded' : 'already')}</SuccessBanner>
       {alert && !done && (
-        <p role="alert" className="max-w-[62ch] text-meta font-semibold text-err-text">
+        <p role="alert" className="max-w-[62ch] text-meta font-bold text-err-text">
           {t(alert)}
         </p>
       )}
@@ -76,7 +76,7 @@ export function DeleteDataPage({ model }: { model: DeleteDataModel }) {
             model.onSubmit();
           }}
         >
-          <p className="text-[16px] leading-6 font-semibold">{t('codeSent')}</p>
+          <p className="text-lead leading-6 font-bold">{t('codeSent')}</p>
           <p className="text-meta text-text-2">{t('codeHint')}</p>
           <Label htmlFor="delete-code">{t('codeLabel')}</Label>
           <Input

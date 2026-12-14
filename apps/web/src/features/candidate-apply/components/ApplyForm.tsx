@@ -49,7 +49,7 @@ function Optional() {
 
 function Message({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="text-meta font-semibold text-text">
+    <p id={id} className="text-meta font-bold text-text">
       {children}
     </p>
   );
@@ -116,7 +116,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
         className="flex max-w-205 flex-col gap-6"
       >
         {model.failure && (
-          <p role="alert" className="text-body font-semibold text-text">
+          <p role="alert" className="text-body font-bold text-text">
             {typeof model.failure === 'object'
               ? tDays('lateSend', { day: dayAsDate(model.failure.closedOn) })
               : model.failure === 'accountChanged'
@@ -240,12 +240,13 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             aria-describedby={values.consent ? undefined : `${id}-consent-hint`}
             onChange={(e) => model.onConsent(e.target.checked)}
             label={
-              <>
+              // One run of text: the checkbox's label is a flex row, so a bare link would sit in its own column.
+              <span>
                 {t('consent')}{' '}
                 <Link href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-3">
                   {t('privacyLink')}
                 </Link>
-              </>
+              </span>
             }
           />
           {!values.consent && <Message id={`${id}-consent-hint`}>{t('errors.consentRequired')}</Message>}
@@ -285,7 +286,7 @@ export function ApplySent({
   return (
     <div className="flex max-w-205 flex-col gap-4">
       <Crumbs title={title} slug={slug} />
-      <output className="flex items-start gap-2.5 rounded-control border border-ok-border bg-ok-bg px-3.5 py-3 font-semibold text-ok-text">
+      <output className="flex items-start gap-2.5 rounded-control border border-ok-border bg-ok-bg px-3.5 py-3 font-bold text-ok-text">
         <svg
           viewBox="0 0 24 24"
           fill="none"

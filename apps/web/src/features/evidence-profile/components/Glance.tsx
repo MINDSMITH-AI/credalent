@@ -103,16 +103,14 @@ export function GlanceSummary({
   const score = row?.score ?? null;
   const percent = score && verifiedPercent(score);
   const top = score !== null && topPick(rows) === row?.personId;
-  const figures: (readonly [string, string | null])[] = score
+  // `rows` are the job's people still on it: the ranking page's count, assessed or not (AIV-P1-488).
+  const notAssessed = rows.length - assessedRows(rows).length;
+  const figures: (readonly [label: string, value: string | null, detail?: string | undefined])[] = score
     ? [
         [
           t('evidenceProfile.simple.rankLabel'),
-          t('evidenceProfile.simple.rankOf', {
-            rank: score.rank,
-            // `rows` are the job's people still on it: the ranking page's count, assessed or not (AIV-P1-488).
-            total: rows.length,
-            notAssessed: rows.length - assessedRows(rows).length,
-          }),
+          t('evidenceProfile.simple.rankOf', { rank: score.rank, total: rows.length }),
+          notAssessed > 0 ? t('evidenceProfile.simple.rankNotAssessed', { count: notAssessed }) : undefined,
         ],
         [
           t('evidenceProfile.simple.atNeedLabel'),
@@ -169,12 +167,14 @@ export function GlanceSummary({
               {caption}
             </p>
           </div>
-          <div className="flex flex-[0_1_420px] flex-wrap gap-2.5">
-            {figures.map(([label, value]) => (
-              <div key={label} className="min-w-30 flex-[1_1_120px]">
+          {/* Three equal tiles, so the figures line up (AIV-P1-530). */}
+          <div className="grid flex-[1_1_420px] grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2.5">
+            {figures.map(([label, value, detail]) => (
+              <div key={label} className="flex *:flex-1">
                 <Kpi
                   label={label}
                   value={value}
+                  detail={detail}
                   basis="observed"
                   basisLabel={t('ranking.observed')}
                   notAvailableLabel={t('ranking.notYetAvailable')}

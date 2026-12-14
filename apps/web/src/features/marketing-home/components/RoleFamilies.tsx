@@ -27,7 +27,7 @@ export function RoleFamilies(p: RoleFamiliesProps) {
         <h2 id="roles" tabIndex={-1} className={`${sectionTitle} max-w-[22ch]`}>
           {p.title}
         </h2>
-        <p className="max-w-[44ch] text-[17px] leading-[26px] text-text-2">{p.lead}</p>
+        <p className="max-w-[44ch] text-lead text-text-2">{p.lead}</p>
         <p className="max-w-[44ch] text-body text-text-2">{p.noPublicWork}</p>
       </Reveal>
       {/* A reading table with row headers, not the app's DataTable (sorting, selection, dense cells). */}
@@ -37,7 +37,7 @@ export function RoleFamilies(p: RoleFamiliesProps) {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-start">
               <thead>
-                <tr className="border-b border-border text-meta font-semibold text-text-2">
+                <tr className="border-b border-border text-meta font-bold text-text-2">
                   <th scope="col" className="px-5 py-3 text-start">
                     {p.familyHeader}
                   </th>
@@ -49,20 +49,17 @@ export function RoleFamilies(p: RoleFamiliesProps) {
               <tbody>
                 {p.rows.map((r) => (
                   <tr key={r.key} className="border-b border-border last:border-b-0">
-                    <th
-                      scope="row"
-                      className="min-w-50 px-5 py-4 text-start align-top text-[16px] font-semibold text-text"
-                    >
+                    <th scope="row" className="min-w-50 px-5 py-4 text-start align-top text-lead font-bold text-text">
                       {r.family}
                     </th>
-                    <td className="px-5 py-4 text-[16px] leading-6 text-text-2">{r.evidence}</td>
+                    <td className="px-5 py-4 text-lead leading-6 text-text-2">{r.evidence}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-4.5">
-            <p className="max-w-[46ch] text-[16px] leading-6 text-text-2 [&_strong]:font-semibold [&_strong]:text-text">
+            <p className="max-w-[46ch] text-lead leading-6 text-text-2 [&_strong]:font-bold [&_strong]:text-text">
               {p.more}
             </p>
             {p.request}

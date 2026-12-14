@@ -325,7 +325,7 @@ function CandidateCell({ row }: { row: InterviewRow }) {
   const join = row.ownerJoin;
   return (
     <>
-      <span className="font-semibold">{row.candidate ?? t('unnamed')}</span>
+      <span className="font-bold">{row.candidate ?? t('unnamed')}</span>
       {use(ShowJob) && <span className="block text-meta text-text-2">{row.job}</span>}
       {/* AIV-P1-282: "Huda Client will join · suits Tue 9 Dec 10:00–12:00 (Asia/Dubai)", from the shortlist link. */}
       {join && (
@@ -425,7 +425,7 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
   const interviewer = row.interviewer ?? t('you');
   return (
     <>
-      {many && <span className="w-full text-meta font-semibold text-text-2">{interviewer}</span>}
+      {many && <span className="w-full text-meta font-bold text-text-2">{interviewer}</span>}
       {starts && start && (
         <IconButton
           label={t('start')}
@@ -503,7 +503,7 @@ export function RowAction({ row }: { row: InterviewRow }) {
     <Link
       href={action.href as Route}
       aria-label={t(action.kind === 'guideReady' ? 'guideReadyFor' : 'guideFailedFor', { name })}
-      className="inline-flex min-h-10 items-center font-semibold whitespace-nowrap text-text underline underline-offset-2"
+      className="inline-flex min-h-11 items-center font-bold whitespace-nowrap text-text underline underline-offset-2"
     >
       {t(action.kind === 'guideReady' ? 'guideReady' : 'guideFailed')}
     </Link>
@@ -551,10 +551,7 @@ export function RowAction({ row }: { row: InterviewRow }) {
   if (action.kind === 'guideReady' || action.kind === 'guideFailed') return guideLink;
   return (
     // scorecardHref builds the path from the interview id, which typed routes cannot check.
-    <Link
-      href={action.href as Route}
-      className="font-semibold whitespace-nowrap text-text underline underline-offset-2"
-    >
+    <Link href={action.href as Route} className="font-bold whitespace-nowrap text-text underline underline-offset-2">
       {action.kind === 'openScorecard' ? t('openScorecard') : t('scorecardDueFor', { days: action.days })}
     </Link>
   );

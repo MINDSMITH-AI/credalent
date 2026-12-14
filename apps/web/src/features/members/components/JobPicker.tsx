@@ -20,7 +20,7 @@ export function JobPicker({ jobs, clients, defaultJobIds = [], defaultClientIds 
   const t = useTranslations('members.picker');
   return (
     <fieldset className="flex flex-col gap-1" aria-describedby={errorId}>
-      <legend className="mb-1 text-meta font-semibold text-text">{t('legend')}</legend>
+      <legend className="mb-1 text-meta font-bold text-text">{t('legend')}</legend>
       {clients?.map((c) => (
         <Checkbox
           key={c.value}

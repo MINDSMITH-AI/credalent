@@ -50,7 +50,7 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
         >
           <ul className="flex flex-col divide-y divide-border">
             {preview.map((person) => (
-              <li key={person.id} className="py-2 font-semibold">
+              <li key={person.id} className="py-2 font-bold">
                 {person.name ?? t('unnamed')}
               </li>
             ))}
@@ -60,7 +60,7 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
       {firstPass.everyoneDone && (
         <p className="text-body">
           {t('everyoneDone')} {/* jobPageHref builds the path from an opaque id, which typed routes cannot check. */}
-          <Link href={firstPass.everyoneDone.href as Route} className="font-semibold underline underline-offset-2">
+          <Link href={firstPass.everyoneDone.href as Route} className="font-bold underline underline-offset-2">
             {t(firstPass.everyoneDone.several ? 'openCandidates' : 'openRanking')}
           </Link>
         </p>

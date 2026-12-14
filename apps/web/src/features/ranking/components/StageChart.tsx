@@ -9,15 +9,18 @@
 // - the artboard has no empty state: with no scored row the card keeps its title and caption and draws no axes, one line
 //   saying why ("No one assessed yet", "No evidence to score yet" or "No one to chart with these filters." (the table says "No candidates match these filters." once, AIV-P1-496);
 // - the caption reads "The dot is what the evidence backs so far", not "what is proven so far" (copy lint, AIV-P1-323);
-// - a claims-only row's dashed line ends in two caps, the band's ends, as its range reads in the table;
+// - a claims-only row's hatched range ends in two caps, the band's ends, as its range reads in the table;
 // - dots are kept at least 31 apart in a column so seven never overlap;
 // - the artboard's 820 px minimum width and sideways scroll stay, but only inside a focusable, named scroll region, so
 //   the page never scrolls sideways; its height is a whole 304 px (the artboard's `auto` gave a fractional page height),
 //   which leaves empty space above and below under 1000 px wide and centres the drawing above 1000 px;
+// - AIV-P1-530: the stage names sit above the plot, the dots are cobalt (--score-fill) and an open claim is the claim
+//   hatch, where the artboard draws them in ink with the names below;
 // - the card's header gap and caption width follow the artboard; nothing moves, so there is no motion to switch off.
 
-import { Card } from '@credalent/ui';
+import { Card, ClaimHatch } from '@credalent/ui';
 import { useTranslations } from '@credalent/i18n/react';
+import { useId } from 'react';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 import { CHART, STAGES, chartInitials, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
 
@@ -26,6 +29,7 @@ const GRID = [0, 25, 50, 75, 100];
 export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAssessed: boolean }) {
   const t = useTranslations('ranking');
   const tScore = useTranslations('score');
+  const hatch = useId();
   const points = chartPoints(rows, (row) => {
     // An unread name carries its file name, as the table's controls do, so unread rows stay apart (WCAG 2.4.6).
     const name = labelName(row, t('unnamed'), t('nameNotReadFile', { file: row.fileName ?? '' }));
@@ -73,11 +77,12 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
         >
           <svg
             viewBox={`0 0 ${CHART.width} ${CHART.height}`}
-            className="block h-[304px] w-full min-w-[820px] text-text"
+            className="block h-82.5 w-full min-w-205 text-text"
             // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart: a group of named marks, not a form
             role="group"
             aria-label={t('stageChart.label', { count: points.length })}
           >
+            <ClaimHatch id={hatch} />
             <g aria-hidden="true" className="text-meta">
               {GRID.map((v) => (
                 <g key={v}>
@@ -93,7 +98,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
                     <line
                       x1={columnEdge(c)}
                       x2={columnEdge(c)}
-                      y1={CHART.top}
+                      y1={CHART.labelY - 14}
                       y2={CHART.bottom}
                       className="stroke-border"
                     />
@@ -102,7 +107,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
                     x={columnCentre(c)}
                     y={CHART.labelY}
                     textAnchor="middle"
-                    className="fill-text text-body font-semibold"
+                    className="fill-text text-body font-bold"
                   >
                     {stage(c)}
                   </text>
@@ -126,14 +131,15 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
               >
                 {p.bound > p.backed && (
                   <>
-                    <line
-                      x1={p.x}
-                      x2={p.x}
-                      y1={scoreY(p.backed)}
-                      y2={scoreY(p.bound)}
-                      strokeWidth="1.5"
-                      strokeDasharray="3 4"
-                      className="stroke-text"
+                    <rect
+                      data-part="claimed"
+                      x={p.x - 3}
+                      y={scoreY(p.bound)}
+                      width="6"
+                      height={scoreY(p.backed) - scoreY(p.bound)}
+                      rx="3"
+                      fill={`url(#${hatch})`}
+                      className="stroke-claim-b"
                     />
                     {/* A claims-only row's cap spans its band, as its range reads in the table (AIV-P1-277). */}
                     {[p.band?.from ?? p.bound, p.bound].map((v, i) => (
@@ -144,18 +150,24 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
                         y1={scoreY(v)}
                         y2={scoreY(v)}
                         strokeWidth="2"
-                        className="stroke-text"
+                        className="stroke-claim-b"
                       />
                     ))}
                   </>
                 )}
-                <circle cx={p.x} cy={scoreY(p.backed)} r="15" className="fill-text" />
+                <circle
+                  cx={p.x}
+                  cy={scoreY(p.backed)}
+                  r="15"
+                  strokeWidth="2"
+                  className="fill-score-fill stroke-surface"
+                />
                 <text
                   x={p.x}
                   y={scoreY(p.backed) + 4}
                   textAnchor="middle"
                   aria-hidden="true"
-                  className="fill-surface text-meta font-semibold"
+                  className="fill-on-brand text-meta font-bold"
                 >
                   {p.initials}
                 </text>

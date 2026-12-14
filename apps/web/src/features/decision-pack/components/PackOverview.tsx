@@ -30,14 +30,14 @@ export function PackOverview({ preview }: { preview: PackPreview }) {
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <p className="text-meta font-semibold text-text-2">{t('overview.eyebrow', { job: preview.job })}</p>
+        <p className="text-meta font-bold text-text-2">{t('overview.eyebrow', { job: preview.job })}</p>
         <h2 id="preview-title" className="font-display text-title tracking-tight text-text">
           {t('overview.title')}
         </h2>
       </div>
       {preview.note && (
         <Card as="section" aria-labelledby="pack-note">
-          <h3 id="pack-note" className="text-meta font-semibold text-text-2">
+          <h3 id="pack-note" className="text-meta font-bold text-text-2">
             {t('overview.note')}
           </h3>
           <p className="mt-1.5 text-body whitespace-pre-line text-text">{preview.note}</p>
@@ -110,7 +110,7 @@ function Tiles({ preview }: { preview: PackPreview }) {
         </li>
         <li className="flex">
           <Card className="flex w-full flex-col gap-2">
-            <h3 className="text-meta font-semibold text-text-2">{t('decisionPack.overview.formed')}</h3>
+            <h3 className="text-meta font-bold text-text-2">{t('decisionPack.overview.formed')}</h3>
             {top ? (
               <>
                 <ValueBasis basis="observed" label={t('ranking.observed')} />
@@ -119,12 +119,12 @@ function Tiles({ preview }: { preview: PackPreview }) {
                     <li key={key} className="flex flex-col gap-1">
                       <span className="flex justify-between gap-3">
                         <span>{t(`decisionPack.overview.${key}`)}</span>{' '}
-                        <strong className="font-semibold tabular-nums">{n}</strong>
+                        <strong className="font-bold tabular-nums">{n}</strong>
                       </span>
                       {/* The funnel's shape; the numbers above are the content. */}
                       <span aria-hidden="true" className="block h-1.5 rounded-full bg-surface-subtle">
                         <span
-                          className="block h-full rounded-full bg-text"
+                          className="block h-full rounded-full bg-data-blue"
                           style={{ width: `${widest ? (n / widest) * 100 : 0}%` }}
                         />
                       </span>
@@ -190,11 +190,7 @@ function SideBySide({
             {/* At phone width each cell names its member instead (AIV-P1-176). */}
             <thead role="rowgroup" className="max-sm:hidden">
               <tr role="row" className="border-b border-border">
-                <th
-                  role="columnheader"
-                  scope="col"
-                  className="px-4 py-2.5 text-start text-meta font-semibold text-text-2"
-                >
+                <th role="columnheader" scope="col" className="px-4 py-2.5 text-start text-meta font-bold text-text-2">
                   {t('competency')}
                 </th>
                 {members.map((m) => (
@@ -202,7 +198,7 @@ function SideBySide({
                     key={m.candidateId}
                     role="columnheader"
                     scope="col"
-                    className="px-4 py-2.5 text-start font-semibold text-text"
+                    className="px-4 py-2.5 text-start font-bold text-text"
                   >
                     {nameOf(m)}
                   </th>
@@ -219,7 +215,7 @@ function SideBySide({
                   <th
                     role="rowheader"
                     scope="row"
-                    className="min-w-40 px-4 py-2 text-start font-medium text-text max-sm:block"
+                    className="min-w-40 px-4 py-2 text-start font-normal text-text max-sm:block"
                   >
                     {c.name}
                     <span className="block text-meta font-normal text-text-2 tabular-nums">

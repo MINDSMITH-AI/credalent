@@ -19,8 +19,8 @@ export type ValueBasisProps = {
 
 export function ValueBasis({ basis, label }: ValueBasisProps) {
   return (
-    // A neutral .cr-chip holding the marker.
-    <span className="inline-flex items-center gap-1.5 rounded-tag border border-border bg-surface-subtle px-2.25 py-1.25 text-chip whitespace-nowrap text-text-2">
+    // A quiet square and the word, not a bordered chip that competes with status chips (AIV-P1-530).
+    <span className="inline-flex items-center gap-1.5 text-chip whitespace-nowrap text-text-2">
       <span aria-hidden="true" className={cx('inline-block flex-none', markers[basis])} />
       {label}
     </span>

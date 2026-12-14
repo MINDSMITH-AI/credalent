@@ -212,10 +212,10 @@ export function Compare({
                   <tr key={row.competencyId}>
                     <th
                       scope="row"
-                      className="sticky start-0 z-10 border-t border-border bg-surface px-4 py-2.5 text-start align-middle font-semibold text-text"
+                      className="sticky start-0 z-10 border-t border-border bg-surface px-4 py-2.5 text-start align-middle font-bold text-text"
                     >
                       {row.name}
-                      <span className="block text-meta font-medium text-text-2 tabular-nums">
+                      <span className="block text-meta font-normal text-text-2 tabular-nums">
                         {t('compare.simple.rowMeta', { weight: row.weightPercent, needed: row.needed })}
                       </span>
                     </th>
@@ -383,7 +383,7 @@ function Cards({
               </p>
             )}
             <div className="mt-auto flex flex-col gap-1.5">
-              <p className="text-body font-semibold text-text">
+              <p className="text-body font-bold text-text">
                 {t('compare.simple.won', { count: skillsWon(lines.strongest, c.personId) })}
               </p>
               {percent === null ? (

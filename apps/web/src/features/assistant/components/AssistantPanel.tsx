@@ -63,7 +63,7 @@ export function AssistantPanel({ view }: { view: AssistantView }) {
       }
     >
       <div className="flex flex-col gap-2">
-        <h3 className="text-meta font-semibold text-text-2">{t('suggested')}</h3>
+        <h3 className="text-meta font-bold text-text-2">{t('suggested')}</h3>
         {suggestions.map((question) => (
           <Button key={question} size="wrap" onClick={() => view.onAsk(question)}>
             {question}
@@ -99,7 +99,7 @@ function TurnAnswer({ turn, view }: { turn: Turn; view: AssistantView }) {
     );
   return (
     <div className="flex flex-col gap-3">
-      {answer.refused && <p className="text-body font-medium text-text">{t(`refused.${answer.refused}`)}</p>}
+      {answer.refused && <p className="text-body font-normal text-text">{t(`refused.${answer.refused}`)}</p>}
       {answer.path && <PathNote path={answer.path} />}
       {answer.statements.map((s, i) => (
         <div key={i} className="text-body text-text">
@@ -137,7 +137,7 @@ function TurnAnswer({ turn, view }: { turn: Turn; view: AssistantView }) {
   );
 }
 
-const pathLink = 'font-medium text-text underline decoration-1 underline-offset-2 hover:decoration-2';
+const pathLink = 'font-normal text-text underline decoration-1 underline-offset-2 hover:decoration-2';
 
 const pathLinkTo = (href: string) =>
   function PathLink(chunks: ReactNode) {
@@ -219,11 +219,11 @@ function PreviewItem({
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-control bg-surface-subtle p-3">
             <div className="text-meta text-text-2">{t('currentStage')}</div>
-            <div className="font-semibold">{t('roundComplete', { round: preview.fromRound })}</div>
+            <div className="font-bold">{t('roundComplete', { round: preview.fromRound })}</div>
           </div>
-          <div className="rounded-control p-3 ring-[1.5px] ring-focus ring-inset">
+          <div className="rounded-control p-3 ring-2 ring-focus ring-inset">
             <div className="text-meta text-text-2">{t('proposedStage')}</div>
-            <div className="font-semibold">{t('roundInterview', { round: preview.toRound })}</div>
+            <div className="font-bold">{t('roundInterview', { round: preview.toRound })}</div>
           </div>
         </div>
       )}

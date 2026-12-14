@@ -51,7 +51,7 @@ export function MeetingLinkDialog({ view }: { view: MeetingLinkView }) {
           <DialogFooter>
             {view.error && (
               // The message names what is wanted; it never repeats what was pasted (AGENTS.md 1.2).
-              <p id={`${id}-error`} role="alert" className="w-full text-meta font-semibold text-err-text">
+              <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
                 {t(`meetingLink.errors.${view.error}`)}
               </p>
             )}

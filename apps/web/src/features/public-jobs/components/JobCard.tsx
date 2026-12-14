@@ -24,7 +24,7 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
       className="relative w-full min-w-0 transition-[border-color] duration-motion ease-case hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none"
       contentClassName="flex flex-col gap-1.5"
     >
-      <Heading className="text-[17px] leading-6 font-semibold text-balance">
+      <Heading className="text-lead leading-6 font-bold text-balance">
         {/* The stretched link: its ::after covers the card, so a click anywhere opens the job. */}
         <Link
           href={`/jobs/${job.slug}`}
@@ -35,7 +35,7 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
       </Heading>
       <p className="text-text-2">{facts}</p>
       {job.competencies.length > 0 && (
-        <p className="font-medium">{t('needs', { skills: job.competencies.join(SEP) })}</p>
+        <p className="font-normal">{t('needs', { skills: job.competencies.join(SEP) })}</p>
       )}
       <p className="text-meta text-text-2">
         {[

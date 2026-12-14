@@ -196,12 +196,12 @@ function PersonCell({ row }: { row: AllPeopleRow }) {
         // profileHref builds the path from opaque ids, which typed routes cannot check.
         <Link
           href={profileHref(row.personId, newest.jobId) as Route}
-          className="font-semibold text-text underline-offset-2 hover:underline"
+          className="font-bold text-text underline-offset-2 hover:underline"
         >
           {name}
         </Link>
       ) : (
-        <span className="font-semibold">{name}</span>
+        <span className="font-bold">{name}</span>
       )}
       {row.archived && (
         <>
@@ -239,7 +239,7 @@ function WhereCell({ row }: { row: AllPeopleRow }) {
       </ul>
       {more.length > 0 && (
         <details className="text-meta text-text-2">
-          <summary className="min-h-10 cursor-pointer py-2 pointer-coarse:min-h-11">
+          <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">
             <Chip tone="info" icon={<PeopleIcon />}>
               {t('inJobs', { count: row.places.length })}
             </Chip>

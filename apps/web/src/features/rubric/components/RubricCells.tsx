@@ -45,7 +45,7 @@ function CompetencyCell({ row }: { row: Row }) {
           </>
         ) : (
           <>
-            <div className="font-semibold">{row.name}</div>
+            <div className="font-bold">{row.name}</div>
             <div className="text-meta text-text-2">{row.evidenceExpected}</div>
           </>
         )}

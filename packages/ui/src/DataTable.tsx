@@ -20,6 +20,8 @@ export type DataTableColumn<Row> = {
   numeric?: boolean;
   /** The column's value basis, stated once here so its cells hold only the number (AGENTS.md 1.7, DESIGN.md). */
   basis?: { kind: ValueBasisKind; label: string };
+  /** The column's width ("6rem"), for a narrow column whose header must not be squeezed. */
+  width?: string;
 };
 
 export type SortDirection = 'ascending' | 'descending';
@@ -272,7 +274,12 @@ export function DataTable<Row>({
         />
       ) : (
         <div ref={focusWhenScrolling} className="min-h-0 overflow-auto">
-          <table aria-busy={loading || undefined} className="w-full border-separate border-spacing-0 text-sm text-text">
+          {/* data-dense: the one place a compact button is 36px (with a fine pointer). */}
+          <table
+            data-dense
+            aria-busy={loading || undefined}
+            className="w-full border-separate border-spacing-0 text-meta text-text"
+          >
             <caption className="sr-only">{caption}</caption>
             {/* shortcut: the header sticks inside the table's own scroll box only, so it stays in view only when the caller
               gives the table a max height; upgrade to a page-level sticky header when a screen needs it without one. */}
@@ -298,18 +305,19 @@ export function DataTable<Row>({
                     <th
                       key={column.id}
                       scope="col"
+                      style={column.width ? { width: column.width } : undefined}
                       // APG sortable table: aria-sort only on the sorted header.
                       // shortcut: a sort change is not announced live (some screen readers ignore an aria-sort change),
                       // upgrade with a polite status message if user testing shows people miss it.
                       aria-sort={active ? sort?.direction : undefined}
-                      className={cx(cellBase, 'text-start', sortable && 'py-0')}
+                      className={cx(cellBase, 'text-start', column.width && 'whitespace-nowrap', sortable && 'py-0')}
                     >
                       {sortable ? (
                         <button
                           type="button"
                           onClick={() => onSortChange(nextSort(column))}
                           className={cx(
-                            'inline-flex min-h-11 cursor-pointer items-center gap-1 font-semibold',
+                            'inline-flex min-h-11 cursor-pointer items-center gap-1 font-bold',
                             'hover:text-text',
                             active && 'text-text',
                           )}
@@ -319,7 +327,7 @@ export function DataTable<Row>({
                           <SortIcon direction={active ? sort?.direction : undefined} />
                         </button>
                       ) : (
-                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5">
                           {column.header}
                           {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
                         </span>
@@ -339,7 +347,7 @@ export function DataTable<Row>({
                       <th
                         scope="rowgroup"
                         colSpan={span}
-                        className={cx(cellBase, 'bg-surface-subtle text-start text-meta font-semibold text-text')}
+                        className={cx(cellBase, 'bg-surface-subtle text-start text-meta font-bold text-text')}
                       >
                         {group.heading(run[0])}
                       </th>

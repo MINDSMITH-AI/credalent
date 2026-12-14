@@ -90,7 +90,7 @@ export function ScoreHistory({
               key={`${i}:${step.at}`}
               className="flex flex-col gap-1 border-border not-first:mt-3 not-first:border-t not-first:pt-3"
             >
-              <span className="text-body font-semibold text-text">
+              <span className="text-body font-bold text-text">
                 {step.kind === 'assessed'
                   ? t('assessed')
                   : step.round
@@ -120,7 +120,7 @@ export function ScoreHistory({
                     {change.note && <> {change.note}</>}
                   </span>
                 ))}
-              <span className="text-body font-semibold text-text tabular-nums">{score(step.from, step.to)}</span>
+              <span className="text-body font-bold text-text tabular-nums">{score(step.from, step.to)}</span>
               {step.kind === 'interview' && <AboveRange step={step} />}
             </li>
           ))}

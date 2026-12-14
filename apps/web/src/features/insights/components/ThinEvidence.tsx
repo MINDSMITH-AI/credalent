@@ -18,7 +18,7 @@ function Segments({ backed, of }: { backed: number; of: number }) {
       {Array.from({ length: of }, (_, i) => (
         <i
           key={i}
-          className={i < backed ? 'block h-3 w-2 rounded-[2px] bg-text' : 'block h-3 w-2 rounded-[2px] bg-border'}
+          className={i < backed ? 'block h-3 w-2 rounded-xs bg-score-fill' : 'block h-3 w-2 rounded-xs bg-score-track'}
         />
       ))}
     </span>
@@ -34,7 +34,7 @@ function ThinGroup({ group, drafts }: { group: ReturnType<typeof groupByJob>[num
   const titleId = `${thinGroupId(group.jobId)}-title`;
   return (
     <section id={thinGroupId(group.jobId)} aria-labelledby={titleId} className="scroll-mt-4 border-t border-border">
-      <h3 id={titleId} className="px-5 pt-4 text-body font-semibold text-text">
+      <h3 id={titleId} className="px-5 pt-4 text-body font-bold text-text">
         {group.jobTitle}
       </h3>
       <ul>
@@ -44,14 +44,14 @@ function ThinGroup({ group, drafts }: { group: ReturnType<typeof groupByJob>[num
             className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-border px-5 py-4 first:border-t-0"
           >
             <div className="min-w-0 flex-[1_1_180px]">
-              <div className="font-semibold">{row.name}</div>
+              <div className="font-bold">{row.name}</div>
               <div className="text-meta text-text-2">
                 {t('detail', { job: row.jobTitle, weight: row.weightPercent })}
               </div>
             </div>
             <div className="flex items-center gap-2.5">
               <Segments backed={row.backed} of={row.of} />
-              <span className="font-medium tabular-nums">{t('backed', { backed: row.backed, of: row.of })}</span>
+              <span className="font-normal tabular-nums">{t('backed', { backed: row.backed, of: row.of })}</span>
             </div>
             {drafts.get(thinKey(row))}
           </li>

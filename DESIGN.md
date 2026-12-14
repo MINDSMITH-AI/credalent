@@ -26,9 +26,17 @@ Numbers use `font-variant-numeric: tabular-nums`. Inter ships two weights only, 
 
 - Spacing scale (px): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 36 · 48 (`space-5` between cards, `space-6` inside a card, `space-9` the page gutter in the R-* artboards).
 - Radius: 7 tags · 10 controls · 17 cards · 20 dialogs (`rounded-dialog`) · full for avatars and score bars. Chips are pills.
-- Controls: 44 standard and touch (default); compact 36 only in dense tables with a fine pointer. Large buttons 52 (`size="large"`) on the website and the sign-in pages; their form fields are 44. The primary button carries `shadow-action`.
+- Controls: 44 standard and touch (default); compact 36 only in dense tables with a fine pointer (`Button size="compact"` is 44 anywhere else: it shrinks only inside a `data-dense` table). A segmented control is 44: 38 px options in a 3 px track. Large buttons 52 (`size="large"`) on the website and the sign-in pages; their form fields are 44. The primary button carries `shadow-action`.
 - Focus: 3 px ring in `--focus`, offset 2 px, on every control.
 - Motion: 150 ms (`--motion-duration`, the `duration-motion` utility; owner, 12 Dec 2026) with `cubic-bezier(.16,1,.3,1)`, on colour, background, border, opacity and small transforms only, off under reduced motion. No entrance animation in the product. The website's entrance and hero sequence may run longer, in 150 ms steps (every delay and duration a multiple of 150 ms), through `motion` in `features/marketing-home` and the candidate home hero (`marketing.css`) only; the server-rendered page is already in its final state. The hero card's pointer tilt is a spring (no fixed duration), mouse only and off under reduced motion.
+
+## One grid, one scale (AIV-P1-530)
+
+- Columns line up: label and value pairs are a two-column grid, lists that compare people have fixed columns with a dash for a missing value, and cards in a row share their rows (subgrid).
+- A chip never wraps; the column or line around it makes room.
+- Backed scores are `--score-fill`, quantities are `--data-blue`, ink is for text and reference marks.
+- **One exception (owner, 14 Dec 2026):** the candidate profile's "Against what the job needs" (radar and level bars) draws evidence-backed coverage light green (success tokens) with a visible outline, the job's need in cobalt and a claim as the hatch or a dashed edge, never green. Everywhere else cobalt remains the backed colour. The radar is the default view; an icon button switches to level bars and the choice is not remembered.
+- `credalent/ui-scale` (lint) fails on arbitrary type, radius or border values, weights other than bold and normal, Tailwind's default text sizes, other control heights and a large button outside a public page.
 
 ## Colour tokens
 

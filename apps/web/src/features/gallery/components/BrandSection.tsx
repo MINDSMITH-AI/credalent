@@ -30,7 +30,7 @@ export function BrandSection() {
         <div className="flex flex-col gap-2">
           {ACCENTS.map((accent) => (
             <BrandStrip key={accent} accent={accent}>
-              <p className="px-4 py-3 text-body font-semibold">{workspace}</p>
+              <p className="px-4 py-3 text-body font-bold">{workspace}</p>
             </BrandStrip>
           ))}
         </div>

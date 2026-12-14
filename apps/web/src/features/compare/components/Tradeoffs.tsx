@@ -73,7 +73,7 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
                               {/* Built from opaque ids, which typed routes cannot check. */}
                               <Link
                                 href={candidate.profileHref as Route}
-                                className="font-semibold text-text underline-offset-2 hover:underline"
+                                className="font-bold text-text underline-offset-2 hover:underline"
                               >
                                 {name}
                               </Link>{' '}
@@ -88,7 +88,7 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
                             </>
                           ) : (
                             <>
-                              <span className="font-semibold text-text">{t('work', { name })}</span>
+                              <span className="font-bold text-text">{t('work', { name })}</span>
                               {statement.citations.map((cited) => (
                                 <span key={cited.key} className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                                   <Link href={cited.href as Route} className="rounded-xs text-text">

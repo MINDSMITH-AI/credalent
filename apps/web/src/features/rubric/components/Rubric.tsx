@@ -199,7 +199,7 @@ export function Rubric({
             <Card title={t('scoring')} level={2}>
               {/* Collapsed until asked for (AIV-P1-165); the summary takes focus and opens with Enter or Space. */}
               <details>
-                <summary className="min-h-10 cursor-pointer py-2 font-semibold pointer-coarse:min-h-11">
+                <summary className="min-h-11 cursor-pointer py-2 font-bold pointer-coarse:min-h-11">
                   {t('showScoring')}
                 </summary>
                 <dl className="mt-2 flex flex-col gap-3">
@@ -218,7 +218,7 @@ export function Rubric({
               <ol className="flex flex-col">
                 {rubric.history.map((h) => (
                   <li key={h.version} className="flex flex-col gap-1 border-border py-3 first:pt-0 not-first:border-t">
-                    <span className="font-semibold">
+                    <span className="font-bold">
                       {h.approved
                         ? t(h.approved.by ? 'versionApprovedBy' : 'versionApproved', {
                             version: h.version,

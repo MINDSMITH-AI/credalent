@@ -38,10 +38,10 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
           : 'notAnswered';
   return (
     <section aria-labelledby="consent-title" className="flex flex-col gap-4">
-      <h2 id="consent-title" className="font-display text-[20px] font-bold">
+      <h2 id="consent-title" className="font-display text-section font-bold">
         {c('heading')}
       </h2>
-      <p className="max-w-[62ch] text-[16px] leading-6">{c('intro')}</p>
+      <p className="max-w-[62ch] text-lead leading-6">{c('intro')}</p>
       {!model.started && (
         <>
           <div className="flex flex-col gap-1.5">
@@ -110,7 +110,7 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
       <output id={noteId} ref={model.noteRef} tabIndex={-1} className="block max-w-[62ch] text-meta text-text-2">
         {problem ? '' : t(`consent.${status}`)}
       </output>
-      <p role="alert" className="text-meta font-semibold text-err-text empty:hidden">
+      <p role="alert" className="text-meta font-bold text-err-text empty:hidden">
         {problem && t(problem === 'failed' ? 'consent.failed' : problem)}
       </p>
     </section>

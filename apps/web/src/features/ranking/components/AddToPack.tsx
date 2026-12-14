@@ -40,7 +40,7 @@ export function AddToPack({ view }: { view: PackView }) {
       <ul className="flex flex-col divide-y divide-border">
         {preview.people.map(({ row, status }) => (
           <li key={row.id} className="flex flex-col gap-1 py-2">
-            <span className="font-semibold">{row.name ?? unnamed}</span>
+            <span className="font-bold">{row.name ?? unnamed}</span>
             {status === 'add' ? <ScoreCell row={row} /> : <span className="text-meta text-text-2">{t(status)}</span>}
           </li>
         ))}

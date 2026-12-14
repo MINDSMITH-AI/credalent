@@ -171,13 +171,13 @@ function CodeAnchorsDisclosure({ anchors }: { anchors: CodeAnchors }) {
   // A native disclosure: the summary takes focus and opens with Enter or Space, like "Show scoring definitions".
   return (
     <details>
-      <summary className="min-h-10 cursor-pointer py-2 text-meta font-semibold pointer-coarse:min-h-11">
+      <summary className="min-h-11 cursor-pointer py-2 text-meta font-bold pointer-coarse:min-h-11">
         {t('codeAnchors')}
       </summary>
       <dl className="flex flex-col gap-2">
         {ANCHOR_LEVELS.map((level) => (
           <div key={level} className="flex flex-col gap-0.5">
-            <dt className="text-meta font-semibold">{t('codeAnchorLevel', { level })}</dt>
+            <dt className="text-meta font-bold">{t('codeAnchorLevel', { level })}</dt>
             <dd className="text-meta text-text-2">{anchorLine(anchors[level])}</dd>
           </div>
         ))}

@@ -28,7 +28,7 @@ export function FieldRow({
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-meta font-semibold text-err-text">
+        <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
           {error}
         </p>
       )}

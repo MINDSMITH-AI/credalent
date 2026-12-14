@@ -46,7 +46,7 @@ export function DuplicateNotes({
         });
         return (
           <li key={note.flagId} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-text">
-            <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="inline-flex items-center gap-1.5 font-normal">
               {copyIcon}
               {t('flag')}
             </span>
@@ -116,7 +116,7 @@ export function ResolveDialog({
         />
         <DialogFooter>
           {view.failed && (
-            <p role="alert" className="w-full text-meta font-semibold text-err-text">
+            <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('dialog.failed')}
             </p>
           )}

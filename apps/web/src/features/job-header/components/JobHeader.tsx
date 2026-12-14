@@ -46,7 +46,8 @@ const STATUS_KEY = {
 } as const;
 
 /** Pages that draw their own step heading, so the header draws none (AIV-P1-453). */
-const OWN_HEADING: readonly JobPage[] = ['import', 'calibrate', 'pack'];
+// 'candidates' is the Ranking page, which asks its own question as a heading (AIV-P1-530).
+const OWN_HEADING: readonly JobPage[] = ['import', 'candidates', 'calibrate', 'pack'];
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
@@ -174,7 +175,7 @@ export function JobHeader({
         {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): each step is a short line, not the artboards' card with a status line. */}
         {/* Every step is numbered and says Done, Now, Not started, Locked or Open in words beside its icon (AIV-P1-337); the bar
             scrolls sideways on one row, so a phone never wraps it. */}
-        <ol className="scroll-cue flex gap-1.5 overflow-x-auto pb-1">
+        <ol className="scroll-cue grid auto-cols-[minmax(8rem,1fr)] grid-flow-col gap-1.5 overflow-x-auto pb-1">
           {view.stages.map(({ page, count, state, round }, index) => {
             const isCurrent = page === marked;
             const done = state === 'done';
@@ -184,19 +185,19 @@ export function JobHeader({
               ? (round.name ?? t('interviews.roundNumber', { n: round.n }))
               : count > 0 && hasCount(page) && t(`jobHeader.detail.${page}`, { count });
             return (
-              <li key={page} className="flex-none">
+              <li key={page} className="flex min-h-14">
                 <Link
                   href={jobPageHref(view.jobId, page) as Route}
                   aria-current={isCurrent ? 'page' : undefined}
                   // The reason, once, as the tooltip; the page says it too (AIV-P1-479).
                   title={locked ? t('jobHeader.lockedReason') : undefined}
                   ref={isCurrent ? showInBar : undefined}
-                  className={`flex min-h-12 items-center gap-2 rounded-control border px-2.5 py-1 text-meta whitespace-nowrap text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-text bg-surface' : 'border-border'}`}
+                  className={`flex w-full items-center gap-2 rounded-control border-2 px-2.5 py-1 text-meta text-text transition-colors duration-motion ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-action bg-brand-subtle' : 'border-border bg-surface'}`}
                 >
                   <span
                     aria-hidden="true"
                     data-state={state}
-                    className={`grid size-5 flex-none place-items-center rounded-full ${done || state === 'current' ? 'bg-action text-on-action' : 'border-[1.5px] border-border-strong'}`}
+                    className={`grid size-5 flex-none place-items-center rounded-full ${done || state === 'current' ? 'bg-action text-on-action' : 'border-2 border-border-strong'}`}
                   >
                     {done
                       ? check
@@ -205,7 +206,7 @@ export function JobHeader({
                         : state === 'current' && <span className="size-2 rounded-full bg-on-action" />}
                   </span>
                   <span className="flex flex-col">
-                    <span className={isCurrent ? 'font-semibold' : 'font-medium'}>
+                    <span className={isCurrent ? 'font-bold' : 'font-normal'}>
                       {t('jobHeader.numbered', {
                         n: index + 1,
                         label: detail ? t('jobHeader.withDetail', { name, detail }) : name,
@@ -234,7 +235,7 @@ export function JobHeader({
             <button
               type="button"
               onClick={onEditDescription}
-              className="cursor-pointer text-body font-semibold text-text underline underline-offset-2"
+              className="cursor-pointer text-body font-bold text-text underline underline-offset-2"
             >
               {t('jobHeader.descriptionEdit')}
             </button>

@@ -55,7 +55,7 @@ export function ProvenanceTag({ provenance, label }: ProvenanceTagProps) {
   return (
     <span
       className={cx(
-        'inline-flex h-6.5 items-center gap-1.5 rounded-full border ps-1.75 pe-2.25 text-meta font-medium whitespace-nowrap',
+        'inline-flex h-6.5 items-center gap-1.5 rounded-full border ps-1.75 pe-2.25 text-meta font-normal whitespace-nowrap',
         chip,
       )}
     >

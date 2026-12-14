@@ -41,7 +41,7 @@ export function WorkspaceSwitcher({ name, options, open, onToggle, onClose, onSw
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open, onClose]);
-  if (!options) return <span className="max-w-48 truncate text-body font-semibold text-text">{name}</span>;
+  if (!options) return <span className="max-w-48 truncate text-body font-bold text-text">{name}</span>;
 
   const close = () => {
     onClose();
@@ -93,7 +93,7 @@ export function WorkspaceSwitcher({ name, options, open, onToggle, onClose, onSw
                 role="menuitemradio"
                 aria-checked={option.current}
                 onClick={() => (option.current ? close() : onSwitch(option.id))}
-                className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-control px-2.5 text-start text-body text-text-2 transition-colors duration-motion ease-case pointer-coarse:min-h-11 motion-reduce:transition-none hover:bg-surface-subtle hover:text-text aria-checked:font-semibold aria-checked:text-text"
+                className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-control px-2.5 text-start text-body text-text-2 transition-colors duration-motion ease-case pointer-coarse:min-h-11 motion-reduce:transition-none hover:bg-surface-subtle hover:text-text aria-checked:font-bold aria-checked:text-text"
               >
                 <svg {...icon} className={`size-4 shrink-0 ${option.current ? '' : 'invisible'}`}>
                   <path d="m5 12 5 5 9-10" />

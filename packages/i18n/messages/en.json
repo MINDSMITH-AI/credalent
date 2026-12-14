@@ -678,11 +678,13 @@
     "ofHundred": "{score} of 100"
   },
   "againstNeed": {
-    "footnote": "Solid is backed, striped is claimed, and the tall line is the level the job needs.",
+    "footnote": "Green is covered by evidence, stripes are a claim, and cobalt marks the level the job needs.",
     "title": "Against what the job needs",
     "radar": "Radar of {count, plural, one {# competency} other {# competencies}}. {levels}",
-    "legendProven": "Backed by evidence",
-    "legendClaimed": "Claimed",
+    "legendProven": "Covered by evidence",
+    "legendClaimed": "Claim, counts 0",
+    "showBars": "Show level bars",
+    "showRadar": "Show radar",
     "legendNeeded": "What the job needs",
     "summary": "At the needed level on {meets} of {count, plural, one {# competency} other {# competencies}}",
     "bar": "{name}: backed {proven}, claimed {claimed}, job needs {needed}",
@@ -5020,7 +5022,7 @@
     "nameNotRead": "Name not read yet",
     "nameNotReadFile": "Name not read yet, {file}",
     "stageChart": {
-      "caption": "The dashed line is how high the score could go if open claims hold.",
+      "caption": "The striped line is how high the score could go if open claims hold.",
       "title": "Who is ahead at each stage",
       "label": "Who is ahead: {count, plural, one {# candidate} other {# candidates}} by stage, each with what the evidence backs and how high open claims could take it.",
       "stage": "{stage, select, 0 {Evidence assessed} 1 {Round 1 complete} 2 {Round 2 complete} other {Round 3 complete}}",
@@ -5210,7 +5212,8 @@
       "compareWith": "Compare with #{first} and #{second}",
       "compareWithOne": "Compare with #{first}",
       "summary": "At a glance",
-      "rankOf": "#{rank} of {total}{notAssessed, plural, =0 {} other { · # not assessed yet}}",
+      "rankOf": "#{rank} of {total}",
+      "rankNotAssessed": "{count} not assessed yet",
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is verified.",
         "interview": "Interview {name}. A strong match, and most of it is verified.",

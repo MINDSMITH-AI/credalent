@@ -537,6 +537,7 @@ test('Scenario: Readers outside the job see no status line, CV fact or listed pr
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Kristine Dela Cruz' })).toBeVisible({ timeout: 15_000 });
     const needs = page.getByRole('region', { name: 'Against what the job needs' });
+    await needs.getByRole('button', { name: 'Show level bars' }).click();
     await expect(
       needs.getByRole('heading', { level: 3, name: 'At the needed level on 0 of 8 competencies' }),
     ).toBeVisible();

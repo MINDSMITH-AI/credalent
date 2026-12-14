@@ -39,7 +39,7 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
       {state.status === 'ready' &&
         state.lines.map((line) => (
           <div key={line.competencyId} className="flex flex-col gap-1.5">
-            <span className="font-semibold text-text">{t(`scorecard.effect.${line.direction}`)}</span>
+            <span className="font-bold text-text">{t(`scorecard.effect.${line.direction}`)}</span>
             <span className="text-meta text-text-2">
               {line.from === line.to
                 ? t('scorecard.effect.stays', { name: line.name, strength: strength(line.to) })
@@ -47,7 +47,7 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
             </span>
             {/* What this rating adds and where it comes from: the scorecard, one person's word (AGENTS.md 1.6). */}
             <span className="text-meta text-text-2">
-              <strong className="font-semibold text-text">
+              <strong className="font-bold text-text">
                 {t('scorecard.ratingLabel', { rating: t(`scorecard.ratings.${line.rating}`) })}
               </strong>{' '}
               {t(`scorecard.ratingEffects.${line.rating}`)}
@@ -68,7 +68,7 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
         ))}
       <div className="flex flex-wrap items-center gap-2">
         {/* Stays mounted so the new score line is announced. */}
-        <p {...(live && { 'aria-live': 'polite' })} className="text-meta font-semibold text-text tabular-nums">
+        <p {...(live && { 'aria-live': 'polite' })} className="text-meta font-bold text-text tabular-nums">
           {state.status === 'ready'
             ? state.backedScore.from === state.backedScore.to
               ? t('scorecard.effect.scoreStays', { score: state.backedScore.to })

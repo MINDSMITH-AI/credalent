@@ -74,7 +74,7 @@ function VersionCell({ row }: { row: VersionRow }) {
   return (
     <Link
       href={versionHref(row.version)}
-      className="font-semibold whitespace-nowrap text-text underline-offset-2 hover:underline"
+      className="font-bold whitespace-nowrap text-text underline-offset-2 hover:underline"
     >
       {t('version', { version: row.version })}
     </Link>

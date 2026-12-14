@@ -52,11 +52,11 @@ export function ChoiceRow<T extends string>({
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4">
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-0.5">
-        <h3 className="text-body font-semibold text-text">{t('name')}</h3>
+        <h3 className="text-body font-bold text-text">{t('name')}</h3>
         {!canEdit && <p className={note}>{t('readOnly')}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-body font-semibold text-text" data-testid={testId}>
+        <span className="text-body font-bold text-text" data-testid={testId}>
           {label(view.saved)}
         </span>
         {canEdit && (

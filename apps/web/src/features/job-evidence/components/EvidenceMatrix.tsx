@@ -79,9 +79,9 @@ type EvidenceMatrixProps = {
   onRequestUnbacked?: (() => void) | undefined;
 };
 
-// Squares are ink: Supported solid at 55%, a claim hatched (as the score bar's claim stripe), not mentioned empty.
+// Supported is the score colour, a claim hatched (as the score bar's claim stripe), not mentioned empty.
 const squareClass: Record<SkillState, string> = {
-  supported: 'bg-text/55',
+  supported: 'score-solid',
   claimed: 'score-hatch',
   none: 'border border-border-strong bg-surface',
 };
@@ -106,7 +106,7 @@ function evidenceColumns(
       id: 'candidate',
       header: t('candidate'),
       cell: (row) => (
-        <Link href={profile(row)} className="font-semibold text-text hover:underline">
+        <Link href={profile(row)} className="font-bold text-text hover:underline">
           {nameOf(row)}
         </Link>
       ),

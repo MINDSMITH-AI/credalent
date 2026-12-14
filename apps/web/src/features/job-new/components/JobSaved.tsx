@@ -18,7 +18,7 @@ export function JobSaved() {
       <output
         tabIndex={-1}
         ref={focusOnMount}
-        className="flex items-start gap-2.5 rounded-control border border-ok-border bg-ok-bg px-3.5 py-3 text-body font-semibold text-ok-text"
+        className="flex items-start gap-2.5 rounded-control border border-ok-border bg-ok-bg px-3.5 py-3 text-body font-bold text-ok-text"
       >
         <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         {/* A bare text node, so the focused note is the element that holds the words. */}

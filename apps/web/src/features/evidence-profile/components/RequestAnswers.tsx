@@ -35,7 +35,7 @@ function Answer({ row }: { row: AnswerRow }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-3 first:border-t-0">
       <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-        <span className="text-body font-medium text-text">{name}</span>
+        <span className="text-body font-normal text-text">{name}</span>
         <span className="text-meta text-text-2">
           {row.answeredAt && row.answer ? t('given', { what, at: row.answeredAt }) : what}
         </span>
@@ -44,7 +44,7 @@ function Answer({ row }: { row: AnswerRow }) {
       {row.status === 'used' && !row.linkItem && (
         <a
           href={`#${competencyAnchor(row.competencyId)}`}
-          className="inline-flex min-h-10 items-center text-meta text-text underline underline-offset-2 pointer-coarse:min-h-11"
+          className="inline-flex min-h-11 items-center text-meta text-text underline underline-offset-2 pointer-coarse:min-h-11"
         >
           {t('seeCard', { competency: row.name })}
         </a>
@@ -55,7 +55,7 @@ function Answer({ row }: { row: AnswerRow }) {
           href={row.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-10 items-center text-meta font-medium text-text underline underline-offset-2 pointer-coarse:min-h-11"
+          className="inline-flex min-h-11 items-center text-meta font-normal text-text underline underline-offset-2 pointer-coarse:min-h-11"
         >
           {t('inspect')} <span className="sr-only">{t('inspectWhat', { competency: name })}</span>
         </a>
@@ -76,7 +76,7 @@ export function RequestAnswers({ answers, retryHref }: { answers: AnswersView | 
         {answers === 'failed' ? (
           <p className="text-body text-text-2">
             {t('failed')}{' '}
-            <a href={retryHref} className="font-medium text-text underline underline-offset-2">
+            <a href={retryHref} className="font-normal text-text underline underline-offset-2">
               {t('retry')}
             </a>
           </p>
@@ -101,8 +101,8 @@ export function RequestAnswersLoading() {
       {/* The Inbox links to #answers before the block streams in: the anchor waits here meanwhile. */}
       <output id="answers" aria-label={t('loading')} className="flex scroll-mt-6 flex-col gap-2">
         <Skeleton className="h-6 w-56" />
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
       </output>
     </Card>
   );

@@ -58,7 +58,7 @@ export function Card({
       className={cx('overflow-hidden rounded-card border', tones[tone][0], !flush && tones[tone][1], className)}
       {...props}
     >
-      {legend && <legend className="px-1 text-meta font-semibold text-text">{legend}</legend>}
+      {legend && <legend className="px-1 text-meta font-bold text-text">{legend}</legend>}
       {title && <Heading className="mb-3 font-display text-section text-text">{title}</Heading>}
       {/* The status stays mounted so a change of its text is announced; the busy region holds the content. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}

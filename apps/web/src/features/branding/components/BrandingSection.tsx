@@ -80,7 +80,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
             onChange={(event) => view.onName(event.target.value)}
           />
           {view.nameMissing && (
-            <p id="branding-name-error" role="alert" className="text-meta font-semibold text-err-text">
+            <p id="branding-name-error" role="alert" className="text-meta font-bold text-err-text">
               {t('name.required')}
             </p>
           )}
@@ -89,7 +89,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
 
       <div className={row}>
         <div className={titleCol}>
-          <span className="font-semibold text-text">{t('logo.label')}</span>
+          <span className="font-bold text-text">{t('logo.label')}</span>
           {!canEdit && <p className={note}>{t('logo.help')}</p>}
         </div>
         <div className="flex items-start gap-3">
@@ -143,7 +143,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
 
       <div className={row}>
         <div className={titleCol}>
-          <span className="font-semibold text-text">{t('accent.label')}</span>
+          <span className="font-bold text-text">{t('accent.label')}</span>
           <span className="text-meta text-text-2">{t('accent.note')}</span>
         </div>
         <SegmentedControl
@@ -164,7 +164,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
       </div>
 
       <div className="flex flex-col gap-2.5 border-t border-border pt-4">
-        <span className="text-meta font-semibold text-text-2">{t('preview.label')}</span>
+        <span className="text-meta font-bold text-text-2">{t('preview.label')}</span>
         <Card flush className="max-w-140">
           <div className="flex items-center gap-3 border-b border-border px-4.5 py-3.5">
             {tile}
@@ -175,7 +175,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
             <span className="text-section font-bold text-text">{t('preview.job')}</span>
             <span className="text-body text-text-2">{t('preview.where', { name: view.name })}</span>
             <span
-              className={`self-start rounded-control px-4 py-2.5 text-body font-semibold text-on-accent ${SWATCH[view.accent]}`}
+              className={`self-start rounded-control px-4 py-2.5 text-body font-bold text-on-accent ${SWATCH[view.accent]}`}
             >
               {t('preview.apply')}
             </span>
@@ -187,7 +187,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
         <div className="flex flex-col gap-3 pt-4">
           <SuccessBanner>{view.status === 'saved' && t('saved')}</SuccessBanner>
           {view.status === 'failed' && (
-            <p role="alert" className="text-body font-semibold text-err-text">
+            <p role="alert" className="text-body font-bold text-err-text">
               {t('failed')}
             </p>
           )}

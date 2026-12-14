@@ -48,16 +48,16 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
         {(view.status === 'passed' || view.status === 'failed') && (
           <>
             {view.uncovered.length > 0 && (
-              <p className="text-body font-semibold text-text">{t('uncovered', { keys: view.uncovered.join(', ') })}</p>
+              <p className="text-body font-bold text-text">{t('uncovered', { keys: view.uncovered.join(', ') })}</p>
             )}
             {view.tasks.map(({ task, metrics }) => (
               <section key={task} className="flex flex-col gap-2">
-                <h3 className="text-body font-semibold text-text">{t(`tasks.${task}`)}</h3>
+                <h3 className="text-body font-bold text-text">{t(`tasks.${task}`)}</h3>
                 <dl className="flex flex-col gap-1">
                   {metrics.map(({ key, percent }) => (
                     <div key={key} className="flex flex-wrap items-center gap-2">
                       <dt className="text-body text-text-2">{t(`metric.${key}`)}</dt>
-                      <dd className="flex items-center gap-2 font-semibold text-text tabular-nums">
+                      <dd className="flex items-center gap-2 font-bold text-text tabular-nums">
                         {t('percent', { value: percent })}
                         <ValueBasis basis="observed" label={t('observed')} />
                       </dd>
@@ -68,7 +68,7 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
             ))}
             {view.failedCases.length > 0 && (
               <div className="flex flex-col gap-1">
-                <h3 className="text-body font-semibold text-text">{t('failedCases')}</h3>
+                <h3 className="text-body font-bold text-text">{t('failedCases')}</h3>
                 <ul className="flex flex-wrap gap-2">
                   {view.failedCases.map((id) => (
                     <li key={id} className="font-mono text-meta text-text-2">
@@ -87,7 +87,7 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
           </Button>
         </div>
         {error && (
-          <p role="alert" className="text-body font-semibold text-err-text">
+          <p role="alert" className="text-body font-bold text-err-text">
             <RefusalText error={error} />
           </p>
         )}
