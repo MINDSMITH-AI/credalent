@@ -327,6 +327,54 @@ describe('Scenario: Only clean files are linked to an application source', () =>
   });
 });
 
+// AIV-P1-530: Add CVs closed without saving leaves nothing stored, and never touches what was added.
+const discard = (userId: string, fileIds: string[], workspaceId = w1) =>
+  as(userId, (ctx) => files.discardUploads(ctx, fileIds, (ids) => intake.attachedFiles(ctx, ids)), workspaceId);
+const rowsOf = async (ids: string[]) =>
+  [
+    ...(await admin.execute<{ id: string }>(
+      sql`select id from files.file where id in (${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+    )),
+  ].map((r) => r.id);
+
+const blobPathOf = async (id: string) =>
+  (await admin.execute<{ blob_path: string }>(sql`select blob_path from files.file where id = ${id}`))[0]?.blob_path;
+
+describe('Scenario: Closing without adding deletes what was uploaded', () => {
+  // SAFETY: mutation check: discardUploads without its `uploadedBy !== ctx.userId` check, then without the `kept`
+  // filter -> this test failed both times (Sara's upload, then the attached CV, was deleted)
+  it("deletes the caller's unadded CVs, blob and record, audited; never an added one or another member's", async () => {
+    const added = await upload(cvOf(9001));
+    await addApplicants(ALEX, 'email', [added.fileId]);
+    const unadded = await upload(cvOf(9002));
+    const pending = await upload(cvOf(9003), 'pending', ALEX, scanned);
+    const saras = await upload(cvOf(9004), 'clean', SARA);
+    const all = [added.fileId, unadded.fileId, pending.fileId, saras.fileId];
+
+    expect(await discard(OMAR, all, w2)).toBe(0);
+    await expect(discard(LINA, all)).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await rowsOf(all)).toSorted()).toEqual([...all].toSorted());
+
+    const gone = (await blobPathOf(unadded.fileId)) ?? '';
+    expect(await blobs.read(gone, 1024)).not.toBeNull();
+
+    expect(await discard(ALEX, all)).toBe(2);
+    expect((await rowsOf(all)).toSorted()).toEqual([added.fileId, saras.fileId].toSorted());
+    expect(await blobs.read(gone, 1024)).toBeNull();
+    const audit = createAudit(app);
+    for (const [id, actions] of [
+      [unadded.fileId, ['file.discarded']],
+      [added.fileId, []],
+    ] as const)
+      expect((await audit.listFor(w1, { type: 'file', id })).map((e) => e.action)).toEqual(actions);
+    // Again, as a second close would: nothing left to delete.
+    expect(await discard(ALEX, all)).toBe(0);
+  });
+});
+
 describe('Scenario: Only recruiters upload', () => {
   // SAFETY: mutation check: findCleanUpload without `p.authorize(ctx, 'file.upload')` -> this test failed (resolved null instead of 403). The action's own candidate.create gate: apps/web addApplicants.test.ts.
   it('an interviewer is refused (403) before any file is read or anything is filed', async () => {

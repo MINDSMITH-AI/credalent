@@ -200,7 +200,8 @@ export function filesUseCases(p: Ports) {
     },
 
     async findCleanUpload(u: Uploader, fileId: string): Promise<{ purpose: Purpose; sha256: string } | null> {
-      const file = await p.storeFor(u.tx).find({ workspaceId: u.workspaceId }, fileId);
+      // Locked, so a discard of the same upload waits for this save to commit and then sees it attached.
+      const file = await p.storeFor(u.tx).find({ workspaceId: u.workspaceId }, fileId, true);
       // SAFETY: only a clean file is offered for linking; a clean file always has its hash (settle sets both).
       if (file?.uploadedBy !== u.userId || file.status !== 'clean' || !file.sha256) return null;
       return { purpose: file.purpose, sha256: file.sha256 };
@@ -241,6 +242,36 @@ export function filesUseCases(p: Ports) {
     async refusedUploadCounts(ctx: WorkspaceContext, uploaders: string[]): Promise<Map<string, number>> {
       await p.authorize(ctx, 'file.upload');
       return p.storeFor(ctx.tx).refusedCounts({ workspaceId: ctx.workspaceId }, uploaders);
+    },
+
+    async discardUploads(
+      ctx: WorkspaceContext,
+      fileIds: string[],
+      attached: (ids: string[]) => Promise<ReadonlySet<string>>,
+    ): Promise<number> {
+      await p.authorize(ctx, 'file.upload');
+      const owner = { workspaceId: ctx.workspaceId };
+      const store = p.storeFor(ctx.tx);
+      const own = [];
+      for (const id of [...new Set(fileIds)].toSorted()) {
+        const file = await store.find(owner, id, true);
+        // SAFETY: only the caller's own unrefused `cv` uploads; a refused file keeps its record (refusedUploadCounts).
+        if (file?.uploadedBy !== ctx.userId || file.purpose !== 'cv') continue;
+        if (file.status === 'pending' || file.status === 'clean') own.push(file);
+      }
+      // Asked after the rows are locked, so a save that held one has committed and is seen.
+      const kept = await attached(own.map((f) => f.id));
+      // SAFETY: a file on an application is never deleted.
+      const unused = own.filter((f) => !kept.has(f.id));
+      // Blob first: a failed commit leaves rows a later discard finishes, never a blob with no row.
+      for (const file of unused) await p.blobs.delete(file.blobPath);
+      await store.remove(
+        owner,
+        unused.map((f) => f.id),
+      );
+      for (const file of unused)
+        await p.audit(ctx, { action: 'file.discarded', subject: { type: 'file', id: file.id } });
+      return unused.length;
     },
 
     async fileNames(ctx: WorkspaceContext, fileIds: string[]): Promise<Map<string, string>> {

@@ -57,6 +57,10 @@ export type AddApplicantsByLinkInput = z.infer<typeof addApplicantsByLinkSchema>
 export const checkCvsSchema = z.strictObject({ jobId: z.uuid(), fileIds });
 export type CheckCvsInput = z.infer<typeof checkCvsSchema>;
 
+/** CVs uploaded in the dialog and never added (AIV-P1-530): deleted when it closes. */
+export const discardCvsSchema = z.strictObject({ jobId: z.uuid(), fileIds: z.array(z.uuid()).min(1).max(1000) });
+export type DiscardCvsInput = z.infer<typeof discardCvsSchema>;
+
 /**
  * What the check says about one CV: `key` is the person it belongs to (their id, or the CV's hash for someone new), so
  * two CVs with one key are one person; `name` is their name on the record, null when new or still unnamed.

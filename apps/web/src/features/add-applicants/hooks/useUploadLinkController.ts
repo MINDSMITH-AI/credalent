@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { uploadFile } from '@/features/files';
 import type { AddApplicantsInput } from '../domain/addApplicants.ts';
-import { addApplicantsByLink, checkCvs } from '../services/addApplicants.ts';
+import { addApplicantsByLink, checkCvs, discardCvs } from '../services/addApplicants.ts';
 import { useAddApplicantsController } from './useAddApplicantsController.ts';
 
 /**
@@ -14,6 +14,7 @@ export function useUploadLinkController(jobId: string, token: string) {
   const services = useMemo(
     () => ({
       checkCvs,
+      discardCvs,
       uploadFile,
       addApplicants: async ({ rightToProcessConfirmed, source, fileIds, batchId }: AddApplicantsInput) => {
         const result = await addApplicantsByLink({ token, rightToProcessConfirmed, source, fileIds, batchId });

@@ -3,19 +3,23 @@
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
+import { ForbiddenError } from '@credalent/workspaces';
 import { ZodError } from 'zod';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
+import { getJobs } from '@/server/jobs';
 import { getWorkspaces, workspaceAction } from '@/server/workspace';
 import {
   addApplicantsByLinkSchema,
   addApplicantsSchema,
   checkCvsSchema,
+  discardCvsSchema,
   type AddApplicantsByLinkInput,
   type AddApplicantsInput,
   type AddApplicantsResult,
   type CheckCvsInput,
   type CheckCvsResult,
+  type DiscardCvsInput,
 } from '../domain/addApplicants.ts';
 import { checkCleanCvs, linkCleanCvs } from '../domain/linkCleanCvs.ts';
 
@@ -140,4 +144,24 @@ export async function checkCvs(input: CheckCvsInput): Promise<CheckCvsResult> {
     }
     throw error;
   }
+}
+
+/**
+ * Add CVs closed without saving (AIV-P1-530): deletes the caller's own uploads of this dialog that are on no
+ * application. `candidate.create`, on a job of the workspace; the files module checks `file.upload` too.
+ */
+const discard = workspaceAction(
+  'candidate.create',
+  async (ctx, { jobId, fileIds }: DiscardCvsInput): Promise<void> => {
+    const files = getFiles()?.files;
+    if (!files) return;
+    // SAFETY: see "a job outside the workspace" in addApplicants.test.ts.
+    if (!(await getJobs().getJob(ctx, jobId))) throw new ForbiddenError();
+    await files.discardUploads(ctx, fileIds, (ids) => getIntake().attachedFiles(ctx, ids));
+  },
+  { input: discardCvsSchema },
+);
+
+export async function discardCvs(input: DiscardCvsInput): Promise<void> {
+  await discard(input);
 }
