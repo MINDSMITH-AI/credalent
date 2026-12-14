@@ -329,7 +329,7 @@
 
 /* AIV-P1-530: a page header's action row takes no space until it holds a control (a hidden assistant strip's button). */
 @utility hidden-without-controls {
-  &:not(:has(button, a, input)) {
+  &:not(:has(button, a, input, select)) {
     display: none;
   }
 }

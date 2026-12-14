@@ -2103,7 +2103,7 @@ describe('The ranking page always has its heading', () => {
 });
 
 // AIV-P1-530: one look for every "Next action", and every overview card has its icon tile.
-// SAFETY: mutation check: the request button back to Button size="compact" -> this test failed
+// Mutation check: the request button back to Button size="compact" -> this test failed
 describe('The ranking lines up', () => {
   it('gives a next step one link style, whether it opens a page or a preview', () => {
     const row = scoredRow(1, 'Sara Al Qahtani', 72, 72, []);

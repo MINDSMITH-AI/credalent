@@ -593,11 +593,13 @@ export function RowAction({ row, iconOnly = false }: { row: InterviewRow; iconOn
   if (action.kind === 'noGuide') return <span className="whitespace-nowrap text-text-2">{t('noGuide')}</span>;
   if (action.kind === 'guideReady' || action.kind === 'guideFailed') return guideLink;
   return action.kind === 'openScorecard'
-    ? linked(action.href, t('openScorecard'), <ClipboardList aria-hidden="true" className="size-4" />)
+    ? linked(action.href, t('openScorecard'), <ClipboardList aria-hidden="true" className="size-4" />, {
+        ...(iconOnly && { spoken: t('calendar.queue.openFor', { name }) }),
+      })
     : linked(
         action.href,
         t('scorecardDueFor', { days: action.days }),
         <ClipboardList aria-hidden="true" className="size-4" />,
-        iconOnly ? { label: t('openScorecard'), state: true } : {},
+        iconOnly ? { label: t('openScorecard'), spoken: t('calendar.queue.openFor', { name }), state: true } : {},
       );
 }

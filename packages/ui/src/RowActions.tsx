@@ -13,12 +13,21 @@ export type RowAction = {
   name?: string;
   /** One decorative icon, `aria-hidden` (a lucide icon at `size-4`). */
   icon: ReactNode;
-  /** A link: pass the app's own link element, e.g. `<Link href={…} />`; it gets the class, name and icon. */
-  link?: ReactElement<{ className?: string; 'aria-label'?: string; children?: ReactNode }>;
-  /** The event's target is the button pressed, for a dialog that returns focus to it. */
-  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-  disabled?: boolean;
-};
+} & (
+  | {
+      /** A link: pass the app's own link element, e.g. `<Link href={…} />`; it gets the class, name and icon. */
+      link: ReactElement<{ className?: string; 'aria-label'?: string; children?: ReactNode }>;
+      /** A link cannot be disabled: leave the action out instead. */
+      disabled?: never;
+      onClick?: never;
+    }
+  | {
+      link?: never;
+      /** The event's target is the button pressed, for a dialog that returns focus to it. */
+      onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+      disabled?: boolean;
+    }
+);
 
 /**
  * A table row's actions, in every table: icon-only, each named and with a tooltip, at the row's end. Put it in a

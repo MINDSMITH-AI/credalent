@@ -139,7 +139,7 @@ describe('Row action by status', () => {
   it('in progress: "Open scorecard" links to the interview', () => {
     show(ready());
     const daniels = screen.getByText('Daniel Novak').closest('tr') as HTMLElement;
-    expect(within(daniels).getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe(
+    expect(within(daniels).getByRole('link', { name: 'Open scorecard for Daniel Novak' }).getAttribute('href')).toBe(
       '/app/interviews/i1',
     );
     // The in-progress and the overdue rows link; a scheduled row does not.
@@ -156,7 +156,7 @@ describe('Row action by status', () => {
     ]);
     // Nothing moves an interview to in progress yet, so the overdue row is how its scorecard is reached.
     const due = within(screen.getByText('Anjali Iyer').closest('tr') as HTMLElement).getByRole('link', {
-      name: 'Open scorecard',
+      name: 'Open scorecard for Anjali Iyer',
     });
     expect(due.getAttribute('href')).toMatch(/^\/app\/interviews\/./);
   });
