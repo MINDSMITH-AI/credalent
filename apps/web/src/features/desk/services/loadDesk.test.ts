@@ -74,7 +74,9 @@ vi.mock('@/server/interviews', () => ({
 }));
 vi.mock('@/features/interviews', () => ({ toInterviewRows: fake.rows }));
 vi.mock('@/server/files', () => ({ getFiles: () => null }));
-vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: async () => null }) }));
+vi.mock('@/server/people', () => ({
+  getCandidates: () => ({ getPerson: async () => null, contactEmails: async () => [] }),
+}));
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({ getUser: async () => null }),
   getSessionUserId: async () => ctx.userId,

@@ -266,7 +266,8 @@ export function SuccessBanner({ children }: SuccessBannerProps) {
       className={
         filled
           ? 'flex items-start gap-2 rounded-card border border-ok-border bg-ok-bg p-4 text-body text-ok-text'
-          : undefined
+          : // Out of the flow, still in the page for screen readers: an empty region must not add a flex gap (AIV-P1-497).
+            'sr-only'
       }
     >
       {filled && (

@@ -315,8 +315,12 @@ function Stats({ ready }: { ready: EvidenceMatrixView }) {
           <Kpi
             {...basis}
             label={t('stat.sent')}
-            value={t('count', { value: stats.waiting + stats.replied })}
-            detail={t('stat.sentDetail', { replied: stats.replied, waiting: stats.waiting })}
+            value={t('count', { value: stats.waiting + stats.undelivered + stats.replied })}
+            detail={t('stat.sentDetail', {
+              replied: stats.replied,
+              waiting: stats.waiting,
+              undelivered: stats.undelivered,
+            })}
           />
         </>
       )}
@@ -368,6 +372,7 @@ function RequestText({ request, needsMet }: { request: RequestLine; needsMet: bo
   const t = useTranslations('jobEvidence.requestStatus');
   if (request.status === 'none') return t(noRequestKey({ needsMet }));
   if (request.status === 'draft') return t(request.status);
+  if (request.undelivered) return t('undelivered');
   return request.sentAt ? t(request.status, { sentAt: new Date(request.sentAt) }) : t('sentUndated');
 }
 

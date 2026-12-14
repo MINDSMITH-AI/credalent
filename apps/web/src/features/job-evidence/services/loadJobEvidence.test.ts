@@ -15,6 +15,7 @@ const fake = vi.hoisted(() => ({
   rubric: vi.fn(),
   list: vi.fn(),
   requests: vi.fn(),
+  undelivered: vi.fn(),
   cvs: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
@@ -28,7 +29,11 @@ vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ evidenceByCompetency: fake.matrix, listRanking: fake.ranking }),
 }));
 vi.mock('@/server/evidence', () => ({
-  getEvidence: () => ({ listOpenRequests: fake.requests, listCvStatuses: fake.cvs }),
+  getEvidence: () => ({
+    listOpenRequests: fake.requests,
+    listCvStatuses: fake.cvs,
+    listUndeliveredRequests: fake.undelivered,
+  }),
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 
@@ -63,8 +68,9 @@ const ready = () => {
   });
   fake.list.mockResolvedValue([{ personId: 'sara', displayName: 'Sara Al Qahtani' }]);
   fake.requests.mockResolvedValue([
-    { candidateId: 'sara', status: 'sent', sentAt: new Date('2026-11-18T06:00:00.000Z') },
+    { id: 'q1', candidateId: 'sara', status: 'sent', sentAt: new Date('2026-11-18T06:00:00.000Z') },
   ]);
+  fake.undelivered.mockResolvedValue([]);
   fake.cvs.mockResolvedValue([]);
 };
 
@@ -98,6 +104,20 @@ describe('loadJobEvidence', () => {
           request: { status: 'sent', sentAt: '2026-11-18T06:00:00.000Z' },
         },
       ],
+    });
+  });
+
+  it('marks a sent request whose email did not arrive, only for this job (AIV-P1-497)', async () => {
+    ready();
+    fake.undelivered.mockResolvedValue([
+      { requestId: 'q1', jobId: JOB },
+      { requestId: 'q9', jobId: 'another-job' },
+    ]);
+    const data = await loadJobEvidence(JOB);
+    expect(data !== null && data !== 'notFound' && data.status === 'ready' && data.rows[0]?.request).toEqual({
+      status: 'sent',
+      sentAt: '2026-11-18T06:00:00.000Z',
+      undelivered: true,
     });
   });
 

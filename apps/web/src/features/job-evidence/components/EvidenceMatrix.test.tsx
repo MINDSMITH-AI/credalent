@@ -70,7 +70,7 @@ const view = (over: Partial<EvidenceMatrixView> = {}): EvidenceMatrixView => ({
   read: { count: 4, total: 4, unread: 0, all: 'yes' },
   stats: evidenceStats(scored),
   filter: 'all',
-  counts: { all: 4, notAsked: 2, waiting: 2, replied: 0 },
+  counts: { all: 4, notAsked: 2, waiting: 2, undelivered: 0, replied: 0 },
   onFilter: () => {},
   selectedIds: [],
   onSelectedIds: () => {},
@@ -139,7 +139,14 @@ describe('EvidenceMatrix', () => {
   });
 
   it('says "Not yet available", never a 0, for the averages with nobody ranked', () => {
-    show(view({ rows: [], stats: evidenceStats([]), counts: { all: 0, notAsked: 0, waiting: 0, replied: 0 } }), ask);
+    show(
+      view({
+        rows: [],
+        stats: evidenceStats([]),
+        counts: { all: 0, notAsked: 0, waiting: 0, undelivered: 0, replied: 0 },
+      }),
+      ask,
+    );
     expect(screen.getAllByText('Not yet available')).toHaveLength(2);
   });
 

@@ -88,9 +88,38 @@ describe('biggest gap first, the filters and the stats', () => {
       backed: 32.5,
       notAsked: 2,
       waiting: 1,
+      undelivered: 0,
       replied: 1,
     });
     expect(evidenceStats([])).toMatchObject({ covers: null, backed: null, notAsked: 0 });
+  });
+});
+
+const line = (id: string) => requestLine(REQUESTS, id, new Set(['q2']));
+const REQUESTS = [
+  {
+    id: 'q1',
+    candidateId: 'omar',
+    status: 'sent' as const,
+    sentAt: new Date('2026-11-10T06:00:00.000Z'),
+    followUpsSent: 0,
+  },
+  {
+    id: 'q2',
+    candidateId: 'priya',
+    status: 'sent' as const,
+    sentAt: new Date('2026-11-10T06:00:00.000Z'),
+    followUpsSent: 0,
+  },
+];
+describe('a request whose email did not arrive (AIV-P1-497)', () => {
+  const sent = new Date('2026-11-10T06:00:00.000Z');
+  it('is counted as "not delivered", apart from "waiting"', () => {
+    expect(line('priya')).toEqual({ status: 'sent', sentAt: sent.toISOString(), undelivered: true });
+    expect(line('omar')).toEqual({ status: 'sent', sentAt: sent.toISOString() });
+    const rows = ['omar', 'priya'].map((id) => ({ ...row(id, {}), request: line(id) }));
+    expect(evidenceStats(byBiggestGap(COLUMNS, rows))).toMatchObject({ waiting: 1, undelivered: 1 });
+    expect(rows.map(requestGroup)).toEqual(['waiting', 'undelivered']);
   });
 });
 

@@ -22,7 +22,8 @@ export async function uploadFile(
   s: typeof uploadDefaults = uploadDefaults,
 ): Promise<void> {
   const request = uploadRequestFor(purpose, file);
-  const refused = checkUpload(request);
+  // A 0-byte file is the wrong file, not the wrong type or size (AIV-P1-497).
+  const refused = file.size === 0 ? 'empty' : checkUpload(request);
   if (refused) return setState({ phase: 'error', message: refused });
   setState({ phase: 'uploading', percent: 0 });
   try {

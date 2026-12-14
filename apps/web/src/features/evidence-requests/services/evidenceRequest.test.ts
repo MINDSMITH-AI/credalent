@@ -1,3 +1,4 @@
+import { CandidateError } from '@credalent/candidates';
 import { EvidenceError } from '@credalent/evidence';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
@@ -63,6 +64,9 @@ vi.mock('@/server/jobs', () => ({
     approvedRubric: async () => ({ id: 'v1', competencies: [{ id: 'c2', name: 'Retrieval and evaluation' }] }),
   }),
 }));
+// AIV-P1-497: a corrected address is saved on the person (the real module checks and audits it); here it becomes the
+// address `contactEmails` then finds.
+const correctEmail = vi.hoisted(() => vi.fn());
 const person = vi.hoisted(() => ({ value: { emails: ['sara.al.qahtani@example.com'] } as { emails: string[] } }));
 // AIV-P1-296: her own record holds no email; `person.value.emails` is what `contactEmails` finds on a record merged into
 // hers, so every send here reaches that address only through it.
@@ -73,6 +77,7 @@ vi.mock('@/server/people', () => ({
     // Every person is "Arjun Menon": the name check below looks for it anywhere it must not be (AIV-P1-213).
     getPerson: async (_c: object, id: string) => ({ id, displayName: 'Arjun Menon', emails: [] }),
     contactEmails: async (_c: object, id: string) => (id === unreachable.id ? [] : person.value.emails),
+    correctEmail: correctEmail,
   }),
 }));
 vi.mock('@/server/notifications', () => ({
@@ -524,6 +529,35 @@ describe('resendEvidenceRequest (AIV-P1-170)', () => {
       causedBy: REQUEST,
       data: { jobTitle: 'Senior AI Engineer', message: sent.message, link: 'https://credalent.example/r/tok_new' },
     });
+  });
+
+  it('a corrected address is saved on the person and the email goes to it, once', async () => {
+    correctEmail.mockImplementationOnce(async (_c: object, _id: string, email: string) => {
+      person.value = { emails: [email] };
+    });
+    expect(await resendEvidenceRequest({ requestId: REQUEST, email: 'sara.alqahtani@example.com' })).toEqual({
+      status: 'sent',
+    });
+    expect(correctEmail).toHaveBeenCalledWith(ctx, expect.any(String), 'sara.alqahtani@example.com');
+    expect(queueEmail).toHaveBeenCalledOnce();
+    expect(queueEmail.mock.calls[0]?.[1]).toMatchObject({ to: 'sara.alqahtani@example.com' });
+  });
+
+  it('without a corrected address nothing is saved on the person', async () => {
+    expect(await resendEvidenceRequest({ requestId: REQUEST })).toEqual({ status: 'sent' });
+    expect(correctEmail).not.toHaveBeenCalled();
+  });
+
+  it('an invalid or already used address sends nothing and says which', async () => {
+    correctEmail.mockRejectedValueOnce(new CandidateError('invalid_identifier'));
+    expect(await resendEvidenceRequest({ requestId: REQUEST, email: 'not-an-address' })).toEqual({
+      status: 'invalidEmail',
+    });
+    correctEmail.mockRejectedValueOnce(new CandidateError('email_taken'));
+    expect(await resendEvidenceRequest({ requestId: REQUEST, email: 'omar@example.com' })).toEqual({
+      status: 'emailTaken',
+    });
+    expect(queueEmail).not.toHaveBeenCalled();
   });
 
   it('a hiring owner or an interviewer gets the 403 page and nothing is queued', async () => {

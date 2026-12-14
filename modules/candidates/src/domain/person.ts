@@ -47,6 +47,7 @@ const MESSAGES = {
   merge_reason: 'Give the reason, in at most 500 characters.',
   name_too_long: "Shorten the person's name to 200 characters or fewer.",
   name_reason: 'Give the reason for the correction, in at most 500 characters.',
+  email_taken: 'Another candidate in this workspace already has that email. Merge the two instead.',
   person_not_found: 'That person was not found.',
   merge_not_found: 'That merge was not found or is already undone.',
   undo_expired: 'This merge can no longer be undone.',

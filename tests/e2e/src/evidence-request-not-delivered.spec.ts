@@ -210,7 +210,7 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   const sendAgain = waitingOnYou(page)
     .getByRole('listitem')
     .filter({ hasText: SARA })
-    .getByRole('button', { name: 'Send again: evidence request for Senior AI Engineer' });
+    .getByRole('button', { name: `Send again: evidence request to ${SARA} for Senior AI Engineer` });
   await sendAgain.focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: `Send the evidence request to ${SARA} again` });
@@ -250,4 +250,49 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   await page.goto(`/app/candidates/${people.get(SARA)?.personId ?? ''}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Not delivered', { exact: true })).toHaveCount(0);
+});
+
+// AIV-P1-497: the preview shows the address it went to, and a corrected one is saved on the person, audited, and used.
+test('Scenario: Send again shows the address, and a corrected one is saved, audited and used', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page, '/app');
+  await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
+  // The five other "Send again" buttons name their own candidate and job: no two read alike.
+  await waitingOnYou(page)
+    .getByRole('listitem')
+    .filter({ hasText: ARJUN })
+    .getByRole('button', { name: `Send again: evidence request to ${ARJUN} for Senior AI Engineer` })
+    .click();
+  const preview = page.getByRole('region', { name: `Send the evidence request to ${ARJUN} again` });
+  const address = preview.getByLabel('Email address');
+  await expect(address).toHaveValue('arjun.menon@example.com');
+  await expectAccessible(page);
+  await address.fill('arjun.menon@example.org');
+  await preview.getByRole('button', { name: 'Send again', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'again' })).toHaveText(
+    `Evidence request sent to ${ARJUN} again. Nothing else changed.`,
+  );
+  const person = people.get(ARJUN)?.personId ?? '';
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const held = await withWorkspace(db, workspaceId, async (tx) => ({
+      emails: (
+        await tx.execute<{ emails: string[] }>(sql`select emails from candidates.person where id = ${person}`)
+      )[0]?.emails,
+      audited: (
+        await tx.execute<{ actor_id: string | null; note: string | null }>(
+          sql`select actor_id, note from audit.entry where subject_id = ${person} and action = 'candidate.email_corrected'`,
+        )
+      ).length,
+    }));
+    expect(held).toEqual({ emails: ['arjun.menon@example.org'], audited: 1 });
+  } finally {
+    await db.$client.end();
+  }
+  expect(await stored(ARJUN)).toMatchObject({
+    status: 'sent',
+    failure: null,
+    emails: 1,
+    last: 'evidence_request.resent',
+  });
 });
