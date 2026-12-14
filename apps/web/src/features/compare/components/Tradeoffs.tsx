@@ -4,7 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, EvidenceHighlight, ValueBasis } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { closingOf, sameOnEvidence, type CompareColumn, type TradeoffsView } from '../domain/compare.ts';
+import { closingOf, type CompareColumn, type TradeoffsView } from '../domain/compare.ts';
 
 // AIV-P1-047: "The trade-offs" of the Compare artboard: for each candidate, what the model picked as worth reading
 // first, shown word for word from its source.
@@ -24,6 +24,9 @@ import { closingOf, sameOnEvidence, type CompareColumn, type TradeoffsView } fro
 //   artboard's "A difference this small is within what Round 2 could change." is "Claims still to check could change
 //   this order.", shown only when a lower candidate's "up to" reaches the highest backed score: no gap is called small
 //   (AGENTS.md 1.7);
+// - a fact of the snapshot links its candidate's profile ("Source: <name>'s assessment"), not the one item behind it:
+//   shortcut: the assessment module's facts lines name competencies, not evidence ids; link each line to its items when
+//   `tradeoffFacts` returns them (AIV-P1-495);
 // - printed (AIV-P1-165), "Show how they differ" is left out: a printout has no controls;
 // - with someone compared not scored yet, the trade-offs are of the scored candidates and a line names each one who is
 //   not ("Priya Nair is not scored yet."); the artboard draws only three scored candidates (AIV-P1-165 §10).
@@ -53,7 +56,6 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
         <div aria-live="polite" className="flex flex-col gap-3">
           {view?.status === 'written' && !pending && (
             <>
-              {sameOnEvidence(view.candidates) && <p className="text-body text-text">{t('noDifference')}</p>}
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-8 gap-y-4">
                 {view.candidates.map((candidate) => {
                   const name = candidate.name ?? tAll('ranking.unnamed');

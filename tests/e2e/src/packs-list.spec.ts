@@ -13,7 +13,8 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible, tabTo } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-219, J3: the Decision packs page lists every pack across jobs. Its own workspace: "Round 2 shortlist: Senior
@@ -216,9 +217,19 @@ test('Scenario: An unknown pack on an existing job', async ({ page }) => {
   const response = await page.goto(shortlistPath.replace(/[0-9a-f-]{36}$/, crypto.randomUUID()));
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'Decision pack not found' })).toBeVisible();
+  // The way back is absolute, so it also holds under /preview (AIV-P1-495).
+  const unknown = page.url();
+  await page.goto(`${unknown}/preview`);
+  await expect(page.getByRole('link', { name: 'Back to Decision' })).toHaveAttribute(
+    'href',
+    shortlistPath.replace(/\/packs\/.*$/, '/pack'),
+  );
+  await page.goto(unknown);
   await expect(page).toHaveTitle('Not found · Credalent');
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-  await expectAccessible(page);
-  await page.getByRole('link', { name: 'Back to Decision' }).click();
+  await expectAccessibleInBothThemes(page);
+  // Keyboard path: Tab reaches the one way back, Enter follows it to the job's Decision page.
+  await tabTo(page, page.getByRole('link', { name: 'Back to Decision' }));
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`${shortlistPath.replace(/\/packs\/.*$/, '/pack')}$`));
 });

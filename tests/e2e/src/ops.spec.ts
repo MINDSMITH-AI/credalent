@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { OPENED_COOKIE, signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible, tabTo } from './gallery.ts';
 
 // AIV-P2-035 (ADR-012): the operator console at /ops. playwright.config.ts sets PLATFORM_OPERATOR_EMAILS to
 // "pia.platform@example.com,Theo.Platform@example.com" (the Background); the fail-closed app is ops.unconfigured.spec.ts.
@@ -26,6 +27,8 @@ async function expectRefused(page: Page) {
   await expect(page.getByText('This area is for Credalent’s platform team.')).toHaveCount(1);
   await expect(page.getByText('Ask your workspace admin')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Back to desk' })).toHaveAttribute('href', '/app');
+  await expectAccessibleInBothThemes(page);
+  await tabTo(page, page.getByRole('link', { name: 'Back to desk' }));
   // No console data in the response: not the heading, the sections, the title or the operator line.
   const html = (await response?.text()) ?? '';
   expect(html).not.toMatch(/Credalent operations|Signed in as a Credalent operator|Coming soon/);

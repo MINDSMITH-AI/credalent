@@ -348,7 +348,7 @@ const tradeoffs = (view: TradeoffsView | null, columns = [sara, huda], pending =
 describe('Scenario: Trade-offs cite evidence', () => {
   it('is shown only when a person asks', async () => {
     const onWrite = tradeoffs(null);
-    expect(screen.getByText(/^Written by AI from each candidate’s assessment and cited evidence/)).toBeTruthy();
+    expect(screen.getByText(/^Picked by AI from each candidate’s assessment and cited work/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Show how they differ' }));
     expect(onWrite).toHaveBeenCalledOnce();
   });
@@ -382,24 +382,6 @@ describe('Scenario: Trade-offs cite evidence', () => {
         .getByRole('link', { name: 'Source: Huda Al Mansoori’s assessment' })
         .getAttribute('href'),
     ).toBe(PROFILE);
-  });
-
-  it('says they do not differ when every candidate has the same facts', () => {
-    tradeoffs({
-      status: 'written',
-      candidates: ['p3', 'p4'].map((candidateId) => ({
-        candidateId,
-        name: candidateId,
-        profileHref: PROFILE,
-        statements: [fact],
-      })),
-    });
-    expect(screen.getByText('They do not differ on the evidence yet.')).toBeTruthy();
-  });
-
-  it('does not say it when they differ', () => {
-    tradeoffs(writtenWith([fact]));
-    expect(screen.queryByText('They do not differ on the evidence yet.')).toBeNull();
   });
 
   // SAFETY: mutation check: removed the "Cited evidence for <name>" label from Tradeoffs -> this test failed (no name on the item)

@@ -14,7 +14,8 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible, tabTo } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-046, the J2 step on the evidence profile: "Interview history and score changes" and "Across your jobs", and
@@ -259,8 +260,10 @@ test('Scenario: A profile link without a job asks which job, and only lists the 
     'Staff Backend Engineer',
     'Senior Product Designer',
   ]);
-  await expectAccessible(page);
-  await list.getByRole('link', { name: 'Staff Backend Engineer' }).click();
+  await expectAccessibleInBothThemes(page);
+  // Keyboard path: Tab reaches the first job, Enter opens its profile.
+  await tabTo(page, list.getByRole('link', { name: 'Staff Backend Engineer' }));
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/);
   await page.context().clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: owner });

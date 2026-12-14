@@ -8,7 +8,7 @@ import { CompareTradeoffs } from './CompareTradeoffs.tsx';
 export const generateMetadata = jobPageMetadata('compare');
 
 // The comparison of a job's candidates (AIV-P1-047), at /app/jobs/[jobId]/compare?ids=[person ids]. Inside the (job)
-// group, so the job header and stage tabs frame it (AIV-P1-495); the artboard's own breadcrumb stays. No requireScreen:
+// group, so the job header and stage tabs frame it (AIV-P1-495); the job header holds the breadcrumb and the one h1. No requireScreen:
 // a job's granted hiring owners open it too, and loadCompare decides through the member's job scope (403 for an
 // ungranted job, 404 for a job the workspace does not have).
 export default async function ComparePage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/compare'>) {

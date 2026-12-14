@@ -10,7 +10,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // What `forbidden()` renders for the operations console (AIV-P1-495): said once, and no "ask your workspace admin",
-// who cannot grant platform-operator access. Nothing of the console is in it (AIV-P1-346).
+// who cannot grant platform-operator access. Nothing of the console is in it (AIV-P1-346). No sign-out here: console
+// code may not read the session (ADR-012); the desk it links to has one.
 export default async function OpsForbidden() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (

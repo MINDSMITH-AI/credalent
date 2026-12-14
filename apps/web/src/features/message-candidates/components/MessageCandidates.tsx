@@ -31,6 +31,8 @@ import { Recipients } from './Recipients.tsx';
 // from your decisions. Nothing is sent until you press Send." in the head, the assistant strip, and the card of
 // messages by group ("Through to the next round", "Not taken forward"), each row with its tile, the people, their
 // count and its draft quoted, opening that message below. Deviations, each with its reason:
+// - inside the job's own frame (AIV-P1-495): the job header above holds the page's one h1 and the breadcrumb, so this
+//   title is the page's h2 and R-Message's own breadcrumb is not drawn (one h1, one breadcrumb landmark);
 // - "Send all N" (AIV-P1-515) opens the shared PreviewConfirmCard listing each group, its people, subject and message,
 //   and sends only on Confirm, which marks the request `confirmed` (the server re-checks every recipient, the pack decision,
 //   authorisation and the OUTBOUND gate); it runs the single send's checks and audit per group

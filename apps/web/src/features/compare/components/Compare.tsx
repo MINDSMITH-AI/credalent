@@ -6,7 +6,7 @@
 // differ" (the page's `children`, Tradeoffs.tsx, with its own deviations).
 // Deviations, each for an owner decision, a rule or a later ticket:
 // - the title stays "Compare candidates", not "Compare the top 3": the candidates are whoever was ticked, and the page's
-//   title names the page, never how many or who (the shared header and the browser tab read the same);
+//   title names the page, never how many or who (the browser tab reads "Compare · {job}");
 // - the subtitle says "scoring guide", not "rubric": one name per thing (DESIGN.md, AIV-P1-337);
 // - "Send shortlist to Falcon Pay" names the job's client ("Add these to a shortlist" with none, or for a member who
 //   may not see clients) and opens today's add-to-pack preview-confirm (AIV-P1-165 §10) until the send-shortlist page

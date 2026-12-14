@@ -10,11 +10,11 @@ import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
-import { t } from './a11y.ts';
+import { expectAccessibleInBothThemes, t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { fitLine, seededRank, seededRanking, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated, openCard } from './gallery.ts';
+import { expectAccessible, hydrated, openCard, tabTo } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -670,6 +670,8 @@ test('Scenario: Another workspace: a candidate id or a job from another workspac
     await expect(page.getByRole('link', { name: 'Back to Candidates' })).toBeVisible();
     await expect(page).toHaveTitle('Not found · Credalent');
     await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
+    await expectAccessibleInBothThemes(page);
+    await tabTo(page, page.getByRole('link', { name: 'Back to Candidates' }));
   }
   // No job at all asks which one (AIV-P1-495), and another workspace's person has none to choose.
   await page.goto(sara.replace(/\?.*$/, ''));

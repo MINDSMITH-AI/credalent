@@ -3,5 +3,5 @@ import { InAppNotFound, inAppNotFoundMetadata } from '@/features/status-page/com
 export const generateMetadata = inAppNotFoundMetadata;
 
 export default function CompareNotFound() {
-  return <InAppNotFound kind="compare" back="candidates" />;
+  return <InAppNotFound kind="compare" back="/app/jobs/:jobId/candidates" />;
 }

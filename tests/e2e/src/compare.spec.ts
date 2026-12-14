@@ -206,15 +206,22 @@ test('Scenario: A member without the job is refused on the server, on Compare an
   }
 });
 
-// AIV-P1-495: with three candidates the table scrolls sideways inside its card, the skill column stays in view, and the
-// third column can be scrolled to; nothing is clipped.
+// AIV-P1-495: with three candidates the table scrolls sideways inside its card (the skill column stays), the page itself
+// does not, and the third column can be scrolled into the card's visible edge, not clipped.
 test('Scenario: The third column is reachable by scrolling, not clipped', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await compare(page, TRIO);
   const scroller = grid(page).locator('xpath=..');
-  expect(await scroller.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
+  // The page does not scroll sideways; the table does, because three columns are wider than the card.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
   const third = grid(page).getByRole('columnheader').last();
-  await third.scrollIntoViewIfNeeded();
-  const [box, view] = [await third.boundingBox(), await scroller.boundingBox()];
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((view?.x ?? 0) + (view?.width ?? 0) + 1);
+  const [col, box] = [await third.boundingBox(), await scroller.boundingBox()];
+  const right = (b: typeof col) => (b?.x ?? 0) + (b?.width ?? 0);
+  expect(right(col)).toBeLessThanOrEqual(right(box) + 1);
+  expect(right(col)).toBeGreaterThan(right(box) - (col?.width ?? 0));
+  // The skill column stays in view while the columns move.
+  const skills = grid(page).getByRole('columnheader').first();
+  expect(((await skills.boundingBox())?.x ?? -1) - (box?.x ?? 0)).toBeGreaterThanOrEqual(-1);
 });
