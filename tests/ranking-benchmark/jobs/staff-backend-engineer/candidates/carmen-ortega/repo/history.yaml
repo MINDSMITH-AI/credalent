@@ -1,0 +1,9 @@
+url: https://code.credalent.example/carmen-ortega/ledger-invariants
+githubLogin: carmen-credalent-example
+authoredCommits: 231
+totalCommits: 268
+commits:
+  - { date: 2022-03-11, author: carmen-credalent-example, message: Property test that every transaction sums to zero per currency }
+  - { date: 2022-09-02, author: carmen-credalent-example, message: Reject negative bucket after sweep; add concurrent sweep test }
+  - { date: 2023-07-19, author: carmen-credalent-example, message: Review fixes from contributor PR on rounding }
+  - { date: 2024-01-08, author: carmen-credalent-example, message: Document what the checker cannot detect }

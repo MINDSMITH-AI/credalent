@@ -1,0 +1,15 @@
+title: Staff Backend Engineer
+jobType: software_engineering
+team: Engineering
+location: Riyadh, hybrid
+repository: true
+description: |
+  Our ledger and settlement services carry every transaction we process and have outgrown the design they started with. We are hiring a staff backend engineer to redesign the core of them without a rewrite, one slice at a time, while they keep running.
+
+  You will set the technical direction, review the designs of the engineers around you, and be on the escalation path when something fails in production. We are looking for someone who has run a service with real traffic and can describe an incident they handled and what changed afterwards.
+successStatement: After two quarters on the team, a core service they designed runs in production within its agreed latency and error budgets, and the team can change it safely.
+competencies:
+  - { name: System design in production, evidence: 'A service they designed that runs in production, and the trade-offs they made', weight: 35, level: 4, type: mandatory }
+  - { name: Code quality and testing, evidence: 'Code they wrote, with its tests and review history', weight: 20, level: 4, type: mandatory }
+  - { name: Reliability and operations, evidence: Incidents they handled and the monitoring they set up, weight: 25, level: 3, type: mandatory }
+  - { name: Delivery with a team, evidence: 'Shipped work, with their part confirmed by a reference', weight: 20, level: 3, type: mandatory }

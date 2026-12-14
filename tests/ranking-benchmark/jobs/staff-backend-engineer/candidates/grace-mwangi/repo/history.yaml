@@ -1,0 +1,8 @@
+url: https://code.credalent.example/grace-mwangi/partner-guard
+githubLogin: grace-credalent-example
+authoredCommits: 142
+totalCommits: 160
+commits:
+  - { date: 2022-09-10, author: grace-credalent-example, message: Per-partner bulkhead with bounded queue }
+  - { date: 2022-09-24, author: grace-credalent-example, message: Half-open state lets one probe through; test the race }
+  - { date: 2023-02-01, author: grace-credalent-example, message: Export breaker state and pool wait as metrics with alert rules }
