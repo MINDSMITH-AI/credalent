@@ -7,13 +7,15 @@ export { REASON_MAX } from '@credalent/audit';
 // AIV-P1-038: an evidence request's message, drafted for one person and one role and shown as a preview. Pure.
 
 /** `competencyId` asks for that competency (AIV-P1-455): an id only, never the ask's words, which the server reads. */
-export const openInput = z.object({
-  candidateId: z.uuid(),
-  jobId: z.uuid(),
-  competencyId: z.uuid().optional(),
-  /** A CV link that could not be read (AIV-P1-500): an id only, never the address, which the server reads. */
-  linkSourceId: z.uuid().optional(),
-});
+export const openInput = z
+  .object({
+    candidateId: z.uuid(),
+    jobId: z.uuid(),
+    competencyId: z.uuid().optional(),
+    /** A CV link that could not be read (AIV-P1-500): an id only, never the address, which the server reads. */
+    linkSourceId: z.uuid().optional(),
+  })
+  .refine((v) => v.competencyId === undefined || v.linkSourceId === undefined);
 
 /**
  * A competency ask (AIV-P1-455, AIV-P1-466): a competency nothing on file speaks to, named with the approved rubric's

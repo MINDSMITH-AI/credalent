@@ -113,6 +113,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
             eq(portalSubmission.workspaceId, workspaceId),
             eq(portalSubmission.candidateId, candidateId),
             // A link item's answer (AIV-P1-500) names no competency, so the source it makes maps to any of them.
+            // shortcut: mapping does not filter portal sources by job, so it may also back another job of the candidate;
+            // limit it to the request's job if the owner wants that.
             notExists(
               tx
                 .select({ one: sql`1` })
@@ -219,8 +221,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
             eq(requestAnswer.competencyId, requestItem.competencyId),
           ),
         )
-        // shortcut: a link item's answer (AIV-P1-500) names no competency, so it is not a row here; its source is listed
-        // with the profile's links. Add a row if recruiters want it under "Answers to your request".
+        // shortcut: a link item's answer (AIV-P1-500) names no competency, so it is not a row here; its source shows with the
+        // profile's links only when it could not be read. Add a row if recruiters want it under "Answers to your request".
         .where(
           and(
             eq(requestItem.workspaceId, workspaceId),

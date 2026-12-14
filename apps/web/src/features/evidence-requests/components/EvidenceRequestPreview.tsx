@@ -70,6 +70,8 @@ import {
 // - the template's label is "Message" with a note, never "drafted by Credalent", when the model did not draft it; a
 //   person's saved edit is "Message" too;
 // - the "Not sent yet" chip sits under the title, not on its row: inside the heading it would join the preview's name;
+// - AIV-P1-500: a CV link Credalent could not open is a ticked item with the address the CV gave, which the artboard
+//   does not draw; it cannot be unticked (cancel the preview to leave it out), and the message names it without the address;
 // - one person's preview lists what the request asks for (AIV-P1-210), which the artboard does not draw: its claims as
 //   recorded and, last, "A public repository of your own work" for a listed GitHub profile Credalent could not read,
 //   with a checkbox to leave it out unless it is the only item; the bulk preview sends every item. Left out, it is
