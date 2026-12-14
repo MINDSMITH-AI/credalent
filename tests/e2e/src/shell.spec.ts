@@ -14,7 +14,10 @@ test('the theme persists across a reload with no flash', async ({ page, context 
   const response = await page.reload();
   // No flash: the server's first HTML already carries the dark theme, before any script runs.
   expect(await response?.text()).toMatch(/<html[^>]*data-theme="dark"/);
-  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+  const toLight = page.getByRole('button', { name: 'Switch to light theme' });
+  await expect(toLight).toBeVisible();
+  // AIV-P1-497: the dark theme's toggle draws a sun; the light theme's, a moon.
+  await expect(toLight.locator('[data-icon="sun"]')).toBeVisible();
 });
 
 // mutation check: pointed the skip link at #nowhere -> this test failed
@@ -25,4 +28,11 @@ test('the skip link moves focus to main', async ({ page }) => {
   await expect(skip).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main#content')).toBeFocused();
+});
+
+// AIV-P1-497: the browser asks for /favicon.ico on every page, so a 404 was the one console error of a whole QA run.
+test('the favicon is served from the brand icon', async ({ page }) => {
+  const response = await page.request.get('/favicon.ico');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toMatch(/^image\//);
 });

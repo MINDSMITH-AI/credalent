@@ -88,8 +88,12 @@ describe('biggest gap first, the filters and the stats', () => {
       backed: 32.5,
       notAsked: 2,
       waiting: 1,
+      notDelivered: 0,
       replied: 1,
     });
+    // AIV-P1-497: a request whose email bounced is "not delivered", not "waiting".
+    const bounced = [...rows, asked('bounced', { llm: 'claim' }, { status: 'sent', sentAt: null, notDelivered: true })];
+    expect(evidenceStats(byBiggestGap(COLUMNS, bounced))).toMatchObject({ waiting: 1, notDelivered: 1 });
     expect(evidenceStats([])).toMatchObject({ covers: null, backed: null, notAsked: 0 });
   });
 });
@@ -104,6 +108,12 @@ describe('the request line', () => {
     expect(requestLine(requests, 'omar')).toEqual({ status: 'quiet', sentAt: sent.toISOString() });
     expect(requestLine(requests, 'priya')).toEqual({ status: 'draft', sentAt: null });
     expect(requestLine(requests, 'arjun')).toEqual({ status: 'none' });
+    expect(
+      requestLine(
+        [{ id: 'q4', candidateId: 'sara', status: 'sent', sentAt: sent, followUpsSent: 0, deliveryFailedAt: sent }],
+        'sara',
+      ),
+    ).toEqual({ status: 'sent', sentAt: sent.toISOString(), notDelivered: true });
     expect(
       requestLine([{ id: 'q3', candidateId: 'arjun', status: 'closed', sentAt: sent, followUpsSent: 0 }], 'arjun'),
     ).toEqual({

@@ -453,7 +453,8 @@ describe('SuccessBanner', () => {
       </SuccessBanner>,
     );
     const status = screen.getByRole('status');
-    expect(status.className).toBe('');
+    // sr-only takes it out of the layout, so an empty region adds no gap in a flex column (AIV-P1-497).
+    expect(status.className).toBe('sr-only');
     expect(status.childElementCount).toBe(0);
   });
 });

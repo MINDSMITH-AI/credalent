@@ -412,7 +412,17 @@ describe('Recruiter app shell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(document.documentElement.dataset['theme']).toBe('dark');
     expect(setTheme).toHaveBeenCalledWith('dark');
-    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy();
+    // AIV-P1-497: dark shows a sun (the theme it switches to), light a moon.
+    expect(
+      screen.getByRole('button', { name: 'Switch to light theme' }).querySelector('[data-icon="sun"]'),
+    ).toBeTruthy();
+  });
+
+  it('shows a moon in the light theme', () => {
+    renderShell();
+    expect(
+      screen.getByRole('button', { name: 'Switch to dark theme' }).querySelector('[data-icon="moon"]'),
+    ).toBeTruthy();
   });
 
   // SAFETY: mutation check: dropped the .catch revert in onToggleTheme -> this test failed

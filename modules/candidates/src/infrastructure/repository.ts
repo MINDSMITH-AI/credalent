@@ -188,6 +188,49 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .returning({ id: person.id });
       return updated.length > 0;
     },
+    async replaceEmail(workspaceId, personId, from, to) {
+      // `from` null: the person has no address to drop.
+      const [row] = await tx
+        .select({ emails: person.emails })
+        .from(person)
+        .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId), isNull(person.mergedIntoId)))
+        .for('update');
+      if (!row) return false;
+      const added = await tx
+        .insert(personIdentifier)
+        .values({ workspaceId, personId, type: 'email', value: to })
+        .onConflictDoNothing()
+        .returning({ value: personIdentifier.value });
+      if (added.length === 0) {
+        const [held] = await tx
+          .select({ personId: personIdentifier.personId })
+          .from(personIdentifier)
+          .where(
+            and(
+              eq(personIdentifier.workspaceId, workspaceId),
+              eq(personIdentifier.type, 'email'),
+              eq(personIdentifier.value, to),
+            ),
+          );
+        if (held?.personId !== personId) return false;
+      }
+      if (from !== null)
+        await tx
+          .delete(personIdentifier)
+          .where(
+            and(
+              eq(personIdentifier.workspaceId, workspaceId),
+              eq(personIdentifier.personId, personId),
+              eq(personIdentifier.type, 'email'),
+              eq(personIdentifier.value, from),
+            ),
+          );
+      await tx
+        .update(person)
+        .set({ emails: [to, ...row.emails.filter((e) => e !== from && e !== to)] })
+        .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)));
+      return true;
+    },
     async rename(workspaceId, personId, name) {
       const updated = await tx
         .update(person)

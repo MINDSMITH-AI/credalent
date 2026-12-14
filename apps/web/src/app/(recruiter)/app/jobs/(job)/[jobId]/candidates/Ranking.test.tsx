@@ -1352,6 +1352,16 @@ describe('One preview at a time (AIV-P2-010)', () => {
   });
 });
 
+describe('Scenario Outline: Every bulk preview uses the shared wording (AIV-P1-497)', () => {
+  for (const action of ['Invite to interview', 'Add to decision pack'])
+    it(`"${action}" says "Nothing changes until you confirm."`, async () => {
+      packable(nine, [], ['chooseForInterview', 'addToPack']);
+      await pick('Sara Al Qahtani');
+      await userEvent.click(within(bar()).getByRole('button', { name: action }));
+      expect(preview().textContent).toContain('Nothing changes until you confirm.');
+    });
+});
+
 describe('Scenario: The preview card is visible and focused on a scrolled ranking (AIV-P1-165)', () => {
   // SAFETY: mutation check: dropped `key={view.opened}` from both PreviewBanners -> this test failed for both (scrolled once, focus left on the button)
   for (const action of ['Invite to interview', 'Add to decision pack'])

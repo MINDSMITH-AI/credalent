@@ -24,6 +24,9 @@ export type ResendView = {
   sent: readonly string[];
   onOpen: (item: Extract<YouItem, { kind: 'undelivered' }>) => void;
   onCancel: () => void;
+  /** The address the preview sends to: the one on record until the member types another (AIV-P1-497). */
+  address: string;
+  onAddressChange: (address: string) => void;
   /** Sends it again; rejects when nothing was sent, so the preview says so. */
   onConfirm: () => Promise<void>;
 };
@@ -70,6 +73,8 @@ export type YouItem = Queued &
         failure: 'failed' | 'bounced';
         /** The message as the candidate was sent it, shown in the preview. */
         message: string;
+        /** The address it went to (admins and recruiters only see this card), for the preview; null when none is on record. */
+        address: string | null;
       }
   );
 
@@ -411,6 +416,7 @@ export const undeliveredItems = (
   rows: { requestId: string; jobId: string; failure: 'failed' | 'bounced'; failedAt: Date; message: string }[],
   jobs: ReadonlyMap<string, string>,
   names: ReadonlyMap<string, string | null>,
+  addresses: ReadonlyMap<string, string | null>,
 ): Unaged<YouItem>[] =>
   rows.flatMap((r) => {
     const job = jobs.get(r.jobId);
@@ -425,6 +431,7 @@ export const undeliveredItems = (
             candidate: names.get(r.requestId) ?? null,
             failure: r.failure,
             message: r.message,
+            address: addresses.get(r.requestId) ?? null,
             since: r.failedAt,
           },
         ];

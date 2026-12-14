@@ -9,7 +9,13 @@ import type { WorkspacesContract } from '@credalent/workspaces';
 import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
 import { mergeUseCases, type MergePorts } from './application/merge.ts';
 import { notesUseCases, type NotePorts } from './application/notes.ts';
-import { correctNameUseCase, peopleUseCases, recordCvContact, throughMerges } from './application/people.ts';
+import {
+  correctEmailUseCase,
+  correctNameUseCase,
+  peopleUseCases,
+  recordCvContact,
+  throughMerges,
+} from './application/people.ts';
 import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
 import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
@@ -123,6 +129,21 @@ export function createCandidates(
             merging.audit.record(
               { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
               { action: 'candidate.renamed', subject: { type: 'candidate', id: personId }, note: reason },
+            ),
+        })
+      : notWired,
+    correctEmail: merging
+      ? correctEmailUseCase({
+          storeFor: candidateStore,
+          authorize,
+          audit: (ctx, personId) =>
+            merging.audit.record(
+              { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+              {
+                action: 'candidate.email_corrected',
+                subject: { type: 'candidate', id: personId },
+                note: 'Email address corrected',
+              },
             ),
         })
       : notWired,

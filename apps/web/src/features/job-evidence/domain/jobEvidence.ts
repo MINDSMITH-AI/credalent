@@ -15,7 +15,9 @@ export type EvidenceColumn = { competencyId: string; name: string; needed: numbe
 
 /** Where the candidate's open evidence request stands; `none` with no open request ("Not sent" or "Not needed"). */
 export type RequestLine =
-  { status: 'none' } | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null };
+  | { status: 'none' }
+  /** `notDelivered`: its email bounced or failed, so it is not "waiting" (AIV-P1-497). */
+  | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null; notDelivered?: true };
 
 /**
  * One ranked candidate, in ranking order: a strength word per competency id (null: nothing cited), and the request
@@ -59,7 +61,9 @@ export type EvidenceStats = {
   covers: number | null;
   backed: number | null;
   notAsked: number;
+  /** Asked and waiting on the candidate: not counting a request whose email was not delivered. */
   waiting: number;
+  notDelivered: number;
   replied: number;
 };
 
@@ -92,7 +96,11 @@ const backed = (strength: Strength | null | undefined) =>
 export function requestLine(requests: readonly OpenRequestStatus[], candidateId: string): RequestLine {
   const open = requests.find((r) => r.candidateId === candidateId && r.status !== 'closed');
   if (!open || open.status === 'closed') return { status: 'none' };
-  return { status: open.status, sentAt: open.sentAt?.toISOString() ?? null };
+  return {
+    status: open.status,
+    sentAt: open.sentAt?.toISOString() ?? null,
+    ...(open.deliveryFailedAt && { notDelivered: true as const }),
+  };
 }
 
 /**
@@ -168,11 +176,13 @@ const average = (values: number[]) =>
 
 export function evidenceStats(rows: readonly ScoredRow[]): EvidenceStats {
   const count = (group: Exclude<EvidenceFilter, 'all'>) => rows.filter((row) => requestGroup(row) === group).length;
+  const notDelivered = rows.filter((row) => row.request && 'notDelivered' in row.request).length;
   return {
     covers: average(rows.map((r) => r.covers)),
     backed: average(rows.map((r) => r.backed)),
     notAsked: count('notAsked'),
-    waiting: count('waiting'),
+    waiting: count('waiting') - notDelivered,
+    notDelivered,
     replied: count('replied'),
   };
 }

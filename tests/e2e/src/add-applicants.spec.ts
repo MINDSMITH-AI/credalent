@@ -47,6 +47,16 @@ for (const [file, payload] of refused) {
   });
 }
 
+// AIV-P1-497: a 0-byte PDF is refused for being empty, not for its type or size.
+test('Scenario: An empty file gets the right reason: bad-empty.pdf is empty.', async ({ page }) => {
+  await signIn(page, { email: AP });
+  const dialog = await openDialog(page);
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await (await chooser).setFiles({ name: 'bad-empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'bad-empty.pdf is empty.' })).toBeVisible();
+});
+
 // AIV-P1-111: several CVs in one pick, each with its own row; one failing never stops the others. The browser's PUT to
 // Blob storage is aborted here, so a CV within the limits shows the "did not finish" message.
 const batch = [

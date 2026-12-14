@@ -73,9 +73,12 @@ export type EvidenceRequestView = EvidenceRequest & { items: OpenClaim[]; listed
 
 /**
  * Where a candidate's open request for a job stands (AIV-P1-105): ids, status, send time and the automatic reminders
- * sent (My desk's "Reminded automatically twice", AIV-P2-017) only.
+ * sent (My desk's "Reminded automatically twice", AIV-P2-017), and when its email was not delivered (AIV-P1-497).
  */
-export type OpenRequestStatus = Pick<EvidenceRequest, 'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent'>;
+export type OpenRequestStatus = Pick<
+  EvidenceRequest,
+  'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent' | 'deliveryFailedAt'
+>;
 
 /** One request item as `evidence.draftRequest` reads it: its claim and, when the mapping named one, what would show it. */
 export type DraftSource = { itemId: string; text: string };

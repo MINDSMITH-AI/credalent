@@ -54,6 +54,7 @@ const MESSAGES = {
   note_body: 'A note can be up to 2,000 characters, and cannot be empty.',
   note_not_found: 'That note was not found.',
   archive_reason: 'Give a reason, in at most 500 characters.',
+  email_taken: 'Another candidate already holds that email address.',
 } as const;
 
 /** The longest merge, undo or name-correction reason. */

@@ -1,5 +1,6 @@
 'use server';
 
+import { CandidateError } from '@credalent/candidates';
 import { EvidenceError, inAskOrder, portalPath, REISSUABLE, type RequestSend } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -15,6 +16,7 @@ import {
   openInput,
   reissueInput,
   requestItems,
+  resendInput,
   saveInput,
   sendInput,
   sendsTemplateUnedited,
@@ -244,7 +246,10 @@ export async function reissueEvidenceRequestLink(input: { requestId: string }): 
 
 const resend = workspaceAction(
   'candidate.create',
-  async (ctx, { requestId }: { requestId: string }): Promise<ResendOutcome> => {
+  async (
+    ctx,
+    { requestId, address: corrected }: { requestId: string; address?: string | undefined },
+  ): Promise<ResendOutcome> => {
     const email = getNotifications();
     // Sending is off here (OUTBOUND): no email was sent, so none can be sent again.
     if (!email) return { status: 'failed' };
@@ -253,8 +258,12 @@ const resend = workspaceAction(
     const job = await getJobs().getJob(ctx, request.jobId);
     const person = await getCandidates().getPerson(ctx, request.candidateId);
     if (!job || !person) return { status: 'failed' };
-    // shortcut: the first email on record (hers, then a merged record's), as the first send; let the recruiter choose
-    // another once a pilot candidate has several (AIV-P1-170 "Not in this ticket").
+    // The first email on record (hers, then a merged record's), as the first send, unless the recruiter corrected it
+    // in the preview (AIV-P1-497): then it is saved on the person, audited, and this send goes there.
+    const [onRecord] = await getCandidates().contactEmails(ctx, person.id);
+    if (corrected && corrected.toLowerCase() !== onRecord) {
+      await getCandidates().correctEmail(ctx, person.id, { from: onRecord ?? null, to: corrected });
+    }
     const [address] = await getCandidates().contactEmails(ctx, person.id);
     if (!address) return { status: 'noEmail' };
     await getEvidence().resendRequest(
@@ -269,7 +278,7 @@ const resend = workspaceAction(
     );
     return { status: 'sent' };
   },
-  { input: reissueInput },
+  { input: resendInput },
 );
 
 /**
@@ -278,13 +287,15 @@ const resend = workspaceAction(
  * "Not delivered". Audited by the evidence module. Admins and recruiters; anyone else gets the 403 page and nothing is
  * queued. A second press (a double click) or a request no longer undelivered sends nothing.
  */
-export async function resendEvidenceRequest(input: { requestId: string }): Promise<ResendOutcome> {
+export async function resendEvidenceRequest(input: { requestId: string; address?: string }): Promise<ResendOutcome> {
   try {
     return await resend(input);
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };
+    if (error instanceof CandidateError && (error.code === 'invalid_identifier' || error.code === 'email_taken'))
+      return { status: 'invalidEmail' };
     failed('evidence request resend failed', error);
     return { status: 'failed' };
   }

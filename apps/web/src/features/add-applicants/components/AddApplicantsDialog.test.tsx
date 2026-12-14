@@ -62,6 +62,11 @@ const show = (p: Partial<typeof props> = {}) =>
   );
 
 describe('Add CVs list (AIV-P1-111)', () => {
+  it('AIV-P1-497: an empty file says it is empty, not that it has the wrong type or size', () => {
+    show({ rows: [{ key: '9', name: 'bad-empty.pdf', upload: { phase: 'error', message: 'empty' } }] });
+    expect(screen.getByText('bad-empty.pdf is empty.')).toBeTruthy();
+  });
+
   it('lists each row with its state; only the uploading row has a progress bar, only failed rows a Remove button', () => {
     show();
     const list = screen.getByRole('list', { name: '6 files' });

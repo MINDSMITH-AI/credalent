@@ -4012,10 +4012,13 @@
     "undelivered": "Evidence request not delivered: {named, select, yes {{name}} other {an applicant}}",
     "undeliveredContext": "{job}. {failure, select, bounced {The email bounced.} other {The email could not be delivered.}}",
     "sendAgain": "Send again",
-    "sendAgainLabel": "Send again: evidence request for {job}",
+    "sendAgainLabel": "Send again: evidence request to {named, select, yes {{name}} other {an applicant}} for {job}",
     "resend": {
       "title": "Send the evidence request to {named, select, yes {{name}} other {the applicant}} again",
       "job": "For {job}",
+      "address": "Email address",
+      "addressHint": "The address it went to. Change it if it is wrong: the new address is saved on the candidate and the request goes there.",
+      "addressNone": "No address is on record. Enter one: it is saved on the candidate and the request goes there.",
       "message": "Message as sent",
       "consequence": "The old link stops working.",
       "pending": "Sending…",
@@ -4125,6 +4128,7 @@
     }
   },
   "files": {
+    "empty": "This file is empty.",
     "upload": "Upload a file",
     "uploadCv": "Upload CV",
     "limits": {
@@ -4169,6 +4173,7 @@
       "slow": "{name} · still checking",
       "done": "{name} · ready",
       "error": "{name} · not added: {reason}",
+      "empty": "{name} is empty.",
       "created": "{name} · added",
       "sourceAdded": "{name} · same CV as an existing application, source added"
     },
@@ -5071,6 +5076,7 @@
       "reason": "Reason, recorded in the audit log",
       "defaultReason": "Shortlist for the hiring decision",
       "reasonRequired": "Give a reason for adding them",
+      "consequence": "Nothing changes until you confirm. Nobody is contacted.",
       "confirm": "{count, plural, =0 {Nobody to add} one {Add # to the pack} other {Add # to the pack}}",
       "pending": "Adding…",
       "cancel": "Cancel",
@@ -6263,7 +6269,7 @@
       "notAsked": "not asked yet",
       "notAskedDetail": "No request sent to them yet",
       "sent": "requests sent",
-      "sentDetail": "{replied, number} replied, {waiting, number} waiting",
+      "sentDetail": "{replied, number} replied, {waiting, number} waiting{notDelivered, plural, =0 {} other { · # not delivered}}",
       "backed": "is backed"
     },
     "filter": {
@@ -7231,7 +7237,7 @@
     "backToRanking": "Back to the ranking",
     "confirm": {
       "title": "Send these emails?",
-      "consequence": "Each person gets their own email from {sender} via {workspace}. A copy is kept on each candidate’s timeline. You cannot unsend an email once it has gone.",
+      "consequence": "Nothing changes until you confirm. Each person gets their own email from {sender} via {workspace}. A copy is kept on each candidate’s timeline. You cannot unsend an email once it has gone.",
       "send": "Send",
       "pending": "Sending…",
       "back": "Back to edit",
@@ -7286,7 +7292,7 @@
       "holdNote": "You recorded Hold for them. Credalent sends no email for a Hold: they hear from you when you decide.",
       "sendAll": "Send all {count}",
       "sendAllTitle": "Send {count, plural, one {# email} other {# emails}}?",
-      "sendAllConsequence": "Each person gets their own email from {sender} via {workspace}. Hold and anyone without an email on record get none. You cannot unsend an email once it has gone.",
+      "sendAllConsequence": "Nothing changes until you confirm. Each person gets their own email from {sender} via {workspace}. Hold and anyone without an email on record get none. You cannot unsend an email once it has gone.",
       "sendAllConfirm": "Send all {count}",
       "sendAllWhen": "When: {when}",
       "recipients": "To: {names}"

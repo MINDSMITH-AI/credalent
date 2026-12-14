@@ -210,7 +210,7 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   const sendAgain = waitingOnYou(page)
     .getByRole('listitem')
     .filter({ hasText: SARA })
-    .getByRole('button', { name: 'Send again: evidence request for Senior AI Engineer' });
+    .getByRole('button', { name: `Send again: evidence request to ${SARA} for Senior AI Engineer` });
   await sendAgain.focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: `Send the evidence request to ${SARA} again` });
@@ -250,4 +250,36 @@ test('Scenario: Sending again is previewed, cancelled by keyboard, then sent onc
   await page.goto(`/app/candidates/${people.get(SARA)?.personId ?? ''}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: SARA })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Not delivered', { exact: true })).toHaveCount(0);
+});
+
+test('Scenario: Send again shows and corrects the address, and the change is audited', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page, '/app');
+  await expect(page.getByRole('heading', { level: 1, name: desk })).toBeVisible({ timeout: 15_000 });
+  await waitingOnYou(page)
+    .getByRole('button', { name: `Send again: evidence request to ${ARJUN} for Senior AI Engineer` })
+    .click();
+  const preview = page.getByRole('region', { name: `Send the evidence request to ${ARJUN} again` });
+  const address = preview.getByLabel('Email address');
+  await expect(address).toHaveValue('arjun.menon@example.com');
+  await expectAccessible(page);
+  await address.fill('arjun.menon.new@example.com');
+  await preview.getByRole('button', { name: 'Send again', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'again' })).toHaveText(
+    `Evidence request sent to ${ARJUN} again. Nothing else changed.`,
+  );
+  const personId = people.get(ARJUN)?.personId ?? '';
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const [row] = await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute<{ emails: string[] }>(sql`select emails from candidates.person where id = ${personId}`),
+    );
+    expect(row?.emails).toEqual(['arjun.menon.new@example.com']);
+    const entries = await createAudit(db).listFor(workspaceId, { type: 'candidate', id: personId });
+    const corrected = entries.filter((e) => e.action === 'candidate.email_corrected');
+    expect(corrected).toHaveLength(1);
+    expect(JSON.stringify(corrected)).not.toContain('example.com');
+  } finally {
+    await db.$client.end();
+  }
 });

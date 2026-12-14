@@ -15,18 +15,27 @@ export function useResendController(): ResendView {
   const [opened, setOpened] = useState<ResendView['opened']>(null);
   const [done, setDone] = useState<ResendView['done']>(null);
   const [sent, setSent] = useState<string[]>([]);
+  const [address, setAddress] = useState('');
   return {
     opened,
     done,
     sent,
+    address,
+    onAddressChange: setAddress,
     onOpen(item) {
       setDone(null);
+      setAddress(item.address ?? '');
       setOpened(item);
     },
     onCancel: () => setOpened(null),
     async onConfirm() {
       if (!opened) return;
-      const outcome = await resendEvidenceRequest({ requestId: opened.requestId });
+      // Only a changed address is sent: the server saves it on the person, audited, and sends there.
+      const corrected = address.trim();
+      const outcome = await resendEvidenceRequest({
+        requestId: opened.requestId,
+        ...(corrected && corrected.toLowerCase() !== opened.address ? { address: corrected } : {}),
+      });
       if (outcome.status !== 'sent') throw new Error(outcome.status);
       setSent((all) => [...all, opened.requestId]);
       setDone({ candidate: opened.candidate });

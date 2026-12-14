@@ -266,7 +266,7 @@ export function SuccessBanner({ children }: SuccessBannerProps) {
       className={
         filled
           ? 'flex items-start gap-2 rounded-card border border-ok-border bg-ok-bg p-4 text-body text-ok-text'
-          : undefined
+          : 'sr-only' // out of the layout while empty, so a page's gap does not stack empty regions (AIV-P1-497)
       }
     >
       {filled && (

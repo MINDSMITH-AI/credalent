@@ -347,6 +347,8 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await page.keyboard.press('Enter');
 
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: add 3 candidates to a decision pack');
+  // AIV-P1-497: every bulk preview carries the shared "Nothing changes until you confirm."
+  await expect(preview(page)).toContainText('Nothing changes until you confirm.');
   await expect(
     preview(page).getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toHaveCount(3);

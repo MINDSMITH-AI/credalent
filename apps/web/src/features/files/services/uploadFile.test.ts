@@ -54,6 +54,12 @@ describe('uploadFile', () => {
     expect(s.requestUpload).not.toHaveBeenCalled();
   });
 
+  it('Scenario: An empty file gets the right reason: refused as empty before asking the server', async () => {
+    const s = services(['clean']);
+    expect(await run(pdf(0), s)).toEqual({ phase: 'error', message: 'empty' });
+    expect(s.requestUpload).not.toHaveBeenCalled();
+  });
+
   it('sends the type from the extension when the browser leaves it empty', async () => {
     const s = services(['clean']);
     await run(pdf(10, 'cv.docx', ''), s);

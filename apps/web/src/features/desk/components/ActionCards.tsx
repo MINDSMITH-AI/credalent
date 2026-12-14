@@ -40,6 +40,8 @@ import {
   Card,
   CheckIcon,
   ClockIcon,
+  Input,
+  Label,
   PreviewBanner,
   SendIcon,
   StatusBadge,
@@ -50,7 +52,7 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
@@ -148,6 +150,7 @@ export function ActionCards({
 }) {
   const t = useTranslations('desk');
   const timeZone = useTimeZone();
+  const addressId = useId();
   const shown = items.filter((item) => !(item.kind === 'undelivered' && resend?.sent.includes(item.requestId)));
   const opened = resend?.opened;
   const Wrapper = embedded ? 'div' : 'section';
@@ -175,7 +178,22 @@ export function ActionCards({
           onCancel={resend.onCancel}
         >
           <p className="text-body">{t('resend.job', { job: opened.job })}</p>
-          <p className="mt-2 text-meta text-text-2">{t('resend.message')}</p>
+          <div className="mt-3 flex flex-col gap-1.5">
+            <Label htmlFor={addressId}>{t('resend.address')}</Label>
+            <Input
+              id={addressId}
+              type="email"
+              autoComplete="off"
+              maxLength={254}
+              aria-describedby={`${addressId}-hint`}
+              value={resend.address}
+              onChange={(event) => resend.onAddressChange(event.target.value)}
+            />
+            <span id={`${addressId}-hint`} className="text-meta text-text-2">
+              {t(opened.address ? 'resend.addressHint' : 'resend.addressNone')}
+            </span>
+          </div>
+          <p className="mt-3 text-meta text-text-2">{t('resend.message')}</p>
           <p className="mt-1 text-body whitespace-pre-wrap">{opened.message}</p>
         </PreviewBanner>
       )}
@@ -313,7 +331,7 @@ export function ActionCards({
                         resend && {
                           onClick: () => resend.onOpen(item),
                           label: t('sendAgain'),
-                          name: t('sendAgainLabel', { job: item.job }),
+                          name: t('sendAgainLabel', { job: item.job, ...named(item.candidate) }),
                         }
                       }
                     />

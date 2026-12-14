@@ -185,6 +185,9 @@ export const ACTIONS = [
   'interview.scheduled',
   // AIV-P1-477: a recruiter replaced a client link; the old one opens nothing. The pack, job and share ids, never the token.
   'pack.link_reissued',
+  // AIV-P1-497: a recruiter corrected the address a candidate is emailed at, after an email bounced: the candidate as
+  // subject and the member; never an address.
+  'candidate.email_corrected',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

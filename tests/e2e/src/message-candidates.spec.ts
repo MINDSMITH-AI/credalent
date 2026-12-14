@@ -223,6 +223,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   // "Send all 4" only opens the preview of every group; closing it sends nothing (AGENTS.md 1.5).
   await groups.getByRole('button', { name: 'Send all 4' }).click();
   const all = page.getByRole('dialog', { name: 'Send 4 emails?' });
+  await expect(all).toContainText('Nothing changes until you confirm.'); // AIV-P1-497
   await expect(all).toContainText('To: Sara Al Qahtani · Arjun Menon · Huda Al Mansoori');
   await expect(all).toContainText('To: Maria Santos');
   await expect(all).not.toContainText('Priya Nair');

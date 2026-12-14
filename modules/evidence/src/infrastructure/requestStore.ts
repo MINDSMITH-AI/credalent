@@ -101,6 +101,7 @@ export function requestStore(tx: Tx): RequestStore {
           status: request.status,
           sentAt: request.sentAt,
           followUpsSent: request.followUpsSent,
+          deliveryFailedAt: request.deliveryFailedAt,
         })
         .from(request)
         .where(and(eq(request.workspaceId, workspaceId), eq(request.jobId, jobId), ne(request.status, 'closed'))),

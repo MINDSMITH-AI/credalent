@@ -129,6 +129,15 @@ export interface CandidatesContract {
    */
   correctName(ctx: WorkspaceContext, personId: string, input: CorrectNameInput): Promise<void>;
   /**
+   * A person corrects the address a candidate is emailed at (AIV-P1-497), after an email to `from` bounced (null: there was none): `to`
+   * becomes their first address and `from` is dropped if it is theirs. Audited last as `candidate.email_corrected`
+   * with the member and time, never an address. Admins and recruiters (`candidate.rename`; `ForbiddenError`
+   * otherwise); the caller checks the candidate is on a job the member works on. `from` equal to `to` changes
+   * nothing. Throws `CandidateError` (`invalid_identifier`, `email_taken` when another person holds `to`,
+   * `person_not_found`).
+   */
+  correctEmail(ctx: WorkspaceContext, personId: string, input: { from: string | null; to: string }): Promise<void>;
+  /**
    * Team notes on a candidate for one job (AIV-P1-208): the live ones, newest first. Notes are not evidence: nothing that
    * scores, ranks, builds a decision pack or calls the AI reads them (architecture-test-enforced). Every notes call is
    * authorised against the candidate's application on the job: a hiring owner or interviewer not granted the job gets

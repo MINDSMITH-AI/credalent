@@ -34,6 +34,11 @@ export type CandidateStore = {
   searchPeople(workspaceId: string, page: PeoplePage): Promise<{ total: number; people: PersonListItem[] }>;
   /** Sets the name only while it is still `UNNAMED_APPLICANT`; false when the person is named, merged away or missing. */
   nameUnnamed(workspaceId: string, personId: string, name: string): Promise<boolean>;
+  /**
+   * Puts `to` first among the person's emails (and their email identifiers) and drops `from` if it is theirs; false,
+   * with nothing written, when another person holds `to` or there is no such person (not merged into another).
+   */
+  replaceEmail(workspaceId: string, personId: string, from: string | null, to: string): Promise<boolean>;
   /** Sets the name of a person not merged into another; false, with nothing written, when there is no such person. */
   rename(workspaceId: string, personId: string, name: string): Promise<boolean>;
   /**
@@ -283,6 +288,29 @@ export function correctNameUseCase(ports: {
       throw new CandidateError('person_not_found');
     // The last statement before commit (AGENTS.md 3.6).
     await ports.audit(ctx, personId, reason);
+  };
+}
+
+/**
+ * A person corrects the address a candidate is emailed at (AIV-P1-497), when an email to the old one bounced: `to`
+ * becomes the first address, and `from` goes if it is the candidate's own. Admins and recruiters (`candidate.rename`:
+ * the same people who correct a name). Audited last as `candidate.email_corrected` with the member and time, never an
+ * address (AGENTS.md 1.2). Throws `CandidateError` (`invalid_identifier`, `email_taken`, `person_not_found`).
+ */
+export function correctEmailUseCase(ports: {
+  storeFor: Ports['storeFor'];
+  authorize: Ports['authorize'];
+  audit(ctx: WorkspaceContext, personId: string): Promise<void>;
+}) {
+  return async (ctx: WorkspaceContext, personId: string, input: { from: string | null; to: string }): Promise<void> => {
+    await ports.authorize(ctx, 'candidate.rename');
+    const to = normaliseIdentifier({ type: 'email', value: input.to }).value;
+    const from = input.from === null ? null : normaliseIdentifier({ type: 'email', value: input.from }).value;
+    const store = ports.storeFor(ctx.tx);
+    if (from === to) return; // nothing to correct, nothing to audit
+    if (!(await store.getPerson(ctx.workspaceId, personId))) throw new CandidateError('person_not_found');
+    if (!(await store.replaceEmail(ctx.workspaceId, personId, from, to))) throw new CandidateError('email_taken');
+    await ports.audit(ctx, personId);
   };
 }
 

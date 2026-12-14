@@ -315,8 +315,12 @@ function Stats({ ready }: { ready: EvidenceMatrixView }) {
           <Kpi
             {...basis}
             label={t('stat.sent')}
-            value={t('count', { value: stats.waiting + stats.replied })}
-            detail={t('stat.sentDetail', { replied: stats.replied, waiting: stats.waiting })}
+            value={t('count', { value: stats.waiting + stats.notDelivered + stats.replied })}
+            detail={t('stat.sentDetail', {
+              replied: stats.replied,
+              waiting: stats.waiting,
+              notDelivered: stats.notDelivered,
+            })}
           />
         </>
       )}
