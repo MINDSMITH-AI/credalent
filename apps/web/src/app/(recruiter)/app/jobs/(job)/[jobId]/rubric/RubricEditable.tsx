@@ -5,6 +5,7 @@ import type { approvesAs } from '@credalent/jobs';
 import { JobSaved } from '@/features/job-new/components/JobSaved.tsx';
 import { useJobSavedNotice } from '@/features/job-new/hooks/useJobSavedNotice.ts';
 import { Agent } from '@credalent/ui';
+import { useCopyLink } from '@/features/application-links';
 import { useAskAssistant } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
@@ -66,6 +67,7 @@ export function RubricEditable({
     review,
     review && jobTitle ? t('defaultReason', { version: review.version, job: jobTitle }) : '',
   );
+  const copyLink = useCopyLink();
   const publish = useRubricPublishController(jobId, publication.descriptor, {
     applicationsOpenOn: publication.applicationsOpenOn,
     applicationsCloseOn: publication.applicationsCloseOn,
@@ -116,7 +118,7 @@ export function RubricEditable({
             {/* job.publish allows the same roles as rubric.edit; the jobs module checks it again. It steps aside while
               editing too, so the view keeps one primary button. Where sending is off it shows only to unpublish. */}
             {(outbound || publication.published) && canEdit && !editor.editing && (
-              <RubricPublish publication={publication} publish={publish} />
+              <RubricPublish publication={publication} publish={publish} copyLink={copyLink} />
             )}
           </>
         }

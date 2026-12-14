@@ -21,6 +21,7 @@ import {
   type Source,
   type Stage,
   type StageActor,
+  normalizeApplySource,
   placesOf,
   wordingVersion,
 } from '../domain/application.ts';
@@ -104,6 +105,8 @@ export type IntakeStore = {
   listAnyJobForPeople(workspaceId: string, personIds: string[]): Promise<PersonApplication[]>;
   /** How many applications the job has, from every source. */
   countForJob(workspaceId: string, jobId: string): Promise<number>;
+  /** How many of the job's applications arrived by each source (an application with two sources counts under both). */
+  countBySource(workspaceId: string, jobId: string): Promise<Partial<Record<Source, number>>>;
   /** The job's newest confirmed batch: its CV count and the people its CVs were filed under; null with none. */
   latestBatch(workspaceId: string, jobId: string): Promise<{ cvs: number; personIds: string[] } | null>;
   /** Deletes every application, source and batch of the workspace. */
@@ -317,6 +320,8 @@ export type ReceiveCareersApplicationInput = {
   };
   fileIds?: string[];
   links?: string[];
+  /** The tagged link the form was opened from (AIV-P3-018); anything but `linkedin` is recorded as the careers page. */
+  source?: unknown;
 };
 
 export type ReceiveApplicationResult = { applicationId: string; personId: string; sourceId: string; created: boolean };
@@ -530,7 +535,12 @@ export function applicationUseCases({
       });
       return file(
         ctx,
-        { jobId: input.jobId, source: 'careers_page', fileIds: input.fileIds ?? [], links: input.links ?? [] },
+        {
+          jobId: input.jobId,
+          source: normalizeApplySource(input.source),
+          fileIds: input.fileIds ?? [],
+          links: input.links ?? [],
+        },
         personId,
         // No CV hash: a typed or uploaded CV is never a way to match a person (AIV-P3-008).
         null,
@@ -662,6 +672,14 @@ export function applicationUseCases({
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
       return storeFor(ctx.tx).countForJob(ctx.workspaceId, jobId);
+    },
+
+    async countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>> {
+      // As countApplications: an ungranted job is not found, so no source count says it exists.
+      const job = await jobResource(ctx, jobId);
+      if (!job) throw new IntakeError('job_not_found');
+      await authorize(ctx, 'candidate.view', job);
+      return storeFor(ctx.tx).countBySource(ctx.workspaceId, jobId);
     },
 
     async latestBatch(ctx: WorkspaceContext, jobId: string): Promise<{ cvs: number; personIds: string[] } | null> {

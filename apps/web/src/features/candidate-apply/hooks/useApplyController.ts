@@ -22,6 +22,7 @@ export function useApplyController(
   email: string,
   prefill: ApplyPrefill,
   services: typeof actions = actions,
+  source?: string,
 ): ApplyModel {
   const [applyKey] = useState(() => crypto.randomUUID());
   const [values, setValues] = useState<ApplyModel['values']>({ ...prefill, workLinks: ['', ''], consent: false });
@@ -36,7 +37,7 @@ export function useApplyController(
   const busy = useRef(false);
 
   const cvFileId = upload.phase === 'done' ? upload.fileId : null;
-  const input = { slug, applyKey, shownEmail: email, ...values, cvFileId, consent: values.consent as true };
+  const input = { slug, applyKey, shownEmail: email, ...values, cvFileId, consent: values.consent as true, source };
 
   async function send() {
     const found = applyErrors(input);

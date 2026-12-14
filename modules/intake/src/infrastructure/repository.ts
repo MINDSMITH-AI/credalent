@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { IntakeStore } from '../application/applications.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
-import { assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
+import { APPLY_SOURCES, assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
 import { application, applicationSource, importBatch, sheetImport, uploadLink } from './schema.ts';
 
 /**
@@ -76,7 +76,8 @@ export function intakeStore(tx: Tx): IntakeStore {
           and(
             eq(applicationSource.workspaceId, workspaceId),
             eq(applicationSource.applicationId, applicationId),
-            eq(applicationSource.source, 'careers_page'),
+            // A LinkedIn-tagged form is the same apply form (AIV-P3-018).
+            inArray(applicationSource.source, [...APPLY_SOURCES]),
           ),
         )
         .limit(1);
@@ -314,6 +315,24 @@ export function intakeStore(tx: Tx): IntakeStore {
         )
         .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
       return row?.total ?? 0;
+    },
+    async countBySource(workspaceId, jobId) {
+      const rows = await tx
+        .select({
+          source: applicationSource.source,
+          total: sql<number>`count(distinct ${application.id})`.mapWith(Number),
+        })
+        .from(application)
+        .innerJoin(
+          applicationSource,
+          and(
+            eq(applicationSource.workspaceId, application.workspaceId),
+            eq(applicationSource.applicationId, application.id),
+          ),
+        )
+        .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)))
+        .groupBy(applicationSource.source);
+      return Object.fromEntries(rows.map((row) => [row.source, row.total]));
     },
     // shortcut: people are read through the application, so a manual merge after the save counts as merged in it;
     // keep the person each arrival was filed under on the source if recruiters find that confusing.

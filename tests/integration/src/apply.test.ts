@@ -190,7 +190,7 @@ async function uploadCv(applyKey: string, body: Buffer, settle = true) {
   return ticket.fileId;
 }
 
-type Form = { name?: string; cvFileId?: string | null; links?: string[]; applyKey?: string };
+type Form = { name?: string; cvFileId?: string | null; links?: string[]; applyKey?: string; source?: 'linkedin' };
 let formKeys = 0;
 const freshKey = () => `0190d4a2-0000-7000-8000-0000000b${String(++formKeys).padStart(4, '0')}`;
 /** The shipped function's ports, wired as apps/web's `sendApplication` wires them. */
@@ -216,6 +216,7 @@ const apply = (jobId: string, form: Form, signedIn: SignedIn, wired = ports()) =
       location: '',
       cvFileId: form.cvFileId ?? null,
       links: form.links ?? [],
+      source: form.source ?? 'careers_page',
     },
     signedIn,
   );
@@ -450,6 +451,26 @@ describe('Feature: Apply for a job', () => {
       )
         holding.push(`${schema}.${name}`);
     expect(holding).toEqual([]);
+  });
+
+  it('AIV-P3-018 Scenario: a LinkedIn-tagged application is recorded as LinkedIn, once, and a later direct one does not overwrite it', async () => {
+    const amal = accountFor('amal.nasser@example.com');
+    const applications = await count('intake.application');
+    const key = freshKey();
+    const done = await apply(sae, { name: 'Amal Nasser', applyKey: key, source: 'linkedin' }, amal);
+    const [row] = (await inbox(sae)).filter((r) => r.applicationId === done.applicationId);
+    expect(row?.arrivals.map((a) => a.source)).toEqual(['linkedin']);
+    expect(await count('intake.application')).toBe(applications + 1);
+    expect(
+      await count(`audit.entry where action = 'application.received' and after->>'source' = 'linkedin'`),
+    ).toBeGreaterThanOrEqual(1);
+    // SAFETY: mutation check: hasCareersSource limited to 'careers_page' -> the second expect failed (a direct reapply added a second source)
+    // The same form again, and the same verified person on another form of the same job: refused, nothing added.
+    await expect(apply(sae, { name: 'Amal Nasser', applyKey: key, source: 'linkedin' }, amal)).rejects.toMatchObject({
+      code: 'already_applied',
+    });
+    await expect(apply(sae, { name: 'Amal Nasser' }, amal)).rejects.toMatchObject({ code: 'already_applied' });
+    expect(await count(`intake.application_source where application_id = '${done.applicationId}'`)).toBe(1);
   });
 
   it('Scenario: Applying twice to the same job as the same signed-in candidate: refused, writing nothing; another job is fine', async () => {

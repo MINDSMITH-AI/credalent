@@ -12,11 +12,13 @@ type Props = {
   email: string;
   competencyCount: number;
   prefill: ApplyPrefill;
+  /** `linkedin` from a LinkedIn-tagged link (AIV-P3-018); scoped to this page, so another job's tab cannot overwrite it. */
+  source?: string;
 };
 
 // The client boundary: the controller owns the fields, the CV upload and the send.
-export function ApplyView({ title, slug, competencies, email, competencyCount, prefill }: Props) {
-  const model = useApplyController(slug, email, prefill);
+export function ApplyView({ title, slug, competencies, email, competencyCount, prefill, source }: Props) {
+  const model = useApplyController(slug, email, prefill, undefined, source);
   return model.phase === 'sent' ? (
     <ApplySent title={title} slug={slug} competencyCount={competencyCount} withoutLinks={model.sentWithoutLinks} />
   ) : (

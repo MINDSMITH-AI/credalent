@@ -5,7 +5,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { isSignedUp } from '@credalent/candidate-accounts';
 import { candidateAccountsIn, CvNotAccepted, submitApplication } from '@credalent/candidate-accounts/composition';
 import { FileError, type FileStatus } from '@credalent/files';
-import { IntakeError } from '@credalent/intake';
+import { IntakeError, normalizeApplySource } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { ForbiddenError, WorkspacePausedError } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
@@ -57,7 +57,7 @@ export const sendApplication = sessionEntry(
       if (!accountId) return { ok: false, error: 'accountNeeded' };
       const parsed = applyInput.safeParse(input);
       if (!parsed.success) return { ok: false, error: 'invalid' };
-      const { slug, shownEmail, applyKey: formKey, workLinks, fullName, location, cvFileId } = parsed.data;
+      const { slug, shownEmail, applyKey: formKey, workLinks, fullName, location, cvFileId, source } = parsed.data;
       // Read again now, not when the form opened: a form opened before the close day is refused after it (AIV-P3-017).
       const target = await getApplyReads().findApplyTarget(slug);
       if (!target) return { ok: false, error: 'gone' };
@@ -82,7 +82,14 @@ export const sendApplication = sessionEntry(
           audit: createAudit(getDb()),
         },
         target,
-        { applyKey: ownKey(accountId, formKey), fullName, location, cvFileId, links: filledLinks(workLinks) },
+        {
+          applyKey: ownKey(accountId, formKey),
+          fullName,
+          location,
+          cvFileId,
+          links: filledLinks(workLinks),
+          source: normalizeApplySource(source),
+        },
         { accountId, verifiedEmail },
       );
       return { ok: true };

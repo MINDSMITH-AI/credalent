@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-import type { CvCheck, LinkOrigin } from '../domain/application.ts';
+import type { CvCheck, LinkOrigin, Source } from '../domain/application.ts';
 import type {
   ApplicationListItem,
   PersonApplication,
@@ -33,13 +33,14 @@ export {
   LINK_ORIGINS,
   MAX_BATCH_ARRIVALS,
   MAX_INBOX_MOVE,
+  normalizeApplySource,
   PERSONAL_DATA_FIELDS,
   REMOVABLE,
   REMOVAL_REASONS,
   SOURCES,
   STAGES,
 } from '../domain/application.ts';
-export type { CvCheck, LinkOrigin, RemovalReason, Source, Stage } from '../domain/application.ts';
+export type { ApplySource, CvCheck, LinkOrigin, RemovalReason, Source, Stage } from '../domain/application.ts';
 export { MAX_SHEET_ROWS, SHEET_FIELDS } from '../domain/sheet.ts';
 export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../domain/sheet.ts';
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
@@ -168,6 +169,13 @@ export interface IntakeContract {
    * (AIV-P1-101). Same access and `IntakeError('job_not_found')` as `listApplicationsForJob`.
    */
   countApplications(ctx: WorkspaceContext, jobId: string): Promise<number>;
+  /**
+   * The job's applications by source (AIV-P3-018): each source counts the applications that arrived through it, once
+   * each however many times they were sent, so an application that arrived by two sources shows under both and the
+   * counts can add up to more than `countApplications`. A source with none is absent (zero). Same access and
+   * `IntakeError('job_not_found')` as `countApplications`. Writes nothing.
+   */
+  countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>>;
   /**
    * The job's newest confirmed "Add CVs" batch (AIV-P1-284): how many CVs it had and the people they were filed under
    * (fewer when CVs of one person merged), or null when the job has none. Same access and

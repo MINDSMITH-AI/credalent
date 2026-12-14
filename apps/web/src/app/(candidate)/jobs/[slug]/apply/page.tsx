@@ -1,4 +1,5 @@
 import { isSignedUp } from '@credalent/candidate-accounts';
+import { normalizeApplySource } from '@credalent/intake';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { SLUG } from '@credalent/jobs';
 import type { Metadata } from 'next';
@@ -38,14 +39,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // yet to sign-up, and both return here. The name, email and location are filled in from the account, which is always the
 // session user's. The workspace, job and weights never leave the server: the page passes on the title and the two
 // competencies to ask for.
-export default async function ApplyPage({ params }: Props) {
+export default async function ApplyPage({ params, searchParams }: Props) {
   candidateSite();
   const slug = (await params).slug;
   const found = await target(slug);
   if (!found) notFound();
   // Past its close day (AIV-P3-017): the job's page says when applications closed.
   if ('closedOn' in found) redirect(`/jobs/${slug}`);
-  const here = `/jobs/${slug}/apply`;
+  // Only the exact LinkedIn tag is kept on the way through sign-in and sign-up; every other value drops (AIV-P3-018).
+  const source = normalizeApplySource((await searchParams).source);
+  const here = source === 'linkedin' ? `/jobs/${slug}/apply?source=linkedin` : `/jobs/${slug}/apply`;
   const userId = await getCandidateSessionUserId();
   if (!userId) redirect(signInHref(here));
   const accounts = getCandidateAccounts();
@@ -59,6 +62,7 @@ export default async function ApplyPage({ params }: Props) {
       competencyCount={found.competencyCount}
       email={(await identityEmail(userId)) ?? ''}
       prefill={{ fullName: account.fullName ?? '', location: account.location ?? '' }}
+      source={source}
     />
   );
 }

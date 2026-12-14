@@ -470,6 +470,44 @@ describe('AIV-P1-021: listNewApplications', () => {
   });
 });
 
+describe('AIV-P3-018: countApplicationsBySource', () => {
+  it('Scenario: 3 LinkedIn and 2 careers-page applications, one retried: LinkedIn 3, Careers page 2, total 5', async () => {
+    const job = await newJob(w1, 'Source count job');
+    await as(ALEX, w1, async (ctx) => {
+      for (const [name, n] of [
+        ['Sara Al Qahtani', 400],
+        ['Arjun Menon', 401],
+        ['Huda Al Mansoori', 402],
+      ] as const)
+        await intake.receiveApplication(ctx, arrival(job, name, n, 'linkedin'));
+      await intake.receiveApplication(ctx, arrival(job, 'Daniel Novak', 403, 'careers_page'));
+      await intake.receiveApplication(ctx, arrival(job, 'Youssef Aziz', 404, 'careers_page'));
+      // A LinkedIn applicant's CV sent again is the same application: still counted once.
+      await intake.receiveApplication(ctx, arrival(job, 'Sara Al Qahtani', 400, 'linkedin'));
+    });
+    expect(await as(ALEX, w1, (ctx) => intake.countApplicationsBySource(ctx, job))).toEqual({
+      linkedin: 3,
+      careers_page: 2,
+    });
+    expect(await as(ALEX, w1, (ctx) => intake.countApplications(ctx, job))).toEqual(5);
+    const empty = await newJob(w1, 'No one yet');
+    expect(await as(ALEX, w1, (ctx) => intake.countApplicationsBySource(ctx, empty))).toEqual({});
+  });
+
+  // SAFETY: mutation check: jobResource lookup and authorize dropped from countApplicationsBySource -> this test failed (Huda read the ungranted job's source counts)
+  it("a hiring owner not granted the job, and another workspace's job, are refused: no source count leaks", async () => {
+    const granted = await newJob(w1, 'Granted source job');
+    const hidden = await newJob(w1, 'Hidden source job');
+    const w2Job = await newJob(w2, 'Gulf source job');
+    await as(ALEX, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: HUDA, jobId: granted }));
+    await as(ALEX, w1, (ctx) => intake.receiveApplication(ctx, arrival(hidden, 'Arjun Menon', 410, 'linkedin')));
+    await as(ALEX, w2, (ctx) => intake.receiveApplication(ctx, arrival(w2Job, 'Sara Al Qahtani', 411, 'linkedin')));
+    await expect(as(HUDA, w1, (ctx) => intake.countApplicationsBySource(ctx, hidden))).rejects.toThrow('Job not found');
+    expect(await as(HUDA, w1, (ctx) => intake.countApplicationsBySource(ctx, granted))).toEqual({});
+    await expect(as(ALEX, w1, (ctx) => intake.countApplicationsBySource(ctx, w2Job))).rejects.toThrow('Job not found');
+  });
+});
+
 describe('AIV-P1-101: countApplications', () => {
   it('Scenario: The page for Senior AI Engineer: every source counts, once per application', async () => {
     const sae = await newJob(w1, 'Senior AI Engineer');

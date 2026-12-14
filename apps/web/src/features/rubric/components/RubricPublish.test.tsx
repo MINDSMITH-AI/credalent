@@ -18,6 +18,7 @@ const publication = (more: Partial<PublicationView> = {}): PublicationView => ({
   published: false,
   approved: true,
   slug: null,
+  links: null,
   descriptor: null,
   competencies: 6,
   applicationsOpenOn: '',
@@ -43,7 +44,7 @@ const controller = (more: Partial<PublishView> = {}): PublishView => ({
 const show = (p: PublicationView, c: PublishView) =>
   render(
     <IntlProvider {...intl}>
-      <RubricPublish publication={p} publish={c} />
+      <RubricPublish publication={p} publish={c} copyLink={{ state: null, copy: async () => undefined }} />
     </IntlProvider>,
   );
 

@@ -41,6 +41,8 @@ export const applyInput = z.strictObject({
   cvFileId: z.uuid().nullable(),
   workLinks: z.array(link).max(2),
   consent: z.literal(true, 'consentRequired'),
+  // The tagged link the form was opened from (AIV-P3-018); the server normalises it, so any string is safe to send.
+  source: z.string().max(40).optional(),
 });
 export type ApplyInput = z.infer<typeof applyInput>;
 

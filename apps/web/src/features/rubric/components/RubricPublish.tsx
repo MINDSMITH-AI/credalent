@@ -6,10 +6,11 @@ import { Button, buttonClassName, Card, Input, Label, PreviewBanner, StatusBadge
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
+import { ApplicationLinks, type CopyLink } from '@/features/application-links';
 import { ApplicationDaysFields, ApplicationsBadge } from '@/features/job-header';
 import { publicListingPath, type PublicationView, type PublishView } from '../domain/rubric.ts';
 
-type Props = { publication: PublicationView; publish: PublishView };
+type Props = { publication: PublicationView; publish: PublishView; copyLink: CopyLink };
 
 // Stable, so focus moves once, when the button replaces the preview it opened.
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
@@ -23,7 +24,7 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
  * The preview also sets when applications open and close, and the published card says when (AIV-P3-017): no artboard
  * draws the dates.
  */
-export function RubricPublish({ publication, publish }: Props) {
+export function RubricPublish({ publication, publish, copyLink }: Props) {
   const t = useTranslations('rubric.publish');
   const tDays = useTranslations('applicationDates');
   const descriptorId = useId();
@@ -48,7 +49,7 @@ export function RubricPublish({ publication, publish }: Props) {
               <span className="text-meta text-text-2">{t('live')}</span>
             </p>
             <div className="flex flex-wrap gap-2">
-              {publication.slug && (
+              {publication.slug && !publication.links && (
                 <Link href={publicListingPath(publication.slug) as Route} className={buttonClassName('secondary')}>
                   {t('view')}
                 </Link>
@@ -57,6 +58,7 @@ export function RubricPublish({ publication, publish }: Props) {
                 {t('unpublish')}
               </Button>
             </div>
+            {publication.links && <ApplicationLinks links={publication.links} copyLink={copyLink} />}
           </>
         ) : publish.previewing ? (
           <PreviewBanner

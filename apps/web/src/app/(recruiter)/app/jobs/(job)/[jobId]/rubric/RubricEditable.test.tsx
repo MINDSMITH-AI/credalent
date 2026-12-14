@@ -70,6 +70,7 @@ const show = () =>
           published: false,
           approved: false,
           slug: null,
+          links: null,
           descriptor: null,
           competencies: 0,
           applicationsOpenOn: '',

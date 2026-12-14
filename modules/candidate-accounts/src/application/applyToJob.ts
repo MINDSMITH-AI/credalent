@@ -39,6 +39,7 @@ export type ApplyPorts<C extends Scoped> = {
         };
         fileIds: string[];
         links: string[];
+        source: 'linkedin' | 'careers_page';
       },
     ): Promise<{ applicationId: string; personId: string }>;
   };
@@ -60,7 +61,7 @@ export type ApplyPorts<C extends Scoped> = {
       entry: {
         action: 'application.received';
         subject: { type: 'application'; id: string };
-        after: { jobId: string; source: 'careers_page' };
+        after: { jobId: string; source: 'linkedin' | 'careers_page' };
       },
     ): Promise<unknown>;
   };
@@ -74,13 +75,15 @@ export type ApplyForm = {
   cvFileId: string | null;
   /** The links filled in. */
   links: string[];
+  /** The tagged link's source, already normalised by the caller (AIV-P3-018). */
+  source: 'linkedin' | 'careers_page';
 };
 
 /** The candidate session's account and the identity provider's verified email for it. */
 export type SignedIn = { accountId: string; verifiedEmail: string };
 
 /**
- * Sends one application, in one workspace transaction: the person and application with source "Careers page" and the
+ * Sends one application, in one workspace transaction: the person and application with source "Careers page" (or "LinkedIn" for a LinkedIn-tagged link) and the
  * `ApplicationReceived.v1` outbox event (intake), then the consent and the consented workspace link, then the
  * confirmation email, then the audit entry last (AGENTS.md 3.6). Nothing commits unless all of it does. The workspace
  * gets what the form sent and the candidate's record id as audit actor, never the account id or profile.
@@ -110,6 +113,7 @@ export async function submitApplication<C extends Scoped>(
       },
       fileIds: form.cvFileId ? [form.cvFileId] : [],
       links: form.links,
+      source: form.source,
     });
     const accounts = ports.accountsIn(ctx.tx);
     await accounts.withAccount(accountId, async (account) => {
@@ -135,7 +139,7 @@ export async function submitApplication<C extends Scoped>(
       {
         action: 'application.received',
         subject: { type: 'application', id: applicationId },
-        after: { jobId, source: 'careers_page' },
+        after: { jobId, source: form.source },
       },
     );
     return { applicationId, personId };

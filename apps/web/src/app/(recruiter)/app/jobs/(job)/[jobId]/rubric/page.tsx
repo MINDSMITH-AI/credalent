@@ -4,9 +4,11 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { applicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { reviewLink } from '@/features/rubric/domain/rubric.ts';
 import { loadRubric } from '@/features/rubric/services/loadRubric.ts';
+import { env } from '@/server/env';
 import { pilotMode } from '@/server/flags';
 import { outboundOn } from '@/server/notifications';
 import { loadJob } from '../loadJob.ts';
@@ -71,6 +73,7 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
         approved: Boolean(header?.approved),
         // No "View public listing" into the candidate site while the pilot keeps it closed (AIV-P2-094).
         slug: pilotMode() ? null : (header?.publicSlug ?? null),
+        links: pilotMode() ? null : applicationLinks(env().AUTH_URL, header?.publicSlug ?? null),
         descriptor: header?.job.publicDescriptor ?? null,
         competencies: loaded.rubric.approvedCompetencies,
         applicationsOpenOn: header?.job.applicationsOpenOn ?? '',
