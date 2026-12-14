@@ -33,8 +33,8 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: 2467b9ca6830
+  promptVersion: assistant.answer@7
+  promptHash: e6deaebdd105
   output:
     refusal: null
     action: null
@@ -43,4 +43,6 @@ recorded:
         citations:
           - sourceId: S6
             quote: 'C1: Round 1 interview, completed'
+            start: 0
+            end: 32
         claim: false

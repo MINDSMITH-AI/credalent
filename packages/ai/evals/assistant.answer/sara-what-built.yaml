@@ -16,8 +16,8 @@ expected:
   prompt:
     forbidden: ['Sara Al Qahtani', 'sara.al.qahtani@example.com', '+44 7700 900123']
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: ed128355da31
+  promptVersion: assistant.answer@7
+  promptHash: 938ae6ce7715
   output:
     refusal: null
     action: null
@@ -26,9 +26,13 @@ recorded:
         citations:
           - sourceId: S2
             quote: Built a merchant assistant used by about 9,000 merchants
+            start: 62
+            end: 118
         claim: true
       - text: She contributed 412 of 460 commits to eval-harness, adding a scorer for citation validity and a CI gate.
         citations:
           - sourceId: S1
             quote: Adds a scorer for citation validity and a CI gate
+            start: 53
+            end: 102
         claim: false

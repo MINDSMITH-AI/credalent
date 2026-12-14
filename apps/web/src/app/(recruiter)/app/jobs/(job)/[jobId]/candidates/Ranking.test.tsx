@@ -558,8 +558,8 @@ describe('Claims-only candidates in tied bands of the "up to" score (AIV-P1-244)
     const bodies = within(table()).getAllByRole('rowgroup').slice(1);
     expect(bodies.map((body) => within(body).queryByRole('rowheader')?.textContent ?? null)).toEqual([
       null,
-      'Claims only · up to 40–49',
-      'Claims only · up to 10–19',
+      'Claims only · tied',
+      'Claims only',
     ]);
     expect(
       within(bodies[1] as HTMLElement)
@@ -569,7 +569,7 @@ describe('Claims-only candidates in tied bands of the "up to" score (AIV-P1-244)
     const names = ['Hessa Al Mazrouei', 'Kristine Dela Cruz', 'Noura Al Ketbi', 'Imran Qureshi', 'Lukas Schmidt'];
     const people = bodyRows();
     expect(people.map((row) => names.find((name) => row.textContent?.includes(name)))).toEqual(names);
-    // AIV-P1-277: a shared band reads "Tied #2–4" and its range, never one rank or an exact "up to" its order contradicts.
+    // A shared band reads "Tied #2–4", never one rank; each row shows its exact "up to" (AIV-P1-488 supersedes AIV-P1-277's band).
     expect(people.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
       '1',
       'Tied #2–4',
@@ -577,8 +577,8 @@ describe('Claims-only candidates in tied bands of the "up to" score (AIV-P1-244)
       'Tied #2–4',
       'Claims only',
     ]);
-    expect(people[1]?.textContent).toContain('up to 40–49 if claims hold');
-    expect(people[1]?.textContent).not.toContain('up to 47');
+    expect(people[1]?.textContent).toContain('up to 47 if claims hold');
+    expect(people[1]?.textContent).not.toMatch(/up to \d+–\d+/);
     expect(people[0]?.textContent).toContain('up to 85 if claims hold');
   });
 
@@ -1629,14 +1629,13 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     expect(screen.getByText(NO_BACKING)).toBeTruthy();
     const cells = bodyRows().map((row) => within(row).getAllByRole('cell')[0]?.textContent);
     expect(cells).toEqual(['Tied #1–2', 'Tied #1–2', 'Tied #3–4', 'Tied #3–4']);
-    // Sneha (up to 27) and Hessa (23) share a band: no exact "up to" contradicts the order.
-    expect(bodyRows()[0]?.textContent).toContain('up to 20–29 if claims hold');
-    expect(bodyRows()[0]?.textContent).not.toContain('up to 27');
+    // Sneha (up to 27) and Hessa (23) share a band: each row still shows its exact figure (AIV-P1-488).
+    expect(bodyRows()[0]?.textContent).toContain('up to 27 if claims hold');
+    expect(bodyRows()[0]?.textContent).not.toMatch(/up to \d+–\d+/);
     // The ranked list says the same, in its marker and its ring's name.
     expect(rankedRows()[0]?.textContent).toContain('Tied #1–2');
     expect(ranked().textContent).not.toContain('Top pick');
-    expect(ringOf(0)).toContain('up to 20–29 if claims hold');
-    expect(ringOf(0)).not.toContain('27');
+    expect(ringOf(0)).toContain('up to 27 if claims hold');
   });
 
   it('Scenario: While nobody is backed, "Request evidence" asks them all and opens a preview that sends nothing', async () => {
@@ -1687,13 +1686,12 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     );
   });
 
-  // SAFETY: mutation check: ScoreCell’s preview branch used score.upToCompact -> this test failed ('up to 27').
-  it('the choose preview states a claims-only row’s band range, not its exact "up to"', async () => {
+  it('the choose preview states a claims-only row’s exact "up to", never a range', async () => {
     choosable(tiedBands());
     await pick('Sneha Iyer');
     await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
-    expect(preview().textContent).toContain('up to 20–29 if claims hold');
-    expect(preview().textContent).not.toContain('up to 27');
+    expect(preview().textContent).toContain('up to 27 if claims hold');
+    expect(preview().textContent).not.toMatch(/up to \d+–\d+/);
   });
 
   it('the skills count reads the scored rows first, the rubric only while nobody is scored', () => {

@@ -4,14 +4,14 @@ export const BASES = ['observed', 'baseline', 'projection', 'not_yet_available']
 export type Basis = (typeof BASES)[number];
 
 /** A note the page shows with the value, as an i18n key under `insights.note`. */
-export type MetricNote = 'small_sample' | 'illustrative_baseline';
+export type MetricNote = 'small_sample' | 'illustrative_baseline' | 'no_owner_interview';
 
 /**
  * A figure and its basis. The union makes a number without a basis, and a figure while there is none ("not yet
  * available" is null, never 0), impossible to build. `sample` is the count the figure rests on: `n` of `of`.
  */
 export type MetricValue =
-  | { basis: 'not_yet_available'; value: null }
+  | { basis: 'not_yet_available'; value: null; /** Why, where it is not simply "nothing yet". */ note?: MetricNote }
   | {
       basis: Exclude<Basis, 'not_yet_available'>;
       value: number;
@@ -29,6 +29,12 @@ const INTERVIEW_HOURS = 1;
 
 /** Below this many in the sample, an observed figure says "Small sample". */
 export const MIN_SAMPLE = 10;
+
+/**
+ * Below this many decided packs, the time to decision says "Small sample". Lower than MIN_SAMPLE: a decision closes a
+ * whole pack, so a workspace reaches five long before ten assessed people.
+ */
+const MIN_DECISIONS = 5;
 
 export const NOT_YET_AVAILABLE = { basis: 'not_yet_available', value: null } as const satisfies MetricValue;
 
@@ -127,10 +133,16 @@ export const METRICS: { [K in MetricKey]: Definition<K> } = {
   time_to_decision: {
     format: 'days',
     illustrativeBaseline: null,
+    // Under MIN_DECISIONS decided packs it says "Small sample" (AIV-P1-491).
     actual: (c) =>
       c.medianDays === null || c.decided === 0
         ? NOT_YET_AVAILABLE
-        : { basis: 'observed', value: c.medianDays, sample: { n: c.decided, of: c.decided } },
+        : {
+            basis: 'observed',
+            value: c.medianDays,
+            sample: { n: c.decided, of: c.decided },
+            ...(c.decided < MIN_DECISIONS && { note: 'small_sample' as const }),
+          },
     projection: () => NOT_YET_AVAILABLE,
   },
   // Distinct candidates interviewed on hired jobs / hires; projection as the North Star's, one hire per job.
@@ -146,8 +158,18 @@ export const METRICS: { [K in MetricKey]: Definition<K> } = {
   hiring_manager_hours_per_hire: {
     format: 'hours',
     illustrativeBaseline: 24,
-    actual: (c) => measured('observed', c.ownerInterviewsOnHiredJobs * INTERVIEW_HOURS, c.hires),
-    projection: (c) => measured('projection', c.ownerInterviewsOnJobsUnderWay * INTERVIEW_HOURS, c.jobsUnderWay),
+    // No interview by a hiring owner is missing data, not 0 hours (AGENTS.md 1.7, AIV-P1-491); the note says so only once
+    // a hire completed (before that nothing is missing yet), and says "no interview", as assignment is not read here.
+    actual: (c) =>
+      c.ownerInterviewsOnHiredJobs === 0
+        ? c.hires > 0
+          ? { ...NOT_YET_AVAILABLE, note: 'no_owner_interview' }
+          : NOT_YET_AVAILABLE
+        : measured('observed', c.ownerInterviewsOnHiredJobs * INTERVIEW_HOURS, c.hires),
+    projection: (c) =>
+      c.ownerInterviewsOnJobsUnderWay === 0
+        ? NOT_YET_AVAILABLE
+        : measured('projection', c.ownerInterviewsOnJobsUnderWay * INTERVIEW_HOURS, c.jobsUnderWay),
   },
 };
 

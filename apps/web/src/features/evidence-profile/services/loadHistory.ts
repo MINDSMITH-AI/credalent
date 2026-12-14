@@ -9,7 +9,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { bandPositions, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
+import { bandPositions, listedCount, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
 import {
   historyInput,
   historyView,
@@ -113,8 +113,9 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
                   status: 'scored',
                   ...pick(row),
                   ...tiedRank(row, bandPositions(onJob)),
-                  // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
-                  ranked: onJob.filter((r) => !r.notYetScored).length,
+                  // Everyone the ranking page lists, as the profile's fit line counts (AIV-P1-488).
+                  ranked: listedCount(applicants),
+                  notAssessed: listedCount(applicants) - onJob.length,
                 }
               : { status: 'not_scored' };
       applied.push({ jobId: job.id, title: job.title, fit });

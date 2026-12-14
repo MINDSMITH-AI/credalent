@@ -143,9 +143,8 @@ function Row({
   const name = rowName(row, t('ranking.unnamed'), t('ranking.nameNotRead'));
   const { score } = row;
   const figures = scoreOf(score);
-  // SAFETY: the ring's solid arc is the backed score; a claims-only row's dotted arc runs to its band's top, as its
-  // name states the band and never the exact "up to" (AIV-P1-277, AGENTS.md 1.6).
-  const upTo = figures && Math.max(figures.backed, figures.band?.to ?? figures.upTo);
+  // SAFETY: the ring's solid arc is the backed score; the dotted arc runs to the exact "up to" its name states (AGENTS.md 1.6).
+  const upTo = figures && Math.max(figures.backed, figures.upTo);
   return (
     <Accordion
       open={open}

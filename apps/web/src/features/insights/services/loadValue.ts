@@ -4,6 +4,7 @@ import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { loadDesk } from '@/features/desk';
+import { isWaitingPack } from '@/features/decision-pack/domain/packsList.ts';
 import { getDecisions } from '@/server/decisions';
 import { getInsights } from '@/server/insights';
 import { getIntake } from '@/server/intake';
@@ -54,8 +55,8 @@ export async function loadValue(now: Date): Promise<ValueDashboard | null> {
     const open = (await getJobs().listJobsForDesk(ctx)).filter((job) => job.stage !== 'closed');
     const openIds = new Set(open.map((job) => job.id));
     const waitingPacks: ValueDashboard['waitingPacks'] = [];
-    for (const job of open.filter((j) => j.rubric.approved))
-      for (const pack of (await getDecisions().listPacks(ctx, job.id)).filter((p) => p.status === 'ready'))
+    for (const job of open)
+      for (const pack of (await getDecisions().listPacks(ctx, job.id)).filter((p) => isWaitingPack(p, job)))
         waitingPacks.push({ jobId: job.id, packId: pack.id });
     const jobsWith = async (state: 'ongoing' | 'completed') =>
       new Set((await getInterviews().listInterviews(ctx, state)).map((i) => i.jobId).filter((id) => openIds.has(id)));

@@ -4,6 +4,7 @@ import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RubricApproval, RubricToApprove } from '@credalent/jobs';
 import type { MyWorkspace } from '@credalent/workspaces';
 import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
+import { packHref } from '@/features/ranking/domain/pack.ts';
 import { SUGGESTIONS, suggestion, type Suggestion } from '@/features/ranking/domain/simple.ts';
 
 // My desk in Simple mode (AIV-P1-266, board S.1; before it AIV-P2-016 to AIV-P2-018). The age and order rules are the
@@ -207,6 +208,36 @@ export const needsYouFor = (
     'jobId' in card ? card.jobId === job.id : card.job === job.title,
   ).length;
 
+/** Where a job's next step is done: its pack, its Add CVs page, or its ranking (My desk's row and the Jobs list's). */
+export const nextStepHref = (jobId: string, next: NextStep) =>
+  next.kind === 'sendShortlist' || next.kind === 'decideRound2'
+    ? packHref(jobId, next.packId)
+    : next.kind === 'addCvs'
+      ? `/app/jobs/${jobId}/import`
+      : `/app/jobs/${jobId}/candidates`;
+
+/**
+ * AIV-P1-489: open jobs that share a title are told apart by their team, or by their creation date when a team is missing
+ * or repeated: "QA Automation Engineer · Payments platform". A job with a title of its own keeps it. Keyed by job id.
+ */
+export function distinctTitles(
+  jobs: readonly { id: string; title: string; team: string | null; createdAt: Date }[],
+  timeZone: string,
+): Map<string, string> {
+  const same = Map.groupBy(jobs, (job) => job.title.trim().toLowerCase());
+  const date = (at: Date) =>
+    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(at);
+  return new Map(
+    jobs.map((job) => {
+      const group = same.get(job.title.trim().toLowerCase()) ?? [];
+      if (group.length < 2) return [job.id, job.title];
+      const teams = group.map((each) => each.team?.trim().toLowerCase());
+      const byTeam = job.team && teams.every((team) => team) && new Set(teams).size === group.length;
+      return [job.id, `${job.title} · ${byTeam ? job.team : date(job.createdAt)}`];
+    }),
+  );
+}
+
 export type DayPart = 'morning' | 'afternoon' | 'evening';
 
 /** "Good morning" until 12:00, "Good afternoon" until 18:00, then "Good evening", by the hour in `timeZone`. */
@@ -262,7 +293,7 @@ const bestOf = (rows: readonly RankingRow[]): ScoreFigures | null => {
   const top = rows
     .filter((r) => !r.notYetScored)
     .reduce<RankingRow | undefined>((a, r) => (a && a.backedScore >= r.backedScore ? a : r), undefined);
-  return top ? { backed: top.backedScore, upTo: top.upperBound, band: top.band } : null;
+  return top ? { backed: top.backedScore, upTo: top.upperBound } : null;
 };
 
 /**

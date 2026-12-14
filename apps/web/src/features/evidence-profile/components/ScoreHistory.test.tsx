@@ -157,7 +157,16 @@ describe('AcrossJobs', () => {
     {
       jobId: 'j-ai',
       title: 'Senior AI Engineer',
-      fit: { status: 'scored', rank: 1, ranked: 64, backedScore: 67, upperBound: 84, meetsNeed: 4, competencyCount: 6 },
+      fit: {
+        status: 'scored',
+        rank: 1,
+        ranked: 64,
+        notAssessed: 0,
+        backedScore: 67,
+        upperBound: 84,
+        meetsNeed: 4,
+        competencyCount: 6,
+      },
     },
     {
       jobId: 'j-backend',
@@ -166,6 +175,7 @@ describe('AcrossJobs', () => {
         status: 'scored',
         rank: 11,
         ranked: 31,
+        notAssessed: 0,
         backedScore: 46,
         upperBound: 63,
         meetsNeed: 3,
@@ -202,19 +212,20 @@ describe('AcrossJobs', () => {
       {
         jobId: 'j-qa',
         title: 'Senior QA Automation Engineer',
-        fit: { status: 'scored', rank: 19, ranked: 21, ...zero },
+        fit: { status: 'scored', rank: 19, ranked: 21, notAssessed: 0, ...zero },
       },
       {
         jobId: 'j-ai',
         title: 'Senior AI Engineer',
-        fit: { status: 'scored', rank: 3, tiedTo: 5, ranked: 9, ...zero },
+        fit: { status: 'scored', rank: 3, tiedTo: 5, ranked: 9, notAssessed: 2, ...zero },
       },
     ]);
     expect(lukas.jobs.map((j) => j.best)).toEqual([false, false]);
     wrap(<AcrossJobs roles={lukas} />);
     const [qa, ai] = screen.getAllByRole('listitem');
     expect(qa?.textContent).toContain('Senior QA Automation Engineer · claims only');
-    expect(ai?.textContent).toContain('Senior AI Engineer · tied rank 3–5 of 9');
+    expect(ai?.textContent).toContain('Senior AI Engineer · tied rank 3–5 of 9 · 2 not assessed yet');
+    expect(qa?.textContent).not.toContain('not assessed yet');
     expect(screen.queryByText(/best fit/)).toBeNull();
   });
 });

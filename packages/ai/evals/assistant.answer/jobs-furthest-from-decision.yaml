@@ -26,25 +26,23 @@ expected:
     statements[*].claim:
       - false
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: 9aa8d9e87162
+  promptVersion: assistant.answer@7
+  promptHash: 325d4fd243c8
   output:
     refusal: null
     action: null
     statements:
-      - text: The Senior Product Designer job is furthest from a decision because its rubric is still in review and evidence coverage is not yet available.
+      - text: Senior Product Designer is furthest from a decision because the rubric is still in review and evidence coverage is not yet available.
         citations:
           - sourceId: S3
             quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'
+            start: 0
+            end: 101
         claim: false
-      - text: Other jobs have approved rubrics and varying levels of evidence coverage, indicating they are further along in the process.
+      - text: Data Platform Engineer is also far from a decision with only 12% evidence coverage and still collecting evidence.
         citations:
-          - sourceId: S1
-            quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'
-          - sourceId: S2
-            quote: 'Staff Backend Engineer: stage collecting evidence, rubric approved, evidence coverage 31%'
-          - sourceId: S4
-            quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%'
           - sourceId: S5
             quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
+            start: 0
+            end: 89
         claim: false

@@ -51,6 +51,8 @@ export function CalibrateCard({
   const { view } = state;
   // select: higher or lower, in the field's label and error
   const direction = view === 'higher' ? 'higher' : 'lower';
+  // "Your view" states what the server holds: not a choice still waiting for its required reason (AIV-P1-488).
+  const stored = state.status === 'saved' || (view === card.view && state.text === card.text);
   return (
     <li ref={row} className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-border px-5 py-4">
       <span className="w-7 font-semibold text-text-2 tabular-nums">{t('rank', { rank: card.rank })}</span>
@@ -66,7 +68,7 @@ export function CalibrateCard({
             })}
           </p>
         )}
-        {view && (
+        {view && stored && (
           <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-semibold text-text">
             <span aria-hidden="true">{ICONS[view]}</span>
             {t('yourView', { view: t(`views.${view}`) })}

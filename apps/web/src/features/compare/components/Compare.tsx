@@ -296,8 +296,7 @@ function Head({ row, name, jobId, topPick }: { row: CandidateRow; name: string; 
         <Ring
           size="summary"
           value={figures.backed}
-          // A claims-only band states its range's top, as its caption does (formatScore).
-          upTo={figures.band ? figures.band.to : figures.upTo}
+          upTo={figures.upTo}
           label={formatScore(t, figures).caption}
           unit={t('compare.simple.backedUnit')}
           unavailableLabel={t('score.unavailable')}

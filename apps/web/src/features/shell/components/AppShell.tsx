@@ -395,7 +395,7 @@ export function AppShell({
                     {id === 'interviews' && interviewsDue !== undefined && (
                       <span className="sr-only">
                         {t('nav.interviewsBadge', {
-                          interviews: (counts[id] ?? 0) - interviewsDue,
+                          interviews: counts[id] ?? 0,
                           due: interviewsDue,
                         })}
                       </span>

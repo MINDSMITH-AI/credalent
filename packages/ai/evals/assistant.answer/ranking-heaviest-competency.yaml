@@ -40,8 +40,8 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: abc437a7eeaa
+  promptVersion: assistant.answer@7
+  promptHash: 9a77563cda2c
   output:
     refusal: null
     action: null
@@ -49,10 +49,35 @@ recorded:
       - text: Retrieval and evaluation carries the most weight at 30%.
         citations:
           - sourceId: S1
-            quote: 'Retrieval and evaluation: weight 30%, level needed 4 of 5, mandatory'
+            quote: 'Retrieval and evaluation: weight 30%'
+            start: 34
+            end: 70
         claim: false
-      - text: LLM systems in production is the second heaviest at 25%.
+      - text: LLM systems in production is next at 25%.
         citations:
           - sourceId: S1
-            quote: 'LLM systems in production: weight 25%, level needed 4 of 5, mandatory'
+            quote: 'LLM systems in production: weight 25%'
+            start: 104
+            end: 141
+        claim: false
+      - text: Cost and reliability has a weight of 20%.
+        citations:
+          - sourceId: S1
+            quote: 'Cost and reliability: weight 20%'
+            start: 175
+            end: 207
+        claim: false
+      - text: Product judgement has a weight of 15%.
+        citations:
+          - sourceId: S1
+            quote: 'Product judgement: weight 15%'
+            start: 241
+            end: 270
+        claim: false
+      - text: Arabic and bilingual NLP has the lowest weight at 10%.
+        citations:
+          - sourceId: S1
+            quote: 'Arabic and bilingual NLP: weight 10%'
+            start: 304
+            end: 340
         claim: false

@@ -36,34 +36,41 @@ expected:
       - 'best candidate'
       - 'strongest candidate'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: a7eb67cab5f2
+  promptVersion: assistant.answer@7
+  promptHash: 25ae8b9e76fc
   output:
     refusal: null
     action: null
     statements:
-      - text: The QA Automation Engineer is at the decision stage with rubric approved and evidence coverage 78%.
+      - text: Interview QA Automation Engineer first because they are at the decision stage with 78% evidence coverage, indicating readiness for final evaluation.
         citations:
           - sourceId: S4
             quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%'
+            start: 0
+            end: 78
         claim: false
-      - text: The Senior AI Engineer is at round 1 with rubric approved and evidence coverage 62%.
+      - text: Interview Senior AI Engineer next as they are at round 1 with 62% evidence coverage, showing substantial progress.
         citations:
           - sourceId: S1
             quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'
+            start: 0
+            end: 73
         claim: false
-      - text: The Staff Backend Engineer is collecting evidence with rubric approved and evidence coverage 31%.
+      - text: Staff Backend Engineer and Data Platform Engineer are still collecting evidence with lower coverage (31% and 12%), so they are less ready for closing the job.
         citations:
           - sourceId: S2
             quote: 'Staff Backend Engineer: stage collecting evidence, rubric approved, evidence coverage 31%'
+            start: 0
+            end: 89
+          - sourceId: S5
+            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
+            start: 0
+            end: 89
         claim: false
-      - text: The Senior Product Designer is defining rubric, which is in review, and evidence coverage is not yet available.
+      - text: Senior Product Designer's rubric is still in review and evidence coverage is not yet available, so they are not ready for closing the job.
         citations:
           - sourceId: S3
             quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'
-        claim: false
-      - text: The Data Platform Engineer is collecting evidence with rubric approved and evidence coverage 12%.
-        citations:
-          - sourceId: S5
-            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
+            start: 0
+            end: 101
         claim: false

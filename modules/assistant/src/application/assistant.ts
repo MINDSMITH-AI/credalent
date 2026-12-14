@@ -35,6 +35,14 @@ export type AnswerCitation = { sourceId: string; label: string; href: string };
 export type AnswerStatement = { text: string; claim: boolean; citations: AnswerCitation[] };
 
 /**
+ * Where a person does what the assistant refused (AIV-P1-490): a link only, nothing changes (AGENTS.md 1.5). `ranking`
+ * with `below`: the job's ranking with everyone below that backed score ticked, `count` of them, the first 10 named.
+ */
+export type PersonPath =
+  | { to: 'ranking'; href: string; below: number | null; count: number; names: string[] }
+  | { to: 'message'; href: string };
+
+/**
  * `answered`: statements that each cite a source the tools returned, a refusal, or previews of proposed changes.
  * `unanswered`: "I could not answer that with sources." `unavailable`: the model could not be reached.
  */
@@ -43,6 +51,8 @@ export type Answer =
       status: 'answered';
       statements: AnswerStatement[];
       refused: Refusal | null;
+      /** With a refusal on a job's page: where a person acts instead. */
+      path?: PersonPath;
       previews: Preview[];
       skipped: Skipped[];
     }
@@ -95,6 +105,36 @@ export const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 // nothing of it is shown (Scenario: An uncited claim is not shown).
 const UNANSWERED = [InvalidCitation, UncitedOutput, SchemaMismatch, SourceTooLong, ContentFiltered];
 const UNAVAILABLE = [AiUnavailable, BudgetExceeded];
+
+// "below 30", "under 30", "less than 30": a backed score out of 100, as the ranking shows it, never an age: "under 30
+// years old", "aged under 30" and "under age 30" are a protected trait (AGENTS.md 1.5), so a number with an age word
+// before or after it is not a threshold.
+const THRESHOLD =
+  /(?<!\bage[sd]?\s+)\b(?:below|under|less than|lower than)\s+(?!ages?\b)(\d{1,3})\b(?!\s*(?:-\s*)?(?:years?|yrs?|y\/o|yo|age))/i;
+const NAMED_MAX = 10;
+
+/** The person's path for a refusal on a job's page (AIV-P1-490), from the page's own reads; none elsewhere. */
+function personPath(refused: Refusal, question: string, page: Gathered): PersonPath | undefined {
+  if (!page.jobId) return undefined;
+  if (refused === 'auto_send') return { to: 'message', href: `/app/jobs/${page.jobId}/message` };
+  if (refused !== 'reject') return undefined;
+  const ranking = `/app/jobs/${page.jobId}/candidates`;
+  const matched = THRESHOLD.exec(question);
+  const below = matched ? Number(matched[1]) : null;
+  if (below === null || below > 100) return { to: 'ranking', href: ranking, below: null, count: 0, names: [] };
+  // A result citing no evidence has no backed score to compare (AIV-P1-325): it is not "below" anything.
+  const under = page.ranking
+    .filter((r) => !r.notYetScored && r.backedScore < below)
+    .flatMap((r) => page.applications.filter((a) => a.personId === r.candidateId));
+  return {
+    to: 'ranking',
+    // The ranking's own selection link (`?selected=` application ids): opaque ids only (AGENTS.md 1.2).
+    href: under.length ? `${ranking}?selected=${under.map((a) => a.applicationId).join(',')}` : ranking,
+    below,
+    count: under.length,
+    names: under.flatMap((a) => (a.name ? [a.name] : [])).slice(0, NAMED_MAX),
+  };
+}
 
 export function assistantUseCases(ports: Ports) {
   const { storeFor, authorize, reads, commands, now, newId } = ports;
@@ -206,10 +246,17 @@ export function assistantUseCases(ports: Ports) {
                 await Promise.all(asked.map((p) => propose(ctx, action.type, p, page.jobId as string, page.ranking))),
               )
             : { previews: [], skipped: [] };
+        const path = refused ? personPath(refused, question, page) : undefined;
         answer =
           !refused && statements.length === 0 && proposed.previews.length === 0 && proposed.skipped.length === 0
             ? { status: 'unanswered' }
-            : { status: 'answered', statements: refused ? [] : statements, refused, ...proposed };
+            : {
+                status: 'answered',
+                statements: refused ? [] : statements,
+                refused,
+                ...(path && { path }),
+                ...proposed,
+              };
       } catch (error) {
         const unanswered = UNANSWERED.some((kind) => error instanceof kind);
         if (!unanswered && !UNAVAILABLE.some((kind) => error instanceof kind)) throw error;

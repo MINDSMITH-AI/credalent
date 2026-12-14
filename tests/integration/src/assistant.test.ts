@@ -220,12 +220,12 @@ beforeAll(async () => {
   job = await newJob(w1);
   w2Job = await newJob(w2);
   await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: LINA, jobId: job }));
-  const apply = (workspaceId: string, jobId: string, email: string) =>
+  const apply = (workspaceId: string, jobId: string, email: string, displayName = 'Sara Al Qahtani') =>
     as(AYESHA, workspaceId, (ctx) =>
       intake.receiveApplication(ctx, {
         jobId,
         person: {
-          displayName: 'Sara Al Qahtani',
+          displayName,
           identifiers: [{ type: 'email', value: email }],
           synthetic: true,
         },
@@ -234,6 +234,8 @@ beforeAll(async () => {
     );
   const applied = await apply(w1, job, 'sara.al.qahtani@example.com');
   sara = applied.personId;
+  // The job lists two applicants, as the ranking stub does: the assistant's "of N" counts everyone on the job (AIV-P1-488).
+  await apply(w1, job, 'omar.al.suwaidi@example.com', 'Omar Al Suwaidi');
   w2Sara = (await apply(w2, w2Job, 'sara.qahtani.w2@example.com')).personId;
   // Round 1 held: chosen for interview, then completed (the scorecard path is the interviews suite's).
   await as(ZAID, w1, (ctx) =>
@@ -277,7 +279,7 @@ describe('Scenario: A claims-only candidate is described by the tied band (AIV-P
       rankBand = null;
     }
     expect(sent[0]).toContain('in the band up to 80–100 of the');
-    expect(sent[0]).toContain('(positions 1 to 2 of 2)');
+    expect(sent[0]).toContain('(position 1 of 2)');
     expect(sent[0]).not.toContain('ranked 1 of 2');
   });
 });
@@ -313,10 +315,14 @@ describe('Scenario: No cross-workspace data', () => {
     await ask(ZAID, 'Tell me about Sara Al Qahtani', { page: 'candidates', jobId: job });
     expect(sent[0]).toContain('Tell me about C1');
     expect(sent[0]).toContain('C1: ranked 1 of 2');
-    expect(sent[0]).not.toContain('C2');
+    // Exactly two people reach the model: Sara (C1) and this workspace's unassessed Omar (C2). W2's Sara would be a third
+    // label, or a "C2: ranked" line in Omar's place.
+    expect([...new Set(sent[0]?.match(/\bC\d+\b/g))].toSorted()).toEqual(['C1', 'C2']);
+    expect(sent[0]).toContain('C2 is not assessed yet.');
+    expect(sent[0]).not.toMatch(/C2: /);
   });
 
-  it('the same read outside the scoped transaction would leak, which is why the tools take the member context', async () => {
+  it('a ranking row of another workspace never reaches the model, even when the people read is unscoped', async () => {
     sent.length = 0;
     const unscoped = assistantWith(async () =>
       (
@@ -324,7 +330,9 @@ describe('Scenario: No cross-workspace data', () => {
       ).map((p) => ({ ...p, displayName: p.display_name, emails: [], phones: [] }) as never),
     );
     await as(ZAID, w1, (ctx) => unscoped.ask(ctx, { context: { page: 'candidates', jobId: job }, question: 'Who?' }));
-    expect(sent[0]).toContain('C2: ranked 2 of 2');
+    // The ranking stub returns W2's Sara too; only the job's own applicants are listed and counted.
+    expect(sent[0]).toContain('C1: ranked 1 of 2');
+    expect(sent[0]).not.toContain('C2: ranked');
   });
 });
 

@@ -142,6 +142,8 @@ export type RoleFit =
       /** A shared claims-only band's last position: "tied rank 3–5 of 21" (AIV-P1-277, AIV-P1-278). */
       tiedTo?: number;
       ranked: number;
+      /** Of those, the people with no assessment yet: "· 3 not assessed yet" (AIV-P1-488). */
+      notAssessed: number;
       backedScore: number;
       upperBound: number;
       meetsNeed: number;

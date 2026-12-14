@@ -1,12 +1,12 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { notFound } from 'next/navigation';
-import { loadDesk, needsYouFor } from '@/features/desk';
+import { distinctTitles, loadDesk, needsYouFor } from '@/features/desk';
 import { loadJobFacts } from '@/features/job-header/server.ts';
 import { filterJobs, jobProgress, toJobRow } from '@/features/jobs-list/domain/jobsList.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
-import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { screenMetadata } from '../../Placeholder.tsx';
 import { JobsListClient } from './JobsListClient.tsx';
 
@@ -35,12 +35,13 @@ export default async function JobsPage() {
       facts,
       agency,
       clients,
+      timeZone: await workspaceTimeZone(ctx),
       canAdd: ctx.role === 'admin' || ctx.role === 'recruiter',
       active: ctx.status === 'active',
     };
   });
   if (!result) notFound();
-  const { jobs, facts, agency, clients, canAdd, active } = result.value;
+  const { jobs, facts, agency, clients, timeZone, canAdd, active } = result.value;
   // "Needs your action" counts My desk's own cards (AIV-P1-283), read after the list's transaction has ended.
   // shortcut: reads the whole desk again; share one read with My desk when the Jobs list must load faster.
   // A workspace an operator paused refuses the desk's new-work reads (AIV-P2-037): nothing can be acted on, so none counts.
@@ -56,6 +57,11 @@ export default async function JobsPage() {
       }),
     ),
   );
+  // AIV-P1-489: open jobs with one title are named apart, as My desk names them.
+  const titles = distinctTitles(
+    jobs.filter((job) => job.stage !== 'closed'),
+    timeZone,
+  );
   const rows = jobs.flatMap((job) => {
     const read = facts.get(job.id);
     if (!read) return [];
@@ -63,7 +69,7 @@ export default async function JobsPage() {
     const card = desk?.jobs?.find((each) => each.jobId === job.id);
     return [
       toJobRow(
-        job,
+        { ...job, title: titles.get(job.id) ?? job.title },
         progress,
         owners.get(job.hiringOwnerUserId ?? '') ?? null,
         clientName.get(job.clientId ?? '') ?? null,

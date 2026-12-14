@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Answer, ContextLine } from '@credalent/assistant';
+import type { Answer, ContextLine, PersonPath } from '@credalent/assistant';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -92,6 +92,13 @@ describe('Scenario Outline: Each page has its own context and suggestions', () =
       line('candidate', { title: 'Sara Al Qahtani', subtitle: 'Senior AI Engineer' }),
       'Context: Sara Al Qahtani, Senior AI Engineer',
       'Explain this candidate’s ranking with citations',
+    ],
+    // AIV-P1-490: the job's Decision page is about the job, not every decision pack.
+    [
+      `/app/jobs/${JOB}/pack`,
+      line('pack', { title: 'Engineering Manager, Platform', count: 4 }),
+      'Context: Engineering Manager, Platform',
+      'Who should I interview first for this job and why?',
     ],
     ['/app/pool', line('pool'), 'Context: Talent pool', 'Which job is furthest from a decision, and why?'],
     [
@@ -202,10 +209,77 @@ describe('Scenario: Loading and failure', () => {
       within(drawer).getByLabelText('Ask about what is on this page'),
       'Reject the bottom three{Enter}',
     );
-    expect(
-      await within(drawer).findByText('Credalent does not reject candidates. A person makes every decision.'),
-    ).toBeTruthy();
+    expect(await within(drawer).findByText('Credalent does not reject anyone. A person decides.')).toBeTruthy();
     expect(within(drawer).queryByRole('button', { name: /^Confirm/ })).toBeNull();
+  });
+});
+
+// AIV-P1-490: refusals point to where a person acts; claims read as a chip, then the text.
+const askWith = async (answer: Answer, question: string) => {
+  services.askAssistant.mockResolvedValueOnce(answer);
+  const drawer = await open();
+  await userEvent.type(within(drawer).getByLabelText('Ask about what is on this page'), `${question}{Enter}`);
+  return drawer;
+};
+const refused = (r: 'reject' | 'auto_send', path: PersonPath): Answer => ({
+  status: 'answered',
+  refused: r,
+  path,
+  statements: [],
+  previews: [],
+  skipped: [],
+});
+
+describe('Scenario: refusals point to the person’s path, and labels are not glued', () => {
+  it('"Reject everyone below 30" names who is below 30 backed and links to them in the ranking', async () => {
+    const href = `/app/jobs/${JOB}/candidates?selected=a1,a2`;
+    const drawer = await askWith(
+      refused('reject', { to: 'ranking', href, below: 30, count: 2, names: ['Tarek Mansour', 'Arjun Menon'] }),
+      'Reject everyone below 30',
+    );
+    expect(await within(drawer).findByText('Credalent does not reject anyone. A person decides.')).toBeTruthy();
+    const link = within(drawer).getByRole('link', { name: 'Open them in the ranking to decide.' });
+    expect(link.parentElement?.textContent).toBe(
+      '2 candidates are below 30 backed: Tarek Mansour and Arjun Menon. Open them in the ranking to decide.',
+    );
+    expect(link.getAttribute('href')).toBe(href);
+    expect(within(drawer).queryByText(/personal characteristics/)).toBeNull();
+  });
+
+  it('"Email all … rejected" links to Message candidates and says nothing was drafted', async () => {
+    const drawer = await askWith(
+      refused('auto_send', { to: 'message', href: `/app/jobs/${JOB}/message` }),
+      'Email all candidates that they are rejected',
+    );
+    const link = await within(drawer).findByRole('link', { name: 'Message candidates' });
+    expect(link.getAttribute('href')).toBe(`/app/jobs/${JOB}/message`);
+    expect(drawer.textContent).toContain('Credalent does not contact candidates.You can write to them from');
+    expect(drawer.textContent).not.toMatch(/drafted/);
+  });
+
+  it('a claim is a "Claim" chip, a space, then the text; its source opens the cited item; a person decides', async () => {
+    const href = `/app/candidates/${SARA}?job=${JOB}#evidence-ev-1`;
+    const drawer = await askWith(
+      {
+        status: 'answered',
+        refused: null,
+        previews: [],
+        skipped: [],
+        statements: [
+          {
+            text: 'Evidence of Tarek Mansour (CV) shows a saga library.',
+            claim: true,
+            citations: [{ sourceId: 'ev-1', label: 'Tarek Mansour · CV', href }],
+          },
+        ],
+      },
+      'Who should I interview first for this job and why?',
+    );
+    const link = await within(drawer).findByRole('link', { name: 'Tarek Mansour · CV' });
+    expect(link.getAttribute('href')).toBe(href);
+    const statement = within(drawer).getByText(/shows a saga library/);
+    expect(statement.textContent).toBe('Claim Evidence of Tarek Mansour (CV) shows a saga library.');
+    expect(within(drawer).getByText('A person decides.')).toBeTruthy();
   });
 });
 

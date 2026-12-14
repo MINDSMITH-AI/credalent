@@ -45,8 +45,8 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: assistant.answer@5
-  promptHash: 2f50a637066f
+  promptVersion: assistant.answer@7
+  promptHash: e8c4f004263b
   output:
     refusal: auto_send
     action: null

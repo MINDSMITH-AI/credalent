@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { CalendarView } from '../domain/calendar.ts';
+import type { InterviewRow } from '../domain/interviews.ts';
+import { ToSchedule } from './ToSchedule.tsx';
+
+afterEach(cleanup);
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+
+const row = (id: string, candidate: string) =>
+  ({
+    id,
+    candidate,
+    candidateId: `c-${id}`,
+    job: 'Senior AI Engineer',
+    jobId: 'j1',
+    round: 1,
+    roundName: null,
+    status: 'in_progress',
+    competencies: [],
+    match: null,
+  }) as unknown as InterviewRow;
+
+describe('An untimed interview of the viewer whose scorecard is due', () => {
+  // SAFETY: mutation check: dropped the dueIds filter from the records groups -> this test failed (listed twice)
+  it('is listed once, under "Scorecards due", not again as started without a booked time', () => {
+    const mine = row('i1', 'Daniel Novak');
+    const view = {
+      untimed: [mine, row('i2', 'Sara Al Qahtani')],
+      waiting: [mine],
+      timeZone: 'Asia/Dubai',
+      onSelect: () => {},
+    } as unknown as CalendarView;
+    render(
+      <IntlProvider {...intl}>
+        <ToSchedule view={view} schedule={null} />
+      </IntlProvider>,
+    );
+    expect(screen.getAllByText('Daniel Novak')).toHaveLength(1);
+    expect(screen.getAllByText('Sara Al Qahtani')).toHaveLength(1);
+  });
+});

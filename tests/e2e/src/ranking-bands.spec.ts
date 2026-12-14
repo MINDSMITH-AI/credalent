@@ -262,10 +262,12 @@ test.beforeAll(async () => {
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const boxes = (page: Page) => table(page).getByRole('checkbox', { name: /^Select [A-Z]/ });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
-const band = (page: Page, range: string) =>
+// Every band heads "Claims only" ("· tied" when it holds two or more people, AIV-P1-488), so a band is found by its first member.
+const band = (page: Page, firstMember: string) =>
   table(page)
     .getByRole('rowgroup')
-    .filter({ has: page.getByRole('rowheader', { name: `Claims only · up to ${range}` }) });
+    .filter({ has: page.getByRole('rowheader', { name: /^Claims only/ }) })
+    .filter({ has: page.getByRole('checkbox', { name: `Select ${firstMember}` }) });
 
 /** The candidates a set of row checkboxes names, in the displayed order. */
 const named = (checkboxes: Locator) =>
@@ -301,12 +303,12 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
   page,
 }) => {
   await openRanking(page);
-  expect(await named(band(page, '40–49').getByRole('checkbox'))).toEqual([
+  expect(await named(band(page, 'Kristine Dela Cruz').getByRole('checkbox'))).toEqual([
     'Kristine Dela Cruz',
     'Noura Al Ketbi',
     'Imran Qureshi',
   ]);
-  expect(await named(band(page, '10–19').getByRole('checkbox'))).toEqual(['Lukas Schmidt']);
+  expect(await named(band(page, 'Lukas Schmidt').getByRole('checkbox'))).toEqual(['Lukas Schmidt']);
   // Every assessed candidate shows (AIV-P1-322); no band header sits above the backed candidates.
   expect(await named(boxes(page))).toEqual(ORDER);
   await expect(table(page).getByRole('rowgroup').nth(1).getByRole('rowheader')).toHaveCount(0);
@@ -320,9 +322,9 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
     ['Lukas Schmidt', 'Claims only'],
   ] as const)
     await expect(row(page, name).getByRole('cell').nth(1)).toHaveText(rank);
-  // Each row keeps its backed score, a claim counts 0 (AGENTS.md 1.6), and states its band's range, not its exact "up to".
-  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0 of 100up to 40–49 if claims hold');
-  await expect(row(page, 'Kristine Dela Cruz')).not.toContainText('up to 45');
+  // Each row keeps its backed score, a claim counts 0 (AGENTS.md 1.6), and its exact "up to" (AIV-P1-488; the band only orders rows).
+  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0 of 100up to 45 if claims hold');
+  await expect(row(page, 'Kristine Dela Cruz')).not.toContainText(/up to \d+–\d+/);
 });
 
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
@@ -378,7 +380,7 @@ test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ p
   await openRanking(page, true);
   await expect(boxes(page)).toHaveCount(8);
   expect(await named(boxes(page))).toEqual(ORDER);
-  expect(await named(band(page, '0–9').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
+  expect(await named(band(page, 'Paolo Garcia').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
   await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('Claims only');
   await expect(page.getByText(/^Showing 8 of 8$/)).toBeVisible();
   // The address carries no band, score or name.
@@ -546,7 +548,9 @@ test('Scenario: Readers outside the job see no status line, CV fact or listed pr
     // Status is never colour alone: each chip carries its icon and words.
     await expect(rows.locator('svg[aria-hidden="true"]')).toHaveCount(8);
     // The score is untouched: a claim counts 0 (AGENTS.md 1.6).
-    await expect(page.getByText(/^0 of 100 backed by evidence · up to 45 if /)).toBeVisible();
+    // At a glance and Full detail now both say the exact figure, never the band (AIV-P1-488).
+    await expect(page.getByText(/^0 of 100 backed by evidence · up to 45 if /)).toHaveCount(2);
+    await expect(page.getByText(/up to \d+–\d+ if/)).toHaveCount(0);
     // Her claimed competencies are collapsed with their state; the six with nothing cited say so.
     const cards = page.getByRole('article');
     await expect(cards.getByRole('button', { name: /^Show the evidence for Testing competency / })).toHaveCount(2);

@@ -20,12 +20,12 @@ describe('formatScore', () => {
       },
     ],
     [
-      'a claims-only band states its range',
-      { backed: 0, upTo: 60, band: { from: 55, to: 65 } },
+      'a claims-only row states its exact figure, never its band (AIV-P1-488)',
+      { backed: 0, upTo: 24 },
       {
         scale: '0 of 100',
-        upTo: 'up to 55–65 if claims hold',
-        caption: '0 of 100 backed by evidence · up to 55–65 if claims hold',
+        upTo: 'up to 24 if claims hold',
+        caption: '0 of 100 backed by evidence · up to 24 if claims hold',
       },
     ],
     ['none: nothing behind it', null, { scale: 'Not yet scored', upTo: null, caption: 'Not yet scored' }],

@@ -57,6 +57,8 @@ export function AcrossJobs({ roles }: { roles: RolesView }) {
                             rank: fit.rank,
                             ranked: fit.ranked,
                           })}
+                    {fit.notAssessed > 0 &&
+                      ` ${t('candidateProfile.roles.othersNotAssessed', { count: fit.notAssessed })}`}
                   </span>
                 )}
               </span>

@@ -74,13 +74,13 @@ describe('Scenario: No candidates', () => {
 });
 
 describe('Scenario: Claims', () => {
-  it('states a claims-only row as its band, and says so when no claim is open', () => {
+  it('draws a claims-only row to its band but states its exact "up to", and says so when no claim is open', () => {
     const claimsOnly = row(1, 'Blair Sample', 0, 67);
     if (claimsOnly.score)
       claimsOnly.score.band = { from: 60, to: 70, width: 10, measured: new Date('2026-12-04T00:00:00.000Z') };
     show([claimsOnly, row(2, 'Alex Sample', 55, 55)]);
     const banded = screen.getByRole('img', {
-      name: 'Blair Sample, 0, up to 60–70 if claims hold, Evidence assessed',
+      name: 'Blair Sample, 0, up to 67 if claims hold, Evidence assessed',
     });
     // The dashed line ends in a cap at each end of the band.
     expect(banded.querySelectorAll('line:not([stroke-dasharray])')).toHaveLength(2);

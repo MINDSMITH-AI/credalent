@@ -31,6 +31,8 @@ type ChartPoint = {
   initials: string;
   backed: number;
   bound: number;
+  /** The exact "up to" figure the dot's name states, whatever zone the line is drawn to (AIV-P1-488). */
+  upTo: number;
   /** A claims-only row's band: its range is stated, never an exact "up to" its band's order contradicts (AIV-P1-277). */
   band: { from: number; to: number } | null;
   column: number;
@@ -55,6 +57,7 @@ export function chartPoints(
       ...display(row),
       backed: score.backedScore,
       bound: score.band?.to ?? score.upperBound,
+      upTo: score.upperBound,
       band: score.band ? { from: score.band.from, to: score.band.to } : null,
       column,
       x: Math.round(columnCentre(column) + (index - (inColumn - 1) / 2) * spacing),

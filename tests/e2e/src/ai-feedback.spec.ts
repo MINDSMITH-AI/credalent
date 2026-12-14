@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { fitLine } from './demo.ts';
+import { fitLine, seededRank } from './demo.ts';
 import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-126, a step of J2: a recruiter marks AI output on the candidate evidence profile helpful, not helpful, or
@@ -54,7 +54,7 @@ test('Scenario: Correct the explanation and mark the rank line, and nothing else
   await signIn(page, { email: AP });
   await openSara(page);
   // Her fit line from the stored assessment (seed.ts), before any feedback.
-  const fit = await fitLine(SARA, 'rank 1 of 5');
+  const fit = await fitLine(SARA, await seededRank(1));
   const why = page.getByRole('group', { name: 'Feedback on this explanation' });
   await why.getByRole('button', { name: 'Correct…' }).click();
   await why.getByLabel('Reason').selectOption({ label: 'Claim treated as evidence' });

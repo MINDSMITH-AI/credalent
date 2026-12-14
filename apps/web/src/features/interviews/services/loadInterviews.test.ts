@@ -362,6 +362,15 @@ describe('countOngoingInterviews (the sidebar count)', () => {
     expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
   });
 
+  it('counts in-progress scorecards of mine as due, and not another interviewer’s', async () => {
+    inWorkspace();
+    fake.list.mockResolvedValue([
+      interview({ status: 'in_progress' }),
+      interview({ id: 'i2', status: 'scorecard_due', interviewerUserId: CPO }),
+    ]);
+    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
+  });
+
   it('a failed read gives no count, never a made-up one, and logs no detail of the error', async () => {
     const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     inWorkspace();

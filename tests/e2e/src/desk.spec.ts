@@ -15,7 +15,8 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-266, J4 "recruiter opens My desk" in Simple mode (board S.1). A Gulf Talent Partners agency workspace of its
@@ -226,6 +227,19 @@ test('Scenario: Noor Panel, granted no job, sees no job card and no candidate', 
   await expect(page.getByRole('heading', { name: 'Jobs by pace' })).toHaveCount(0);
   await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
   for (const [name] of CAST) await expect(page.getByRole('main')).not.toContainText(name);
+});
+
+// AIV-P1-489 "Desk Add CVs goes to a job's Add CVs page": two open jobs, so the desk asks "Which job?" first.
+test('Scenario: "Add CVs" asks which job, and the choice opens that job\'s Add CVs page', async ({ page }) => {
+  await openDesk(page);
+  const add = page.getByRole('button', { name: 'Add CVs', exact: true });
+  await hydrated(add);
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'Which job?' });
+  await expect(dialog.getByRole('link')).toHaveText(['QA Automation Engineer', 'Staff Backend Engineer']);
+  await expectAccessibleInBothThemes(page);
+  await dialog.getByRole('link', { name: 'Staff Backend Engineer' }).click();
+  await expect(page).toHaveURL(/\/app\/jobs\/[0-9a-f-]{36}\/import$/);
 });
 
 /** The three's stages and their stage-change audit entries; and every email queued in the workspace. */

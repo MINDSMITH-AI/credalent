@@ -38,6 +38,8 @@ const ready = (more: Partial<Extract<CalibrateData, { status: 'ready' }>> = {}):
   reasons: 2,
   canPropose: true,
   rubric: { version: 2, approvedAt: new Date('2026-12-08T08:00:00.000Z') },
+  notAssessed: 0,
+  notScored: 0,
   ...more,
 });
 
@@ -123,7 +125,8 @@ describe('Calibrate', () => {
   it('Scenario: Say why I disagree: the chosen view in words and the required reason field linked to its error', async () => {
     const view = cards({ rana: { view: 'higher', status: 'needsReason' } });
     show(ready(), view);
-    expect(screen.getByText('Your view: Should be higher')).toBeTruthy();
+    // SAFETY: mutation check: `stored` dropped from the card's "Your view" condition -> this test failed (shown before its reason)
+    expect(screen.queryByText('Your view: Should be higher')).toBeNull();
     const field = screen.getByLabelText('Why should Rana Malik rank higher? (required)');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     const error = document.getElementById(field.getAttribute('aria-describedby') ?? '');
@@ -149,6 +152,22 @@ describe('Calibrate', () => {
     expect((screen.getByLabelText(/^Why should Rana/) as HTMLInputElement).value).toBe('Led the pricing launch.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(view.onRetry).toHaveBeenCalledWith('rana');
+  });
+
+  it('"Your view" appears once the reason is saved (AIV-P1-488)', () => {
+    show(ready(), cards({ rana: { view: 'higher', text: 'Shipped the launch', status: 'saved' } }));
+    expect(screen.getByText('Your view: Should be higher')).toBeTruthy();
+  });
+
+  it('the heading counts the cards it lists and says who is not shown (AIV-P1-488)', () => {
+    show(ready({ notAssessed: 1, notScored: 2 }));
+    // SAFETY: mutation check: heading read a fixed "Six" -> this test failed ("2 candidates to check" absent)
+    expect(screen.getByRole('heading', { name: '2 candidates to check' })).toBeTruthy();
+    expect(screen.getByText('1 not assessed yet is not shown')).toBeTruthy();
+    expect(screen.getByText('2 with no evidence to score yet are not shown')).toBeTruthy();
+    cleanup();
+    show(ready());
+    expect(screen.queryByText(/not shown/)).toBeNull();
   });
 
   it('Scenario: agreement from both people, and who moved together', () => {

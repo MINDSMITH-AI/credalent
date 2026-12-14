@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { signIn } from './auth.ts';
 import { AP, inDemo } from './demo.ts';
@@ -46,7 +47,11 @@ test('Scenario: Asking a suggested question: the answer arrives with each citati
   await drawer.getByRole('button', { name: 'Why is the first candidate ranked above the second?' }).click();
   await expect(drawer.getByText('Sara Al Qahtani authored 412 of 460 commits in an eval harness.')).toBeVisible();
   const evidence = drawer.getByRole('link', { name: /^Sara Al Qahtani · / });
-  await expect(evidence).toHaveAttribute('href', `/app/candidates/${ids.sara}?job=${ids.job}#evidence`);
+  // The cited item's own anchor on the profile, not the section (AIV-P1-490).
+  await expect(evidence).toHaveAttribute(
+    'href',
+    new RegExp(`^/app/candidates/${ids.sara}\\?job=${ids.job}#evidence-[0-9a-f-]{36}$`),
+  );
   await expect(drawer.getByRole('link', { name: /^Senior AI Engineer · scoring guide v\d+$/ })).toHaveAttribute(
     'href',
     `/app/jobs/${ids.job}/rubric`,
@@ -64,8 +69,15 @@ test('Scenario: Loading and failure, and a refused rejection', async ({ page }) 
   // The page keeps working behind it.
   await expect(page.getByRole('table', { name: 'Ranked candidates' })).toBeVisible();
   await ask(page, 'Reject the bottom three');
-  await expect(drawer.getByText('Credalent does not reject candidates. A person makes every decision.')).toBeVisible();
+  await expect(drawer.getByText('Credalent does not reject anyone. A person decides.')).toBeVisible();
+  // AIV-P1-490: the person's path, a link only.
+  await expect(drawer.getByRole('link', { name: 'Open the ranking to decide.' })).toHaveAttribute(
+    'href',
+    `/app/jobs/${ids.job}/candidates`,
+  );
   await expect(drawer.getByRole('button', { name: /^Confirm/ })).toHaveCount(0);
+  // The refusal and its path, in both themes.
+  await expectAccessibleInBothThemes(page);
 });
 
 test('Scenario: confirm a move from the assistant: a preview first, then the round is planned and nobody contacted', async ({
@@ -107,4 +119,16 @@ test('Scenario: confirm a move from the assistant: a preview first, then the rou
       ),
     );
   }
+});
+
+test('Scenario: The panel knows the job on its Decision page (AIV-P1-490)', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto(`/app/jobs/${ids.job}/pack`);
+  const drawer = await openDrawer(page);
+  await expect(drawer.getByText('Context: Senior AI Engineer')).toBeVisible();
+  await expect(drawer.getByText('Context: Decision packs')).toHaveCount(0);
+  await expect(
+    drawer.getByRole('button', { name: 'Who should I interview first for this job and why?' }),
+  ).toBeVisible();
+  await expectAccessibleInBothThemes(page);
 });

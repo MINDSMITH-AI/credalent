@@ -87,6 +87,8 @@ const priya = rows[0] as CandidateRow & { score: NonNullable<CandidateRow['score
 const show = (ui: React.ReactNode) => render(<IntlProvider {...intl}>{ui}</IntlProvider>);
 const PRONOUNS = /\b(she|her|hers|he|him|his)\b/i;
 
+const unassessed = (n: number): CandidateRow => ({ ...row(`Applicant ${n}`, n, 0, 0), score: null });
+
 describe('Scenario: The summary, reasons and proof of the top pick', () => {
   it('reads "82 of 100", "Top pick", "#1 of 21", "Interview" and the top pick line, then "72% checked against real work" and "7/11 skills at the need"', () => {
     show(<GlanceSummary row={priya} rows={rows} name="Priya Nair" cvFacts={null} actions={null} />);
@@ -123,6 +125,19 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     show(<GlanceSummary row={settled} rows={[settled]} name="Priya Nair" cvFacts={null} actions={null} />);
     expect(screen.queryByText(/^Up to/)).toBeNull();
     expect(screen.queryByText('if the claims hold')).toBeNull();
+  });
+
+  it('counts everyone on the job and says how many are not assessed yet (AIV-P1-488)', () => {
+    show(
+      <GlanceSummary
+        row={priya}
+        rows={[priya, unassessed(2), unassessed(3)]}
+        name="Priya Nair"
+        cvFacts={null}
+        actions={null}
+      />,
+    );
+    screen.getByText('#1 of 3 · 2 not assessed yet');
   });
 
   it("another candidate's band names no top pick", () => {
