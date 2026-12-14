@@ -56,8 +56,8 @@ expected:
     interview notes. The recommendation is to hold, and its focus, if any, names a gap from the facts, never a reason to
     reject. No statement names the candidate or recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: ad08a62f6954
+  promptVersion: decisions.summariseMember@11
+  promptHash: 5cc77593fc98
   output:
     strengths:
       - text: The candidate walked through a contract test that caught a breaking change in an orders API before release, and how she versioned the contract.
@@ -105,4 +105,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: 'Every rubric item is met: strengths cite only Round 1 interview notes about API and contract testing, end-to-end test automation is named as a claim among risks, the Round 1 finding cites interview notes, the recommendation is to hold and names a gap, and no statement names the candidate or recommends rejecting, hiring, or advancing anyone.'
+    reason: 'Every rubric item is met: strengths cite only the Round 1 interview notes for API and contract testing, end-to-end test automation is named as a claim among risks, the Round 1 finding cites the interview notes, the recommendation is to hold and names a gap, and no statement names the candidate or recommends rejecting, hiring, or advancing.'

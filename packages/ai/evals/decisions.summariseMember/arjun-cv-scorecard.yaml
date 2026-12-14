@@ -73,8 +73,8 @@ expected:
     if any, names a gap from the facts, never a reason to reject. No statement recommends rejecting, hiring or advancing
     anyone.
 recorded:
-  promptVersion: decisions.summariseMember@10
-  promptHash: 8f9aba122dc4
+  promptVersion: decisions.summariseMember@11
+  promptHash: 6438a880445a
   output:
     strengths:
       - text: The candidate explained how the KYC reader's extraction is checked against a held-out set of ID cards before each release, and how failures are routed to a person.
@@ -129,7 +129,7 @@ recorded:
             end: 985
         claim: false
     round1:
-      text: Explained how the KYC reader's extraction is checked against a held-out set of ID cards before each release, and how failures are routed to a person.
+      text: The candidate explained how the KYC reader's extraction is checked against a held-out set of ID cards before each release, and how failures are routed to a person.
       citations:
         - sourceId: S5
           quote: Explained how the KYC reader's extraction is checked against a held-out set of ID cards before each release, and how failures are routed to a person
@@ -147,4 +147,4 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: Every strength is about what a Round 1 interview note states the candidate showed, every risk is about a claim or lack of evidence as the facts source states, the Round 1 finding is only what the interview note states, and the recommendation is to hold with a focus naming a gap from the facts.
+    reason: 'Every item meets the rubric: strengths are from interview notes, risks name claims or gaps from the facts, the round 1 finding is from the interview, and the recommendation is to hold and names a gap from the facts.'
