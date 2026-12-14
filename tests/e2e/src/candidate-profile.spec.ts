@@ -662,21 +662,25 @@ test('Scenario: Another workspace: a candidate id or a job from another workspac
   await signIn(page, { email: AP });
   const sara = await openSara(page);
   const job = new URL(page.url()).searchParams.get('job') ?? '';
-  // Another workspace's candidate on AP's own job, an id nobody has, and no job at all: one answer.
-  for (const path of [
-    `/app/candidates/${elsewhere}?job=${job}`,
-    `/app/candidates/${crypto.randomUUID()}?job=${job}`,
-    sara.replace(/\?.*$/, ''),
-  ]) {
+  // Another workspace's candidate on AP's own job and an id nobody has: one answer, inside the shell (AIV-P1-495).
+  for (const path of [`/app/candidates/${elsewhere}?job=${job}`, `/app/candidates/${crypto.randomUUID()}?job=${job}`]) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Candidate not found' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to Candidates' })).toBeVisible();
+    await expect(page).toHaveTitle('Not found · Credalent');
     await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
   }
+  // No job at all asks which one (AIV-P1-495), and another workspace's person has none to choose.
+  await page.goto(sara.replace(/\?.*$/, ''));
+  await expect(page.getByRole('heading', { name: 'Choose a job' })).toBeVisible();
+  await page.goto(`/app/candidates/${elsewhere}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Candidate not found' })).toBeVisible();
   // The creator of this spec's workspace opens AP's Sara by her address: their workspace has neither her nor the job.
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: creator });
   await page.goto(sara);
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Candidate not found' })).toBeVisible();
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
 });
 

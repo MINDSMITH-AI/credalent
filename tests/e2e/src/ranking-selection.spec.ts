@@ -51,7 +51,7 @@ test('Scenario: Compare three, by keyboard', async ({ page }) => {
       timeout: 2000,
     });
   }).toPass();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible();
 });
 
 // AIV-P1-047: Compare takes as many as the recruiter ticks, from two (owner decision 26 Nov 2026).

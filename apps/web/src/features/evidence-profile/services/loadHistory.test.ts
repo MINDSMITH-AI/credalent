@@ -92,6 +92,17 @@ describe('loadRoles', () => {
     ]);
   });
 
+  // AIV-P1-495: the "Choose a job" page of a profile address with no job lists these jobs and no others.
+  // SAFETY: mutation check: loadRoles also read a job `listJobs` did not return (the member's granted jobs) -> this test failed
+  it('lists only the jobs the member may see, and none when the person is on none of them', async () => {
+    fake.jobs.mockResolvedValue([{ id: 'j-design', title: 'Senior Product Designer' }]);
+    expect((await loadRoles(SARA))?.jobs.map((j) => j.jobId)).toEqual(['j-design']);
+    expect(fake.applicants).toHaveBeenCalledTimes(1);
+    expect(fake.applicants).toHaveBeenCalledWith(ctx, 'j-design');
+    fake.jobs.mockResolvedValue([{ id: 'j-other', title: 'Platform Engineer' }]);
+    expect((await loadRoles(SARA))?.jobs).toEqual([]);
+  });
+
   it('reads nothing for a malformed id', async () => {
     expect(await loadRoles('not-an-id')).toBeNull();
     expect(fake.jobs).not.toHaveBeenCalled();

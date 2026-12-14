@@ -97,7 +97,7 @@ test('each person has "Copy email" and there is no "Send"; copying queues nothin
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await signIn(page, { email: recruiter });
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Message candidates' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Review and send' })).toHaveCount(0);
     await expect(page.getByText(/^Credalent sends no email here\./)).toBeVisible();
     await expectAccessible(page);

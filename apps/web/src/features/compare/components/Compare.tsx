@@ -29,7 +29,9 @@
 //   the strength and gap are computed from proven levels (strengthAndGap), never AI text;
 // - 2 to 10 candidates, in rank order (owner decision 26 Nov 2026): the board draws 3; with more, the candidate columns
 //   scroll sideways and the skill column stays in view;
-// - printed (AIV-P1-165), the breadcrumb, actions and assistant strip are left out and a line under the subtitle reads
+// - inside the job's own frame (AIV-P1-495), the title is the page's h2 and the breadcrumb is the job header's, so the
+//   page has one h1 and one breadcrumb;
+// - printed (AIV-P1-165), the actions and assistant strip are left out and a line under the subtitle reads
 //   "Prepared <date> · Confidential": a hand-off the browser prints, nothing sent or generated;
 // - the sidebar, search and top bar are the shell's.
 
@@ -55,7 +57,6 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { AddToPack, SuggestionBadge } from '@/features/ranking';
 import { packHref, type PackView } from '@/features/ranking/domain/pack.ts';
 import { rowName, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
@@ -73,7 +74,7 @@ import {
   type Recommendations,
 } from '../domain/compare.ts';
 
-export type CompareView = { status: 'loading' } | { status: 'error'; onRetry: () => void } | CompareData;
+export type CompareView = { status: 'error'; onRetry: () => void } | CompareData;
 
 export function Compare({
   view,
@@ -90,29 +91,16 @@ export function Compare({
 }) {
   const t = useTranslations();
   const title = t('compare.title');
-  if (view.status === 'loading' || view.status === 'error')
+  if (view.status === 'error')
     return (
       <>
-        <PageHeader
-          breadcrumb={
-            <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-              <Link href={'/app/jobs'} className="underline underline-offset-2 hover:text-text">
-                {t('shell.nav.jobs')}
-              </Link>
-            </nav>
-          }
-          title={title}
-        />
-        {view.status === 'loading' ? (
-          <Card loading loadingLabel={t('compare.loading')} />
-        ) : (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-text">
-            {t('compare.error')}
-            <Button size="compact" onClick={view.onRetry}>
-              {t('access.retry')}
-            </Button>
-          </div>
-        )}
+        <PageHeader as="h2" title={title} />
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-text">
+          {t('compare.error')}
+          <Button size="compact" onClick={view.onRetry}>
+            {t('access.retry')}
+          </Button>
+        </div>
       </>
     );
   // Built from opaque ids, which typed routes cannot check.
@@ -122,26 +110,10 @@ export function Compare({
       {t('compare.changeSelection')}
     </Link>
   );
-  const breadcrumb = (
-    <nav aria-label={t('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2 print:hidden">
-      <Link href="/app/jobs" className="underline underline-offset-2 hover:text-text">
-        {t('shell.nav.jobs')}
-      </Link>
-      <span aria-hidden="true">{'/'}</span>
-      <Link
-        href={jobPageHref(view.jobId, 'candidates') as Route}
-        className="underline underline-offset-2 hover:text-text"
-      >
-        {view.jobTitle}
-      </Link>
-      <span aria-hidden="true">{'/'}</span>
-      <span aria-current="page">{t('compare.crumb')}</span>
-    </nav>
-  );
   if (view.status !== 'ready')
     return (
       <>
-        <PageHeader breadcrumb={breadcrumb} title={title} />
+        <PageHeader as="h2" title={title} />
         <div className="flex flex-col gap-6">
           <p className="text-body text-text">{t('compare.tooFew', { min: MIN_COMPARE, max: MAX_COMPARE })}</p>
           <div>{changeSelection('primary')}</div>
@@ -154,7 +126,7 @@ export function Compare({
   return (
     <>
       <PageHeader
-        breadcrumb={breadcrumb}
+        as="h2"
         title={title}
         description={
           <>

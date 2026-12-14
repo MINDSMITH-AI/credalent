@@ -1051,6 +1051,35 @@
     "retry": "Try again",
     "notFoundTitle": "We could not find that page",
     "notFound": "The address may be mistyped, or the page may have moved.",
+    "opsOnly": "This area is for Credalent’s platform team.",
+    "inApp": {
+      "pageTitle": "Not found",
+      "job": {
+        "title": "Job not found",
+        "body": "This job does not exist or you do not have access.",
+        "back": "Back to Jobs"
+      },
+      "pack": {
+        "title": "Decision pack not found",
+        "body": "This decision pack does not exist on this job.",
+        "back": "Back to Decision"
+      },
+      "candidate": {
+        "title": "Candidate not found",
+        "body": "This candidate does not exist or you do not have access.",
+        "back": "Back to Candidates"
+      },
+      "interview": {
+        "title": "Interview not found",
+        "body": "This interview does not exist or you do not have access.",
+        "back": "Back to Interviews"
+      },
+      "compare": {
+        "title": "Candidates not found",
+        "body": "One of these candidates did not apply to this job.",
+        "back": "Back to Ranking"
+      }
+    },
     "saveFailed": "We could not save your changes. Try again.",
     "saveForbidden": "You do not have access to do this."
   },
@@ -3155,8 +3184,8 @@
     "lockedReason": "Starts once the scoring guide is approved.",
     "descriptionPage": "Job description",
     "descriptionEdit": "Edit",
-    "notFoundTitle": "Job not found",
-    "notFound": "This job does not exist or you do not have access.",
+    "comparePage": "Compare",
+    "messagePage": "Message candidates",
     "error": "We could not load this job. Try again.",
     "retry": "Try again",
     "closedBanner": "This job is closed. Reopen it to make changes."
@@ -5201,6 +5230,10 @@
     }
   },
   "candidateProfile": {
+    "chooseJob": {
+      "title": "Choose a job",
+      "lead": "This candidate is on these jobs. Open their profile for one."
+    },
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
       "weakest": "What is the weakest part of this profile?"
@@ -6342,6 +6375,8 @@
       "unavailable": "How they differ is not available right now. The grid above is complete.",
       "notScored": "This compares scored candidates. Fewer than 2 here are scored.",
       "notScoredYet": "{name} is not scored yet.",
+      "noDifference": "They do not differ on the evidence yet.",
+      "source": "Source: {name}’s assessment",
       "closing": "{points, plural, one {# point separates} other {# points separate}} the {count} {partial, select, true {scored candidates} other {candidates}}.",
       "couldChange": "If the open claims hold, they can change this order."
     },

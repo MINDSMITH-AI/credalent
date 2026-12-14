@@ -209,3 +209,16 @@ for (const [who, email] of [
     expect((await page.goto('/app/packs'))?.status()).toBe(404);
     await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
   });
+
+// AIV-P1-495: an unknown pack of an existing job is a real 404 with the right noun, the shell and a way back.
+test('Scenario: An unknown pack on an existing job', async ({ page }) => {
+  await signIn(page, { email: recruiter });
+  const response = await page.goto(shortlistPath.replace(/[0-9a-f-]{36}$/, crypto.randomUUID()));
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1, name: 'Decision pack not found' })).toBeVisible();
+  await expect(page).toHaveTitle('Not found · Credalent');
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('link', { name: 'Back to Decision' }).click();
+  await expect(page).toHaveURL(new RegExp(`${shortlistPath.replace(/\/packs\/.*$/, '/pack')}$`));
+});

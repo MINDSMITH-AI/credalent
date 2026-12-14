@@ -1,17 +1,14 @@
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
 import { loadMessage } from '@/features/message-candidates/services/loadMessage.ts';
+import { jobPageMetadata } from '../metadata.ts';
 import { MessageClient } from './MessageClient.tsx';
 
-// The title names the page, never the people: it reaches the browser's history (AGENTS.md 1.2).
-export const generateMetadata = async (): Promise<Metadata> => ({
-  title: (await getTranslations(defaultLocale, defaultTimeZone))('messageCandidates.title'),
-});
+// "Message candidates · {job}", never the people: the title reaches the browser's history (AGENTS.md 1.2).
+export const generateMetadata = jobPageMetadata('message');
 
 // Message candidates (AIV-P2-073, AIV-P2-074), at /app/jobs/[jobId]/message?pack=[packId] from a decided pack, or
-// ?selected=[application ids] from the ranking's "Message". Outside the (job) group: the Message artboard has its own
-// breadcrumb and title, not the job header. loadMessage authorises `candidate.message` on the job (403 for hiring
+// ?selected=[application ids] from the ranking's "Message". Inside the (job) group, so the job header and stage tabs frame it
+// (AIV-P1-495); the artboard's own breadcrumb stays. loadMessage authorises `candidate.message` on the job (403 for hiring
 // owners and interviewers, 404 for a job, pack or person the workspace's job does not have).
 export default async function MessagePage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/message'>) {
   const { jobId } = await params;

@@ -3,7 +3,6 @@ import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
-import { expectSharedHeader } from './pageHeader.ts';
 
 // AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
 // strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer,
@@ -28,8 +27,7 @@ async function compare(page: Page, names: readonly string[]) {
   for (const name of names)
     await expect(() => table.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
   await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Compare' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible({ timeout: 30_000 });
-  await expectSharedHeader(page, 'Compare candidates', 'Jobs');
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible({ timeout: 30_000 });
 }
 const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
 const row = (page: Page, name: string) => grid(page).getByRole('row', { name: new RegExp(`^${name}`) });
@@ -42,7 +40,11 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
 }) => {
   await compare(page, TRIO);
   const [sara, arjun, huda] = await Promise.all([seededScore(TRIO[0]), seededScore(TRIO[1]), seededScore(TRIO[2])]);
-  await expect(page).toHaveTitle('Compare candidates · Credalent');
+  // AIV-P1-495: inside the job's frame: its header (the page's one h1) and stage tabs, and the job in the title.
+  await expect(page).toHaveTitle('Compare · Senior AI Engineer · Credalent');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Senior AI Engineer');
+  await expect(page.getByRole('navigation', { name: 'Stages of this job' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(1);
   // Each column (AIV-P1-513): the Ring of the backed score, named in the one notation (AIV-P1-328), the name, "Top pick"
   // or "Meets N of M", and the suggestion. Sara's checked repository verifies most of her match.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
@@ -120,13 +122,16 @@ test('Scenario: Trade-offs cite evidence, asked for by keyboard', async ({ page 
   const huda = tradeoffs(page).getByRole('list', { name: 'Huda Al Mansoori' }).getByRole('listitem');
   // The model only picks: the fixture quotes part of the line and part of the excerpt, and each is shown whole.
   await expect(huda).toHaveText([
-    'Huda Al Mansoori is the only one compared with verified work on Arabic and bilingual NLP.',
+    'Huda Al Mansoori is the only one compared with verified work on Arabic and bilingual NLP. Source: Huda Al Mansoori’s assessment',
     /^Cited evidence for Huda Al Mansoori:.*arabic-ocr: public and documented, with most commits their own\.Source: /,
   ]);
   await expect(huda.first().getByRole('link', { name: 'Huda Al Mansoori' })).toHaveAttribute(
     'href',
     /^\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/,
   );
+  // AIV-P1-495: no sentence cites nothing: a fact links the assessment it is written from, a piece of work its item.
+  for (const item of await huda.all())
+    await expect(item.getByRole('link').last()).toHaveAttribute('href', /^\/app\/candidates\//);
   await expectAccessible(page);
   // Cited work is highlighted with its source and links to that item on the candidate's profile.
   const work = tradeoffs(page).getByRole('list', { name: 'Sara Al Qahtani' }).getByRole('listitem').nth(1);
@@ -173,7 +178,9 @@ test('Scenario: One candidate, and candidates from another job', async ({ page }
   // applicant list): not found, and nothing about anyone.
   // The page streams behind its loading state, so the not-found page arrives with the status already sent.
   await page.goto(`${url.pathname}?ids=${sara},0190d4a2-0000-7000-8000-00000000c0ff`);
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Candidates not found' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Ranking' })).toBeVisible();
+  await expect(page).toHaveTitle('Not found · Credalent');
   await expect(page.getByRole('table')).toHaveCount(0);
   expect(await page.content()).not.toContain('Sara Al Qahtani');
 });
@@ -197,4 +204,17 @@ test('Scenario: A member without the job is refused on the server, on Compare an
     });
     expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Arjun Menon|Huda Al Mansoori/);
   }
+});
+
+// AIV-P1-495: with three candidates the table scrolls sideways inside its card, the skill column stays in view, and the
+// third column can be scrolled to; nothing is clipped.
+test('Scenario: The third column is reachable by scrolling, not clipped', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await compare(page, TRIO);
+  const scroller = grid(page).locator('xpath=..');
+  expect(await scroller.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
+  const third = grid(page).getByRole('columnheader').last();
+  await third.scrollIntoViewIfNeeded();
+  const [box, view] = [await third.boundingBox(), await scroller.boundingBox()];
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((view?.x ?? 0) + (view?.width ?? 0) + 1);
 });

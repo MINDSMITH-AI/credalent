@@ -180,7 +180,7 @@ const waiting = (page: Page) => page.getByRole('list', { name: 'Not assessed yet
 async function compareTop(page: Page) {
   await openRanking(page);
   await page.getByRole('link', { name: 'Compare top 3' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible();
 }
 
 test('Scenarios: Each row gives a one-line cited reason; Before scoring, one line, and the default columns', async ({
@@ -298,7 +298,7 @@ test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
   await page.goto(
     `/app/jobs/${jobId}/compare?ids=${['Sara Al Qahtani', 'Maria Santos', 'Priya Nair'].map((name) => people[name]).join(',')}`,
   );
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible();
   await expect(grid(page).getByRole('columnheader').last()).toHaveText('Not yet scoredNot yet availablePriya Nair');
   // 2 of the 3 are scored: the trade-offs are offered for them, and the third is named.
   await expect(tradeoffs(page).getByText('Priya Nair is not scored yet.')).toBeVisible();

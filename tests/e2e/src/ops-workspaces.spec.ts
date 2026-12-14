@@ -8,7 +8,7 @@ import { expectAccessible } from './gallery.ts';
 // The empty, slow and failed states are component tests (WorkspacesList.test.tsx). Synthetic people only.
 
 const PIA = 'pia.platform@example.com';
-const noAccess = 'You do not have access to this. Ask your workspace admin.';
+const noAccess = 'This area is for Credalent’s platform team.';
 const ID = /\/ops\/workspaces\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const table = (page: Page) => page.getByRole('table', { name: 'Workspaces' });

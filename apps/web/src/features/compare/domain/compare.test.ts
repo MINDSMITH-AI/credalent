@@ -8,6 +8,7 @@ import {
   inSentence,
   parseIds,
   recommendations,
+  sameOnEvidence,
   skillsWon,
   strengthAndGap,
   tradeoffsInput,
@@ -243,5 +244,22 @@ describe('a skill inside a sentence', () => {
       'CI test runs',
       'test data',
     ]);
+  });
+});
+
+const of = (...texts: string[]) => ({
+  candidateId: P1,
+  name: null,
+  profileHref: '/app/candidates/x',
+  statements: texts.map((text) => ({ text, ofSnapshot: true, citations: [] })),
+});
+
+describe('Scenario: They do not differ on the evidence yet (AIV-P1-495)', () => {
+  it('holds only when every candidate has the same facts, whatever their order', () => {
+    expect(sameOnEvidence([of('a.', 'b.'), of('b.', 'a.'), of('a.', 'b.')])).toBe(true);
+    expect(sameOnEvidence([of('a.'), of('b.')])).toBe(false);
+    // One candidate is not a comparison, and no facts is nothing to say.
+    expect(sameOnEvidence([of('a.')])).toBe(false);
+    expect(sameOnEvidence([of(), of()])).toBe(false);
   });
 });

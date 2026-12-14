@@ -201,3 +201,18 @@ export type TradeoffsView =
         })[];
       }[];
     };
+
+/**
+ * True when every compared candidate has the same facts of their snapshots, so the evidence does not tell them apart
+ * (AIV-P1-495): the page then says so instead of leaving a list of identical lines to read as a difference.
+ */
+export function sameOnEvidence(candidates: Extract<TradeoffsView, { status: 'written' }>['candidates']): boolean {
+  const facts = candidates.map((c) =>
+    c.statements
+      .filter((s) => s.ofSnapshot)
+      .map((s) => s.text)
+      .toSorted()
+      .join('\n'),
+  );
+  return facts.length > 1 && facts[0] !== '' && facts.every((f) => f === facts[0]);
+}

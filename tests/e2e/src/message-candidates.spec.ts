@@ -208,7 +208,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
 
   await page.getByRole('link', { name: 'Review and send them' }).click();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/message\\?pack=${packId}$`));
-  await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Message candidates' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Decision: through to the next round' })).toBeChecked();
   // AIV-P1-515: R-Message's head line and its messages by group, each draft quoted; nothing sent from here.
   await expect(

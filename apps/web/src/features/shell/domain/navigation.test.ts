@@ -18,9 +18,9 @@ const pages = globSync('**/page.tsx', { cwd: appDir }).map((file) => ({
 // SAFETY: mutation check: added an unguarded candidates/[candidateId]/history/page.tsx -> the "guards itself" test failed
 const PROFILE = '(recruiter)/app/candidates/[candidateId]/page.tsx';
 /** The comparison of a job's candidates (AIV-P1-047): guarded by the job scope too, outside the job layout. */
-const COMPARE = '(recruiter)/app/jobs/(compare)/[jobId]/compare/page.tsx';
+const COMPARE = '(recruiter)/app/jobs/(job)/[jobId]/compare/page.tsx';
 /** Message candidates (AIV-P2-073): guarded by the job scope and `candidate.message`, outside the job layout. */
-const MESSAGE = '(recruiter)/app/jobs/(message)/[jobId]/message/page.tsx';
+const MESSAGE = '(recruiter)/app/jobs/(job)/[jobId]/message/page.tsx';
 /** The CV upload link's page (AIV-P1-231): guarded by the link, which opens only for the member it was issued to. */
 const UPLOAD = '(recruiter)/app/upload/[token]/page.tsx';
 const appPages = pages.filter(({ path }) => path === '/app' || path.startsWith('/app/'));

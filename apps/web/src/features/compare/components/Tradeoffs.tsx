@@ -4,7 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, EvidenceHighlight, ValueBasis } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { closingOf, type CompareColumn, type TradeoffsView } from '../domain/compare.ts';
+import { closingOf, sameOnEvidence, type CompareColumn, type TradeoffsView } from '../domain/compare.ts';
 
 // AIV-P1-047: "The trade-offs" of the Compare artboard: for each candidate, what the model picked as worth reading
 // first, shown word for word from its source.
@@ -53,6 +53,7 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
         <div aria-live="polite" className="flex flex-col gap-3">
           {view?.status === 'written' && !pending && (
             <>
+              {sameOnEvidence(view.candidates) && <p className="text-body text-text">{t('noDifference')}</p>}
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-8 gap-y-4">
                 {view.candidates.map((candidate) => {
                   const name = candidate.name ?? tAll('ranking.unnamed');
@@ -74,7 +75,14 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
                               >
                                 {name}
                               </Link>{' '}
-                              {statement.text}
+                              {statement.text}{' '}
+                              {/* The snapshot is what the fact is written from: the profile shows its evidence (AGENTS.md 1.6). */}
+                              <Link
+                                href={candidate.profileHref as Route}
+                                className="text-meta text-text-2 underline underline-offset-2"
+                              >
+                                {t('source', { name })}
+                              </Link>
                             </>
                           ) : (
                             <>

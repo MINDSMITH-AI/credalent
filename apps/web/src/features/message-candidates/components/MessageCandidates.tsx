@@ -23,7 +23,6 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { WHEN, type Kind, type MessagePage, type MessageView, type When } from '../domain/message.ts';
 import { MessagePreview } from './MessagePreview.tsx';
 import { Recipients } from './Recipients.tsx';
@@ -75,23 +74,6 @@ export function MessageCandidates({
 }) {
   const t = useTranslations('messageCandidates');
   const tNav = useTranslations();
-  const breadcrumb = (
-    <nav aria-label={tNav('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-      <Link href="/app/jobs" className="underline underline-offset-2 hover:text-text">
-        {tNav('shell.nav.jobs')}
-      </Link>
-      <span aria-hidden="true">{'/'}</span>
-      {/* Built from an opaque id, which typed routes cannot check. */}
-      <Link
-        href={jobPageHref(page.jobId, 'candidates') as Route}
-        className="underline underline-offset-2 hover:text-text"
-      >
-        {page.job}
-      </Link>
-      <span aria-hidden="true">{'/'}</span>
-      <span aria-current="page">{t('title')}</span>
-    </nav>
-  );
   const back = (
     <Link href={page.rankingHref as Route} className={buttonClassName('ghost')}>
       {view?.sent ? t('backToRanking') : t('cancel')}
@@ -100,7 +82,7 @@ export function MessageCandidates({
   return (
     <>
       <PageHeader
-        breadcrumb={breadcrumb}
+        as="h2"
         title={t('title')}
         description={
           <>

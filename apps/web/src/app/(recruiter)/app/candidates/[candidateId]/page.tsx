@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
+import { ChooseJob } from '@/features/evidence-profile/components/ChooseJob.tsx';
 import { interviewAction, neighbours, offers } from '@/features/evidence-profile/domain/actions.ts';
 import { weakestTwo } from '@/features/evidence-profile/domain/simple.ts';
 import { loadHistory, loadRoles } from '@/features/evidence-profile/services/loadHistory.ts';
@@ -14,6 +15,7 @@ import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
 import { Suspense } from 'react';
+import { z } from 'zod';
 import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
 import { ProfileAnswers } from './ProfileAnswers.tsx';
 import { ProfileEmails } from './ProfileEmails.tsx';
@@ -36,7 +38,21 @@ export default async function CandidateProfilePage({
 }: PageProps<'/app/candidates/[candidateId]'>) {
   const { job, request } = await searchParams;
   const { candidateId } = await params;
-  const profile = await loadProfile(candidateId, typeof job === 'string' ? job : undefined);
+  // AIV-P1-495: no job in the address asks which one; loadRoles lists only the jobs the member may see, none is a 404.
+  if (typeof job !== 'string') {
+    if (!z.uuid().safeParse(candidateId).success) notFound();
+    const [roles, t] = await Promise.all([loadRoles(candidateId), getTranslations(defaultLocale, defaultTimeZone)]);
+    if (!roles) return null;
+    if (roles.jobs.length === 0) notFound();
+    return (
+      <ChooseJob
+        title={t('candidateProfile.chooseJob.title')}
+        lead={t('candidateProfile.chooseJob.lead')}
+        jobs={roles.jobs}
+      />
+    );
+  }
+  const profile = await loadProfile(candidateId, job);
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!profile) return null;
   if (profile === 'forbidden') forbidden();

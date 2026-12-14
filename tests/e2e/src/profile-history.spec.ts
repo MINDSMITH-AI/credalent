@@ -244,3 +244,26 @@ test('Across your jobs never names a job the hiring owner is not granted', async
   await expect(jobs.getByRole('listitem')).toHaveCount(1);
   await expect(page.locator('#content')).not.toContainText(/Staff Backend Engineer|Senior Product Designer/);
 });
+
+// AIV-P1-495: a profile address with no `?job=` (a link pasted from chat) asks which job, and lists only the jobs the
+// member may see.
+// SAFETY: mutation check: listed every job for the hiring owner (listJobs' job-scope filter removed) -> this test failed
+test('Scenario: A profile link without a job asks which job, and only lists the member’s jobs', async ({ page }) => {
+  await signIn(page, { email: recruiter });
+  await page.goto(`/app/candidates/${sara}`);
+  await expect(page.getByRole('heading', { name: 'Choose a job' })).toBeVisible();
+  await expect(page).toHaveTitle('Candidate profile · Credalent');
+  const list = page.locator('#content').getByRole('list');
+  await expect(list.getByRole('link')).toHaveText([
+    'Senior AI Engineer',
+    'Staff Backend Engineer',
+    'Senior Product Designer',
+  ]);
+  await expectAccessible(page);
+  await list.getByRole('link', { name: 'Staff Backend Engineer' }).click();
+  await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/);
+  await page.context().clearCookies({ name: '__Host-credalent-session' });
+  await signIn(page, { email: owner });
+  await page.goto(`/app/candidates/${sara}`);
+  await expect(page.locator('#content').getByRole('list').getByRole('link')).toHaveText(['Senior AI Engineer']);
+});
