@@ -246,12 +246,13 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     });
     expect(text(done)).toContain(`Send the invitation in Credalent: ${ORIGIN}/app/interviews/${INTERVIEW}`);
     expect(fake.queueEmail).not.toHaveBeenCalled();
-    // The connector’s entry is the last statement (AGENTS.md 3.6); scheduling’s own entries come first.
-    expect(writes).toEqual(['scheduled', 'connector.tool_called']);
+    // The preview's own entry first, then scheduling's; the connector's entry is the last statement (AGENTS.md 3.6).
+    expect(writes).toEqual(['connector.tool_called', 'scheduled', 'connector.tool_called']);
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {
       action: 'connector.tool_called',
       subject: { type: 'interview', id: INTERVIEW },
-      after: { tool: 'schedule_interview', client: 'Claude' },
+      note: 'Confirmed in Claude',
+      after: { tool: 'schedule_interview', client: 'Claude', jobId: expect.any(String) },
     });
   });
 
@@ -548,7 +549,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
         interviewUrl: 'https://credalent.example/i/synthetic-link-token-for-tests-only-0000000',
       },
     });
-    expect(writes).toEqual(['email', 'interview.invitation_sent']);
+    expect(writes).toEqual(['connector.tool_called', 'email', 'interview.invitation_sent']);
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {
       action: 'interview.invitation_sent',
       subject: { type: 'interview', id: INTERVIEW },

@@ -37,6 +37,7 @@ import {
   slotText,
   type LinkedStatus,
 } from '../domain/interviews';
+import { shownName, untrusted } from '../domain/tools';
 
 // The interview tools (AIV-P1-236, AIV-P1-237, AIV-P1-247, AIV-P1-248): every export here is one tool (entry-point
 // architecture test). The only tool that moves a candidate is choose_for_interview, one candidate per call behind its
@@ -72,7 +73,7 @@ async function memberName(t: T, ctx: WorkspaceContext, userId: string) {
 /** The job's applicants' display names, by application id. */
 async function applicantNames(ctx: WorkspaceContext, jobId: string) {
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
-  return new Map(applicants.map((a) => [a.applicationId, a.displayName]));
+  return new Map(applicants.map((a) => [a.applicationId, a.displayName && untrusted(a.displayName)]));
 }
 
 const INTERVIEW_REFUSALS: Partial<Record<InterviewErrorCode, McpRefusal['key']>> = {
@@ -122,11 +123,19 @@ const clashRefusal = (interviewer: string, clashAt: Date) =>
   new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashAt, TZ) });
 
 /** Records that the assistant made a change whose own contract call names no connector, as its last statement. */
-const auditTool = (ctx: WorkspaceContext, interviewId: string, tool: string, client: string) =>
-  getAudit().record(
+const auditTool = async (ctx: WorkspaceContext, interviewId: string, tool: string, client: string) => {
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return getAudit().record(
     { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-    { action: 'connector.tool_called', subject: { type: 'interview', id: interviewId }, after: { tool, client } },
+    {
+      action: 'connector.tool_called',
+      subject: { type: 'interview', id: interviewId },
+      note: t('mcp.confirm.auditReason', { client }),
+      // The job's trail finds the entry by its job (AIV-P1-476).
+      after: { tool, client, jobId: (await interviewJob(ctx, interviewId)).jobId },
+    },
   );
+};
 
 /** The job's interviews waiting for a time, and the members who may be picked as interviewer (AIV-P1-236). */
 export const listInterviewsToSchedule = mcpTool(
@@ -290,7 +299,7 @@ async function shownChoice(ctx: WorkspaceContext, input: ChooseArgs) {
     (a) => a.personId === input.candidateId,
   );
   if (!applicant) throw new McpRefusal('mcp.notOnJob');
-  const candidate = applicant.displayName ?? t('mcp.unnamed');
+  const candidate = shownName(applicant.displayName, t('mcp.unnamed'));
   const reason = input.reason.trim();
   if (!reason) throw new McpRefusal('mcp.choose.reasonRequired');
   if (!(await getJobs().listRubricVersions(ctx, input.jobId))?.some((v) => v.status === 'approved'))

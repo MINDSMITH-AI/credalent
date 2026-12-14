@@ -26,7 +26,7 @@ import {
   requestEvidenceOutput,
   requestEvidenceResult,
 } from '../domain/evidenceRequest';
-import type { McpClient } from '../domain/tools';
+import { shownName, type McpClient } from '../domain/tools';
 
 // request_evidence (AIV-P1-235): the app's "Request evidence" and its send (AIV-P1-038, AIV-P1-039) from ChatGPT or
 // Claude, through the evidence module's own path: the candidate's open draft or a new one (`createDraftRequest`, naming
@@ -52,7 +52,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   const link = `${origin()}${profileHref(candidateId, jobId)}`;
   const applicant = (await getIntake().listApplicationsForJob(ctx, jobId)).find((a) => a.personId === candidateId);
   if (!applicant) throw new McpRefusal('mcp.notOnJob');
-  const candidate = applicant.displayName ?? t('mcp.unnamed');
+  const candidate = shownName(applicant.displayName, t('mcp.unnamed'));
   const email = getNotifications();
   // Her first email on record, or a merged record's (AIV-P1-296), as the app's send picks it.
   const [address] = await getCandidates().contactEmails(ctx, candidateId);

@@ -119,6 +119,7 @@ export {
 export type { EvidenceGapRow, EvidenceMappingView, MappingRun } from '../application/mapping.ts';
 export { CLAIM_LIMIT } from '../domain/mapping.ts';
 export { CV_ROLE_LIMIT, CV_SKILL_LIMIT } from '../domain/cv.ts';
+export { FIXED_LIMITS } from '../domain/fixedLimits.ts';
 export type { EvidenceGap, GapKind, StoredChange } from '../domain/mapping.ts';
 export type {
   ClaimGroup,

@@ -410,3 +410,19 @@ describe('Scenario: Dates use the workspace time zone', () => {
     expect([row?.[0], row?.[1]]).toEqual(['2026-12-11T22:24:50.000Z', '2026-12-12 02:24:50']);
   });
 });
+
+const used = (after: JobTrailEntry['after']) =>
+  entry({ action: 'connector.tool_called', subject: { type: 'job', id: JOB }, note: null, after });
+
+describe('what ChatGPT or Claude did on the job (ADR-021 point 5, AIV-P1-532)', () => {
+  // SAFETY: mutation check: removed the connector.tool_called case from change() -> this test failed
+  it('names the assistant, the tool and whether it only prepared a change, and never the arguments', () => {
+    const [read, preview] = rows([
+      used({ jobId: JOB, tool: 'get_ranking', client: 'Claude', count: 20 }),
+      used({ jobId: JOB, tool: 'request_evidence', client: 'ChatGPT', phase: 'preview' }),
+    ]);
+    expect(read?.[2]).toBe('ChatGPT or Claude used Credalent');
+    expect(read?.[8]).toBe('Claude: Show a job’s ranking');
+    expect(preview?.[8]).toBe('ChatGPT: Request evidence from a candidate (preview, nothing changed)');
+  });
+});

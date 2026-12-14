@@ -96,6 +96,15 @@ function change(t: T, jobId: string, timeZone: string, { action, actor, note, be
       return t('auditTrail.change.booked', { time: at(after?.['scheduledAt']) });
     case 'interview.rescheduled':
       return t('auditTrail.change.moved', { from: at(before?.['scheduledAt']), to: at(after?.['scheduledAt']) });
+    // The assistant (ChatGPT or Claude), the tool it used and whether that only prepared a change (ADR-021 point 5).
+    case 'connector.tool_called': {
+      const tool = `mcp.titles.${String(after?.['tool'])}` as Parameters<T['has']>[0];
+      return t('auditTrail.change.connector', {
+        client: String(after?.['client']),
+        tool: t.has(tool) ? t(tool) : String(after?.['tool']),
+        phase: after?.['phase'] === 'preview' ? t('auditTrail.change.connectorPreview') : '',
+      });
+    }
     case 'application.stage_changed':
     case 'job.stage_changed':
     case 'job.closed':

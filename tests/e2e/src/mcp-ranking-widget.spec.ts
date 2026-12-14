@@ -200,3 +200,13 @@ test('Scenario: The widget holds no secret and stores nothing', async ({ page })
   // Data came only through the host's messages: the frame fetched nothing.
   expect(requests).toEqual([]);
 });
+
+// AIV-P1-532: never a blank frame. SAFETY: mutation check (to run in CI): the widget returned null again for a missing
+// view -> this test fails (no "Loading" text, no alert).
+test('Scenario: The frame says it is loading, then says so when the tool returned an error', async ({ page }) => {
+  const widget = await openWidget(page, 'light');
+  await expect(widget.getByText('Loading from Credalent…')).toBeVisible();
+  await deliver(page, { content: [{ type: 'text', text: 'You do not have access to this.' }], isError: true });
+  await expect(widget.getByRole('alert')).toHaveText('Credalent could not show this. Ask the assistant to try again.');
+  await expectAccessible(page);
+});

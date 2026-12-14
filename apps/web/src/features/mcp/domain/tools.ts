@@ -28,6 +28,25 @@ export function clientOf(clientId: string): McpClient {
   return Object.entries(HOSTS).find(([name]) => host === name || host.endsWith(`.${name}`))?.[1] ?? 'other';
 }
 
+/**
+ * Text from a candidate's own files (a display name, a source label) as it may reach a chat: one line, no control
+ * characters or markup, bounded. It is data the assistant shows, never an instruction (ADR-021 point 1; the connector's
+ * instructions say so). A model that reads the result cannot be stopped from reading words, only from being handed
+ * newlines, links and markup to hide them in.
+ */
+export const untrusted = (value: string, max = 80): string => {
+  const clean = value
+    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
+    .replace(/[<>`[\]{}|\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = [...clean];
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : clean;
+};
+
+/** A candidate's display name for a chat, or the fallback when there is none or nothing is left of it. */
+export const shownName = (name: string | null, fallback: string): string => (name && untrusted(name)) || fallback;
+
 export const whoamiInput = z.strictObject({});
 // Role and workspace are null while the member belongs to no workspace (AIV-P1-245).
 export const whoamiOutput = z.object({

@@ -9,6 +9,8 @@ import {
   ValueBasis,
 } from '@credalent/ui';
 import type { CandidateView, CardEvidence, RequestReply } from '../domain/candidate.ts';
+import type { HostStatus } from '../domain/hostMessage.ts';
+import { HostState } from './HostState.tsx';
 
 // The candidate card for ChatGPT and Claude (AIV-P1-239): get_candidate_evidence's result condensed from the Candidate
 // artboard (docs/01-design/artboards/Candidate.dc.html), its header and "Competency by competency", for a chat-width
@@ -36,6 +38,7 @@ import type { CandidateView, CardEvidence, RequestReply } from '../domain/candid
 
 export type CandidateCardProps = {
   view: CandidateView | null;
+  status: HostStatus;
   requesting: boolean;
   reply: RequestReply | null;
   failed: boolean;
@@ -43,9 +46,17 @@ export type CandidateCardProps = {
   onOpen: (url: string) => void;
 };
 
-export function CandidateCard({ view, requesting, reply, failed, onRequestEvidence, onOpen }: CandidateCardProps) {
+export function CandidateCard({
+  view,
+  status,
+  requesting,
+  reply,
+  failed,
+  onRequestEvidence,
+  onOpen,
+}: CandidateCardProps) {
   const t = useTranslations();
-  if (!view) return null;
+  if (!view) return <HostState status={status === 'error' ? 'error' : 'loading'} />;
   const open = (url: string) => (event: { preventDefault: () => void }) => {
     event.preventDefault();
     onOpen(url);

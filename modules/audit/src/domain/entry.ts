@@ -193,6 +193,8 @@ export type Action = (typeof ACTIONS)[number];
 /**
  * What a job's exported audit trail holds (AIV-P2-133): every approval, score change, decision, hire and stage change.
  * Closing and reopening a job are stage changes audited under their own names (AIV-P1-206), so they are in it too.
+ * Every ChatGPT or Claude tool call that returned candidate data, and every preview and confirmed write it made, is in it
+ * too (`connector.tool_called`, ADR-021 point 5); each carries the job as its subject or in `after.jobId`.
  * AIV-P1-476: also every request, pack change, share, invitation and interview booking on the job; each of those
  * entries carries the job's id in `after.jobId`, which is how the trail finds it.
  * shortcut: requests and interview entries written before AIV-P1-476 carry no job id, so the trail leaves them out; the
@@ -218,6 +220,7 @@ export const JOB_TRAIL_ACTIONS = [
   'interview.scheduled',
   'interview.rescheduled',
   'interview.interviewer_added',
+  'connector.tool_called',
 ] as const satisfies readonly Action[];
 export type JobTrailAction = (typeof JOB_TRAIL_ACTIONS)[number];
 
