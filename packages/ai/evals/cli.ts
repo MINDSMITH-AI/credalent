@@ -1,5 +1,6 @@
 // pnpm ai:eval [--task <name>] [--live [--repeat <n>]] [--dir <golden dir>] [--out <results.json>] (AIV-P0-029).
-// --repeat runs each task's cases n times live and reports each mapping case's spread (AIV-P1-160); it gates nothing.
+// --repeat runs each case n times live and reports each mapping case's spread (AIV-P1-160). A citation or safety check
+// must pass every run, any other two in three (AIV-P1-534); the manual ai-eval run uses 3.
 // Scores the recorded answers by default: deterministic, free and offline. --live asks the dev AI deployment instead
 // (ADR-011: synthetic data only), each task within its own liveTaskTokenCap (AIV-P1-211). Exits 1 when a threshold
 // fails or a case meets a spent budget, 2 on a usage error.

@@ -8,6 +8,12 @@ name: ai-eval
 on:
   pull_request:
   workflow_dispatch:
+    # AIV-P1-534: a hand-started live run asks each case 3 times unless told otherwise (about 3x the cost of 1).
+    inputs:
+      repeat:
+        description: Runs of each live case (1 to 10)
+        type: number
+        default: 3
 
 permissions:
   contents: read
@@ -49,7 +55,8 @@ jobs:
     # Manual runs on main only: a pull request's code never runs with the eval identity or its token cap.
     if: vars.AI_EVAL_CLIENT_ID != '' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # One pass takes 15 to 20 minutes.
+    timeout-minutes: ${{ inputs.repeat > 1 && 90 || 35 }}
     # The identity's federated credential trusts this environment only, and may only call the dev AI deployments.
     environment: ai-eval
     permissions:
@@ -83,13 +90,28 @@ jobs:
           echo "::add-mask::$token"
           AI_SERVICE_ALLOWED_CALLERS=$(node -p 'JSON.parse(Buffer.from(process.argv[1].split(".")[1], "base64url")).oid' "$token")
           export AI_SERVICE_ALLOWED_CALLERS
+          # AIV-P1-534: three passes can outlast the first access token, and azure/login's OIDC assertion lasts minutes.
+          # Keep a fresh assertion in a file: DefaultAzureCredential (here and in the service) reads it for later tokens.
+          if [ "$REPEAT" -gt 1 ]; then
+            export AZURE_CLIENT_ID="$AI_EVAL_CLIENT_ID" AZURE_FEDERATED_TOKEN_FILE="$RUNNER_TEMP/oidc"
+            assertion() {
+              curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -er .value > "$AZURE_FEDERATED_TOKEN_FILE.new" &&
+                mv "$AZURE_FEDERATED_TOKEN_FILE.new" "$AZURE_FEDERATED_TOKEN_FILE"
+            }
+            assertion
+            (while sleep 60 >/dev/null 2>&1; do assertion || echo 'eval assertion refresh failed'; done) &
+            pids=$!
+          fi
           (cd apps/backend/ai-service && exec uv run --no-sync uvicorn --factory ai_service.app:app_from_env \
             --host 127.0.0.1 --port 8080 --no-access-log) &
-          trap 'kill $!' EXIT
+          trap 'kill $! $pids' EXIT
           curl -fsS -o /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$AI_SERVICE_URL/readyz"
-          pnpm ai:eval --live --out "$RUNNER_TEMP/ai-eval-live.json"
+          pnpm ai:eval --live --repeat "$REPEAT" --out "$RUNNER_TEMP/ai-eval-live.json"
         env:
           APP_ENV: dev
+          REPEAT: ${{ inputs.repeat || 3 }}
+          AI_EVAL_CLIENT_ID: ${{ vars.AI_EVAL_CLIENT_ID }}
           AZURE_OPENAI_RESOURCE_NAME: ${{ vars.AI_EVAL_RESOURCE_NAME }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AI_SERVICE_URL: http://127.0.0.1:8080
