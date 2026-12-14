@@ -46,7 +46,7 @@ import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/
 import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import type { DuplicatesView } from '../domain/duplicates.ts';
-import { IN_PROGRESS, type CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { type CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import {
   HIDEABLE_COLUMNS,
   labelName,
@@ -108,6 +108,12 @@ import { SORT_COLUMNS, type RankingSort } from '../domain/listState.ts';
 // - "Stage: all" and "Missing evidence: any" are native selects, and the Columns menu a disclosure of checkboxes: no
 //   menu or popover component exists in @credalent/ui, and a native control keeps its keyboard path; Escape closes it
 //   and returns focus to "Columns" (AIV-P1-165 §17);
+// - AIV-P1-496 (the artboard draws no sorting, no "Up to" or "Stage" column and no filters in the address): the
+//   Score, Candidate, Up to and Stage headers are sort buttons with aria-sort; "Up to" is a column of its own, shown
+//   by default and stating its basis once in its header (it adds one narrow numeric column, so the 1280 px fit is
+//   tighter than before and is unchecked until the Playwright run); "Stage" is hidden until chosen in Columns; the
+//   filters and sort are query parameters, the search text is not (AGENTS.md 1.2); "Clear filters" is on the empty
+//   result; under another sort than Score the claims-only band headings are not drawn;
 // - the table opens on "#", name, backed score, meets need and next action; "Weight on Strong evidence" (the artboard's
 //   "Confidence": it is the share of the rubric's weight proven by Strong evidence, and says so), "Missing critical
 //   evidence" (a count that opens to the competencies) and "Last scored" are in the Columns menu (AIV-P1-165 §9), so the
@@ -170,12 +176,12 @@ export type RankingTableView =
       filters: RankingFilters;
       onFiltersChange: (change: Partial<RankingFilters>) => void;
       /** "Clear filters" on the empty result (AIV-P1-496). */
-      onClearFilters?: (() => void) | undefined;
-      /** The column the rows are ordered by (AIV-P1-496); absent: the assessment's order, not sortable. */
-      sort?: RankingSort | undefined;
-      onSortChange?: ((sort: RankingSort) => void) | undefined;
+      onClearFilters: () => void;
+      /** The column the rows are ordered by (AIV-P1-496). */
+      sort: RankingSort;
+      onSortChange: (sort: RankingSort) => void;
       /** False under another sort: the claims-only band headings belong to the assessment's order. */
-      grouped?: boolean | undefined;
+      grouped: boolean;
       counts: Record<Suggestion, number>;
       panelId: string | null;
       onPanelChange: (personId: string) => void;
@@ -311,6 +317,8 @@ export function RankingTable({
         }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
       ...(column.id === 'score' && { cell: scoreCell(retry) }),
+      // The ceiling is a figure read from the assessment: its basis is stated once, in the header (AGENTS.md 1.7).
+      ...(column.id === 'upTo' && { basis: { kind: 'observed' as const, label: t('observed') } }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
       header:
         column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
@@ -492,13 +500,13 @@ export function RankingTable({
             sort: { columnId: ready.sort.column, direction: ready.sort.direction },
             onSortChange: ({ columnId, direction }: DataTableSort) => {
               const column = SORT_COLUMNS.find((c) => c === columnId);
-              if (column) ready.onSortChange?.({ column, direction });
+              if (column) ready.onSortChange({ column, direction });
             },
           })}
         // Claims-only rows share a tied band of the "up to" score (AIV-P1-244): a row-group header in ink names it. The
         // heading shows no range: each row shows its exact figure, so AIV-P1-488 supersedes AIV-P1-277's "band, never exact".
         group={{
-          key: (row) => (ready?.grouped !== false && row.score?.band ? `${row.score.band.from}` : null),
+          key: (row) => (ready?.grouped && row.score?.band ? `${row.score.band.from}` : null),
           // "Tied" only heads a band of two or more: a band of one person is not tied to anyone.
           heading: (row) =>
             t(
@@ -522,11 +530,9 @@ export function RankingTable({
           ready && ready.assessed > 0 ? (
             <>
               {t('emptyFiltered')}{' '}
-              {ready.onClearFilters && (
-                <Button variant="secondary" size="compact" onClick={ready.onClearFilters}>
-                  {t('clearFilters')}
-                </Button>
-              )}
+              <Button variant="secondary" size="compact" onClick={ready.onClearFilters}>
+                {t('clearFilters')}
+              </Button>
             </>
           ) : ready?.awaitingRubric ? (
             t('emptyNoGuide')
@@ -578,9 +584,6 @@ function NotAssessed({
       <h2 id="not-assessed" className="flex flex-wrap items-center gap-x-3 text-body text-text">
         <span className="font-semibold">{t('notAssessed.count', { count: rows.length })}</span>
         {/* AIV-P1-496: no link. The Inbox's "Run first pass" is not this candidate's; each row says where its CV is. */}
-        {rows.some((row) => row.cv && IN_PROGRESS.includes(row.cv.state)) && (
-          <span className="font-normal text-text-2">{t('notAssessed.reading')}</span>
-        )}
       </h2>
       <ul aria-label={t('notAssessed.label')} className="flex flex-col divide-y divide-border">
         {rows.map((row) => (

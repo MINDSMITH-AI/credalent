@@ -43,12 +43,17 @@ test('Scenario: Back from a profile keeps the filter and the search, and the sea
   // AGENTS.md 1.2: a name searched for is never in the address or in browser storage.
   expect(page.url()).not.toContain('search');
   expect(new URL(page.url()).searchParams.has('q')).toBe(false);
+  // The scroll position comes back with the filters (E13): scroll down, leave, return.
+  await page.evaluate(() => window.scrollTo(0, 400));
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
   await table.getByRole('link').first().click();
   await expect(page).toHaveURL(/\/app\/candidates\//);
   await page.goBack();
   await expect(table).toBeVisible();
   await expect(missing(page)).toHaveValue(chosen);
   await expect(page.getByRole('searchbox', { name: 'Search candidates' })).toHaveValue('a');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
 test('Scenario: Columns are sortable with aria-sort, by keyboard', async ({ page }) => {

@@ -61,20 +61,25 @@ export function listParams(
 }
 
 /**
- * The rows in the chosen order. The incoming rows are in rank order, so "Score" is that order (or its reverse); a row
- * with no figure for the column goes last either way. Stable, so ties keep their rank order.
+ * The rows in the chosen order. The incoming rows are in rank order, so "Score" is that order (or its reverse). A row
+ * with no figure for the column (not scored, or no name) goes last in either direction. Stable, so ties keep rank order.
  */
 // shortcut: Stage sorts by its key, not its shown label; give it the pipeline order if recruiters ask.
 export function sortRows(rows: CandidateRow[], { column, direction }: RankingSort): CandidateRow[] {
-  const sign = direction === 'ascending' ? 1 : -1;
-  if (column === 'score') return direction === 'descending' ? rows : rows.toReversed();
-  const text = (row: CandidateRow) => (column === 'stage' ? row.stage : (row.name ?? ''));
+  // Rank 1 is the highest score, so "Score descending" is rank ascending.
+  const sign = (direction === 'ascending' ? 1 : -1) * (column === 'score' ? -1 : 1);
+  // A named row sorts by its name; an unread one by the file name shown in its place.
+  const key = (row: CandidateRow): number | string | undefined =>
+    column === 'stage'
+      ? row.stage
+      : column === 'candidate'
+        ? row.name || row.fileName || undefined
+        : column === 'upTo'
+          ? row.score?.upperBound
+          : row.score?.rank;
   return rows.toSorted((a, b) => {
-    if (column === 'upTo') {
-      const [x, y] = [a.score?.upperBound, b.score?.upperBound];
-      if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1;
-      return sign * (x - y);
-    }
-    return sign * text(a).localeCompare(text(b));
+    const [x, y] = [key(a), key(b)];
+    if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1;
+    return sign * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)));
   });
 }

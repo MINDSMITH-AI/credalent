@@ -3,7 +3,13 @@ import { DEFAULT_SORT, listParams, parseListState, parseSort, sortRows } from '.
 import { NO_FILTERS, type CandidateRow } from './ranking.ts';
 
 // AIV-P1-496. Synthetic cast only (docs/00-product/personas.md).
-const row = (id: string, name: string | null, stage: CandidateRow['stage'], upTo: number | null): CandidateRow => ({
+const row = (
+  id: string,
+  name: string | null,
+  stage: CandidateRow['stage'],
+  upTo: number | null,
+  rank = 1,
+): CandidateRow => ({
   id,
   personId: `p-${id}`,
   name,
@@ -11,14 +17,14 @@ const row = (id: string, name: string | null, stage: CandidateRow['stage'], upTo
   score:
     upTo === null
       ? null
-      : ({ backedScore: 10, upperBound: upTo, rank: 1 } as unknown as NonNullable<CandidateRow['score']>),
+      : ({ backedScore: 10, upperBound: upTo, rank } as unknown as NonNullable<CandidateRow['score']>),
 });
 // In rank order, as the page hands them over.
 const rows = [
-  row('1', 'Sara Al Qahtani', 'new', 84),
-  row('2', 'Arjun Menon', 'interview', 76),
+  row('1', 'Sara Al Qahtani', 'new', 84, 1),
+  row('2', 'Arjun Menon', 'interview', 76, 2),
+  row('4', 'Daniel Novak', 'interview', 90, 3),
   row('3', 'Huda Rahman', 'new', null),
-  row('4', 'Daniel Novak', 'interview', 90),
 ];
 const ids = (sorted: CandidateRow[]) => sorted.map((r) => r.id);
 const choices = { stages: ['new', 'interview'], missing: ['Arabic NLP'] };
@@ -72,9 +78,30 @@ describe('the address holds the filters and the sort', () => {
 });
 
 describe('sorting the rows', () => {
-  it('Score descending is the rank order, ascending its reverse', () => {
-    expect(ids(sortRows(rows, DEFAULT_SORT))).toEqual(['1', '2', '3', '4']);
-    expect(ids(sortRows(rows, { column: 'score', direction: 'ascending' }))).toEqual(['4', '3', '2', '1']);
+  it('Score descending is the rank order, ascending its reverse with the unscored still last', () => {
+    expect(ids(sortRows(rows, DEFAULT_SORT))).toEqual(['1', '2', '4', '3']);
+    expect(ids(sortRows(rows, { column: 'score', direction: 'ascending' }))).toEqual(['4', '2', '1', '3']);
+  });
+
+  it('keeps a row with no figure last in both directions, and sorts an unread name by its file name', () => {
+    const scored = [
+      row('1', 'Sara Al Qahtani', 'new', 84, 1),
+      row('2', 'Arjun Menon', 'new', 76, 2),
+      row('3', 'Huda Rahman', 'new', null),
+    ];
+    expect(ids(sortRows(scored, { column: 'score', direction: 'ascending' }))).toEqual(['2', '1', '3']);
+    const unread = { ...row('4', null, 'new', 50, 3), fileName: 'cv-b.pdf' };
+    const unnamed = row('5', null, 'new', 50, 4);
+    expect(ids(sortRows([unnamed, unread, ...scored], { column: 'candidate', direction: 'ascending' }))).toEqual([
+      '2',
+      '4',
+      '1',
+      '3',
+      '5',
+    ]);
+    expect(ids(sortRows([unnamed, unread, ...scored], { column: 'candidate', direction: 'descending' })).at(-1)).toBe(
+      '5',
+    );
   });
 
   it('"Up to" orders by the ceiling, and a row with none is last in either direction', () => {

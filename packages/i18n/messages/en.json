@@ -5153,7 +5153,6 @@
     "emptyNotAssessed": "No one is assessed for this job yet.",
     "notAssessed": {
       "count": "{count, number} not assessed yet",
-      "reading": "Reading the CV…",
       "label": "Not assessed yet"
     },
     "next": {

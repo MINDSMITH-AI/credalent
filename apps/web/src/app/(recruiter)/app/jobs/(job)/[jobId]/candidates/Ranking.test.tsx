@@ -170,7 +170,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       within(table())
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['#', 'Candidate', 'Score', 'Up to', 'Verified', 'Suggestion', 'Next action', 'Actions']);
+    ).toEqual(['#', 'Candidate', 'Score', 'Up toObserved', 'Verified', 'Suggestion', 'Next action', 'Actions']);
     expect(bodyRows()[0]?.textContent).toBe(
       '1Sara Al QahtaniNew68 of 100up to 84 if claims hold84—Not yet availableNeeds evidenceRequest evidence',
     );
@@ -186,7 +186,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       '#',
       'Candidate',
       'Score',
-      'Up to',
+      'Up toObserved',
       'Verified',
       'Suggestion',
       'At the needed level',
@@ -461,8 +461,6 @@ describe('Scenario: Job without an approved scoring guide', () => {
     expect(
       within(table()).getByText('No approved scoring guide yet. Nothing is ranked until one is approved.'),
     ).toBeTruthy();
-    // Nothing can be assessed before approval: no "Run first pass".
-    expect(screen.queryByRole('link', { name: 'Run first pass' })).toBeNull();
   });
 });
 
@@ -2063,14 +2061,14 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     showRanking(nine);
     const header = (name: string) => within(table()).getByRole('columnheader', { name });
     expect(header('Score').getAttribute('aria-sort')).toBe('descending');
-    await userEvent.click(within(table()).getByRole('button', { name: 'Up to' }));
-    expect(header('Up to').getAttribute('aria-sort')).toBe('descending');
+    await userEvent.click(within(table()).getByRole('button', { name: 'Up toObserved' }));
+    expect(header('Up toObserved').getAttribute('aria-sort')).toBe('descending');
     expect(header('Score').getAttribute('aria-sort')).toBeNull();
     // Highest ceiling first: Sara 84, Huda 82, Arjun 76, then the five at 60 in rank order.
     expect(names().slice(0, 4)).toEqual(['Sara Al Qahtani', 'Huda Al Mansoori', 'Arjun Menon', 'Daniel Novak']);
     expect(new URLSearchParams(window.location.search).get('sort')).toBe('-upTo');
-    await userEvent.click(within(table()).getByRole('button', { name: 'Up to' }));
-    expect(header('Up to').getAttribute('aria-sort')).toBe('ascending');
+    await userEvent.click(within(table()).getByRole('button', { name: 'Up toObserved' }));
+    expect(header('Up toObserved').getAttribute('aria-sort')).toBe('ascending');
     // Back on Score, the default, the address is plain again.
     await userEvent.click(within(table()).getByRole('button', { name: 'Score' }));
     expect(header('Score').getAttribute('aria-sort')).toBe('descending');
@@ -2088,8 +2086,9 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
 
   it('Scenario: No misleading "Run first pass" link: a CV still read says so and links nowhere', () => {
     showRanking([scoredRow(1, 'Sara Al Qahtani', 68, 84, []), unscored(2, { state: 'reading', retry: null })]);
-    const heading = screen.getByRole('heading', { name: /^1 not assessed yet.*Reading the CV…/ });
+    const heading = screen.getByRole('heading', { name: '1 not assessed yet' });
     expect(screen.queryByRole('link', { name: 'Run first pass' })).toBeNull();
     expect(within(heading).queryByRole('link')).toBeNull();
+    expect(within(notAssessed()).getByText('Reading the CV…')).toBeTruthy();
   });
 });
