@@ -27,6 +27,24 @@ describe('RowActions (AIV-P1-530)', () => {
   });
 });
 
+describe('RowActions in a dense table (AIV-P1-530)', () => {
+  // jsdom computes no layout: this holds the class that makes them 36 px there, and 44 px everywhere else.
+  it('are 36 px only inside data-dense with a fine pointer, for buttons and links alike', () => {
+    render(
+      <RowActions
+        actions={[
+          { id: 'open', label: 'Open', icon: <svg />, link: <a href="#x">{''}</a> },
+          { id: 'archive', label: 'Archive', icon: <svg /> },
+        ]}
+      />,
+    );
+    for (const control of [screen.getByRole('link'), screen.getByRole('button')])
+      expect(control.className.split(' ')).toEqual(
+        expect.arrayContaining(['size-11', 'pointer-coarse:min-h-11', 'in-data-dense:pointer-fine:size-9']),
+      );
+  });
+});
+
 describe('PageContainer (AIV-P1-530)', () => {
   it('is the page landmark when asked, with one frame', () => {
     render(<PageContainer as="main">content</PageContainer>);
