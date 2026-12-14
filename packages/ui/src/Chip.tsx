@@ -30,6 +30,7 @@ export function Chip({ children, tone = 'neutral', icon, className }: ChipProps)
     <span
       className={cx(
         // One line always (AIV-P1-530): the column or line around a chip makes room for it.
+        // shortcut: a long chip may overflow a narrow cell at phone width; allow wrapping there when a screen shows it.
         'inline-flex min-h-6.5 items-center whitespace-nowrap gap-1.5 rounded-tag border px-2.25 py-1.25 text-chip [&>svg]:size-3.5',
         chipTones[tone],
         className,

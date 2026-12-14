@@ -88,6 +88,8 @@ export function Ranking({
   // with its filters and bulk actions (deviations on RankedList).
   return (
     <div className="flex min-w-0 flex-col gap-6 self-stretch">
+      {/* The job header draws no heading here (AIV-P1-530), so without the overview the page still asks its question. */}
+      {data.awaitingRubric && <h2 className="text-title text-text">{t('board.title')}</h2>}
       {!data.awaitingRubric && (
         <>
           <RankingOverview

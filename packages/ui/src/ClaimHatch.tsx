@@ -2,8 +2,8 @@
 export function ClaimHatch({ id }: { id: string }) {
   return (
     <pattern id={id} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-      <rect width="5" height="5" fill="var(--claim-a)" />
-      <rect width="2" height="5" fill="var(--claim-b)" />
+      <rect width="5" height="5" className="fill-claim-a" />
+      <rect width="2" height="5" className="fill-claim-b" />
     </pattern>
   );
 }

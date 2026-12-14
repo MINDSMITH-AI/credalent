@@ -6,6 +6,7 @@ import {
   EvidenceHighlight,
   LevelMeter,
   NeedLevelBar,
+  ClaimHatch,
   NeedVsProvenBar,
   ProvenanceTag,
   ScoreWithUncertainty,
@@ -85,6 +86,11 @@ export function EvidenceSections() {
           <ValueBasis basis="baseline" label={sample.basis.baseline} />
           <ValueBasis basis="projection" label={sample.basis.projection} />
           <ValueBasis basis="not-available" label={sample.basis.notAvailable} />
+          {/* The claim stripes an SVG chart fills with (ClaimHatch); decorative here. */}
+          <svg aria-hidden="true" viewBox="0 0 48 12" className="h-3 w-12">
+            <ClaimHatch id="gallery-claim-hatch" />
+            <rect width="48" height="12" rx="6" fill="url(#gallery-claim-hatch)" />
+          </svg>
         </div>
         {/* The basis once in the column header; unavailable cells are an em dash (AIV-P1-383). */}
         <DataTable
