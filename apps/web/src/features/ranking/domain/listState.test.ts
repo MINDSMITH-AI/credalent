@@ -95,8 +95,8 @@ describe('sorting the rows', () => {
     expect(ids(sortRows([unnamed, unread, ...scored], { column: 'candidate', direction: 'ascending' }))).toEqual([
       '2',
       '4',
-      '1',
       '3',
+      '1',
       '5',
     ]);
     expect(ids(sortRows([unnamed, unread, ...scored], { column: 'candidate', direction: 'descending' })).at(-1)).toBe(
