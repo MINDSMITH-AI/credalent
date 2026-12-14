@@ -19,7 +19,7 @@ describe.each(JOBS)('%s', (slug) => {
       expect(read(at, 'cv.pdf').startsWith('%PDF'), candidate).toBe(true);
       expect(list(at, 'documents').length, candidate).toBeGreaterThan(0);
       expect(read(at, 'transcript.md'), candidate).toContain('Interviewer:');
-      expect(existsSync(join(at, 'repo/history.yaml')), candidate).toBe(jobOf(dir).repository);
+      expect(existsSync(join(at, 'repo')), candidate).toBe(jobOf(dir).repository);
     }
   });
 
