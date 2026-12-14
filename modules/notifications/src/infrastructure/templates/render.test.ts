@@ -1,3 +1,4 @@
+import { getTranslations } from '@credalent/i18n';
 import { describe, expect, it } from 'vitest';
 import { evidenceRequestData, type EvidenceRequestData, type Sender } from '../../domain/email.ts';
 import { color } from './components.tsx';
@@ -24,6 +25,27 @@ const ctx = (synthetic: boolean) => ({
   origin: 'https://credalent.example',
   synthetic,
   sender,
+});
+
+// AIV-P1-500: a request for the work behind a CV link names the item and carries no link address anywhere.
+describe('evidence-request template, link item', () => {
+  it('the template adds no link address to the subject, the text or the HTML: the portal link only', async () => {
+    const t = await getTranslations('en', 'Asia/Dubai');
+    const message = [
+      'Hi Tarek,',
+      t('evidenceRequests.message.askLink', { jobTitle: 'Engineering Manager, Platform', count: 1, after: 'no' }),
+      t('evidenceRequests.message.close'),
+    ].join('\n\n');
+    const { subject, html, text } = await renderEmail(
+      'evidence-request',
+      { ...data, jobTitle: 'Engineering Manager, Platform', message },
+      ctx(false),
+    );
+    await expect(text).toMatchFileSnapshot('__snapshots__/evidence-request-link.txt');
+    expect(text).toContain('a link in your CV we could not open');
+    for (const part of [subject, html, text]) expect(part).not.toContain('portfolio.credalent.example');
+    expect(text).toContain(data.link);
+  });
 });
 
 describe('evidence-request template', () => {

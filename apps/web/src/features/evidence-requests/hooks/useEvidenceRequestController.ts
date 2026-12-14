@@ -19,7 +19,7 @@ import * as actions from '../services/evidenceRequest.ts';
  * Who a request is for: the candidate's person id and display name, and the one competency it asks about when opened
  * from that competency (AIV-P1-455).
  */
-export type Candidate = { candidateId: string; name: Addressee['name']; competencyId?: string };
+export type Candidate = { candidateId: string; name: Addressee['name']; competencyId?: string; linkSourceId?: string };
 
 /**
  * "Request evidence" for one candidate, or for several selected on the ranking (AIV-P1-036), on one job (AIV-P1-038):
@@ -95,6 +95,7 @@ export function useEvidenceRequestController(
       competencies: draft.claims.length,
       claims: draft.claims,
       asks: draft.asks,
+      links: draft.links,
       listedProfile: draft.listedProfile || null,
       confirmLogin: draft.confirmLogin,
       // As the server checks it: a saved edit may still hold the template's ask (only its greeting changed).
@@ -142,9 +143,14 @@ export function useEvidenceRequestController(
       // maybe waiting on the model; the ranking caps a bulk request at MAX_REQUEST. Move to one batch action, or a
       // worker, if recruiters need more at a time.
       const outcomes = await Promise.all(
-        candidates.map(({ candidateId, competencyId }) =>
+        candidates.map(({ candidateId, competencyId, linkSourceId }) =>
           services
-            .openEvidenceRequest({ candidateId, jobId: openJobId, ...(competencyId && { competencyId }) })
+            .openEvidenceRequest({
+              candidateId,
+              jobId: openJobId,
+              ...(competencyId && { competencyId }),
+              ...(linkSourceId && { linkSourceId }),
+            })
             .catch((): OpenOutcome => ({ status: 'failed' })),
         ),
       ).finally(() => {
@@ -181,6 +187,7 @@ export function useEvidenceRequestController(
             competencies: 0,
             claims: [],
             asks: [],
+            links: [],
             listedProfile: null,
             // A waiting link request: only its new link is shown, so none of its items is listed.
             confirmLogin: false,

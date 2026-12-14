@@ -188,6 +188,10 @@ export function ProfileLive({
         requestCompetency: profile.canRequestEvidence
           ? (competencyId) => request.onOpen([{ candidateId, name: profile.name, competencyId }])
           : null,
+        // One unreadable CV link's item (AIV-P1-500): the same preview, asking for the work behind that link.
+        requestLink: profile.canRequestEvidence
+          ? (linkSourceId) => request.onOpen([{ candidateId, name: profile.name, linkSourceId }])
+          : null,
       }}
       removal={
         next.canRemove &&

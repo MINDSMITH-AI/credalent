@@ -65,6 +65,9 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 // - AIV-P1-455, AIV-P1-466: a competency ask, which the artboard does not draw, reads "What would show it:" and the
 //   job's "Evidence expected" line in plain text, never highlighted as "in your words": it is not her claim. A page of
 //   asks only is headed "show us work for N things the job needs";
+// - AIV-P1-500: a CV link Credalent could not open is its own item, which the artboard does not draw, in the artboard's
+//   item layout: its title, the link she gave as "The link you gave:" (plain, not quoted as her claim), a note in place of
+//   the guidance, and the same link, note, file and interview choices as any item;
 // - a GitHub profile the CV lists that Credalent could not read is its own item (AIV-P1-210), in the artboard's item
 //   layout: its title, the profile as "What you told us:", a note in place of the guidance, the link field and the
 //   interview choice. It has no file upload: the ticket asks for a repository link;
@@ -224,7 +227,7 @@ export function PortalPage({
             firstName,
             count: page.items.length + (page.confirmLogin ? 1 : 0),
             // Only competency asks (AIV-P1-466): nothing here is something she told us.
-            told: page.items.every((item) => item.ask) ? 'no' : 'yes',
+            told: page.items.every((item) => item.ask || item.link) ? 'no' : 'yes',
           })}
         </h1>
         <p className="max-w-[62ch] text-[16px] leading-6 text-text-2">{t('lead', { jobTitle: page.jobTitle })}</p>
@@ -361,12 +364,20 @@ function Item({
           {/* A claim on two competencies is one item naming both (AIV-P1-172). */}
           {item.listedProfile
             ? t('portal.listedProfile.title', { n })
-            : item.names.length
-              ? t('portal.item', { n, name: format.list(item.names, { type: 'conjunction' }) })
-              : t('portal.itemUnnamed', { n })}
+            : item.link
+              ? t('portal.linkItem.title', { n })
+              : item.names.length
+                ? t('portal.item', { n, name: format.list(item.names, { type: 'conjunction' }) })
+                : t('portal.itemUnnamed', { n })}
         </h2>
       </div>
-      {item.ask ? (
+      {item.link ? (
+        // A CV link Credalent could not open (AIV-P1-500): her own link, shown back to her; no claim is quoted.
+        <p>
+          <span className="text-text-2">{t('portal.linkItem.claim')}</span>{' '}
+          <span className="font-mono break-all">{item.claim}</span>
+        </p>
+      ) : item.ask ? (
         // A competency ask (AIV-P1-455) is the job's own words, never hers: stated plainly, with no "in your words" mark.
         <p>
           <span className="text-text-2">{t('portal.askedFor')}</span> {item.claim}
@@ -379,7 +390,15 @@ function Item({
         </p>
       )}
       <p className="text-text-2">
-        {t(item.listedProfile ? 'portal.listedProfile.note' : item.ask ? 'portal.askGuidance' : 'portal.guidance')}
+        {t(
+          item.listedProfile
+            ? 'portal.listedProfile.note'
+            : item.link
+              ? 'portal.linkItem.note'
+              : item.ask
+                ? 'portal.askGuidance'
+                : 'portal.guidance',
+        )}
       </p>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-link`}>{t('portal.link')}</Label>

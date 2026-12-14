@@ -24,6 +24,7 @@ const person = (name: string, message: string, over: Partial<PreviewPerson> = {}
   competencies: 2,
   claims: ['Cut the cost per request by 40%.', 'States they built a Gulf Arabic evaluation set.'],
   asks: [],
+  links: [],
   listedProfile: null,
   templateAsk: null,
   ...over,

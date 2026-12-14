@@ -14,6 +14,8 @@ export type AnswerStatus = 'used' | 'contradicts' | 'not_inspected' | null;
 export type AnswerRow = {
   competencyId: string;
   name: string;
+  /** The answer to a CV link Credalent could not open (AIV-P1-500): it names no competency, so the row has no card to see. */
+  linkItem: boolean;
   answer: RequestAnswers['rows'][number]['answer'];
   /** The file's name, for a viewer who may open it; null for anyone else, who reads "A file". */
   fileName: string | null;
@@ -25,7 +27,7 @@ export type AnswerRow = {
 
 export type AnswersView = { sentAt: Date; answered: boolean; rows: AnswerRow[] };
 
-/** The rows in the scoring guide's order; a competency the approved guide does not name is left out. */
+/** The rows in the scoring guide's order, then the link items'; a competency the approved guide does not name is left out. */
 export function answerRows(
   answers: RequestAnswers,
   names: ReadonlyMap<string, string>,
@@ -36,8 +38,11 @@ export function answerRows(
   const cited = new Set(results.flatMap((r) => [...r.proven.itemIds, ...r.claimItemIds]));
   const order = [...names.keys()];
   const rows = answers.rows
-    .filter((r) => names.has(r.competencyId))
-    .toSorted((a, b) => order.indexOf(a.competencyId) - order.indexOf(b.competencyId))
+    .filter((r) => r.linkItem || names.has(r.competencyId))
+    .toSorted(
+      (a, b) =>
+        Number(!!a.linkItem) - Number(!!b.linkItem) || order.indexOf(a.competencyId) - order.indexOf(b.competencyId),
+    )
     .map((r): AnswerRow => {
       const sources = new Set(r.sourceIds);
       const made = evidence.filter((i) => sources.has(i.source.id));
@@ -53,6 +58,7 @@ export function answerRows(
       return {
         competencyId: r.competencyId,
         name: names.get(r.competencyId) ?? '',
+        linkItem: !!r.linkItem,
         answer: r.answer,
         fileName: (r.fileId && fileNames.get(r.fileId)) || null,
         // The file opens through the route that issues its 5-minute link and audits it; the id is opaque.

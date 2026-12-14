@@ -17,6 +17,7 @@ const page = {
       claim: 'I built a Gulf Arabic evaluation set.',
       listedProfile: false,
       ask: false,
+      link: false,
     },
     {
       competencyId: C2,
@@ -25,6 +26,7 @@ const page = {
       claim: 'I cut cost per request by 40%.',
       listedProfile: false,
       ask: false,
+      link: false,
     },
   ],
   answers: [

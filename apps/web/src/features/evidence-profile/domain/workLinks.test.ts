@@ -31,6 +31,7 @@ describe('unreadCvLinks (AIV-P1-470)', () => {
       link({ sourceId: 's2', status: 'read', failure: null }),
       link({ sourceId: 's3', via: null }),
       link({ sourceId: 's4', failure: null }),
+      link({ sourceId: 's6', via: 'portal', failure: 'refused_address' }),
       {
         sourceId: 's5',
         url: 'https://github.com/example-org/x',
@@ -39,9 +40,16 @@ describe('unreadCvLinks (AIV-P1-470)', () => {
       },
     ];
     expect(unreadCvLinks(reads, true)).toEqual([
-      { sourceId: 's1', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'not_found' },
-      { sourceId: 's4', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'unknown' },
+      { sourceId: 's1', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'not_found', via: 'cv' },
+      { sourceId: 's4', url: 'https://portfolio.credalent.example/tarek/gone', reason: 'unknown', via: 'cv' },
+      // A link sent as an answer that the reader refused is listed the same way (AIV-P1-500).
+      {
+        sourceId: 's6',
+        url: 'https://portfolio.credalent.example/tarek/gone',
+        reason: 'refused_address',
+        via: 'portal',
+      },
     ]);
-    expect(unreadCvLinks(reads, false).map((l) => l.url)).toEqual([null, null]);
+    expect(unreadCvLinks(reads, false).map((l) => l.url)).toEqual([null, null, null]);
   });
 });

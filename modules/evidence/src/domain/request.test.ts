@@ -7,6 +7,7 @@ import {
   competencyAsks,
   DEFAULT_FOLLOW_UP,
   inAskOrder,
+  linkItem,
   followUpDueAt,
   followUpPolicy,
   followUpStep,
@@ -126,8 +127,8 @@ describe('Scenario: A claim that maps to two competencies is asked once (AIV-P1-
 
   it('one item per claim sentence, naming every competency, in the request order', () => {
     expect(claimGroups(items)).toEqual([
-      { itemId: 'huda-rag', claim: RAG, competencyIds: ['c-llm', 'c-search'] },
-      { itemId: 'huda-arabic', claim: 'Bilingual Arabic evaluation.', competencyIds: ['c-arabic'] },
+      { itemId: 'huda-rag', claim: RAG, competencyIds: ['c-llm', 'c-search'], sourceId: null },
+      { itemId: 'huda-arabic', claim: 'Bilingual Arabic evaluation.', competencyIds: ['c-arabic'], sourceId: null },
     ]);
     // Two stored items with the same sentence are still one ask.
     expect(
@@ -192,9 +193,9 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
         { competencyId: 'c-board', itemId: null, claim: words },
       ]),
     ).toEqual([
-      { itemId: null, claim: words, competencyIds: ['c-lead'] },
-      { itemId: 'k1', claim: words, competencyIds: ['c-outcomes'] },
-      { itemId: null, claim: words, competencyIds: ['c-board'] },
+      { itemId: null, claim: words, competencyIds: ['c-lead'], sourceId: null },
+      { itemId: 'k1', claim: words, competencyIds: ['c-outcomes'], sourceId: null },
+      { itemId: null, claim: words, competencyIds: ['c-board'], sourceId: null },
     ]);
   });
 });
@@ -364,5 +365,37 @@ describe('inAskOrder', () => {
         (i) => i.competencyId,
       ),
     ).toEqual(['c-z', 'c-y', 'c-c', 'c-b', 'c-a', 'c-x']);
+  });
+});
+
+// AIV-P1-500: the third item kind, for a CV link Credalent could not open.
+describe('linkItem (AIV-P1-500)', () => {
+  it('is keyed by its source, names no claim or competency, and reads its address only when shown', () => {
+    expect(linkItem('s-cv')).toEqual({ competencyId: 's-cv', itemId: null, claim: '', sourceId: 's-cv' });
+    expect(linkItem('s-cv', 'https://portfolio.credalent.example/tarek/gone').claim).toBe(
+      'https://portfolio.credalent.example/tarek/gone',
+    );
+  });
+
+  it('comes after the claims and the asks, whatever the rubric says, and is never taken for an ask', () => {
+    const rubric = [{ id: 'c-a', type: 'mandatory', weightPercent: 10 }];
+    const items = [linkItem('s-cv'), askOf('c-a'), claimOf('c-z'), askOf('c-off-rubric')];
+    expect(inAskOrder(items, rubric).map((i) => i.competencyId)).toEqual(['c-z', 'c-a', 'c-off-rubric', 's-cv']);
+    const claims = items.map((i) => ({ claim: '', ...i }));
+    expect(claimGroups(claims).map((g) => [g.competencyIds[0], g.sourceId])).toEqual([
+      ['s-cv', 's-cv'],
+      ['c-a', null],
+      ['c-z', null],
+      ['c-off-rubric', null],
+    ]);
+  });
+
+  it('is answered like any item, against its source id, and answeredAll needs it answered', () => {
+    const items = [linkItem('s-cv')];
+    const given = { competencyId: 's-cv', link: 'https://work.credalent.example/a', fileId: null, interview: false };
+    expect(answersFor(items, [given])).toEqual([given]);
+    expect(answersFor(items, [{ ...given, competencyId: 'c-other' }])).toBeNull();
+    expect(answeredAll(items, [])).toBe(false);
+    expect(answeredAll(items, [given])).toBe(true);
   });
 });

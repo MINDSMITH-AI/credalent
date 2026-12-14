@@ -491,14 +491,27 @@ export const requestItem = evidence
       requestId: uuid('request_id').notNull(),
       competencyId: uuid('competency_id').notNull(),
       // A claim item rests on an evidence item; a competency ask (AIV-P1-455) on none, and `claim` holds the approved
-      // rubric's "Evidence expected" line.
+      // rubric's "Evidence expected" line. A link item (AIV-P1-500) rests on an unreadable CV-link source: `sourceId` is
+      // that source and also its key in `competencyId` (so answers key on it), and `claim` stays empty: the address
+      // is candidate personal data, read from `link_read` when shown.
       kind: text({ enum: REQUEST_ITEM_KINDS }).notNull().default('claim'),
       itemId: uuid('item_id'),
+      sourceId: uuid('source_id'),
       claim: text().notNull(),
     },
     (t) => [
       primaryKey({ name: 'request_item_pkey', columns: [t.workspaceId, t.requestId, t.competencyId] }),
-      check('request_item_ask_check', sql`(${t.kind} = 'ask') = (${t.itemId} is null)`),
+      // Must list exactly REQUEST_ITEM_KINDS (domain/request.ts); changing it needs a new migration.
+      check('request_item_kind_check', sql`${t.kind} in ('claim', 'ask', 'link')`),
+      check(
+        'request_item_shape_check',
+        sql`(${t.kind} = 'claim') = (${t.itemId} is not null) and (${t.kind} = 'link') = (${t.sourceId} is not null) and (${t.kind} <> 'link' or (${t.competencyId} = ${t.sourceId} and ${t.claim} = ''))`,
+      ),
+      // At most one item per source per request: the key (`competency_id = source_id` for a link, by the shape check).
+      // `source` is keyed by id alone; the application reads it in the same workspace (link store `find`).
+      foreignKey({ name: 'request_item_source_fk', columns: [t.sourceId], foreignColumns: [source.id] }).onDelete(
+        'cascade',
+      ),
       foreignKey({
         name: 'request_item_request_fk',
         columns: [t.workspaceId, t.requestId],
@@ -831,7 +844,8 @@ export const linkRead = evidence
       url: text().notNull(),
       status: text({ enum: LINK_READ_STATUSES }).notNull(),
       title: text(),
-      // `cv` for a work link written in the candidate's CV (AIV-P1-470); null for an apply link or a member's.
+      // `cv` for a work link written in the candidate's CV (AIV-P1-470), `portal` for one sent on the upload page
+      // (AIV-P1-500); null for an apply link or a member's.
       via: text({ enum: LINK_VIAS }),
       // Why a `not_reachable` read could not be read (AIV-P1-470): a closed list, never the server's text.
       failure: text({ enum: LINK_FAILURES }),
@@ -848,7 +862,7 @@ export const linkRead = evidence
       // Must list exactly LINK_READ_STATUSES (domain/link.ts); changing it needs a new migration.
       check('link_read_status_check', sql`${t.status} in ('pending', 'read', 'not_reachable', 'failed')`),
       // Must list exactly LINK_VIAS and LINK_FAILURES (domain/link.ts); changing either needs a new migration.
-      check('link_read_via_check', sql`${t.via} in ('cv')`),
+      check('link_read_via_check', sql`${t.via} in ('cv', 'portal')`),
       check(
         'link_read_failure_check',
         sql`${t.failure} in ('refused_url', 'refused_address', 'robots', 'redirects', 'too_large', 'not_html', 'not_found', 'login_required', 'status', 'timeout', 'network', 'empty')`,

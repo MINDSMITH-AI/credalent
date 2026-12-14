@@ -1,6 +1,13 @@
 import { getTranslations } from '@credalent/i18n';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { composeMessage, sendsTemplateUnedited, templateAsk, type DraftPreview, type MessageText } from './request.ts';
+import {
+  composeMessage,
+  requestItems,
+  sendsTemplateUnedited,
+  templateAsk,
+  type DraftPreview,
+  type MessageText,
+} from './request.ts';
 
 // AIV-P1-038: the message around the model's phrases, or the template. Synthetic cast only.
 let text: MessageText;
@@ -18,6 +25,7 @@ const draft = (over: Partial<DraftPreview> = {}): DraftPreview => ({
   saved: null,
   claims,
   asks: [],
+  links: [],
   drafted: {
     phrases: ['the Gulf Arabic evaluation set you described', 'the cost-per-request reduction'],
     examples: ['a dashboard export', 'a document', 'a short write-up'],
@@ -85,6 +93,43 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
     expect(composeMessage(text, list, sara, draft({ asks }))).toContain(
       'We would also like to see work that shows this competency:\n(1) Own product outcomes: Metrics the candidate owned.',
     );
+  });
+});
+
+describe('Feature: Request evidence offers an unreadable CV link as an item (AIV-P1-500)', () => {
+  const address = 'https://portfolio.credalent.example/tarek/platform-migration';
+  const links = [address];
+
+  it('names the item in the message and carries no link address', () => {
+    const message = composeMessage(text, list, sara, draft({ claims: [], drafted: null, links }));
+    expect(message).toContain('a link in your CV we could not open');
+    expect(message).toContain('Could you send the work behind it, or a link we can open?');
+    // SAFETY: the address is personal data: the message is built from the count of links, never from them.
+    expect(message).not.toContain('credalent.example');
+    // Its own words, never a quoted claim: the message may be sent as it stands, and no repository is asked for.
+    expect(sendsTemplateUnedited(message, templateAsk(text, sara.jobTitle, []))).toBe(false);
+    expect(message).not.toContain('public repository');
+  });
+
+  it('follows the claims and says "Also"; several links are counted, never listed', () => {
+    expect(composeMessage(text, list, sara, draft({ links }))).toContain(
+      'Also, there is a link in your CV we could not open.',
+    );
+    expect(composeMessage(text, list, sara, draft({ links: [address, `${address}-2`] }))).toContain(
+      'Also, there are 2 links in your CV we could not open. Could you send the work behind them, or links we can open?',
+    );
+  });
+
+  it('is a link item, not a claim or an ask', () => {
+    const items = [
+      { competencyId: 's-cv', itemId: null, claim: address, sourceId: 's-cv' },
+      { competencyId: 'c1', itemId: null, claim: 'Work.' },
+    ];
+    expect(requestItems(items, [])).toEqual({
+      claims: [],
+      asks: [{ name: null, expected: 'Work.' }],
+      links,
+    });
   });
 });
 

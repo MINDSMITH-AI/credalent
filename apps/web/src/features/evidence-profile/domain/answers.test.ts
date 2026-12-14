@@ -46,6 +46,7 @@ describe('answerRows', () => {
         {
           competencyId: 'e2e',
           name: 'End-to-end testing',
+          linkItem: false,
           answer: 'file',
           fileName: 'e2e-approach.docx',
           href: '/api/files/f-e2e/link',
@@ -56,6 +57,7 @@ describe('answerRows', () => {
         {
           competencyId: 'api',
           name: 'API testing',
+          linkItem: false,
           answer: 'file',
           fileName: 'api-tests.docx',
           href: '/api/files/f-api/link',
@@ -65,6 +67,7 @@ describe('answerRows', () => {
         {
           competencyId: 'strategy',
           name: 'Test strategy',
+          linkItem: false,
           answer: 'cannot_share',
           fileName: null,
           href: null,
@@ -148,5 +151,39 @@ describe('answerRows', () => {
     };
     const view = answerRows(waiting, names, [], [], new Map());
     expect(view).toMatchObject({ answered: false, rows: [{ competencyId: 'e2e', status: null }] });
+  });
+
+  // AIV-P1-500: the answer to a CV link names no competency, so it has no place in the guide's order: it follows it.
+  it('lists the answer to a link item after the competencies, named by no competency', () => {
+    const view = answerRows(
+      {
+        ...answers,
+        rows: [
+          {
+            competencyId: 's-cv',
+            linkItem: true,
+            answer: 'link',
+            fileId: null,
+            link: 'https://work.credalent.example/a',
+            answeredAt: AT,
+            sourceIds: [],
+          },
+          ...answers.rows,
+        ],
+      },
+      names,
+      [],
+      [],
+      files,
+    );
+    expect(view.rows.map((r) => [r.competencyId, r.linkItem])).toEqual([
+      ...view.rows.slice(0, -1).map((r) => [r.competencyId, false]),
+      ['s-cv', true],
+    ]);
+    expect(view.rows.at(-1)).toMatchObject({
+      answer: 'link',
+      status: 'not_inspected',
+      href: 'https://work.credalent.example/a',
+    });
   });
 });

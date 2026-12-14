@@ -8,8 +8,11 @@ import { documentLimit, maskNotes, type DocumentItem } from './document.ts';
 export const LINK_READ_STATUSES = ['pending', 'read', 'not_reachable', 'failed'] as const;
 export type LinkReadStatus = (typeof LINK_READ_STATUSES)[number];
 
-/** How a link read came about: `cv` for a work link written in the candidate's CV (AIV-P1-470); null otherwise. */
-export const LINK_VIAS = ['cv'] as const;
+/**
+ * How a link read came about: `cv` for a work link written in the candidate's CV (AIV-P1-470), `portal` for a link the
+ * candidate sent on the upload page (AIV-P1-500); null otherwise.
+ */
+export const LINK_VIAS = ['cv', 'portal'] as const;
 export type LinkVia = (typeof LINK_VIAS)[number];
 
 /**

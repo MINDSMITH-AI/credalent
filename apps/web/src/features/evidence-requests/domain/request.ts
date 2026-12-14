@@ -7,7 +7,15 @@ export { REASON_MAX } from '@credalent/audit';
 // AIV-P1-038: an evidence request's message, drafted for one person and one role and shown as a preview. Pure.
 
 /** `competencyId` asks for that competency (AIV-P1-455): an id only, never the ask's words, which the server reads. */
-export const openInput = z.object({ candidateId: z.uuid(), jobId: z.uuid(), competencyId: z.uuid().optional() });
+export const openInput = z
+  .object({
+    candidateId: z.uuid(),
+    jobId: z.uuid(),
+    competencyId: z.uuid().optional(),
+    /** A CV link that could not be read (AIV-P1-500): an id only, never the address, which the server reads. */
+    linkSourceId: z.uuid().optional(),
+  })
+  .refine((v) => v.competencyId === undefined || v.linkSourceId === undefined);
 
 /**
  * A competency ask (AIV-P1-455, AIV-P1-466): a competency nothing on file speaks to, named with the approved rubric's
@@ -26,8 +34,13 @@ export function requestItems(items: readonly OpenClaim[], rubric: readonly { id:
     // type-only import keeps the module out of the browser bundle.
     claims: [...new Set(items.filter((i) => i.itemId !== null).map((i) => i.claim))],
     asks: items.flatMap((i) =>
-      i.itemId === null ? [{ name: rubric.find((c) => c.id === i.competencyId)?.name ?? null, expected: i.claim }] : [],
+      i.itemId === null && !i.sourceId
+        ? [{ name: rubric.find((c) => c.id === i.competencyId)?.name ?? null, expected: i.claim }]
+        : [],
     ),
+    // The CV links Credalent could not open (AIV-P1-500): the address is the recruiter's to see in the preview, and
+    // never reaches the message (the template names the item, not the address).
+    links: items.flatMap((i) => (i.sourceId ? [i.claim] : [])),
   };
 }
 
@@ -43,6 +56,8 @@ export type DraftPreview = {
   claims: string[];
   /** The competencies it asks about with nothing on file, in the request's order. */
   asks: CompetencyAsk[];
+  /** The CV links Credalent could not open that it asks for the work behind (AIV-P1-500), as the candidate gave them. */
+  links: string[];
   /** The model's phrase for each claim and its examples; null when the template stands in. */
   drafted: { phrases: string[]; examples: string[] } | null;
   /**
@@ -125,6 +140,8 @@ export type PreviewPerson = {
   claims: string[];
   /** The competencies it asks for work on, with nothing on file (AIV-P1-466). */
   asks: CompetencyAsk[];
+  /** The CV links it asks for the work behind (AIV-P1-500), one item each, always included. */
+  links: string[];
   /** The listed-profile item (AIV-P1-210): null when the request has none, false when the person left it out. */
   listedProfile: boolean | null;
   /** The request asks the candidate to confirm her GitHub login (AIV-P1-187). */
@@ -189,6 +206,7 @@ export type MessageKey =
   | 'ask'
   | 'askTemplate'
   | 'askListedProfile'
+  | 'askLink'
   | 'askLogin'
   | 'askCompetencies'
   | 'askCompetency'
@@ -249,7 +267,9 @@ export function composeMessage(
         examples: list(draft.drafted.examples, 'disjunction'),
       })
     : (templateAsk(t, jobTitle, draft.claims) ??
-      (draft.listedProfile && draft.asks.length === 0 ? t('askListedProfile', { jobTitle }) : null));
+      (draft.listedProfile && draft.asks.length === 0 && draft.links.length === 0
+        ? t('askListedProfile', { jobTitle })
+        : null));
   // The competency asks, in the rubric's words: phrased by the template, never the model (AIV-P1-455).
   const competencies = draft.asks.length
     ? [
@@ -264,5 +284,9 @@ export function composeMessage(
     : null;
   // The login item's own line (AIV-P1-187): the upload page asks for it.
   const login = draft.confirmLogin ? t('askLogin') : null;
-  return [greeting, ask, competencies, login, t('close')].filter((part) => part !== null).join('\n\n');
+  // The CV link item (AIV-P1-500): named, never quoted, so the message and the email carry no address.
+  const link = draft.links.length
+    ? t('askLink', { jobTitle, count: draft.links.length, after: ask || competencies ? 'yes' : 'no' })
+    : null;
+  return [greeting, ask, competencies, link, login, t('close')].filter((part) => part !== null).join('\n\n');
 }

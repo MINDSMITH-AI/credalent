@@ -70,6 +70,8 @@ import {
 // - the template's label is "Message" with a note, never "drafted by Credalent", when the model did not draft it; a
 //   person's saved edit is "Message" too;
 // - the "Not sent yet" chip sits under the title, not on its row: inside the heading it would join the preview's name;
+// - AIV-P1-500: a CV link Credalent could not open is a ticked item with the address the CV gave, which the artboard
+//   does not draw; it cannot be unticked (cancel the preview to leave it out), and the message names it without the address;
 // - one person's preview lists what the request asks for (AIV-P1-210), which the artboard does not draw: its claims as
 //   recorded and, last, "A public repository of your own work" for a listed GitHub profile Credalent could not read,
 //   with a checkbox to leave it out unless it is the only item; the bulk preview sends every item. Left out, it is
@@ -148,7 +150,8 @@ function Card({ view }: { view: RequestPreviewView }) {
           ? t(view.canSend ? 'consequenceOne' : 'consequenceLink', {
               count: one.competencies,
               asks: one.asks.length,
-              profileOnly: one.competencies === 0 && one.asks.length === 0 ? 'yes' : 'no',
+              links: one.links.length,
+              profileOnly: one.competencies === 0 && one.asks.length === 0 && one.links.length === 0 ? 'yes' : 'no',
             })
           : !view.canSend
             ? t('consequenceOff')
@@ -316,7 +319,7 @@ function Message({
 function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
   const id = useId();
-  const { claims, asks, listedProfile, confirmLogin } = person;
+  const { claims, asks, links, listedProfile, confirmLogin } = person;
   return (
     <section aria-labelledby={id} className="mt-3 flex flex-col gap-1.5">
       <h3 id={id} className="text-meta font-semibold text-text">
@@ -331,10 +334,17 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
             {t('items.nothingOnFile', { competency: ask.name ?? t('items.thisCompetency'), expected: ask.expected })}
           </li>
         ))}
+        {links.map((url, i) => (
+          <li key={`link-${i}`}>
+            {/* A CV link is the recruiter's to see here, never in the message (AIV-P1-500); the item is always sent. */}
+            <Checkbox label={t('items.link')} checked disabled />
+            <span className="block ps-7 font-mono text-meta break-all text-text-2">{url}</span>
+          </li>
+        ))}
         {listedProfile !== null && (
           <li>
             {/* The only item cannot be left out: there would be nothing to send. */}
-            {claims.length === 0 && asks.length === 0 ? (
+            {claims.length === 0 && asks.length === 0 && links.length === 0 ? (
               t('items.listedProfile')
             ) : (
               <Checkbox
@@ -347,7 +357,7 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
         )}
         {confirmLogin && <li>{t('items.confirmLogin')}</li>}
       </ol>
-      {listedProfile !== null && claims.length + asks.length > 0 && (
+      {listedProfile !== null && claims.length + asks.length + links.length > 0 && (
         <p className="text-meta text-text-2">{t('items.leaveOut')}</p>
       )}
     </section>

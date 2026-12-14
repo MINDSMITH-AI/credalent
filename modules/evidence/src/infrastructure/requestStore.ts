@@ -1,11 +1,12 @@
 import { DbQueryError, type Tx } from '@credalent/db/client';
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { EvidenceError } from '../domain/evidence.ts';
-import { WAITING } from '../domain/request.ts';
+import { WAITING, type OpenClaim } from '../domain/request.ts';
 import { heldByLoginCap } from '../domain/repository.ts';
 import type { AnswerStore } from '../application/portal.ts';
 import type { RequestStore } from '../application/requests.ts';
 import {
+  linkRead,
   portalToken,
   profileExpansion,
   repositoryRead,
@@ -21,11 +22,25 @@ import {
  */
 export function requestStore(tx: Tx): RequestStore {
   const withItems = async (row: typeof request.$inferSelect) => {
-    const items = await tx
-      .select({ competencyId: requestItem.competencyId, itemId: requestItem.itemId, claim: requestItem.claim })
+    const rows = await tx
+      .select({
+        competencyId: requestItem.competencyId,
+        itemId: requestItem.itemId,
+        claim: requestItem.claim,
+        sourceId: requestItem.sourceId,
+        url: linkRead.url,
+      })
       .from(requestItem)
+      // A link item's address is read from its link read, never copied onto the item.
+      .leftJoin(
+        linkRead,
+        and(eq(linkRead.workspaceId, requestItem.workspaceId), eq(linkRead.sourceId, requestItem.sourceId)),
+      )
       .where(and(eq(requestItem.workspaceId, row.workspaceId), eq(requestItem.requestId, row.id)))
       .orderBy(asc(requestItem.competencyId));
+    const items = rows.map(({ competencyId, itemId, claim, sourceId, url }): OpenClaim =>
+      sourceId === null ? { competencyId, itemId, claim } : { competencyId, itemId, claim: url ?? '', sourceId },
+    );
     const [listedProfile] = await tx
       .select({ expansionId: requestProfileItem.expansionId, login: profileExpansion.login })
       .from(requestProfileItem)
@@ -44,7 +59,21 @@ export function requestStore(tx: Tx): RequestStore {
     // An item already there (a second click racing the first) is kept as it is: the key holds one per competency.
     const added = await tx
       .insert(requestItem)
-      .values(items.map((i) => ({ ...i, kind: i.itemId === null ? 'ask' : 'claim', workspaceId, requestId }) as const))
+      .values(
+        items.map(
+          (i) =>
+            ({
+              workspaceId,
+              requestId,
+              competencyId: i.competencyId,
+              itemId: i.itemId,
+              sourceId: i.sourceId ?? null,
+              // The address is not stored on the item (request_item_shape_check).
+              claim: i.sourceId ? '' : i.claim,
+              kind: i.sourceId ? 'link' : i.itemId === null ? 'ask' : 'claim',
+            }) as const,
+        ),
+      )
       .onConflictDoNothing()
       .returning({ competencyId: requestItem.competencyId });
     return added.length;

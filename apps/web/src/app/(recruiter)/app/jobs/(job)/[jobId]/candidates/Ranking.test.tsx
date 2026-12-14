@@ -958,6 +958,7 @@ const drafted = ({ candidateId }: { candidateId: string }) =>
       saved: null,
       claims: ['Cut the cost per request by 40%.'],
       asks: [],
+      links: [],
       drafted: { phrases: ['the cost-per-request reduction'], examples: ['a dashboard export'] },
       listedProfile: false,
     },

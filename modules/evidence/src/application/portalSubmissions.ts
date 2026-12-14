@@ -29,6 +29,8 @@ export type RequestAnswers = {
   answered: boolean;
   rows: {
     competencyId: string;
+    /** A link item (AIV-P1-500): `competencyId` is its source id, which names no competency. */
+    linkItem?: true;
     answer: 'file' | 'link' | 'note' | 'cannot_share' | null;
     fileId: string | null;
     link: string | null;
@@ -131,10 +133,14 @@ export async function ingestAnswered(
               kind: 'portal_submission',
             })
           ).sourceId
-        : await queueLinkRead(ports, tx, workspaceId, {
+        : // The same guarded reader and limits as a CV link (AIV-P1-500); `portal` lets the profile list one it refused.
+          // shortcut: a URL already read for this candidate (the CV link itself) makes no new source; re-queue a
+          // not_reachable read when the pilot needs "the page is back up".
+          await queueLinkRead(ports, tx, workspaceId, {
             ...base,
             url: submission.link,
             kind: 'portal_submission',
+            via: 'portal',
           }).then((r) => (r.queued ? r.sourceId : null));
     if (sourceId === null) continue;
     sources++;

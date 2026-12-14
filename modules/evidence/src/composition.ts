@@ -324,6 +324,7 @@ export function createEvidence(
       ...outcomePorts(now),
       mappingStoreFor: mappingStore,
       profileStoreFor: profileExpansionStore,
+      linkStoreFor: linkReadStore,
       ...(approvedRubric && { approvedRubric }),
       followUpSettings: async (ctx) => followUpPolicy(await workspaces.getSettings(ctx)),
       ...(drafting && {

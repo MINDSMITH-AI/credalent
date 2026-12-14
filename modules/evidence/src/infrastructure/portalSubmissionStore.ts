@@ -106,11 +106,35 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
     async scope(workspaceId, candidateId, jobId) {
       const requested = new Map<string, Set<string>>();
       const rows = await tx
-        .select({ sourceId: portalSubmission.sourceId, competencyId: portalSubmission.competencyId })
+        .select({
+          sourceId: portalSubmission.sourceId,
+          competencyId: portalSubmission.competencyId,
+          kind: requestItem.kind,
+          requestJobId: request.jobId,
+        })
         .from(portalSubmission)
+        .innerJoin(
+          request,
+          and(eq(request.workspaceId, portalSubmission.workspaceId), eq(request.id, portalSubmission.requestId)),
+        )
+        .leftJoin(
+          requestItem,
+          and(
+            eq(requestItem.workspaceId, portalSubmission.workspaceId),
+            eq(requestItem.requestId, portalSubmission.requestId),
+            eq(requestItem.competencyId, portalSubmission.competencyId),
+          ),
+        )
         .where(and(eq(portalSubmission.workspaceId, workspaceId), eq(portalSubmission.candidateId, candidateId)));
-      for (const { sourceId, competencyId } of rows)
+      for (const { sourceId, competencyId, kind, requestJobId } of rows) {
+        if (kind === 'link') {
+          // A link item's answer (AIV-P1-500) names no competency: it backs any competency of the request's job, and
+          // none of another job's. SAFETY: an empty set discards every link to it when mapping another job.
+          if (requestJobId !== jobId) requested.set(sourceId, requested.get(sourceId) ?? new Set());
+          continue;
+        }
         requested.set(sourceId, (requested.get(sourceId) ?? new Set()).add(competencyId));
+      }
       const deferred = await tx
         .select({ competencyId: requestAnswer.competencyId })
         .from(requestAnswer)
@@ -184,6 +208,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       const asked = await tx
         .select({
           competencyId: requestItem.competencyId,
+          kind: requestItem.kind,
           link: requestAnswer.link,
           fileId: requestAnswer.fileId,
           // Whether she wrote a note (AIV-P1-286); its words stay in the evidence, never in this read.
@@ -211,6 +236,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         answered,
         rows: asked.map((a) => ({
           competencyId: a.competencyId,
+          // A link item (AIV-P1-500) names no competency: its row is keyed by its source.
+          ...(a.kind === 'link' && { linkItem: true as const }),
           // shortcut: one kind per row (cannot share, then file, link, note), though the page lets her give several; show
           // "A link and a note" if recruiters miss the second.
           answer: !answered

@@ -17,6 +17,8 @@ import { icon } from './icon.tsx';
 // still due, and a request asks only for a profile that could not be read.
 // AIV-P1-470: a work link the CV lists that could not be read is drawn like a listed profile, "Link listed, could not
 // be read: {reason}", a claim counting zero with its "Request evidence"; the links past the cap of 5 are one line.
+// AIV-P1-500: its "Request evidence" asks for the work behind that link (its own request item); a link the candidate
+// sent as an answer and the reader refused is listed the same way, without the button.
 // AIV-P1-469: a link a member added is drawn in the same card, "Linked by you on 12 Dec · Reading…", until its read
 // is done. Adding it says where the work is, never who wrote it: what it backs shows on the evidence cards with its
 // own authorship limit.
@@ -30,6 +32,7 @@ export function ListedProfiles({
   cvLinks = [],
   cvLinksNotRead = 0,
   onRequestEvidence,
+  onRequestLink = null,
 }: {
   claims: ProfileData['listedProfiles'];
   unavailableRepositories: ProfileData['unavailableRepositories'];
@@ -40,6 +43,8 @@ export function ListedProfiles({
   cvLinksNotRead?: number;
   /** "Request evidence", for the members the server allows it; absent, no button is drawn. */
   onRequestEvidence: (() => void) | null;
+  /** "Ask the candidate for this work another way" beside a CV link (AIV-P1-500): that link's request item. */
+  onRequestLink?: ((sourceId: string) => void) | null;
 }) {
   const t = useTranslations();
   return (
@@ -103,16 +108,16 @@ export function ListedProfiles({
               {link.url && <p className="font-mono text-meta break-all text-text-2">{link.url}</p>}
               <p className="max-w-[72ch] text-meta text-text-2">
                 <strong className="font-semibold text-text">{t('candidateProfile.limit')}</strong>{' '}
-                {t('candidateProfile.cvLink.limit')}
+                {t(link.via === 'portal' ? 'candidateProfile.cvLink.limitAnswer' : 'candidateProfile.cvLink.limit')}
               </p>
-              {/* shortcut: opens the candidate's request as it stands, with no item for this link; AIV-P1-500 (#1451) adds it. */}
-              {onRequestEvidence && (
+              {/* A link sent as an answer is not asked about again: the candidate has just been asked (AIV-P1-500). */}
+              {onRequestLink && link.via === 'cv' && (
                 <div>
                   <IconButton
                     // Its own name: the profile's "Request evidence" must stay the only one by that exact name.
                     label={t('candidateProfile.cvLink.request')}
                     icon={<MailQuestion aria-hidden="true" className="size-4" />}
-                    onClick={onRequestEvidence}
+                    onClick={() => onRequestLink(link.sourceId)}
                   />
                 </div>
               )}

@@ -21,6 +21,7 @@ const BADGE: Record<NonNullable<AnswerRow['status']>, StatusBadgeStatus> = {
 
 function Answer({ row }: { row: AnswerRow }) {
   const t = useTranslations('candidateProfile.answers');
+  const name = row.linkItem ? t('linkItem') : row.name;
   const what =
     row.answer === 'file'
       ? (row.fileName ?? t('file'))
@@ -34,13 +35,13 @@ function Answer({ row }: { row: AnswerRow }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-3 first:border-t-0">
       <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-        <span className="text-body font-medium text-text">{row.name}</span>
+        <span className="text-body font-medium text-text">{name}</span>
         <span className="text-meta text-text-2">
           {row.answeredAt && row.answer ? t('given', { what, at: row.answeredAt }) : what}
         </span>
       </span>
       {row.status && <StatusBadge status={BADGE[row.status]} label={t(`status.${row.status}`)} />}
-      {row.status === 'used' && (
+      {row.status === 'used' && !row.linkItem && (
         <a
           href={`#${competencyAnchor(row.competencyId)}`}
           className="inline-flex min-h-10 items-center text-meta text-text underline underline-offset-2 pointer-coarse:min-h-11"
@@ -56,7 +57,7 @@ function Answer({ row }: { row: AnswerRow }) {
           rel="noopener noreferrer"
           className="inline-flex min-h-10 items-center text-meta font-medium text-text underline underline-offset-2 pointer-coarse:min-h-11"
         >
-          {t('inspect')} <span className="sr-only">{t('inspectWhat', { competency: row.name })}</span>
+          {t('inspect')} <span className="sr-only">{t('inspectWhat', { competency: name })}</span>
         </a>
       )}
     </li>

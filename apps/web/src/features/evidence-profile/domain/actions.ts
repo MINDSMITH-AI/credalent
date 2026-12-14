@@ -75,6 +75,8 @@ export type ProfileActions = {
   requestedAt?: string | null;
   /** Per competency nothing backs (AIV-P1-455): its request preview, asking for that competency; absent when not offered. */
   requestCompetency?: ((competencyId: string) => void) | null;
+  /** Beside a CV link that could not be read (AIV-P1-500): its request preview, asking for the work behind that link. */
+  requestLink?: ((sourceId: string) => void) | null;
   previous: string | null;
   next: string | null;
 };
