@@ -388,7 +388,7 @@ describe('Feature: Request evidence offers an unreadable CV link as an item (AIV
     ]);
   });
 
-  // SAFETY: mutation check: portalSubmissionStore.scope stopped freeing a link item's source (`eq(requestItem.kind, 'link')` changed) -> this test failed (the answer mapped to no competency)
+  // SAFETY: mutation check: deleted the `kind === 'link'` branch in portalSubmissionStore.scope -> this test failed (the answer was restricted to its own key and mapped to no competency)
   it('Scenario: He answers with a link that the same reader reads; the CV link still counts zero', async () => {
     expect(
       await portal.saveAnswers(
@@ -425,13 +425,16 @@ describe('Feature: Request evidence offers an unreadable CV link as an item (AIV
       payload: { candidateId: tarek, jobId: JOB2 },
       correlationId: null,
     };
+    const settled: string[] = [];
     await consumer.handle({
       body: envelope,
       deliveryCount: 1,
-      complete: async () => undefined,
-      abandon: async () => undefined,
+      complete: async () => void settled.push('complete'),
+      abandon: async () => void settled.push('abandon'),
       deadLetter: async (reason) => Promise.reject(new Error(reason)),
     } satisfies Delivery);
+    // The mapping really ran: an abandoned or rescheduled run would leave the other job empty for the wrong reason.
+    expect(settled).toEqual(['complete']);
     const other = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, tarek, JOB2));
     expect(other.filter((i) => i.competencies.some((c) => c.jobId === JOB2))).toEqual([]);
     // The request's own job still has it.
@@ -487,7 +490,7 @@ describe('Feature: migration 0055 on a database that already has claim and ask i
     ),
     'utf8',
   );
-  it('keeps every existing item and enforces the new shape afterwards', async () => {
+  it('keeps every existing item', async () => {
     const sara = await person('Sara Al Qahtani');
     const claimed = await as(w1, (ctx) =>
       evidence.recordEvidence(ctx, {

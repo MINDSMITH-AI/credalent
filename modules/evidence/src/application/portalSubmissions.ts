@@ -134,6 +134,8 @@ export async function ingestAnswered(
             })
           ).sourceId
         : // The same guarded reader and limits as a CV link (AIV-P1-500); `portal` lets the profile list one it refused.
+          // shortcut: a URL already read for this candidate (the CV link itself) makes no new source; re-queue a
+          // not_reachable read when the pilot needs "the page is back up".
           await queueLinkRead(ports, tx, workspaceId, {
             ...base,
             url: submission.link,
