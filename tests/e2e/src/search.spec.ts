@@ -109,8 +109,8 @@ test('Scenario: The query never travels in the URL', async ({ page }) => {
   page.on('request', (request) => urls.push(request.url()));
   await signIn(page, { email: AP });
   await page.goto('/app');
-  const palette = await search(page, 'Fatima');
-  await expect(palette.getByRole('link', { name: /^Fatima Al Hammadi/ }).first()).toBeVisible();
+  const palette = await search(page, 'Sara');
+  await expect(palette.getByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' })).toBeVisible();
   expect(urls.filter((url) => url.includes('Sara'))).toEqual([]);
   expect(page.url()).not.toContain('Sara');
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
@@ -151,8 +151,8 @@ test('Scenario: A nonsense query finds nothing: "zzqxv" shows Nothing found', as
 test('Scenario: A name search lists that person first and no unrelated evidence', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app');
-  const palette = await search(page, 'Sara');
-  await expect(palette.getByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' })).toBeVisible();
+  const palette = await search(page, 'Fatima');
+  await expect(palette.getByRole('link', { name: /^Fatima Al Hammadi/ }).first()).toBeVisible();
   for (const other of ['Arjun Menon', 'Priya Nair', 'Daniel Novak', 'Youssef Aziz'])
     await expect(palette.getByRole('region', { name: 'Evidence' }).getByText(other)).toHaveCount(0);
 });
