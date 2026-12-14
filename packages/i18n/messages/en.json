@@ -33,7 +33,7 @@
       },
       "where": {
         "title": "Where it is stored",
-        "body": "Credalent’s database and files are in Microsoft Azure UAE North, in the UAE. Recruiters’ sign-in details are held by Microsoft’s directory service, which may be outside the UAE. If a recruiter’s workspace turns on the ChatGPT or Claude connector, what that recruiter asks their assistant for goes to OpenAI or Anthropic outside the UAE; the connector’s settings list exactly what. Your contact details stay private from a client or hiring owner until you accept an introduction."
+        "body": "Credalent’s database and files are in Microsoft Azure UAE North, in the UAE. Recruiters’ sign-in details are held by Microsoft’s directory service, which may be outside the UAE. If a recruiter’s workspace turns on the ChatGPT or Claude connector, what that recruiter asks their assistant for goes to OpenAI or Anthropic outside the UAE. The connector’s settings list exactly what. Your contact details stay private from a client or hiring owner until you accept an introduction."
       },
       "ai": {
         "title": "How we use AI",
