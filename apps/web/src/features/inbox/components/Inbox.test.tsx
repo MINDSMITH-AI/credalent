@@ -436,3 +436,17 @@ describe('Inbox first pass', () => {
     expect(screen.queryByRole('button', { name: /Run first pass/ })).toBeNull();
   });
 });
+
+describe('Scenario: "Add CVs from this chat" on the Inbox (AIV-P1-530)', () => {
+  it('is a button that opens Add CVs, never a question to the assistant; offered only when there is a job', async () => {
+    const onAsk = vi.fn();
+    const onAddCvs = vi.fn();
+    show(<Inbox view={ready()} onAsk={onAsk} onAddCvs={onAddCvs} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add CVs from this chat' }));
+    expect(onAddCvs).toHaveBeenCalledOnce();
+    expect(onAsk).not.toHaveBeenCalled();
+    cleanup();
+    show(<Inbox view={ready()} onAsk={onAsk} />);
+    expect(screen.queryByText('Add CVs from this chat')).toBeNull();
+  });
+});

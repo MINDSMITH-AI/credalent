@@ -252,3 +252,24 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
     });
   });
 });
+
+describe('Scenario: "Add CVs from this chat" works and changes nothing without confirmation (AIV-P1-530)', () => {
+  it('opens the Add CVs dialog, which previews and waits for the confirmation; nothing else is called', async () => {
+    const calls: unknown[] = [];
+    const onAsk = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <AddCvs
+          view={base}
+          hrefs={{ results: '/r' as Route, sheet: '/s' as Route, inbox: '/i' as Route, rubric: '/g' as Route }}
+          onFiles={() => {}}
+          onAsk={onAsk}
+          upload={{ ...upload, onOpenChange: (open) => calls.push(open), onSubmit: () => calls.push('submit') }}
+        />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add CVs from this chat' }));
+    expect(calls).toEqual([true]);
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+});

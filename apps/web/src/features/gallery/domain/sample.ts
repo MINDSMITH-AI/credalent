@@ -115,6 +115,24 @@ export const sample = {
     lead: 'One line on what the page is for.',
     action: 'Add a job',
     back: 'Settings',
+    system: 'Page system: assistant strip that can be hidden, then the toolbar',
+    agent: {
+      prompt: 'Ask Credalent, or let your agent do it',
+      suggestion: 'Which job is furthest behind?',
+      can: 'List your jobs',
+      hideLabel: 'Hide Ask Credalent',
+      showLabel: 'Ask Credalent',
+      hiddenHint: 'The assistant strip is hidden. This brings it back.',
+      alsoLabel: 'Your agent can also:',
+    },
+    toolbar: 'Filter jobs',
+    tabs: [
+      { value: 'active', label: 'Active', count: 5 },
+      { value: 'closed', label: 'Closed', count: 2 },
+    ],
+    search: 'Search by name',
+    selectLabel: 'Client',
+    options: [{ value: '', label: 'All clients' }],
   },
   // AIV-P1-358: five filter tabs that scroll on a phone, and a header's Actions menu with one primary.
   phone: {

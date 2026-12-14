@@ -10,6 +10,7 @@ import {
   parseTheme,
   shellMember,
   switcherOptions,
+  agentHiddenCookie,
   themeCookie,
   type Member,
   type SwitcherOption,
@@ -62,6 +63,10 @@ export async function sidebarClients(): Promise<{ id: string; name: string }[] |
 export async function switcherWorkspaces(member: Member): Promise<SwitcherOption[] | null> {
   const userId = await getSessionUserId();
   return userId ? switcherOptions(member.workspace.id, await getWorkspaces().listMyWorkspaces(userId)) : null;
+}
+
+export async function readAgentHidden() {
+  return (await cookies()).has(agentHiddenCookie);
 }
 
 export async function readTheme() {

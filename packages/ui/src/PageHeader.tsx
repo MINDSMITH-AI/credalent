@@ -18,17 +18,21 @@ export type PageHeaderProps = {
 /** The header every recruiter page starts with (AIV-P1-338): back link, H1, one line, actions. */
 export function PageHeader({ breadcrumb, title, description, actions, as: Title = 'h1', actionsTop }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-col gap-2.5">
+    <div className="mb-6 flex flex-col gap-2">
       {breadcrumb}
       <div
-        className={`flex flex-col gap-3 md:flex-row ${actionsTop ? 'md:items-start' : 'md:items-end'} md:justify-between md:gap-4`}
+        className={`flex flex-col gap-3 md:flex-row ${actionsTop ? 'md:items-start' : 'md:items-center'} md:justify-between md:gap-4`}
       >
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <Title className="font-display text-title tracking-tight">{title}</Title>
           {/* Full width, not a reading measure: a Jobs intro stays on one line (AIV-P1-525). */}
           {description && <div className="text-meta text-text-3">{description}</div>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2 md:shrink-0 md:justify-end">{actions}</div>}
+        {/* Hidden while it holds no button; a hidden `Agent` puts its reopen button first (AIV-P1-530). */}
+        <div className="flex flex-wrap gap-2 hidden-without-controls md:shrink-0 md:justify-end">
+          <div data-agent-reopen className="contents" />
+          {actions}
+        </div>
       </div>
     </div>
   );

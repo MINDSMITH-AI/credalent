@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName, PageHeader } from '@credalent/ui';
+import { buttonClassName, PageLayout } from '@credalent/ui';
 import Link from 'next/link';
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { hiresOf } from '@/features/insights/domain/value.ts';
@@ -25,28 +25,27 @@ export default async function ValuePage() {
   if (!data) return null;
   const { headline, metrics } = data;
   return (
-    <>
-      <PageHeader
-        title={t('shell.nav.value')}
-        description={t('value.headline', {
-          activeJobs: headline.activeJobs,
-          approved: headline.approved,
-          hires: metrics.status === 'ready' ? hiresOf(metrics.northStar) : 0,
-          date: headline.asOf,
-        })}
-        actions={
-          <>
-            {/* AIV-P1-326: the jobs are on Jobs; Value no longer repeats them in an Active jobs table. */}
-            <Link href="/app/jobs" className={buttonClassName('secondary')}>
-              {t('value.seeJobs')}
-            </Link>
-            <Link href="/app/jobs/new" className={buttonClassName('primary')}>
-              {t('value.addJob')}
-            </Link>
-          </>
-        }
-      />
+    <PageLayout
+      title={t('shell.nav.value')}
+      description={t('value.headline', {
+        activeJobs: headline.activeJobs,
+        approved: headline.approved,
+        hires: metrics.status === 'ready' ? hiresOf(metrics.northStar) : 0,
+        date: headline.asOf,
+      })}
+      actions={
+        <>
+          {/* AIV-P1-326: the jobs are on Jobs; Value no longer repeats them in an Active jobs table. */}
+          <Link href="/app/jobs" className={buttonClassName('secondary')}>
+            {t('value.seeJobs')}
+          </Link>
+          <Link href="/app/jobs/new" className={buttonClassName('primary')}>
+            {t('value.addJob')}
+          </Link>
+        </>
+      }
+    >
       <ValueClient data={data} canSendEvidence={outboundOn()} followUpPolicy={await loadFollowUpPolicy()} />
-    </>
+    </PageLayout>
   );
 }

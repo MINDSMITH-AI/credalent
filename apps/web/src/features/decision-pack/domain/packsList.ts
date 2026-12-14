@@ -21,6 +21,13 @@ export type PacksListRow = {
   waiting: boolean;
 };
 
+export const PACK_FILTERS = ['all', 'notShared', 'waiting', 'decided'] as const;
+export type PackFilter = (typeof PACK_FILTERS)[number];
+
+/** The toolbar's tabs, over the rows already loaded (AIV-P1-530). */
+export const inPackFilter = (rows: PacksListRow[], filter: PackFilter) =>
+  filter === 'all' ? rows : rows.filter((row) => (filter === 'notShared' ? row.shared.state === 'none' : row[filter]));
+
 /** The table's columns, in order; the component adds each header from `packsList.columns`. */
 export const PACKS_COLUMNS = ['job', 'pack', 'candidates', 'prepared', 'shared', 'decision'] as const;
 

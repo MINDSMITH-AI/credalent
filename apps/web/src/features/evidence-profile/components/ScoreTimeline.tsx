@@ -3,7 +3,7 @@
 import type { Strength } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { Card, Chip } from '@credalent/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HistoryView } from '../domain/history.ts';
 import { icon } from './icon.tsx';
 import { AboveRange } from './ScoreHistory.tsx';
@@ -50,7 +50,9 @@ const chat = icon(
   </>,
 );
 
-const W = 1000;
+/** A step's column, so chart point i sits over step i; the chart is never narrower than this. */
+const COLUMN = 104;
+const MIN_W = 1000;
 const H = 170;
 /** A score's height in the chart: 0 at the baseline, 100 at the top. */
 const yOf = (score: number) => 150 - score * 1.15;
@@ -63,6 +65,11 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
   // The history is newest first; the line runs from the first step to the last.
   const ordered = steps.toReversed();
   const [picked, setPicked] = useState(ordered.length - 1);
+  // A long history opens on its newest step.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
+  }, []);
   const at = Math.min(picked, ordered.length - 1);
   const strength = (value: Strength | null) => tEvidence(`strength.${value ?? 'none'}`);
   const first = ordered[0];
@@ -79,7 +86,8 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
         ? tTime(step.to === 0 ? 'start' : 'first')
         : tTime('evidence');
   const delta = (step: (typeof ordered)[number]) => (step.from === null ? null : step.to - step.from);
-  const x = (i: number) => (ordered.length === 1 ? W / 2 : 83 + (i * (W - 2 * 83)) / (ordered.length - 1));
+  const width = Math.max(MIN_W, ordered.length * COLUMN);
+  const x = (i: number) => ((i + 0.5) * width) / ordered.length;
   const pointsOf = ordered.map((step, i) => `${x(i)},${yOf(step.to)}`);
   const current = ordered[at];
   if (!current) return null;
@@ -100,83 +108,87 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
             <span className="text-meta text-text-2">{tTime('span', { days })}</span>
           </p>
         </div>
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart has no HTML tag; ARIA img names it
-          role="img"
-          aria-label={tTime('chart', { scores: ordered.map((step) => step.to).join(', ') })}
-          className="block h-auto w-full"
-        >
-          {[0, 50, 100].map((score) => (
-            <g key={score}>
-              <line x1="40" x2={W} y1={yOf(score)} y2={yOf(score)} strokeWidth="1" className="stroke-border" />
-              <text x="32" y={yOf(score) + 4} textAnchor="end" fontSize="11" className="fill-text-3">
-                {score}
-              </text>
-            </g>
-          ))}
-          <polyline points={pointsOf.join(' ')} fill="none" strokeWidth="2.5" className="stroke-score-fill" />
-          {ordered.map((step, i) => (
-            <g key={`${i}:${step.at}`}>
-              <circle
-                cx={x(i)}
-                cy={yOf(step.to)}
-                r={i === ordered.length - 1 ? 7 : 5}
-                strokeWidth="2"
-                className={i === at ? 'fill-score-fill stroke-score-fill' : 'fill-surface stroke-score-fill'}
-              />
-              <text
-                x={x(i)}
-                y={yOf(step.to) - 12}
-                textAnchor="middle"
-                fontSize="12"
-                fontWeight="700"
-                className="fill-text"
-              >
-                {step.to}
-              </text>
-            </g>
-          ))}
-        </svg>
-        <ol
-          aria-label={tTime('steps')}
-          // shortcut: a long history scrolls sideways, one column per step; a wrapping layout when histories grow past ~12 steps.
-          className="grid gap-1 overflow-x-auto"
-          style={{ gridTemplateColumns: `repeat(${ordered.length}, minmax(5.5rem, 1fr))` }}
-        >
-          {ordered.map((step, i) => {
-            const d = delta(step);
-            return (
-              <li key={`${i}:${step.at}`} className="flex justify-center">
-                <button
-                  type="button"
-                  aria-pressed={i === at}
-                  onClick={() => setPicked(i)}
-                  className="flex min-h-11 min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-card px-1 pb-2 text-center text-text"
-                >
-                  <span
-                    className={`mb-1 grid size-10 place-items-center rounded-full ring-2 ring-score-fill ${
-                      i === at ? 'bg-panel text-on-panel' : 'bg-surface'
-                    }`}
+        {/* Chart and steps share one scroller. The padding keeps a step's focus ring clear of its clip. */}
+        <div ref={scroller} className="overflow-x-auto pt-2">
+          <div style={{ minWidth: ordered.length * COLUMN }}>
+            <svg
+              viewBox={`0 0 ${width} ${H}`}
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart has no HTML tag; ARIA img names it
+              role="img"
+              aria-label={tTime('chart', { scores: ordered.map((step) => step.to).join(', ') })}
+              className="block h-auto w-full"
+            >
+              {[0, 50, 100].map((score) => (
+                <g key={score}>
+                  <line x1="40" x2={width} y1={yOf(score)} y2={yOf(score)} strokeWidth="1" className="stroke-border" />
+                  <text x="32" y={yOf(score) + 4} textAnchor="end" fontSize="11" className="fill-text-3">
+                    {score}
+                  </text>
+                </g>
+              ))}
+              <polyline points={pointsOf.join(' ')} fill="none" strokeWidth="2.5" className="stroke-score-fill" />
+              {ordered.map((step, i) => (
+                <g key={`${i}:${step.at}`}>
+                  <circle
+                    cx={x(i)}
+                    cy={yOf(step.to)}
+                    r={i === ordered.length - 1 ? 7 : 5}
+                    strokeWidth="2"
+                    className={i === at ? 'fill-score-fill stroke-score-fill' : 'fill-surface stroke-score-fill'}
+                  />
+                  <text
+                    x={x(i)}
+                    y={yOf(step.to) - 12}
+                    textAnchor="middle"
+                    fontSize="12"
+                    fontWeight="700"
+                    className="fill-text"
                   >
-                    {step.kind === 'interview' ? chat : step.from === null && step.to === 0 ? doc : link}
-                  </span>
-                  <span className="text-meta text-text-2">{tTime('on', { at: new Date(step.at) })}</span>
-                  <b className="text-body">{title(step)}</b>
-                  <span className="text-meta font-bold text-text tabular-nums">
-                    {d === null
-                      ? tTime('startWord')
-                      : d === 0
-                        ? tTime('flat')
-                        : d > 0
-                          ? tTime('up', { n: d })
-                          : tTime('down', { n: -d })}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+                    {step.to}
+                  </text>
+                </g>
+              ))}
+            </svg>
+            <ol
+              aria-label={tTime('steps')}
+              className="grid"
+              style={{ gridTemplateColumns: `repeat(${ordered.length}, minmax(0, 1fr))` }}
+            >
+              {ordered.map((step, i) => {
+                const d = delta(step);
+                return (
+                  <li key={`${i}:${step.at}`} className="flex justify-center">
+                    <button
+                      type="button"
+                      aria-pressed={i === at}
+                      onClick={() => setPicked(i)}
+                      className="flex min-h-11 min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-card px-1 pb-2 text-center text-text"
+                    >
+                      <span
+                        className={`mb-1 grid size-10 place-items-center rounded-full border-2 border-score-fill ${
+                          i === at ? 'bg-panel text-on-panel' : 'bg-surface'
+                        }`}
+                      >
+                        {step.kind === 'interview' ? chat : step.from === null && step.to === 0 ? doc : link}
+                      </span>
+                      <span className="text-meta text-text-2">{tTime('on', { at: new Date(step.at) })}</span>
+                      <b className="text-body">{title(step)}</b>
+                      <span className="text-meta font-bold text-text tabular-nums">
+                        {d === null
+                          ? tTime('startWord')
+                          : d === 0
+                            ? tTime('flat')
+                            : d > 0
+                              ? tTime('up', { n: d })
+                              : tTime('down', { n: -d })}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
         <div className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
           <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
             <b className="text-card text-text">

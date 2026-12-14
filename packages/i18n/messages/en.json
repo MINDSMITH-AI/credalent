@@ -699,6 +699,12 @@
     "sources": "{count, plural, one {# source} other {# sources}}"
   },
   "shell": {
+    "agentBanner": {
+      "hide": "Hide Ask Credalent",
+      "show": "Ask Credalent",
+      "hint": "The assistant strip is hidden. This brings it back.",
+      "also": "Your agent can also:"
+    },
     "titleTemplate": "%s · Credalent",
     "skipToContent": "Skip to content",
     "wordmark": "Credalent",
@@ -3027,6 +3033,7 @@
     "retry": "Try again"
   },
   "account": {
+    "description": "Your profile and the apps connected to it.",
     "profile": {
       "title": "Profile",
       "displayName": "Display name",
@@ -4383,8 +4390,15 @@
     }
   },
   "packsList": {
-    "waitingOnly": "Showing the packs waiting for a decision.",
-    "allPacks": "All packs",
+    "description": "{count, plural, one {# decision pack} other {# decision packs}}. {waiting, plural, =0 {None is waiting for a decision.} one {# is waiting for a decision.} other {# are waiting for a decision.}}",
+    "filterLabel": "Filter packs",
+    "filters": {
+      "all": "All",
+      "notShared": "Not shared",
+      "waiting": "Waiting",
+      "decided": "Decided"
+    },
+    "emptyFilter": "No packs under this tab.",
     "caption": "Decision packs in this workspace",
     "columns": {
       "job": "Job",
@@ -5995,6 +6009,7 @@
     }
   },
   "roundPlan": {
+    "pageDescription": "The interview rounds every job starts with.",
     "breadcrumb": "Settings",
     "pageTitle": "Interview rounds",
     "title": "Interview rounds",

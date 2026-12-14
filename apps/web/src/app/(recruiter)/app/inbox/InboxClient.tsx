@@ -4,8 +4,9 @@ import type { FollowUpPolicy } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { PageHeader } from '@credalent/ui';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useAskAssistant } from '@/features/assistant';
+import { AddCvsChooser } from '@/features/desk/components/AddCvsChooser.tsx';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { Inbox } from '@/features/inbox/components/Inbox.tsx';
@@ -46,6 +47,10 @@ export function InboxClient({
   const bulk = useInboxBulkController(data.rows);
   const firstPass = useFirstPassController(data.rows);
   const removal = useRemoveFromJobController();
+  // "Add CVs from this chat": CVs are added to a job, so it asks which; that job's Add CVs previews and confirms.
+  const [choosing, setChoosing] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const jobs = data.jobs ?? [];
   // A new view clears the selection, so a preview never moves someone the view does not show (BulkActionBar contract).
   const onViewChange = (next: string) => {
     bulk.clearSelection();
@@ -91,6 +96,14 @@ export function InboxClient({
         view={{ ...view, onViewChange }}
         bulk={bulkView}
         onAsk={onAsk}
+        onAddCvs={
+          jobs.length > 0
+            ? () => {
+                opener.current = document.activeElement as HTMLElement | null;
+                setChoosing(true);
+              }
+            : undefined
+        }
         firstPass={firstPass}
         request={{
           onOpen: (row) => {
@@ -115,6 +128,15 @@ export function InboxClient({
             }}
           />
         }
+      />
+      <AddCvsChooser
+        jobs={jobs}
+        open={choosing}
+        onOpenChange={setChoosing}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          opener.current?.focus();
+        }}
       />
     </>
   );

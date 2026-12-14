@@ -94,15 +94,13 @@ test('an interviewer cannot open Candidates: not found, and no link in the sideb
 
 // AIV-P2-139: "All people". The seeded workspace has fewer than 50 people, so the next page is covered by the
 // integration test (no repeats, no gaps) and the component test, not here.
-test('Scenario: All people, by keyboard: everyone once, where they are, no score, kept on reload', async ({ page }) => {
+test('Scenario: All people: everyone once, where they are, no score, kept on reload', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/candidates');
-  await expect(page.getByRole('radio', { name: 'In a live process' })).toBeChecked();
-  const live = page.getByRole('radio', { name: 'In a live process' });
-  await hydrated(live);
-  await live.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: 'All people' })).toBeChecked();
+  const show = page.getByRole('combobox', { name: 'Show' });
+  await expect(show).toHaveValue('live');
+  await hydrated(show);
+  await show.selectOption('all');
   await expect(page).toHaveURL(/\/app\/candidates\?view=all$/);
 
   const sara = personRow(page, 'Sara Al Qahtani');
@@ -116,7 +114,7 @@ test('Scenario: All people, by keyboard: everyone once, where they are, no score
   await expect(page.getByText('Observed', { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('radio', { name: 'All people' })).toBeChecked();
+  await expect(show).toHaveValue('all');
   await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
 });
 

@@ -28,7 +28,7 @@ import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
 import { loadMembers } from '@/features/members/services/loadMembers.ts';
 import { type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
-import { Chip, Note, PageHeader } from '@credalent/ui';
+import { Chip, Note, PageLayout } from '@credalent/ui';
 import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 'lucide-react';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getJobs } from '@/server/jobs';
@@ -157,10 +157,9 @@ export default async function SettingsPage() {
     toggleLabel: t('settings.areas.toggle', { name: tArea(area.id) }),
   }));
   return (
-    <>
-      <PageHeader title={t('settings.title')} description={t('settings.description')} />
+    <PageLayout title={t('settings.title')} description={t('settings.description')}>
       {!canEdit && (
-        <p className="mb-6 max-w-3xl rounded-card border border-border bg-surface-subtle p-4 text-body">
+        <p className="max-w-3xl rounded-card border border-border bg-surface-subtle p-4 text-body">
           {t('settings.readOnly')}
         </p>
       )}
@@ -168,6 +167,6 @@ export default async function SettingsPage() {
         areas={areas}
         agent={{ prompt: t('settings.agent.prompt'), suggestion: t('settings.agent.invite') }}
       />
-    </>
+    </PageLayout>
   );
 }

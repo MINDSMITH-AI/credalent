@@ -41,10 +41,11 @@ export default async function CandidatesPage({
           </Link>
         }
       />
-      <div className="flex flex-col gap-4">
-        <ViewSwitchClient value={view} />
-        {data ? <PeopleClient data={data} /> : <AllPeopleClient />}
-      </div>
+      {data ? (
+        <PeopleClient data={data} show={<ViewSwitchClient value={view} />} />
+      ) : (
+        <AllPeopleClient show={<ViewSwitchClient value={view} />} />
+      )}
     </>
   );
 }

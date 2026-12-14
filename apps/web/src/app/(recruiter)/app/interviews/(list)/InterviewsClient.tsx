@@ -18,7 +18,7 @@ import { useStartController } from '@/features/interviews/hooks/useStartControll
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, PageHeader } from '@credalent/ui';
+import { Agent, Button, PageHeader, Toolbar } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
@@ -74,88 +74,85 @@ export function InterviewsClient({
   return (
     <TimeOfferActions value={{ offer: data.interviewers && offer, reminder }}>
       {withCalendar && (
-        <>
-          <PageHeader
-            title={t('shell.nav.interviews')}
-            description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
-            actions={
-              <>
-                <ShowControl view={calendar} />
-                {canSchedule && (
-                  <Button variant="primary" onClick={() => schedule.onPick(toSchedule)}>
-                    <PlusIcon />
-                    {t('interviews.calendar.schedule')}
-                  </Button>
-                )}
-              </>
-            }
-          />
-          {/* The assistant strip (R-Interviews.dc.html), for who may ask. */}
-          {ask && (
-            <Agent
-              className="mb-6"
-              prompt={t('interviews.agent.ask')}
-              suggestions={[{ id: 'ready', label: t('interviews.agent.scheduleReady') }]}
-              onSelect={() => ask(t('interviews.agent.scheduleReady'))}
-              actions={[
-                t('mcp.titles.list_interviews_to_schedule'),
-                t('mcp.titles.schedule_interview'),
-                t('mcp.titles.send_interview_invitation'),
-              ]}
-              confirmNote={t('mcp.confirm.nothingChanges')}
-            />
-          )}
-        </>
+        <PageHeader
+          title={t('shell.nav.interviews')}
+          description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
+          actions={
+            canSchedule && (
+              <Button variant="primary" onClick={() => schedule.onPick(toSchedule)}>
+                <PlusIcon />
+                {t('interviews.calendar.schedule')}
+              </Button>
+            )
+          }
+        />
       )}
-      <InterviewsList
-        view={{
-          ...useInterviewsController(data),
-          schedule: canSchedule,
-          // Who may schedule may set the link (AIV-P1-197); the interviews module decides again.
-          meetingLink: data.interviewers && meetingLink,
-          // Adding an interviewer or marking one not taking part (AIV-P1-281): who may schedule.
-          panel: data.interviewers && panel,
-          start,
-          planNext,
-        }}
-        empty={empty}
-        {...(showJob === false && { showJob })}
-        {...(withCalendar && {
-          stacked: calendar.narrow,
-          onScheduleClosed: calendar.onDialogClosed,
-          calendar: <CalendarSection view={calendar} schedule={canSchedule} selectedId={SELECTED_ID} />,
-        })}
-        panelGuest={
-          panel.row && (
-            <InviteOwnerDialog
-              guest
-              view={panelGuest}
-              jobTitle={panel.row.job}
-              outbound={data.canInvite}
-              trigger={
-                <Button type="button" variant="secondary" className="self-start">
-                  {t('members.owner.guestTitle')}
-                </Button>
-              }
-            />
-          )
-        }
-        guest={
-          schedule.row && (
-            <InviteOwnerDialog
-              guest
-              view={guest}
-              jobTitle={schedule.row.job}
-              outbound={data.canInvite}
-              trigger={
-                <Button type="button" variant="secondary" className="self-start">
-                  {t('members.owner.guestTitle')}
-                </Button>
-              }
-            />
-          )
-        }
-      />
+      <div className="flex flex-col gap-6">
+        {/* The assistant strip (R-Interviews.dc.html), for who may ask. */}
+        {withCalendar && ask && (
+          <Agent
+            prompt={t('interviews.agent.ask')}
+            suggestions={[{ id: 'ready', label: t('interviews.agent.scheduleReady') }]}
+            onSelect={() => ask(t('interviews.agent.scheduleReady'))}
+            actions={[
+              t('mcp.titles.list_interviews_to_schedule'),
+              t('mcp.titles.schedule_interview'),
+              t('mcp.titles.send_interview_invitation'),
+            ]}
+            confirmNote={t('mcp.confirm.nothingChanges')}
+          />
+        )}
+        {withCalendar && <Toolbar label={t('interviews.calendar.showLabel')} end={<ShowControl view={calendar} />} />}
+        <InterviewsList
+          view={{
+            ...useInterviewsController(data),
+            schedule: canSchedule,
+            // Who may schedule may set the link (AIV-P1-197); the interviews module decides again.
+            meetingLink: data.interviewers && meetingLink,
+            // Adding an interviewer or marking one not taking part (AIV-P1-281): who may schedule.
+            panel: data.interviewers && panel,
+            start,
+            planNext,
+          }}
+          empty={empty}
+          {...(showJob === false && { showJob })}
+          {...(withCalendar && {
+            stacked: calendar.narrow,
+            onScheduleClosed: calendar.onDialogClosed,
+            calendar: <CalendarSection view={calendar} schedule={canSchedule} selectedId={SELECTED_ID} />,
+          })}
+          panelGuest={
+            panel.row && (
+              <InviteOwnerDialog
+                guest
+                view={panelGuest}
+                jobTitle={panel.row.job}
+                outbound={data.canInvite}
+                trigger={
+                  <Button type="button" variant="secondary" className="self-start">
+                    {t('members.owner.guestTitle')}
+                  </Button>
+                }
+              />
+            )
+          }
+          guest={
+            schedule.row && (
+              <InviteOwnerDialog
+                guest
+                view={guest}
+                jobTitle={schedule.row.job}
+                outbound={data.canInvite}
+                trigger={
+                  <Button type="button" variant="secondary" className="self-start">
+                    {t('members.owner.guestTitle')}
+                  </Button>
+                }
+              />
+            )
+          }
+        />
+      </div>
       <TimeOfferDialog view={offer} />
     </TimeOfferActions>
   );

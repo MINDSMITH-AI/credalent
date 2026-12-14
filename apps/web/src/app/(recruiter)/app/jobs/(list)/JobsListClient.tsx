@@ -1,6 +1,6 @@
 'use client';
 
-import { JobsList, JobsTabs } from '@/features/jobs-list/components/JobsList.tsx';
+import { JobsList } from '@/features/jobs-list/components/JobsList.tsx';
 import type { ClientOption, JobRow } from '@/features/jobs-list/domain/jobsList.ts';
 import { useJobsListController } from '@/features/jobs-list/hooks/useJobsListController.ts';
 import { JobsHeader } from './JobsHeader.tsx';
@@ -14,7 +14,5 @@ type Props = {
 
 export function JobsListClient({ header, rows, clients, canImport }: Props) {
   const view = useJobsListController(rows, clients);
-  return (
-    <JobsList view={view} canImport={canImport} header={<JobsHeader {...header} tabs={<JobsTabs view={view} />} />} />
-  );
+  return <JobsList view={view} canImport={canImport} header={<JobsHeader {...header} />} />;
 }

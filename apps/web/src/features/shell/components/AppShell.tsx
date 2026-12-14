@@ -481,7 +481,7 @@ export function AppShell({
         id="content"
         data-page-shell
         tabIndex={-1}
-        className="w-full px-[clamp(1rem,3vw,2rem)] pt-6 pb-14 lg:col-start-2"
+        className="mx-auto w-full max-w-[1360px] px-4 pt-8 pb-12 md:px-9 lg:col-start-2"
       >
         {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
         {member?.workspace.status === 'suspended' && <Note className="mb-6 max-w-none">{t('paused')}</Note>}

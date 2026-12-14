@@ -138,6 +138,7 @@ describe('Scenario: Empty inbox', () => {
     expect(toInbox([{ ...QA, applications: [] }], worthYourTime)).toEqual({
       rows: [],
       worth: [],
+      jobs: [{ id: QA.id, title: QA.title }],
     });
   });
 });
