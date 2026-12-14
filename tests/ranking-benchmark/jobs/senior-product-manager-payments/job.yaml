@@ -1,0 +1,16 @@
+title: Senior Product Manager, Payments
+jobType: product_management
+team: Product
+location: Dubai Internet City
+repository: false
+description: |
+  We run a buy-now-pay-later product used at checkout by merchants across the Gulf, and the next release changes how failed and retried payments are handled. We are hiring a senior product manager to lead that work from research through launch.
+
+  You will talk to merchants and operations teams, turn what you hear into a clear decision, and agree the success targets with engineering and design before anything is built. We want someone who can show the numbers from products they shipped and explain the trade-offs they made along the way.
+successStatement: By the next payments release, a feature they led is live with merchants, and its adoption and failure rates are measured against the targets agreed before launch.
+competencies:
+  - { name: Discovery to decision, evidence: Research write-ups that show how evidence became a decision, weight: 30, level: 4, type: mandatory }
+  - { name: Outcomes with metrics, evidence: Before-and-after numbers tied to something shipped, weight: 30, level: 4, type: mandatory }
+  - { name: Prioritisation, evidence: A roadmap or trade-off document with the reasoning shown, weight: 20, level: 3, type: mandatory }
+  - { name: Working with engineering and design, evidence: A reference showing how they ran the team day to day, weight: 10, level: 3, type: mandatory }
+  - { name: Stakeholder communication, evidence: A reference showing how they kept merchants and executives aligned, weight: 10, level: 3, type: mandatory }

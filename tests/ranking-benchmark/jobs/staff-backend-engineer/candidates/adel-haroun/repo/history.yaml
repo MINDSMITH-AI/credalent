@@ -1,0 +1,9 @@
+url: https://code.credalent.example/adel-haroun/design-patterns-notes
+githubLogin: adel-credalent-example
+authoredCommits: 4
+totalCommits: 4
+commits:
+  - { date: 2024-02-03, author: adel-credalent-example, message: Initial notes }
+  - { date: 2024-02-03, author: adel-credalent-example, message: Add saga diagram }
+  - { date: 2024-02-10, author: adel-credalent-example, message: Fix typos }
+  - { date: 2024-05-18, author: adel-credalent-example, message: Add CQRS summary }

@@ -1,0 +1,8 @@
+url: https://code.credalent.example/emre-yildiz/rate-limiter
+githubLogin: emre-credalent-example
+authoredCommits: 12
+totalCommits: 12
+commits:
+  - { date: 2023-11-04, author: emre-credalent-example, message: Token bucket middleware }
+  - { date: 2023-11-05, author: emre-credalent-example, message: Move counters to Redis with a Lua script so refill is atomic }
+  - { date: 2023-11-12, author: emre-credalent-example, message: Tests for burst and refill }

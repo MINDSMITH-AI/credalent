@@ -1,0 +1,9 @@
+url: https://code.credalent.example/devika-sundaram/settlement-matcher
+githubLogin: devika-credalent-example
+authoredCommits: 58
+totalCommits: 340
+commits:
+  - { date: 2020-06-14, author: settlement-team-lead, message: Initial service skeleton and matching engine }
+  - { date: 2022-02-03, author: devika-credalent-example, message: Match on bank reference when order id is truncated }
+  - { date: 2022-04-21, author: devika-credalent-example, message: Partial payment rule with tests }
+  - { date: 2023-01-12, author: devika-credalent-example, message: Alert when breaks exceed daily threshold }

@@ -1,0 +1,8 @@
+url: https://code.credalent.example/salim-darwish/collect-retry
+githubLogin: salim-credalent-example
+authoredCommits: 33
+totalCommits: 51
+commits:
+  - { date: 2023-05-07, author: salim-credalent-example, message: Stop retrying on hard declines }
+  - { date: 2023-05-21, author: salim-credalent-example, message: Idempotency key per attempt }
+  - { date: 2023-06-04, author: team-member-a, message: Add payday schedule table }
