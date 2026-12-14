@@ -74,6 +74,9 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await expect(consent(page)).toBeFocused();
   await page.keyboard.press('Space');
   await expect(consent(page)).toBeChecked();
+  // The privacy notice link sits in the consent line, between the box and Send (AIV-P1-492).
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Read the privacy notice (opens in a new tab)' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(send(page)).toBeFocused();
   await page.keyboard.press('Enter');
@@ -193,6 +196,11 @@ test('a session that ends while the form is open: the form stays, and signing in
 
 test('Scenario: Consent target: Send is disabled until the box is ticked, with the reason shown', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
+  // AIV-P1-492: the consent text links the privacy notice, in a new tab so the form keeps what is filled in.
+  await expect(page.getByRole('link', { name: 'Read the privacy notice (opens in a new tab)' })).toHaveAttribute(
+    'href',
+    '/privacy',
+  );
   await expect(send(page)).toBeDisabled();
   await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
   await expect(send(page)).toHaveAccessibleDescription('Tick the box to agree before you send.');

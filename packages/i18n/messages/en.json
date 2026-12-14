@@ -18,6 +18,84 @@
       "contact": "Contact"
     }
   },
+  "legal": {
+    "nav": "Notices",
+    "updated": "Last updated {date, date, fullDate}",
+    "privacy": {
+      "title": "Privacy",
+      "collect": {
+        "title": "What we collect",
+        "body": "When you apply for a job, or a recruiter adds you from a CV they received, Credalent holds what you give it: your name, contact details, CV, the links to your work and any files you add, and your answers to a recruiter’s evidence requests. When a recruiter uses Credalent, it also holds their name, work email and the jobs they manage."
+      },
+      "why": {
+        "title": "Why we use it",
+        "body": "Only to help the hiring team that received your application see the evidence behind your work and decide. It is not used to advertise to you, and it is not sold."
+      },
+      "where": {
+        "title": "Where it is stored",
+        "body": "Credalent’s database and files are in Microsoft Azure UAE North, in the UAE. Recruiters’ sign-in details are held by Microsoft’s directory service, which may be outside the UAE. If a recruiter’s workspace turns on the ChatGPT or Claude connector, what that recruiter asks their assistant for goes to OpenAI or Anthropic outside the UAE. The connector’s settings list exactly what. Your contact details stay private from a client or hiring owner until you accept an introduction."
+      },
+      "ai": {
+        "title": "How we use AI",
+        "body": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Nothing is rejected, advanced or shared with anyone automatically, and every score shows the evidence it rests on."
+      },
+      "who": {
+        "title": "Who sees it",
+        "body": "The recruiters and hiring team for the job you applied to, and the Credalent staff who run the service, when they need to. Clients and hiring owners see summaries and their sources, not your raw files."
+      },
+      "keep": {
+        "title": "How long we keep it",
+        "body": "For as long as the hiring team needs it for the job. We delete it when you ask."
+      },
+      "rights": {
+        "title": "Your rights",
+        "body": "You can ask for a copy of your data or for it to be deleted at any time. Use the Contact page, tell us the email address we hold for you, and we will confirm by email once it is done."
+      },
+      "processors": {
+        "title": "Who processes it for us",
+        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above."
+      }
+    },
+    "terms": {
+      "title": "Terms",
+      "pilot": {
+        "title": "The pilot",
+        "body": "Credalent is in a pilot with selected hiring teams. These terms cover that pilot. The service may change, pause or end, and we will tell pilot teams before it does."
+      },
+      "accounts": {
+        "title": "Accounts",
+        "body": "Keep your sign-in secure and tell us if you think someone else has used it. Recruiters are responsible for who they invite to their workspace."
+      },
+      "content": {
+        "title": "What you upload",
+        "body": "Upload only what you have the right to share, about yourself or your own work. Do not upload anything unlawful or anyone else’s private information."
+      },
+      "decisions": {
+        "title": "Hiring decisions",
+        "body": "Credalent orders attention and shows evidence. It does not decide. Hiring teams make every decision, and thin evidence is a gap to close, not a reason to reject."
+      },
+      "availability": {
+        "title": "Availability",
+        "body": "We work to keep Credalent running but do not promise it will always be available during the pilot."
+      },
+      "changes": {
+        "title": "Changes to these terms",
+        "body": "When these terms change, the date at the top changes and pilot teams are told. Launch terms will replace them when Credalent opens beyond the pilot."
+      }
+    },
+    "contact": {
+      "title": "Contact",
+      "general": {
+        "title": "Write to us",
+        "body": "For questions about Credalent, or help with the pilot, write to the address below. If you are in the pilot, your Credalent contact can also help.",
+        "bodyNoInbox": "Our contact address is shared with pilot teams. If you applied for a job, ask the hiring team that received your application, and they will pass your request to us."
+      },
+      "data": {
+        "title": "Ask about your data",
+        "body": "To ask for a copy of your data or to have it deleted, use the contact above and tell us the email address you used. We will reply by email, and confirm once it is done."
+      }
+    }
+  },
   "theme": {
     "label": "Theme",
     "system": "System",
@@ -301,6 +379,7 @@
       "linkPlaceholder": "https://",
       "linkHintFallback": "A link to work you did on {name}: something you built, ran or delivered.",
       "consent": "I agree that the hiring team for this job may review what I share. I can ask for it to be deleted.",
+      "privacyLink": "Read the privacy notice (opens in a new tab)",
       "send": "Send application",
       "sending": "Sending…",
       "cancel": "Cancel",
@@ -372,7 +451,6 @@
         "title": "What you get, free",
         "jobs": "Every job, with what it needs shown before you apply.",
         "applications": "Apply directly and see your status at every stage.",
-        "cvCheck": "See how your CV matches one job, with the evidence it rests on.",
         "requests": "Evidence requests in one place."
       },
       "sharing": "Your CV and work are shared with a recruiter only when you apply to their job or answer their request.",
