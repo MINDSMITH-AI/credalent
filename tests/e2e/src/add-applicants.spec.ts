@@ -148,6 +148,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     '#',
     'Candidate',
     'Score',
+    'Up toObserved',
     'Verified',
     'Suggestion',
     'Next action',
