@@ -34,6 +34,13 @@ export async function expectAccessible(page: Page) {
  * Presses Tab, then again while `next dev`'s dev-tools badge holds focus: on a page Next streams after an error or a
  * 404 the badge comes first in the body. No build has it.
  */
+/** Tabs from the top of the page until `target` has focus (at most 40 stops), and says whether it is in view. */
+export async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 40 && !(await target.evaluate((el) => el === document.activeElement)); i++) await tab(page);
+  await expect(target).toBeFocused();
+  expect(await focusInView(page)).toBe('visible');
+}
+
 export async function tab(page: Page) {
   await page.keyboard.press('Tab');
   for (let i = 0; i < 5 && (await page.evaluate(() => !!document.activeElement?.closest('nextjs-portal'))); i++)

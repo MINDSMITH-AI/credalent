@@ -24,6 +24,9 @@ import { closingOf, type CompareColumn, type TradeoffsView } from '../domain/com
 //   artboard's "A difference this small is within what Round 2 could change." is "Claims still to check could change
 //   this order.", shown only when a lower candidate's "up to" reaches the highest backed score: no gap is called small
 //   (AGENTS.md 1.7);
+// - a fact of the snapshot links its candidate's profile ("Source: <name>'s assessment"), not the one item behind it:
+//   shortcut: the assessment module's facts lines name competencies, not evidence ids; link each line to its items when
+//   `tradeoffFacts` returns them (AIV-P1-495);
 // - printed (AIV-P1-165), "Show how they differ" is left out: a printout has no controls;
 // - with someone compared not scored yet, the trade-offs are of the scored candidates and a line names each one who is
 //   not ("Priya Nair is not scored yet."); the artboard draws only three scored candidates (AIV-P1-165 §10).
@@ -74,7 +77,14 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
                               >
                                 {name}
                               </Link>{' '}
-                              {statement.text}
+                              {statement.text}{' '}
+                              {/* The snapshot is what the fact is written from: the profile shows its evidence (AGENTS.md 1.6). */}
+                              <Link
+                                href={candidate.profileHref as Route}
+                                className="text-meta text-text-2 underline underline-offset-2"
+                              >
+                                {t('source', { name })}
+                              </Link>
                             </>
                           ) : (
                             <>

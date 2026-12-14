@@ -21,6 +21,7 @@ const SEGMENT_STAGE = new Map<string | null, JobPage>([
   ['packs', 'pack'],
   ['requests', 'evidence'],
   ['description', 'rubric'],
+  ['compare', 'candidates'],
 ]);
 export const parseJobPage = (segment: string | null): JobPage | null =>
   SEGMENT_STAGE.get(segment) ?? JOB_PAGES.find((page) => page === segment) ?? null;

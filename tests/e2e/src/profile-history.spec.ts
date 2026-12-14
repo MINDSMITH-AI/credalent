@@ -14,7 +14,8 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible, tabTo } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-046, the J2 step on the evidence profile: "Interview history and score changes" and "Across your jobs", and
@@ -243,4 +244,29 @@ test('Across your jobs never names a job the hiring owner is not granted', async
   await expect(jobs).toContainText('Applied to 1 of 1 jobs.');
   await expect(jobs.getByRole('listitem')).toHaveCount(1);
   await expect(page.locator('#content')).not.toContainText(/Staff Backend Engineer|Senior Product Designer/);
+});
+
+// AIV-P1-495: a profile address with no `?job=` (a link pasted from chat) asks which job, and lists only the jobs the
+// member may see.
+// SAFETY: mutation check: listed every job for the hiring owner (listJobs' job-scope filter removed) -> this test failed
+test('Scenario: A profile link without a job asks which job, and only lists the member’s jobs', async ({ page }) => {
+  await signIn(page, { email: recruiter });
+  await page.goto(`/app/candidates/${sara}`);
+  await expect(page.getByRole('heading', { name: 'Choose a job' })).toBeVisible();
+  await expect(page).toHaveTitle('Candidate profile · Credalent');
+  const list = page.locator('#content').getByRole('list');
+  await expect(list.getByRole('link')).toHaveText([
+    'Senior AI Engineer',
+    'Staff Backend Engineer',
+    'Senior Product Designer',
+  ]);
+  await expectAccessibleInBothThemes(page);
+  // Keyboard path: Tab reaches the first job, Enter opens its profile.
+  await tabTo(page, list.getByRole('link', { name: 'Staff Backend Engineer' }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/);
+  await page.context().clearCookies({ name: '__Host-credalent-session' });
+  await signIn(page, { email: owner });
+  await page.goto(`/app/candidates/${sara}`);
+  await expect(page.locator('#content').getByRole('list').getByRole('link')).toHaveText(['Senior AI Engineer']);
 });

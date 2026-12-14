@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { OPENED_COOKIE, signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { expectAccessible, tabTo } from './gallery.ts';
 
 // AIV-P2-035 (ADR-012): the operator console at /ops. playwright.config.ts sets PLATFORM_OPERATOR_EMAILS to
 // "pia.platform@example.com,Theo.Platform@example.com" (the Background); the fail-closed app is ops.unconfigured.spec.ts.
@@ -19,7 +20,15 @@ async function expectConsole(page: Page) {
 async function expectRefused(page: Page) {
   const response = await page.goto('/ops');
   expect(response?.status()).toBe(403);
-  await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
+  // AIV-P1-495: said once, with no "ask your workspace admin" (they cannot grant this), and a way back to the desk.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This area is for Credalent’s platform team.' }),
+  ).toBeVisible();
+  await expect(page.getByText('This area is for Credalent’s platform team.')).toHaveCount(1);
+  await expect(page.getByText('Ask your workspace admin')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Back to desk' })).toHaveAttribute('href', '/app');
+  await expectAccessibleInBothThemes(page);
+  await tabTo(page, page.getByRole('link', { name: 'Back to desk' }));
   // No console data in the response: not the heading, the sections, the title or the operator line.
   const html = (await response?.text()) ?? '';
   expect(html).not.toMatch(/Credalent operations|Signed in as a Credalent operator|Coming soon/);
@@ -67,7 +76,6 @@ test('Scenario: An operator signed in with Google opens the console', async ({ p
 test('Scenario: A Google sign-in is no way into the console for someone not on the list', async ({ page }) => {
   await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter', button: 'Continue with Google' });
   await expectRefused(page);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
 });
 
 test('Scenario: An operator with no workspace who opens /app goes to the console', async ({ page }) => {
@@ -93,15 +101,8 @@ test('Scenario: Email matching ignores case', async ({ page }) => {
 // SAFETY: mutation check: removed `await platformOperator()` from the /ops layout and page -> this test failed (200)
 for (const email of ['alex@example.com', 'huda@example.com', 'sara@example.com']) {
   test(`Scenario Outline: Everyone else is refused on the server (${email})`, async ({ page }) => {
-    // Alex is admin of "Demo Hiring Co"; Huda and Sara (a candidate who also signs in on the recruiter side) are only
-    // ever invited, so they have no workspace and are not told to ask a workspace admin (AIV-P1-346).
     await signIn(page, { email });
     await expectRefused(page);
-    const member = email === 'alex@example.com';
-    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toHaveCount(
-      member ? 1 : 0,
-    );
-    await expect(page.getByText('Sign in with an account that has access.')).toHaveCount(member ? 0 : 1);
   });
 }
 
@@ -165,5 +166,7 @@ test('Scenario: a non-operator gets the 403 page and no workspace name on the wo
   const response = await page.goto('/ops/workspaces');
   expect(response?.status()).toBe(403);
   expect((await response?.text()) ?? '').not.toContain('Gulf Talent Partners');
-  await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This area is for Credalent’s platform team.' }),
+  ).toBeVisible();
 });

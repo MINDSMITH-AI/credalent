@@ -111,7 +111,8 @@ const TRIO = [priya, daniel, hessa];
 describe('Scenario: The top 3 compared, with computed stars and recommendation lines', () => {
   it('shows one row per skill with its weight and need', () => {
     show(ready(TRIO));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Compare candidates');
+    expect(screen.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(within(row('Risk-based testing')).getByRole('rowheader').textContent).toBe(
       'Risk-based testingweight 9% · needs 3',
     );
@@ -286,12 +287,11 @@ describe('The assistant strip (AIV-P1-513)', () => {
 });
 
 describe('Scenario: The print view is a clean, safe hand-off', () => {
-  it('prints the date prepared in the workspace time zone and "Confidential", and no breadcrumb or action', () => {
+  it('prints the date prepared in the workspace time zone and "Confidential", and no action', () => {
     const { container } = show(ready(TRIO));
     // 21:30 UTC on 27 Nov is 28 Nov in Dubai.
     const prepared = screen.getByText('Prepared 28 November 2026 · Confidential');
     expect(prepared.className).toMatch(/\bhidden\b.*\bprint:block\b/);
-    expect(screen.getByRole('navigation').className).toContain('print:hidden');
     expect(screen.getByRole('link', { name: 'Change candidates' }).parentElement?.className).toContain('print:hidden');
     expect(container.querySelector('.overflow-x-auto')?.className).toContain('print:overflow-visible');
   });
@@ -303,27 +303,20 @@ const huda: CompareColumn = { candidateId: 'p3', name: 'Huda Al Mansoori', score
 describe('Scenario: One candidate', () => {
   it('asks for 2 to 10 candidates and offers "Change candidates", with no comparison', () => {
     show({ ...base, status: 'tooFew' });
-    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain('Jobs');
+    expect(screen.getByRole('heading', { level: 2 })).toBeTruthy();
     expect(screen.getByText('Choose 2 to 10 candidates to compare')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Change candidates' })).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });
 });
 
-describe('the page while it loads or fails', () => {
-  it('draws the shared header while loading (AIV-P1-202)', () => {
-    show({ status: 'loading' });
-    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Jobs');
-  });
-
-  it('announces loading, and offers a retry on an error without showing the error', async () => {
+describe('the page when it fails', () => {
+  it('offers a retry on an error without showing the error', async () => {
     const onRetry = vi.fn();
     show({ status: 'error', onRetry });
-    // AIV-P1-202: the shared header, with the breadcrumb known before the data arrives.
-    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Jobs');
+    // AIV-P1-495: the job header above holds the page's one h1 and its breadcrumb.
+    expect(screen.getByRole('heading', { level: 2 })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -355,7 +348,7 @@ const tradeoffs = (view: TradeoffsView | null, columns = [sara, huda], pending =
 describe('Scenario: Trade-offs cite evidence', () => {
   it('is shown only when a person asks', async () => {
     const onWrite = tradeoffs(null);
-    expect(screen.getByText(/^Written by AI from each candidate’s assessment and cited evidence/)).toBeTruthy();
+    expect(screen.getByText(/^Picked by AI from each candidate’s assessment and cited work/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Show how they differ' }));
     expect(onWrite).toHaveBeenCalledOnce();
   });
@@ -363,7 +356,7 @@ describe('Scenario: Trade-offs cite evidence', () => {
   it('says a fact of the candidate by name, links each statement to the evidence it rests on, and ends on the gap', () => {
     tradeoffs(writtenWith([fact, work]));
     const items = within(screen.getByRole('list', { name: 'Huda Al Mansoori' })).getAllByRole('listitem');
-    expect(items[0]?.textContent).toBe(`Huda Al Mansoori ${ONLY}`);
+    expect(items[0]?.textContent).toBe(`Huda Al Mansoori ${ONLY} Source: Huda Al Mansoori’s assessment`);
     expect(
       within(items[0] as HTMLElement)
         .getByRole('link', { name: 'Huda Al Mansoori' })
@@ -378,6 +371,17 @@ describe('Scenario: Trade-offs cite evidence', () => {
     ).toBeTruthy();
     expect(screen.getByText('Observed')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the "Source" link from a statement of the snapshot's facts in Tradeoffs -> this test failed
+  it('links a fact of the snapshot to the profile that shows its evidence, so no sentence cites nothing (AIV-P1-495)', () => {
+    tradeoffs(writtenWith([fact]));
+    const [item] = within(screen.getByRole('list', { name: 'Huda Al Mansoori' })).getAllByRole('listitem');
+    expect(
+      within(item as HTMLElement)
+        .getByRole('link', { name: 'Source: Huda Al Mansoori’s assessment' })
+        .getAttribute('href'),
+    ).toBe(PROFILE);
   });
 
   // SAFETY: mutation check: removed the "Cited evidence for <name>" label from Tradeoffs -> this test failed (no name on the item)

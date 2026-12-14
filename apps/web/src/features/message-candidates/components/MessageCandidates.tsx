@@ -23,7 +23,6 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { WHEN, type Kind, type MessagePage, type MessageView, type When } from '../domain/message.ts';
 import { MessagePreview } from './MessagePreview.tsx';
 import { Recipients } from './Recipients.tsx';
@@ -32,6 +31,8 @@ import { Recipients } from './Recipients.tsx';
 // from your decisions. Nothing is sent until you press Send." in the head, the assistant strip, and the card of
 // messages by group ("Through to the next round", "Not taken forward"), each row with its tile, the people, their
 // count and its draft quoted, opening that message below. Deviations, each with its reason:
+// - inside the job's own frame (AIV-P1-495): the job header above holds the page's one h1 and the breadcrumb, so this
+//   title is the page's h2 and R-Message's own breadcrumb is not drawn (one h1, one breadcrumb landmark);
 // - "Send all N" (AIV-P1-515) opens the shared PreviewConfirmCard listing each group, its people, subject and message,
 //   and sends only on Confirm, which marks the request `confirmed` (the server re-checks every recipient, the pack decision,
 //   authorisation and the OUTBOUND gate); it runs the single send's checks and audit per group
@@ -75,23 +76,6 @@ export function MessageCandidates({
 }) {
   const t = useTranslations('messageCandidates');
   const tNav = useTranslations();
-  const breadcrumb = (
-    <nav aria-label={tNav('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
-      <Link href="/app/jobs" className="underline underline-offset-2 hover:text-text">
-        {tNav('shell.nav.jobs')}
-      </Link>
-      <span aria-hidden="true">{'/'}</span>
-      {/* Built from an opaque id, which typed routes cannot check. */}
-      <Link
-        href={jobPageHref(page.jobId, 'candidates') as Route}
-        className="underline underline-offset-2 hover:text-text"
-      >
-        {page.job}
-      </Link>
-      <span aria-hidden="true">{'/'}</span>
-      <span aria-current="page">{t('title')}</span>
-    </nav>
-  );
   const back = (
     <Link href={page.rankingHref as Route} className={buttonClassName('ghost')}>
       {view?.sent ? t('backToRanking') : t('cancel')}
@@ -100,7 +84,7 @@ export function MessageCandidates({
   return (
     <>
       <PageHeader
-        breadcrumb={breadcrumb}
+        as="h2"
         title={t('title')}
         description={
           <>

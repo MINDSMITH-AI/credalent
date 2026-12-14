@@ -180,7 +180,7 @@ const waiting = (page: Page) => page.getByRole('list', { name: 'Not assessed yet
 async function compareTop(page: Page) {
   await openRanking(page);
   await page.getByRole('link', { name: 'Compare top 3' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible();
 }
 
 test('Scenarios: Each row gives a one-line cited reason; Before scoring, one line, and the default columns', async ({
@@ -298,24 +298,24 @@ test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
   await page.goto(
     `/app/jobs/${jobId}/compare?ids=${['Sara Al Qahtani', 'Maria Santos', 'Priya Nair'].map((name) => people[name]).join(',')}`,
   );
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible();
   await expect(grid(page).getByRole('columnheader').last()).toHaveText('Not yet scoredNot yet availablePriya Nair');
   // 2 of the 3 are scored: the trade-offs are offered for them, and the third is named.
   await expect(tradeoffs(page).getByText('Priya Nair is not scored yet.')).toBeVisible();
   await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();
   const sara = tradeoffs(page).getByRole('list', { name: 'Sara Al Qahtani' }).getByRole('listitem');
   await expect(sara).toHaveText([
-    'Sara Al Qahtani is the only one compared with verified work on LLM systems in production.',
+    'Sara Al Qahtani is the only one compared with verified work on LLM systems in production. Source: Sara Al Qahtani’s assessment',
     /^Cited evidence for Sara Al Qahtani:.*authored 512 of 540 commitsSource: ranking-service/,
   ]);
   // Each statement cites evidence: the snapshot on the profile, or the cited item there.
-  await expect(sara.first().getByRole('link', { name: 'Sara Al Qahtani' })).toHaveAttribute(
+  await expect(sara.first().getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveAttribute(
     'href',
     `/app/candidates/${people['Sara Al Qahtani']}?job=${jobId}`,
   );
   await expect(sara.nth(1).getByRole('link')).toHaveAttribute('href', /#evidence-[0-9a-f-]{36}$/);
   await expect(tradeoffs(page).getByRole('list', { name: 'Maria Santos' }).getByRole('listitem')).toHaveText([
-    'Maria Santos still rests on claims for Evaluation design.',
+    'Maria Santos still rests on claims for Evaluation design. Source: Maria Santos’s assessment',
   ]);
   await expect(tradeoffs(page).getByRole('list', { name: 'Priya Nair' })).toHaveCount(0);
   await expect(tradeoffs(page).getByText('Priya Nair is not scored yet.')).toBeVisible();

@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import { BrandBar, loadBranding } from '@/features/branding';
 import { loadClientLinks } from '@/features/decision-pack/services/loadClientShare.ts';
-import { loadPack } from '@/features/decision-pack/services/loadPack.ts';
 import { jobPageMetadata } from '../../metadata.ts';
+import { loadPackOnce } from './loadPackOnce.ts';
 import { PackClient } from './PackClient.tsx';
 
 export const generateMetadata = jobPageMetadata('pack');
@@ -13,7 +13,7 @@ export const generateMetadata = jobPageMetadata('pack');
 export default async function PackPage({ params }: PageProps<'/app/jobs/[jobId]/packs/[packId]'>) {
   const { jobId, packId } = await params;
   const [pack, branding, links] = await Promise.all([
-    loadPack(jobId, packId),
+    loadPackOnce(jobId, packId),
     loadBranding(),
     loadClientLinks(jobId, packId),
   ]);

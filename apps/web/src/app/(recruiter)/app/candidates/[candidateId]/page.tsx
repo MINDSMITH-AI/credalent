@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
+import { ChooseJob } from '@/features/evidence-profile/components/ChooseJob.tsx';
 import { interviewAction, neighbours, offers } from '@/features/evidence-profile/domain/actions.ts';
 import { weakestTwo } from '@/features/evidence-profile/domain/simple.ts';
 import { loadHistory, loadRoles } from '@/features/evidence-profile/services/loadHistory.ts';
@@ -13,7 +14,8 @@ import { liveRows } from '@/features/ranking/domain/ranking.ts';
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
+import { z } from 'zod';
 import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
 import { ProfileAnswers } from './ProfileAnswers.tsx';
 import { ProfileEmails } from './ProfileEmails.tsx';
@@ -21,10 +23,22 @@ import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
 import { ProfileNotes } from './ProfileNotes.tsx';
 import { ProfileQuestions } from './ProfileQuestions.tsx';
 
-// The title names the page, never the person: it reaches the browser's history (AGENTS.md 1.2).
-export const generateMetadata = async (): Promise<Metadata> => ({
-  title: (await getTranslations(defaultLocale, defaultTimeZone))('candidateProfile.title'),
-});
+const profileOnce = cache(loadProfile);
+const rolesOnce = cache(loadRoles);
+
+// The title names the page, never the person: it reaches the browser's history (AGENTS.md 1.2). A 404 is decided here
+// too, from the same cached reads as the page: Next keeps this title over the not-found page's own otherwise.
+export const generateMetadata = async ({
+  params,
+  searchParams,
+}: PageProps<'/app/candidates/[candidateId]'>): Promise<Metadata> => {
+  const { candidateId } = await params;
+  const { job } = await searchParams;
+  if (typeof job === 'string') {
+    if ((await profileOnce(candidateId, job)) === 'notFound') notFound();
+  } else if (!z.uuid().safeParse(candidateId).success || (await rolesOnce(candidateId))?.jobs.length === 0) notFound();
+  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidateProfile.title') };
+};
 
 // The top of the candidate evidence profile for one job (AIV-P1-043), at /app/candidates/[candidateId]?job=[jobId].
 // No requireScreen('candidates'): that section is the all-candidates list (AIV-P1-048), for admins and recruiters only.
@@ -36,7 +50,21 @@ export default async function CandidateProfilePage({
 }: PageProps<'/app/candidates/[candidateId]'>) {
   const { job, request } = await searchParams;
   const { candidateId } = await params;
-  const profile = await loadProfile(candidateId, typeof job === 'string' ? job : undefined);
+  // AIV-P1-495: no job in the address asks which one; loadRoles lists only the jobs the member may see, none is a 404.
+  if (typeof job !== 'string') {
+    if (!z.uuid().safeParse(candidateId).success) notFound();
+    const [roles, t] = await Promise.all([rolesOnce(candidateId), getTranslations(defaultLocale, defaultTimeZone)]);
+    if (!roles) return null;
+    if (roles.jobs.length === 0) notFound();
+    return (
+      <ChooseJob
+        title={t('candidateProfile.chooseJob.title')}
+        lead={t('candidateProfile.chooseJob.lead')}
+        jobs={roles.jobs}
+      />
+    );
+  }
+  const profile = await profileOnce(candidateId, job);
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!profile) return null;
   if (profile === 'forbidden') forbidden();

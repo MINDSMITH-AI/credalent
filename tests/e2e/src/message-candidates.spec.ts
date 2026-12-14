@@ -184,6 +184,8 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await signIn(page, { email: recruiter });
   await page.goto(`/app/jobs/${jobId}/packs/${packId}`);
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
+  // Hydration first: a choice made before it is reset when the page hydrates, and a click before it opens nothing.
+  await hydrated(page.getByRole('button', { name: 'Record decisions' }));
   for (const [name, option] of DECIDED) {
     const radio = group(page, name).getByRole('radio', { name: option });
     await expect(async () => {
@@ -193,8 +195,6 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
     }).toPass();
   }
   const recording = page.getByRole('region', { name: 'Preview: record 5 decisions' });
-  // A click before hydration opens nothing.
-  await hydrated(page.getByRole('button', { name: 'Record decisions' }));
   await page.getByRole('button', { name: 'Record decisions' }).click();
   await expect(recording).toBeVisible();
   for (const [name] of DECIDED)
@@ -208,7 +208,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
 
   await page.getByRole('link', { name: 'Review and send them' }).click();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/message\\?pack=${packId}$`));
-  await expect(page.getByRole('heading', { level: 1, name: 'Message candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Message candidates' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Decision: through to the next round' })).toBeChecked();
   // AIV-P1-515: R-Message's head line and its messages by group, each draft quoted; nothing sent from here.
   await expect(

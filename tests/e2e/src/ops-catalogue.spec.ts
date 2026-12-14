@@ -63,7 +63,9 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
   await signIn(page, { email: 'alex@example.com' });
   const response = await page.goto('/ops/master-data');
   expect(response?.status()).toBe(403);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This area is for Credalent’s platform team.' }),
+  ).toBeVisible();
   expect(await response?.text()).not.toMatch(/Payments and fintech|Job types/);
 });
 
