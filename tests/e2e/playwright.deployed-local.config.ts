@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { authFile } from './playwright.deployed.config.ts';
+/** Its own session file: the real runs' .auth/recruiter.json is never overwritten. */
+export const localAuthFile = '.auth/recruiter-local.json';
 
 // AIV-P1-123: the deployed specs (deployed/*.deployed.spec.ts, *.stage.spec.ts) against a local app seeded with
 // tools/seed, so a stale locator is found in minutes, not in a release run. Entra is replaced by the mocked tenant and the
@@ -13,7 +14,7 @@ const databaseUrl = process.env['E2E_DATABASE_URL'] ?? 'postgres://aivera_app:lo
 const blobUrl = process.env['E2E_AZURE_STORAGE_BLOB_URL'] ?? 'http://127.0.0.1:10160/devstoreaccount1';
 process.env['E2E_AZURE_STORAGE_BLOB_URL'] = blobUrl;
 
-const signedIn = { baseURL: origin, storageState: authFile, ...devices['Desktop Chrome'] } as const;
+const signedIn = { baseURL: origin, storageState: localAuthFile, ...devices['Desktop Chrome'] } as const;
 
 export default defineConfig({
   testDir: '.',
@@ -37,7 +38,7 @@ export default defineConfig({
       env: { MOCK_OIDC_PORT: String(oidcPort) },
     },
     {
-      command: `pnpm --filter web exec next dev --port ${port}`,
+      command: `${process.env['PNPM'] ?? 'npx -y pnpm@11.9.0'} --filter web exec next dev --port ${port}`,
       url: `${origin}/api/health`,
       reuseExistingServer: false,
       timeout: 180_000,

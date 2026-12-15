@@ -1,5 +1,5 @@
 import { test as setup } from '@playwright/test';
-import { authFile } from './playwright.deployed.config.ts';
+import { localAuthFile } from './playwright.deployed-local.config.ts';
 import { signIn } from './src/auth.ts';
 
 // AIV-P1-123: the local stand-in for deployed/sign-in.setup.ts: the seeded recruiter (tools/seed cast RECRUITER, an admin
@@ -7,5 +7,5 @@ import { signIn } from './src/auth.ts';
 setup('sign in through the mocked tenant', async ({ page }) => {
   await signIn(page, { email: 'ap@example.com', name: 'Ayesha Perera' });
   await page.waitForURL(/\/app/);
-  await page.context().storageState({ path: authFile });
+  await page.context().storageState({ path: localAuthFile });
 });

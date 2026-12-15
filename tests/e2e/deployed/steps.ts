@@ -85,9 +85,9 @@ export async function addJobWithApprovedRubric(page: Page, title: string) {
   const reason = page.getByRole('textbox', { name: 'Reason, recorded in the audit log' });
   // A click before the page is hydrated opens nothing, so click again until the preview shows.
   await expect(async () => {
-    await page.getByRole('button', { name: 'Approve scoring guide' }).click();
+    if (!(await reason.isVisible())) await page.getByRole('button', { name: 'Approve scoring guide' }).click();
     await expect(reason).toBeVisible({ timeout: 2000 });
-  }).toPass();
+  }).toPass({ timeout: 30_000 });
   await reason.fill('Matches the job description');
   await page.getByRole('button', { name: 'Confirm approval' }).click();
   await expect(
@@ -102,9 +102,11 @@ export async function importCvsAndWait(page: Page, jobPath: string, count: numbe
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
   // A pick before the page is hydrated is dropped without opening the dialog, so choose again until it opens.
   await expect(async () => {
-    await page.locator('input[type="file"]').first().setInputFiles(syntheticCvs(count));
+    // Not again once the dialog is open (even a slow one), so the files are never added twice.
+    if (!(await dialog.isVisible()))
+      await page.locator('input[type="file"]').first().setInputFiles(syntheticCvs(count));
     await expect(dialog).toBeVisible({ timeout: 2000 });
-  }).toPass();
+  }).toPass({ timeout: 30_000 });
   await dialog.getByRole('radio', { name: 'Email' }).check();
   await dialog.getByRole('checkbox').check();
   await expect(dialog.getByText(`${count} of ${count} ready`)).toBeVisible({ timeout: 120_000 });
