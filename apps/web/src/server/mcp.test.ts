@@ -141,6 +141,7 @@ const jobTool = mcpEndpoint([
     input: z.object({ applicationId: z.string() }),
     output: z.object({ title: z.string() }),
     annotations: { readOnlyHint: true },
+    audit: null,
     resource: jobOf,
   }),
 ]);
@@ -280,11 +281,28 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
         input: z.object({ workspaceId: z.string() }),
         output: z.object({ workspace: z.string() }),
         annotations: { readOnlyHint: true },
+        audit: null,
       }),
     ]);
     const result = await callTool(named, 't-ayesha', 'whoami', { workspaceId: DEMO });
     expect(result.structuredContent).toEqual({ workspace: MERIDIAN });
     expect(h.workspaces.withWorkspace).not.toHaveBeenCalledWith(expect.anything(), DEMO, expect.anything());
+  });
+
+  // AIV-P1-532. SAFETY: mutation check: removed `csp` from the resource's _meta -> this test failed
+  it('A widget resource declares no network, in the card and the ranking, and needs the bearer token', async () => {
+    for (const uri of ['ui://credalent/ranking', 'ui://credalent/candidate']) {
+      const response = await POST(rpc('resources/read', { uri }, { authorization: 'Bearer t-ayesha' }));
+      const { contents } = ((await response.json()) as { result: { contents: Record<string, unknown>[] } }).result;
+      expect(contents[0]).toMatchObject({
+        uri,
+        mimeType: 'text/html;profile=mcp-app',
+        _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
+      });
+      // Static: the same document for every caller, holding no token and no data.
+      expect(String(contents[0]?.['text'])).not.toContain('t-ayesha');
+    }
+    expect((await POST(rpc('resources/read', { uri: 'ui://credalent/ranking' }))).status).toBe(401);
   });
 
   // AIV-P1-236, AIV-P1-237, AIV-P1-247 "No tool rejects anyone or moves many at once" (AGENTS.md 1.5).
@@ -422,6 +440,7 @@ const candidateTool = (handler: () => Promise<{ name: string }>) =>
       input: z.object({ candidateId: z.string() }),
       output: z.object({ name: z.string() }),
       annotations: { readOnlyHint: true },
+      audit: null,
     }),
   ]);
 /** Everything the call put on spans and in logs. */
@@ -547,6 +566,7 @@ const governed = mcpEndpoint([
     input: z.object({}),
     output: z.object({ titles: z.array(z.string()) }),
     annotations: { readOnlyHint: true },
+    audit: null,
   }),
 ]);
 const OFF = 'ChatGPT and Claude are off for Meridian Talent. Ask your workspace admin to turn them on in Settings.';
@@ -643,6 +663,7 @@ const standIn = mcpEndpoint([
     input: z.strictObject({}),
     output: z.object({ workspace: z.string() }),
     annotations: { readOnlyHint: true },
+    audit: null,
   }),
 ]);
 const NO_WORKSPACE =
@@ -711,6 +732,7 @@ describe('Scenario: Narrow connector grants', () => {
       input: z.strictObject({}),
       output: z.object({ workspace: z.string() }),
       annotations: { readOnlyHint: false, destructiveHint: false },
+      audit: null,
     }),
   ]);
 
@@ -819,6 +841,7 @@ describe('Scenario Outline: A workspace that is not open says why', () => {
       input: z.strictObject({}),
       output: z.object({ id: z.string() }),
       annotations: { readOnlyHint: false },
+      audit: null,
     }),
   ]);
   beforeEach(() => {

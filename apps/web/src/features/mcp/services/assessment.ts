@@ -178,6 +178,8 @@ export const getJobProgress = mcpTool(
     input: getJobProgressInput,
     output: getJobProgressOutput,
     annotations: { readOnlyHint: true, openWorldHint: false },
+    // Counts only, no candidate data.
+    audit: null,
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
   },
 );

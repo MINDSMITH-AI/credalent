@@ -454,8 +454,10 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     );
     const expected = stored.filter((r) => (JOB_TRAIL_ACTIONS as readonly string[]).includes(r.action));
     // Each action really was written by its module, so none passes by being absent. Interview bookings and a link's
-    // revoke, undo or reissue are not driven here: interviews.test.ts and client-share.test.ts read their job ids.
+    // revoke, undo or reissue are not driven here: interviews.test.ts and client-share.test.ts read their job ids, and
+    // the connector's entries (a tool call, a preview, a confirmed write) mcp-read-tools.test.ts.
     const elsewhere = [
+      'connector.tool_called',
       'interview.scheduled',
       'interview.rescheduled',
       'interview.interviewer_added',

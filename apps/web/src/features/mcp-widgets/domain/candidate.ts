@@ -66,7 +66,7 @@ export type RequestReply = { text: string; preview: boolean; link: string | null
 export function requestReply(result: {
   structuredContent?: unknown;
   content?: unknown;
-  isError?: boolean;
+  isError?: boolean | undefined;
 }): RequestReply | null {
   const parsed = reply.safeParse(result.structuredContent);
   if (!result.isError && parsed.success)

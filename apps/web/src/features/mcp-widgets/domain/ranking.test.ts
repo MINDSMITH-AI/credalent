@@ -66,3 +66,15 @@ describe('the ranking view model', () => {
     expect(withNextPage(view, { ...page(3, 1, 3), jobId: '9c0e1a64-3a0e-4c1e-9a55-1f3d2b7c9e02' })).toBe(view);
   });
 });
+
+describe('links in a result', () => {
+  // SAFETY: mutation check: accepted any scheme in the ranking's `link` (z.url() again) -> this test failed
+  it('only an https link becomes a link in the frame: a page with a javascript: or data: one shows nothing', () => {
+    const base = page(1, 2, 2);
+    expect(firstPage(base)).not.toBeNull();
+    for (const bad of ['javascript:alert(1)', 'data:text/html,<p>x</p>', 'http://app.credalent.example/x']) {
+      const rows = base.candidates.map((c, i) => (i === 0 ? { ...c, link: bad } : c));
+      expect(firstPage({ ...base, candidates: rows })).toBeNull();
+    }
+  });
+});
