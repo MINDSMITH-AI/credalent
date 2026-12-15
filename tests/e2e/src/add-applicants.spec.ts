@@ -170,15 +170,16 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   ]);
   await expect(rows.nth(0)).toHaveText(
     new RegExp(
-      String.raw`^Select Sara Al Qahtani1SQSara Al QahtaniRound 1 completeLargest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo mergeDetails` +
-        `${scoreText(sara).cell}\\d of \\d.+Record Round 1 decision$`,
+      String.raw`^Select Sara Al Qahtani1SQSara Al QahtaniRound 1 complete1 duplicate mergedUndo mergeDetails` +
+        // The cited reason is the line under the score (AIV-P1-551).
+        `${scoreText(sara).cell}Largest part of the score: [^.]+, backed at \\d of 5\\.\\d of \\d.+Record Round 1 decision$`,
     ),
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
     new RegExp(
-      String.raw`^Select Arjun Menon2AMArjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Largest part of the score: [^.]+\.)?Details` +
-        `${scoreText(arjun).cell}.*Open Round 2$`,
+      String.raw`^Select Arjun Menon2AMArjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}Details` +
+        `${scoreText(arjun).cell}(Largest part of the score: [^.]+\\.)?.*Open Round 2$`,
     ),
   );
   await expect(rows.nth(2)).toHaveText(
@@ -226,8 +227,9 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   await expect(rows).toHaveCount(8);
   await expect(rows.nth(3)).toHaveText(
     new RegExp(
-      String.raw`^Select Maria Santos4MSMaria SantosNewLargest part of the score: Retrieval and evaluation, backed at 2 of 5\.Details` +
-        scoreText(await seededScore('Maria Santos')).cell,
+      String.raw`^Select Maria Santos4MSMaria SantosNewDetails` +
+        scoreText(await seededScore('Maria Santos')).cell +
+        String.raw`Largest part of the score: Retrieval and evaluation, backed at 2 of 5\.`,
     ),
   );
   // Everyone but Sara needs evidence on what assess() stored, those not yet scored included (seed.ts, AIV-P1-325).

@@ -3,7 +3,8 @@
 // are listed on RankingTable.tsx; the ones that are a cell's own:
 // - the candidate cell leads with the shared avatar Tile (first and last initials, decorative; the name says who),
 //   inside the name link so a phone card's cover link stays the name; an unread CV shows "?";
-// - "Best at" moved from under the name into the row's details, so the row keeps one cited reason line;
+// - "Best at" moved from under the name into the row's details; the cited reason line sits under the score, in the wide
+//   column, so the name column holds a name and a stage and never wraps (AIV-P1-551, ReasonLine.tsx);
 // - the details toggle sits under the name (DataTable draws no full-width expansion row): see CandidateDetails.tsx;
 // - "Main evidence gap" is the heaviest competency proven below the job's need (`gap`), "None" when none is, and
 //   "No evidence yet" for someone assessed with nothing to score: a gap to close, never a verdict (AGENTS.md 1.6).
@@ -13,10 +14,9 @@ import { useTranslations } from '@credalent/i18n/react';
 import { ArchiveIcon, IconChip, LevelMeter, ReviewBadge, Tile } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { RemovedLine } from '@/features/remove-from-job';
 import type { DuplicatesView } from '../domain/duplicates.ts';
-import { saysNothingInspected, type Glance } from '../domain/glance.ts';
 import { rankedRowId, rowName, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
 import { gap, suggestion, verifiedPercent } from '../domain/simple.ts';
 import { chartInitials } from '../domain/stageChart.ts';
@@ -77,9 +77,6 @@ export function NameCell({
         <StageLine row={row} />
       </span>
       {row.removal && <RemovedLine removal={row.removal} />}
-      {jobId && row.score?.reason && (
-        <ReasonLine reason={row.score.reason} glance={row.score.glance} personId={row.personId} jobId={jobId} />
-      )}
       {row.duplicates && duplicates && (
         <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
       )}
@@ -110,43 +107,6 @@ export function NameCell({
         </>
       )}
     </>
-  );
-}
-
-/**
- * Why the row ranks where it does, in one line citing the evidence item on the profile (AIV-P1-165 §9). A claim is
- * tagged a claim and said to count 0: it never reads as backing (AGENTS.md 1.6). Under a status that already says
- * nothing was inspected (AIV-P1-256) the claim's line is short: "Largest claim: …, claimed at N of 5. A claim counts 0."
- */
-export function ReasonLine({
-  reason,
-  glance,
-  personId,
-  jobId,
-}: {
-  reason: NonNullable<CandidateScore['reason']>;
-  glance: Glance | undefined;
-  personId: string;
-  jobId: string;
-}) {
-  const t = useTranslations();
-  const short = reason.claim && saysNothingInspected(glance);
-  return (
-    <span className="mt-1 flex max-w-[64ch] flex-wrap items-center gap-x-1.5 gap-y-1 text-meta text-text-2">
-      {/* Neutral words, as on the profile and in Compare: the amber pill read as a failed check (#677 §10, §11). */}
-      {reason.claim && !short && <span className="font-bold text-text">{t('evidence.provenance.claim')}</span>}
-      <span>
-        {t(short ? 'ranking.reason.claimShort' : reason.claim ? 'ranking.reason.claim' : 'ranking.reason.backed')}{' '}
-        {/* Built from opaque ids, which typed routes cannot check. */}
-        <Link
-          href={`${profileHref(personId, jobId)}#${evidenceAnchor(reason.itemId)}` as Route}
-          className="text-text underline underline-offset-2"
-        >
-          {reason.competency}
-        </Link>
-        {t(reason.claim ? 'ranking.reason.claimLevel' : 'ranking.reason.backedLevel', { level: reason.level })}
-      </span>
-    </span>
   );
 }
 
