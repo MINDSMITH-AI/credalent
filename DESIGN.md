@@ -8,17 +8,19 @@ Source of truth: the corrected Credalent design system, the claude.ai artifact [
 
 ## Typography
 
-| Role                       | Font           | Size / line · weight                                      |
-| -------------------------- | -------------- | --------------------------------------------------------- |
-| Kpi number (`text-metric`) | Inter          | 38 / 1.2 · 700, −1.45px                                   |
-| Page title (`text-title`)  | Inter          | 34 / 1.2 · 700, −1.45px (`tracking-tight`); 26 under 768  |
-| Heading (`text-section`)   | Inter          | 20 / 1.3 · 700                                            |
-| Card title (`text-card`)   | Inter          | 16 / 1.4 · 700                                            |
-| Body (`text-body`)         | Inter          | 15 / 1.46 · 400                                           |
-| Label (`text-label`)       | Inter          | 14 / 1.4 · 700: buttons, table headers, field labels      |
-| Metadata (`text-meta`)     | Inter          | 13 / 1.4 · 400. The smallest running text.                |
-| Chip, eyebrow              | Inter          | 12 / 1.3 · 700; eyebrow 11 / 1.4 · 700, uppercase, +1.5px |
-| Evidence source            | JetBrains Mono | 13 / 18 · 400                                             |
+| Role                       | Font                   | Size / line · weight                                                                                   |
+| -------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| Kpi number (`text-metric`) | Inter                  | 38 / 1.2 · 700, −1.45px                                                                                |
+| Page title (`text-title`)  | Inter                  | 34 / 1.2 · 700, −1.45px (`tracking-tight`); 26 under 768                                               |
+| Heading (`text-section`)   | Inter                  | 20 / 1.3 · 700                                                                                         |
+| Card title (`text-card`)   | Inter                  | 16 / 1.4 · 700                                                                                         |
+| Body (`text-body`)         | Inter                  | 15 / 1.46 · 400                                                                                        |
+| Label (`text-label`)       | Inter                  | 14 / 1.4 · 700: buttons, table headers, field labels                                                   |
+| Metadata (`text-meta`)     | Inter                  | 13 / 1.4 · 400. The smallest running text.                                                             |
+| Chip, eyebrow              | Inter                  | 12 / 1.3 · 700; eyebrow 11 / 1.4 · 700, uppercase, +1.5px                                              |
+| Evidence source            | JetBrains Mono         | 13 / 18 · 400                                                                                          |
+| Client pack masthead       | Inter                  | 30–48 / 1.08 · 700, −0.05em (`text-masthead`): the job title in the agency's header band, nowhere else |
+| Client pack note           | Georgia (`font-serif`) | 20 / 1.35 · 400: the recruiter's signed quote on the client pack, nowhere else (ADR-016 point 8)       |
 
 Numbers use `font-variant-numeric: tabular-nums`. Inter ships two weights only, Regular 400 and Bold 700: no medium, no semibold, no italics. The theme maps `font-medium` to 400 and `font-semibold` to 700 (`packages/ui/src/styles.css`), so older feature code renders in the two weights until its page port cleans it up. `font-display` is the heading role and is Inter too. Below 768 px the page title (`text-title`) drops to 26 px; nothing else in the product scale changes. No other sizes in the product UI; the marketing site, the candidate home, the sign-in and create-workspace pages (SignIn and SignUp artboards: ink panel headline, 32 / 40 page title, 16 / 24 lead, 20 px wordmark) and the candidate site's header wordmark (CHome artboard) may use display sizes (`clamp()` headlines in Inter 700) and the Landing artboard's reading sizes (15, 16, 17 and 20 px).
 

@@ -82,7 +82,7 @@
   --shadow-float: var(--shadow-float);
 
   --font-sans: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* One family in Credalent Blue: headings are Inter bold, so font-display stays only as the heading role. */
+  /* One family in Credalent Blue: headings are Inter bold, so font-display stays only as the heading role (the one serif is the client pack's quote, below). */
   --font-display: var(--font-sans);
   /* The recruiter's signed quote on the client pack (the approved agency reference sets it in a serif). */
   --font-serif: Georgia, 'Times New Roman', serif;

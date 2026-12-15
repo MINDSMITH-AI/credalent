@@ -27,7 +27,9 @@ import { ClientReportRow } from './ClientReportRow.tsx';
 // buttons stay Credalent Blue and scores, claims, strength, status, AI and cited evidence never take the brand.
 // Deviations from the reference, each with its reason:
 // - the sheet is the theme's surface, not fixed white "paper": the tokens keep its contrast in both themes;
-// - no decorative motif in the band: it carries no information and would need its own contrast check per colour;
+// - the band's contour motif is decorative: aria-hidden, hidden in forced-colours, drawn in the band's own text colour at
+//   20% opacity, so it never changes which colour the text is (contrast stays black or white on the agency colour,
+//   ADR-016 point 8); the title weight is 700, not the reference's 800 (Inter ships two weights);
 // - "Shortlist for <client>" and the prepared date sit under the job; "Answer by" (AIV-P1-268) is kept beside them;
 // - the note's attribution names the recruiter when the link stored one, else "Your recruiter";
 // - the legend is the shared ScoreKey, so it names the empty track too; "Unverified claims count zero" is said in words;

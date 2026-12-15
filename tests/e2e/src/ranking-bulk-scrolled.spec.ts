@@ -213,14 +213,17 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
 });
 
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> the
-// "Invite to interview" outline failed (row 25 showed "Round 1, not scheduled yet" after the reload)
+// "Invite to interview" outline failed (a ticked row on the scrolled page showed "Round 1, not scheduled yet" after the reload; re-run on the 6-row page, 15 Dec 2026)
 for (const action of ['Invite to interview', 'Add to decision pack']) {
   test(`Scenario Outline: The preview card is visible and focused on a scrolled ranking (${action})`, async ({
     page,
   }) => {
     await openRanking(page);
+    // Six rows no longer fill a tall window: shrink it so the page really scrolls, which is what this outline is about.
+    await page.setViewportSize({ width: 1280, height: 420 });
     await scrollAndTick(page, ROW_6);
     await scrollAndTick(page, ROW_5);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await bar(page).getByRole('button', { name: action }).click();
     await expect(preview(page).getByRole('heading')).toBeVisible();
     // Nothing changed without a confirm (AGENTS.md 1.5): the server's ranking, reloaded, shows no choice and no pack.
