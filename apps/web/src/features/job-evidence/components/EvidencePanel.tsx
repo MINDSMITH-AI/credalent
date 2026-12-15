@@ -4,7 +4,7 @@
 // request itself is the shared preview: nothing here sends anything.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Skeleton, buttonClassName } from '@credalent/ui';
+import { Button, Card, Skeleton, buttonClassName } from '@credalent/ui';
 import { ArrowLeft, ChevronDown, CircleHelp } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -51,7 +51,7 @@ function Candidate({
   const groups = skillGroups(ready.columns, row);
   const ask = ready.requests ? groups.followUp[0] : undefined;
   return (
-    <article aria-label={name} className="flex min-w-0 flex-col rounded-card border border-border bg-surface">
+    <Card as="article" aria-label={name} flush className="min-w-0" contentClassName="flex flex-col">
       <div className="flex flex-col gap-4 p-5">
         <Button variant="ghost" size="compact" className="self-start lg:hidden" onClick={ready.onBack}>
           <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
@@ -135,7 +135,7 @@ function Candidate({
           {t('detail.profile')}
         </Link>
       </div>
-    </article>
+    </Card>
   );
 }
 
