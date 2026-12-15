@@ -2,7 +2,7 @@
 // Deviation (AIV-P1-165): an agency's sidebar adds "Clients" under the sections, each client linking to its jobs.
 // Deviation (AIV-P1-166): "Clients" and its client links carry no icon; the artboard draws none for them.
 // Deviation (AIV-P1-228): the avatar is a link to the member's account page (connected apps), drawn as before but
-// 44 px on touch (DESIGN.md target size); from 768 px up it carries the visible label "Your account" (AIV-P1-382).
+// 44 px on touch (DESIGN.md target size); initials only, no visible label (owner, 15 Dec 2026).
 // AIV-P1-358: under 768 px the top bar is one row of at most 56 px: "Menu", the logo, a search icon button and the
 // avatar. The workspace, "Synthetic demo data", theme and assistant controls open under it with the menu, so nothing
 // loses reachability; from 768 px up the bar is as before. Nothing here is recruiter-only: a later operator console is
@@ -306,8 +306,7 @@ export function AppShell({
             {/* AIV-P2-029: after the theme toggle, beside the avatar, as the artboards place it. */}
             {assistant}
           </div>
-          {/* AIV-P1-228: the avatar opens the member's account page; AIV-P1-382 labels it from 768 px up (its name below
-              already starts with these words). The operator has no account page: the avatar only says who is acting. */}
+          {/* AIV-P1-228: the avatar opens the member's account page; it shows initials only. The operator has no account page: the avatar only says who is acting. */}
           {member ? (
             <Link
               href="/app/account"
@@ -316,9 +315,6 @@ export function AppShell({
             >
               <span aria-hidden="true" className={avatar}>
                 {member.initials}
-              </span>
-              <span aria-hidden="true" className="max-md:hidden">
-                {t('accountEntry')}
               </span>
               <span className="sr-only">{t('account', { name: member.name })}</span>
             </Link>

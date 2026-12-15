@@ -843,7 +843,6 @@
       "toLight": "Switch to light theme"
     },
     "account": "Your account, signed in as {name}",
-    "accountEntry": "Your account",
     "signOut": "Sign out",
     "placeholder": "This page is not available yet.",
     "paused": "This workspace is paused by Credalent. You can read everything. New work is paused.",

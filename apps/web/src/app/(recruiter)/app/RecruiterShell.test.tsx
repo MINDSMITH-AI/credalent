@@ -433,6 +433,13 @@ describe('Recruiter app shell', () => {
     expect(screen.getByText('Your account, signed in as AP')).toBeTruthy();
   });
 
+  it('draws the account avatar as initials only, linked to the account page', () => {
+    renderShell();
+    const link = screen.getByRole('link', { name: 'Your account, signed in as AP' });
+    expect(link.getAttribute('href')).toBe('/app/account');
+    expect(link.textContent).toBe('APYour account, signed in as AP');
+  });
+
   // AIV-P1-055
   it('Scenario: One workspace, no switcher: the top bar shows its name only', () => {
     renderShell();
