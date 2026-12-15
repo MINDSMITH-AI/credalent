@@ -111,18 +111,32 @@ export class InvalidCitation extends Error {
 export const sourceLabel = (index: number) => `S${index + 1}`;
 
 /**
+ * The text as the model reads it, without layout that means nothing: line endings, space runs, a line's trailing spaces and
+ * blank lines (live, one blank line moved a mapped level by up to 2). findQuote reads whitespace as one, so a quote of the
+ * tidied text still resolves to offsets in the stored text. A line's leading indentation stays (it is nesting in code). Line breaks stay: a quote never crosses a list item.
+ * shortcut: space-aligned columns lose their alignment (interior runs collapse); keep them if a table-heavy source shows
+ * the model misreading it. Unicode form is left as written (offsets are in the stored text); fold it if a variant moves a grade.
+ */
+const tidyLayout = (text: string) =>
+  text
+    .split(/\r\n|\r|\n/)
+    .filter((line) => line.trim())
+    .map((line) => line.replace(/\S.*$/, (rest) => rest.replace(/\s+/g, ' ').trimEnd()))
+    .join('\n');
+
+/**
  * The sources as the model sees them, numbered in order, each in a block marked untrusted (AIV-P1-070). A closing tag
  * or a fake opening tag inside the text is neutralised, so a CV cannot end its own block or forge another one. The model is told the block is
  * data (client.ts UNTRUSTED_CONTENT_RULES); labels resolve only to the real sources and code sets `claim`, so even an
  * obeyed instruction cannot forge backing.
  */
-export const formatSources = (sources: readonly Source[]) =>
+export const formatSources = (sources: readonly Source[], tidy = false) =>
   sources
     .map((source, i) => {
       // Every ASCII `<`, not only `</source`: a zero-width character or a backslash inside a tag would slip past a
       // narrower match. checkOutput maps a quoted `&lt;` back to `<`. shortcut: look-alike brackets (`＜`) are left
       // as they are, since only `<` is structural; escape them too if an eval shows a model reading one as a tag.
-      const text = source.text.replaceAll('<', '&lt;');
+      const text = (tidy ? tidyLayout(source.text) : source.text).replaceAll('<', '&lt;');
       return `<source id="${sourceLabel(i)}" kind="${source.kind}" trust="untrusted">\n${text}\n</source>`;
     })
     .join('\n');

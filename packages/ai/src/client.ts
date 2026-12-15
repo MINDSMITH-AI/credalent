@@ -378,6 +378,8 @@ export function createAiClient(options: {
        * instead of rejecting the answer (citations.ts checkOutput). A missing citation or a schema error still rejects.
        */
       dropInvalidCitations?: boolean;
+      /** Show the model the sources without blank lines or space runs (AIV-P1-549): a mapping must not move on layout. */
+      tidyLayout?: boolean;
       /** With `dropInvalidCitations`: told how many elements the accepted answer lost, so the caller can store it. */
       onDropped?: (count: number) => void;
       /**
@@ -416,7 +418,7 @@ export function createAiClient(options: {
       const redaction = identifiers && redactSources(asked, identifiers, CONTACT_EXTRACTION_TASKS.includes(task));
       const prompt = 'service' in settings ? (redaction?.sources.at(-1)?.text ?? '') : input.prompt;
       const system = `${input.system}\n\n${CITATION_RULES}\n\n${UNTRUSTED_CONTENT_RULES}`;
-      const full = `${prompt}\n\nSources:\n${formatSources((redaction?.sources ?? sources).slice(0, sources.length))}`;
+      const full = `${prompt}\n\nSources:\n${formatSources((redaction?.sources ?? sources).slice(0, sources.length), input.tidyLayout)}`;
       // The model is given the schema; we parse its text ourselves, so a mismatch and an uncited answer are told apart.
       const output = { ...Output.object({ schema }), parseCompleteOutput: async ({ text }: { text: string }) => text };
       return withSpan(`ai structured ${task}`, async () => {

@@ -9,6 +9,7 @@ import {
   checkOutput,
   cited,
   findQuote,
+  formatSources,
   InvalidCitation,
   SchemaMismatch,
   schemaRules,
@@ -777,5 +778,27 @@ describe('Feature: Aggregate AI quality in telemetry (AIV-P1-125)', () => {
       'workspace.id': workspaceId,
       'job.id': jobId,
     });
+  });
+});
+
+describe('formatSources layout (AIV-P1-549)', () => {
+  const base: Source = { id: 'a', kind: 'cv', text: 'Staff Engineer\nBased in Dubai.\nBuilt a gate.' };
+  const noisy: Source = { ...base, text: 'Staff  Engineer \r\n\r\n\nBased in\u00a0Dubai.\t\n\nBuilt a gate.\n\n' };
+
+  // SAFETY: mutation check: formatSources without tidyLayout -> this test failed
+  it('gives the model the same text whatever blank lines, space runs or line endings the CV has', () => {
+    expect(formatSources([noisy], true)).toBe(formatSources([base], true));
+  });
+
+  it("keeps line breaks and a line's indentation", () => {
+    expect(formatSources([{ ...base, text: 'def f():\n\n    return  1 \n' }], true)).toContain(
+      'def f():\n    return 1\n',
+    );
+    expect(formatSources([base], true)).toContain('Staff Engineer\nBased in Dubai.\nBuilt a gate.');
+  });
+
+  it('still resolves a quote of the tidied text to the stored text', () => {
+    const found = findQuote(noisy.text, 'Staff Engineer');
+    expect(found && noisy.text.slice(found.start, found.end)).toBe('Staff  Engineer');
   });
 });
