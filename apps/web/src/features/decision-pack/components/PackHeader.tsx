@@ -108,11 +108,7 @@ function BrandChip({ branding, editable }: { branding: BrandingView; editable: b
     </BrandScope>
   );
   return editable ? (
-    <Link
-      href="/app/settings#branding"
-      aria-label={t('decisionPack.header.editBrand', { name: branding.name })}
-      className={`${chip} hover:bg-surface-subtle`}
-    >
+    <Link href="/app/settings#branding" className={`${chip} hover:bg-surface-subtle`}>
       {content}
     </Link>
   ) : (

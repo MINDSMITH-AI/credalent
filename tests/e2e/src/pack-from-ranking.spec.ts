@@ -422,6 +422,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   // AIV-P2-011 Scenario: Loading: until the worker has written them, each card says so, its score already shown.
   for (const name of ASSESSED) {
     const card = page.getByRole('region', { name });
+    await expand(page, `Show why for ${name}`);
     await expect(card.getByRole('status')).toHaveText('Preparing summary');
     await expect(
       card.getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
@@ -536,6 +537,7 @@ test('AIV-P2-011: a hiring owner following a source reaches the evidence, never 
   // a hiring owner's read of the clients, so the pack was the 403 page)
   await expect(page.getByRole('region', { name: 'Sara Al Qahtani' })).toBeVisible();
   await expect(page.getByText('Falcon Pay')).toHaveCount(0);
+  await expand(page, 'Show why for Sara Al Qahtani');
   await page
     .getByRole('region', { name: 'Sara Al Qahtani' })
     .getByRole('link', { name: 'Source: rag-service' })

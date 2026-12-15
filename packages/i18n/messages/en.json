@@ -4626,7 +4626,8 @@
       "mobile": "Mobile",
       "frame": "Email preview: {subject}",
       "plainText": "Plain-text version",
-      "eachRecipient": "Each person gets their own copy. This shows the first."
+      "eachRecipient": "Each person gets their own copy. This shows the first.",
+      "scroll": "Email preview, scrolls sideways"
     },
     "title": "{name}: {job}",
     "prepared": "Decision pack · prepared {date, date, fullDate}",
@@ -5078,7 +5079,6 @@
       "open": "Not decided yet",
       "actions": "Pack actions",
       "brand": "{name} branding",
-      "editBrand": "Edit {name} branding in Settings",
       "notePreview": "How the {agency, select, yes {client} other {hiring owner}} reads your note",
       "noteEmpty": "No note yet.",
       "editNote": "Edit note"

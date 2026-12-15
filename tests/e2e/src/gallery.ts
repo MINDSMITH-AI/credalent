@@ -80,6 +80,15 @@ export async function expand(page: Page, name: string) {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }
 
+/** Opens every collapsed section whose toggle's name matches, once the page has hydrated (AIV-P1-551). */
+export async function expandAll(page: Page, name: RegExp) {
+  await expect(page.getByRole('button', { name }).first()).toBeVisible();
+  const closed = page.getByRole('button', { name, expanded: false });
+  await expect(async () => {
+    while ((await closed.count()) > 0) await closed.first().click({ timeout: 1000 });
+  }).toPass();
+}
+
 /** The page's primary buttons and button-styled links (ink fill): DESIGN.md allows one per view. */
 export const primaryButtons = (page: Page) => page.getByRole('main').locator(':is(a, button).bg-action');
 

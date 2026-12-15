@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expectAccessible } from './gallery.ts';
+import { expand, expandAll, expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-013, the J3 step "share with the client": the recruiter previews the client view, shares "Round 2 shortlist:
@@ -235,6 +235,8 @@ test('Scenarios: The hiring owner is offered first, Send the link: one email and
   await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
+  // The link history is in the collapsed "Links and access" section (AIV-P1-551).
+  await expand(page, 'Show links and access');
   await expect(page.getByText(/CPO, Payments · shared/)).toBeVisible();
   await expect(
     page.getByText(new RegExp(`${ownerName.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} · shared`)),
@@ -334,7 +336,7 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await choose('Huda Al Mansoori', 'Interview');
   // Scenario: The fields are optional: Huda's Interview is sent with no join line.
   await send.click();
-  await expect(page.getByRole('alert')).toHaveText(
+  await expect(page.getByRole('alert').filter({ hasText: 'reviewed' })).toHaveText(
     '2 of 3 reviewed. Choose an answer for everyone before you review your feedback.',
   );
   // Keyboard: focus Arjun's group, arrow to Not now, then to Question, which asks for its text.
@@ -344,7 +346,9 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await page.keyboard.press('ArrowRight');
   await expect(group('Arjun Menon').getByRole('radio', { name: 'Question' })).toBeChecked();
   await send.click();
-  await expect(page.getByRole('alert')).toHaveText('Write your question, or choose another answer.');
+  await expect(page.getByRole('alert').filter({ hasText: 'Write your question' })).toHaveText(
+    'Write your question, or choose another answer.',
+  );
   expect((await stored()).responded).toBe(before.responded);
   await page.getByRole('textbox', { name: 'Your question about Arjun Menon' }).fill('Arjun: ask about on-call');
   await expect(page.getByText('3 of 3 reviewed')).toBeVisible();
@@ -353,7 +357,7 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   const confirm = page.getByRole('region', { name: `Your feedback to ${workspaceName}` });
   await expect(confirm.getByRole('listitem')).toHaveText([
     'Sara Al Qahtani: Interview',
-    'Arjun Menon: Question',
+    'Arjun Menon: Question · Arjun: ask about on-call',
     'Huda Al Mansoori: Interview',
   ]);
   await expect(confirm).toContainText('No candidate is contacted by sending them.');
@@ -385,6 +389,7 @@ test('Scenarios: Desk, and Pack shows the client view: the recruiter sees what t
   await expect(page.getByText('Client decisions received: Senior AI Engineer')).toBeVisible();
   await page.getByRole('link', { name: 'Review client decisions: Senior AI Engineer' }).first().click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
+  await expandAll(page, /^Show why for /);
   await expect(page.getByText('Client said: Interview').first()).toBeVisible();
   await expect(page.getByText('Client said: Question')).toBeVisible();
   await expect(page.getByText('Arjun: ask about on-call')).toBeVisible();
@@ -462,6 +467,7 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   await dialog.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
+  await expand(page, 'Show links and access');
   await expect(page.getByText(/Panel lead · shared/)).toBeVisible();
   expect(await stored()).toMatchObject({
     links: before.links + 2,

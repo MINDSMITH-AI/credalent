@@ -40,13 +40,17 @@ export function EmailPreview({ email, to }: { email: EmailPreviewState; to: read
         value={size}
         onValueChange={(value) => setSize(value === 'mobile' ? 'mobile' : 'desktop')}
       />
-      <Card flush className="max-w-full overflow-x-auto">
-        <iframe
-          title={t('frame', { subject })}
-          sandbox=""
-          srcDoc={html}
-          className={`block h-[560px] max-w-none border-0 ${WIDTH[size]}`}
-        />
+      <Card flush>
+        {/* The wide desktop email scrolls sideways in a narrow card: a focusable region, so the keyboard can scroll it. */}
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a sideways-scrolling region must take focus so the keyboard can scroll it (axe scrollable-region-focusable) */}
+        <section tabIndex={0} aria-label={t('scroll')} className="max-w-full overflow-x-auto">
+          <iframe
+            title={t('frame', { subject })}
+            sandbox=""
+            srcDoc={html}
+            className={`block h-[560px] max-w-none border-0 ${WIDTH[size]}`}
+          />
+        </section>
       </Card>
       <details>
         <summary className="cursor-pointer text-text">{t('plainText')}</summary>

@@ -189,7 +189,7 @@ test("Scenario: An earlier person's CV warns but does not block (J2 Playwright s
   await dialog.getByRole('button', { name: 'Add 1 CV' }).click();
   await expect(dialog.getByText(/^1 person added to Senior AI Engineer\./)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link')).toHaveText(['Tarek Mansour']);
+  await expect(page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link')).toHaveText([/Tarek Mansour$/]);
 });
 
 test('Scenario Outline: The J2 step is keyboard operable and accessible', async ({ page }) => {

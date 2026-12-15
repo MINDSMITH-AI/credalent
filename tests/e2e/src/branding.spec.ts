@@ -213,14 +213,16 @@ test('Scenario: Set the accent: "Deep teal" saved by keyboard, in the preview, a
     await accentGroup(page).getByRole('radio', { name: 'Ink' }).focus();
     await page.keyboard.press('ArrowLeft');
     await expect(teal).toBeChecked({ timeout: 1000 });
-    await page.keyboard.press('Tab');
+    // The agency colour's controls sit between the accent and Save (AIV-P1-551): reach Save, then press it by keyboard.
+    await page.getByRole('button', { name: 'Save branding' }).focus();
     await expect(page.getByRole('button', { name: 'Save branding' })).toBeFocused({ timeout: 1000 });
     await page.keyboard.press('Enter');
     await expect(page.getByText('Branding saved.')).toBeVisible({ timeout: 2000 });
   }).toPass();
   // The preview: the tile on the accent, the name and "powered by Credalent".
   await expect(tile(page).first()).toHaveClass(/\bbg-accent-teal\b/);
-  await expect(page.getByText('powered by Credalent', { exact: true }).locator('..')).toContainText(name);
+  // The candidate preview is the first of the two preview cards (the second is the hiring owner's, AIV-P1-551).
+  await expect(page.getByText('powered by Credalent', { exact: true }).first().locator('..')).toContainText(name);
   await page.reload();
   await expect(teal).toBeChecked();
   const { branding, audited } = await stored();

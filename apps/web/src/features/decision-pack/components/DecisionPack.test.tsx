@@ -612,7 +612,7 @@ describe('DecisionPack: overview, note, links and access', () => {
 
   it("the branding chip shows the workspace's tile and name, linking to Settings for an admin only", () => {
     withBrand({ ...page(three()), mayBrand: true });
-    const link = screen.getByRole('link', { name: 'Edit Meridian Talent branding in Settings' });
+    const link = screen.getByRole('link', { name: /Meridian Talent branding/ });
     expect(link.getAttribute('href')).toBe('/app/settings#branding');
     expect(within(link).getByRole('img', { name: 'Meridian Talent logo' }).textContent).toBe('MT');
     cleanup();
