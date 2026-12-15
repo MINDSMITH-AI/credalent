@@ -4,6 +4,10 @@ import {
   hardToSeeOnWhite,
   logoProblem,
   logoSrc,
+  parseBrandColor,
+  brandForeground,
+  contrastRatio,
+  DEFAULT_ACCENT,
   type Branding,
   type BrandingSectionView,
   type BrandingStatus,
@@ -24,6 +28,7 @@ export function useBrandingController(
 ): BrandingSectionView {
   const [name, setName] = useState(saved.name);
   const [accent, setAccent] = useState(saved.accent);
+  const [brandColorText, setBrandColorText] = useState(saved.brandColor ?? '');
   const [chosen, setChosen] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<LogoProblem | null>(null);
   const [logoHardToSee, setLogoHardToSee] = useState(false);
@@ -34,10 +39,17 @@ export function useBrandingController(
   const upload = useDirectUpload('workspace_logo');
   useEffect(() => () => void (chosen && URL.revokeObjectURL(chosen)), [chosen]);
   const edited = () => setStatus('idle');
+  const brandColor = parseBrandColor(brandColorText);
+  const brandColorInvalid = brandColorText.trim() !== '' && brandColor === null;
 
   return {
     name,
     accent,
+    brandColorText,
+    brandColor,
+    onBrand: brandColor && brandForeground(brandColor),
+    contrast: brandColor ? contrastRatio(brandColor, brandForeground(brandColor)) : 0,
+    brandColorInvalid,
     // A refused or failed upload falls back to the saved logo, so the preview never shows what will not be saved.
     logoSrc: (upload.state.phase !== 'error' && !logoError && chosen) || logoSrc(saved.logoFileId),
     upload: upload.state,
@@ -53,6 +65,15 @@ export function useBrandingController(
     },
     onAccent(next) {
       setAccent(next);
+      edited();
+    },
+    onBrandColor(typed) {
+      setBrandColorText(typed);
+      edited();
+    },
+    onReset() {
+      setAccent(DEFAULT_ACCENT);
+      setBrandColorText('');
       edited();
     },
     onLogo(file) {
@@ -75,10 +96,11 @@ export function useBrandingController(
     },
     async onSave() {
       if (!name.trim()) return setNameMissing(true);
+      if (brandColorInvalid) return;
       const fileId = upload.state.phase === 'done' ? upload.state.fileId : saved.logoFileId;
       setStatus('saving');
       try {
-        const result = await save({ name, accent, logoFileId: fileId });
+        const result = await save({ name, accent, logoFileId: fileId, brandColor });
         if (result.ok) return setStatus('saved');
         setLogoError(result.error);
         setStatus('idle');

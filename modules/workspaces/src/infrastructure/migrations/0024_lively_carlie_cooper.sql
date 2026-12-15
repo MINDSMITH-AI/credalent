@@ -1,0 +1,2 @@
+ALTER TABLE "workspaces"."branding" ADD COLUMN "brand_color" text;--> statement-breakpoint
+ALTER TABLE "workspaces"."branding" ADD CONSTRAINT "branding_brand_color_check" CHECK ("workspaces"."branding"."brand_color" is null or "workspaces"."branding"."brand_color" ~ '^#[0-9A-F]{6}$');

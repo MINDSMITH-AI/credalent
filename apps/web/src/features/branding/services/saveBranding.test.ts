@@ -25,7 +25,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
     activeWorkspace: async () => W1,
     withWorkspace: (_s: unknown, _w: string, fn: (c: WorkspaceContext) => unknown) => fn(ctx),
     authorize: fake.authorize,
-    getBranding: async () => ({ name: 'Gulf Talent Partners', accent: 'ink', logoFileId: null }),
+    getBranding: async () => ({ name: 'Gulf Talent Partners', accent: 'ink', logoFileId: null, brandColor: null }),
     saveBranding: fake.saveBranding,
   }),
 }));
@@ -40,7 +40,7 @@ function png(width: number, height: number) {
   data.writeUInt32BE(height, 20);
   return { purpose: 'workspace_logo', contentType: 'image/png', data };
 }
-const input = { name: 'Gulf Talent Partners', accent: 'teal' as const, logoFileId: LOGO };
+const input = { name: 'Gulf Talent Partners', accent: 'teal' as const, logoFileId: LOGO, brandColor: null };
 
 beforeEach(() => {
   vi.resetAllMocks();

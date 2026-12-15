@@ -160,6 +160,7 @@ export async function renderEmail<T extends TemplateName>(
     logoAlt: branded ? t('emails.layout.workspaceLogoAlt', { workspace }) : t('emails.layout.logoAlt'),
     brand: branded ? workspace : t('emails.layout.brand'),
     accent: branded ? branding.accent : 'ink',
+    brandColor: branded ? (branding.brandColor ?? null) : null,
     workspace: branded ? { initials: initials(workspace), poweredBy, poweredByLogoUrl: credalentMark } : null,
     sentBy: t('emails.layout.sentBy', { sender: ctx.sender.name, workspace: ctx.sender.workspace }),
     devBand: ctx.synthetic ? t('emails.layout.devBand') : null,

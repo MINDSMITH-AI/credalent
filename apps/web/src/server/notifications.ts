@@ -53,7 +53,7 @@ type Scope = Pick<WorkspaceContext, 'tx' | 'workspaceId'>;
  * type with the branding or rasterise SVG to PNG (ADR-016 point 2) when branded email is sent in volume.
  */
 async function readEmailBranding(ctx: Scope) {
-  const { name, accent, logoFileId } = await getWorkspaces().getBranding(ctx);
+  const { name, accent, brandColor, logoFileId } = await getWorkspaces().getBranding(ctx);
   const read = getCleanFileReader();
   const file =
     logoFileId && read
@@ -63,7 +63,7 @@ async function readEmailBranding(ctx: Scope) {
         })
       : null;
   const png = file && typeof file !== 'string' && file.purpose === 'workspace_logo' && file.contentType === 'image/png';
-  return { name, accent, logoFileId: png ? logoFileId : null };
+  return { name, accent, brandColor, logoFileId: png ? logoFileId : null };
 }
 // One read per transaction: a bulk send (evidence requests, shortlists) queues many emails in one.
 // Kept with its workspace: another workspace's id in the same transaction reads again (and RLS refuses it).

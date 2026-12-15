@@ -110,7 +110,7 @@ export {
 export { CloseIcon } from './CloseIcon.tsx';
 
 // AIV-P2-077: a workspace's logo tile and accent strip (ADR-016)
-export { BrandStrip, BrandTile } from './BrandTile.tsx';
+export { BrandScope, BrandStrip, BrandTile } from './BrandTile.tsx';
 export type { BrandAccent } from './BrandTile.tsx';
 
 // AIV-P1-360: the site header's navigation behind a labelled Menu on a phone, shared by the website and candidate site

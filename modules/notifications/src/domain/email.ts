@@ -46,7 +46,13 @@ export type Sender = z.infer<typeof senderSchema>;
  * How the sending workspace brands its email (AIV-P2-078, ADR-016): its name, its accent token's name and its logo's
  * hosted address, a signed token only (null: its initials). Read in that workspace's own transaction, never another's.
  */
-export type EmailBranding = { name: string; accent: Accent; logoUrl: string | null };
+export type EmailBranding = {
+  name: string;
+  accent: Accent;
+  /** The agency's own colour, `#RRGGBB` (ADR-016 point 6); null keeps the named accent. */
+  brandColor?: string | null;
+  logoUrl: string | null;
+};
 
 /**
  * Credalent's own emails, which keep its logo and no workspace brands (ADR-016 point 3), so no branding is read for

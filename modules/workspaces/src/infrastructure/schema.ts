@@ -262,6 +262,8 @@ export const branding = workspaces
         .references(() => workspace.id),
       accent: text({ enum: ACCENTS }).notNull(),
       logoFileId: uuid('logo_file_id'),
+      // The agency's own colour as `#RRGGBB` (ADR-016 point 6); null keeps the named accent.
+      brandColor: text('brand_color'),
       updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
       // Opaque id of the identity module's user who last saved it.
       updatedBy: uuid('updated_by').notNull(),
@@ -269,6 +271,7 @@ export const branding = workspaces
     (t) => [
       // Must list exactly ACCENTS (domain/branding.ts); changing them needs a new migration.
       check('branding_accent_check', sql`${t.accent} in ('teal', 'ink', 'mulberry', 'amber')`),
+      check('branding_brand_color_check', sql`${t.brandColor} is null or ${t.brandColor} ~ '^#[0-9A-F]{6}$'`),
       tenantPolicy('branding_tenant_isolation', t.workspaceId),
     ],
   )

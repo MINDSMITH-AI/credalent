@@ -249,6 +249,33 @@ const tokens = JSON.parse(
   readFileSync(new URL('../../../../../packages/tokens/src/tokens.json', import.meta.url), 'utf8'),
 ) as { color: Record<'light' | 'dark', Record<string, string>> };
 
+describe("An agency's own brand colour (ADR-016 point 6)", () => {
+  it.each([
+    ['#FFDA33', '#000000'],
+    ['#7A2A5E', '#FFFFFF'],
+  ])('%s: a full-width header and the button in the colour, text %s, kept in dark mode', async (brandColor, fg) => {
+    const { html, text } = await render('pack-shared', {
+      name: 'Harbour Talent',
+      accent: 'ink',
+      brandColor,
+      logoUrl: null,
+    });
+    expect(html).toContain(`padding:28px 32px 28px;text-align:left;background-color:${brandColor};color:${fg}`);
+    expect(html).toContain(`style="background-color:${brandColor};border-radius:8px"`);
+    expect(html).toContain(`color:${fg};text-decoration:none`);
+    // The colour is an agency's: dark mode does not recolour it, and the accent strip is gone.
+    expect(html).not.toContain('.e-accent,.e-button{');
+    expect(html).not.toContain('class="e-accent" height="4"');
+    expect(text.endsWith('\n\nPowered by Credalent')).toBe(true);
+  });
+
+  it("Credalent's own email ignores a brand colour", async () => {
+    const own = [...CREDALENT_OWN][0] as TemplateName;
+    const { html } = await render(own, { name: 'Harbour Talent', accent: 'ink', brandColor: '#FFDA33', logoUrl: LOGO });
+    expect(html).not.toContain('#FFDA33');
+  });
+});
+
 describe('The email accents (ADR-016 point 1)', () => {
   for (const theme of ['light', 'dark'] as const) {
     it.each(Object.keys(accentColor.light) as (keyof typeof accentColor.light)[])(

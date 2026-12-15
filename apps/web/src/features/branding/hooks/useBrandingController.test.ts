@@ -21,7 +21,7 @@ function png() {
 }
 const WHITE = Uint8ClampedArray.from({ length: 400 }, () => 255);
 const INK = Uint8ClampedArray.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 255 : 20));
-const saved = { name: 'Gulf Talent Partners', accent: 'ink' as const, logoFileId: null };
+const saved = { name: 'Gulf Talent Partners', accent: 'ink' as const, logoFileId: null, brandColor: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,5 +45,28 @@ describe('Scenario: A low-contrast logo is warned', () => {
     await waitFor(() => expect(pixels).toHaveBeenCalledOnce());
     expect(result.current.logoHardToSee).toBe(false);
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Scenario: An agency's own colour (ADR-016 point 6)", () => {
+  it('saves a valid colour upper-cased with its computed text colour, and resets to the defaults', async () => {
+    const save = vi.fn(async (b) => ({ ok: true as const, branding: b }));
+    const { result } = renderHook(() => useBrandingController({ ...saved, accent: 'teal' }, save));
+    act(() => result.current.onBrandColor('ffda33'));
+    expect(result.current).toMatchObject({ brandColor: '#FFDA33', onBrand: '#000000', brandColorInvalid: false });
+    expect(result.current.contrast).toBeGreaterThanOrEqual(4.5);
+    await act(() => result.current.onSave());
+    expect(save).toHaveBeenCalledWith({ name: saved.name, accent: 'teal', logoFileId: null, brandColor: '#FFDA33' });
+    act(() => result.current.onReset());
+    expect(result.current).toMatchObject({ accent: 'ink', brandColor: null, brandColorText: '' });
+  });
+
+  it('refuses to save while the colour box holds something that is not a colour', async () => {
+    const save = vi.fn();
+    const { result } = renderHook(() => useBrandingController(saved, save));
+    act(() => result.current.onBrandColor('url(x)'));
+    expect(result.current.brandColorInvalid).toBe(true);
+    await act(() => result.current.onSave());
+    expect(save).not.toHaveBeenCalled();
   });
 });

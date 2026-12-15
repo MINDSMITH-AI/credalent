@@ -258,6 +258,7 @@ export function createNotifications(config: {
       read && {
         name: read.name,
         accent: read.accent,
+        brandColor: read.brandColor,
         logoUrl: read.logoFileId && `${config.origin}/l/logo/${logoLinks.token(ctx.workspaceId, read.logoFileId)}`,
       }
     );
