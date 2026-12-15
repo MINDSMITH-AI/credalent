@@ -31,13 +31,13 @@ beforeEach(() => {
 });
 
 describe('continueWithEmail', () => {
-  // SAFETY: mutation check: left the email in the form passed to startSignIn -> this test failed
-  it('Scenario: an address with an account goes to the tenant, without the address in the request', async () => {
+  // SAFETY: mutation check: removed the email from the form passed to startSignIn -> this test failed
+  it('Scenario: an address with an account goes to the tenant with its email as the login hint', async () => {
     state.exists = true;
     const data = password('alex@example.com');
     await continueWithEmail(data);
     expect(startSignIn).toHaveBeenCalledWith(data);
-    expect(data.has('email')).toBe(false);
+    expect(data.get('email')).toBe('alex@example.com');
   });
 
   // SAFETY: mutation check: skipped the existence check and always signed in -> this test failed
