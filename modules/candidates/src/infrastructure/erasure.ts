@@ -22,13 +22,35 @@ const count = async (rows: Promise<unknown[]>) => (await rows).length;
 
 type Payload = { requestId: string; personId: string; workspaceId: string };
 /** Who approves: a member, an operator or the candidate themselves, never the system (AGENTS.md 1.5). */
-export type Approver = Extract<Actor, { id: string }>;
+type Approver = Extract<Actor, { id: string }>;
 
 const requestOf = (tx: Tx, workspaceId: string, candidateId: string) =>
   tx
     .select()
     .from(deletionRequest)
     .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, candidateId)));
+
+/**
+ * Every record of the person (AIV-P1-406): up their merges to the record they are part of now, then that record and
+ * every record merged into it, through chains (at most 20 steps each way, as `survivingPersonAsSystem` follows them).
+ * A request asked through a merged-away record so reaches the data its merge moved. The asked id is always included.
+ */
+async function recordsOf(tx: Tx, workspaceId: string, candidateId: string): Promise<string[]> {
+  const rows = await tx.execute<{ id: string }>(sql`
+    with recursive up (id, merged_into_id, depth) as (
+      select id, merged_into_id, 0 from candidates.person where workspace_id = ${workspaceId} and id = ${candidateId}
+      union all
+      select p.id, p.merged_into_id, up.depth + 1 from candidates.person p join up on p.id = up.merged_into_id
+        where p.workspace_id = ${workspaceId} and up.depth < 20
+    ), down (id, depth) as (
+      select id, 0 from up where merged_into_id is null
+      union all
+      select p.id, down.depth + 1 from candidates.person p join down on p.merged_into_id = down.id
+        where p.workspace_id = ${workspaceId} and down.depth < 20
+    )
+    select distinct id from down`);
+  return [...new Set([candidateId, ...rows.map((r) => r.id)])];
+}
 
 /**
  * A person approves the candidate's deletion request (AIV-P1-406), in a transaction scoped to its workspace: the request
@@ -49,7 +71,7 @@ export async function approveErasure(
   if (request.approvedAt) return 'already';
   await tx
     .update(deletionRequest)
-    .set({ approvedAt: now, approvedBy: approver.id })
+    .set({ approvedAt: now, approvedBy: approver.id, personIds: await recordsOf(tx, workspaceId, candidateId) })
     .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.id, request.id)));
   await enqueue(tx, outbox, PersonErasureRequestedV1, {
     workspaceId,
@@ -97,52 +119,39 @@ export async function readErasureProgress(
 
 /**
  * The candidates module's own participant: the person, their identifiers, team notes, merges and any open deletion
- * code. The deletion request itself stays: it records what was asked and when it was done, by opaque id only.
+ * code. The deletion request itself stays: it records what was asked and when it was done, by opaque id only. The job
+ * runs it once per record of the person (`recordsOf`), as every participant.
  */
-// shortcut: takes the records merged straight into the person, not a chain of merges; follow `merged_into_id` to the end
-// when a workspace merges records that were merged already.
 export const candidatesErasure: ErasureParticipant = {
   name: 'candidates',
   async erase(tx, workspaceId, personId) {
-    const people = [
-      personId,
-      ...(
-        await tx
-          .select({ id: person.id })
-          .from(person)
-          .where(and(eq(person.workspaceId, workspaceId), eq(person.mergedIntoId, personId)))
-      ).map((p) => p.id),
-    ];
     const merges = await count(
       tx
         .delete(merge)
         .where(
-          and(
-            eq(merge.workspaceId, workspaceId),
-            or(inArray(merge.survivorId, people), inArray(merge.mergedId, people)),
-          ),
+          and(eq(merge.workspaceId, workspaceId), or(eq(merge.survivorId, personId), eq(merge.mergedId, personId))),
         )
         .returning({ id: merge.id }),
     );
     const notes = await count(
       tx
         .delete(note)
-        .where(and(eq(note.workspaceId, workspaceId), inArray(note.candidateId, people)))
+        .where(and(eq(note.workspaceId, workspaceId), eq(note.candidateId, personId)))
         .returning({ id: note.id }),
     );
     const identifiers = await count(
       tx
         .delete(personIdentifier)
-        .where(and(eq(personIdentifier.workspaceId, workspaceId), inArray(personIdentifier.personId, people)))
+        .where(and(eq(personIdentifier.workspaceId, workspaceId), eq(personIdentifier.personId, personId)))
         .returning({ id: personIdentifier.personId }),
     );
     await tx
       .delete(deletionConfirmation)
-      .where(and(eq(deletionConfirmation.workspaceId, workspaceId), inArray(deletionConfirmation.candidateId, people)));
+      .where(and(eq(deletionConfirmation.workspaceId, workspaceId), eq(deletionConfirmation.candidateId, personId)));
     const persons = await count(
       tx
         .delete(person)
-        .where(and(eq(person.workspaceId, workspaceId), inArray(person.id, people)))
+        .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)))
         .returning({ id: person.id }),
     );
     return { person: persons, person_identifier: identifiers, note: notes, merge: merges };
@@ -206,6 +215,9 @@ async function report(
  * (then `candidate.erasure_completed` when it was the last participant to report).
  * Register them in `participants` order: one that others wait for comes first.
  */
+// shortcut: a participant still failing after 10 deliveries (MAX_DELIVERIES) dead-letters the message and the request
+// stays `erasing`; until the operator queue (AIV-P1-404, #299) offers a re-drive, an operator re-sends the dead-lettered
+// message from Service Bus Explorer once the cause is fixed (the participants that reported skip it).
 export function createErasureHandlers({
   participants,
   audit,
@@ -241,9 +253,14 @@ export function createErasureHandlers({
       const waiting = (participant.after ?? []).filter((name) => !state.reported.has(name));
       // Retried with back-off until those report; their rows tell this participant what to delete.
       if (waiting.length) throw new Error(`erasure ${participant.name} waits for ${waiting.join(', ')}`);
-      await participant.prepare?.(steps.read, workspaceId, personId);
+      // Every record of the person, fixed at approval (merged records included); a request from before has only the one.
+      const records = state.request.personIds ?? [personId];
+      for (const id of records) await participant.prepare?.(steps.read, workspaceId, id);
       await steps.write(async (tx) => {
-        const counts = await participant.erase(tx, workspaceId, personId);
+        const counts: Record<string, number> = {};
+        for (const id of records)
+          for (const [table, n] of Object.entries(await participant.erase(tx, workspaceId, id)))
+            counts[table] = (counts[table] ?? 0) + n;
         const done = await report(tx, payload, participant.name, counts, registered, now());
         await audit.record(
           { tx, workspaceId, actor: { type: 'system' } },

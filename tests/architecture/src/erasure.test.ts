@@ -18,6 +18,12 @@ export const ERASURE_EXEMPT: Record<string, string> = {
   insights: 'opaque ids and counts only, kept so the metrics history adds up',
 };
 
+// shortcut: tables with no person column are not reached, though they may quote a person: `assistant.turn.question` and
+// `.answer` and `assistant.proposal.action` (a recruiter's question and the assistant's answer can name a candidate) and
+// `intake.sheet_imports.rows` (a sheet's rows: names, emails and links) stay after an erasure. Give the assistant module
+// a participant that deletes turns and proposals citing the person, and intake's participant the sheets whose rows hold
+// their identifiers, before the pilot takes erasures (or put a retention purge on both).
+
 /** A column holding a person: `person_id`, `candidate_id`, `candidate_ids` or any `*_candidate_id`. */
 const PERSON_COLUMN = /\(\s*'(?:\w+_)?(?:person|candidate)_ids?'/;
 
@@ -34,22 +40,32 @@ export const modulesWithPersonColumns = (root: string): string[] =>
     return files.some((f) => PERSON_COLUMN.test(readFileSync(join(dir, f), 'utf8')));
   });
 
-/** Every module of `withColumns` that neither registers a participant with the worker nor is exempted, by name. */
+/**
+ * Every module of `withColumns` that neither registers a participant with the worker nor is exempted, by name. A module
+ * registers when the name it imports `personErasure` under (`import { personErasure as intake } from
+ * '@credalent/intake/composition'`) is an entry of the `erasureParticipants` list, so an import alone does not count.
+ */
+// shortcut: checked per module, not per table: a module with a participant passes even if its participant misses a new
+// table. The erasure integration test's catalogue query catches that for tables the seed fills; check each table's
+// column against the participant's deletes if a module's tables outgrow that.
 export const missingParticipants = (
   withColumns: readonly string[],
   registry: string,
   exempt: Record<string, string>,
-): string[] =>
-  withColumns.filter(
-    (m) =>
-      !exempt[m]?.trim() &&
-      !new RegExp(`personErasure(?: as \\w+)?[^;]*from '@credalent/${m}/composition'`).test(registry),
-  );
+): string[] => {
+  const list = /erasureParticipants\s*=[^=]*=>\s*\[([\s\S]*?)\n\];/.exec(registry)?.[1] ?? '';
+  const entries = new Set(list.match(/^\s{2}(\w+),$/gm)?.map((e) => e.trim().replace(',', '')) ?? []);
+  return withColumns.filter((m) => {
+    if (exempt[m]?.trim()) return false;
+    const alias = new RegExp(`personErasure(?: as (\\w+))?[^;]*from '@credalent/${m}/composition'`).exec(registry);
+    return !alias || !entries.has(alias[1] ?? 'personErasure');
+  });
+};
 
 describe('erasure participants (AIV-P1-406)', () => {
   const registry = readFileSync(join(repoRoot, 'apps', 'backend', 'worker', 'src', 'erasure.ts'), 'utf8');
 
-  // SAFETY: mutation check: removed `interviews` from apps/backend/worker/src/erasure.ts -> this test failed naming interviews
+  // SAFETY: mutation check: removed `interviews` from the erasureParticipants list (import kept) -> this test failed naming interviews
   it('every module with a person_id or candidate_id column has a registered participant or a written exemption', () => {
     const withColumns = modulesWithPersonColumns(repoRoot);
     expect(withColumns).toContain('intake');
@@ -59,6 +75,8 @@ describe('erasure participants (AIV-P1-406)', () => {
   it('fails naming a module that adds a person_id table with no participant', () => {
     expect(missingParticipants(['intake', 'newmodule'], registry, ERASURE_EXEMPT)).toEqual(['newmodule']);
     expect(missingParticipants(['newmodule'], registry, { newmodule: ' ' })).toEqual(['newmodule']);
+    // Imported but left out of the list: still missing.
+    expect(missingParticipants(['intake'], registry.replace(/^ {2}intake,$/m, ''), {})).toEqual(['intake']);
   });
 
   it('an exemption is for a module that holds such a column', () => {

@@ -21,15 +21,9 @@ import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
 import { candidateStore, deletionStore, noteStore } from './infrastructure/repository.ts';
 import { approveErasure, readErasureProgress } from './infrastructure/erasure.ts';
-
-export {
-  approveErasure,
-  candidatesErasure as personErasure,
-  createErasureHandlers,
-  readErasureProgress,
-  type Approver,
-} from './infrastructure/erasure.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
+
+export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
 
 /**
  * What merging duplicates (AIV-P1-018) needs from other modules, wired by the app: the audit log (which a name

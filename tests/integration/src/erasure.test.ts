@@ -41,6 +41,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const NOW = new Date('2026-11-18T05:00:00.000Z');
 const OTHER_WS = '0190d4a2-0000-7000-8000-0000000e0001';
+const MERGED = '0190d4a2-0000-7000-8000-0000000e0002';
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -136,7 +137,8 @@ const outboxOf = (type: string) =>
     sql`select id, workspace_id, payload, occurred_at from candidates.outbox where type = ${type} order by occurred_at`,
   );
 const envelopeOf = async (): Promise<Envelope> => {
-  const [row] = await outboxOf(PersonErasureRequestedV1.type);
+  // Cara's: a later test approves another person's request.
+  const row = (await outboxOf(PersonErasureRequestedV1.type)).find((r) => r.payload['personId'] === cara);
   if (!row) throw new Error('no PersonErasureRequested.v1 written');
   return {
     id: row.id,
@@ -240,6 +242,10 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
   let hanaBefore: Record<string, number>;
 
   beforeAll(async () => {
+    // A record of Cara's that a merge folded into her (AIV-P1-018): her erasure reaches it too.
+    await admin.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic,
+      merged_into_id, created_at) values (${MERGED}, ${ws}, 'Cara Candidate', array['cara.candidate@example.com'],
+      array[]::text[], true, ${cara}, ${NOW.toISOString()}::timestamptz)`);
     await withWorkspace(app, ws, (tx) => recordDeletionRequest(tx, ws, cara, audit, NOW));
     caraBefore = await rowsOf(cara);
     hanaBefore = await rowsOf(hana);
@@ -283,13 +289,13 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
     expect([...(await outboxOf('PersonErased.v1'))]).toEqual([]);
   });
 
-  it('only an admin approves: a recruiter gets ForbiddenError', async () => {
-    const [recruiter] = await admin.execute<{ id: string }>(
-      sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role = 'recruiter' limit 1`,
+  it('only an admin approves: any other member gets ForbiddenError', async () => {
+    const [member] = await admin.execute<{ id: string }>(
+      sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role <> 'admin' limit 1`,
     );
-    if (!recruiter) return;
+    expect(member, 'the seed has a member who is not an admin').toBeDefined();
     await expect(
-      createWorkspaces(app, audit).withWorkspace({ userId: recruiter.id }, ws, (ctx) =>
+      createWorkspaces(app, audit).withWorkspace({ userId: member?.id ?? '' }, ws, (ctx) =>
         wired().approveErasure(ctx, cara),
       ),
     ).rejects.toBeInstanceOf(ForbiddenError);
@@ -395,6 +401,34 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       select n.text from audit.entry e join audit.note n on n.id = e.note_id
       where e.action = 'application.stage_changed' and e.after ->> 'candidateId' = ${hana}`);
     expect(stage?.text).toBe('Other: asked us to hold until March');
+  });
+
+  it('the record merged into Cara went with her', async () => {
+    expect([...(await admin.execute(sql`select id from candidates.person where id = ${MERGED}`))]).toEqual([]);
+  });
+
+  // SAFETY: mutation check: recordsOf returned the asked id only -> this test failed (person_ids held the merged-away id alone)
+  it('a request asked through a merged-away record covers the record it was merged into and every record merged there', async () => {
+    const [third] = await admin.execute<{ id: string }>(sql`select id from candidates.person
+      where workspace_id = ${ws} and merged_into_id is null and id not in (${cara}, ${hana}) limit 1`);
+    const survivor = third?.id ?? '';
+    const away = crypto.randomUUID();
+    const sibling = crypto.randomUUID();
+    for (const [id, into] of [
+      [away, survivor],
+      [sibling, away],
+    ])
+      await admin.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic,
+        merged_into_id, created_at) values (${id}, ${ws}, 'Merged record', array[]::text[], array[]::text[], true, ${into},
+        ${NOW.toISOString()}::timestamptz)`);
+    await withWorkspace(app, ws, (tx) => recordDeletionRequest(tx, ws, away, audit, NOW));
+    await createWorkspaces(app, audit).withWorkspace({ userId: adminUser }, ws, (ctx) =>
+      wired().approveErasure(ctx, away),
+    );
+    const [request] = await admin.execute<{ person_ids: string[] }>(
+      sql`select person_ids from candidates.deletion_request where candidate_id = ${away}`,
+    );
+    expect(request?.person_ids.toSorted()).toEqual([away, sibling, survivor].toSorted());
   });
 
   it('a later copy of the event (another message id) is idempotent on the request: nothing runs again', async () => {

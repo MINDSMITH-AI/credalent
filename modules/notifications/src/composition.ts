@@ -37,8 +37,9 @@ import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './in
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
 import { inbox, message, outbox } from './infrastructure/schema.ts';
 
-export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
 import { createSealer } from './infrastructure/seal.ts';
+
+export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
 export type { RecheckReads } from './application/emails.ts';

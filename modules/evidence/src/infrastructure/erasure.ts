@@ -70,8 +70,11 @@ export const evidenceErasure: ErasureParticipant = {
     const sources = await ids(tx, source, and(inWs(source), eq(source.candidateId, personId)) as SQL);
     const mappings = await ids(tx, mapping, and(inWs(mapping), eq(mapping.candidateId, personId)) as SQL);
     const counts: Record<string, number> = {};
-    const del = async (name: string, table: Parameters<Tx['delete']>[0], where: SQL | undefined) =>
-      (counts[name] = (await tx.delete(table).where(where).returning()).length);
+    const del = async (
+      name: string,
+      table: Parameters<Tx['delete']>[0] & { workspaceId: PgColumn },
+      where: SQL | undefined,
+    ) => (counts[name] = (await tx.delete(table).where(where).returning({ workspaceId: table.workspaceId })).length);
 
     await del(
       'duplicate_flag',

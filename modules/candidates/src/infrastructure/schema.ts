@@ -182,6 +182,10 @@ export const deletionRequest = candidates
       // log), and when every erasure participant had reported. Nothing is erased before `approved_at`.
       approvedAt: timestamp('approved_at', { withTimezone: true }),
       approvedBy: uuid('approved_by'),
+      // Every record of the person at approval (AIV-P1-406): the one asked about, the record its merges lead to, and
+      // every record merged into that one, through chains. Fixed then, so a participant retried after the person rows
+      // went still erases them all.
+      personIds: uuid('person_ids').array(),
       erasedAt: timestamp('erased_at', { withTimezone: true }),
     },
     (t) => [

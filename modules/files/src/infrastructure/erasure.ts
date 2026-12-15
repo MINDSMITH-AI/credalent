@@ -12,6 +12,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * rows still name the files. `prepare` deletes the blobs first, outside any transaction (a repeat finds them gone),
  * then `erase` deletes the records. Without `blobs` (no Blob storage configured) only the records go.
  */
+// shortcut: with no blob store wired (an environment without AZURE_STORAGE_BLOB_URL) the file records go and any blob
+// stays; every environment that stores files has the URL, so give the worker the store wherever one is added.
 export function createFilesErasure({
   blobs,
   fileIdsOf,
