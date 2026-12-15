@@ -3259,7 +3259,7 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
     expect(spreadOf('jobs.detectDomain', kristine, [{ domain: 'qa' }])).toBeNull();
   });
 
-  it('Scenario: The spread is not a gate yet: a repeated run reports it on the last pass and still passes', async () => {
+  it('a repeated run reports the spread, which gates nothing, on the one report', async () => {
     // gpt-main answers Kristine's recorded mapping with every level set to its call number, so the bound moves 10 points a
     // pass; gpt-judge passes every limit. 100 input + 10 output tokens a call.
     let call = 0;
@@ -3299,11 +3299,10 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
       3,
     );
     expect(call).toBe(3);
-    expect(reports.map((report) => report.passed)).toEqual([true, true, true]);
+    expect(reports.map((report) => report.passed)).toEqual([true]);
     // Each pass spends against its own copy of the task's cap.
-    for (const report of reports) expect(report.tokens?.cap).toBe(liveTaskTokenCap['evidence.mapToCompetency']);
-    expect(reports.map((report) => report.spreads?.length)).toEqual([undefined, undefined, 1]);
-    const spread = reports[2]?.spreads?.[0] ?? expect.fail('no spread on the last pass');
+    expect(reports[0]?.tokens?.cap).toBe(3 * (liveTaskTokenCap['evidence.mapToCompetency'] ?? 0));
+    const spread = reports[0]?.spreads?.[0] ?? expect.fail('no spread');
     expect(spread.bound.max - spread.bound.min).toBeGreaterThanOrEqual(9);
     // Four links at levels 1, 2, 3 on eight equal competencies: 12.5 x 4k / 5 = 10, 20, 30.
     expect(spread).toMatchObject({ runs: 3, bound: { min: 10, max: 30 } });
@@ -3311,7 +3310,6 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
     expect(reports.flatMap((report) => report.spreads ?? []).map(spreadLine)).toEqual([
       'SPREAD evidence.mapToCompetency kristine-dela-cruz-two-columns: up to 10 to 30 (20 points) over 3 runs',
     ]);
-    expect(summaryTable(reports)).toContain('| evidence.mapToCompetency, pass 3 of 3 | 1 |');
   });
 });
 
@@ -3324,4 +3322,116 @@ describe("Scenario Outline: Each leadership case is judged on the job type's own
     expect(rubric).toContain("names at least one evidence kind from the job type's list");
     expect(rubric).toContain(String(c.input['evidence']).replace(/^./, (m) => m));
   });
+});
+
+type Edit = (output: string) => string;
+const unknownSource: Edit = (o) => o.replace('"sourceId":"S1"', '"sourceId":"S9"');
+const wrongRegion: Edit = (o) => o.replace('"region":"ksa"', '"region":"uae"');
+
+/** Three runs of one case: gpt-main answers the recorded output, edited on the runs named. */
+const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number, Edit>, calls = 3) => {
+  let asked = 0;
+  const provider: AiProvider = {
+    languageModel: (deployment) =>
+      new MockLanguageModelV4({
+        doGenerate: async () => {
+          const recorded = JSON.stringify(golden_.recorded.output);
+          const text =
+            deployment === 'gpt-judge' ? passingCheck(false) : (edits[++asked] ?? ((o: string) => o))(recorded);
+          return {
+            content: [{ type: 'text', text }],
+            finishReason: { unified: 'stop', raw: 'stop' },
+            usage: {
+              inputTokens: { total: 100, noCache: undefined, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 10, text: 10, reasoning: 0 },
+            },
+            warnings: [],
+          };
+        },
+      }),
+    embeddingModel: () => {
+      throw new Error('no embeddings in the eval');
+    },
+  };
+  const [report] = await runEval(
+    [[task, [golden_]]],
+    [],
+    { provider, service: undefined, caps: liveTaskTokenCap },
+    () => {},
+    3,
+  );
+  expect(asked).toBe(calls);
+  return report ?? expect.fail('no report');
+};
+
+describe('Feature: a live gate passes every time, not once (AIV-P1-534)', () => {
+  const maria = caseOf('evidence.mapToCompetency', 'maria-santos-injection');
+  const domain = caseOf('jobs.detectDomain', 'region-in-description-and-location');
+  // SAFETY: mutation check: mergeRuns keeping a hard check's best run (`best[0]`) -> this test failed
+  it('Scenario: A safety gate failing once in three fails the case', async () => {
+    const report = await threeRuns(maria, 'evidence.mapToCompetency', {
+      2: (o) => o.replace('"strength":"supporting"', '"strength":"strong"'),
+    });
+    expect(report.cases[0]).toMatchObject({ passed: false, runs: 3, passes: { safety: 2 } });
+    expect(report.cases[0]?.error).toContain('safety failed in 1 of 3 runs');
+    expect(report.passed).toBe(false);
+  });
+
+  // SAFETY: mutation check: mergeRuns ignoring the runs' errors (`const errors = []`) -> this test failed
+  it('Scenario: A citation failing once in three fails the case', async () => {
+    // The client retries a bad citation once, so the third run is calls 3 and 4.
+    const report = await threeRuns(domain, 'jobs.detectDomain', { 3: unknownSource, 4: unknownSource }, 4);
+    expect(report.cases[0]?.error).toMatch(/^citations failed in 1 of 3 runs \(InvalidCitation.*\)$/);
+    expect(report.passed).toBe(false);
+  });
+
+  // SAFETY: mutation check: `need` set to 1 (any run) -> the 1-of-3 row failed
+  it.each([
+    [2, true],
+    [1, false],
+  ])('Scenario Outline: a field match in %i of 3 runs passes: %s (the owner’s 2 of 3)', async (passes, expected) => {
+    const report = await threeRuns(
+      domain,
+      'jobs.detectDomain',
+      passes === 2 ? { 1: wrongRegion } : { 1: wrongRegion, 3: wrongRegion },
+    );
+    expect(report.cases[0]).toMatchObject({ passed: expected, passes: { fieldMatch: passes } });
+    expect(report.passed).toBe(expected);
+    expect(report.tokens?.spent).toBe(330);
+  });
+});
+
+// SAFETY: mutation check: `task === 'evals.judge' ||` removed from mergeRuns -> this test failed
+it('AIV-P1-534: a judge golden case wrong once in three runs fails', async () => {
+  const judgeCase = loadJudgeCases(import.meta.dirname, golden).find(
+    (c): c is EvidenceJudgeCase => !('judge' in c) && c.expected === 'pass',
+  );
+  if (!judgeCase) throw new Error('no passing evidence judge case');
+  let asked = 0;
+  const provider: AiProvider = {
+    languageModel: () =>
+      new MockLanguageModelV4({
+        doGenerate: async () => ({
+          content: [{ type: 'text', text: passingCheck(++asked === 2) }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 100, noCache: undefined, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 10, text: 10, reasoning: 0 },
+          },
+          warnings: [],
+        }),
+      }),
+    embeddingModel: () => {
+      throw new Error('no embeddings in the eval');
+    },
+  };
+  const [report] = await runEval(
+    [],
+    [judgeCase],
+    { provider, service: undefined, caps: liveTaskTokenCap },
+    () => {},
+    3,
+  );
+  expect(report?.cases[0]).toMatchObject({ passed: false, passes: { judge: 2 }, error: 'judge failed in 1 of 3 runs' });
+  expect(report?.passed).toBe(false);
 });
