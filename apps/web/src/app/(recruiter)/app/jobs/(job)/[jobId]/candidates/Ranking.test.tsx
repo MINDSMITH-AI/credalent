@@ -280,9 +280,11 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   // SAFETY: mutation check: the claim tag and the claim wording removed from ReasonLine -> this test failed.
   it('labels a claim in that line a claim, and says it counts 0', () => {
     showRanking([withReason(scoredRow(1, 'Maria Santos', 0, 60, []), true)]);
-    const cell = within(bodyRows()[0] as HTMLElement).getAllByRole('cell')[1];
-    expect(cell?.textContent).toBe(
-      'MSMaria SantosNewClaim, not yet shown in workNo work inspected yet. Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.Details',
+    // The reason is the line under the score (AIV-P1-551), not in the name cell.
+    const cells = within(bodyRows()[0] as HTMLElement).getAllByRole('cell');
+    expect(cells[1]?.textContent).toBe('MSMaria SantosNewDetails');
+    expect(cells[2]?.textContent).toContain(
+      'Claim, not yet shown in workNo work inspected yet. Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.',
     );
   });
 
@@ -291,10 +293,8 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   // AIV-P1-263: the suggestion column carries the status; an "on paper" row’s reason line still drops the lead.
   it('Scenario: an "on paper" row needs more evidence, and its reason line drops the repeated lead', () => {
     showRanking([withGlance(withReason(scoredRow(1, 'Kristine Dela Cruz', 0, 47, []), true), onPaper)]);
-    const cell = within(bodyRows()[0] as HTMLElement).getAllByRole('cell')[1] as HTMLElement;
-    expect(cell.textContent).toBe(
-      'KCKristine Dela CruzNewLargest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.Details',
-    );
+    const cell = within(bodyRows()[0] as HTMLElement).getAllByRole('cell')[2] as HTMLElement;
+    expect(cell.textContent).toContain('Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.');
     expect(cell.querySelector('mark')).toBeNull();
     expect(within(cell).getByRole('link', { name: 'Evaluation design' }).getAttribute('href')).toBe(
       `/app/candidates/p1?job=${JOB}#evidence-item-7`,

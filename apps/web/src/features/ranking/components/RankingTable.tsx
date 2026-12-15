@@ -190,7 +190,9 @@ type RowAct = ((row: CandidateRow) => void) | undefined;
 const nameCell = (jobId: string, duplicates?: DuplicatesView, details?: DetailsView) => (row: CandidateRow) => (
   <NameCell row={row} jobId={jobId} duplicates={duplicates} details={details} />
 );
-const scoreCell = (retry: CvRetryView | undefined) => (row: CandidateRow) => <ScoreCell row={row} retry={retry} />;
+const scoreCell = (retry: CvRetryView | undefined, jobId: string | undefined) => (row: CandidateRow) => (
+  <ScoreCell row={row} retry={retry} jobId={jobId} />
+);
 const nextCell = (jobId: string, onInvite: RowAct, onRequest: RowAct, remove?: RemoveRowView) => (row: CandidateRow) =>
   row.removal && remove ? (
     <RestoreButton row={row} remove={remove} />
@@ -287,7 +289,10 @@ export function RankingTable({
           cell: actionsCell(retry, ready.onPanelChange, remove, pack && ((row) => openPreview('pack', [row.id]))),
         }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
-      ...(column.id === 'score' && { cell: scoreCell(retry) }),
+      ...(column.id === 'score' && { cell: scoreCell(retry, ready?.jobId) }),
+      // The name must not wrap letter by letter beside a wide score bar (AIV-P1-551).
+      ...(column.id === 'candidate' && { width: '16rem' }),
+      ...(column.id === 'gap' && { width: '12rem' }),
       // The ceiling is a figure read from the assessment: its basis is stated once, in the header (AGENTS.md 1.7).
       ...(column.id === 'upTo' && { basis: { kind: 'observed' as const, label: t('observed') }, width: '8rem' }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
