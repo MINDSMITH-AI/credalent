@@ -33,7 +33,8 @@ vi.mock('@/server/assessment', () => ({
 }));
 vi.mock('@/server/jobs', () => ({ getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }) }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ listEvidenceForCandidate: fake.evidence }) }));
-vi.mock('@credalent/observability', () => ({ log: { warn: fake.warn } }));
+// The real module beside the spy: the server wiring it loads reads the meter too (the outbox relay's).
+vi.mock('@credalent/observability', async (actual) => ({ ...(await actual<object>()), log: { warn: fake.warn } }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
