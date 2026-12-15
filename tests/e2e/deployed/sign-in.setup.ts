@@ -11,9 +11,16 @@ const password = process.env['E2E_RECRUITER_PASSWORD'];
 setup('sign in through Entra', async ({ page }) => {
   expect(email && password, 'E2E_RECRUITER_EMAIL and E2E_RECRUITER_PASSWORD are not set').toBeTruthy();
   await page.goto('/sign-in');
+  // Credalent's own first step (AIV-P1-531): the email decides the route and is not passed on, so the tenant asks again.
+  await page.getByLabel('Email', { exact: true }).fill(email ?? '');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
+  // An address with no Credalent user yet goes to /signup, whose "Continue with email" opens the same tenant page.
+  const signUp = page.getByRole('link', { name: 'Continue with email', exact: true });
   // The box is named by the branding's placeholder (infra/scripts/entra-branding/apply.sh, usernameHintText).
-  await page.getByRole('textbox', { name: /email|you@company\.com/i }).fill(email ?? '');
+  const tenantBox = page.getByRole('textbox', { name: /email|you@company\.com/i });
+  await tenantBox.or(signUp).first().waitFor();
+  if (await signUp.isVisible()) await signUp.click();
+  await tenantBox.fill(email ?? '');
   await page.getByRole('button', { name: /^(next|continue)$/i }).click();
   await page.getByLabel(/password/i).fill(password ?? '');
   await page.getByRole('button', { name: /^sign in$/i }).click();
