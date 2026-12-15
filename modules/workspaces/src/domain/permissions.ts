@@ -50,6 +50,8 @@ export const PERMISSIONS = {
   'candidate.rename': { scope: 'workspace', roles: ['admin', 'recruiter'] },
   // Archiving and restoring a person (AIV-P2-140): workspace-wide, so job-scoped roles are refused.
   'candidate.archive': { scope: 'workspace', roles: ['admin', 'recruiter'] },
+  // Approving a candidate's own deletion request, which erases them across every module (AIV-P1-406): admins only.
+  'candidate.erase': { scope: 'workspace', roles: ['admin'] },
   // Team notes on a candidate for a job (AIV-P1-208): everyone on the job adds them; only the author deletes theirs.
   'candidate.note': { scope: 'job', roles: ['admin', 'recruiter', 'hiring_owner', 'interviewer'] },
   // Marking an AI output helpful, not helpful or corrected (AIV-P1-126): the people who act on it, not interviewers.

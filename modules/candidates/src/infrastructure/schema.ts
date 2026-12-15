@@ -1,4 +1,4 @@
-import { outboxTable } from '@credalent/db/outbox';
+import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
@@ -178,9 +178,15 @@ export const deletionRequest = candidates
       workspaceId: uuid('workspace_id').notNull(),
       candidateId: uuid('candidate_id').notNull(),
       requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+      // AIV-P1-406: the person who approved it (a member, an operator or the candidate, by opaque id; who in the audit
+      // log), and when every erasure participant had reported. Nothing is erased before `approved_at`.
+      approvedAt: timestamp('approved_at', { withTimezone: true }),
+      approvedBy: uuid('approved_by'),
+      erasedAt: timestamp('erased_at', { withTimezone: true }),
     },
     (t) => [
       uniqueIndex('deletion_request_candidate_key').on(t.workspaceId, t.candidateId),
+      check('deletion_request_erased_check', sql`${t.erasedAt} is null or ${t.approvedAt} is not null`),
       tenantPolicy('deletion_request_tenant_isolation', t.workspaceId),
     ],
   )
@@ -207,5 +213,28 @@ export const deletionConfirmation = candidates
   )
   .enableRLS();
 
+// What each erasure participant reported for an approved deletion request (AIV-P1-406): opaque ids and row counts
+// only, one row per participant, kept with the request (the operator queue, #299, reads progress per module from it).
+export const erasureProgress = candidates
+  .table(
+    'erasure_progress',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      requestId: uuid('request_id').notNull(),
+      participant: text().notNull(),
+      counts: jsonb().$type<Record<string, number>>().notNull(),
+      erasedAt: timestamp('erased_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'erasure_progress_pkey', columns: [t.workspaceId, t.requestId, t.participant] }),
+      index('erasure_progress_participant_idx').on(t.workspaceId, t.participant),
+      tenantPolicy('erasure_progress_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 // Events written in the same transaction as the change; the relay sends them to Service Bus (AIV-P0-014).
 export const outbox = outboxTable(candidates);
+
+// The erasure job's handlers (AIV-P1-406), one per participant, each once per message (AIV-P0-015).
+export const inbox = inboxTable(candidates);

@@ -25,6 +25,8 @@ import { calibrationStore, draftSeal } from './infrastructure/calibration.ts';
 import { assessmentStore, explanationStore, firstPassStore, questionStore } from './infrastructure/repository.ts';
 import { inbox } from './infrastructure/schema.ts';
 
+export { assessmentErasure as personErasure } from './infrastructure/erasure.ts';
+
 /** The queue the relay sends evidence and rubric changes to for scoring (infra/modules/messaging.bicep). */
 export const ASSESSMENT_QUEUE = 'assessment';
 

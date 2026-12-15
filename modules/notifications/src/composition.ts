@@ -36,6 +36,8 @@ import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
 import { inbox, message, outbox } from './infrastructure/schema.ts';
+
+export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
 import { createSealer } from './infrastructure/seal.ts';
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';

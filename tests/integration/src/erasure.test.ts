@@ -1,0 +1,380 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { personErasure as assessment } from '@credalent/assessment/composition';
+import type { AuditContract } from '@credalent/audit';
+import { createAudit, personErasure as auditNotes } from '@credalent/audit/composition';
+import { PersonErasureRequestedV1 } from '@credalent/candidates';
+import {
+  createCandidates,
+  createErasureHandlers,
+  personErasure as candidates,
+  recordDeletionRequest,
+} from '@credalent/candidates/composition';
+import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
+import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
+import type { Envelope } from '@credalent/db/outbox';
+import { personErasure as decisions } from '@credalent/decisions/composition';
+import {
+  createEvidenceRecords,
+  personErasure as evidence,
+  personFileIds as evidenceFiles,
+} from '@credalent/evidence/composition';
+import { createFilesErasure } from '@credalent/files/composition';
+import {
+  applicationRecords,
+  personErasure as intake,
+  personFileIds as intakeFiles,
+} from '@credalent/intake/composition';
+import { personErasure as interviews } from '@credalent/interviews/composition';
+import { personErasure as notifications } from '@credalent/notifications/composition';
+import { seedDemo } from '@credalent/seed';
+import { ForbiddenError } from '@credalent/workspaces';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// AIV-P1-406 against real PostgreSQL as aivera_app, over the demo seed's synthetic workspace (tools/seed). "Cara" is the
+// seeded candidate with the most records (an application, evidence, a score, an interview and a pack place), "Hana"
+// another candidate of the same workspace; both are synthetic cast members (docs/00-product/personas.md).
+
+const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
+const NOW = new Date('2026-11-18T05:00:00.000Z');
+const OTHER_WS = '0190d4a2-0000-7000-8000-0000000e0001';
+
+let container: StartedPostgreSqlContainer;
+let admin: Db;
+let app: Db;
+let audit: AuditContract;
+let ws: string;
+let adminUser: string;
+let cara: string;
+let hana: string;
+const blobDeletes: string[] = [];
+let failBlobOnce = true;
+
+const urlFor = (role: string) =>
+  `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
+
+/** As apps/backend/worker/src/erasure.ts registers them: files first, as intake and evidence run after it. */
+const handlers = () =>
+  createErasureHandlers({
+    participants: [
+      createFilesErasure({
+        blobs: {
+          delete: async (path) => {
+            if (failBlobOnce) {
+              failBlobOnce = false;
+              throw new Error('blob storage unavailable');
+            }
+            blobDeletes.push(path);
+          },
+        },
+        fileIdsOf: async (tx, w, p) => [...(await intakeFiles(tx, w, p)), ...(await evidenceFiles(tx, w, p))],
+      }),
+      intake,
+      evidence,
+      assessment,
+      interviews,
+      decisions,
+      notifications,
+      auditNotes,
+      candidates,
+    ],
+    audit,
+    now: () => NOW,
+  }) as Handler<unknown>[];
+
+/** Delivers the envelope once as Service Bus would; returns how it was settled. */
+async function deliver(body: Envelope, deliveryCount = 1) {
+  const settled: string[] = [];
+  const delivery: Delivery = {
+    body,
+    deliveryCount,
+    complete: async () => void settled.push('complete'),
+    abandon: async () => void settled.push('abandon'),
+    deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+  };
+  await createConsumer({ db: app, queue: 'assessment', handlers: handlers(), now: () => NOW }).handle(delivery);
+  return settled;
+}
+
+/** Every table (catalogue query) with a person or candidate column, outside the exempt modules, and that column. */
+const personColumns = async () =>
+  admin.execute<{ t: string; c: string; array: boolean }>(sql`
+    select table_schema || '.' || table_name as t, column_name as c, data_type = 'ARRAY' as array
+    from information_schema.columns
+    where column_name ~ '^(\w+_)?(person|candidate)_ids?$'
+      and table_schema not in ('insights', 'candidate_accounts', 'pg_catalog', 'information_schema')
+      -- The request records what was asked and when it was done: it stays (opaque id only).
+      and table_name <> 'deletion_request'
+    order by 1, 2`);
+
+/** How many rows of each person table name `person` (by id for candidates.person), plus their vectors and files. */
+async function rowsOf(person: string): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const { t, c, array } of await personColumns()) {
+    const where = array ? sql.raw(`'${person}' = any(${c})`) : sql.raw(`${c} = '${person}'`);
+    const [row] = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from ${sql.raw(t)} where ${where} and workspace_id = ${ws}`,
+    );
+    counts[`${t}.${c}`] = row?.n ?? 0;
+  }
+  const extra = await admin.execute<{ k: string; n: number }>(sql`
+    select 'candidates.person' as k, count(*)::int as n from candidates.person where id = ${person}
+    union all select 'search.chunk', count(*)::int from search.chunk c join evidence.item i on i.id = c.owner_id
+      where i.candidate_id = ${person}
+    union all select 'files.file', count(*)::int from files.file f where f.id = any(
+      select unnest(s.file_ids) from intake.application_source s join intake.application a on a.id = s.application_id
+      where a.person_id = ${person})`);
+  for (const { k, n } of extra) counts[k] = n;
+  return counts;
+}
+
+const outboxOf = (type: string) =>
+  admin.execute<{ id: string; workspace_id: string; payload: Record<string, unknown>; occurred_at: Date }>(
+    sql`select id, workspace_id, payload, occurred_at from candidates.outbox where type = ${type} order by occurred_at`,
+  );
+const envelopeOf = async (): Promise<Envelope> => {
+  const [row] = await outboxOf(PersonErasureRequestedV1.type);
+  if (!row) throw new Error('no PersonErasureRequested.v1 written');
+  return {
+    id: row.id,
+    type: PersonErasureRequestedV1.type,
+    workspaceId: row.workspace_id,
+    payload: row.payload,
+    occurredAt: new Date(row.occurred_at).toISOString(),
+    correlationId: null,
+  };
+};
+const erasedEntries = () =>
+  admin.execute<{ participant: string }>(
+    sql`select after ->> 'participant' as participant from audit.entry where action = 'candidate.erased' order by seq`,
+  );
+/** The candidates module as apps/web wires it. */
+const wired = () =>
+  createCandidates(createWorkspaces(app, audit), () => NOW, {
+    audit,
+    applications: applicationRecords,
+    evidence: createEvidenceRecords(),
+  });
+
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
+  admin = createDb(container.getConnectionUri(), { max: 1 });
+  await admin.$client.unsafe(rolesSql);
+  await migrateModules(urlFor('aivera_migrator'), MODULES);
+  app = createDb(urlFor('aivera_app'), { max: 2 });
+  audit = createAudit(app, () => NOW);
+  ws = await seedDemo(app, { appEnv: 'local', now: NOW });
+  const [owner] = await admin.execute<{ id: string }>(
+    sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role = 'admin' limit 1`,
+  );
+  if (!owner) throw new Error('the seed made an admin');
+  adminUser = owner.id;
+  // The two people with the most records, by application, interview, score, pack place and evidence item.
+  const people = await admin.execute<{ id: string }>(sql`
+    select p.id from candidates.person p where p.workspace_id = ${ws}
+    order by (select count(*) from decisions.pack_member m where m.candidate_id = p.id) desc,
+      (select count(*) from interviews.interview i where i.candidate_id = p.id) desc,
+      (select count(*) from evidence.item i where i.candidate_id = p.id) desc, p.id
+    limit 2`);
+  [cara, hana] = people.map((p) => p.id) as [string, string];
+  // No seeded person has both a pack place and an interview: Cara gets a copy of a seeded interview, on her application.
+  await admin.execute(sql`insert into interviews.interview
+    select (jsonb_populate_record(null::interviews.interview, to_jsonb(i) || jsonb_build_object('id', gen_random_uuid(),
+      'candidate_id', ${cara}::uuid, 'application_id',
+      (select a.id from intake.application a where a.person_id = ${cara} limit 1)))).*
+    from interviews.interview i where i.workspace_id = ${ws} limit 1`);
+  // What the seed has no cause to write: a CV file on an application, an item's search vector, a sealed email, and a
+  // decision reason (an audit note), for each of them.
+  for (const person of [cara, hana]) {
+    const fileId = crypto.randomUUID();
+    await admin.execute(sql`insert into files.file (id, workspace_id, purpose, content_type, size_bytes, status, blob_path,
+      uploaded_by, created_at) values (${fileId}, ${ws}, 'cv', 'application/pdf', 10, 'clean', ${`uploads/w/${ws}/${fileId}`},
+      ${adminUser}, ${NOW.toISOString()}::timestamptz)`);
+    await admin.execute(sql`update intake.application_source set file_ids = array[${fileId}::uuid]
+      where id = (select s.id from intake.application_source s join intake.application a on a.id = s.application_id
+        where a.person_id = ${person} limit 1)`);
+    await admin.execute(sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset,
+      end_offset, text_hash, embedding, created_at)
+      select gen_random_uuid(), ${ws}, 'evidence', i.id, 0, 0, 10, 'h', array_fill(0.1::real, array[3072])::halfvec(3072), ${NOW.toISOString()}::timestamptz
+      from evidence.item i where i.candidate_id = ${person} limit 1`);
+    await admin.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed, status,
+      caused_by, created_at, candidate_id) values (gen_random_uuid(), ${ws}, 'recruiter-message', 'h', 'sealed', 'sent',
+      gen_random_uuid(), ${NOW.toISOString()}::timestamptz, ${person})`);
+    await withWorkspace(app, ws, (tx) =>
+      audit.record(
+        { tx, workspaceId: ws, actor: { type: 'user', id: adminUser } },
+        { action: 'decision.recorded', subject: { type: 'candidate', id: person }, note: 'Strong on evaluation' },
+      ),
+    );
+  }
+}, 180_000);
+
+afterAll(async () => {
+  await app?.$client.end();
+  await admin?.$client.end();
+  await container?.stop();
+});
+
+describe('Feature: Erasure across modules (AIV-P1-406)', () => {
+  let caraBefore: Record<string, number>;
+  let hanaBefore: Record<string, number>;
+
+  beforeAll(async () => {
+    await withWorkspace(app, ws, (tx) => recordDeletionRequest(tx, ws, cara, audit, NOW));
+    caraBefore = await rowsOf(cara);
+    hanaBefore = await rowsOf(hana);
+  });
+
+  it('the seed gives Cara rows in every participant module, so the erasure below proves something', () => {
+    for (const table of [
+      'intake.application.person_id',
+      'evidence.item.candidate_id',
+      'evidence.source.candidate_id',
+      'assessment.result.candidate_id',
+      'interviews.interview.candidate_id',
+      'decisions.pack_member.candidate_id',
+      'notifications.message.candidate_id',
+      'audit.note.person_id',
+      'candidates.person_identifier.person_id',
+      'candidates.person',
+      'search.chunk',
+      'files.file',
+    ])
+      expect(caraBefore[table], table).toBeGreaterThan(0);
+  });
+
+  // SAFETY: mutation check: approval check removed from the erasure starter (the handler's `approvedAt` test) -> no-erasure-without-approval test failed
+  it('Scenario: Nothing is erased before a person approves (no-erasure-without-approval)', async () => {
+    expect([...(await outboxOf(PersonErasureRequestedV1.type))]).toEqual([]);
+    const [request] = await admin.execute<{ id: string }>(
+      sql`select id from candidates.deletion_request where candidate_id = ${cara}`,
+    );
+    // A forged event for the open request: the worker refuses it and no module changes.
+    const forged: Envelope = {
+      id: crypto.randomUUID(),
+      type: PersonErasureRequestedV1.type,
+      workspaceId: ws,
+      payload: { requestId: request?.id, personId: cara, workspaceId: ws },
+      occurredAt: NOW.toISOString(),
+      correlationId: null,
+    };
+    expect(await deliver(forged)).toEqual(['deadLetter: not_approved']);
+    expect(await rowsOf(cara)).toEqual(caraBefore);
+    expect([...(await outboxOf('PersonErased.v1'))]).toEqual([]);
+  });
+
+  it('only an admin approves: a recruiter gets ForbiddenError', async () => {
+    const [recruiter] = await admin.execute<{ id: string }>(
+      sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role = 'recruiter' limit 1`,
+    );
+    if (!recruiter) return;
+    await expect(
+      createWorkspaces(app, audit).withWorkspace({ userId: recruiter.id }, ws, (ctx) =>
+        wired().approveErasure(ctx, cara),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('Scenario: Events carry opaque ids only', async () => {
+    const result = await createWorkspaces(app, audit).withWorkspace({ userId: adminUser }, ws, (ctx) =>
+      wired().approveErasure(ctx, cara),
+    );
+    expect(result).toBe('approved');
+    const rows = await outboxOf(PersonErasureRequestedV1.type);
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0]?.payload ?? {}).toSorted()).toEqual(['personId', 'requestId', 'workspaceId']);
+    expect(rows[0]?.payload).toMatchObject({ personId: cara, workspaceId: ws });
+    const text = JSON.stringify(rows[0]?.payload);
+    expect(text).not.toMatch(/@|example\.com/);
+    expect(PersonErasureRequestedV1.payload.safeParse({ ...rows[0]?.payload, name: 'Cara Candidate' }).success).toBe(
+      false,
+    );
+    // Approving again writes nothing more.
+    expect(
+      await createWorkspaces(app, audit).withWorkspace({ userId: adminUser }, ws, (ctx) =>
+        wired().approveErasure(ctx, cara),
+      ),
+    ).toBe('already');
+    expect(await outboxOf(PersonErasureRequestedV1.type)).toHaveLength(1);
+  });
+
+  it('RLS: a participant run in another workspace scope deletes nothing, even with the right workspace id', async () => {
+    const counts = await withWorkspace(app, OTHER_WS, (tx) => intake.erase(tx, ws, cara));
+    expect(counts).toEqual({ application: 0, application_source: 0 });
+    expect(await withWorkspace(app, OTHER_WS, (tx) => evidence.erase(tx, ws, cara))).toMatchObject({
+      item: 0,
+      source: 0,
+    });
+    expect(await rowsOf(cara)).toEqual(caraBefore);
+  });
+
+  // SAFETY: mutation check: dropped the files participant's `after` from intake and evidence -> this test failed (intake and evidence erased in the first round)
+  it('Scenario: A participant failure is retried and does not lose progress', async () => {
+    const envelope = await envelopeOf();
+    // The files participant fails once (blob storage down); intake and evidence wait for it; the rest erase.
+    expect(await deliver(envelope)).toEqual(['abandon']);
+    const firstRound = (await erasedEntries()).map((e) => e.participant);
+    expect(firstRound.toSorted()).toEqual(
+      ['assessment', 'audit', 'candidates', 'decisions', 'interviews', 'notifications'].toSorted(),
+    );
+    const progress = await createWorkspaces(app, audit).withWorkspace({ userId: adminUser }, ws, (ctx) =>
+      wired().erasureProgress(ctx, cara),
+    );
+    expect(progress?.status).toBe('erasing');
+    // Redelivered: only files, then intake and evidence, run; nobody is repeated.
+    expect(await deliver(envelope, 2)).toEqual(['complete']);
+    const all = (await erasedEntries()).map((e) => e.participant);
+    expect(all.slice(firstRound.length)).toEqual(['files', 'intake', 'evidence']);
+    expect(new Set(all).size).toBe(all.length);
+    expect(blobDeletes).toEqual([expect.stringContaining('uploads/w/')]);
+  });
+
+  it('Scenario: Every participant erases and reports, and the request is Done', async () => {
+    const progress = await createWorkspaces(app, audit).withWorkspace({ userId: adminUser }, ws, (ctx) =>
+      wired().erasureProgress(ctx, cara),
+    );
+    expect(progress?.status).toBe('done');
+    expect(progress?.participants.map((p) => p.participant).toSorted()).toEqual(
+      [
+        'assessment',
+        'audit',
+        'candidates',
+        'decisions',
+        'evidence',
+        'files',
+        'interviews',
+        'intake',
+        'notifications',
+      ].toSorted(),
+    );
+    expect(progress?.participants.find((p) => p.participant === 'intake')?.counts.application).toBeGreaterThan(0);
+    const after = await rowsOf(cara);
+    expect(Object.entries(after).filter(([, n]) => n > 0)).toEqual([]);
+    // The decision entry stays, its reason gone (ADR-025); one PersonErased.v1 per participant, ids only.
+    const [entry] = (await audit.listFor(ws, { type: 'candidate', id: cara })).filter(
+      (e) => e.action === 'decision.recorded',
+    );
+    expect(entry).toMatchObject({ note: null, noteRemoved: true });
+    const erased = await outboxOf('PersonErased.v1');
+    expect(erased).toHaveLength(9);
+    for (const { payload } of erased)
+      expect(Object.keys(payload).toSorted()).toEqual(['participant', 'personId', 'requestId']);
+  });
+
+  it("Scenario: Another person's data is untouched", async () => {
+    expect(await rowsOf(hana)).toEqual(hanaBefore);
+    const [entry] = (await audit.listFor(ws, { type: 'candidate', id: hana })).filter(
+      (e) => e.action === 'decision.recorded',
+    );
+    expect(entry?.note).toBe('Strong on evaluation');
+  });
+
+  it('a later copy of the event (another message id) is idempotent on the request: nothing runs again', async () => {
+    const before = (await erasedEntries()).length;
+    expect(await deliver({ ...(await envelopeOf()), id: crypto.randomUUID() })).toEqual(['complete']);
+    expect((await erasedEntries()).length).toBe(before);
+  });
+});

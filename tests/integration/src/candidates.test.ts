@@ -102,6 +102,8 @@ describe('Migrations', () => {
     expect([...tables]).toEqual([
       { name: 'deletion_confirmation', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'deletion_request', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'erasure_progress', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'inbox', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'merge', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'note', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'outbox', owner: 'aivera_migrator', rls: true, forced: true },

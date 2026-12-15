@@ -134,6 +134,13 @@
       "when": 1797084915758,
       "tag": "0018_pack_share_reissue_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797324206974,
+      "tag": "0019_erase_candidate",
+      "breakpoints": true
     }
   ]
 }

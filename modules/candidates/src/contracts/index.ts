@@ -52,6 +52,35 @@ export const PersonCreatedV1 = {
 } satisfies EventDefinition<{ personId: string }>;
 
 /**
+ * Written to `candidates.outbox` when a person approves a candidate's deletion request (AIV-P1-406): every registered
+ * erasure participant then erases the person in this workspace. Opaque ids only (AGENTS.md 1.2): never a name or an
+ * email. The candidate site (#162) starts one per workspace a candidate account is linked to.
+ */
+export const PersonErasureRequestedV1 = {
+  type: 'PersonErasureRequested.v1',
+  payload: z.strictObject({ requestId: z.uuid(), personId: z.uuid(), workspaceId: z.uuid() }),
+} satisfies EventDefinition<{ requestId: string; personId: string; workspaceId: string }>;
+
+/** Written when one participant has erased the person (AIV-P1-406): the request, the person and the participant only. */
+export const PersonErasedV1 = {
+  type: 'PersonErased.v1',
+  payload: z.strictObject({ requestId: z.uuid(), personId: z.uuid(), participant: z.string().regex(/^[a-z_]+$/) }),
+} satisfies EventDefinition<{ requestId: string; personId: string; participant: string }>;
+
+/**
+ * Where a deletion request stands (AIV-P1-406): `requested` until a person approves it, `erasing` until every registered
+ * participant has reported, then `done`. Per participant, row counts only.
+ */
+export type ErasureProgress = {
+  requestId: string;
+  status: 'requested' | 'erasing' | 'done';
+  requestedAt: Date;
+  approvedAt: Date | null;
+  erasedAt: Date | null;
+  participants: { participant: string; counts: Record<string, number>; erasedAt: Date }[];
+};
+
+/**
  * Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction,
  * so the workspace id never comes from client input (ADR-005). Role checks go through the workspaces `authorize`.
  */
@@ -171,4 +200,13 @@ export interface CandidatesContract {
   archivePeople(ctx: WorkspaceContext, input: ArchiveInput): Promise<ArchiveResult>;
   /** Restores each listed archived person, audited last as `candidate.restored` with the reason. Admins and recruiters. */
   restorePeople(ctx: WorkspaceContext, input: ArchiveInput): Promise<{ restored: string[] }>;
+  /**
+   * An admin approves the candidate's own deletion request (AIV-P1-406, AGENTS.md 1.5): writes
+   * `PersonErasureRequested.v1`, and every erasure participant then erases the person. Audited last as
+   * `candidate.erasure_approved`. `not_requested` when the candidate asked for nothing, `already` when it was approved
+   * before; neither writes anything. `candidate.erase`: admins only (`ForbiddenError` otherwise).
+   */
+  approveErasure(ctx: WorkspaceContext, candidateId: string): Promise<'approved' | 'already' | 'not_requested'>;
+  /** Where the candidate's deletion request stands, or null when there is none. `candidate.erase`. */
+  erasureProgress(ctx: WorkspaceContext, candidateId: string): Promise<ErasureProgress | null>;
 }

@@ -1,6 +1,7 @@
 // Builds the audit module for an app (ADR-002: only apps import this).
 // Not the @credalent/db index: it also exports the migrator, whose module paths do not resolve inside a Next.js bundle.
 import type { Db } from '@credalent/db/client';
+import type { ErasureParticipant } from '@credalent/db/consumer';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { auditUseCases } from './application/audit.ts';
@@ -32,3 +33,9 @@ export function createAudit(db: Db, now: () => Date = () => new Date()): AuditCo
  * (AIV-P1-406) calls it once a person approved the request. Returns how many notes went.
  */
 export const eraseNotesOf = deletePersonNotes;
+
+/** The audit module's erasure participant (AIV-P1-406): the text of the person's notes; their entries stay. */
+export const personErasure: ErasureParticipant = {
+  name: 'audit',
+  erase: async (tx, workspaceId, personId) => ({ note: await deletePersonNotes(tx, workspaceId, personId) }),
+};

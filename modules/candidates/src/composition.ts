@@ -20,6 +20,15 @@ import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
 import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
 import { candidateStore, deletionStore, noteStore } from './infrastructure/repository.ts';
+import { approveErasure, readErasureProgress } from './infrastructure/erasure.ts';
+
+export {
+  approveErasure,
+  candidatesErasure as personErasure,
+  createErasureHandlers,
+  readErasureProgress,
+  type Approver,
+} from './infrastructure/erasure.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
 
 /**
@@ -162,6 +171,23 @@ export function createCandidates(
           now,
         })
       : { listNotes: notWired, addNote: notWired, deleteNote: notWired }),
+    approveErasure: merging
+      ? async (ctx, candidateId) => {
+          await workspaces.authorize(ctx, 'candidate.erase');
+          return approveErasure(
+            ctx.tx,
+            ctx.workspaceId,
+            candidateId,
+            { type: 'user', id: ctx.userId },
+            merging.audit,
+            now(),
+          );
+        }
+      : notWired,
+    erasureProgress: async (ctx, candidateId) => {
+      await workspaces.authorize(ctx, 'candidate.erase');
+      return readErasureProgress(ctx.tx, ctx.workspaceId, candidateId);
+    },
   };
 }
 

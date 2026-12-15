@@ -32,6 +32,8 @@ import {
 import { readSheetCells } from './infrastructure/sheetFile.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
+export { intakeErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
+
 /**
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. `interviews` are what choosing for interview
  * calls (AIV-P1-114): the interviews contract's `createInterview`, as a function so the modules need no package edge; without them `chooseForInterview` throws.

@@ -189,6 +189,10 @@ export const ACTIONS = [
   'interview.scheduled',
   // AIV-P1-477: a recruiter replaced a client link; the old one opens nothing. The pack, job and share ids, never the token.
   'pack.link_reissued',
+  // AIV-P1-406: a person approved a candidate's deletion request (the request id), and one erasure participant erased
+  // what its module held about them (the request id, the participant and how many rows went). Never a name.
+  'candidate.erasure_approved',
+  'candidate.erased',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

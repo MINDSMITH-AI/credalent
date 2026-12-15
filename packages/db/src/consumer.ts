@@ -96,6 +96,20 @@ export type Handler<P> = {
     }
 );
 
+/**
+ * One module's part of erasing a person (AIV-P1-406, ADR-002): exported from its composition as `personErasure` and
+ * run by the candidates module's erasure job, once per approved request. `erase` deletes what the module holds about
+ * the person in the job's workspace-scoped transaction and returns row counts by table; it audits nothing (the job
+ * audits last). `prepare` makes the outside calls first (a blob delete) and must be safe to repeat. `after` names the
+ * participants that must have reported first, because their rows tell this one what to delete.
+ */
+export type ErasureParticipant = {
+  name: string;
+  after?: readonly string[];
+  prepare?(read: Steps['read'], workspaceId: string, personId: string): Promise<void>;
+  erase(tx: Tx, workspaceId: string, personId: string): Promise<Record<string, number>>;
+};
+
 /** Service Bus scheduled enqueue (AIV-P0-015); the caller stores the sequence number to cancel it. */
 export type Scheduler = {
   schedule(queue: string, envelope: Envelope, at: Date): Promise<string>;

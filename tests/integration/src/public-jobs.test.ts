@@ -277,7 +277,9 @@ describe('Feature: Public read model of published jobs', () => {
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_%'
           and (p.oid not in ('audit.list_platform_entries(text, uuid, uuid, timestamptz, timestamptz, uuid, int)'::regprocedure,
-              'decisions.purge_synthetic_packs(uuid)'::regprocedure)
+              'decisions.purge_synthetic_packs(uuid)'::regprocedure,
+              -- A person's erasure from the decision packs (AIV-P1-406), executable by aivera_app only.
+              'decisions.erase_candidate(uuid, uuid)'::regprocedure)
             or has_function_privilege('aivera_public', p.oid, 'EXECUTE'))
       order by 1`);
     expect([...reach]).toEqual([]);

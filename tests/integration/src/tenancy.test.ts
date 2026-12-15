@@ -518,8 +518,17 @@ async function seed(
       .execute(sql`insert into candidates.note (id, workspace_id, candidate_id, job_id, author_user_id, body, created_at)
       values (gen_random_uuid(), ${workspaceId}, ${personId}, gen_random_uuid(), ${creator}, 'Synthetic note.', now())`);
     // The person's request to delete their data through the signed link (candidates.deletion_request, AIV-P2-090).
-    await ctx.tx.execute(sql`insert into candidates.deletion_request (id, workspace_id, candidate_id, requested_at)
-      values (gen_random_uuid(), ${workspaceId}, ${personId}, now())`);
+    const [request] = await ctx.tx.execute<{
+      id: string;
+    }>(sql`insert into candidates.deletion_request (id, workspace_id,
+      candidate_id, requested_at) values (gen_random_uuid(), ${workspaceId}, ${personId}, now()) returning id`);
+    // One erasure participant's report on it and the erasure job's handled message (candidates.erasure_progress and
+    // .inbox, AIV-P1-406), as the job stores them.
+    await ctx.tx
+      .execute(sql`insert into candidates.erasure_progress (workspace_id, request_id, participant, counts, erased_at)
+      values (${workspaceId}, ${request?.id}, 'intake', '{"application": 1}', now())`);
+    await ctx.tx.execute(sql`insert into candidates.inbox (consumer, message_id, workspace_id, handled_at)
+      values ('candidates.erasure.intake', gen_random_uuid(), ${workspaceId}, now())`);
     // The code that confirms such a request (candidates.deletion_confirmation, AIV-P1-408), as the module stores it.
     await ctx.tx
       .execute(sql`insert into candidates.deletion_confirmation (workspace_id, candidate_id, code_hash, expires_at)
@@ -1062,6 +1071,7 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
       const noUpdate =
         name === 'audit.entry' ||
         name === 'audit.note' ||
+        name === 'candidates.erasure_progress' ||
         name === 'assessment.result' ||
         name === 'assessment.interview_change' ||
         name === 'assessment.first_pass' ||
