@@ -1,4 +1,4 @@
-import { expect, test as setup } from '@playwright/test';
+import { expect, test as setup, type Locator } from '@playwright/test';
 import { authFile } from '../playwright.deployed.config.ts';
 
 // AIV-P2-034: signs in once through the real Entra tenant as the synthetic recruiter named by E2E_RECRUITER_EMAIL and
@@ -7,6 +7,15 @@ import { authFile } from '../playwright.deployed.config.ts';
 // locators here on the first run if the page differs.
 const email = process.env['E2E_RECRUITER_EMAIL'];
 const password = process.env['E2E_RECRUITER_PASSWORD'];
+
+const appears = (locator: Locator) =>
+  locator
+    .first()
+    .waitFor({ timeout: 30_000 })
+    .then(
+      () => true,
+      () => false,
+    );
 
 setup('sign in through Entra', async ({ page }) => {
   expect(email && password, 'E2E_RECRUITER_EMAIL and E2E_RECRUITER_PASSWORD are not set').toBeTruthy();
@@ -20,18 +29,9 @@ setup('sign in through Entra', async ({ page }) => {
   const signUp = page.getByRole('link', { name: 'Continue with email', exact: true });
   // The box is named by the branding's placeholder (infra/scripts/entra-branding/apply.sh, usernameHintText).
   const tenantBox = page.getByRole('textbox', { name: /email|you@company\.com/i });
-  await tenantBox.or(signUp).first().waitFor();
-  if (await signUp.isVisible()) await signUp.click();
-  await tenantBox.fill(email ?? '');
-  await page.getByRole('button', { name: /^(next|continue)$/i }).click();
   const passwordBox = page.getByLabel(/password/i);
-  if (
-    !(await passwordBox.waitFor({ timeout: 30_000 }).then(
-      () => true,
-      () => false,
-    ))
-  ) {
-    // The host, path and the first words of the page, addresses masked: what the tenant showed instead of a password box.
+  // The host, path and the first words of the page, addresses masked: what the tenant showed instead of what we wait for.
+  const fail = async (missing: string): Promise<never> => {
     const seen = (
       await page
         .locator('body')
@@ -42,8 +42,19 @@ setup('sign in through Entra', async ({ page }) => {
       .replace(/\s+/g, ' ')
       .slice(0, 300);
     const at = new URL(page.url());
-    throw new Error(`no password box after the email step: ${at.host}${at.pathname}: "${seen}"`);
+    throw new Error(`${missing}: ${at.host}${at.pathname}: "${seen}"`);
+  };
+  if (!(await appears(tenantBox.or(signUp).or(passwordBox)))) await fail('no email or password box on the tenant page');
+  if (await signUp.isVisible()) {
+    await signUp.click();
+    if (!(await appears(tenantBox.or(passwordBox)))) await fail('no email or password box after /signup');
   }
+  // With the login hint the tenant may open straight on its password step, or show its email box prefilled.
+  if (await tenantBox.isVisible()) {
+    await tenantBox.fill(email ?? '');
+    await page.getByRole('button', { name: /^(next|continue)$/i }).click();
+  }
+  if (!(await appears(passwordBox))) await fail('no password box after the email step');
   await passwordBox.fill(password ?? '');
   await page.getByRole('button', { name: /^sign in$/i }).click();
   // "Stay signed in?" appears only for some tenant settings.
