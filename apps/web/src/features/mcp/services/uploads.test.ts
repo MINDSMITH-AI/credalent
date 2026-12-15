@@ -261,18 +261,53 @@ describe('Scenario Outline: A file outside the limits is refused before anything
   });
 });
 
-describe('ADR-021 point 5: the confirmed write is audited', () => {
-  // SAFETY: mutation check: removed the `connector.tool_called` record from apply -> this test failed
-  it('the confirm call is audited with the client, the tool and the count, the preview not at all', async () => {
-    const confirmationId = await previewId();
-    expect(h.record).not.toHaveBeenCalled();
-    await chat({ jobId: JOB, files: three, confirmationId });
+describe('The upload link is audited (ADR-021 point 5, AIV-P1-532)', () => {
+  // SAFETY: mutation check: removed `audit` from getCvUploadLink -> this test failed
+  it('records who asked for a link to which job, never the link or its token', async () => {
+    h.record.mockClear();
+    const result = await getCvUploadLink.call(caller, { jobId: JOB });
     expect(h.record).toHaveBeenCalledTimes(1);
     expect(h.record).toHaveBeenCalledWith(
       expect.objectContaining({ workspaceId: MERIDIAN, actor: { type: 'user', id: AYESHA } }),
       {
         action: 'connector.tool_called',
         subject: { type: 'job', id: JOB },
+        after: { tool: 'get_cv_upload_link', client: 'ChatGPT' },
+      },
+    );
+    expect(JSON.stringify(h.record.mock.calls)).not.toContain(TOKEN);
+    expect(result.isError).toBeUndefined();
+  });
+
+  it('hands out no link when the entry cannot be written', async () => {
+    h.record.mockRejectedValueOnce(new Error('audit down'));
+    const result = await getCvUploadLink.call(caller, { jobId: JOB });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(TOKEN);
+  });
+});
+
+describe('ADR-021 point 5: the confirmed write is audited', () => {
+  // SAFETY: mutation check: removed the `connector.tool_called` record from apply -> this test failed
+  it('the preview and the confirm are each audited, with the client and the tool, the confirm with its count and reason', async () => {
+    const confirmationId = await previewId();
+    // The preview returns the files' names to the chat, so it has its entry (AIV-P1-532).
+    expect(h.record).toHaveBeenCalledTimes(1);
+    expect(h.record).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        subject: { type: 'job', id: JOB },
+        after: { tool: 'add_cvs_from_chat', client: 'ChatGPT', phase: 'preview', jobId: JOB },
+      }),
+    );
+    await chat({ jobId: JOB, files: three, confirmationId });
+    expect(h.record).toHaveBeenCalledTimes(2);
+    expect(h.record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspaceId: MERIDIAN, actor: { type: 'user', id: AYESHA } }),
+      {
+        action: 'connector.tool_called',
+        subject: { type: 'job', id: JOB },
+        note: 'Confirmed in ChatGPT',
         after: { count: 3, tool: 'add_cvs_from_chat', client: 'ChatGPT' },
       },
     );

@@ -355,7 +355,11 @@ async function previewThenConfirm(
   // Scenario Outline: A write without a valid confirmation changes nothing: a call with no confirmationId is the preview.
   // SAFETY: mutation check: mcpWriteTool applied choose_for_interview without a confirmation -> this assertion failed
   // (the stages and interviews moved)
-  expect(await written(workspaceId)).toEqual(before);
+  // The preview is audited (ADR-021 point 5, AIV-P1-532): its own entry is the one thing that changes, never a record.
+  const { audit: auditBefore, ...stateBefore } = before;
+  const { audit: auditAfter, ...stateAfter } = await written(workspaceId);
+  expect(stateAfter).toEqual(stateBefore);
+  expect(auditAfter).toBeGreaterThan(auditBefore ?? 0);
   expect(preview.confirmationId).toMatch(UUID);
   return { preview, applied: await call(client, name, { ...args, confirmationId: preview.confirmationId }) };
 }

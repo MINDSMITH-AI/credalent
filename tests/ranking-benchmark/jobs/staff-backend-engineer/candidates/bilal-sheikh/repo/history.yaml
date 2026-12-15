@@ -1,0 +1,9 @@
+url: https://code.credalent.example/bilal-sheikh/outbox-relay
+githubLogin: bilal-credalent-example
+authoredCommits: 87
+totalCommits: 94
+commits:
+  - { date: 2023-04-02, author: bilal-credalent-example, message: Claim rows with SKIP LOCKED so two relays never send the same event }
+  - { date: 2023-04-09, author: bilal-credalent-example, message: Add crash-between-publish-and-mark test }
+  - { date: 2023-05-14, author: bilal-credalent-example, message: Backoff and dead-letter after 10 attempts }
+  - { date: 2023-08-20, author: bilal-credalent-example, message: Expose lag and dead-letter count metrics }

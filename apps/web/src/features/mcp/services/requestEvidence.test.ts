@@ -52,8 +52,15 @@ const evidence = vi.hoisted(() => ({
   listEvidenceForCandidate: vi.fn(),
   sendRequests: vi.fn(),
 }));
-const fake = vi.hoisted(() => ({ outbound: true, queueEmail: vi.fn(), person: vi.fn(), applicants: vi.fn() }));
+const fake = vi.hoisted(() => ({
+  outbound: true,
+  queueEmail: vi.fn(),
+  person: vi.fn(),
+  applicants: vi.fn(),
+  record: vi.fn(async () => undefined),
+}));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
+vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));
 vi.mock('@/server/jobs', () => ({
@@ -150,6 +157,21 @@ beforeEach(() => {
 
 describe('Feature: Request missing evidence from the assistant, sent only after a confirm', () => {
   // SAFETY: mutation check: the preview called sendRequests -> this test failed
+  // SAFETY: mutation check: dropped previewAudit from request_evidence (job or workspace subject) -> this test failed
+  it('the preview is audited against the candidate and the job, ids only, no name or message', async () => {
+    fake.record.mockClear();
+    await call(input);
+    expect(fake.record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: 'connector.tool_called',
+        subject: { type: 'candidate', id: input.candidateId },
+        after: { tool: 'request_evidence', client: 'Claude', phase: 'preview', jobId: input.jobId },
+      }),
+    );
+    expect(JSON.stringify(fake.record.mock.calls)).not.toContain('Sara');
+  });
+
   it('Scenario: The first call previews and sends nothing', async () => {
     const result = await call(input);
     expect(text(result)).toBe(
