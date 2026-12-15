@@ -41,6 +41,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const NOW = new Date('2026-11-18T05:00:00.000Z');
 const OTHER_WS = '0190d4a2-0000-7000-8000-0000000e0001';
+const SHARE = '0190d4a2-0000-7000-8000-0000000e0002';
 const MERGED = '0190d4a2-0000-7000-8000-0000000e0002';
 
 let container: StartedPostgreSqlContainer;
@@ -247,6 +248,14 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       merged_into_id, created_at) values (${MERGED}, ${ws}, 'Cara Candidate', array['cara.candidate@example.com'],
       array[]::text[], true, ${cara}, ${NOW.toISOString()}::timestamptz)`);
     await withWorkspace(app, ws, (tx) => recordDeletionRequest(tx, ws, cara, audit, NOW));
+    // A client link's stored view with Cara, a member with no candidate id and a null recommendation beside hers.
+    await admin.execute(sql`insert into decisions.pack_share (id, workspace_id, pack_id, token_hash, client_name,
+      client_email, view, shared_by, shared_at, expires_at) select ${SHARE}, ${ws}, m.pack_id, repeat('e', 64),
+      'Gulf Bank', 'hiring@example.com', jsonb_build_object('members', jsonb_build_array(
+        jsonb_build_object('candidateId', ${cara}::text, 'name', 'Cara'), jsonb_build_object('name', 'Unnamed')),
+        'recommended', jsonb_build_array(${cara}::text, null)), ${adminUser}, ${NOW.toISOString()}::timestamptz,
+      ${NOW.toISOString()}::timestamptz + interval '14 days'
+      from decisions.pack_member m where m.candidate_id = ${cara} limit 1`);
     caraBefore = await rowsOf(cara);
     hanaBefore = await rowsOf(hana);
   });
@@ -389,6 +398,14 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
     expect(erased).toHaveLength(9);
     for (const { payload } of erased)
       expect(Object.keys(payload).toSorted()).toEqual(['participant', 'personId', 'requestId']);
+  });
+
+  // SAFETY: mutation check: erase_candidate's IS DISTINCT FROM back to `<>` (migration 0020) -> this test failed (the member without an id and the null recommendation dropped too)
+  it("a client link's view drops only Cara: a member without a candidate id and a null recommendation stay", async () => {
+    const [share] = await admin.execute<{ view: unknown }>(
+      sql`select view from decisions.pack_share where id = ${SHARE}`,
+    );
+    expect(share?.view).toEqual({ members: [{ name: 'Unnamed' }], recommended: [null] });
   });
 
   it("Scenario: Another person's data is untouched", async () => {
