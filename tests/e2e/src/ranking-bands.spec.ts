@@ -411,7 +411,7 @@ const VERDICT = /\b(select|reject|hir|pass|fail|advanc)/i;
 async function openKristine(page: Page) {
   await row(page, 'Kristine Dela Cruz').getByRole('link', { name: 'Kristine Dela Cruz' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Kristine Dela Cruz' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Kristine Dela Cruz' })).toBeVisible({ timeout: 45_000 });
   return page.locator('section:has(> #fit)');
 }
 
@@ -419,6 +419,7 @@ async function openKristine(page: Page) {
   test('Scenarios: The profile and the ranking row say the same, a shared top band names no one strongest, never a verdict, axe', async ({
     page,
   }) => {
+    test.slow(); // Opens the ranking and a profile, both slow on a loaded CI runner.
     await signIn(page, { email: creator });
     const before = await writes();
     await openRanking(page, true);
@@ -515,6 +516,7 @@ async function openKristine(page: Page) {
 // A hiring owner granted no job gets the 403 page: the job grant is checked before anything of hers is read (the
 // refusal itself is mutation-checked in candidate-profile.spec.ts and in the evidence module's tests).
 test('Scenario: Readers outside the job see no status line, CV fact or listed profile', async ({ page }) => {
+  test.slow(); // Sign-in plus the 403 page's first render exceeded 30 s on a loaded CI runner.
   await signIn(page, { email: owner });
   const response = await page.goto(`/app/candidates/${kristine}?job=${jobId}`);
   await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
@@ -535,7 +537,7 @@ test('Scenario: Readers outside the job see no status line, CV fact or listed pr
     await openRanking(page);
     await row(page, 'Kristine Dela Cruz').getByRole('link', { name: 'Kristine Dela Cruz' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1, name: 'Kristine Dela Cruz' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { level: 1, name: 'Kristine Dela Cruz' })).toBeVisible({ timeout: 45_000 });
     const needs = page.getByRole('region', { name: 'Against what the job needs' });
     await needs.getByRole('button', { name: 'Show level bars' }).click();
     await expect(
