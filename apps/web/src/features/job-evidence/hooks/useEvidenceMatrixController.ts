@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   byBiggestGap,
   evidenceStats,
@@ -17,9 +17,10 @@ import {
 import { loadRowEvidence } from '../services/loadRowEvidence.ts';
 
 /**
- * The Evidence table: every row, biggest gap first or by name, behind the status filter and the search, a page at a
- * time. Ticks last across pages; a request goes to the ticked rows the filter and search leave, and only rows not yet
- * asked can be ticked (`selectable`). An opened row reads its evidence once, on demand.
+ * The Evidence list and panel: every row, biggest gap first or by name, behind the status filter and the search, a
+ * page at a time. Ticks last across pages; a request goes to the ticked rows the filter and search leave, and only
+ * rows not yet asked can be ticked (`selectable`). The chosen candidate (the first of the page until one is chosen)
+ * reads its evidence once, on demand.
  */
 export function useEvidenceMatrixController(
   data: Extract<JobEvidenceData, { status: 'ready' }>,
@@ -30,7 +31,9 @@ export function useEvidenceMatrixController(
   const [sort, setSort] = useState<EvidenceSort>('gap');
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
-  const [expanded, setExpanded] = useState<ReadonlyMap<string, RowEvidence>>(new Map());
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [read, setRead] = useState<ReadonlyMap<string, RowEvidence>>(new Map());
   const all = useMemo(() => byBiggestGap(data.columns, data.rows), [data.columns, data.rows]);
   const shown = visibleRows(all, { filter, query, sort });
   const stats = evidenceStats(all);
@@ -43,16 +46,29 @@ export function useEvidenceMatrixController(
     (value: T) => {
       set(value);
       setPage(0);
+      // The chosen candidate may no longer be listed: back to the list, never an empty detail screen.
+      setDetailOpen(false);
     };
-  const read = (personId: string) => {
-    setExpanded((was) => new Map(was).set(personId, { status: 'loading' }));
-    void load({ candidateId: personId, jobId: data.jobId })
-      .catch((): RowEvidence => ({ status: 'failed' }))
-      .then((outcome) => setExpanded((was) => (was.has(personId) ? new Map(was).set(personId, outcome) : was)));
-  };
+  const rows = shown.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE);
+  const active = rows.find((row) => row.personId === activeId) ?? rows[0] ?? null;
+  const activeKey = active?.personId;
+  const requested = useRef(new Set<string>());
+  const fetchEvidence = useCallback(
+    (personId: string) =>
+      void load({ candidateId: personId, jobId: data.jobId })
+        .catch((): RowEvidence => ({ status: 'failed' }))
+        .then((outcome) => setRead((was) => new Map(was).set(personId, outcome))),
+    [load, data.jobId],
+  );
+  // The first read of a chosen candidate; nothing is set until it answers, so "not read yet" shows as loading.
+  useEffect(() => {
+    if (!activeKey || requested.current.has(activeKey)) return;
+    requested.current.add(activeKey);
+    fetchEvidence(activeKey);
+  }, [activeKey, fetchEvidence, requested]);
   return {
     ...data,
-    rows: shown.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE),
+    rows,
     total: shown.length,
     stats,
     filter,
@@ -76,16 +92,23 @@ export function useEvidenceMatrixController(
     scope: scope.length,
     onToggleScope: () => setSelected((was) => toggleScope(was, scope)),
     onClearSelection: () => setSelected([]),
-    expanded,
-    onExpand(personId) {
-      if (!expanded.has(personId)) return read(personId);
-      setExpanded((was) => {
+    active,
+    onActive: setActiveId,
+    onOpen(personId) {
+      setActiveId(personId);
+      setDetailOpen(true);
+    },
+    detailOpen,
+    onBack: () => setDetailOpen(false),
+    evidence: activeKey ? (read.get(activeKey) ?? { status: 'loading' }) : undefined,
+    onRetryRow(personId) {
+      setRead((was) => {
         const next = new Map(was);
         next.delete(personId);
         return next;
       });
+      fetchEvidence(personId);
     },
-    onRetryRow: read,
     topReady: readyForNext(data.rows),
     unbacked: nothingBacked(data.rows).length,
   };

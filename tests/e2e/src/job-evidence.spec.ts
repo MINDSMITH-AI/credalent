@@ -59,29 +59,42 @@ async function openEvidence(page: Page, title = 'Senior AI Engineer') {
   return /\/app\/jobs\/([0-9a-f-]+)\//.exec(page.url())?.[1] ?? '';
 }
 
-const matrix = (page: Page) => page.getByRole('table', { name: 'Evidence by candidate, biggest gap first' });
-const row = (page: Page, name: string) => matrix(page).getByRole('row').filter({ hasText: name });
+const people = (page: Page) => page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' });
+const row = (page: Page, name: string) => people(page).getByRole('listitem').filter({ hasText: name });
 
-test('Scenario: The table for Senior AI Engineer', async ({ page }) => {
+test('Scenario: The list and panel for Senior AI Engineer', async ({ page }) => {
   await signIn(page, { email: AP });
   await openEvidence(page);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
-  const sara = row(page, 'Sara Al Qahtani');
-  // Other specs draft or send Sara's request.
-  await expect(sara).toContainText(/Not sent|Not needed|Draft ready|Sent [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/);
   // Every candidate is listed, six a page: lower-ranked ones are never hidden (AGENTS.md 1.5).
-  const range = page.getByText(/^1–6 of \d+$/);
-  expect(Number(/of (\d+)$/.exec((await range.textContent()) ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+  const range = page.getByText(/^1–6 of \d+ · 1 \/ \d+$/);
+  expect(Number(/of (\d+) ·/.exec((await range.textContent()) ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+  await expect(page.getByRole('combobox', { name: 'Sort' })).toContainText('Biggest evidence gap first');
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Omar');
-  const omar = row(page, 'Omar Al Suwaidi');
-  await expect(omar).toContainText('Sent Tue 10 Nov · no reply');
+  await row(page, 'Omar Al Suwaidi')
+    .getByRole('button', { name: /Omar Al Suwaidi/ })
+    .click();
+  // The panel states the request's line and offers the one action for its state; Omar's request went quiet.
+  const panel = page.getByRole('article', { name: 'Omar Al Suwaidi' });
+  await expect(panel).toContainText('Sent Tue 10 Nov · no reply');
+  await expect(panel.getByRole('link', { name: /^View status of Omar Al Suwaidi/ })).toBeVisible();
   await expectAccessible(page);
 });
 
 test('Scenario: A candidate opens their evidence, by keyboard', async ({ page }) => {
   await signIn(page, { email: AP });
   const jobId = await openEvidence(page);
-  const link = row(page, 'Huda Al Mansoori').getByRole('link', { name: 'Open Huda Al Mansoori’s evidence' });
+  await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Huda');
+  // The row is chosen by keyboard (a key press before the page hydrates is lost, so it is repeated until the panel shows).
+  const choose = row(page, 'Huda Al Mansoori').getByRole('button', { name: /Huda Al Mansoori/ });
+  await expect(async () => {
+    await choose.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('article', { name: 'Huda Al Mansoori' })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const link = page
+    .getByRole('article', { name: 'Huda Al Mansoori' })
+    .getByRole('link', { name: 'Open the full profile' });
   await link.focus();
   await expect(link).toBeFocused();
   await page.keyboard.press('Enter');
@@ -98,7 +111,7 @@ test('Scenario: Interviewers do not see other candidates evidence', async ({ pag
   const response = await page.goto(`/app/jobs/${jobId}/evidence`);
   // SAFETY: mutation check: `evidence.matrix` replaced by `candidate.view` in assessment's evidenceByCompetency -> this test failed (the matrix rendered)
   await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
-  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' })).toHaveCount(0);
   expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Omar Al Suwaidi/);
   // The job itself stays open to them: only the other candidates' evidence is refused.
   expect((await page.goto(`/app/jobs/${jobId}/rubric`))?.status()).toBe(200);

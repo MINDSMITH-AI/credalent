@@ -2,12 +2,13 @@
 
 import type { FollowUpPolicy } from '@credalent/evidence';
 import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { AuthorshipChecks } from '@/features/evidence/components/AuthorshipChecks.tsx';
-import type { AuthorshipChecksData } from '@/features/evidence/domain/authorshipChecks.ts';
+import { needsReview, type AuthorshipChecksData } from '@/features/evidence/domain/authorshipChecks.ts';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { EvidenceMatrix } from '@/features/job-evidence/components/EvidenceMatrix.tsx';
-import { draftReady, nothingBacked, type JobEvidenceData } from '@/features/job-evidence/domain/jobEvidence.ts';
+import { nothingBacked, type JobEvidenceData } from '@/features/job-evidence/domain/jobEvidence.ts';
 import { useEvidenceMatrixController } from '@/features/job-evidence/hooks/useEvidenceMatrixController.ts';
 import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 
@@ -22,6 +23,11 @@ export function JobEvidence({
   followUpPolicy: FollowUpPolicy;
 }) {
   const router = useRouter();
+  const [checksOpen, setChecksOpen] = useState(false);
+  // The warning chip opens a panel below the list: bring it on screen so the opened panel is not off-screen.
+  useEffect(() => {
+    if (checksOpen) document.getElementById('authorship-checks')?.scrollIntoView({ block: 'start' });
+  }, [checksOpen]);
   const view = useEvidenceMatrixController(data);
   // "Request evidence from N" (AIV-P1-107): the ranking's and profile's own preview and send, never a second copy.
   const request = useEvidenceRequestController({
@@ -35,10 +41,9 @@ export function JobEvidence({
       router.refresh();
     },
   });
-  // The ticked rows not yet asked, on every page, in the table's order, as many as one preview takes (shortcut:
-  // MAX_REQUEST, as the next step's, said under the title; lift with AIV-P2-119 (#989)); else the drafted.
-  const ticked = view.selectedRows.slice(0, MAX_REQUEST);
-  const target = ticked.length > 0 ? ticked : draftReady(data.rows);
+  // The ticked rows not yet asked, on every page, in the list's order, as many as one preview takes (shortcut:
+  // MAX_REQUEST, as the next step's, said under the title; lift with AIV-P2-119 (#989)).
+  const target = view.selectedRows.slice(0, MAX_REQUEST);
   const canRequest = data.requests && data.jobTitle !== null;
   const open = (rows: typeof data.rows) =>
     void request.onOpen(rows.map((row) => ({ candidateId: row.personId, name: row.name })));
@@ -49,8 +54,14 @@ export function JobEvidence({
         // The next step (AIV-P1-278): the first of those with nothing backed, as many as one preview takes. shortcut: at
         // most MAX_REQUEST at a time; asking everyone at once is AIV-P2-119 (#989).
         onRequestUnbacked={canRequest ? () => open(nothingBacked(data.rows).slice(0, MAX_REQUEST)) : undefined}
-        // A row's "Request": that candidate's own draft, in the same preview.
+        // The chosen candidate's "Request evidence" or "View draft": that candidate's own draft, in the same preview.
         onRequestRow={canRequest ? (row) => open([row]) : undefined}
+        // The warning chip opens the authorship checks below (AIV-P1-553).
+        authorship={{
+          sourceChecks: authorship.status === 'ready' ? authorship.rows.filter(needsReview).length : 0,
+          open: checksOpen,
+          onToggle: () => setChecksOpen(!checksOpen),
+        }}
         // Only where the server let this member read requests (admins and recruiters, AGENTS.md 1.3).
         request={
           canRequest
@@ -63,6 +74,8 @@ export function JobEvidence({
         }
       />
       <AuthorshipChecks
+        open={checksOpen}
+        onOpenChange={setChecksOpen}
         view={authorship.status === 'ready' ? authorship : { status: 'error', onRetry: router.refresh }}
         // "Ask them to walk through it live" (AIV-P1-106): that candidate's draft in the same preview; nothing is sent
         // until the person confirms. Left out for hiring owners, as every request action is.

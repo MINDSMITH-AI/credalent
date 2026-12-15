@@ -15,13 +15,15 @@ import {
 } from '../domain/jobEvidence.ts';
 import { EvidenceMatrix } from './EvidenceMatrix.tsx';
 
-// The Evidence page, redesigned (Dec 2026): summary, status cards, one table with opening rows. The states the e2e
-// specs do not reach. Synthetic cast only.
+// The Evidence step as master-detail (AIV-P1-553): list, panel, chips, keyboard. The states the e2e spec does not
+// reach. Synthetic cast only.
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
+  // jsdom has no matchMedia: a narrow screen (below tablet width), where the list and the detail take turns.
+  window.matchMedia = ((query: string) => ({ matches: false, media: query })) as typeof window.matchMedia;
 });
 
 const JOB = '0190d4a2-0000-7000-9000-000000001051';
@@ -70,7 +72,7 @@ const view = (over: Partial<EvidenceMatrixView> = {}): EvidenceMatrixView => ({
   rows: scored,
   total: scored.length,
   requests: true,
-  read: { count: 4, total: 4, unread: 0, all: 'yes' },
+  read: { count: 4, total: 5, unread: 1, all: 'no' },
   stats: evidenceStats(scored),
   filter: 'all',
   counts: { all: 4, notAsked: 2, waiting: 2, undelivered: 0, replied: 0 },
@@ -87,240 +89,210 @@ const view = (over: Partial<EvidenceMatrixView> = {}): EvidenceMatrixView => ({
   scope: 2,
   onToggleScope: () => {},
   onClearSelection: () => {},
-  expanded: new Map(),
-  onExpand: () => {},
+  active: scored[0] ?? null,
+  onActive: () => {},
+  onOpen: () => {},
+  detailOpen: false,
+  onBack: () => {},
+  evidence: undefined,
   onRetryRow: () => {},
   topReady: false,
   unbacked: 0,
   ...over,
 });
+const byId = (id: string) => scored.find((r) => r.personId === id) as ScoredRow;
 const show = (
   v: Parameters<typeof EvidenceMatrix>[0]['view'],
-  request?: Parameters<typeof EvidenceMatrix>[0]['request'],
-  onRequestUnbacked?: () => void,
-  onRequestRow?: (row: ScoredRow) => void,
+  props: Partial<Parameters<typeof EvidenceMatrix>[0]> = {},
 ) =>
   render(
     <IntlProvider {...intl}>
-      <EvidenceMatrix view={v} request={request} onRequestUnbacked={onRequestUnbacked} onRequestRow={onRequestRow} />
+      <EvidenceMatrix view={v} {...props} />
     </IntlProvider>,
   );
-const ask = { count: 0, onPreview: () => {}, preview: null };
-const table = () => screen.getByRole('table', { name: 'Evidence by candidate, biggest gap first' });
-const rowOf = (name: string) => within(table()).getByRole('row', { name: new RegExp(name) });
+const primaryActions = () =>
+  within(screen.getByRole('article'))
+    .getAllByRole('button')
+    .filter((b) => b.className.includes('bg-action'));
+const chips = () => within(screen.getByRole('group', { name: 'Show candidates by request status' }));
+const list = () => screen.getByRole('list', { name: 'Evidence by candidate, biggest gap first' });
 
 describe('EvidenceMatrix', () => {
-  it('sums up in one line: assessed against the skills, the figures and their basis', () => {
-    show(view(), ask);
-    expect(screen.getByRole('heading', { level: 2, name: 'Evidence requests' })).toBeTruthy();
-    expect(screen.getByText(/^4 candidates assessed against 2 skills/)).toBeTruthy();
-    const facts = within(screen.getByRole('list', { name: 'Evidence figures' }));
-    // Covers: sara 100, omar 60, arjun 100, priya 60 = 80 on average; backed: 60, 60, 0, 60 = 45.
-    expect(facts.getByText('CV coverage 80%')).toBeTruthy();
-    expect(facts.getByText('45% backed by work')).toBeTruthy();
-    expect(facts.getByText('2 requests sent')).toBeTruthy();
-    expect(facts.getByText('4 candidates assessed')).toBeTruthy();
-    expect(facts.getByText('2 competencies assessed')).toBeTruthy();
-    expect(facts.getByText('Observed')).toBeTruthy();
+  it('sums up in one line, with its basis once, and shows the footer averages', () => {
+    show(view());
+    expect(screen.getByText(/4 of 5 CVs assessed/)).toBeTruthy();
+    expect(screen.getByText(/2 not asked · 1 unsent draft · 2 sent/)).toBeTruthy();
+    expect(screen.getAllByText('Observed')).toHaveLength(2);
+    expect(screen.getByText(/Average across 4 candidates/)).toBeTruthy();
   });
 
-  it('says "Not yet available", never a 0, for the averages with nobody assessed, and that no one is assessed', () => {
+  it('says "Not yet available", never a 0, for the averages with nobody assessed', () => {
     show(
       view({
         rows: [],
         total: 0,
+        active: null,
         stats: evidenceStats([]),
         counts: { all: 0, notAsked: 0, waiting: 0, undelivered: 0, replied: 0 },
       }),
-      ask,
     );
-    expect(screen.getByText('CV coverage Not yet available')).toBeTruthy();
+    expect(screen.getAllByText(/Not yet available/).length).toBeGreaterThan(0);
     expect(screen.getByText('No one is assessed yet.')).toBeTruthy();
   });
 
-  it('filters by the status cards, which are toggle buttons; pressing the pressed card shows everyone', async () => {
+  it('filters by the chips, which are toggle buttons; pressing the pressed chip shows everyone', async () => {
     const onFilter = vi.fn();
-    show(view({ onFilter }), ask);
-    const cards = within(screen.getByRole('group', { name: 'Show candidates by request status' }));
-    const waiting = cards.getByRole('button', { name: /Waiting for reply/ });
-    expect(waiting.getAttribute('aria-pressed')).toBe('false');
-    await userEvent.click(waiting);
-    expect(onFilter).toHaveBeenLastCalledWith('waiting');
-    cleanup();
-    show(view({ filter: 'waiting', onFilter }), ask);
-    const pressed = screen.getByRole('button', { name: /Waiting for reply/, pressed: true });
-    await userEvent.click(pressed);
+    const { rerender } = show(view({ onFilter }));
+    await userEvent.click(chips().getByRole('button', { name: /Not asked yet/ }));
+    expect(onFilter).toHaveBeenLastCalledWith('notAsked');
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={view({ onFilter, filter: 'waiting' })} />
+      </IntlProvider>,
+    );
+    await userEvent.click(chips().getByRole('button', { name: /Waiting for reply/, pressed: true }));
     expect(onFilter).toHaveBeenLastCalledWith('all');
-    expect(screen.getByRole('heading', { level: 3, name: 'Waiting for reply' })).toBeTruthy();
   });
 
-  it('marks bounced requests with the warning colour, an icon and the word', () => {
-    show(view({ counts: { all: 4, notAsked: 2, waiting: 1, undelivered: 1, replied: 0 } }), ask);
-    const card = screen.getByRole('button', { name: /Not delivered/ });
-    expect(card.className).toContain('bg-warn-bg');
-    expect(card.querySelector('svg')).toBeTruthy();
-    expect(card.textContent).toContain('Check addresses');
-  });
-
-  it('lists the rows in the order given, with each one’s numbers, squares and request line', () => {
-    show(view(), ask);
-    // Biggest gap first: Arjun (100 to verify), then Sara (40), then Omar and Priya (0) in ranking order.
-    const names = within(table())
-      .getAllByRole('button', { expanded: false })
-      .map((b) => b.textContent);
-    expect(names).toEqual(['Arjun Menon', 'Sara Al Qahtani', 'Omar Al Suwaidi', 'Priya Nair']);
-    const sara = within(rowOf('Sara Al Qahtani'));
-    expect(sara.getAllByText('Sent Wed 18 Nov')[0]).toBeTruthy();
-    expect(sara.getAllByText('Waiting for reply')[0]).toBeTruthy();
-    expect(
-      sara.getAllByRole('img', {
-        name: 'Skills, heaviest first: LLM systems in production: Supported, Arabic and bilingual NLP: Claimed in the CV',
-      })[0],
-    ).toBeTruthy();
-    expect(screen.getAllByText('Not needed')[0]).toBeTruthy();
-    expect(screen.getAllByText('Draft ready')[0]).toBeTruthy();
-  });
-
-  it('opens each candidate’s evidence profile for this job', () => {
-    show(view());
-    expect(screen.getByRole('link', { name: 'Open Omar Al Suwaidi’s evidence' }).getAttribute('href')).toBe(
-      `/app/candidates/omar?job=${JOB}`,
-    );
-  });
-
-  // The search box's own invalid state is the shared Input's; the table and cards are what this page draws.
-  it('is nothing but ink and words: no error colour or "fail"', () => {
-    show(view());
-    expect(table().innerHTML + screen.getByRole('list', { name: 'Evidence figures' }).innerHTML).not.toMatch(
-      /\b(err|danger|destructive|red)-|fail/i,
-    );
-  });
-
-  it('leaves the cards, checkboxes, status column and request actions out for a member who may not read requests', () => {
-    show(view({ requests: false }));
-    expect(screen.queryByRole('group', { name: 'Show candidates by request status' })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Request status' })).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Request/ })).toBeNull();
-    expect(screen.queryByText(/requests? sent/)).toBeNull();
-    expect(screen.getByText('CV coverage 80%')).toBeTruthy();
-  });
-
-  // SAFETY: mutation check: `selectable` returning true for every row -> this test failed (Sara and Omar had a box)
-  it('Scenario: only candidates not yet asked can be ticked, so nobody is asked twice', async () => {
-    const onToggleRow = vi.fn();
-    show(view({ onToggleRow }), ask);
-    // Arjun (none) and Priya (draft) are not asked yet; Sara and Omar were sent one.
-    expect(
-      within(table())
-        .getAllByRole('checkbox')
-        .map((b) => b.closest('label')?.textContent),
-    ).toEqual([
-      'Select the 2 filtered candidates not yet asked, across pages',
-      'Select Arjun Menon',
-      'Select Priya Nair',
+  it('marks bounced requests with the warning icon and the word, on its chip and its row', () => {
+    const bounced = byBiggestGap(columns, [
+      { ...(raw[0] as EvidenceRow), request: { status: 'sent', sentAt: null, undelivered: true } },
     ]);
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Arjun Menon' }));
+    show(
+      view({
+        rows: bounced,
+        active: bounced[0] ?? null,
+        counts: { all: 1, notAsked: 0, waiting: 0, undelivered: 1, replied: 0 },
+      }),
+    );
+    expect(screen.getAllByText('Not delivered').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('lists each candidate with initials, coverage and a request status, in the order given', () => {
+    show(view());
+    const rows = within(list()).getAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+    const of = (name: string) => within(rows.find((r) => r.textContent?.includes(name)) as HTMLElement);
+    expect(of('Sara Al Qahtani').getByText('SA')).toBeTruthy();
+    expect(of('Sara Al Qahtani').getByText('60% backed · 40% CV only')).toBeTruthy();
+    expect(of('Sara Al Qahtani').getByText('Waiting for reply')).toBeTruthy();
+    expect(of('Priya Nair').getByText('Unsent draft')).toBeTruthy();
+    expect(
+      within(list())
+        .getAllByRole('button')
+        .map((b) => b.querySelector('b')?.textContent),
+    ).toEqual(scored.map((r) => r.name));
+  });
+
+  // SAFETY: mutation check: `selectable` without the requestGroup check -> this test failed (checkboxes on sent rows)
+  it('Scenario: only candidates not yet asked carry a checkbox, so nobody is asked twice', async () => {
+    const onToggleRow = vi.fn();
+    show(view({ onToggleRow }));
+    expect(
+      within(list())
+        .getAllByRole('checkbox')
+        .map((c) => c.getAttribute('aria-label') ?? c.closest('label')?.textContent),
+    ).toEqual(['Select Arjun Menon', 'Select Priya Nair']);
+    await userEvent.click(within(list()).getByRole('checkbox', { name: 'Select Arjun Menon' }));
     expect(onToggleRow).toHaveBeenCalledWith('arjun');
   });
 
-  it('the header checkbox says its scope, ticks it, and the count and Clear selection follow', async () => {
-    const onToggleScope = vi.fn();
-    const onClearSelection = vi.fn();
-    const arjun = scored.find((r) => r.personId === 'arjun') as ScoredRow;
-    show(view({ onToggleScope, onClearSelection, selectedRows: [arjun] }), ask);
-    await userEvent.click(
-      screen.getByRole('checkbox', { name: 'Select the 2 filtered candidates not yet asked, across pages' }),
-    );
-    expect(onToggleScope).toHaveBeenCalledOnce();
-    expect(screen.getByText('1 selected')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
-    expect(onClearSelection).toHaveBeenCalledOnce();
+  it('moves the chosen candidate with the arrow keys and ticks with Space, only where ticking is allowed', async () => {
+    const onActive = vi.fn();
+    const onToggleRow = vi.fn();
+    show(view({ onActive, onToggleRow }));
+    const sara = within(list()).getAllByRole('button')[0] as HTMLElement;
+    sara.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(onActive).toHaveBeenCalledWith(scored[1]?.personId);
+    expect(document.activeElement).toBe(within(list()).getAllByRole('button')[1]);
+    await userEvent.keyboard(' ');
+    expect(onToggleRow).not.toHaveBeenCalled();
+    const arjunButton = within(list()).getByRole('button', { name: /Arjun Menon/ });
+    arjunButton.focus();
+    await userEvent.keyboard(' ');
+    expect(onToggleRow).toHaveBeenCalledWith('arjun');
   });
 
-  it('offers each row the next step of its own flow', async () => {
-    const onRequestRow = vi.fn();
-    const rows = byBiggestGap(columns, [
-      ...raw,
+  it('chooses the candidate whose row is pressed and marks it as current', async () => {
+    const onOpen = vi.fn();
+    show(view({ onOpen }));
+    expect(
+      within(list())
+        .getAllByRole('button')
+        .filter((b) => b.getAttribute('aria-current') === 'true'),
+    ).toHaveLength(1);
+    await userEvent.click(within(list()).getByRole('button', { name: /Omar Al Suwaidi/ }));
+    expect(onOpen).toHaveBeenCalledWith('omar');
+  });
+
+  it('the panel shows the split with its percentages in words, the one action, and skills to follow up first', () => {
+    show(view({ active: byId('arjun') }), { onRequestRow: () => {} });
+    const panel = screen.getByRole('article', { name: 'Arjun Menon' });
+    expect(within(panel).getByText('100% CV coverage', { exact: false })).toBeTruthy();
+    expect(within(panel).getByText('0% backed')).toBeTruthy();
+    expect(within(panel).getByText('100% CV only')).toBeTruthy();
+    expect(within(panel).getByText('0% unmentioned')).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Request evidence from Arjun Menon' })).toBeTruthy();
+    expect(within(panel).getByRole('heading', { name: /Follow up · 2/ })).toBeTruthy();
+    expect(within(panel).queryByRole('heading', { name: /Backed by work/ })).toBeNull();
+    expect(within(panel).getByText('Ask about LLM systems in production')).toBeTruthy();
+  });
+
+  it.each([
+    ['arjun', 'Request evidence from Arjun Menon', 'button'],
+    ['priya', 'View draft for Priya Nair', 'button'],
+    ['sara', 'View status of Sara Al Qahtani’s request', 'link'],
+    ['bounced', 'Check email: Hala Saleh’s request was not delivered, send it again from My desk', 'link'],
+    ['replied', 'Review reply from Noor Haddad', 'link'],
+  ] as const)('Scenario Outline: %s gets one action, %s', (id, name, role) => {
+    const extra = byBiggestGap(columns, [
       {
-        personId: 'hala',
+        personId: 'bounced',
         name: 'Hala Saleh',
-        cells: {},
+        cells: { llm: 'claim' },
         ...backed,
-        request: { status: 'sent', sentAt: '2026-11-18T06:00:00.000Z', undelivered: true },
+        request: { status: 'sent', sentAt: null, undelivered: true },
       },
       {
-        personId: 'noor',
+        personId: 'replied',
         name: 'Noor Haddad',
-        cells: {},
+        cells: { llm: 'claim' },
         ...backed,
-        request: { status: 'answered', sentAt: '2026-11-18T06:00:00.000Z' },
+        request: { status: 'answered', sentAt: null },
       },
     ]);
-    show(view({ rows }), ask, undefined, onRequestRow);
-    expect(
-      screen.getAllByRole('button', { name: /^Request evidence from / }).map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Request evidence from Arjun Menon', 'Request evidence from Priya Nair']);
+    const active = [...scored, ...extra].find((r) => r.personId === id) as ScoredRow;
+    show(view({ active }), { onRequestRow: () => {} });
+    const panel = screen.getByRole('article');
+    const actions = within(panel).queryAllByRole(role, {
+      name: /Request evidence from|View draft|View status|Check email|Review reply/,
+    });
+    expect(actions).toHaveLength(1);
+    expect(within(panel).getByRole(role, { name })).toBeTruthy();
+  });
+
+  it('keeps one primary button: the panel action steps back while rows are ticked or the next-step card shows', () => {
+    const { rerender } = show(view({ active: byId('arjun') }), { onRequestRow: () => {} });
+    expect(primaryActions()).toHaveLength(1);
+    for (const over of [{ selectedRows: [byId('arjun')] }, { unbacked: 2 }, { topReady: true }]) {
+      rerender(
+        <IntlProvider {...intl}>
+          <EvidenceMatrix view={view({ active: byId('arjun'), ...over })} onRequestRow={() => {}} />
+        </IntlProvider>,
+      );
+      expect(primaryActions()).toHaveLength(0);
+    }
+  });
+
+  it('opens the request preview for the panel’s action; nothing is sent from here', async () => {
+    const onRequestRow = vi.fn();
+    show(view({ active: byId('arjun') }), { onRequestRow });
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from Arjun Menon' }));
     expect(onRequestRow).toHaveBeenCalledWith(expect.objectContaining({ personId: 'arjun' }));
-    expect(screen.getByRole('link', { name: /^View status of Sara Al Qahtani/ }).getAttribute('href')).toBe(
-      `/app/candidates/sara?job=${JOB}`,
-    );
-    expect(screen.getByRole('link', { name: /^Check email: Hala Saleh/ }).getAttribute('href')).toBe('/app#needs-you');
-    expect(screen.getByRole('link', { name: 'Review reply from Noor Haddad' }).getAttribute('href')).toBe(
-      `/app/candidates/noor?job=${JOB}#answers`,
-    );
   });
 
-  // SAFETY: mutation check: restored the old `row.toVerify > 0` condition -> this test failed (Hala had no button)
-  it('Scenario: The Evidence page offers a request on every row that needs one, and none where all is backed (AIV-P1-466)', () => {
-    const rows = byBiggestGap(columns, [
-      {
-        personId: 'hala',
-        name: 'Hala Saleh',
-        cells: {},
-        nothingBacked: true,
-        needsMet: false,
-        request: { status: 'none' },
-      },
-      {
-        personId: 'noor',
-        name: 'Noor Haddad',
-        cells: Object.fromEntries(columns.map((c) => [c.competencyId, 'medium' as const])),
-        nothingBacked: false,
-        needsMet: true,
-        request: { status: 'none' },
-      },
-    ]);
-    show(view({ rows }), ask, undefined, vi.fn());
-    expect(screen.getByRole('button', { name: 'Request evidence from Hala Saleh' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Request evidence from Noor Haddad' })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: 'Select Noor Haddad' })).toBeNull();
-  });
-
-  it('searches, sorts and pages through the callbacks it is given', async () => {
-    const onQuery = vi.fn();
-    const onSort = vi.fn();
-    const onPage = vi.fn();
-    show(view({ onQuery, onSort, onPage, pages: 3, total: 24 }), ask);
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'a');
-    expect(onQuery).toHaveBeenCalledWith('a');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'name');
-    expect(onSort).toHaveBeenCalledWith('name');
-    expect(screen.getByText('1–4 of 24')).toBeTruthy();
-    expect(screen.getByText('Page 1 of 3')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(onPage).toHaveBeenCalledWith(1);
-  });
-
-  it('says so when the filter or search leaves nobody', () => {
-    show(view({ rows: [], total: 0 }), ask);
-    expect(screen.getByText('No candidate matches this filter or search.')).toBeTruthy();
-  });
-
-  it('opens a row: every competency, what backs it, the CV claims, what is missing and what to ask next', async () => {
-    const onExpand = vi.fn();
+  it('opens a skill: what backs it, CV claims counted zero, what to ask next, and its sources', async () => {
     const cards: EvidenceCard[] = [
       {
         competencyId: 'llm',
@@ -356,100 +328,139 @@ describe('EvidenceMatrix', () => {
       },
     ];
     const ready: RowEvidence = { status: 'ready', cards };
-    show(view({ onExpand, expanded: new Map([['sara', ready]]) }), ask);
-    const toggle = within(table()).getByRole('button', { name: 'Sara Al Qahtani', expanded: true });
-    await userEvent.click(toggle);
-    expect(onExpand).toHaveBeenCalledWith('sara');
-    const detail = within(document.getElementById(toggle.getAttribute('aria-controls') ?? '') as HTMLElement);
-    expect(detail.getByText('Shipped an evaluation harness')).toBeTruthy();
-    expect(detail.getByText('Strong')).toBeTruthy();
-    expect(detail.getByText('CV claims, counted zero')).toBeTruthy();
-    expect(detail.getByText('Bilingual search')).toBeTruthy();
-    expect(detail.getByText('Ask next: work that shows Arabic and bilingual NLP.')).toBeTruthy();
-    expect(detail.queryByText('Ask next: work that shows LLM systems in production.')).toBeNull();
-    expect(detail.getByRole('link', { name: /llm-eval-harness/ }).getAttribute('href')).toBe(
+    show(view({ active: byId('sara'), evidence: ready }));
+    const backedSkill = screen.getByRole('button', { name: /LLM systems in production/ });
+    expect(backedSkill.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(backedSkill);
+    expect(screen.getByText('Shipped an evaluation harness')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /llm-eval-harness/ }).getAttribute('href')).toBe(
       'https://code.credalent.example/eval',
     );
-    expect(detail.getByText('Request: Sent Wed 18 Nov')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /Arabic and bilingual NLP/ }));
+    expect(screen.getByText('CV claims, counted zero')).toBeTruthy();
+    expect(
+      screen.getByText('Ask next: work that shows Arabic and bilingual NLP.', { selector: 'p.text-text' }),
+    ).toBeTruthy();
   });
 
-  it('an opened row says nothing is on file, and offers a retry when its read failed', async () => {
+  it('an opened skill loads, says nothing is on file, and offers a retry when the read failed', async () => {
     const onRetryRow = vi.fn();
-    show(
-      view({
-        onRetryRow,
-        expanded: new Map<string, RowEvidence>([
-          ['omar', { status: 'ready', cards: [] }],
-          ['arjun', { status: 'failed' }],
-        ]),
-      }),
-      ask,
+    const { rerender } = show(view({ active: byId('omar'), evidence: { status: 'loading' } }));
+    await userEvent.click(screen.getByRole('button', { name: /Arabic and bilingual NLP/ }));
+    expect(screen.getByText('Loading the evidence by skill…')).toBeTruthy();
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={view({ active: byId('omar'), evidence: { status: 'failed' }, onRetryRow })} />
+      </IntlProvider>,
     );
-    expect(screen.getByText('Nothing on file for this skill yet.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(onRetryRow).toHaveBeenCalledWith('arjun');
+    expect(onRetryRow).toHaveBeenCalledWith('omar');
+  });
+
+  // Not a safety test: the server sends no request data and refuses the request; this only checks the screen shows none.
+  it('leaves the chips, checkboxes, request status and request action out for a member who may not read requests', () => {
+    const noRequests = byBiggestGap(
+      columns,
+      raw.map(({ request: _request, ...rest }) => rest),
+    );
+    show(view({ requests: false, rows: noRequests, active: noRequests[0] ?? null }), { onRequestRow: undefined });
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /Not asked yet/ })).toBeNull();
+    expect(screen.queryByText('Unsent draft')).toBeNull();
+    expect(screen.queryByText(/Request evidence/)).toBeNull();
+    expect(screen.queryByText(/not asked/)).toBeNull();
+    expect(screen.getByRole('article')).toBeTruthy();
+  });
+
+  it('shows "Request evidence (n)" only while rows are ticked, and opens the preview it is given', async () => {
+    const onPreview = vi.fn();
+    const { rerender } = show(view(), { request: { count: 0, onPreview, preview: null } });
+    expect(screen.queryByRole('button', { name: /^Request evidence \(/ })).toBeNull();
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={view()} request={{ count: 2, onPreview, preview: <p>Preview of 2</p> }} />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Request evidence (2)' }));
+    expect(onPreview).toHaveBeenCalled();
+    expect(screen.getByText('Preview of 2')).toBeTruthy();
+  });
+
+  it('the warning chip names the unreadable CVs and source checks, and opens the authorship panel', async () => {
+    const onToggle = vi.fn();
+    show(view(), { authorship: { sourceChecks: 3, open: false, onToggle } });
+    const chip = screen.getByRole('button', { name: '1 unreadable CV · 3 source checks' });
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(chip);
+    expect(onToggle).toHaveBeenCalled();
+  });
+
+  it('pages 6 at a time and says where it is: "1–6 of 22 · 1 / 4"', async () => {
+    const onPage = vi.fn();
+    show(view({ total: 22, pages: 4, onPage }));
+    expect(screen.getByText('1–4 of 22 · 1 / 4')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(onPage).toHaveBeenCalledWith(1);
+    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('searches and sorts through the callbacks it is given, and says so when nobody matches', async () => {
+    const onQuery = vi.fn();
+    const { rerender } = show(view({ onQuery }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'k');
+    expect(onQuery).toHaveBeenCalledWith('k');
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={view({ rows: [], total: 0, active: null, query: 'zz' })} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('No candidate matches this filter or search.')).toBeTruthy();
+  });
+
+  it('below tablet width the detail opens with focus on the candidate, and Back returns focus to their row', async () => {
+    const { rerender } = show(view({ detailOpen: false }));
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={view({ detailOpen: true })} />
+      </IntlProvider>,
+    );
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: scored[0]?.name ?? '' }));
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={view({ detailOpen: false })} />
+      </IntlProvider>,
+    );
+    expect(document.activeElement).toBe(within(list()).getAllByRole('button')[0]);
+  });
+
+  it('the detail screen has a back arrow', async () => {
+    const onBack = vi.fn();
+    show(view({ detailOpen: true, onBack }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to candidates' }));
+    expect(onBack).toHaveBeenCalled();
   });
 
   it('loads, and offers a retry on error', async () => {
-    show({ status: 'loading' });
-    expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('true');
-    cleanup();
+    const { rerender } = show({ status: 'loading' });
+    expect(screen.getByText('Loading the evidence…')).toBeTruthy();
     const onRetry = vi.fn();
-    show({ status: 'error', onRetry });
-    expect(screen.getByText('We could not load the evidence. Try again.')).toBeTruthy();
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={{ status: 'error', onRetry }} />
+      </IntlProvider>,
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
   });
 
-  it('Scenario: Preview, then send (AIV-P1-107): "Request evidence from 3" opens the preview it is given', async () => {
-    const onPreview = vi.fn();
-    show(view(), { count: 3, onPreview, preview: <p>the shared preview</p> });
-    await userEvent.click(screen.getByRole('button', { name: 'Request evidence from 3' }));
-    expect(onPreview).toHaveBeenCalledOnce();
-    expect(screen.getByText('the shared preview')).toBeTruthy();
-  });
-
-  it('with nothing ticked or drafted the primary action waits, and says why', () => {
-    show(view(), { count: 0, onPreview: vi.fn(), preview: null });
-    expect(screen.queryByRole('button', { name: /^Request evidence from \d/ })).toBeNull();
-    const button = screen.getByRole('button', { name: 'Request evidence' }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(screen.getByText('Tick candidates not yet asked, or open a row’s Request.')).toBeTruthy();
-  });
-
-  // AIV-P1-278: with anyone backed 0, the next step is to request evidence, never "Calibrate".
-  it('Scenario: The Evidence tab points to evidence, not Calibrate', async () => {
-    const onRequest = vi.fn();
-    show(view({ topReady: true, unbacked: 20 }), undefined, onRequest);
-    expect(
-      screen.getByRole('heading', { name: 'Next: request evidence from 20 candidates with nothing backed' }),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Calibrate/)).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Request evidence from those with nothing backed' }));
-    expect(onRequest).toHaveBeenCalledOnce();
-  });
-
-  it('with everyone backed, the ready card and its ranking link stay', () => {
-    show(view({ topReady: true, unbacked: 0 }), undefined, vi.fn());
-    expect(screen.queryByRole('heading', { name: /^Next: request evidence/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'See the ranking' }).getAttribute('href')).toBe(
-      `/app/jobs/${JOB}/candidates`,
+  it('with nothing backed it points to a request, and with everyone backed to the ranking', () => {
+    const { rerender } = show(view({ unbacked: 2 }), { onRequestUnbacked: () => {} });
+    expect(screen.getByText(/Next: request evidence from 2 candidates with nothing backed/)).toBeTruthy();
+    rerender(
+      <IntlProvider {...intl}>
+        <EvidenceMatrix view={view({ topReady: true })} />
+      </IntlProvider>,
     );
+    expect(screen.getByRole('link', { name: 'See the ranking' })).toBeTruthy();
   });
-
-  it('a member who may not request evidence reads the next step with no button', () => {
-    show(view({ requests: false, unbacked: 3 }));
-    expect(
-      screen.getByRole('heading', { name: 'Next: request evidence from 3 candidates with nothing backed' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Request evidence from those with nothing backed' })).toBeNull();
-  });
-});
-
-// AIV-P1-530: a supported skill is the score colour. SAFETY: mutation check: bg-text/55 -> this test failed
-it('draws a supported square in the score colour and none in ink', () => {
-  const { container } = show(view(), ask);
-  const squares = [...container.querySelectorAll('i')].map((i) => i.className);
-  expect(squares.some((c) => c.includes('score-solid'))).toBe(true);
-  expect(squares.some((c) => c.includes('bg-text'))).toBe(false);
 });

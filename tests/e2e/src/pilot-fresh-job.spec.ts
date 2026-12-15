@@ -283,11 +283,14 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   // The card offers no Calibrate (the step is hidden until built, AIV-P1-330).
   const next = page.locator('section[aria-labelledby="evidence-next-step"]');
   await expect(next).not.toContainText('Calibrate');
-  // Priya's preview drafted her request ("Draft ready"); Daniel and Maria are not requested yet, never "Not needed".
-  const rows = page.getByRole('table', { name: 'Evidence by candidate, biggest gap first' }).getByRole('row');
-  await expect(rows.filter({ hasText: 'Priya Nair' })).toContainText('Draft ready');
-  for (const name of ['Daniel Novak', 'Maria Santos'])
-    await expect(rows.filter({ hasText: name })).toContainText('Not sent');
+  // Priya's preview drafted her request ("Unsent draft"); Daniel and Maria are not requested yet, never "Not needed".
+  const people = page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' });
+  await expect(people.getByRole('listitem').filter({ hasText: 'Priya Nair' })).toContainText('Unsent draft');
+  for (const name of ['Daniel Novak', 'Maria Santos']) {
+    await people.getByRole('button', { name: new RegExp(name) }).click();
+    await expect(page.getByRole('article', { name })).toContainText('Not sent');
+    await expect(page.getByRole('article', { name })).not.toContainText('Not needed');
+  }
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
   // The card's "Request evidence" opens the preview for the three with nothing backed, by keyboard; Cancel sends nothing.
   await next.getByRole('button', { name: 'Request evidence from those with nothing backed' }).focus();

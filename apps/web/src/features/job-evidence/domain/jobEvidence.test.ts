@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   columnOrder,
-  draftReady,
   noRequestKey,
   nothingBacked,
   readyForNext,
@@ -14,6 +13,8 @@ import {
   skillState,
   nextAction,
   selectable,
+  skillGroups,
+  triSplit,
   toggleScope,
   visibleRows,
   type EvidenceColumn,
@@ -92,6 +93,7 @@ describe('biggest gap first, the filters and the stats', () => {
       covers: 95,
       backed: 32.5,
       notAsked: 2,
+      drafts: 1,
       waiting: 1,
       undelivered: 0,
       replied: 1,
@@ -160,34 +162,6 @@ describe('the column order', () => {
       'Cost and reliability',
       'Product judgement',
     ]);
-  });
-});
-
-const withRequest = (personId: string, request?: EvidenceRow['request']): EvidenceRow => ({
-  personId,
-  name: personId,
-  cells: {},
-  nothingBacked: false,
-  needsMet: false,
-  ...(request && { request }),
-});
-
-describe('"Request evidence from N" (AIV-P1-107)', () => {
-  it('counts only "Draft ready" requests, in rank order', () => {
-    const rows = [
-      withRequest('priya', { status: 'draft', sentAt: null }),
-      withRequest('sara', { status: 'sent', sentAt: '2026-11-18T06:00:00.000Z' }),
-      withRequest('omar', { status: 'draft', sentAt: null }),
-      withRequest('arjun', { status: 'none' }),
-      withRequest('huda'),
-      withRequest('maria', { status: 'draft', sentAt: null }),
-    ];
-    expect(draftReady(rows).map((r) => r.personId)).toEqual(['priya', 'omar', 'maria']);
-    expect(draftReady([withRequest('arjun', { status: 'none' })])).toEqual([]);
-  });
-  it('takes at most 10 at a time, the highest ranked first', () => {
-    const rows = Array.from({ length: 12 }, (_, i) => withRequest(`p${i}`, { status: 'draft', sentAt: null }));
-    expect(draftReady(rows).map((r) => r.personId)).toEqual(rows.slice(0, 10).map((r) => r.personId));
   });
 });
 
@@ -268,7 +242,7 @@ describe('the table', () => {
     expect(rows.map((r) => nextAction(COLUMNS, r))).toEqual([
       'viewStatus',
       'request',
-      'request',
+      'viewDraft',
       'checkEmail',
       'reviewReply',
     ]);
@@ -279,5 +253,38 @@ describe('the table', () => {
     expect(toggleScope(['x', 'a'], ['a', 'b'])).toEqual(['x', 'a', 'b']);
     expect(toggleScope(['x', 'a', 'b'], ['a', 'b'])).toEqual(['x']);
     expect(toggleScope(['x'], [])).toEqual(['x']);
+  });
+});
+
+// AIV-P1-553: the master-detail panel's rules.
+describe('the candidate panel', () => {
+  // SAFETY: mutation check: `triSplit` reading backed from `covers` (a claim counted as backed) -> this test failed
+  it('splits CV coverage three ways adding to 100, a claim being "CV only" and zero in backed', () => {
+    const claims = byBiggestGap(COLUMNS, [row('lukas', { llm: 'claim', retrieval: 'claim', arabic: null })])[0];
+    expect(claims && triSplit(claims)).toEqual({ backed: 0, cvOnly: 80, unmentioned: 20 });
+    const mixed = byBiggestGap(COLUMNS, [row('sara', { llm: 'strong', retrieval: 'claim', arabic: null })])[0];
+    const split = mixed && triSplit(mixed);
+    expect(split).toEqual({ backed: 50, cvOnly: 30, unmentioned: 20 });
+    expect(split && split.backed + split.cvOnly + split.unmentioned).toBe(100);
+  });
+
+  it('lists skills to follow up first by weight times gap (a missing skill outweighs a claim), then those backed', () => {
+    const columns: EvidenceColumn[] = [
+      { competencyId: 'a', name: 'A', needed: 1, weightPercent: 40 },
+      { competencyId: 'b', name: 'B', needed: 1, weightPercent: 30 },
+      { competencyId: 'c', name: 'C', needed: 1, weightPercent: 20 },
+      { competencyId: 'd', name: 'D', needed: 1, weightPercent: 10 },
+    ];
+    const groups = skillGroups(columns, { cells: { a: 'claim', b: null, c: 'strong', d: 'claim' } });
+    expect(groups.followUp.map((c) => c.competencyId)).toEqual(['b', 'a', 'd']);
+    expect(groups.backed.map((c) => c.competencyId)).toEqual(['c']);
+  });
+
+  it('counts unsent drafts apart from the not asked', () => {
+    const scored = byBiggestGap(COLUMNS, [
+      named('arjun', 'Arjun Menon', { status: 'none' }),
+      named('priya', 'Priya Nair', { status: 'draft', sentAt: null }),
+    ]);
+    expect(evidenceStats(scored)).toMatchObject({ notAsked: 2, drafts: 1 });
   });
 });

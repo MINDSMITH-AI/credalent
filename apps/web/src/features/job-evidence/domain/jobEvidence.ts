@@ -1,7 +1,6 @@
 import type { OpenRequestStatus, Strength } from '@credalent/evidence';
 import type { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
-import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 
 export type ReadTally = ReturnType<typeof readTally>;
 
@@ -63,6 +62,8 @@ export type EvidenceStats = {
   backed: number | null;
   notAsked: number;
   waiting: number;
+  /** Of the not-asked, those whose request is drafted but unsent. */
+  drafts: number;
   /** Sent, but the email did not arrive (AIV-P1-497). */
   undelivered: number;
   replied: number;
@@ -71,7 +72,7 @@ export type EvidenceStats = {
 /** A row's evidence by competency, read when the row is opened: the profile's own cards. */
 export type RowEvidence = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; cards: EvidenceCard[] };
 
-/** The table as its component draws it: one page of the filtered rows, with the filter, search and selection it keeps. */
+/** The list and panel as their components draw them: one page of the filtered rows, with the filter, search and selection it keeps. */
 export type EvidenceMatrixView = Omit<Extract<JobEvidenceData, { status: 'ready' }>, 'rows'> & {
   /** The rows of this page. */
   rows: ScoredRow[];
@@ -95,9 +96,17 @@ export type EvidenceMatrixView = Omit<Extract<JobEvidenceData, { status: 'ready'
   scope: number;
   onToggleScope: () => void;
   onClearSelection: () => void;
-  /** Open rows and what each read. */
-  expanded: ReadonlyMap<string, RowEvidence>;
-  onExpand: (personId: string) => void;
+  /** The candidate whose evidence the panel shows: the chosen one on this page, else its first row; null with no rows. */
+  active: ScoredRow | null;
+  /** Moves the panel to a candidate without leaving the list (arrow keys). */
+  onActive: (personId: string) => void;
+  /** Chooses a candidate and, below tablet width, opens the detail as its own screen. */
+  onOpen: (personId: string) => void;
+  /** Below tablet width: the detail screen is showing, not the list. */
+  detailOpen: boolean;
+  onBack: () => void;
+  /** What the active candidate's evidence read, once asked for. */
+  evidence: RowEvidence | undefined;
   onRetryRow: (personId: string) => void;
   /** Ten or more ranked, each with something backed: "Ready for the next step" (`readyForNext`). */
   topReady: boolean;
@@ -129,14 +138,6 @@ export function requestLine(
     ...(undelivered.has(open.id) && { undelivered: true as const }),
   };
 }
-
-/**
- * "Request evidence from N" (AIV-P1-107): the candidates whose request is "Draft ready", in rank order. shortcut: at most
- * MAX_REQUEST, as the ranking's bulk request, since each draft may wait on the model; the rest stay "Draft ready" for
- * the next press. Lift it with the controller's one-batch drafting.
- */
-export const draftReady = (rows: readonly EvidenceRow[]) =>
-  rows.filter((row) => row.request?.status === 'draft').slice(0, MAX_REQUEST);
 
 /**
  * The candidates with nothing backed and not yet asked (no request, or one still a draft), in rank order: the next step
@@ -209,6 +210,7 @@ export function evidenceStats(rows: readonly ScoredRow[]): EvidenceStats {
     covers: average(rows.map((r) => r.covers)),
     backed: average(rows.map((r) => r.backed)),
     notAsked: count('notAsked'),
+    drafts: rows.filter((row) => row.request?.status === 'draft').length,
     waiting: count('waiting'),
     undelivered: count('undelivered'),
     replied: count('replied'),
@@ -245,11 +247,17 @@ export function visibleRows(
 export const selectable = (columns: readonly EvidenceColumn[], row: EvidenceRow) =>
   requestGroup(row) === 'notAsked' && needsRequest(columns, row);
 
-/** A row's one next step: ask, see the request, check the address it bounced from, or read the reply; null for none. */
-export type NextAction = 'request' | 'viewStatus' | 'checkEmail' | 'reviewReply';
+/**
+ * A row's one next step: ask, open its unsent draft, see the request, check the address it bounced from, or read the
+ * reply; null for none.
+ */
+export type NextAction = 'request' | 'viewDraft' | 'viewStatus' | 'checkEmail' | 'reviewReply';
 export function nextAction(columns: readonly EvidenceColumn[], row: EvidenceRow): NextAction | null {
   const group = requestGroup(row);
-  if (group === 'notAsked') return needsRequest(columns, row) ? 'request' : null;
+  if (group === 'notAsked') {
+    if (!needsRequest(columns, row)) return null;
+    return row.request?.status === 'draft' ? 'viewDraft' : 'request';
+  }
   if (group === 'undelivered') return 'checkEmail';
   if (group === 'waiting') return 'viewStatus';
   if (group === 'replied') return 'reviewReply';
@@ -263,4 +271,26 @@ export function nextAction(columns: readonly EvidenceColumn[], row: EvidenceRow)
 export function toggleScope(selected: readonly string[], scope: readonly string[]): string[] {
   const all = scope.length > 0 && scope.every((id) => selected.includes(id));
   return all ? selected.filter((id) => !scope.includes(id)) : [...new Set([...selected, ...scope])];
+}
+
+/** The three parts of one candidate's CV coverage, in whole percents adding to 100; a claim is "CV only", counted zero in backed. */
+export const triSplit = (row: Pick<ScoredRow, 'backed' | 'toVerify' | 'covers'>) => ({
+  backed: row.backed,
+  cvOnly: row.toVerify,
+  unmentioned: 100 - row.covers,
+});
+
+/**
+ * A candidate's skills as the panel lists them: those still to follow up (not backed), then those backed by work. The
+ * follow-up order is job weight times gap, a missing skill's gap being 1 and a claim's 0.5; equal products keep the
+ * heaviest-first order of `columns`. It orders a to-do list and is never read as a score.
+ * shortcut: the claim's 0.5 is a fixed ordering weight, not a measured quantity; replace it if ranking needs a real gap.
+ */
+export function skillGroups(columns: readonly EvidenceColumn[], row: Pick<EvidenceRow, 'cells'>) {
+  const state = (c: EvidenceColumn) => skillState(row.cells[c.competencyId]);
+  const gap = (c: EvidenceColumn) => c.weightPercent * (state(c) === 'none' ? 1 : 0.5);
+  return {
+    followUp: columns.filter((c) => state(c) !== 'supported').toSorted((a, b) => gap(b) - gap(a)),
+    backed: columns.filter((c) => state(c) === 'supported'),
+  };
 }

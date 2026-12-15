@@ -18,7 +18,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-107, a step of J2: "Request evidence from 3" on the Evidence page opens the shared evidence request preview and
+// AIV-P1-107, a step of J2: "Request evidence (3)" for the three ticked candidates on the Evidence page opens the shared evidence request preview and
 // sends only on "Send 3 requests". A workspace of its own, following up after 3 days, at most once: Priya Nair, Omar Al
 // Suwaidi and Maria Santos each have one claim on a Senior AI Engineer job and a request in "Draft ready" with a message
 // saved on it (so no model or template is involved) and an email on record. The email is queued (OUTBOUND on); nothing
@@ -157,13 +157,22 @@ async function openEvidence(page: Page) {
   await page.goto(`/app/jobs/${jobId}/evidence`);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
 }
+/** AIV-P1-553: the primary button shows only for ticked rows, so the three not yet asked are ticked with the list's own box. */
+const tickThree = (page: Page) =>
+  // A click before the page hydrates is lost: tick until the bulk button shows the three.
+  expect(async () => {
+    await page
+      .getByRole('checkbox', { name: /^Select the 3 filtered candidates not yet asked/ })
+      .check({ timeout: 1000 });
+    await expect(page.getByRole('button', { name: 'Request evidence (3)' })).toBeVisible({ timeout: 1000 });
+  }).toPass();
 const preview = (page: Page) => page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
 const CONSEQUENCE =
   'Priya Nair, Omar Al Suwaidi, and Maria Santos each get a message naming only their own gaps, with a two-minute upload page. Reminders after 3 days, at most once. Replies go to you.';
 
-/** "Request evidence from 3"; a click before the page hydrates is lost, so it is pressed until the preview opens. */
+/** "Request evidence (3)"; a click before the page hydrates is lost, so it is pressed until the preview opens. */
 async function openPreview(page: Page) {
-  const button = page.getByRole('button', { name: 'Request evidence from 3' });
+  const button = page.getByRole('button', { name: 'Request evidence (3)' });
   await expect(async () => {
     if ((await preview(page).count()) === 0) await button.click({ timeout: 1000 });
     await expect(preview(page)).toBeVisible({ timeout: 2000 });
@@ -172,7 +181,8 @@ async function openPreview(page: Page) {
 
 test('Scenario: Cancel sends nothing, by keyboard', async ({ page }) => {
   await openEvidence(page);
-  const button = page.getByRole('button', { name: 'Request evidence from 3' });
+  await tickThree(page);
+  const button = page.getByRole('button', { name: 'Request evidence (3)' });
   // A key press before the page hydrates is lost, so Enter is pressed until the preview opens.
   await expect(async () => {
     await button.focus();
@@ -189,15 +199,15 @@ test('Scenario: Cancel sends nothing, by keyboard', async ({ page }) => {
   );
 });
 
-// Ticking rows makes "Request evidence from N" ask for those rows only.
+// Ticking rows makes "Request evidence (N)" ask for those rows only.
 test('Scenario: Ticked rows are the ones asked (keyboard)', async ({ page }) => {
   await openEvidence(page);
   const box = page.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' });
   await box.focus();
   await page.keyboard.press('Space');
   await expect(box).toBeChecked();
-  await expect(page.getByRole('button', { name: 'Request evidence from 1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Request evidence from 1' }).click();
+  await expect(page.getByRole('button', { name: 'Request evidence (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Request evidence (1)' }).click();
   await expect(page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' })).toBeVisible();
   await page.keyboard.press('Escape');
   expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
@@ -207,6 +217,7 @@ test('Scenario: Ticked rows are the ones asked (keyboard)', async ({ page }) => 
 
 test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests"', async ({ page }) => {
   await openEvidence(page);
+  await tickThree(page);
   await openPreview(page);
   await preview(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(preview(page)).toHaveCount(0);
@@ -225,11 +236,15 @@ test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests"', a
   await expect(page.getByText('3 evidence requests sent. My desk will tell you if anyone goes quiet.')).toBeVisible();
   // Each sent with the workspace's policy, its own email queued.
   expect(await requests()).toEqual(PEOPLE.map(() => ({ status: 'sent', emails: 1, afterDays: 3, maxCount: 1 })));
-  // The page re-reads the requests: no drafts are left, so no title-row button and no instruction (AIV-P1-333).
-  await expect(page.getByRole('button', { name: /^Request evidence from \d/ })).toHaveCount(0);
+  // The page re-reads the requests: nothing is ticked, so no bulk button, and no instruction (AIV-P1-333).
+  await expect(page.getByRole('button', { name: /^Request evidence \(\d/ })).toHaveCount(0);
   await expect(page.getByText(/Evidence tab first/)).toHaveCount(0);
-  await expect(page.getByRole('table', { name: 'Evidence by candidate, biggest gap first' })).not.toContainText(
-    'Draft ready',
-  );
+  // The three rows now read "Waiting for reply" and lose their checkbox: nobody can be asked twice.
+  const rows = page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' }).getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  for (const row of await rows.all()) {
+    await expect(row).toContainText('Waiting for reply');
+    await expect(row.getByRole('checkbox')).toHaveCount(0);
+  }
   await expectAccessible(page);
 });
