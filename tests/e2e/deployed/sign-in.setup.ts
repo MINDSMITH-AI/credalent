@@ -39,6 +39,7 @@ setup('sign in through Entra', async ({ page }) => {
     try {
       await ones
         .reduce((any, one) => any.or(one))
+        .filter({ visible: true })
         .first()
         .waitFor({ timeout: 60_000 });
     } catch {
