@@ -118,12 +118,45 @@ const TRAIT = [
 // shortcut: an Arabic name elsewhere, or past the first 300 characters of its line, is removed only when the record
 // holds it, and an email counts as a line the name matched only when a name part stands alone in it
 // (sara.qahtani@, not alqahtani@); widen if pilot CVs need. The bound and the leading Arabic check keep the lookbehinds linear on long lines.
+// Title words that lead an Arabic-name match are a work fact and stay (AIV-P1-550); the name from its first other word
+// to the match end goes, so a title word inside or after the name is removed with it (over-removal, never a leak).
+// shortcut: a short list of title and connective words, not a name test. Never list a word people are named (قائد,
+// خبير, من): the name would stay. A title without a listed word is removed; widen from pilot CVs.
+const TITLE_WORDS = [
+  'مهندس',
+  'مهندسة',
+  'مدير',
+  'مديرة',
+  'مطور',
+  'مطورة',
+  'محلل',
+  'محللة',
+  'مصمم',
+  'مصممة',
+  'مستشار',
+  'مستشارة',
+  'أول',
+  'خلفية',
+  'برمجيات',
+  'مواطن',
+  'مواطنة',
+  'مقيم',
+  'مقيمة',
+  'وهو',
+  'وهي',
+  'في',
+  'على',
+  'لمدة',
+  'قاد',
+  'بنى',
+  'أدار',
+];
 const ARABIC_WORDS = String.raw`\p{sc=Arabic}+(?:[ \t]+\p{sc=Arabic}+){1,3}`;
 const FIELD_END = String.raw`(?=${GAP}(?:$|[\n·•|,،;–-]))`;
 const arabicNameOf = (recordName: string) =>
   String.raw`(?=\p{sc=Arabic})(?:${[
     String.raw`(?<=^(?:\s*|[^\n]{0,300}[·•|,،;–-])${GAP})${ARABIC_WORDS}${FIELD_END}`,
-    String.raw`(?<=${FIELD}(?:full name|name|الاسم الكامل|الاسم)[ \t]*[:：]${GAP}(?:\n${GAP})?)${ARABIC_WORDS}${FIELD_END}`,
+    String.raw`(?<=${FIELD}(?:full name|name|الاسم الكامل|الاسم)[ \t]*[:：]${GAP}(?:\n${GAP})?)(?<labelled>${ARABIC_WORDS})${FIELD_END}`,
     ...(recordName
       ? [
           String.raw`(?<=(?:^|\n)[^\n]{0,300}${recordName}[^\n]{0,300}\n${GAP})${ARABIC_WORDS}(?=${GAP}(?:$|\n))`,
@@ -131,6 +164,17 @@ const arabicNameOf = (recordName: string) =>
         ]
       : []),
   ].join('|')})`;
+const TITLES: ReadonlySet<string> = new Set(TITLE_WORDS);
+// Where the name starts in an Arabic-name match: after the leading title words (marks ignored), or -1 when every word
+// is a title word. Anything else stays in the span, so a connective inside a name is removed with it.
+function nameStart(span: string): number {
+  let start = 0;
+  for (const [word] of span.matchAll(/\S+[ \t]*/gu)) {
+    if (!TITLES.has(word.trim().replace(/[\p{M}\u0640]/gu, ''))) return start;
+    start += word.length;
+  }
+  return -1;
+}
 
 // Stands in for each character of an email while names, phones and traits are matched: a private-use character, never
 // a letter, digit or separator, so no other pattern starts, ends or runs inside an email (AIV-P2-081). An email that
@@ -261,11 +305,14 @@ export function redactSources(sources: readonly Source[], record: Identifiers, k
         const end = match.index + match[0].length;
         const value = read.slice(match.index, end);
         const { email, own, phone, trait, other } = match.groups ?? {};
+        // A labelled name is never trimmed: whatever follows "الاسم:" is the name.
+        const lead = match.groups?.arabicName && !match.groups.labelled ? nameStart(value) : 0;
+        if (lead < 0) continue;
         if (phone && (!phoneShaped(value) || yearsOrDate.test(value))) continue;
         if ((email || own || phone) && keepContact) continue;
         found.push({
           // The whole characters the match came from: one that folds to several ("ﬆ" to "st") is replaced whole.
-          from: map ? (map[match.index] ?? 0) : match.index,
+          from: map ? (map[match.index + lead] ?? 0) : match.index + lead,
           until: map ? charEnd(source.text, map[end - 1] ?? 0) : end,
           kind: email ? 'email' : own || phone ? 'phone' : trait ? 'trait' : other ? 'other' : 'name',
         });
