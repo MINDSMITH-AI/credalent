@@ -37,6 +37,7 @@ import {
   slotText,
   type LinkedStatus,
 } from '../domain/interviews';
+import { shownName, untrusted } from '../domain/tools';
 
 // The interview tools (AIV-P1-236, AIV-P1-237, AIV-P1-247, AIV-P1-248): every export here is one tool (entry-point
 // architecture test). The only tool that moves a candidate is choose_for_interview, one candidate per call behind its
@@ -72,7 +73,7 @@ async function memberName(t: T, ctx: WorkspaceContext, userId: string) {
 /** The job's applicants' display names, by application id. */
 async function applicantNames(ctx: WorkspaceContext, jobId: string) {
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
-  return new Map(applicants.map((a) => [a.applicationId, a.displayName]));
+  return new Map(applicants.map((a) => [a.applicationId, (a.displayName && untrusted(a.displayName)) || null]));
 }
 
 const INTERVIEW_REFUSALS: Partial<Record<InterviewErrorCode, McpRefusal['key']>> = {
@@ -121,12 +122,27 @@ async function checkedSlot(
 const clashRefusal = (interviewer: string, clashAt: Date) =>
   new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashAt, TZ) });
 
+/** The interview's candidate as the subject, and its job, for an entry the job's trail finds (ids only). */
+async function interviewSubject(ctx: WorkspaceContext, interviewId: string) {
+  const interview = await getInterviews().getInterview(ctx, interviewId);
+  if (!interview) throw new ForbiddenError();
+  return { subject: { type: 'candidate', id: interview.candidateId }, after: { jobId: interview.jobId } };
+}
+
 /** Records that the assistant made a change whose own contract call names no connector, as its last statement. */
-const auditTool = (ctx: WorkspaceContext, interviewId: string, tool: string, client: string) =>
-  getAudit().record(
+const auditTool = async (ctx: WorkspaceContext, interviewId: string, tool: string, client: string) => {
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  const { subject, after } = await interviewSubject(ctx, interviewId);
+  return getAudit().record(
     { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-    { action: 'connector.tool_called', subject: { type: 'interview', id: interviewId }, after: { tool, client } },
+    {
+      action: 'connector.tool_called',
+      subject,
+      note: t('mcp.confirm.auditReason', { client }),
+      after: { tool, client, ...after },
+    },
   );
+};
 
 /** The job's interviews waiting for a time, and the members who may be picked as interviewer (AIV-P1-236). */
 export const listInterviewsToSchedule = mcpTool(
@@ -234,6 +250,7 @@ export const scheduleInterview = mcpWriteTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     resource: (ctx, { interviewId }) => interviewJob(ctx, interviewId),
     // SAFETY: bound to the clash the preview showed: one that appears or goes after it makes the confirm stale.
+    previewAudit: (ctx, { interviewId }) => interviewSubject(ctx, interviewId),
     confirms: async (input, ctx) => ({
       ...input,
       clashAt: (await shownSchedule(ctx, input)).slot.clashAt?.toISOString() ?? null,
@@ -290,7 +307,7 @@ async function shownChoice(ctx: WorkspaceContext, input: ChooseArgs) {
     (a) => a.personId === input.candidateId,
   );
   if (!applicant) throw new McpRefusal('mcp.notOnJob');
-  const candidate = applicant.displayName ?? t('mcp.unnamed');
+  const candidate = shownName(applicant.displayName, t('mcp.unnamed'));
   const reason = input.reason.trim();
   if (!reason) throw new McpRefusal('mcp.choose.reasonRequired');
   if (!(await getJobs().listRubricVersions(ctx, input.jobId))?.some((v) => v.status === 'approved'))
@@ -379,6 +396,10 @@ export const chooseForInterview = mcpWriteTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
     // SAFETY: with a time, bound to the clash the preview showed, as schedule_interview is.
+    previewAudit: async (_ctx, { candidateId, jobId }) => ({
+      subject: { type: 'candidate', id: candidateId },
+      after: { jobId },
+    }),
     confirms: async (input, ctx) =>
       input.startsAt
         ? { ...input, clashAt: (await shownChoice(ctx, input)).slot?.clashAt?.toISOString() ?? null }
@@ -400,7 +421,7 @@ async function shownInvitation(ctx: WorkspaceContext, interviewId: string) {
   try {
     const { interview, at, interviewer, row } = await invitationFor(ctx, interviewId);
     const slot = {
-      candidate: row.candidate ?? t('mcp.unnamed'),
+      candidate: shownName(row.candidate, t('mcp.unnamed')),
       round: roundText(t, interview.round, interview.roundName),
       when: slotText(at, TZ),
       interviewer: interviewer.displayName ?? t('mcp.interviews.unnamed'),
@@ -453,6 +474,7 @@ export const sendInterviewInvitation = mcpWriteTool(
     resource: (ctx, { interviewId }) => interviewJob(ctx, interviewId),
     confirmLine: 'mcp.confirm.nothingSent',
     // SAFETY: bound to the slot's time: an interview moved after the preview makes the confirm stale.
+    previewAudit: (ctx, { interviewId }) => interviewSubject(ctx, interviewId),
     confirms: async (input, ctx) => ({
       ...input,
       scheduledAt: (await getInterviews().getInterview(ctx, input.interviewId))?.scheduledAt?.toISOString() ?? null,
