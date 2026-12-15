@@ -1,4 +1,4 @@
-import { expect, test as setup } from '@playwright/test';
+import { expect, test as setup, type Locator } from '@playwright/test';
 import { authFile } from '../playwright.deployed.config.ts';
 
 // AIV-P2-034: signs in once through the real Entra tenant as the synthetic recruiter named by E2E_RECRUITER_EMAIL and
@@ -20,19 +20,10 @@ setup('sign in through Entra', async ({ page }) => {
   const signUp = page.getByRole('link', { name: 'Continue with email', exact: true });
   // The box is named by the branding's placeholder (infra/scripts/entra-branding/apply.sh, usernameHintText).
   const tenantBox = page.getByRole('textbox', { name: /email|you@company\.com/i });
-  await tenantBox.or(signUp).first().waitFor();
-  if (await signUp.isVisible()) await signUp.click();
-  await tenantBox.fill(email ?? '');
-  await page.getByRole('button', { name: /^(next|continue)$/i }).click();
   const passwordBox = page.getByLabel(/password/i);
-  if (
-    !(await passwordBox.waitFor({ timeout: 30_000 }).then(
-      () => true,
-      () => false,
-    ))
-  ) {
-    // The host, path and the first words of the page, addresses masked: what the tenant showed instead of a password box.
-    const seen = (
+  // The host, path and the first words of the page, addresses masked: what the tenant showed instead of what we wait for.
+  const seen = async (what: string) => {
+    const text = (
       await page
         .locator('body')
         .innerText()
@@ -42,7 +33,28 @@ setup('sign in through Entra', async ({ page }) => {
       .replace(/\s+/g, ' ')
       .slice(0, 300);
     const at = new URL(page.url());
-    throw new Error(`no password box after the email step: ${at.host}${at.pathname}: "${seen}"`);
+    return new Error(`no ${what}: ${at.host}${at.pathname}: "${text}"`);
+  };
+  const appears = async (what: string, ...ones: Locator[]) => {
+    try {
+      await ones
+        .reduce((any, one) => any.or(one))
+        .first()
+        .waitFor({ timeout: 60_000 });
+    } catch {
+      throw await seen(what);
+    }
+  };
+  // The tenant shows its email step, or goes straight to the password when it was given the address as a hint.
+  await appears('tenant sign-in step', tenantBox, signUp, passwordBox);
+  if (await signUp.isVisible()) {
+    await signUp.click();
+    await appears('tenant sign-in step after sign-up', tenantBox, passwordBox);
+  }
+  if (!(await passwordBox.isVisible())) {
+    await tenantBox.fill(email ?? '');
+    await page.getByRole('button', { name: /^(next|continue)$/i }).click();
+    await appears('password box after the email step', passwordBox);
   }
   await passwordBox.fill(password ?? '');
   await page.getByRole('button', { name: /^sign in$/i }).click();
