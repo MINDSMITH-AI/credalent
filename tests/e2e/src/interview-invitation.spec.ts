@@ -148,7 +148,9 @@ const requestsOf = async (candidate: string) =>
 /** Opens Schedule for `name`, fills next week at `time`, and saves; each candidate at their own hour, so none clash. */
 async function schedule(page: import('@playwright/test').Page, name: string, time: string) {
   await page.goto('/app/interviews?show=list');
-  await expect(() => page.getByRole('button', { name: `Schedule ${name}` }).click({ timeout: 1000 })).toPass();
+  const open = page.getByRole('button', { name: `Schedule ${name}` });
+  await hydrated(open);
+  await open.click();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
   await dialog.getByLabel('Time (Gulf time)').fill(time);
