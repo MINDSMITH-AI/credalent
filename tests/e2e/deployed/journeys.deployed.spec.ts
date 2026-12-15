@@ -34,7 +34,8 @@ async function expectNoSeriousViolations(page: Page, path: string) {
 test('J0 to J4 screens on a deployed environment load and are axe clean in light and dark @deployed', async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The toggle's name follows the resolved theme, so start from a known system theme: light.
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
 
   const job = await firstHref(page, '/app/jobs', '/app/jobs/');
   const candidate = await firstHref(page, '/app/candidates', '/app/candidates/');
@@ -58,11 +59,10 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
     '/app/value',
   ];
 
-  for (const theme of ['light', 'dark'] as const) {
+  // Dark first: from the system's light, the toggle offers dark, then light (an explicit choice sets data-theme).
+  for (const theme of ['dark', 'light'] as const) {
     await open(page, '/app');
-    if ((await page.locator('html').getAttribute('data-theme')) !== theme) {
-      await page.getByRole('button', { name: `Switch to ${theme} theme` }).click();
-    }
+    await page.getByRole('button', { name: `Switch to ${theme} theme` }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     for (const path of screens) await expectNoSeriousViolations(page, path);
   }
