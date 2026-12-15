@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, PIA } from './workspaces.ts';
 
 // AIV-P1-127 (ADR-012): "Scoring quality" at /ops/quality, aggregates only. Other specs rate AI output in parallel, so
@@ -39,6 +39,9 @@ test('Scenario: An operator reads the signals, and a small workspace reads "Too 
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1, name: 'Scoring quality' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'AI feedback by prompt version and deployment' })).toBeVisible();
+  // The sidebar leaves this table narrower than its content, and DataTable gives an overflowing box its tab stop when it
+  // hydrates: audit the hydrated page, not the server-rendered one.
+  await hydrated(page.getByRole('table', { name: 'AI feedback by prompt version and deployment' }));
 
   // Scenario: Small numbers are hidden: 3 signals show no number, not even the count.
   const row = page.getByRole('table', { name: 'AI quality signals by workspace' }).getByRole('row', { name: NAME });
