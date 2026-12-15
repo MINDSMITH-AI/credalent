@@ -316,6 +316,8 @@ export async function recordDeletionRequest(
   candidateId: string,
   audit: Pick<AuditContract, 'record'>,
   now: Date,
+  /** How the candidate asked, as the audit entry's note. */
+  via: 'signed link' | 'candidate site' = 'signed link',
 ): Promise<'recorded' | 'already'> {
   const recorded = await candidateStore(tx).recordDeletionRequest({
     id: uuidv7(),
@@ -326,7 +328,7 @@ export async function recordDeletionRequest(
   if (!recorded) return 'already';
   await audit.record(
     { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
-    { action: 'candidate.deletion_requested', subject: { type: 'candidate', id: candidateId }, note: 'signed link' },
+    { action: 'candidate.deletion_requested', subject: { type: 'candidate', id: candidateId }, note: via },
   );
   return 'recorded';
 }

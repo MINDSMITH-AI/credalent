@@ -612,7 +612,32 @@
       "askedFor": "{title}.",
       "addEvidence": "Add evidence",
       "addEvidenceFor": "Add evidence: {title}",
-      "evidenceSent": "Evidence sent"
+      "evidenceSent": "Evidence sent",
+      "withdraw": "Withdraw application",
+      "withdrawFor": "Withdraw application: {title}",
+      "withdrawTitle": "Withdraw your application for {title}?",
+      "withdrawBody": "The hiring team will see that you withdrew. This cannot be undone.",
+      "withdrawConfirm": "Withdraw",
+      "withdrawing": "Withdrawing…",
+      "withdrawFailed": "Your application could not be withdrawn. Try again.",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "deleteAccount": {
+      "title": "Your account",
+      "body": "Delete your account and what every hiring team you applied to or sent evidence to holds about you: applications, evidence and files.",
+      "open": "Delete my account and data",
+      "dialogTitle": "Delete your account and data?",
+      "dialogBody": "You will be signed out, and this cannot be undone.",
+      "emailLabel": "Type your email to confirm",
+      "confirm": "Delete my account and data",
+      "deleting": "Deleting…",
+      "mismatch": "This is not the email you signed in with.",
+      "failed": "Your account could not be deleted. Try again.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "deletedTitle": "Account deleted",
+      "deleted": "Your data is being deleted. This finishes within 30 days."
     }
   },
   "evidence": {
@@ -1488,7 +1513,7 @@
         "interview": "Interview",
         "in_process": "In process",
         "in_pool": "In talent pool",
-        "withdrawn": "Withdrawn",
+        "withdrawn": "Withdrawn by the candidate",
         "round2_shortlist": "Round 2 shortlist",
         "not_advanced": "Not advanced",
         "removed": "Removed from job"
@@ -3546,7 +3571,10 @@
     "title": "Application links",
     "direct": "Direct link",
     "linkedin": "LinkedIn link",
-    "copy": { "direct": "Copy direct link", "linkedin": "Copy LinkedIn link" },
+    "copy": {
+      "direct": "Copy direct link",
+      "linkedin": "Copy LinkedIn link"
+    },
     "copied": "{which} copied.",
     "copyFailed": "The link was not copied. Select it and copy it by hand.",
     "help": "Copy the LinkedIn application link and use it as the external application website when posting this job on LinkedIn. Applications received through this link will be labelled LinkedIn in your Inbox and on this job. Credalent does not post to LinkedIn for you.",
@@ -5196,7 +5224,7 @@
       "interview": "Chosen for interview",
       "in_process": "In process",
       "in_pool": "In talent pool",
-      "withdrawn": "Withdrawn",
+      "withdrawn": "Withdrawn by the candidate",
       "round2_shortlist": "Round 2 shortlist",
       "not_advanced": "Not advanced",
       "removed": "Removed"

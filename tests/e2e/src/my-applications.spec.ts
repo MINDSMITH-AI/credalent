@@ -3,7 +3,7 @@ import { completeCandidateSignUp, newAddress } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { earlierGuestApplication } from './workspaces.ts';
 
-// AIV-P3-012, journey J5 step 10: My applications at /candidates/me, against the mocked tenant (tests/e2e/mock-oidc.ts).
+// AIV-P3-012, journey J5 step 10: My applications at /candidates/me (and step 12, AIV-P3-014: withdraw one), against the mocked tenant (tests/e2e/mock-oidc.ts).
 // Every stage, the isolation between candidates and the contract are proven against PostgreSQL in
 // tests/integration/src/apply.test.ts and the wording in MyApplications.test.tsx. Synthetic people only; each test signs
 // up a new address, so a reused database starts it with no applications.
@@ -47,6 +47,21 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
   await expect(page.getByRole('main')).not.toContainText(/score|rank|shortlist|Candidate site employers/i);
 
   await expectAccessible(page);
+
+  // AIV-P3-014, journey J5 step 12: withdraw one application, after a confirmation; the other is unchanged. The stage
+  // move, its audit entry and the recruiter side are proven in tests/integration/src/candidate-erasure.test.ts.
+  await page.getByRole('button', { name: 'Withdraw application: Senior Software Engineer, Banking' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Withdraw your application for Senior Software Engineer, Banking?' });
+  await expect(dialog).toContainText('The hiring team will see that you withdrew. This cannot be undone.');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Withdraw', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const bank = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Senior Software Engineer, Banking' });
+  await expect(bank).toContainText('Withdrawn');
+  await expect(bank.getByRole('button', { name: /Withdraw application/ })).toHaveCount(0);
+  await expect(row).toContainText('Received');
+  await expect(page.getByText('Huda, you have 1 application in progress.')).toBeVisible();
 
   // The keyboard path: the row's link opens the job.
   await page.getByRole('link', { name: 'View job: Senior AI Engineer' }).focus();

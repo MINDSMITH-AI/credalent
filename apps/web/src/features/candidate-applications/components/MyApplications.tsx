@@ -3,6 +3,8 @@ import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Card, PageHeader } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import type { WithdrawModel } from '../domain/withdraw.ts';
+import { WithdrawApplication } from './WithdrawApplication.tsx';
 
 // My applications, the free part of the CDash artboard (docs/01-design/artboards/CDash.dc.html).
 // Deviations:
@@ -12,11 +14,13 @@ import Link from 'next/link';
 //   store (as on the portal), and drops "About two minutes" (packages/i18n/test/copy.test.ts);
 // - "Evidence sent" is a line of its own under the stage, which it does not replace (AIV-P3-013);
 // - "View job" only while the job is open: a job taken down has no page to open. It is the standard 40 px button, not
-//   the artboard's small one (target size, DESIGN.md).
+//   the artboard's small one (target size, DESIGN.md);
+// - "Withdraw application" on each application in progress, and "Delete my account and data" under the list
+//   (AIV-P3-014): the artboard draws neither, nor a settings page to put the second on.
 
-export type MyApplicationsProps = { firstName: string; applications: MyApplication[] };
+export type MyApplicationsProps = { firstName: string; applications: MyApplication[]; withdraw: WithdrawModel };
 
-export function MyApplications({ firstName, applications }: MyApplicationsProps) {
+export function MyApplications({ firstName, applications, withdraw }: MyApplicationsProps) {
   const t = useTranslations('candidate');
   const format = useFormatter();
   // A closed application asks for nothing more, even with its request still open.
@@ -107,6 +111,7 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
                     {t('jobs.viewJob')}
                   </Link>
                 )}
+                {inProgress(a.stage) && <WithdrawApplication id={a.id} title={a.title} model={withdraw} />}
               </li>
             ))}
           </ul>

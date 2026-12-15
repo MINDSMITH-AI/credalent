@@ -30,6 +30,7 @@ import {
   uploadLinkStore,
 } from './infrastructure/repository.ts';
 import { readSheetCells } from './infrastructure/sheetFile.ts';
+import { withdrawable } from './domain/application.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
 export { intakeErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
@@ -178,6 +179,39 @@ export const readApplicationStageAsSystem = async (tx: Tx, workspaceId: string, 
   const found = await intakeStore(tx).findForPersonAndJob(workspaceId, personId, jobId);
   return found && { id: found.id, stage: found.stage, receivedAt: found.receivedAt };
 };
+
+/**
+ * The candidate withdraws their own application (AIV-P3-014): moves it to "Withdrawn" unless it has ended or was withdrawn
+ * already (false then, nothing written), audited last as `application.stage_changed` by the candidate. The caller has
+ * checked, through the candidate account's own link, that the application is this person's. Not authorised itself.
+ */
+// shortcut: an open evidence request and a decision pack place stay (closing them needs a member's context); close them
+// here with system versions of evidence's closeRequest and decisions' member removal when the pilot shows reminders going
+// to someone who withdrew.
+export async function withdrawApplicationAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  applicationId: string,
+  candidateId: string,
+  audit: Pick<AuditContract, 'record'>,
+): Promise<boolean> {
+  const store = intakeStore(tx);
+  const found = await store.findApplication(workspaceId, applicationId);
+  if (!found || !withdrawable(found.stage)) return false;
+  if (!(await store.moveStage(workspaceId, applicationId, found.stage, 'withdrawn', { kind: 'candidate' })))
+    return false;
+  await audit.record(
+    { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
+    {
+      action: 'application.stage_changed',
+      subject: { type: 'application', id: applicationId },
+      note: 'Withdrawn by the candidate',
+      before: { stage: found.stage },
+      after: { stage: 'withdrawn', jobId: found.jobId },
+    },
+  );
+  return true;
+}
 
 /**
  * A person's applications for a duplicate merge (AIV-P1-018): apps wire it into `createCandidates`, whose merge

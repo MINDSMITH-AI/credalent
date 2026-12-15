@@ -193,6 +193,8 @@ export const ACTIONS = [
   // what its module held about them (the request id, the participant and how many rows went). Never a name.
   'candidate.erasure_approved',
   'candidate.erased',
+  // AIV-P3-014: every participant has erased the person; the request id only.
+  'candidate.erasure_completed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

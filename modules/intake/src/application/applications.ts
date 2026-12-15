@@ -779,10 +779,10 @@ export function applicationUseCases({
       const changes: StageChange[] = [];
       const chosen: ChooseForInterviewResult['chosen'] = [];
       const skipped: string[] = [];
-      // shortcut: a `withdrawn` application can be chosen too; no command withdraws one yet. Refuse it here when one does.
       for (const application of applications) {
-        // A removed application is restored to the job first (AIV-P1-465).
-        if (application.stage === 'removed') {
+        // A removed application is restored to the job first (AIV-P1-465); a withdrawn one is the candidate's to end
+        // (AIV-P3-014).
+        if (application.stage === 'removed' || application.stage === 'withdrawn') {
           skipped.push(application.id);
           continue;
         }
@@ -838,7 +838,7 @@ export function applicationUseCases({
             reason: INBOX_MOVE_REASON[input.to],
           }));
         // shortcut: the reason comes from the stage read above, so one withdrawn between that read and the move says
-        // "moved"; re-read the stage here once a command withdraws applications.
+        // "moved"; re-read the stage here if the Inbox ever needs to tell the two apart.
         if (!moved) {
           skipped.push({
             applicationId: application.id,

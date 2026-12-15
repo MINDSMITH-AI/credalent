@@ -4,21 +4,25 @@ import type { MyApplication } from '@credalent/candidate-accounts';
 import {
   candidateAccountsIn,
   confirmLinkCode,
+  deleteMyAccount,
   findMyRequest,
   listMyApplications,
+  withdrawMyApplication,
   type LinkPorts,
   type MyApplicationsPorts,
 } from '@credalent/candidate-accounts/composition';
 import {
   addressOnFileAsSystem,
+  approveErasure,
   personHasEmailAsSystem,
+  recordDeletionRequest,
   survivingPersonAsSystem,
 } from '@credalent/candidates/composition';
 import type { Tx } from '@credalent/db/client';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { PortalKey } from '@credalent/evidence';
 import { credalentSender } from '@credalent/notifications';
-import { readApplicationStageAsSystem } from '@credalent/intake/composition';
+import { readApplicationStageAsSystem, withdrawApplicationAsSystem } from '@credalent/intake/composition';
 import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import { readListingAsSystem } from '@credalent/jobs/composition';
 import { getCandidateAccounts } from './candidateAccounts';
@@ -42,6 +46,41 @@ export const getMyApplications = (userId: string): Promise<MyApplication[]> => l
 /** The portal's key for one of the candidate's own requests (AIV-P3-013), or null for any other id. */
 export const getMyRequest = (userId: string, requestId: string): Promise<PortalKey | null> =>
   findMyRequest(ports(), userId, requestId);
+
+/** The signed-in candidate withdraws one of their own applications (AIV-P3-014); any other id is `gone`. */
+export const withdrawMine = (userId: string, applicationId: string) =>
+  withdrawMyApplication(
+    {
+      ...ports(),
+      withdraw: (tx, workspaceId, id, candidateId) =>
+        withdrawApplicationAsSystem(tx, workspaceId, id, candidateId, createAudit(getDb())),
+    },
+    userId,
+    applicationId,
+  );
+
+/**
+ * Deletes the signed-in candidate's account and data (AIV-P3-014): each linked workspace records the request and approves
+ * it with the candidate as approver, so its erasure participants run; the account goes last. `verifiedEmail` is
+ * identity's, never typed.
+ */
+export const deleteMine = (userId: string, verifiedEmail: string) => {
+  const audit = createAudit(getDb());
+  return deleteMyAccount(
+    {
+      accounts: getCandidateAccounts(),
+      inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
+      survivingPerson: survivingPersonAsSystem,
+      startErasure: async (tx, workspaceId, personId) => {
+        const now = new Date();
+        await recordDeletionRequest(tx, workspaceId, personId, audit, now, 'candidate site');
+        await approveErasure(tx, workspaceId, personId, { type: 'candidate', id: personId }, audit, now);
+      },
+    },
+    userId,
+    verifiedEmail,
+  );
+};
 
 /**
  * Queues the link code's email to the person's address on file (AIV-P1-409), Credalent's own, caused by the code's row

@@ -83,6 +83,34 @@ export async function findMyRequest(
   return null;
 }
 
+/**
+ * The candidate withdraws one of their own applications (AIV-P3-014): `withdrawn`, `already` when it had ended or was
+ * withdrawn before (nothing changes), or `gone` for any id that is not one of theirs. `applicationId` comes from the
+ * browser, so it is only ever compared with the account's own applications. The consent stays open, so My applications
+ * keeps showing the application, as "Withdrawn".
+ */
+export async function withdrawMyApplication(
+  ports: Pick<MyApplicationsPorts, 'accounts' | 'inWorkspace' | 'survivingPerson' | 'application'> & {
+    /** Intake's `withdrawApplicationAsSystem`, audited by the candidate's record in that workspace; false when ended. */
+    withdraw: (tx: Tx, workspaceId: string, applicationId: string, candidateId: string) => Promise<boolean>;
+  },
+  accountId: string,
+  applicationId: string,
+): Promise<'withdrawn' | 'already' | 'gone'> {
+  const targets = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.listMyApplicationTargets(ctx));
+  for (const { workspaceId, jobId, workspaceCandidateId, grantedAt } of targets) {
+    const outcome = await ports.inWorkspace(workspaceId, async (tx) => {
+      const candidateId = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, grantedAt);
+      if (!candidateId) return null;
+      const application = await ports.application(tx, workspaceId, candidateId, jobId);
+      if (application?.id !== applicationId) return null;
+      return (await ports.withdraw(tx, workspaceId, applicationId, candidateId)) ? 'withdrawn' : 'already';
+    });
+    if (outcome) return outcome;
+  }
+  return 'gone';
+}
+
 /** The consent text's version, stored with the consent; bump it when `portal.linkConsent` changes. */
 export const ANSWER_CONSENT_TEXT_VERSION = 'answer-evidence-request-v1';
 

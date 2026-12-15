@@ -119,6 +119,11 @@ export interface CandidateAccountsContract {
   /** Every workspace link, oldest first (erasure, AIV-P3-014): one per application, so a candidate record can repeat. */
   listMyWorkspaceLinks(ctx: CandidateAccountContext): Promise<WorkspaceLink[]>;
   /**
+   * Erases the account, its profile, consents, links and link codes (AIV-P3-014), last: after every linked workspace's
+   * erasure has started (`deleteMyAccount`). The identity user and anything recruiter-side stay (ADR-009).
+   */
+  eraseMyAccount(ctx: CandidateAccountContext): Promise<void>;
+  /**
    * Stores a link waiting for a code (AIV-P1-409) and returns the code, which the caller emails to the address on file
    * and never shows or logs; only its salted hash is kept, for 15 minutes. `target` is the answered request, never
    * client input.

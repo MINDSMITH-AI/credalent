@@ -212,8 +212,8 @@ const QUEUES: Record<string, string> = {
   [PersonErasureRequestedV1.type]: PACK_SUMMARY_QUEUE,
   // One participant's report: the request's progress is stored with it, so nothing consumes this yet.
   [PersonErasedV1.type]: UNHANDLED_QUEUE,
-  // shortcut: nothing consumes a withdrawn consent yet (applying is AIV-P3-008, erasure AIV-P3-014), so it is completed
-  // on arrival; its row stays in candidate_accounts.outbox. Those tickets map it to their queue.
+  // shortcut: nothing consumes a withdrawn consent yet (a withdrawn application moves its stage directly, AIV-P3-014), so
+  // it is completed on arrival; its row stays in candidate_accounts.outbox. A consumer of its own maps it to its queue.
   // The type is a literal: the worker is a recruiter app and may not import candidate-accounts (ADR-009).
   'ConsentWithdrawn.v1': UNHANDLED_QUEUE,
   [RubricApprovedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,

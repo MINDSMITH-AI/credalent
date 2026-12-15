@@ -10,6 +10,7 @@ import {
   filterRows,
   inProgress,
   labelName,
+  listedCount,
   liveRows,
   removedRows,
   rowName,
@@ -208,6 +209,19 @@ describe('toCandidateRows with an application removed from the job', () => {
       ['Arjun Menon', 1, 2],
     ]);
     expect(removedRows(withRemoved).map((r) => r.name)).toEqual(['Huda Al Mansoori']);
+  });
+});
+
+// AIV-P3-014: Sara withdrew; she leaves the job's ranking and its count, and is not listed with the removed.
+describe('toCandidateRows with an application the candidate withdrew', () => {
+  const onJob = [applicant(1, 'Sara Al Qahtani', 'withdrawn'), applicant(2, 'Arjun Menon')];
+  const withWithdrawn = toCandidateRows(onJob, [ranked(1, 1, 20, 40, []), ranked(2, 2, 10, 30, [])], () => undefined);
+
+  // SAFETY: mutation check: offJob without 'withdrawn' -> this test failed (Sara still ranked #1)
+  it('ranks Arjun #1 of 1 without her', () => {
+    expect(liveRows(withWithdrawn).map((r) => [r.name, r.score?.rank])).toEqual([['Arjun Menon', 1]]);
+    expect(removedRows(withWithdrawn)).toEqual([]);
+    expect(listedCount(onJob)).toBe(1);
   });
 });
 

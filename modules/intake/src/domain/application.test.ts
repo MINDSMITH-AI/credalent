@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertMayMove, placesOf, STAGES, stageAfter } from './application.ts';
+import { assertMayMove, placesOf, STAGES, stageAfter, withdrawable } from './application.ts';
 
 describe('Scenario: There is no automatic rejection stage', () => {
   // SAFETY: mutation check: added 'rejected' to STAGES -> this test failed
@@ -52,11 +52,11 @@ describe('Scenario: The worker cannot reject (AIV-P1-032)', () => {
     );
   });
 
-  it('a person with a reason may; every other stage stays open to a system job', () => {
+  it('a person with a reason may; every other stage but "Withdrawn" stays open to a system job', () => {
     expect(() =>
       assertMayMove('not_advanced', { kind: 'user', userId: HASSAN, reason: 'Withdrew interest on call' }),
     ).not.toThrow();
-    for (const stage of STAGES.filter((s) => s !== 'not_advanced' && s !== 'removed'))
+    for (const stage of STAGES.filter((s) => s !== 'not_advanced' && s !== 'removed' && s !== 'withdrawn'))
       expect(() => assertMayMove(stage, { kind: 'system' })).not.toThrow();
   });
 });
@@ -86,5 +86,28 @@ describe('placesOf', () => {
     const apps = [{ jobId: 'staff', submittedToClientAt: nov(3) }];
     const own = new Map([...jobs, ['mine', { title: 'Mine', clientId: null }]]);
     expect(placesOf({ jobId: 'mine', clientId: null }, apps, own).submittedAt).toBeNull();
+  });
+});
+
+describe('Feature: Withdraw an application (AIV-P3-014)', () => {
+  // SAFETY: mutation check: dropped the `withdrawn` case from withdrawable -> this test failed (withdrawable twice)
+  it('cannot be withdrawn twice, nor once it has ended; any stage in progress can', () => {
+    expect(STAGES.filter(withdrawable)).toEqual([
+      'new',
+      'first_pass_done',
+      'assessing',
+      'interview',
+      'in_process',
+      'in_pool',
+      'round2_shortlist',
+    ]);
+  });
+
+  // SAFETY: mutation check: removed the candidate-only check from assertMayMove -> this test failed (no throw)
+  it('only the candidate moves an application to "Withdrawn"', () => {
+    expect(() => assertMayMove('withdrawn', { kind: 'system' })).toThrow('Only the candidate can withdraw');
+    expect(() => assertMayMove('withdrawn', { kind: 'user', userId: 'u', reason: 'r' })).toThrow();
+    expect(() => assertMayMove('withdrawn', { kind: 'candidate' })).not.toThrow();
+    expect(() => assertMayMove('not_advanced', { kind: 'candidate' })).toThrow('Only a person can make this decision');
   });
 });

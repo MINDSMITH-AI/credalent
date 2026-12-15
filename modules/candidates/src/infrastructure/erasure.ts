@@ -183,7 +183,8 @@ async function report(
         inArray(erasureProgress.participant, [...registered]),
       ),
     );
-  if (reported === registered.length)
+  const done = reported === registered.length;
+  if (done)
     await tx
       .update(deletionRequest)
       .set({ erasedAt: now })
@@ -194,13 +195,15 @@ async function report(
     dedupeKey: `erased:${requestId}:${participant}`,
     occurredAt: now,
   });
+  return done;
 }
 
 /**
  * The erasure job (AIV-P1-406): one handler per registered participant on `PersonErasureRequested.v1`, each with its own
  * inbox row, so a participant that fails is retried alone and the others are not repeated (AIV-P0-015). Each checks the
  * request was approved by a person, skips a participant that already reported (idempotent on the request), waits for the
- * participants it runs `after`, then erases in one transaction, records its report, and audits `candidate.erased` last.
+ * participants it runs `after`, then erases in one transaction, records its report, and audits `candidate.erased` last
+ * (then `candidate.erasure_completed` when it was the last participant to report).
  * Register them in `participants` order: one that others wait for comes first.
  */
 export function createErasureHandlers({
@@ -241,7 +244,7 @@ export function createErasureHandlers({
       await participant.prepare?.(steps.read, workspaceId, personId);
       await steps.write(async (tx) => {
         const counts = await participant.erase(tx, workspaceId, personId);
-        await report(tx, payload, participant.name, counts, registered, now());
+        const done = await report(tx, payload, participant.name, counts, registered, now());
         await audit.record(
           { tx, workspaceId, actor: { type: 'system' } },
           {
@@ -254,6 +257,16 @@ export function createErasureHandlers({
             },
           },
         );
+        // The last participant's report ends the request (AIV-P3-014): when, by request id only, never what went.
+        if (done)
+          await audit.record(
+            { tx, workspaceId, actor: { type: 'system' } },
+            {
+              action: 'candidate.erasure_completed',
+              subject: { type: 'candidate', id: personId },
+              after: { requestId },
+            },
+          );
       });
     },
   }));

@@ -24,6 +24,8 @@ export type AccountStore = {
   /** Creates the account (and its empty profile) unless it exists. */
   ensureAccount(accountId: string, now: Date): Promise<void>;
   getAccount(accountId: string): Promise<Account | null>;
+  /** Deletes the account with its profile, consents, links and link codes. */
+  deleteAccount(accountId: string): Promise<void>;
   /** Sets full name and work type unless the account is signed up, in one statement; false when it was. */
   setSignUp(accountId: string, input: SignUpInput, now: Date): Promise<boolean>;
   insertConsent(consent: Consent): Promise<void>;
@@ -227,6 +229,10 @@ export function accountsUseCases(ports: Ports) {
       if (!row || redeemable(row, hash, now()) !== 'ok') return null;
       await store.markLinkCodeUsed(ctx.accountId, row.id, now());
       return { workspaceId, workspaceCandidateId: row.workspaceCandidateId, jobId: row.jobId, sentAt: row.sentAt };
+    },
+
+    async eraseMyAccount(ctx: CandidateAccountContext): Promise<void> {
+      await storeFor(ctx.tx).deleteAccount(ctx.accountId);
     },
 
     /** Every workspace this account reached, oldest first: what erasure (AIV-P3-014) propagates to. */
