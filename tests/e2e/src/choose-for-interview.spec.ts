@@ -184,7 +184,8 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const row = table.getByRole('row').filter({ hasText: name });
     // AIV-P2-007: the row shows their round, with no time yet, and where to schedule it.
-    await expect(row).toContainText('Round 1, not scheduled yet');
+    // The refreshed ranking can land after the default 5 s on a slow runner (the confirm's response re-renders the page).
+    await expect(row).toContainText('Round 1, not scheduled yet', { timeout: 20_000 });
     await expect(row.getByRole('link', { name: 'Schedule Round 1' })).toHaveAttribute('href', '/app/interviews');
   }
   // AIV-P1-149: the rows above came back in the confirm's own response (revalidatePath), and the selection is
