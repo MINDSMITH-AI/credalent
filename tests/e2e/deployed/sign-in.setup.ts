@@ -40,10 +40,24 @@ setup('sign in through Entra', async ({ page }) => {
     }
   } else {
     // One workspace: its name is plain text in the top bar, and it must be the demo.
-    await expect(
-      page.getByText('Meridian Talent', { exact: true }).first(),
-      'the only workspace of the signed-in recruiter is not Meridian Talent: is SEED_ADMIN_EMAILS this email?',
-    ).toBeVisible();
+    const demoName = page.getByText('Meridian Talent', { exact: true }).first();
+    if (
+      !(await demoName.waitFor({ timeout: 5_000 }).then(
+        () => true,
+        () => false,
+      ))
+    ) {
+      // The path and first heading only (never an address), so the log says whether the account has a workspace at all.
+      const heading = await page
+        .getByRole('main')
+        .getByRole('heading')
+        .first()
+        .innerText({ timeout: 5_000 })
+        .catch(() => 'none');
+      throw new Error(
+        `the signed-in recruiter does not see Meridian Talent: page ${new URL(page.url()).pathname}, heading "${heading}". Is SEED_ADMIN_EMAILS this email?`,
+      );
+    }
   }
   await page.context().storageState({ path: authFile });
 });
