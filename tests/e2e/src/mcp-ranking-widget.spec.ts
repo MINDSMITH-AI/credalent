@@ -200,3 +200,13 @@ test('Scenario: The widget holds no secret and stores nothing', async ({ page })
   // Data came only through the host's messages: the frame fetched nothing.
   expect(requests).toEqual([]);
 });
+
+// AIV-P1-532: never a blank frame. Written without a local run (the e2e stack needs Azurite, the database and three dev
+// servers): CI runs it first, and the mutation check (the widget returning null for a missing view) is owed there.
+test('Scenario: The frame says it is loading, then says so when the tool returned an error', async ({ page }) => {
+  const widget = await openWidget(page, 'light');
+  await expect(widget.getByText('Loading from Credalent…')).toBeVisible();
+  await deliver(page, { content: [{ type: 'text', text: 'You do not have access to this.' }], isError: true });
+  await expect(widget.getByRole('alert')).toHaveText('Credalent could not finish this. Try again.');
+  await expectAccessible(page);
+});

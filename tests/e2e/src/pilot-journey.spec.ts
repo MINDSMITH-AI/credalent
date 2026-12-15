@@ -209,6 +209,8 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
   await expectAccessible(page);
 
   // Compare Daniel and Priya.
+  // A tick made before hydration is undone by it, so the person drops out of the selection.
+  await hydrated(table(page).getByRole('checkbox', { name: t('ranking.bulk.selectRow', { name: ASSESSED[0] }) }));
   for (const name of ASSESSED.slice(0, 2))
     await expect(() =>
       table(page)
@@ -279,6 +281,8 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
 
   // A decision pack of Daniel and Priya, from the ranking, after the preview.
   await page.goto(`/app/jobs/${jobId}/candidates`);
+  // A tick made before hydration is undone by it, so the person drops out of the selection.
+  await hydrated(table(page).getByRole('checkbox', { name: t('ranking.bulk.selectRow', { name: ASSESSED[0] }) }));
   for (const name of ASSESSED.slice(0, 2))
     await expect(() =>
       table(page)

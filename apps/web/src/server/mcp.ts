@@ -235,8 +235,13 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
     annotations: ToolAnnotations;
     meta?: Record<string, unknown>;
     resource?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<JobResource>;
-    /** What a result with candidate data is about: opaque ids and counts only, never a name or a score (AGENTS.md 1.2). */
-    audit?: (input: z.output<I>, result: z.output<O>) => { subject: Subject; after?: Values };
+    /**
+     * What a result with candidate data is about: opaque ids and counts only, never a name or a score (AGENTS.md 1.2).
+     * Required, so a new tool cannot ship unaudited by leaving it out: `null` says the tool returns no candidate data and
+     * mints no credential (a job's own fields, a count), and a write tool's changes are audited by `mcpWriteTool` and by
+     * the write itself.
+     */
+    audit: ((input: z.output<I>, result: z.output<O>) => { subject: Subject; after?: Values }) | null;
   },
 ): Tool {
   const { name, input, output, annotations, meta, resource, audit } = options;
@@ -319,10 +324,17 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
     confirmLine?: 'mcp.confirm.nothingSent';
     /** As `mcpTool`'s: the stored record's job, for a job-scoped write (AIV-P1-232). */
     resource?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<JobResource>;
+    /**
+     * What the preview's audit entry is about, opaque ids only: the candidate and, in `after`, the job, so the job's trail
+     * finds it and "who saw which candidate, from which assistant" can be answered. Without it, the job when the input
+     * names one, else the workspace.
+     */
+    previewAudit?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<{ subject: Subject; after?: Values }>;
   },
 ): Tool {
   const {
     confirms = (parsed: z.output<I>) => parsed,
+    previewAudit,
     confirmLine = 'mcp.confirm.nothingChanges',
     resource,
     ...rest
@@ -337,11 +349,26 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
       if (!confirmationId) {
         const shown = await steps.preview(ctx, parsed, client);
         const t = await getTranslations(defaultLocale, defaultTimeZone);
-        return {
-          ...shown,
-          summary: `${shown.summary}\n${t(confirmLine)}`,
-          confirmationId: await getWorkspaces().prepareConfirmation(ctx, options.name, await confirms(parsed, ctx)),
-        };
+        const prepared = await getWorkspaces().prepareConfirmation(ctx, options.name, await confirms(parsed, ctx));
+        // A preview returns the candidate's name to the chat, so it is audited too (ADR-021 point 5): the tool, the
+        // client and the job when the input names one, as the last statement before commit. A failed entry fails the call.
+        // SAFETY: see "A preview is audited, last" in createJobDraft.test.ts.
+        const jobId = (parsed as { jobId?: unknown }).jobId;
+        const about = previewAudit
+          ? await previewAudit(ctx, parsed)
+          : typeof jobId === 'string'
+            ? { subject: { type: 'job', id: jobId }, after: { jobId } }
+            : { subject: { type: 'workspace', id: ctx.workspaceId } };
+        await getAudit().record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          {
+            action: 'connector.tool_called',
+            subject: about.subject,
+            note: t('mcp.confirm.auditPreview', { client }),
+            after: { tool: options.name, client, phase: 'preview', ...about.after },
+          },
+        );
+        return { ...shown, summary: `${shown.summary}\n${t(confirmLine)}`, confirmationId: prepared };
       }
       // SAFETY: see "A confirmation that does not match changes nothing" in features/mcp/services/createJobDraft.test.ts.
       if (!(await getWorkspaces().useConfirmation(ctx, confirmationId, options.name, await confirms(parsed, ctx))))
@@ -349,7 +376,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
       return steps.apply(ctx, parsed, client);
     },
     // The stored job is read from the tool's own fields; `confirmationId` plays no part in it.
-    { ...rest, input, ...(resource && { resource: (ctx, args) => resource(ctx, args as z.output<I>) }) },
+    { ...rest, input, audit: null, ...(resource && { resource: (ctx, args) => resource(ctx, args as z.output<I>) }) },
   );
 }
 
@@ -436,7 +463,17 @@ export function mcpEndpoint(
       );
     for (const { name, uri, html } of widgets)
       mcp.registerResource(name, uri, { mimeType: MCP_APP }, async () => ({
-        contents: [{ uri, mimeType: MCP_APP, text: html, _meta: { ui: { prefersBorder: true } } }],
+        // The frame loads and calls nothing of its own: the host reads the empty lists as "no network" instead of its own
+        // default (SEP-1865 `_meta.ui.csp`); the document's own policy (build.ts) says the same.
+        // SAFETY: see "A widget resource declares no network" in mcp.test.ts.
+        contents: [
+          {
+            uri,
+            mimeType: MCP_APP,
+            text: html,
+            _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } } },
+          },
+        ],
       }));
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
     await mcp.connect(transport);
