@@ -152,6 +152,8 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     await page.keyboard.press('Space');
     await expect(box).toBeChecked();
   }
+  // A key pressed before the page hydrates is lost (the same page, a heavier table: AIV-P1-551).
+  await hydrated(bar(page).getByRole('button', { name: 'Invite to interview' }));
   await bar(page).getByRole('button', { name: 'Invite to interview' }).focus();
   await page.keyboard.press('Enter');
 
