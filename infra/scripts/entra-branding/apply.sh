@@ -31,6 +31,10 @@ over() { echo "$1 is $(size "$1") bytes; Entra allows $2." >&2; exit 1; }
 [ "$(size assets/background.png)" -le 307200 ] || over assets/background.png 307200
 [ "$(size branding.css)" -le 25600 ] || over branding.css 25600
 
+# Entra's CSS filter silently drops a rule whose selector has a child combinator or :not() (seen on credalentdev, 15 Dec 2026).
+dropped="$(perl -0pe 's{/\*.*?\*/}{}gs' "$here/branding.css" | grep -nE '(>|:not\().*[{,]$' || true)"
+[ -z "$dropped" ] || { printf 'branding.css has selectors Entra drops (> or :not()):\n%s\n' "$dropped" >&2; exit 1; }
+
 if [ "$tenant" = --check ]; then
   echo 'Branding assets and stylesheet fit the upload limits. No tenant contacted.'
   exit 0
