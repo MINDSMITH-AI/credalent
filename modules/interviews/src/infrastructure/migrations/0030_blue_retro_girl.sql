@@ -9,6 +9,8 @@ DO $$
 DECLARE
   target uuid;
 BEGIN
+  -- Only where the workspaces schema exists: a database holding the interviews schema alone has no links to fill.
+  IF to_regclass('workspaces.directory') IS NULL THEN RETURN; END IF;
   FOR target IN SELECT "workspace_id" FROM "workspaces"."directory" LOOP
     PERFORM set_config('app.workspace_id', target::text, true);
     UPDATE "interviews"."candidate_links" l
