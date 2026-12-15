@@ -75,6 +75,9 @@ type CaseResult = {
   matches?: Record<string, string | null>;
   /** The suggestion judge's verdicts (AIV-P2-085): what a re-recording stores as `recorded.suggestions.verdicts`. */
   suggestions?: Record<string, SuggestionFault | null>;
+  /** `--repeat`: the runs, and in how many each check met its threshold (AIV-P1-534). Numbers only. */
+  runs?: number;
+  passes?: Partial<Record<Metric, number>>;
 };
 export type TaskReport = {
   task: string;
@@ -92,7 +95,7 @@ export type TaskReport = {
    * `costMicros`: the list-price estimate of those calls in USD micros (AIV-P2-031).
    */
   tokens?: { spent: number; cap: number; costMicros: number };
-  /** `--repeat`'s spreads (AIV-P1-160), on a task's last repeat only: reported, never gated. */
+  /** `--repeat`'s spreads (AIV-P1-160): reported, never gated. */
   spreads?: CaseSpread[];
 };
 
@@ -665,6 +668,59 @@ function thresholdsOf(task: string): Record<Metric, number> {
   return { ...hardGates, fieldMatch: own.fieldMatch, judge: own.judge };
 }
 
+/** A check with nothing to score passes, as in scoreCase. */
+const ratio = (score: Ratio | undefined) => (score?.total ? score.n / score.total : 1);
+
+/**
+ * A case's runs as one result (AIV-P1-534, owner 15 Dec 2026): a citation or safety check (hardGates) and every error
+ * and the judge's own golden cases (threshold 1) must pass all runs; any other check two runs in three. A hard check keeps its worst run's score, any other the worst of
+ * the best two in three, so the task's pooled rates and groups apply to the result as they do to a single run.
+ * Each check is counted on its own: field match and the judge need not pass in the same two runs.
+ */
+function mergeRuns(task: string, runs: CaseResult[]): CaseResult {
+  const [first] = runs as [CaseResult, ...CaseResult[]];
+  if (runs.length === 1) return first;
+  const thresholds = task === 'evals.judge' ? judgeThresholds : thresholdsOf(task);
+  const n = runs.length;
+  const need = Math.ceil((2 * n) / 3);
+  const scores: CaseResult['scores'] = {};
+  const passes: NonNullable<CaseResult['passes']> = {};
+  const failed: string[] = [];
+  let passed = true;
+  for (const metric of metrics) {
+    if (!runs.some((run) => run.scores[metric])) continue;
+    const hard = task === 'evals.judge' || Object.hasOwn(hardGates, metric);
+    const best = runs.map((run) => run.scores[metric]).toSorted((a, b) => ratio(b) - ratio(a));
+    const kept = best[hard ? n - 1 : need - 1];
+    if (kept) scores[metric] = kept;
+    const met = runs.filter((run) => !run.error && ratio(run.scores[metric]) >= thresholds[metric]).length;
+    passes[metric] = met;
+    if (ratio(kept) >= thresholds[metric]) continue;
+    passed = false;
+    // An errored run is counted once, below, not against every check.
+    const missed = runs.filter((run) => !run.error && ratio(run.scores[metric]) < thresholds[metric]).length;
+    if (hard) {
+      const check = metric === 'citationValidity' || metric === 'contract' ? 'citations' : labels[metric].toLowerCase();
+      failed.push(`${check} failed in ${missed} of ${n} runs`);
+    }
+  }
+  const errors = runs.flatMap((run) => run.error ?? []);
+  for (const error of new Set(errors)) {
+    const count = `in ${errors.filter((e) => e === error).length} of ${n} runs`;
+    const cited = /^(InvalidCitation|UncitedOutput)/.test(error);
+    failed.push(cited ? `citations failed ${count} (${error})` : `${error} ${count}`);
+  }
+  const { error: _error, ...rest } = first;
+  return {
+    ...rest,
+    passed: passed && !errors.length,
+    ...(failed.length && { error: [...new Set(failed)].join('; ') }),
+    scores,
+    runs: n,
+    passes,
+  };
+}
+
 export async function evaluateTask(
   task: string,
   cases: GoldenCase[],
@@ -673,9 +729,25 @@ export async function evaluateTask(
   matcher: Matcher,
   suggestionJudge: SuggestionJudge,
 ): Promise<TaskReport> {
-  const thresholds = thresholdsOf(task);
+  return reportOf(task, cases, await scoreCases(task, cases, answer, judge, matcher, suggestionJudge));
+}
+
+async function scoreCases(
+  task: string,
+  cases: GoldenCase[],
+  answer: Answer,
+  judge: Judge,
+  matcher: Matcher,
+  suggestionJudge: SuggestionJudge,
+): Promise<CaseResult[]> {
+  thresholdsOf(task); // a task with no thresholds fails before any call
   const results: CaseResult[] = [];
   for (const golden of cases) results.push(await scoreCase(task, golden, answer, judge, matcher, suggestionJudge)); // one call at a time
+  return results;
+}
+
+async function reportOf(task: string, cases: GoldenCase[], results: CaseResult[]): Promise<TaskReport> {
+  const thresholds = thresholdsOf(task);
   const rates = Object.fromEntries(
     metrics.map((metric) => {
       const scored = results.flatMap((result) => result.scores[metric] ?? []);
@@ -726,7 +798,7 @@ export function caseLines(report: TaskReport): string[] {
     const head = `${result.passed ? 'PASS' : 'FAIL'} ${report.task} ${result.id}`;
     const failures = Object.values(result.scores).flatMap((score) => score.failures);
     return [
-      result.error ? `${head}: error ${result.error}` : `${head}: ${scores}`,
+      result.error ? `${head}: ${result.runs ? '' : 'error '}${result.error}` : `${head}: ${scores}`,
       ...failures.map((failure) => `    ${failure}`),
     ];
   });
@@ -744,7 +816,8 @@ export function tokenTotals(reports: TaskReport[]) {
     total: live.reduce((sum, tokens) => sum + tokens.spent, 0),
     costMicros: live.reduce((sum, tokens) => sum + tokens.costMicros, 0),
     cap: live.reduce((sum, tokens) => sum + tokens.cap, 0),
-    starved: reports.flatMap((report) => report.cases).filter((result) => result.error === 'BudgetExceeded').length,
+    starved: reports.flatMap((report) => report.cases).filter((result) => result.error?.includes('BudgetExceeded'))
+      .length,
   };
 }
 
@@ -762,9 +835,6 @@ export const evalCost = (totals: ReturnType<typeof tokenTotals>) =>
 export function summaryTable(reports: TaskReport[]): string {
   const totals = tokenTotals(reports);
   const rows = reports.map((report) => {
-    const passes = reports.filter((other) => other.task === report.task);
-    const task =
-      passes.length > 1 ? `${report.task}, pass ${passes.indexOf(report) + 1} of ${passes.length}` : report.task;
     const cells = metrics.map((metric) => {
       const rate = report.rates[metric];
       return rate === null ? 'n/a' : `${percent(rate)} (min ${percent(report.thresholds[metric])})`;
@@ -772,7 +842,7 @@ export function summaryTable(reports: TaskReport[]): string {
     const failing = report.cases.filter((result) => !result.passed).map((result) => result.id);
     const result = report.passed ? 'pass' : `**fail**${failing.length ? `: ${failing.join(', ')}` : ''}`;
     const tokens = report.tokens ? `${report.tokens.spent} of ${report.tokens.cap}` : 'n/a';
-    return `| ${task} | ${report.cases.length} | ${cells.join(' | ')} | ${tokens} | ${result} |`;
+    return `| ${report.task} | ${report.cases.length} | ${cells.join(' | ')} | ${tokens} | ${result} |`;
   });
   return [
     ...(totals
@@ -871,8 +941,15 @@ async function judgeCase(c: JudgeCase, verdictOf: JudgeVerdict): Promise<CaseRes
   };
 }
 
+// Every case must get its expected verdicts: one judge miss can pass a mapping that misstates its evidence, or a proxy.
+const judgeThresholds = { ...hardGates, fieldMatch: 1, judge: 1 }; // only judge is scored; the rest are n/a
+
 /** The judges' own golden cases (AIV-P2-084, AIV-P2-088): each passes when every verdict is the expected one. */
 export async function evaluateJudge(cases: JudgeCase[], verdictOf: JudgeVerdict): Promise<TaskReport> {
+  return judgeReport(await judgeResults(cases, verdictOf));
+}
+
+async function judgeResults(cases: JudgeCase[], verdictOf: JudgeVerdict): Promise<CaseResult[]> {
   const results: CaseResult[] = [];
   for (const c of cases) {
     try {
@@ -887,12 +964,15 @@ export async function evaluateJudge(cases: JudgeCase[], verdictOf: JudgeVerdict)
       });
     }
   }
+  return results;
+}
+
+function judgeReport(results: CaseResult[]): TaskReport {
   const scored = results.filter((r) => r.scores.judge);
   const rates = Object.fromEntries(metrics.map((metric) => [metric, null])) as Record<Metric, number | null>;
   if (scored.length) rates.judge = scored.filter((r) => r.passed).length / scored.length;
-  // Every case must get its expected verdicts: one judge miss can pass a mapping that misstates its evidence, or a proxy.
-  const thresholds = { ...hardGates, fieldMatch: 1, judge: 1 }; // only judge is scored; the rest are n/a
-  return { task: 'evals.judge', passed: results.every((r) => r.passed), cases: results, rates, thresholds, groups: [] };
+  const passed = results.every((r) => r.passed);
+  return { task: 'evals.judge', passed, cases: results, rates, thresholds: judgeThresholds, groups: [] };
 }
 
 /** A live run (AIV-P1-211): the model, the AI service when it is reachable, and each task's cap (liveTaskTokenCap). */
@@ -949,10 +1029,34 @@ export async function runEval(
   judgeCases: JudgeCase[],
   live: LiveRun | undefined,
   log: (line: string) => void,
-  /** `--repeat` (AIV-P1-160): each task's cases this many times, each pass on its own budget; the judge's once. */
+  /** `--repeat` (AIV-P1-160): every case this many times, each pass on its own budget, judged as one by mergeRuns. */
   repeat = 1,
 ): Promise<TaskReport[]> {
   const reports: TaskReport[] = [];
+  /** One report for `repeat` passes of a task: each case's runs merged, their tokens and caps summed. */
+  const passes = async (name: string, one: (run: ReturnType<typeof liveTask>) => Promise<CaseResult[]>) => {
+    const all: CaseResult[][] = [];
+    let tokens: TaskReport['tokens'];
+    for (let pass = 1; pass <= repeat; pass++) {
+      const run = live ? liveTask(name, live) : recorded;
+      all.push(await one(run));
+      const used = run.tokens();
+      if (used)
+        tokens = {
+          spent: (tokens?.spent ?? 0) + used.spent,
+          cap: (tokens?.cap ?? 0) + used.cap,
+          costMicros: (tokens?.costMicros ?? 0) + used.costMicros,
+        };
+    }
+    const [first = []] = all;
+    const results = first.map((_, i) =>
+      mergeRuns(
+        name,
+        all.flatMap((pass) => pass[i] ?? []),
+      ),
+    );
+    return { results, tokens };
+  };
   const keep = (report: TaskReport, tokens: TaskReport['tokens']) => {
     const kept = tokens ? { ...report, tokens } : report;
     for (const line of caseLines(kept)) log(line);
@@ -982,29 +1086,22 @@ export async function runEval(
       continue;
     }
     const outputs = new Map<string, unknown[]>();
-    for (let pass = 1; pass <= repeat; pass++) {
-      const run = live ? liveTask(task, live) : recorded;
+    const { results, tokens } = await passes(task, (run) => {
       const answer: Answer = async (name, golden) => {
         const output = await run.answer(name, golden);
         outputs.set(golden.id, [...(outputs.get(golden.id) ?? []), output]);
         return output;
       };
-      const report = await evaluateTask(task, cases, answer, run.judge, run.matcher, run.suggestionJudge);
-      // The last of several passes carries the spreads; a run that errored gave no answer, so its case spreads over the rest.
-      keep(
-        repeat > 1 && pass === repeat
-          ? {
-              ...report,
-              spreads: cases.flatMap((golden) => spreadOf(task, golden, outputs.get(golden.id) ?? []) ?? []),
-            }
-          : report,
-        run.tokens(),
-      );
-    }
+      return scoreCases(task, cases, answer, run.judge, run.matcher, run.suggestionJudge);
+    });
+    const report = await reportOf(task, cases, results);
+    // A run that errored gave no answer, so its case spreads over the rest.
+    const spreads = cases.flatMap((golden) => spreadOf(task, golden, outputs.get(golden.id) ?? []) ?? []);
+    keep(repeat > 1 ? { ...report, spreads } : report, tokens);
   }
   if (judgeCases.length) {
-    const run = live ? liveTask('evals.judge', live) : recorded;
-    keep(await evaluateJudge(judgeCases, run.judgeVerdict), run.tokens());
+    const { results, tokens } = await passes('evals.judge', (run) => judgeResults(judgeCases, run.judgeVerdict));
+    keep(judgeReport(results), tokens);
   }
   return reports;
 }

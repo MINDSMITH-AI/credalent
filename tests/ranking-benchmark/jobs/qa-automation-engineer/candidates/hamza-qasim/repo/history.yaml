@@ -1,0 +1,8 @@
+url: https://code.credalent.example/hamza-qasim/trip-contracts
+githubLogin: hamza-credalent-example
+authoredCommits: 176
+totalCommits: 190
+commits:
+  - { date: 2022-08-19, author: hamza-credalent-example, message: Consumer contract for end-trip }
+  - { date: 2023-02-06, author: hamza-credalent-example, message: Drop-response fault test; fails on current main }
+  - { date: 2023-02-08, author: hamza-credalent-example, message: Block merge when a contract breaks }

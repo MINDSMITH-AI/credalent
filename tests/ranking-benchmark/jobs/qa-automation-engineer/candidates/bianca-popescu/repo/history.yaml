@@ -1,0 +1,9 @@
+url: https://code.credalent.example/bianca-popescu/onboarding-e2e
+githubLogin: bianca-credalent-example
+authoredCommits: 318
+totalCommits: 352
+commits:
+  - { date: 2022-01-14, author: bianca-credalent-example, message: Seed accounts through the API so tests do not depend on each other }
+  - { date: 2022-06-02, author: bianca-credalent-example, message: Shard across 4 workers; suite 31 to 14 minutes }
+  - { date: 2023-03-09, author: bianca-credalent-example, message: Fail the pipeline on any retry-passed test and open a ticket }
+  - { date: 2024-02-27, author: bianca-credalent-example, message: Parallel sign-up race test }
