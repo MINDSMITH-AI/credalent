@@ -789,6 +789,24 @@ describe('Scenario: One interview page link per round (AIV-P1-316)', () => {
     expect(await openLinks(first, second)).toHaveLength(1);
   });
 
+  // Mutation check run and NOT caught: without lockRound in withdrawInterviewer this still passed (the interleaving is timing-dependent); the lock order is held by reading the code (AIV-P1-316, review of #1577).
+  it('issuing and withdrawing on one round at once both finish and leave one open link', async () => {
+    for (let i = 0; i < 5; i++) {
+      const first = await newInterview(`Daniel Novak ${i}`);
+      const token = await issue(first);
+      const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
+        interviews.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second panellist' }),
+      );
+      // The later-added row is the one withdrawn, so its id sorts after the one that stays.
+      await Promise.all([
+        issue(first),
+        as(AYESHA, w1, (ctx) => interviews.withdrawInterviewer(ctx, second, 'Travelling that day')),
+      ]);
+      expect(await openLinks(first, second)).toHaveLength(1);
+      expect(token).toBeTruthy();
+    }
+  });
+
   // SAFETY: mutation check: dropped candidate_links_one_open_per_round -> this test failed
   it('the database refuses a second open link for the same round', async () => {
     const first = await newInterview('Daniel Novak');

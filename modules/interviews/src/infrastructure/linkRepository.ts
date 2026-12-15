@@ -8,7 +8,7 @@ export function linkStore(tx: Tx): LinkStore {
   return {
     async issue(link, at, scheduledAt) {
       // The round's rows are locked first (in id order), so two links issued for it at once queue and the second revokes the first.
-      const [locked] = await tx
+      const rows = await tx
         .select({ id: interview.id, status: interview.status, scheduledAt: interview.scheduledAt })
         .from(interview)
         .where(
@@ -19,8 +19,8 @@ export function linkStore(tx: Tx): LinkStore {
           ),
         )
         .orderBy(asc(interview.id))
-        .for('update')
-        .then((rows) => rows.filter((row) => row.id === link.interviewId));
+        .for('update');
+      const locked = rows.find((row) => row.id === link.interviewId);
       if (!locked || locked.status !== 'scheduled' || locked.scheduledAt?.getTime() !== scheduledAt.getTime())
         return null;
       // One open link per round: a new one revokes the old.

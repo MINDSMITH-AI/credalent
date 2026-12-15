@@ -21,8 +21,8 @@ import type { Scope } from './slot.ts';
 /** The links over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type LinkStore = {
   /**
-   * Locks the round's interviews, then stores the link and revokes the round's earlier ones, so one link is open per
-   * round (two issues at once queue behind each other; the unique index is the last guard). Null, storing nothing, when the locked row is no longer a
+   * Locks the round's interviews, then stores the link and revokes the round's earlier ones, so one link is open
+   * per round (two issues at once queue; the unique index is the last guard). Null, storing nothing, when the locked row is no longer a
    * scheduled interview at `scheduledAt` (a reschedule, withdrawal or cancel got there first); else true when an earlier
    * open link was revoked.
    */

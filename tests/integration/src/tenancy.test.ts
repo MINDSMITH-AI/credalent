@@ -479,8 +479,9 @@ async function seed(
     // The candidate's interview page link (interviews.candidate_links, AIV-P1-199).
     await ctx.tx
       .execute(sql`insert into interviews.candidate_links (id, workspace_id, interview_id, application_id, round,
-      token_hash, created_at, expires_at) values (gen_random_uuid(), ${workspaceId}, ${interviewId}, gen_random_uuid(), 1,
-      encode(sha256(${`${interviewId}-link`}::bytea), 'hex'), now(), now() + interval '1 day')`);
+      token_hash, created_at, expires_at) select gen_random_uuid(), ${workspaceId}, ${interviewId}, application_id, round,
+      encode(sha256(${`${interviewId}-link`}::bytea), 'hex'), now(), now() + interval '1 day'
+      from interviews.interview where id = ${interviewId}`);
     // A live task revealed in it and one in the library (interviews.live_task_attempt and .live_task_library, AIV-P2-055).
     await ctx.tx.execute(sql`insert into interviews.live_task_attempt (id, workspace_id, interview_id, job_id,
       competency_id, title, scenario, ai_policy, minutes, token_hash, status, revealed_at, closes_at) values

@@ -1,14 +1,15 @@
 -- AIV-P1-316: a link belongs to a round (application and round number), one open at a time. Edited after generation:
 -- the columns are added empty, filled from each link's interview and the surplus open links revoked per workspace
 -- (row-level security stays on: each workspace is read under its own app.workspace_id, transaction-local), then the
--- columns are made required and the unique index is created.
+-- the revocations use the database clock and write no audit entry (link revocation is never audited); the directory (no
+-- tenant policy, as in workspaces 0008) lists every workspace; the columns are made required and the unique index is created.
 ALTER TABLE "interviews"."candidate_links" ADD COLUMN "application_id" uuid;--> statement-breakpoint
 ALTER TABLE "interviews"."candidate_links" ADD COLUMN "round" integer;--> statement-breakpoint
 DO $$
 DECLARE
   target uuid;
 BEGIN
-  FOR target IN SELECT "id" FROM "workspaces"."workspace" LOOP
+  FOR target IN SELECT "workspace_id" FROM "workspaces"."directory" LOOP
     PERFORM set_config('app.workspace_id', target::text, true);
     UPDATE "interviews"."candidate_links" l
       SET "application_id" = i."application_id", "round" = i."round"
