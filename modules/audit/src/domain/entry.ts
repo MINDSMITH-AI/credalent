@@ -189,6 +189,12 @@ export const ACTIONS = [
   'interview.scheduled',
   // AIV-P1-477: a recruiter replaced a client link; the old one opens nothing. The pack, job and share ids, never the token.
   'pack.link_reissued',
+  // AIV-P1-406: a person approved a candidate's deletion request (the request id), and one erasure participant erased
+  // what its module held about them (the request id, the participant and how many rows went). Never a name.
+  'candidate.erasure_approved',
+  'candidate.erased',
+  // AIV-P3-014: every participant has erased the person; the request id only.
+  'candidate.erasure_completed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -398,6 +404,8 @@ export type AuditEntry = Required<Pick<NewEntry, 'action' | 'subject'>> & {
   occurredAt: Date;
   actor: Actor;
   note: string | null;
+  /** The note was about a person who was erased (ADR-025): its text is gone; a reader shows "Removed on request". */
+  noteRemoved?: true;
   before: Values | null;
   after: Values | null;
   correlationId: string | null;
@@ -443,11 +451,26 @@ export class AuditError extends Error {
   }
 }
 
+/**
+ * The person a note is about (ADR-025): the candidate the entry is about, or the one its values name. Such a note is
+ * stored in `audit.note`, which erasing the person deletes; the entry itself stays.
+ */
+export const personOf = ({ subject, after }: NewEntry): string | null =>
+  subject.type === 'candidate' ? subject.id : typeof after?.['candidateId'] === 'string' ? after['candidateId'] : null;
+
+/**
+ * Value keys that name a person or free text (ADR-025): such text goes in the note, which erasure can remove, never in
+ * `before` or `after`, which stay for ever. A person's field by a camel-case end (`displayName`, `candidateEmail`) or the
+ * bare `email`, `phone` or `address`; free text by the whole key (`note`, `text`). A bare `name` is a workspace's
+ * (branding) and `reason` an enum (`evidence.retried`), so neither is on it.
+ */
+const PERSONAL_KEY = /[a-z](?:Name|Email|Phone|Address)$|^(?:email|phone|address|note|comment|message|body|text)$/;
+
 const EMAIL = /@/;
 // A whole value of 7 to 15 digits once spaces, dots, dashes and brackets are removed (E.164 length).
 const PHONE = /^\+?\d{7,15}$/;
 
-// shortcut: catches email addresses and phone numbers only, not names; keys are not checked for workspace entries; any 7-15 digit value is refused, so a plain date (2026-11-18) is too, except the one exception DAY_VALUES names (job.application_dates_changed: applicationsOpenOn and applicationsCloseOn, checked by z.iso.date().nullable()); add a zod schema per action when actions carry richer values
+// shortcut: catches email addresses and phone numbers only, not names; workspace entry keys are checked by PERSONAL_KEY only; any 7-15 digit value is refused, so a plain date (2026-11-18) is too, except the one exception DAY_VALUES names (job.application_dates_changed: applicationsOpenOn and applicationsCloseOn, checked by z.iso.date().nullable()); add a zod schema per action when actions carry richer values
 const looksPersonal = (value: Values[string]) =>
   typeof value === 'string' && (EMAIL.test(value) || PHONE.test(value.replace(/[\s().-]/g, '')));
 
@@ -480,7 +503,10 @@ export const auditReasonSchema = z
   .max(REASON_MAX)
   .refine((reason) => !looksPersonal(reason), 'personal_data');
 
-/** Throws unless `entry` may be written: a known action, a note where required, no contact details in values. */
+/**
+ * Throws unless `entry` may be written: a known action, a note where required, no contact details in values and no
+ * personal or free-text key (`PERSONAL_KEY`) outside the note.
+ */
 export function assertValidEntry(entry: NewEntry): void {
   if (!ACTIONS.includes(entry.action)) throw new AuditError('unknown_action');
   if (NOTE_REQUIRED.includes(entry.action) && !entry.note?.trim()) throw new AuditError('note_required');
@@ -488,8 +514,9 @@ export function assertValidEntry(entry: NewEntry): void {
   for (const values of [entry.before, entry.after])
     if (
       values &&
-      Object.entries(values).some(([key, value]) =>
-        days.includes(key) ? !day.safeParse(value).success : looksPersonal(value),
+      Object.entries(values).some(
+        ([key, value]) =>
+          PERSONAL_KEY.test(key) || (days.includes(key) ? !day.safeParse(value).success : looksPersonal(value)),
       )
     )
       throw new AuditError('personal_data');

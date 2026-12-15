@@ -68,6 +68,7 @@ describe('Scenario: Record decisions: stages follow the recorded decisions', () 
     expect(actors).toEqual([hassan, hassan]);
     expect(auditStageChanged).toHaveBeenCalledWith(tx, W, {
       applicationId: 'app-sara',
+      candidateId: 'sara',
       jobId: JOB,
       packId: PACK,
       from: 'interview',

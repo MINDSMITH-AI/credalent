@@ -147,7 +147,7 @@ const sourcesOf = async (personId: string) =>
 const auditFor = async (personId: string) =>
   (
     await rows<{ action: string; actor_type: string; actor_id: string | null; note: string; occurred_at: string }>(sql`
-      select action, actor_type, actor_id, note, occurred_at from audit.entry
+      select action, actor_type, actor_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, occurred_at from audit.entry
       where subject_type = 'candidate' and subject_id = ${personId} and action like 'candidate.%merged'
       order by occurred_at, id`)
   ).map((r) => ({ ...r, occurred_at: new Date(r.occurred_at) }));
@@ -841,7 +841,7 @@ describe('Undo moves back exactly what the merge moved (intake applicationRecord
 // module with the audit log, as the app does.
 const renames = (personId: string, workspaceId = w1) =>
   rows<{ actor_type: string; actor_id: string; note: string; before: unknown; after: unknown; occurred_at: string }>(
-    sql`select actor_type, actor_id, note, before, after, occurred_at from audit.entry
+    sql`select actor_type, actor_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, before, after, occurred_at from audit.entry
         where subject_type = 'candidate' and subject_id = ${personId} and action = 'candidate.renamed'
         order by seq`,
     workspaceId,
@@ -961,7 +961,7 @@ describe('Scenario: The recruiter can correct a name, audited (AIV-P1-165)', () 
 
 const corrections = (personId: string, workspaceId = w1) =>
   rows<{ actor_type: string; actor_id: string | null; note: string | null; before: unknown; after: unknown }>(
-    sql`select actor_type, actor_id, note, before, after from audit.entry
+    sql`select actor_type, actor_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, before, after from audit.entry
       where subject_type = 'candidate' and subject_id = ${personId} and action = 'candidate.email_corrected'`,
     workspaceId,
   );

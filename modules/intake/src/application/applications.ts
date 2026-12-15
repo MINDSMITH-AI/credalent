@@ -119,6 +119,8 @@ export type IntakeStore = {
  * or out of the Inbox (AIV-P1-023) with none. */
 export type StageChange = {
   applicationId: string;
+  /** The applicant, so a person's reason is kept where erasing them deletes it (ADR-025). */
+  personId: string;
   jobId: string;
   from: Stage;
   to: Stage;
@@ -779,10 +781,10 @@ export function applicationUseCases({
       const changes: StageChange[] = [];
       const chosen: ChooseForInterviewResult['chosen'] = [];
       const skipped: string[] = [];
-      // shortcut: a `withdrawn` application can be chosen too; no command withdraws one yet. Refuse it here when one does.
       for (const application of applications) {
-        // A removed application is restored to the job first (AIV-P1-465).
-        if (application.stage === 'removed') {
+        // A removed application is restored to the job first (AIV-P1-465); a withdrawn one is the candidate's to end
+        // (AIV-P3-014).
+        if (application.stage === 'removed' || application.stage === 'withdrawn') {
           skipped.push(application.id);
           continue;
         }
@@ -808,6 +810,7 @@ export function applicationUseCases({
         chosen.push({ applicationId: application.id, interviewId });
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: job.jobId,
           from: application.stage,
           to: 'interview',
@@ -838,7 +841,7 @@ export function applicationUseCases({
             reason: INBOX_MOVE_REASON[input.to],
           }));
         // shortcut: the reason comes from the stage read above, so one withdrawn between that read and the move says
-        // "moved"; re-read the stage here once a command withdraws applications.
+        // "moved"; re-read the stage here if the Inbox ever needs to tell the two apart.
         if (!moved) {
           skipped.push({
             applicationId: application.id,
@@ -848,6 +851,7 @@ export function applicationUseCases({
         }
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: application.jobId,
           from: application.stage,
           to: input.to,
@@ -906,6 +910,7 @@ export function applicationUseCases({
         if (await removal.closeOpenRequest(ctx, application.personId, application.jobId)) requestsClosed += 1;
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: application.jobId,
           from: application.stage,
           to: 'removed',
@@ -939,6 +944,7 @@ export function applicationUseCases({
         }
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: application.jobId,
           from: 'removed',
           to,

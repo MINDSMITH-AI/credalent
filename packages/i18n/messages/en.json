@@ -612,7 +612,32 @@
       "askedFor": "{title}.",
       "addEvidence": "Add evidence",
       "addEvidenceFor": "Add evidence: {title}",
-      "evidenceSent": "Evidence sent"
+      "evidenceSent": "Evidence sent",
+      "withdraw": "Withdraw application",
+      "withdrawFor": "Withdraw application: {title}",
+      "withdrawTitle": "Withdraw your application for {title}?",
+      "withdrawBody": "The hiring team will see that you withdrew. This cannot be undone.",
+      "withdrawConfirm": "Withdraw",
+      "withdrawing": "Withdrawing…",
+      "withdrawFailed": "Your application could not be withdrawn. Try again.",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "deleteAccount": {
+      "title": "Your account",
+      "body": "Delete your account and what every hiring team you applied to or sent evidence to holds about you: applications, evidence and files.",
+      "open": "Delete my account and data",
+      "dialogTitle": "Delete your account and data?",
+      "dialogBody": "You will be signed out, and this cannot be undone.",
+      "emailLabel": "Type your email to confirm",
+      "confirm": "Delete my account and data",
+      "deleting": "Deleting…",
+      "mismatch": "This is not the email you signed in with.",
+      "failed": "Your account could not be fully deleted yet. Try again to finish it.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "deletedTitle": "Account deleted",
+      "deleted": "Your data is being deleted. This finishes within 30 days."
     }
   },
   "evidence": {
@@ -1488,7 +1513,7 @@
         "interview": "Interview",
         "in_process": "In process",
         "in_pool": "In talent pool",
-        "withdrawn": "Withdrawn",
+        "withdrawn": "Withdrawn by the candidate",
         "round2_shortlist": "Round 2 shortlist",
         "not_advanced": "Not advanced",
         "removed": "Removed from job"
@@ -3517,6 +3542,7 @@
       "invitation": "Invited member"
     },
     "noReason": "No reason recorded",
+    "noteRemoved": "Removed on request",
     "noReasonApproval": "No reason recorded (approved before a reason was required)",
     "decisions": {
       "advance": "Advance",
@@ -5195,7 +5221,7 @@
       "interview": "Chosen for interview",
       "in_process": "In process",
       "in_pool": "In talent pool",
-      "withdrawn": "Withdrawn",
+      "withdrawn": "Withdrawn by the candidate",
       "round2_shortlist": "Round 2 shortlist",
       "not_advanced": "Not advanced",
       "removed": "Removed"
@@ -6723,6 +6749,7 @@
     "saved": "Saved. Open the link in the email again to finish.",
     "incomplete": "For each item, add a link, a file or a note, or tick that you would rather walk through it in the interview.",
     "invalid": "Something here could not be used. Check that each link starts with https:// and try again.",
+    "deleteFailed": "We could not delete this yet. Nothing was changed. Try again.",
     "failed": "That did not go through. Try again in a moment.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "gone": "This link has expired. Reply to the email and the recruiter will send a new one.",

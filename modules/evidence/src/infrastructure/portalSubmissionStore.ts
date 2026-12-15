@@ -1,7 +1,9 @@
+import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
 import { and, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
+import { SEARCH_OWNER } from '../application/search.ts';
 import {
   comparison,
   competencyLink,
@@ -81,6 +83,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       await tx.delete(sourceNote).where(and(inWorkspace(sourceNote), inArray(sourceNote.sourceId, sourceIds)));
       await tx.delete(documentRead).where(and(inWorkspace(documentRead), inArray(documentRead.sourceId, sourceIds)));
       await tx.delete(linkRead).where(and(inWorkspace(linkRead), inArray(linkRead.sourceId, sourceIds)));
+      // Same transaction as the item delete: a failure rolls both back, so no embedding of deleted text stays.
+      await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
       await tx.delete(item).where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)));
       // Its portal_submission rows cascade.
       await tx.delete(source).where(and(inWorkspace(source), inArray(source.id, sourceIds)));

@@ -102,7 +102,7 @@ type Entry = {
   subject_id: string;
 };
 const entries = (sendId: string) =>
-  admin.execute<Entry>(sql`select actor_id, note, after, occurred_at, subject_id from audit.entry
+  admin.execute<Entry>(sql`select actor_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, after, occurred_at, subject_id from audit.entry
     where action = 'pack.results_emailed' and after->>'sendId' = ${sendId} order by seq`);
 const emails = (sendId: string) =>
   admin.execute<{ id: string; status: string }>(
@@ -435,7 +435,7 @@ describe('Scenario: Email is off in the pilot', () => {
     await as(AYESHA, w1, (ctx) => decisions.exportResults(ctx, packId, { report: REPORT }));
     expect(await written()).toEqual({ ...before, audits: Number(before?.['audits']) + 1 });
     const [entry] = await admin.execute<Entry>(
-      sql`select actor_id, subject_id, note, after from audit.entry where action = 'pack.exported'`,
+      sql`select actor_id, subject_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, after from audit.entry where action = 'pack.exported'`,
     );
     expect(entry).toEqual({ actor_id: AYESHA, subject_id: packId, note: null, after: { jobId, format: 'text' } });
   });

@@ -402,7 +402,7 @@ describe('Feature: the value dashboard', () => {
     expect(d.northStar.baseline).toEqual({ basis: 'baseline', value: 16, source: 'Last 6 hires, 2025' });
     expect(formatMetric('interviews_per_completed_hire', d.passLine)).toBe('11.2');
     const entries = await admin.execute<{ actor_id: string; after: unknown; note: string | null }>(
-      sql`select actor_id, after, note from audit.entry where action = 'insights.baseline_changed' and workspace_id = ${w3}`,
+      sql`select actor_id, after, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note from audit.entry where action = 'insights.baseline_changed' and workspace_id = ${w3}`,
     );
     expect(entries).toEqual([
       { actor_id: W3_ADMIN, after: { metric: 'interviews_per_completed_hire', value: 16 }, note: null },

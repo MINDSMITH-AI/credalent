@@ -97,11 +97,14 @@ import { evidenceStore } from './infrastructure/repository.ts';
 import { repositoryReadStore } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
 import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
+
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
 import { ingestAnswered, portalSubmissionUseCases } from './application/portalSubmissions.ts';
 import { portalSubmissionStore } from './infrastructure/portalSubmissionStore.ts';
 import { indexEvidence, searchUseCases, type EvidenceSearch } from './application/search.ts';
 import { createSearchIndex } from '@credalent/ai/search';
+
+export { evidenceErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
 
 export { createLinkFetcher, type Resolve } from './infrastructure/linkFetch.ts';
 // A person's evidence for a duplicate merge (AIV-P1-018); apps wire it into `createCandidates`.

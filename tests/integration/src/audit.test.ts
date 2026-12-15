@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { AuditError, type AuditContext, type AuditContract, type NewEntry } from '@credalent/audit';
-import { createAudit } from '@credalent/audit/composition';
+import { createAudit, personErasure } from '@credalent/audit/composition';
 import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -67,6 +67,7 @@ describe('the audit schema', () => {
       where t.schemaname = 'audit' order by t.tablename`);
     expect([...rows]).toEqual([
       { name: 'entry', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'note', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'platform_entry', owner: 'aivera_migrator', rls: false, forced: false },
     ]);
   });
@@ -93,6 +94,8 @@ describe('the audit schema', () => {
       left join pg_trigger t
         on t.tgrelid = c.oid and t.tgfoid = 'audit.refuse_change'::regproc and t.tgenabled = 'A' -- ENABLE ALWAYS
       where n.nspname = 'audit' and c.relkind in ('r', 'p')
+        -- ADR-025: a note's text is deletable on erasure by design; its own test is below.
+        and c.relname <> 'note'
       group by c.oid, c.relname`);
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows)
@@ -445,5 +448,85 @@ describe("Scenario: Only this job's entries, oldest first", () => {
   // SAFETY: mutation check: disabled row-level security on audit.entry -> this test failed (W1's 13 entries)
   it('row-level security alone blocks the read when the workspace filter does not', async () => {
     expect(await withWorkspace(app, W2, (tx) => audit.listForJob(W1, job, { tx }))).toEqual([]);
+  });
+});
+
+const noteRows = (person: string) =>
+  admin.execute<{ text: string }>(sql`select text from audit.note where person_id = ${person}`);
+
+// AIV-P1-407 (ADR-025): a note about a person lives in audit.note, so erasing them removes its text and nothing else.
+// Cara Candidate and Hana Candidate are synthetic; only their opaque ids are stored.
+describe('Feature: Audit notes can be erased', () => {
+  const CARA = id(301);
+  const HANA = id(302);
+  const PACK = id(303);
+  const decide = (candidate: string, note: string) =>
+    withWorkspace(app, W2, (tx) =>
+      audit.record(as(tx, W2), {
+        action: 'decision.recorded',
+        subject: { type: 'candidate', id: candidate },
+        note,
+        after: { packId: PACK, decision: 'advance' },
+      }),
+    );
+
+  beforeAll(async () => {
+    await decide(CARA, 'Cara Candidate: strongest evidence on evaluation');
+    await decide(HANA, 'Hana Candidate: strong system design');
+  });
+
+  it('the note is stored apart from the entry, which references it by id', async () => {
+    const [row] = await admin.execute<{ note: string | null; note_id: string | null }>(
+      sql`select note, note_id from audit.entry where subject_id = ${CARA}`,
+    );
+    expect(row).toEqual({ note: null, note_id: expect.any(String) });
+    expect([...(await noteRows(CARA))]).toEqual([{ text: 'Cara Candidate: strongest evidence on evaluation' }]);
+  });
+
+  // SAFETY: mutation check: erasure of notes skipped (personErasure deleted nothing) -> erased-note-unreadable test failed
+  it('Scenario: Erasing a person removes the personal text of their audit notes (erased-note-unreadable)', async () => {
+    expect(await withWorkspace(app, W2, (tx) => personErasure.erase(tx, W2, CARA))).toEqual({ note: 1 });
+    const [entry] = await audit.listFor(W2, { type: 'candidate', id: CARA });
+    expect(entry).toMatchObject({
+      action: 'decision.recorded',
+      actor: { type: 'user', id: INTERVIEWER },
+      occurredAt: NOW,
+      subject: { type: 'candidate', id: CARA },
+      after: { packId: PACK, decision: 'advance' },
+      note: null,
+      noteRemoved: true,
+    });
+    expect([...(await noteRows(CARA))]).toEqual([]);
+  });
+
+  it("Scenario: Other people's notes are untouched", async () => {
+    const [entry] = await audit.listFor(W2, { type: 'candidate', id: HANA });
+    expect(entry?.note).toBe('Hana Candidate: strong system design');
+    expect(entry?.noteRemoved).toBeUndefined();
+  });
+
+  it('Scenario: Entries stay immutable: UPDATE, DELETE and TRUNCATE are refused for every role', async () => {
+    for (const db of [app, migrator, admin]) {
+      await expect(
+        withWorkspace(db, W2, (tx) => tx.execute(sql`update audit.entry set note = 'x' where subject_id = ${HANA}`)),
+      ).rejects.toThrow();
+      await expect(
+        withWorkspace(db, W2, (tx) => tx.execute(sql`delete from audit.entry where subject_id = ${HANA}`)),
+      ).rejects.toThrow();
+      await expect(db.execute(sql`truncate audit.entry`)).rejects.toThrow();
+    }
+  });
+
+  it('the note table: row-level security keeps another workspace out, and aivera_app may not update a note', async () => {
+    const seen = await withWorkspace(app, W1, (tx) =>
+      tx.execute(sql`select id from audit.note where person_id = ${HANA}`),
+    );
+    expect([...seen]).toEqual([]);
+    // Erasing from the wrong workspace scope deletes nothing.
+    expect(await withWorkspace(app, W1, (tx) => personErasure.erase(tx, W2, HANA))).toEqual({ note: 0 });
+    expect([...(await noteRows(HANA))]).toHaveLength(1);
+    await expect(
+      withWorkspace(app, W2, (tx) => tx.execute(sql`update audit.note set text = 'x' where person_id = ${HANA}`)),
+    ).rejects.toEqual(PERMISSION_DENIED);
   });
 });

@@ -129,9 +129,9 @@ describe('Scenario: No raw personal data in before and after', () => {
 
   // SAFETY: mutation check: made looksPersonal return false -> these tests failed (nothing thrown)
   it.each([
-    ['an email address', { email: 'daniel.novak@example.com' }],
-    ['a phone number', { phone: '+971 50 123 4567' }],
-    ['a bare phone number', { phone: '0501234567' }],
+    ['an email address', { contact: 'daniel.novak@example.com' }],
+    ['a phone number', { contact: '+971 50 123 4567' }],
+    ['a bare phone number', { contact: '0501234567' }],
   ])('%s in after is refused without repeating the value', (_, after) => {
     const write = () => assertValidEntry(merged({ candidateId: CANDIDATE.id }, after));
     expect(write).toThrow(new AuditError('personal_data'));
@@ -164,8 +164,34 @@ describe('Scenario: No raw personal data in before and after', () => {
   });
 
   it('an email address in before is refused', () => {
-    expect(() => assertValidEntry(merged({ email: 'd.novak@example.com' }, {}))).toThrow(
+    expect(() => assertValidEntry(merged({ contact: 'd.novak@example.com' }, {}))).toThrow(
       new AuditError('personal_data'),
     );
+  });
+});
+
+// AIV-P1-407 (ADR-025): personal text belongs in the note, which erasure removes; values stay for ever.
+describe('Scenario: New audit writers cannot store personal text outside the note', () => {
+  // SAFETY: mutation check: dropped the PERSONAL_KEY test from assertValidEntry -> this test failed (nothing thrown)
+  it.each([
+    ['a candidate name', { candidateName: 'Cara Candidate' }],
+    ['a display name', { displayName: 'Cara Candidate' }],
+    ['a note', { note: 'Strong on evaluation' }],
+    ['an email under its own key', { email: 'cara.candidate' }],
+  ])('%s in after is refused', (_, after) => {
+    expect(() => assertValidEntry(merged({ candidateId: CANDIDATE.id }, after))).toThrow(
+      new AuditError('personal_data'),
+    );
+  });
+
+  it('the same text as the note is accepted, and ids, enums and numbers stay accepted', () => {
+    expect(() =>
+      assertValidEntry(
+        entry('decision.recorded', {
+          note: 'Cara Candidate: strong on evaluation',
+          after: { packId: CANDIDATE.id, decision: 'advance', messageId: CANDIDATE.id, backedScore: 61 },
+        }),
+      ),
+    ).not.toThrow();
   });
 });

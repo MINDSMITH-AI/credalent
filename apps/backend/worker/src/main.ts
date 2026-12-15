@@ -57,7 +57,7 @@ initTelemetry('worker', env.APPLICATIONINSIGHTS_CONNECTION_STRING);
 
 const { credentialFor } = await import('./credentials.ts');
 const { ServiceBusClient } = await import('@azure/service-bus');
-const { PersonCreatedV1 } = await import('@credalent/candidates');
+const { PersonCreatedV1, PersonErasedV1, PersonErasureRequestedV1 } = await import('@credalent/candidates');
 const { createAiClient, providerFromEnv } = await import('@credalent/ai');
 const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
@@ -170,6 +170,7 @@ const {
   UNHANDLED_QUEUE,
 } = await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
+const { createPersonErasureHandlers } = await import('./erasure.ts');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
 // ticket adds its schema, its events and their queue (infra/modules/messaging.bicep).
@@ -205,8 +206,14 @@ const catalogueEval = model && env.CATALOGUE_EVAL === 'on';
 const QUEUES: Record<string, string> = {
   // Nothing handles a new person yet: completed on arrival by `acknowledgeUnhandled`, its row kept in candidates.outbox.
   [PersonCreatedV1.type]: UNHANDLED_QUEUE,
-  // shortcut: nothing consumes a withdrawn consent yet (applying is AIV-P3-008, erasure AIV-P3-014), so it is completed
-  // on arrival; its row stays in candidate_accounts.outbox. Those tickets map it to their queue.
+  // An approved deletion request (AIV-P1-406): every erasure participant erases the person. Always consumed.
+  // shortcut: on the pack summaries' queue, which every environment has, like DecisionsRecorded.v1 below; move it to a
+  // `candidates` queue (infra/modules/messaging.bicep) when erasures need their own throughput.
+  [PersonErasureRequestedV1.type]: PACK_SUMMARY_QUEUE,
+  // One participant's report: the request's progress is stored with it, so nothing consumes this yet.
+  [PersonErasedV1.type]: UNHANDLED_QUEUE,
+  // shortcut: nothing consumes a withdrawn consent yet (a withdrawn application moves its stage directly, AIV-P3-014), so
+  // it is completed on arrival; its row stays in candidate_accounts.outbox. A consumer of its own maps it to its queue.
   // The type is a literal: the worker is a recruiter app and may not import candidate-accounts (ADR-009).
   'ConsentWithdrawn.v1': UNHANDLED_QUEUE,
   [RubricApprovedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
@@ -467,6 +474,16 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
   createShortlistHandler({ event: DecisionsRecordedV1, decisionsOf: readDecisionsAsSystem }),
   createPackReadyHandler({ event: PackReadyV1 }),
   createHireHandler({ event: HireCompletedV1, applicationOf: readApplicationIdAsSystem }),
+);
+// Erasing a person across modules once a person approved the request (AIV-P1-406), each participant once per request.
+(CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
+  ...createPersonErasureHandlers({
+    blobs: env.AZURE_STORAGE_BLOB_URL
+      ? createBlobStore({ url: env.AZURE_STORAGE_BLOB_URL, credential: appCredential })
+      : undefined,
+    audit: createAudit(appDb, now),
+    now,
+  }),
 );
 // The sheet import's steps (AIV-P1-103): its header row, then its rows and their CV links, each fetched behind the SSRF
 // guard into quarantine for Defender's scan. Nothing is added to a job here; the recruiter confirms that.

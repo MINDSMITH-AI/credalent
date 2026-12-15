@@ -11,7 +11,7 @@ import type { EvidenceItemView, Ports } from './evidence.ts';
 // no score, rank or stage reads it.
 
 /** The vectors' owner module in `search.chunk`. */
-const SEARCH_OWNER = 'evidence';
+export const SEARCH_OWNER = 'evidence';
 /** The most results the Evidence group shows. */
 export const MAX_EVIDENCE_RESULTS = 5;
 /** Hits read before the job filter, so up to MAX_EVIDENCE_RESULTS can survive it; search clamps to 20. */

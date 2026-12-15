@@ -16,6 +16,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, openCard } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
+import { auditNote } from './demo.ts';
 
 // AIV-P1-165 §8, §11 and §12, steps of J2 and J3, on Simple mode's "Candidate at a glance" (AIV-P1-264, board S.4): from
 // one candidate's page the recruiter moves through the ranking, invites to interview, starts the interview, rates only
@@ -344,7 +345,7 @@ test('Scenario: The recruiter can correct a name, audited, by keyboard', async (
 
   // The audit log records the actor, the time and the reason, and neither name.
   const entries = await inWorkspace<{ actor_id: string; note: string; values: string; at: string }>(sql`
-    select actor_id, note, coalesce(before::text, '') || coalesce(after::text, '') as values, occurred_at as at
+    select actor_id, ${auditNote}, coalesce(before::text, '') || coalesce(after::text, '') as values, occurred_at as at
       from audit.entry where action = 'candidate.renamed' and subject_id = ${person.get('Maria Santo') ?? ''}`);
   expect(entries).toHaveLength(1);
   expect(entries[0]).toMatchObject({ actor_id: creatorUserId, note: 'Typo in read name', values: '' });

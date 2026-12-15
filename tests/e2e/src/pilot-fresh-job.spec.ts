@@ -16,6 +16,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { auditNote } from './demo.ts';
 
 // AIV-P1-165, the pilot path on a fresh job: CVs only, so every evidence score is 0 (a claim counts zero, AGENTS.md 1.6),
 // and no hiring owner: the admin records the decision directly (AIV-P1-217, the recruiter records). §9 "When every backed
@@ -155,7 +156,7 @@ async function stored() {
       ),
       audited: (
         await tx.execute<{ action: string; actor_id: string; note: string }>(
-          sql`select action, actor_id, note from audit.entry
+          sql`select action, actor_id, ${auditNote} from audit.entry
             where action in ('job.hiring_owner_changed', 'decision.recorded') order by occurred_at`,
         )
       ).map((row) => ({ action: row.action, actorId: row.actor_id, note: row.note })),

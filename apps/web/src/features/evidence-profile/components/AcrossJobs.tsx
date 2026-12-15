@@ -62,8 +62,8 @@ export function AcrossJobs({ roles }: { roles: RolesView }) {
                   </span>
                 )}
               </span>
-              {fit.status === 'removed' && (
-                <span className="text-body text-text-2">{t('people.all.stages.removed')}</span>
+              {(fit.status === 'removed' || fit.status === 'withdrawn') && (
+                <span className="text-body text-text-2">{t(`people.all.stages.${fit.status}`)}</span>
               )}
               {fit.status === 'awaiting_rubric' && (
                 <span className="text-body text-text-2">{t('candidateProfile.roles.notAssessed')}</span>

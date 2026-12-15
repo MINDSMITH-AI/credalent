@@ -348,7 +348,7 @@ const roundsOf = () =>
   );
 const confirmations = () =>
   admin.execute<{ actor: string; note: string; after: Record<string, string> }>(
-    sql`select actor_id as actor, note, after from audit.entry where action = 'assistant.confirmed' order by seq`,
+    sql`select actor_id as actor, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, after from audit.entry where action = 'assistant.confirmed' order by seq`,
   );
 
 describe('Scenario: A proposed stage move is only a preview, then confirmed', () => {

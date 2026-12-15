@@ -49,7 +49,12 @@ export type EvidenceStore = {
    * The link's level before (null when new), or null when the workspace has no such item. Linking twice keeps one link,
    * at the latest level.
    */
-  link(workspaceId: string, itemId: string, link: CompetencyLink): Promise<{ level: number | null } | null>;
+  /** The level before (null for a first link) and the item's candidate; null when there is no such item. */
+  link(
+    workspaceId: string,
+    itemId: string,
+    link: CompetencyLink,
+  ): Promise<{ level: number | null; candidateId: string } | null>;
   /**
    * The candidate's items, oldest first; `jobId` set narrows `competencies` to that job's and leaves out items of any
    * mapping run but the candidate's newest for the job; null keeps every link. `unmapped` keeps only recorded items.
@@ -456,6 +461,8 @@ export function evidenceUseCases({
           itemId: before.itemId,
           otherItemId: before.otherItemId,
           standingItemId: input.standingItemId,
+          // The candidate, so the reason goes to the deletable audit.note (ADR-025).
+          candidateId: before.candidateId,
         },
       });
     },
@@ -480,7 +487,13 @@ export function evidenceUseCases({
         subject: { type: 'evidence_item', id: itemId },
         note,
         before: { level: before.level },
-        after: { level: link.level, jobId: link.jobId, competencyId: link.competencyId },
+        // The candidate, so the reason goes to the deletable audit.note (ADR-025).
+        after: {
+          level: link.level,
+          jobId: link.jobId,
+          competencyId: link.competencyId,
+          candidateId: before.candidateId,
+        },
       });
     },
 

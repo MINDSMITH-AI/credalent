@@ -39,6 +39,8 @@ import { hashToken, newToken } from './infrastructure/token.ts';
 import { listWorkspacePacks } from './infrastructure/workspacePacks.ts';
 import { decision, inbox, outbox, pack as packTable, packShare } from './infrastructure/schema.ts';
 
+export { decisionsErasure as personErasure } from './infrastructure/erasure.ts';
+
 // shortcut: the pack summaries share the `assessment` queue, which every environment already has and consumes, so the
 // pilot needs no infrastructure change (as the meeting-summary analysis does); give decisions its own queue
 // (infra/modules/messaging.bicep) with the first consumer of DecisionsRecorded.v1.

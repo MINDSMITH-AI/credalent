@@ -30,7 +30,10 @@ import {
   uploadLinkStore,
 } from './infrastructure/repository.ts';
 import { readSheetCells } from './infrastructure/sheetFile.ts';
+import { withdrawable } from './domain/application.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
+
+export { intakeErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
 
 /**
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. `interviews` are what choosing for interview
@@ -76,7 +79,10 @@ export function createIntake(
           after: { jobId: batch.jobId, wordingVersion: batch.wordingVersion, cvs: batch.cvs, people },
         },
       ),
-    auditStageChanged: (ctx, { applicationId, jobId, from, to, interviewId, reason, connector, removalReason }) =>
+    auditStageChanged: (
+      ctx,
+      { applicationId, personId, jobId, from, to, interviewId, reason, connector, removalReason },
+    ) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
         {
@@ -87,6 +93,8 @@ export function createIntake(
           after: {
             stage: to,
             jobId,
+            // The person, so the reason goes to the deletable audit.note (ADR-025).
+            candidateId: personId,
             interviewId: interviewId ?? null,
             ...(connector && { via: 'connector', client: connector.client, tool: connector.tool }),
             ...(removalReason && { removalReason }),
@@ -178,6 +186,39 @@ export const readApplicationStageAsSystem = async (tx: Tx, workspaceId: string, 
 };
 
 /**
+ * The candidate withdraws their own application (AIV-P3-014): moves it to "Withdrawn" unless it has ended or was withdrawn
+ * already (false then, nothing written), audited last as `application.stage_changed` by the candidate. The caller has
+ * checked, through the candidate account's own link, that the application is this person's. Not authorised itself.
+ */
+// shortcut: an open evidence request and a decision pack place stay (closing them needs a member's context); close them
+// here with system versions of evidence's closeRequest and decisions' member removal when the pilot shows reminders going
+// to someone who withdrew.
+export async function withdrawApplicationAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  applicationId: string,
+  candidateId: string,
+  audit: Pick<AuditContract, 'record'>,
+): Promise<boolean> {
+  const store = intakeStore(tx);
+  const found = await store.findApplication(workspaceId, applicationId);
+  if (!found || !withdrawable(found.stage)) return false;
+  if (!(await store.moveStage(workspaceId, applicationId, found.stage, 'withdrawn', { kind: 'candidate' })))
+    return false;
+  await audit.record(
+    { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
+    {
+      action: 'application.stage_changed',
+      subject: { type: 'application', id: applicationId },
+      note: 'Withdrawn by the candidate',
+      before: { stage: found.stage },
+      after: { stage: 'withdrawn', jobId: found.jobId, candidateId },
+    },
+  );
+  return true;
+}
+
+/**
  * A person's applications for a duplicate merge (AIV-P1-018): apps wire it into `createCandidates`, whose merge
  * authorises the change and calls it in the merge's transaction. Not authorised itself.
  */
@@ -218,7 +259,7 @@ export const createDecisionStageHandler = (config: {
   const ports: DecisionStagePorts = {
     storeFor: intakeStore,
     decisionsOf: config.decisionsOf,
-    auditStageChanged: (tx, workspaceId, { applicationId, jobId, packId, from, to, decidedBy, note }) =>
+    auditStageChanged: (tx, workspaceId, { applicationId, candidateId, jobId, packId, from, to, decidedBy, note }) =>
       config.audit.record(
         { tx, workspaceId, actor: { type: 'user', id: decidedBy } },
         {
@@ -226,7 +267,7 @@ export const createDecisionStageHandler = (config: {
           subject: { type: 'application', id: applicationId },
           note,
           before: { stage: from },
-          after: { stage: to, jobId, packId },
+          after: { stage: to, jobId, packId, candidateId },
         },
       ),
   };

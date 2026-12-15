@@ -16,11 +16,13 @@ export {
   findMyRequest,
   linkAnsweredRequest,
   listMyApplications,
+  withdrawMyApplication,
   type LinkAudit,
   type LinkOutcome,
   type LinkPorts,
   type MyApplicationsPorts,
 } from './application/myApplications.ts';
+export { deleteMyAccount, type DeleteAccountPorts } from './application/deleteAccount.ts';
 import { ConsentWithdrawnV1, type CandidateAccountsContract } from './contracts/index.ts';
 import { guestKey } from './infrastructure/guestKey.ts';
 import { accountStore } from './infrastructure/repository.ts';

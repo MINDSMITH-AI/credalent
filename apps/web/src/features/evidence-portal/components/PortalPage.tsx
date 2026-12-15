@@ -315,7 +315,8 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
             {problem && (
               <span className="flex items-start gap-1.5 text-err-text">
                 <InfoIcon />
-                {t(phase)}
+                {/* A failed delete rolled everything back (AIV-P1-405): nothing was changed. */}
+                {t(phase === 'failed' ? 'deleteFailed' : phase)}
               </span>
             )}
           </output>

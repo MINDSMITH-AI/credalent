@@ -1552,7 +1552,7 @@ describe('AIV-P1-297: the invited hiring owner becomes the job owner on acceptin
     const entries = await rows<{ action: string; actor_id: string; subject_id: string; note: string | null }>(
       ALEX,
       recruitSuper,
-      sql`select action, actor_id, subject_id, note, after from audit.entry order by occurred_at, seq`,
+      sql`select action, actor_id, subject_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, after from audit.entry order by occurred_at, seq`,
     );
     const changed = entries.find((e) => e.action === 'job.hiring_owner_changed' && e.subject_id === qaJob);
     expect(changed).toMatchObject({

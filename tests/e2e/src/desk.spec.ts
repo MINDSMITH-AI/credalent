@@ -18,6 +18,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { auditNote, auditNoteText } from './demo.ts';
 
 // AIV-P1-266, J4 "recruiter opens My desk" in Simple mode (board S.1). A Gulf Talent Partners agency workspace of its
 // own, whose creator (Layla Haddad's role, as its admin) has Falcon Pay's QA Automation Engineer: Priya Nair, Daniel
@@ -254,8 +255,11 @@ const chosen = async () => {
         )
       ).map((r) => r.stage),
       audited: [
-        ...(await tx.execute<{ actor: string; note: string }>(sql`select actor_id as actor, note from audit.entry
-          where action = 'application.stage_changed' and note = 'First three from the desk'`)),
+        ...(await tx.execute<{
+          actor: string;
+          note: string;
+        }>(sql`select actor_id as actor, ${auditNote} from audit.entry
+          where action = 'application.stage_changed' and ${auditNoteText} = 'First three from the desk'`)),
       ],
       emails: (await tx.execute<{ n: number }>(sql`select count(*)::int as n from notifications.message`))[0]?.n,
     }));

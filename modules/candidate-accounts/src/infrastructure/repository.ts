@@ -16,6 +16,14 @@ export function accountStore(tx: Tx): AccountStore {
         .onConflictDoNothing();
       await tx.insert(profile).values({ accountId }).onConflictDoNothing();
     },
+    async deleteAccount(accountId) {
+      // Children first: their foreign keys name the account (and a link its consent).
+      await tx.delete(linkCode).where(eq(linkCode.accountId, accountId));
+      await tx.delete(workspaceLink).where(eq(workspaceLink.accountId, accountId));
+      await tx.delete(consent).where(eq(consent.accountId, accountId));
+      await tx.delete(profile).where(eq(profile.accountId, accountId));
+      await tx.delete(account).where(eq(account.identityUserId, accountId));
+    },
     async getAccount(accountId) {
       const [row] = await tx
         .select({

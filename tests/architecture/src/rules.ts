@@ -139,7 +139,7 @@ const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|qua
 const CALIBRATION_VIEW =
   /\bcalibrationView\b|calibration_view\b|\bcalibrationStore\b|\bcalibrationFor\b|\bcalibrationUseCases\b|\bcalibrationSummary\b|\bCalibrationSummary\b|\bRecordedView\b|calibration(?:Change)?\.ts['"]/;
 const CALIBRATION_FILE =
-  /[/\\]modules[/\\]assessment[/\\]src[/\\](?:(?:domain|application|infrastructure)[/\\]calibration(?:Change)?(?:\.test)?|infrastructure[/\\]schema|composition|contracts[/\\]index)\.ts$/;
+  /[/\\]modules[/\\]assessment[/\\]src[/\\](?:(?:domain|application|infrastructure)[/\\]calibration(?:Change)?(?:\.test)?|infrastructure[/\\](?:schema|erasure)|composition|contracts[/\\]index)\.ts$/;
 // AIV-P1-199: the candidate's "I have read the guidelines" tick is a request, never a signal. Nothing that scores or ranks
 // (modules/assessment, the AI package) names the interview page's link table, its tick or its wording version.
 const GUIDELINES_TICK =
@@ -363,7 +363,7 @@ export function findViolations(root: string): Violation[] {
             rule: 'calibration-not-ranking',
             file: rel,
             detail:
-              "only the assessment module's calibration files (calibration.ts, and calibrationChange.ts for the suggested rubric change), schema, composition and contracts name calibration views, their store or their summary; nothing that scores or ranks reads them (AIV-P2-070, AIV-P2-072)",
+              "only the assessment module's calibration files (calibration.ts, and calibrationChange.ts for the suggested rubric change), schema, erasure (which deletes a person's, AIV-P1-406), composition and contracts name calibration views, their store or their summary; nothing that scores or ranks reads them (AIV-P2-070, AIV-P2-072)",
           });
         if ((unit === 'modules/assessment' || unit === 'packages/ai') && GUIDELINES_TICK.test(text))
           violations.push({

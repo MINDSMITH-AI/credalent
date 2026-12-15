@@ -2,8 +2,10 @@
 import type { MyApplication } from '@credalent/candidate-accounts';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { WithdrawModel } from '../domain/withdraw.ts';
 import { MyApplications } from './MyApplications.tsx';
 
 afterEach(cleanup); // Vitest globals are off, so Testing Library cannot register its own cleanup.
@@ -39,10 +41,23 @@ const bank: MyApplication = {
   round: null,
   request: null,
 };
-const show = (applications: MyApplication[]) =>
+const onConfirm = vi.fn();
+/** The page as the controller drives it, with the dialog state held here and the action a spy. */
+function Page({ applications, failed = false }: { applications: MyApplication[]; failed?: boolean }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const withdraw: WithdrawModel = {
+    openId,
+    pending: false,
+    failed,
+    onOpenChange: (id, open) => setOpenId(open ? id : null),
+    onConfirm,
+  };
+  return <MyApplications firstName="Sara" applications={applications} withdraw={withdraw} />;
+}
+const show = (applications: MyApplication[], failed = false) =>
   render(
     <IntlProvider {...intl}>
-      <MyApplications firstName="Sara" applications={applications} />
+      <Page applications={applications} failed={failed} />
     </IntlProvider>,
   );
 
@@ -89,7 +104,7 @@ describe('MyApplications (AIV-P3-012)', () => {
   it('a job that was never published shows its title alone', () => {
     show([{ ...bank, descriptor: null, location: null }]);
     expect(screen.getByRole('listitem').textContent).toBe(
-      'Senior Software Engineer, BankingEvidence reviewedNo action needed from you yet.',
+      'Senior Software Engineer, BankingEvidence reviewedNo action needed from you yet.Withdraw application',
     );
     // Scenario: No requests.
     expect(screen.queryByRole('link', { name: /Add evidence/ })).toBeNull();
@@ -110,5 +125,34 @@ describe('MyApplications (AIV-P3-012)', () => {
     expect(screen.getByText(/You will see each application here, with its status at every stage/)).toBeDefined();
     expect(screen.queryByText('You have not applied to any job yet.')).toBeNull();
     expect(screen.getByRole('link', { name: 'Browse jobs' }).getAttribute('href')).toBe('/jobs');
+  });
+});
+
+describe('Withdraw an application (AIV-P3-014)', () => {
+  it('Scenario: Withdrawing needs confirmation: the dialog says what happens, with "Withdraw" and "Cancel"', () => {
+    show([sae, bank]);
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw application: Senior Software Engineer, Banking' }));
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Withdraw your application for Senior Software Engineer, Banking?' }),
+    );
+    expect(dialog.getByText('The hiring team will see that you withdrew. This cannot be undone.')).toBeDefined();
+    fireEvent.click(dialog.getByRole('button', { name: 'Withdraw' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('an application that ended, or was withdrawn, offers no withdrawal', () => {
+    show([
+      { ...sae, stage: 'withdrawn', round: null },
+      { ...bank, stage: 'not_taken_forward' },
+    ]);
+    expect(screen.queryByRole('button', { name: /Withdraw application/ })).toBeNull();
+  });
+
+  it('a failed withdrawal says so in the dialog', () => {
+    show([bank], true);
+    fireEvent.click(screen.getByRole('button', { name: /^Withdraw application/ }));
+    expect(screen.getByRole('alert').textContent).toBe('Your application could not be withdrawn. Try again.');
   });
 });

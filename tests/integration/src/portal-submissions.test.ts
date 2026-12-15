@@ -621,6 +621,51 @@ describe('Feature: Portal submissions become evidence (AIV-P1-042)', () => {
       await rows<{ blob_path: string }>(w1, sql`select blob_path from files.file where id = ${fileId}`)
     )[0]?.blob_path;
     expect(blobPath && stored.has(blobPath)).toBe(true);
+    // Vectors of her items, and one of someone else's (AIV-P1-405).
+    const vector = sql`array_fill(0, array[3072])::halfvec`;
+    await rows(
+      w1,
+      sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
+        select gen_random_uuid(), workspace_id, 'evidence', id, 0, 0, 10, 'h', ${vector}, now() from evidence.item where source_id = ${source?.id ?? ''}`,
+    );
+    await rows(
+      w1,
+      sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
+        values (gen_random_uuid(), ${w1}, 'evidence', gen_random_uuid(), 0, 0, 10, 'h', ${vector}, now())`,
+    );
+    const chunkCount = async () =>
+      Number((await rows<{ n: number }>(w1, sql`select count(*)::int as n from search.chunk`))[0]?.n);
+    const seeded = await chunkCount();
+    expect(seeded).toBeGreaterThan(1);
+
+    // AIV-P1-405 scenario 3: a failed vector delete rolls everything back. The delete of search.chunk raises once, inside
+    // removeOwnersInTx; her items, files and chunks all stay, and the call fails (the page then says "We could not delete
+    // this yet"). Blobs go in deletePortalFiles, after the vector delete and before commit, so none was touched here; a
+    // failure after that step would leave records whose blob is gone, as blob deletion is not transactional.
+    const kept = async () =>
+      (
+        await rows<{ n: number }>(
+          w1,
+          sql`select (select count(*) from evidence.item where source_id = ${source?.id ?? ''})
+            + (select count(*) from files.file where id = ${fileId}) as n`,
+        )
+      )[0]?.n;
+    const keptBefore = await kept();
+    await admin.execute(sql`create function search.refuse_delete() returns trigger language plpgsql as $$
+      begin raise exception 'vector store unavailable'; end $$`);
+    await admin.execute(
+      sql`create trigger refuse_delete before delete on search.chunk for each row execute function search.refuse_delete()`,
+    );
+    try {
+      // SAFETY: mutation check: removeOwnersInTx call dropped from deleteSources -> this assertion failed (the deletion went through)
+      await expect(portal.deleteSubmission(token)).rejects.toThrow();
+    } finally {
+      await admin.execute(sql`drop trigger refuse_delete on search.chunk`);
+      await admin.execute(sql`drop function search.refuse_delete()`);
+    }
+    expect(await kept()).toBe(keptBefore);
+    expect(await chunkCount()).toBe(seeded);
+    expect(blobPath && stored.has(blobPath)).toBe(true);
 
     // The page for her link offers the deletion; then she asks for it.
     expect((await portal.openPortal(token))?.answered).toBe(true);
@@ -636,11 +681,13 @@ describe('Feature: Portal submissions become evidence (AIV-P1-042)', () => {
     );
     expect(Number(left[0]?.n)).toBe(0);
     expect(blobPath && stored.has(blobPath)).toBe(false);
+    // SAFETY: mutation check: removeOwnersInTx call removed from deleteSources -> this assertion failed (her chunks stayed)
+    expect(await chunkCount()).toBe(1);
     // The page now says it was deleted.
     expect((await portal.openPortal(token))?.answers).toEqual([]);
 
     const [entry] = await admin.execute<{ actor_type: string; actor_id: string; after: unknown; note: string | null }>(
-      sql`select actor_type, actor_id, after, note from audit.entry where action = 'evidence_request.submission_deleted'`,
+      sql`select actor_type, actor_id, after, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note from audit.entry where action = 'evidence_request.submission_deleted'`,
     );
     expect(entry).toMatchObject({
       actor_type: 'candidate',

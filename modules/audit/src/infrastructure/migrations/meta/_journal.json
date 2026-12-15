@@ -582,6 +582,27 @@
       "when": 1797281863845,
       "tag": "0082_file_discarded_action",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797323532273,
+      "tag": "0083_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797324077767,
+      "tag": "0084_erasure_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797326038807,
+      "tag": "0085_erasure_completed_action",
+      "breakpoints": true
     }
   ]
 }

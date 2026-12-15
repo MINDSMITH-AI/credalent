@@ -191,7 +191,9 @@ describe('Scenario: Return with a note', () => {
     expect(entries.at(-1)).toMatchObject({
       action: 'rubric.returned',
       actor: { id: HEAD },
-      after: { status: 'returned', note: 'Arabic NLP should be desirable', actingAs: 'owner' },
+      // ADR-025: the reason is the note, never a value.
+      note: 'Arabic NLP should be desirable',
+      after: { status: 'returned', actingAs: 'owner' },
     });
     // Sent again, the note is cleared and the sender recorded.
     await as(RANA, (ctx) => jobs.submitRubric(ctx, v4.id));

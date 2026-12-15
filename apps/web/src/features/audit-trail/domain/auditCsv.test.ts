@@ -163,6 +163,8 @@ describe('auditCsv', () => {
     );
     expect(reasonOf({ action: 'job.stage_changed', note: null })).toBe('No reason recorded');
     expect(reasonOf({ note: '  ' })).toBe('No reason recorded');
+    // ADR-025: the note of a decision about a person who was erased.
+    expect(reasonOf({ action: 'decision.recorded', note: null, noteRemoved: true })).toBe('Removed on request');
   });
 
   // SAFETY: mutation check: dropped the apostrophe from `cell` -> every case of this test failed; dropped "\n" from its pattern -> the new line case failed

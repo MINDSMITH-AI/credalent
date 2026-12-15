@@ -68,9 +68,12 @@ import { liveTaskStore } from './infrastructure/liveTaskRepository.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
 import { interviewStore, reminderStore } from './infrastructure/repository.ts';
 import { candidateLinks, inbox, liveTaskAttempt, outbox, timeOffers } from './infrastructure/schema.ts';
+
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { summaryStore } from './infrastructure/summaryRepository.ts';
 import { transcriptStore } from './infrastructure/transcriptRepository.ts';
+
+export { interviewsErasure as personErasure } from './infrastructure/erasure.ts';
 
 // shortcut: the summary analysis shares the `assessment` queue, which every environment already has and consumes, so
 // the pilot needs no infrastructure change; give interviews its own queue (infra/modules/messaging.bicep) with the

@@ -134,8 +134,8 @@ export function historyView(
 export type RoleFit =
   | { status: 'awaiting_rubric' }
   | { status: 'not_scored' }
-  /** Removed from that job (AIV-P1-465): no position there. */
-  | { status: 'removed' }
+  /** Removed from that job (AIV-P1-465), or withdrawn by the candidate (AIV-P3-014): no position there. */
+  | { status: 'removed' | 'withdrawn' }
   | {
       status: 'scored';
       rank: number;

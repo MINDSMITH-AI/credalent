@@ -20,7 +20,10 @@ import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
 import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
 import { candidateStore, deletionStore, noteStore } from './infrastructure/repository.ts';
+import { approveErasure, readErasureProgress } from './infrastructure/erasure.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
+
+export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
 
 /**
  * What merging duplicates (AIV-P1-018) needs from other modules, wired by the app: the audit log (which a name
@@ -162,6 +165,23 @@ export function createCandidates(
           now,
         })
       : { listNotes: notWired, addNote: notWired, deleteNote: notWired }),
+    approveErasure: merging
+      ? async (ctx, candidateId) => {
+          await workspaces.authorize(ctx, 'candidate.erase');
+          return approveErasure(
+            ctx.tx,
+            ctx.workspaceId,
+            candidateId,
+            { type: 'user', id: ctx.userId },
+            merging.audit,
+            now(),
+          );
+        }
+      : notWired,
+    erasureProgress: async (ctx, candidateId) => {
+      await workspaces.authorize(ctx, 'candidate.erase');
+      return readErasureProgress(ctx.tx, ctx.workspaceId, candidateId);
+    },
   };
 }
 
@@ -290,6 +310,8 @@ export async function recordDeletionRequest(
   candidateId: string,
   audit: Pick<AuditContract, 'record'>,
   now: Date,
+  /** How the candidate asked, as the audit entry's note. */
+  via: 'signed link' | 'candidate site' = 'signed link',
 ): Promise<'recorded' | 'already'> {
   const recorded = await candidateStore(tx).recordDeletionRequest({
     id: uuidv7(),
@@ -300,7 +322,7 @@ export async function recordDeletionRequest(
   if (!recorded) return 'already';
   await audit.record(
     { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
-    { action: 'candidate.deletion_requested', subject: { type: 'candidate', id: candidateId }, note: 'signed link' },
+    { action: 'candidate.deletion_requested', subject: { type: 'candidate', id: candidateId }, note: via },
   );
   return 'recorded';
 }

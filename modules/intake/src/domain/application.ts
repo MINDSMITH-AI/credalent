@@ -83,19 +83,22 @@ export const stageAfter = (decision: RecordedDecision['decision']): Stage | null
  * Who moves an application's stage: a person with their reason, or a system job (a worker job, the demo seed).
  * The decisions consumer moves as the hiring owner whose recorded decision it applies (AIV-P2-012).
  */
-export type StageActor = { kind: 'user'; userId: string; reason: string } | { kind: 'system' };
+export type StageActor = { kind: 'user'; userId: string; reason: string } | { kind: 'system' } | { kind: 'candidate' };
 
 /**
  * Refuses a move to "Not advanced" or "Removed" by anything but a person with a reason (AIV-P1-032, AIV-P1-465,
- * AGENTS.md 1.5): no worker job, assistant or schedule rejects or removes anyone. Every stage move goes through the
- * store's `moveStage`, which calls this first.
+ * AGENTS.md 1.5): no worker job, assistant or schedule rejects or removes anyone; and a move to "Withdrawn" by anyone but
+ * the candidate (AIV-P3-014). Every stage move goes through the store's `moveStage`, which calls this first.
  */
 export function assertMayMove(to: Stage, by: StageActor): void {
-  // shortcut: `withdrawn` stays open to a system job because nothing writes it yet; a candidate's own withdrawal (AIV-P3-014) joins this guard when it is built.
+  if (to === 'withdrawn' && by.kind !== 'candidate') throw new IntakeError('candidate_required');
   if (to !== 'not_advanced' && to !== 'removed') return;
   if (by.kind !== 'user') throw new IntakeError('person_required');
   if (!by.reason.trim()) throw new IntakeError('decision_reason_required');
 }
+
+/** Whether the candidate may still withdraw the application (AIV-P3-014): not once it has ended, nor twice. */
+export const withdrawable = (stage: Stage) => stage !== 'withdrawn' && stage !== 'not_advanced' && stage !== 'removed';
 
 /** The longest reason a recruiter may give for choosing people for interview (AIV-P1-114). */
 export const CHOICE_REASON_MAX = 500;
@@ -231,6 +234,7 @@ const MESSAGES = {
   not_on_job: 'This candidate has not applied to this job',
   reason_required: 'Give a reason for this choice',
   person_required: 'Only a person can make this decision',
+  candidate_required: 'Only the candidate can withdraw their application',
   decision_reason_required: 'Add a reason so the decision can be explained',
   batch_too_large: 'Too many CVs in one save',
   batch_already_added: 'These CVs were already added',

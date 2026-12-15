@@ -202,9 +202,9 @@ describe('Scenario: Deletion on request (AIV-P1-042): a link already answered', 
     expect(screen.getByRole('status').textContent).toBe('What you sent has been deleted.');
   });
 
-  it('a failed deletion says so in words', () => {
+  it('a failed deletion says so in words, and that nothing was changed (AIV-P1-405)', () => {
     showSent(sentModel({ phase: 'failed' }));
-    expect(screen.getByText('That did not go through. Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('We could not delete this yet. Nothing was changed. Try again.')).toBeTruthy();
   });
 });
 

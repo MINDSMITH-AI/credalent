@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm';
 import type { AuditStore } from '../application/audit.ts';
 import {
   JOB_TRAIL_ACTIONS,
@@ -11,16 +11,32 @@ import {
   type PlatformEntryFilter,
   type Values,
 } from '../domain/entry.ts';
-import { entry, platformEntry } from './schema.ts';
+import { entry, note, platformEntry } from './schema.ts';
 
-type Row = typeof entry.$inferSelect;
+type Row = typeof entry.$inferSelect & { noteText: string | null };
 
-const toEntry = ({ actorType, actorId, subjectType, subjectId, seq: _seq, ...rest }: Row): AuditEntry => ({
+const toEntry = ({
+  actorType,
+  actorId,
+  subjectType,
+  subjectId,
+  seq: _seq,
+  noteId,
+  noteText,
+  note: own,
+  ...rest
+}: Row): AuditEntry => ({
   ...rest,
+  note: own ?? noteText,
+  // A note row erased with its person (ADR-025): the entry stays, its text is gone.
+  ...(noteId && noteText === null && { noteRemoved: true as const }),
   // entry_actor_id_check guarantees actor_id is set for every actor but system.
   actor: (actorType === 'system' ? { type: 'system' } : { type: actorType, id: actorId }) as Actor,
   subject: { type: subjectType, id: subjectId },
 });
+
+/** The note's own text, joined from `audit.note` in the same workspace (ADR-025). */
+const withNote = { noteText: note.text };
 
 /**
  * The audit store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -28,9 +44,16 @@ const toEntry = ({ actorType, actorId, subjectType, subjectId, seq: _seq, ...res
  */
 export function auditStore(tx: Tx): AuditStore {
   return {
-    async insert({ actor, subject, ...rest }) {
+    async insert({ actor, subject, note: text, ...rest }, personNote) {
+      // A note about a person goes to audit.note first; the entry, the audit write itself, references it by id.
+      if (personNote && text !== null)
+        await tx
+          .insert(note)
+          .values({ id: personNote.id, workspaceId: rest.workspaceId, personId: personNote.personId, text });
       await tx.insert(entry).values({
         ...rest,
+        note: personNote ? null : text,
+        noteId: personNote && text !== null ? personNote.id : null,
         actorType: actor.type,
         actorId: actor.type === 'system' ? null : actor.id,
         subjectType: subject.type,
@@ -39,8 +62,9 @@ export function auditStore(tx: Tx): AuditStore {
     },
     async listOperatorEntries(workspaceId) {
       const rows = await tx
-        .select()
+        .select({ ...getTableColumns(entry), ...withNote })
         .from(entry)
+        .leftJoin(note, and(eq(note.workspaceId, entry.workspaceId), eq(note.id, entry.noteId)))
         .where(
           and(
             eq(entry.workspaceId, workspaceId),
@@ -55,8 +79,9 @@ export function auditStore(tx: Tx): AuditStore {
     // shortcut: reads through the workspace's whole log; add an index on after->>'jobId' if an export gets slow.
     async listForJob(workspaceId, { jobId, resultIds }) {
       const rows = await tx
-        .select()
+        .select({ ...getTableColumns(entry), ...withNote })
         .from(entry)
+        .leftJoin(note, and(eq(note.workspaceId, entry.workspaceId), eq(note.id, entry.noteId)))
         .where(
           and(
             eq(entry.workspaceId, workspaceId),
@@ -74,8 +99,9 @@ export function auditStore(tx: Tx): AuditStore {
     },
     async listFor(workspaceId, subject) {
       const rows = await tx
-        .select()
+        .select({ ...getTableColumns(entry), ...withNote })
         .from(entry)
+        .leftJoin(note, and(eq(note.workspaceId, entry.workspaceId), eq(note.id, entry.noteId)))
         .where(
           and(eq(entry.workspaceId, workspaceId), eq(entry.subjectType, subject.type), eq(entry.subjectId, subject.id)),
         )
@@ -83,6 +109,15 @@ export function auditStore(tx: Tx): AuditStore {
       return rows.map(toEntry);
     },
   };
+}
+
+/** Deletes the text of every note about the person (ADR-025); the entries stay. Returns how many went. */
+export async function deletePersonNotes(tx: Tx, workspaceId: string, personId: string): Promise<number> {
+  const gone = await tx
+    .delete(note)
+    .where(and(eq(note.workspaceId, workspaceId), eq(note.personId, personId)))
+    .returning({ id: note.id });
+  return gone.length;
 }
 
 /** Inserts one platform entry; aivera_app may only insert into `audit.platform_entry`, never read or change it. */

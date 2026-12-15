@@ -7,6 +7,9 @@ import { glanceStatus, type Glance } from './glance.ts';
 import { suggestion, type Suggestion } from './simple.ts';
 import type { BulkActionId } from './selection.ts';
 
+/** Removed from the job by a person (AIV-P1-465) or withdrawn by the candidate (AIV-P3-014): off the job's ranking. */
+const offJob = (stage: Stage) => stage === 'removed' || stage === 'withdrawn';
+
 /**
  * An assessed candidate's figures, with the missing critical competencies and the competencies a Round 1 interview
  * should investigate (AIV-P1-114) by name.
@@ -247,12 +250,12 @@ export function toCandidateRows(
   // Every row of a claims-only band shows the band's first and last positions in "#"; the order stays assessment's.
   const bands = bandPositions(live);
   return sorted.map((r) =>
-    r.score && r.stage !== 'removed' ? { ...r, score: { ...r.score, ...tiedRank(r.score, bands) } } : r,
+    r.score && !offJob(r.stage) ? { ...r, score: { ...r.score, ...tiedRank(r.score, bands) } } : r,
   );
 }
 
 /**
- * The job's ranking without anyone removed from the job (AIV-P1-465), the others numbered again in the assessment's
+ * The job's ranking without anyone removed from the job (AIV-P1-465) or withdrawn (AIV-P3-014), the others numbered again in the assessment's
  * own order, which stays as it is: removal changes the view, never the ranking (AGENTS.md 1.5). Every rank, band, total
  * and status line a screen, export or tool shows is read from these rows.
  */
@@ -260,8 +263,8 @@ export function onJobRanking<R extends { candidateId: string; rank: number }>(
   ranking: readonly R[],
   applicants: readonly { personId: string; stage: Stage }[],
 ): R[] {
-  const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
-  return ranking.filter((r) => !removed.has(r.candidateId)).map((r, i) => ({ ...r, rank: i + 1 }));
+  const off = new Set(applicants.filter((a) => offJob(a.stage)).map((a) => a.personId));
+  return ranking.filter((r) => !off.has(r.candidateId)).map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
 /**
@@ -269,7 +272,7 @@ export function onJobRanking<R extends { candidateId: string; rank: number }>(
  * "#1 of 4" on every screen (AIV-P1-488), never the count of those with a score.
  */
 export const listedCount = (applicants: readonly { stage: Stage }[]) =>
-  applicants.filter((a) => a.stage !== 'removed').length;
+  applicants.filter((a) => !offJob(a.stage)).length;
 
 /**
  * Each claims-only band's first and last positions in the job's ranking, by the band's `from` (AIV-P1-244,
@@ -292,9 +295,8 @@ export function tiedRank(
   return tie.to > tie.from ? { rank: tie.from, tiedTo: tie.to } : { rank };
 }
 
-/** The rows on the job (AIV-P1-465): every view, count and chart reads these; "Stage: Removed" shows the rest. */
-export const liveRows = <T extends { stage: Stage }>(rows: readonly T[]) =>
-  rows.filter((row) => row.stage !== 'removed');
+/** The rows on the job (AIV-P1-465): every view, count and chart reads these; "Stage: Removed" shows the removed. */
+export const liveRows = <T extends { stage: Stage }>(rows: readonly T[]) => rows.filter((row) => !offJob(row.stage));
 export const removedRows = <T extends { stage: Stage }>(rows: readonly T[]) =>
   rows.filter((row) => row.stage === 'removed');
 

@@ -86,6 +86,7 @@ describe('AllPeople', () => {
             row('p-3', 'Hala Saleh', [place('Senior AI Engineer', 'pool', 'in_pool')]),
             row('p-4', 'Imran Qureshi', [place('Data Engineer, Marketplace', 'closed', 'assessing')]),
             row('p-5', null, []),
+            row('p-6', 'Huda Al Mansoori', [place('Senior AI Engineer', 'stage', 'withdrawn')]),
           ],
         },
       }),
@@ -95,6 +96,8 @@ describe('AllPeople', () => {
     expect(cell('Hala').textContent).toContain('Talent pool, from Senior AI Engineer');
     expect(cell('Imran').textContent).toContain('Data Engineer, Marketplace · Job closed');
     expect(cell('Name not read yet').textContent).toContain('Not on a job');
+    // AIV-P3-014: a candidate's own withdrawal reads as theirs.
+    expect(cell('Huda').textContent).toContain('Senior AI Engineer · Withdrawn by the candidate');
     expect(screen.queryByText(/backed by evidence/)).toBeNull();
     // A person on no job has no profile to open.
     expect(within(cell('Name not read yet')).queryByRole('link')).toBeNull();
