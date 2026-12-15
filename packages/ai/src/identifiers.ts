@@ -118,7 +118,50 @@ const TRAIT = [
 // shortcut: an Arabic name elsewhere, or past the first 300 characters of its line, is removed only when the record
 // holds it, and an email counts as a line the name matched only when a name part stands alone in it
 // (sara.qahtani@, not alqahtani@); widen if pilot CVs need. The bound and the leading Arabic check keep the lookbehinds linear on long lines.
-const ARABIC_WORDS = String.raw`\p{sc=Arabic}+(?:[ \t]+\p{sc=Arabic}+){1,3}`;
+// A line holding a job-title or sentence word is a work fact, not the name written in Arabic (AIV-P1-550).
+// shortcut: a short list of common title and connective words, not a name test; a title without one still reads as a
+// name and is removed (over-removal, never a leak); widen from pilot CVs. The record's own Arabic name is matched by
+// `name` whatever the words.
+const TITLE_WORDS = [
+  'مهندس',
+  'مهندسة',
+  'مدير',
+  'مديرة',
+  'مطور',
+  'مطورة',
+  'محلل',
+  'محللة',
+  'مصمم',
+  'مصممة',
+  'مستشار',
+  'مستشارة',
+  'خبير',
+  'خبيرة',
+  'رئيس',
+  'رئيسة',
+  'قائد',
+  'قائدة',
+  'أول',
+  'خلفية',
+  'برمجيات',
+  'مواطن',
+  'مواطنة',
+  'مقيم',
+  'مقيمة',
+  'وهو',
+  'وهي',
+  'هو',
+  'هي',
+  'في',
+  'من',
+  'على',
+  'مع',
+  'لمدة',
+  'قاد',
+  'بنى',
+  'أدار',
+];
+const ARABIC_WORDS = String.raw`(?!(?:\p{sc=Arabic}+[ \t]+){0,3}(?:${TITLE_WORDS.join('|')})(?!\p{sc=Arabic}))\p{sc=Arabic}+(?:[ \t]+\p{sc=Arabic}+){1,3}`;
 const FIELD_END = String.raw`(?=${GAP}(?:$|[\n·•|,،;–-]))`;
 const arabicNameOf = (recordName: string) =>
   String.raw`(?=\p{sc=Arabic})(?:${[

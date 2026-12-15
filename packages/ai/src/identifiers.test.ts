@@ -552,6 +552,26 @@ describe('Feature: Protected traits never reach the model', () => {
     expect(cvText(text, 'cv', [name])).toBe(text),
   );
 
+  // AIV-P1-550. SAFETY: mutation check: removed the title-word lookahead from ARABIC_WORDS -> the first three rows
+  // failed (title and "وهو مواطن" became [CANDIDATE]); removed the Arabic name alternative -> the name rows failed.
+  it.each([
+    ['Daniel Novak\nمهندس خلفية أول\nHe is a Czech national.', '[CANDIDATE]\nمهندس خلفية أول\nHe is a Czech national.'],
+    ['Daniel Novak\nقاد فريق المنصة لمدة سنتين', '[CANDIDATE]\nقاد فريق المنصة لمدة سنتين'],
+    ['Daniel Novak\nوهو مواطن\nDubai', '[CANDIDATE]\nوهو مواطن\nDubai'],
+    ['Daniel Novak\nدانيال نوفاك\nمهندس خلفية أول', '[CANDIDATE]\n[CANDIDATE]\nمهندس خلفية أول'],
+    ['دانيال نوفاك\nمهندس خلفية أول\nDaniel Novak', '[CANDIDATE]\nمهندس خلفية أول\n[CANDIDATE]'],
+    ['Daniel Novak · مهندس خلفية أول', '[CANDIDATE] · مهندس خلفية أول'],
+  ])('Scenario: Arabic work facts stay and only the person goes: %s', (text, expected) =>
+    expect(cvText(text, 'cv', ['Daniel Novak'])).toBe(expected),
+  );
+
+  it('removes the Arabic name when the record holds it, beside a title', () => {
+    expect(cvText('كريم ناصر\nمهندس خلفية أول', 'cv', ['كريم ناصر'])).toBe('[CANDIDATE]\nمهندس خلفية أول');
+    expect(cvText('مهندس خلفية أول\nكريم ناصر', 'cv', ['Karim Nasser', 'كريم ناصر'])).toBe(
+      'مهندس خلفية أول\n[CANDIDATE]',
+    );
+  });
+
   // SAFETY: mutation check: dropped the (?<!${LOCAL}) lookbehind from EMAIL -> this test timed out (quadratic scan)
   it('scans a long unbroken run once, so it finishes', () => {
     const run = 'a'.repeat(120_000);
