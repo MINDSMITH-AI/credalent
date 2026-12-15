@@ -35,8 +35,9 @@ let workspaceId: string;
 const ASSESSED = ['Maria Santos', 'Priya Nair'];
 // Rows 3 to 30: assessed on a weaker item, so they rank after the two.
 const OTHERS = Array.from({ length: 28 }, (_, i) => `Synthetic applicant ${String(i + 3).padStart(2, '0')}`);
-const ROW_25 = 'Synthetic applicant 25';
-const ROW_24 = 'Synthetic applicant 24';
+// The last two rows of the first page (six a page, AIV-P1-551), below the fold at this viewport.
+const ROW_6 = 'Synthetic applicant 06';
+const ROW_5 = 'Synthetic applicant 05';
 
 const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
   name,
@@ -137,13 +138,13 @@ const box = (page: Page, name: string) => table(page).getByRole('checkbox', { na
 // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
 const tick = (page: Page, name: string) => expect(() => box(page, name).check({ timeout: 1000 })).toPass();
 
-/** The ranking's first page: 25 of the 30 rows, the assessed ones first (AIV-P1-322, AIV-P1-551 pages at 25). */
+/** The ranking's first page: 6 of the 30 rows, the assessed ones first (AIV-P1-322, AIV-P1-551 pages at 6). */
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(26); // 25 rows and the header's "Select all"
+  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(7); // 6 rows and the header's "Select all"
 }
 
 /** Scrolls down to `name`'s row and ticks it, as a person does. */
@@ -154,7 +155,7 @@ async function scrollAndTick(page: Page, name: string) {
 
 test('Scenario: Bulk actions open their preview and work for an admin recruiter', async ({ page }) => {
   await openRanking(page);
-  await table(page).getByRole('checkbox', { name: 'Select all 25 shown' }).focus();
+  await table(page).getByRole('checkbox', { name: 'Select all 6 shown' }).focus();
   for (const name of ASSESSED) {
     await expect(async () => {
       await page.keyboard.press('Tab');
@@ -212,20 +213,23 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
 });
 
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> the
-// "Invite to interview" outline failed (row 25 showed "Round 1, not scheduled yet" after the reload)
+// "Invite to interview" outline failed (a ticked row on the scrolled page showed "Round 1, not scheduled yet" after the reload; re-run on the 6-row page, 15 Dec 2026)
 for (const action of ['Invite to interview', 'Add to decision pack']) {
   test(`Scenario Outline: The preview card is visible and focused on a scrolled ranking (${action})`, async ({
     page,
   }) => {
     await openRanking(page);
-    await scrollAndTick(page, ROW_25);
-    await scrollAndTick(page, ROW_24);
+    // Six rows no longer fill a tall window: shrink it so the page really scrolls, which is what this outline is about.
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await scrollAndTick(page, ROW_6);
+    await scrollAndTick(page, ROW_5);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await bar(page).getByRole('button', { name: action }).click();
     await expect(preview(page).getByRole('heading')).toBeVisible();
     // Nothing changed without a confirm (AGENTS.md 1.5): the server's ranking, reloaded, shows no choice and no pack.
     await page.reload();
-    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(26);
-    for (const name of [ROW_25, ROW_24]) {
+    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(7);
+    for (const name of [ROW_6, ROW_5]) {
       const row = table(page).getByRole('row').filter({ hasText: name });
       // Still their own next step, unchanged: a confirmed choice or pack would replace it.
       await expect(row).toContainText('Request evidence');

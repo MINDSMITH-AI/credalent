@@ -12,7 +12,7 @@
 //   evidence gap and next action; "Up to", stage, verified, suggestion, "Weight on Strong
 //   evidence", "Missing critical evidence" and "Last scored" are in the Columns menu (AIV-P1-165 §9, AIV-P1-263);
 // - a candidate not assessed has a dash and "Not yet scored", never 0 or an empty bar; 0 of 100 is drawn as a score;
-// - 25 rows a page with Previous and Next under the table (no artboard draws paging); the selection keeps rows on every
+// - 6 rows a page with Previous and Next under the table, as the approved ranking reference draws it (1–6 of 22, 1 / 4); the selection keeps rows on every
 //   page: "Select all N shown" ticks the page, "Select all N matching" every row the filters match, and the bar says how
 //   many selected are not on this page; "Clear selection" empties it;
 // - selection and the bulk bar (AIV-P1-036) use the shared DataTable and BulkActionBar: the bar is its own region above

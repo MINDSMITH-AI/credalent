@@ -66,6 +66,7 @@ export function useRankingController({
     ),
   );
   // The review table's page (from 0): client state, back to the first page whenever the filters or sort change.
+  // shortcut: the page is component state, so Back from a profile returns to page 1; put it in the URL beside the list params if recruiters ask.
   const [pageAsked, setPage] = useState(0);
   const setListState = (next: { filters: RankingFilters; sort: RankingSort }) => {
     setList(next);

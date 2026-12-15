@@ -19,7 +19,7 @@ test('Scenario Outline: Every bulk preview on the ranking says "Nothing changes 
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(9);
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(7); // six a page and Select all
   for (const name of ['Sara Al Qahtani', 'Daniel Novak']) await tick(table, name);
   for (const action of ['Invite to interview', 'Add to decision pack', 'Request evidence']) {
     await bar(page).getByRole('button', { name: action }).click();

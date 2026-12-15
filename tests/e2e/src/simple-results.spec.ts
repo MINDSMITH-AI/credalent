@@ -33,8 +33,9 @@ test('Scenario: the summary and everyone highest first in one table, with no ver
   await expect(
     table.getByRole('img', { name: `${sara.backed} of 100 backed by evidence · up to ${sara.upTo} if claims hold` }),
   ).toBeVisible();
-  // Lower-ranked candidates stay listed: all 8 assessed, those needing evidence included (AGENTS.md 1.5).
-  await expect(rows).toHaveCount(8);
+  // Lower-ranked candidates stay listed: all 8 assessed, those needing evidence included (AGENTS.md 1.5), six a page.
+  await expect(rows).toHaveCount(6);
+  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
   // One list: each name is one link on the page.
   await expect(page.getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveCount(1);
   await expect(page.getByRole('main')).not.toContainText(/\d%\s?match|% best/);
@@ -45,7 +46,9 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await signIn(page, { email: AP });
   const table = await openResults(page);
   const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
-  await expect(rows).toHaveCount(8);
+  const everyone = page.getByText('Showing 1–6 of 8 · 8 assessed');
+  await expect(rows).toHaveCount(6);
+  await expect(everyone).toBeVisible();
   // One Tab stop; the arrow keys move and select (All, Interview, Verify first, …), wrapping at the ends.
   await page.getByRole('radio', { name: /^All/ }).focus();
   await page.keyboard.press('ArrowRight');
@@ -67,7 +70,8 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await expect(rows.nth(0)).toContainText('Arjun Menon');
   await expect(rows.nth(0).getByRole('cell').filter({ hasText: /^2$/ })).toHaveCount(1);
   await page.keyboard.press('ArrowRight');
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(6);
+  await expect(everyone).toBeVisible();
 });
 
 test('Scenario: a row’s details open by keyboard, and no URL carries a name', async ({ page }) => {
