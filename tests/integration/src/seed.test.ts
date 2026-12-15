@@ -245,6 +245,8 @@ describe('Scenario Outline: An invalid SEED_ADMIN_EMAILS entry is refused before
   });
 });
 
+const LISTED = 'older.admin@example.com';
+
 describe('Scenario: Seeding a fresh database', () => {
   let workspaceId: string;
   // Scenario: Seeding a fresh database finishes (exits within 60 seconds); a hang fails here, not in CI's job timeout.
@@ -1035,9 +1037,27 @@ describe('Scenario: Seeding a fresh database', () => {
         from (select id from candidates.person where workspace_id = ${workspaceId} order by id limit 1) a,
           (select id from candidates.person where workspace_id = ${workspaceId} order by id offset 1 limit 1) b`);
 
+      // AIV-P1-123: a listed admin whose active workspace is an older one has the reseeded demo active afterwards.
+      // SAFETY: mutation check: removed the switchWorkspace loop in seedDemo -> this test failed (active was the older one)
+      const lister = await createIdentity(app, { trustedIssuer: SEED_ISSUER }).upsertUserFromIdToken({
+        issuer: SEED_ISSUER,
+        subject: 'older-admin',
+        email: LISTED,
+        emailVerified: true,
+        displayName: null,
+      });
+      const older = await workspaces.createWorkspace({
+        name: 'Older Agency',
+        company: 'Older Agency',
+        hiringFocus: 'several',
+        creatorUserId: lister.id,
+      });
+      expect(await workspaces.activeWorkspace(lister.id)).toBe(older.id);
+
       // SAFETY: mutation check: dropped the merge delete from deleteSyntheticPeople -> this test failed (merge_survivor_fk)
-      const reseeded = await seedDemo(app, { appEnv: 'local', reset: true });
+      const reseeded = await seedDemo(app, { appEnv: 'local', reset: true, adminEmails: LISTED });
       expect(reseeded).not.toBe(workspaceId);
+      expect(await workspaces.activeWorkspace(lister.id)).toBe(reseeded);
       const left = (table: string) =>
         count(sql`select count(*) as n from ${sql.raw(table)} where workspace_id = ${workspaceId}`);
       expect(await count(sql`select count(*) as n from workspaces.workspace where id = ${workspaceId}`)).toBe(0);
@@ -1372,6 +1392,23 @@ describe('Scenario: Listed emails become admins of the demo workspace', () => {
     expect(await snapshot()).toEqual(before);
     expect((await adminsOf(demo)).map((r) => r.email)).toEqual([OWNER, SECOND]);
     expect(await addedFor(demo)).toBe(2);
+  });
+
+  // AIV-P1-123: the pointer is the demo on a plain top-up too (the reset case is under "drops and reseeds").
+  // SAFETY: mutation check: removed the switchWorkspace loop in seedDemo -> this test failed (active was the older one)
+  it('Scenario: A listed admin of an older workspace has the demo active after seeding', async () => {
+    const workspaces = createWorkspaces(app, createAudit(app));
+    const demo = await seedDemo(app, { appEnv: 'local', adminEmails: SECOND });
+    const second = await userIdOf(SECOND);
+    const older = await workspaces.createWorkspace({
+      name: 'Older Agency',
+      company: 'Older Agency',
+      hiringFocus: 'several',
+      creatorUserId: second,
+    });
+    expect(await workspaces.activeWorkspace(second)).toBe(older.id);
+    expect(await seedDemo(app, { appEnv: 'local', adminEmails: SECOND })).toBe(demo);
+    expect(await workspaces.activeWorkspace(second)).toBe(demo);
   });
 
   it('Scenario: A later real sign-in with that email lands in the seeded workspace', async () => {
