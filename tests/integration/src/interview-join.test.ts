@@ -743,29 +743,80 @@ describe('Scenario: The row lock re-checks the interview (AIV-P1-307)', () => {
   });
 });
 
-describe('Scenario: A withdrawal moves the link and may leave two open (AIV-P1-307)', () => {
-  // Note: `lockRound` in withdrawInterviewer already holds the target row, so the extra row lock in moveLinks is not separately
-  // observable here: removing it left this test green (checked). The test proves the wait and that both links stay open.
-  it('moving a link waits on the target row and, when the target has its own open link, keeps both working', async () => {
+const openLinks = async (...ids: string[]) =>
+  await admin.execute(
+    sql`select id from interviews.candidate_links where revoked_at is null
+      and interview_id in (${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+  );
+
+describe('Scenario: One interview page link per round (AIV-P1-316)', () => {
+  // SAFETY: mutation check: issue revoked the earlier links of the interview, not of the round -> this test failed
+  it("a second panellist row's link replaces the first: exactly one link opens the page", async () => {
+    const first = await newInterview('Daniel Novak');
+    const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
+      interviews.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second panellist' }),
+    );
+    const one = await issue(first);
+    const two = await issue(second);
+    expect(await pages.openJoin(one)).toBeNull();
+    expect(await pages.openJoin(two)).not.toBeNull();
+    expect(await openLinks(first, second)).toHaveLength(1);
+    // The round has a link, so both panellists' rows show it.
+    expect((await list(AYESHA, w1, [first, second])).toSorted()).toEqual([first, second].toSorted());
+  });
+
+  it('two links issued at once for one round leave one open', async () => {
+    const first = await newInterview('Daniel Novak');
+    const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
+      interviews.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second panellist' }),
+    );
+    await Promise.all([issue(first), issue(second)]);
+    expect(await openLinks(first, second)).toHaveLength(1);
+  });
+
+  it('withdrawing a panellist keeps the one link, now on the remaining interview', async () => {
     const first = await newInterview('Daniel Novak');
     const token = await issue(first);
     const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
       interviews.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second panellist' }),
     );
-    const own = await issue(second);
-    const held = await holdRow(second);
-    let settled = false;
-    const withdrawing = as(AYESHA, w1, (ctx) => interviews.withdrawInterviewer(ctx, first, 'Travelling that day')).then(
-      () => (settled = true),
-    );
-    await pause(400);
-    expect(settled).toBe(false);
-    await held.commit();
-    await withdrawing;
-    // Owner decision (AIV-P1-316, #1131, follows): the candidate never loses access, so both stay open for the one round.
+    await as(AYESHA, w1, (ctx) => interviews.withdrawInterviewer(ctx, first, 'Travelling that day'));
     expect((await link(token))?.interview_id).toBe(second);
     expect(await pages.openJoin(token)).not.toBeNull();
-    expect(await pages.openJoin(own)).not.toBeNull();
+    expect(await openLinks(first, second)).toHaveLength(1);
+  });
+
+  // Mutation check run and NOT caught: without lockRound in withdrawInterviewer this still passed (the interleaving is timing-dependent); the lock order is held by reading the code (AIV-P1-316, review of #1577).
+  it('issuing and withdrawing on one round at once both finish and leave one open link', async () => {
+    for (let i = 0; i < 5; i++) {
+      const first = await newInterview(`Daniel Novak ${i}`);
+      const token = await issue(first);
+      const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
+        interviews.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second panellist' }),
+      );
+      // The later-added row is the one withdrawn, so its id sorts after the one that stays.
+      await Promise.all([
+        issue(first),
+        as(AYESHA, w1, (ctx) => interviews.withdrawInterviewer(ctx, second, 'Travelling that day')),
+      ]);
+      expect(await openLinks(first, second)).toHaveLength(1);
+      expect(token).toBeTruthy();
+    }
+  });
+
+  // SAFETY: mutation check: dropped candidate_links_one_open_per_round -> this test failed
+  it('the database refuses a second open link for the same round', async () => {
+    const first = await newInterview('Daniel Novak');
+    await issue(first);
+    await expect(
+      admin.execute(sql`insert into interviews.candidate_links
+        (id, workspace_id, interview_id, application_id, round, token_hash, created_at, expires_at)
+        select gen_random_uuid(), workspace_id, interview_id, application_id, round, repeat('a', 64), created_at, expires_at
+        from interviews.candidate_links where interview_id = ${first}`),
+    ).rejects.toThrow(/candidate_links_one_open_per_round/);
   });
 });
 

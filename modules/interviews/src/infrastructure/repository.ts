@@ -85,8 +85,7 @@ export function interviewStore(tx: Tx): InterviewStore {
         .from(interview)
         .where(and(eq(interview.workspaceId, workspaceId), eq(interview.id, to)))
         .for('update');
-      // shortcut: a moved link and the target's own link can both be open for one round; issue links per round
-      // (AIV-P1-316, #1131) when this matters. Both stay open on purpose: the candidate must never lose access.
+      // One open link per round (AIV-P1-316): `to` has none of its own, so the move never makes a second.
       await tx
         .update(candidateLinks)
         .set({ interviewId: to })

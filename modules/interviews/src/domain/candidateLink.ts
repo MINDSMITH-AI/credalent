@@ -14,7 +14,11 @@ const OPEN_AFTER_HOURS = 2;
 export type CandidateLink = {
   id: string;
   workspaceId: string;
+  /** The interview whose page the link opens; moves to a remaining panellist's when its interviewer is withdrawn. */
   interviewId: string;
+  /** With `round`, what the link belongs to (AIV-P1-316): one open link per candidate application and round. */
+  applicationId: string;
+  round: number;
   tokenHash: string;
   createdAt: Date;
   expiresAt: Date;

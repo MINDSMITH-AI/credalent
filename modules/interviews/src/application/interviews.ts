@@ -922,6 +922,8 @@ export function interviewUseCases(ports: Ports) {
       const { interview, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
       if (!ports.auditPanel) throw new Error('The panel audit is not wired in this app');
+      // The round's rows first, as `issue` takes them: one order, no deadlock (AIV-P1-316).
+      await storeFor(ctx.tx).lockRound(ctx.workspaceId, interview.applicationId, interview.round);
       const others = (await roundOf(ctx, interview)).filter((other) => other.id !== interview.id);
       if (!others.length) throw new InterviewError('panel_last');
       if (

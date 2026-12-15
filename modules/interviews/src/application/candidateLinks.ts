@@ -21,13 +21,13 @@ import type { Scope } from './slot.ts';
 /** The links over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type LinkStore = {
   /**
-   * Locks the interview's row, then stores the link and revokes the interview's earlier ones, so one link is open at a
-   * time (two issues at once queue behind each other). Null, storing nothing, when the locked row is no longer a
+   * Locks the round's interviews, then stores the link and revokes the round's earlier ones, so one link is open
+   * per round (two issues at once queue; the unique index is the last guard). Null, storing nothing, when the locked row is no longer a
    * scheduled interview at `scheduledAt` (a reschedule, withdrawal or cancel got there first); else true when an earlier
    * open link was revoked.
    */
   issue(link: CandidateLink, at: Date, scheduledAt: Date): Promise<boolean | null>;
-  /** Which of these interviews have a link open at `at`: not revoked, not expired. */
+  /** Which of these interviews are of a round that has a link open at `at`: not revoked, not expired. */
   openFor(workspaceId: string, interviewIds: string[], at: Date): Promise<string[]>;
   findByHash(workspaceId: string, tokenHash: string): Promise<CandidateLink | null>;
   /** Stores the tick once: false when it was already stored. */
@@ -68,6 +68,8 @@ export function linkUseCases(ports: LinkPorts) {
           id: ports.newId(),
           workspaceId: ctx.workspaceId,
           interviewId,
+          applicationId: interview.applicationId,
+          round: interview.round,
           tokenHash: hash,
           createdAt,
           expiresAt,
