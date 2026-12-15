@@ -16,7 +16,7 @@ import {
   createCatalogueReads,
   createJobs,
 } from '@credalent/jobs/composition';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import {
   CANDIDATES,
@@ -188,7 +188,10 @@ export async function seedDemo(
   // of those, not the demo (ADR-009 point 4). A rerun that finds the demo already active adds no audit entry.
   for (const id of adminIds)
     if ((await workspaces.activeWorkspace(id)) !== workspaceId)
-      await workspaces.switchWorkspace({ userId: id }, workspaceId);
+      // An admin removed from the demo is not made a member again, so the switch is refused: leave their pointer alone.
+      await workspaces.switchWorkspace({ userId: id }, workspaceId).catch((e: unknown) => {
+        if (!(e instanceof ForbiddenError)) throw e;
+      });
 
   // AIV-P1-067: each design job as the design shows it, on the seed clock so a reseed writes the same dates: added
   // on its own date, each rubric version saved and sent by the recruiter and approved by the job's hiring owner, then moved to its stage.

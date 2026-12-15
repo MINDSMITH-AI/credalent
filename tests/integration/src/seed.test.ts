@@ -1411,6 +1411,27 @@ describe('Scenario: Listed emails become admins of the demo workspace', () => {
     expect(await workspaces.activeWorkspace(second)).toBe(demo);
   });
 
+  // SAFETY: mutation check: removed the ForbiddenError catch in seedDemo -> this test failed (the seed threw)
+  it('Scenario: A listed admin removed from the demo does not stop the seed, and keeps their pointer', async () => {
+    const workspaces = createWorkspaces(app, createAudit(app));
+    const demo = await seedDemo(app, { appEnv: 'local', adminEmails: SECOND });
+    const second = await userIdOf(SECOND);
+    const older = await workspaces.createWorkspace({
+      name: 'Older Agency 2',
+      company: 'Older Agency 2',
+      hiringFocus: 'several',
+      creatorUserId: second,
+    });
+    await admin.execute(
+      sql`update workspaces.member set status = 'removed' where workspace_id = ${demo} and user_id = ${second}`,
+    );
+    expect(await seedDemo(app, { appEnv: 'local', adminEmails: SECOND })).toBe(demo);
+    expect(await workspaces.activeWorkspace(second)).toBe(older.id);
+    await admin.execute(
+      sql`update workspaces.member set status = 'active' where workspace_id = ${demo} and user_id = ${second}`,
+    );
+  });
+
   it('Scenario: A later real sign-in with that email lands in the seeded workspace', async () => {
     const tenant = 'https://tenant.credalent.example';
     const demo = await seedDemo(app, { appEnv: 'local', adminEmails: OWNER });
