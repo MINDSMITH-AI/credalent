@@ -131,7 +131,10 @@ function Candidate({
       </div>
       <div className="border-t border-border p-4">
         {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-        <Link href={profileHref(row.personId, ready.jobId) as Route} className="text-label text-action underline">
+        <Link
+          href={profileHref(row.personId, ready.jobId) as Route}
+          className="inline-flex min-h-11 items-center text-label text-action-text underline"
+        >
           {t('detail.profile')}
         </Link>
       </div>
