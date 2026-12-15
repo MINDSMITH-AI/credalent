@@ -10,8 +10,7 @@ import { emailCheckAllowed } from './limit.ts';
 import { startSignIn } from './startSignIn.ts';
 
 /**
- * The sign-in page's first step (AIV-P1-531): an address that has an account goes to sign-in with it as the login hint;
- * one that has none goes to the create-workspace page, so nobody picks between the two. Google and "Forgot password?"
+ * The sign-in page's first step (AIV-P1-531): an address that has an account goes to the tenant's sign-in; one that has none goes to the create-workspace page, so nobody picks between the two. Google and "Forgot password?"
  * skip the check.
  * Account enumeration: this tells a caller whether an address has an account, and only that (no body, no log). It is
  * limited to 10 asks a minute per address; past it the caller is sent to the tenant like an existing account, which
@@ -26,6 +25,10 @@ export const continueWithEmail = publicEntry(
     if (!email.success) redirect(signInHref(next) as Route);
     if ((await emailCheckAllowed()) && !(await getIdentity().emailExists(email.data)))
       redirect(signUpPath(next) as Route);
+    // The address decided the route here and goes no further: ops.spec's guard keeps every email out of request URLs, and a
+    // `login_hint` would put it in the tenant's authorize URL. shortcut: the tenant asks for the email again; send the
+    // hint (and relax that guard for the tenant's origin) only on the owner's word.
+    form.delete('email');
     return startSignIn(form);
   },
 );
