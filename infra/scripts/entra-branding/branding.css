@@ -56,8 +56,9 @@ a:focus:hover {
   html:not([dir='rtl']) .ext-vertical-split-main-section > * {
     direction: ltr;
   }
+  /* !important: Entra's own atomic class sets the form cell to vertical-align: top and wins otherwise. */
   .ext-vertical-split-main-section > * {
-    vertical-align: middle;
+    vertical-align: middle !important;
   }
   .ext-vertical-split-background-image-container {
     width: 50%;
