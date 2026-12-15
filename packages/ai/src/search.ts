@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import type { Db, Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
-import { and, cosineDistance, eq, lt, sql } from 'drizzle-orm';
+import { and, cosineDistance, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { AiClient } from './client.ts';
 import { redactSources, type Identifiers } from './identifiers.ts';
 import { chunk } from './infrastructure/schema.ts';
@@ -65,6 +65,21 @@ const ofOwner = (workspaceId: string, ownerModule: string, ownerId: string) =>
 /** Deletes every vector a module owns in the workspace, in the caller's workspace-scoped transaction (a purge). */
 export async function removeModuleVectors(tx: Tx, workspaceId: string, ownerModule: string): Promise<void> {
   await tx.delete(chunk).where(and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule)));
+}
+
+/** Deletes the vectors of these owners, in the caller's workspace-scoped transaction (erasure, AIV-P1-405). */
+export async function removeOwnersInTx(
+  tx: Tx,
+  workspaceId: string,
+  ownerModule: string,
+  ownerIds: string[],
+): Promise<void> {
+  if (!ownerIds.length) return;
+  await tx
+    .delete(chunk)
+    .where(
+      and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule), inArray(chunk.ownerId, ownerIds)),
+    );
 }
 
 export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 'embed'>; now: () => Date }) {
