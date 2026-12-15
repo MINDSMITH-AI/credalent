@@ -658,7 +658,7 @@ describe('Feature: Portal submissions become evidence (AIV-P1-042)', () => {
     expect((await portal.openPortal(token))?.answers).toEqual([]);
 
     const [entry] = await admin.execute<{ actor_type: string; actor_id: string; after: unknown; note: string | null }>(
-      sql`select actor_type, actor_id, after, note from audit.entry where action = 'evidence_request.submission_deleted'`,
+      sql`select actor_type, actor_id, after, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note from audit.entry where action = 'evidence_request.submission_deleted'`,
     );
     expect(entry).toMatchObject({
       actor_type: 'candidate',

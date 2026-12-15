@@ -157,8 +157,12 @@ export function auditCsv(
     return action === 'member.invited' && t.has(role) ? t(role) : t(`auditTrail.actions.${action}`);
   };
   const zone = zoneLabel(timeZone);
-  const reason = ({ action, note }: JobTrailEntry) =>
-    note?.trim() ? note : t(action === 'rubric.approved' ? 'auditTrail.noReasonApproval' : 'auditTrail.noReason');
+  const reason = ({ action, note, noteRemoved }: JobTrailEntry) =>
+    noteRemoved
+      ? t('auditTrail.noteRemoved')
+      : note?.trim()
+        ? note
+        : t(action === 'rubric.approved' ? 'auditTrail.noReasonApproval' : 'auditTrail.noReason');
   const rows = [
     (
       ['time', 'timeLocal', 'action', 'madeBy', 'actorType', 'kind', 'about', 'reason', 'change', 'entryId'] as const

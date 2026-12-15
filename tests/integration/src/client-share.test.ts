@@ -100,7 +100,7 @@ const shareWith = (recipients: { name: string; email: string }[], alongside?: ()
 const shareRows = () => admin.execute<Record<string, unknown>>(sql`select * from decisions.pack_share`);
 const packAudits = (action: string) =>
   admin.execute<{ actor_type: string; actor_id: string; note: string | null; after: Record<string, unknown> }>(
-    sql`select actor_type, actor_id, note, after from audit.entry where action = ${action} order by occurred_at, id`,
+    sql`select actor_type, actor_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, after from audit.entry where action = ${action} order by occurred_at, id`,
   );
 
 /** Everything that could reach a candidate: notifications.* and every outbox but the decisions one. */

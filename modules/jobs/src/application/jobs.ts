@@ -889,7 +889,8 @@ export function jobsUseCases({
         action: 'rubric.returned',
         subject: { type: 'rubric_version', id: versionId },
         before: { status: version.status },
-        after: { status: 'returned', jobId: job.id, version: version.version, note: returnNote, actingAs },
+        note: returnNote,
+        after: { status: 'returned', jobId: job.id, version: version.version, actingAs },
       });
     },
 

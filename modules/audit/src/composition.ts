@@ -5,7 +5,12 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { auditUseCases } from './application/audit.ts';
 import type { AuditContract } from './contracts/index.ts';
-import { auditStore, insertPlatformEntry, selectPlatformEntries } from './infrastructure/repository.ts';
+import {
+  auditStore,
+  deletePersonNotes,
+  insertPlatformEntry,
+  selectPlatformEntries,
+} from './infrastructure/repository.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createAudit(db: Db, now: () => Date = () => new Date()): AuditContract {
@@ -20,3 +25,10 @@ export function createAudit(db: Db, now: () => Date = () => new Date()): AuditCo
     now,
   });
 }
+
+/**
+ * Deletes the text of every audit note about a person (ADR-025), in the caller's `withWorkspace` transaction: their
+ * entries stay with actor, time, action and opaque ids, and read "Removed on request". Not authorised itself: erasure
+ * (AIV-P1-406) calls it once a person approved the request. Returns how many notes went.
+ */
+export const eraseNotesOf = deletePersonNotes;

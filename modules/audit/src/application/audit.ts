@@ -7,6 +7,7 @@ import {
   type JobTrailEntry,
   type NewEntry,
   type NewPlatformEntry,
+  personOf,
   type PlatformEntry,
   type PlatformEntryFilter,
   type PlatformEntryPage,
@@ -17,7 +18,8 @@ import {
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type AuditStore = {
-  insert(entry: AuditEntry): Promise<void>;
+  /** With `personNote`, the note is stored in `audit.note` under that id and person, and the entry references it. */
+  insert(entry: AuditEntry, personNote?: { id: string; personId: string }): Promise<void>;
   listFor(workspaceId: string, subject: Subject): Promise<AuditEntry[]>;
   /** The job's trail (`JOB_TRAIL_ACTIONS`), oldest first. */
   listForJob(workspaceId: string, job: { jobId: string; resultIds: readonly string[] }): Promise<JobTrailEntry[]>;
@@ -60,7 +62,9 @@ export function auditUseCases({ storeFor, inWorkspace, insertPlatform, readPlatf
         after: after ?? null,
         correlationId: correlationId ?? null,
       };
-      await storeFor(tx).insert(entry);
+      // A note about a person is stored apart, so erasing them removes its text (ADR-025).
+      const personId = personOf(input);
+      await storeFor(tx).insert(entry, personId && entry.note !== null ? { id: newId(), personId } : undefined);
     },
 
     listFor(workspaceId: string, subject: Subject, within?: { tx: Tx }): Promise<AuditEntry[]> {

@@ -1455,7 +1455,7 @@ describe('Feature: Spent AI budget delays CV parsing instead of failing it (AIV-
 const nameOf = async (personId: string) => (await as(w1, (ctx) => candidates.getPerson(ctx, personId)))?.displayName;
 const renames = (personId: string) =>
   admin.$client.unsafe(
-    `select actor_type, note from audit.entry where action = 'candidate.renamed' and subject_id = '${personId}'`,
+    `select actor_type, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note from audit.entry where action = 'candidate.renamed' and subject_id = '${personId}'`,
   );
 const promptText = () => JSON.stringify(models.map((m) => m.doGenerateCalls.map((c) => c.prompt)));
 

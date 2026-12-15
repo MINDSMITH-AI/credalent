@@ -1058,8 +1058,10 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
         (result) => result.count,
         (error: unknown) => (error instanceof DbQueryError ? error.code : String(error)),
       );
+      // A person's audit note is inserted and deleted on erasure, never changed (ADR-025).
       const noUpdate =
         name === 'audit.entry' ||
+        name === 'audit.note' ||
         name === 'assessment.result' ||
         name === 'assessment.interview_change' ||
         name === 'assessment.first_pass' ||

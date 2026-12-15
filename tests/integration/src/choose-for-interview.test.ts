@@ -93,7 +93,7 @@ const interviewsOf = (name: string) =>
     from interviews.interview where application_id = ${idOf(name)}`);
 const auditsOf = (name: string) =>
   admin.execute<{ actor: string; at: Date; note: string; before: unknown; after: unknown }>(sql`
-    select actor_id as actor, occurred_at as at, note, before, after from audit.entry
+    select actor_id as actor, occurred_at as at, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, before, after from audit.entry
     where action = 'application.stage_changed' and subject_type = 'application' and subject_id = ${idOf(name)}
     order by seq`);
 /**

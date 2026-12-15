@@ -81,7 +81,7 @@ const stageOf = async (personId: string) =>
   (await as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, jobId))).find((a) => a.personId === personId)?.stage;
 const stageAudits = () =>
   admin.execute<{ actor_type: string; actor_id: string; note: string; before: unknown; after: unknown }>(
-    sql`select actor_type, actor_id, note, before, after from audit.entry
+    sql`select actor_type, actor_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, before, after from audit.entry
       where action = 'application.stage_changed' order by occurred_at, id`,
   );
 
@@ -318,7 +318,7 @@ describe('Scenario: Record decisions, and No candidate is contacted', () => {
   it('Scenario: Each decision is audited with its own reason, and stored with it', async () => {
     const reasons = { [sara]: WHY, [arjun]: ARJUN_WHY, [huda]: HUDA_WHY };
     const audited = await admin.execute<{ subject_id: string; note: string }>(
-      sql`select subject_id, note from audit.entry where action = 'decision.recorded'`,
+      sql`select subject_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note from audit.entry where action = 'decision.recorded'`,
     );
     expect(Object.fromEntries(audited.map((e) => [e.subject_id, e.note]))).toEqual(reasons);
     const stored = await admin.execute<{ candidate_id: string; note: string }>(
@@ -446,7 +446,7 @@ describe('Feature: Record hire completion and count interviews per completed hir
       select ${w1}, gen_random_uuid(), ${jobId} from generate_series(1, 2)`);
     expect(await as(ZAID, w1, (ctx) => decisions.recordHire(ctx, hireSara()))).toEqual({ recordedAt: NOW });
     const [entry] = await admin.execute<{ actor_id: string; occurred_at: Date; note: string; subject_id: string }>(
-      sql`select actor_id, occurred_at, note, subject_id from audit.entry where action = 'hire.recorded'`,
+      sql`select actor_id, occurred_at, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note, subject_id from audit.entry where action = 'hire.recorded'`,
     );
     expect([entry?.actor_id, new Date(entry?.occurred_at ?? 0).getTime(), entry?.note, entry?.subject_id]).toEqual([
       ZAID,

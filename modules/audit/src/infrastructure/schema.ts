@@ -21,6 +21,8 @@ export const entry = audit
       subjectType: text('subject_type').notNull(),
       subjectId: uuid('subject_id').notNull(),
       note: text(),
+      // A note about a person lives in audit.note (ADR-025), which erasure deletes; no foreign key, so it can go.
+      noteId: uuid('note_id'),
       before: jsonb().$type<Values>(),
       after: jsonb().$type<Values>(),
       correlationId: uuid('correlation_id'),
@@ -40,9 +42,28 @@ export const entry = audit
       // re-add it NOT VALID by hand.
       check(
         'entry_note_check',
-        sql`${t.action} not in ('score.changed', 'decision.recorded', 'ai_budget.changed', 'evidence.contradiction_resolved', 'evidence.level_changed', 'application.stage_changed', 'job.closed', 'job.reopened', 'hire.recorded', 'workspace.connector_enabled', 'workspace.connector_disabled', 'rubric.approved') or coalesce(btrim(${t.note}), '') <> ''`,
+        sql`${t.action} not in ('score.changed', 'decision.recorded', 'ai_budget.changed', 'evidence.contradiction_resolved', 'evidence.level_changed', 'application.stage_changed', 'job.closed', 'job.reopened', 'hire.recorded', 'workspace.connector_enabled', 'workspace.connector_disabled', 'rubric.approved') or coalesce(btrim(${t.note}), '') <> '' or ${t.noteId} is not null`,
       ),
       tenantPolicy('entry_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The text of an entry's note about a person (ADR-025): deletable, unlike audit.entry, so erasing the person
+// (AIV-P1-406) removes it while the entry keeps actor, time, action and opaque ids. aivera_app may insert, read and
+// delete, never update (migration 0083_note); not append-only, so the append-only test leaves it out by name.
+export const note = audit
+  .table(
+    'note',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      personId: uuid('person_id').notNull(),
+      text: text().notNull(),
+    },
+    (t) => [
+      index('note_person_idx').on(t.workspaceId, t.personId),
+      tenantPolicy('note_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

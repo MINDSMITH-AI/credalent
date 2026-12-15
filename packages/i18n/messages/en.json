@@ -3517,6 +3517,7 @@
       "invitation": "Invited member"
     },
     "noReason": "No reason recorded",
+    "noteRemoved": "Removed on request",
     "noReasonApproval": "No reason recorded (approved before a reason was required)",
     "decisions": {
       "advance": "Advance",
