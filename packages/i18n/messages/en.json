@@ -6752,6 +6752,7 @@
     "saved": "Saved. Open the link in the email again to finish.",
     "incomplete": "For each item, add a link, a file or a note, or tick that you would rather walk through it in the interview.",
     "invalid": "Something here could not be used. Check that each link starts with https:// and try again.",
+    "deleteFailed": "We could not delete this yet. Nothing was changed. Try again.",
     "failed": "That did not go through. Try again in a moment.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "gone": "This link has expired. Reply to the email and the recruiter will send a new one.",

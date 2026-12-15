@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { AiUnavailable, createAiClient, fakeProvider, type AiProvider } from '@credalent/ai';
-import { createSearchIndex } from '@credalent/ai/search';
+import { createSearchIndex, removeOwnersInTx } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
@@ -164,7 +164,7 @@ describe('Scenario: Unchanged text is not re-embedded', () => {
 });
 
 describe('Scenario: Deleting an owner removes its vectors', () => {
-  it("removeOwner leaves no chunk for Sara Al Qahtani's evidence item and keeps the others", async () => {
+  it("removeOwnersInTx leaves no chunk for Sara Al Qahtani's evidence item and keeps the others", async () => {
     const owners = async () =>
       (
         await withWorkspace(app, w1, (tx) =>
@@ -172,7 +172,10 @@ describe('Scenario: Deleting an owner removes its vectors', () => {
         )
       ).map((r) => r.owner);
     expect(await owners()).toContain(SARA_HARNESS);
-    await indexWith(conceptProvider().provider).removeOwner(w1, 'evidence', SARA_HARNESS);
+    // AIV-P1-405: called from another workspace's scope with this workspace's id and item, it removes nothing there.
+    await withWorkspace(app, w2, (tx) => removeOwnersInTx(tx, w1, 'evidence', [SARA_HARNESS]));
+    expect(await owners()).toContain(SARA_HARNESS);
+    await withWorkspace(app, w1, (tx) => removeOwnersInTx(tx, w1, 'evidence', [SARA_HARNESS]));
     expect(await owners()).not.toContain(SARA_HARNESS);
     expect(await owners()).toContain(HUDA_OCR);
   });

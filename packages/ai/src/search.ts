@@ -173,10 +173,5 @@ export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 
           .limit(searchLimit(limit));
       });
     },
-
-    /** Deletes every vector of the owner (a deletion request). */
-    async removeOwner(workspaceId: string, ownerModule: string, ownerId: string): Promise<void> {
-      await withWorkspace(db, workspaceId, (tx) => tx.delete(chunk).where(ofOwner(workspaceId, ownerModule, ownerId)));
-    },
   };
 }
