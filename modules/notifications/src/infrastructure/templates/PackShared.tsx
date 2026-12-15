@@ -6,7 +6,6 @@ import {
   CopyLink,
   EmailLayout,
   Heading,
-  paragraphs,
   Required,
   requiredText,
   StatusLine,
@@ -22,8 +21,8 @@ import type { TemplateContext } from './render.ts';
 // (DESIGN.md); the footer's reason names a shared shortlist, not workspace membership (the client has no account).
 // AIV-P1-551, from the owner-approved agency invitation (15 Dec 2026), which no artboard draws yet: the role title is the
 // header's heading (in the agency's colour band when it has one) in place of the artboard's body heading; a greeting by
-// the recipient's name; the recruiter's own note in place of the standard introduction when they wrote one that names
-// nobody on the job (the web app decides; otherwise the standard one), then the count of candidates; a line asking the
+// the recipient's name; the standard introduction (the recruiter's free-text note stays on the shortlist page behind the
+// link: an email cannot be taken back, AGENTS.md 1.2); a line asking the
 // recipient to keep the email and its link to themselves; the recruiter's signature with the agency's name. The button
 // reads "Review the shortlist". The subject and every line still carry the job and counts only (AGENTS.md 1.2, 1.9).
 
@@ -39,16 +38,14 @@ export function packShared(data: PackSharedData, { t, layout, sender }: Template
   const status = t(`${k}.status`);
   const detail = t(`${k}.detail`);
   const greeting = data.recipientName ? t(`${k}.greeting`, { name: data.recipientName }) : t(`${k}.greetingNoName`);
-  const intro = data.note
-    ? [...paragraphs(data.note), t(`${k}.count`, { count: data.count, jobTitle: data.jobTitle })]
-    : [
-        t(`${k}.intro`, {
-          sender: sender.name,
-          workspace: sender.workspace,
-          count: data.count,
-          jobTitle: data.jobTitle,
-        }),
-      ];
+  const intro = [
+    t(`${k}.intro`, {
+      sender: sender.name,
+      workspace: sender.workspace,
+      count: data.count,
+      jobTitle: data.jobTitle,
+    }),
+  ];
   const body = t(`${k}.body`, { competencies: data.competencies });
   const confidential = t(`${k}.confidential`);
   const callout = t(`${k}.callout`);

@@ -31,7 +31,9 @@ describe('Workspace branding (AIV-P2-077)', () => {
     const base = { name: 'Harbour Talent', accent: 'ink', logoFileId: null };
     expect(parseBranding({ ...base, brandColor: ' #ffda33 ' }).brandColor).toBe('#FFDA33');
     for (const bad of ['red', '#fff', '#12345G', 'ffda33', 'url(x)', '#FFDA33;color:red', 'javascript:1'])
-      expect(() => parseBranding({ ...base, brandColor: bad })).toThrow('Use a colour like #FFDA33.');
+      expect(() => parseBranding({ ...base, brandColor: bad })).toThrow(
+        'Enter a colour as # followed by six hex digits.',
+      );
   });
 
   it('gives every colour a foreground that reaches 4.5:1, dark on yellow and light on burgundy', () => {

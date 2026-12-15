@@ -86,7 +86,9 @@ export function EvidenceRowDetail({
             const state = skillState(row.cells[column.competencyId]);
             const card = evidence.cards.find((c) => c.competencyId === column.competencyId);
             const backing = card?.items.filter((i) => i.highlighted) ?? [];
-            const claims = card?.items.filter((i) => !i.highlighted) ?? [];
+            const claims = card?.items.filter((i) => !i.highlighted && i.own?.provenance === 'claim') ?? [];
+            // Inspected work that does not reach the needed level is not a claim: it has its own label.
+            const inspected = card?.items.filter((i) => !i.highlighted && i.own?.provenance !== 'claim') ?? [];
             return (
               <li key={column.competencyId} className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -103,6 +105,7 @@ export function EvidenceRowDetail({
                   </span>
                 )}
                 {backing.length > 0 && <Lines title={t('detail.supported')} items={backing} />}
+                {inspected.length > 0 && <Lines title={t('detail.inspected')} items={inspected} />}
                 {claims.length > 0 && <Lines title={t('detail.claims')} items={claims} />}
                 {state === 'none' && <p className="text-meta text-text-2">{t('detail.missing')}</p>}
                 {state !== 'supported' && (

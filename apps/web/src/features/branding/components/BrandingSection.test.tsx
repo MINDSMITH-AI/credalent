@@ -90,6 +90,6 @@ describe('Scenario: An agency colour (ADR-016 point 8)', () => {
     expect(screen.getByText('Text on this colour is dark, contrast 13.4 to 1.')).toBeTruthy();
     cleanup();
     show(view({ brandColorText: 'red', brandColorInvalid: true }));
-    expect(screen.getByRole('alert').textContent).toBe('Use a colour like #FFDA33.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter a colour as # followed by six hex digits.');
   });
 });

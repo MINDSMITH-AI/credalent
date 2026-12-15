@@ -29,7 +29,14 @@ import {
   SuccessBanner,
 } from '@credalent/ui';
 import { initials } from '@/features/shell/domain/shell.ts';
-import { ACCENTS, BRAND_PRESETS, type Accent, type BrandingSectionView } from '../domain/branding.ts';
+import {
+  ACCENTS,
+  BRAND_INK,
+  BRAND_PRESETS,
+  brandForeground,
+  type Accent,
+  type BrandingSectionView,
+} from '../domain/branding.ts';
 
 const row = 'flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4';
 const titleCol = 'flex min-w-0 flex-[1_1_280px] flex-col gap-0.5';
@@ -182,23 +189,23 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              {BRAND_PRESETS.map((colour) => (
-                <button
-                  key={colour}
-                  type="button"
-                  disabled={!canEdit}
-                  aria-label={t('brand.preset', { colour })}
-                  aria-pressed={view.brandColor === colour}
-                  onClick={() => view.onBrandColor(colour)}
-                  style={{ backgroundColor: colour }}
-                  className="size-11 cursor-pointer rounded-control border border-border-strong aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-action"
-                />
+              {BRAND_PRESETS.map((colour, index) => (
+                <BrandScope key={colour} color={colour} onColor={brandForeground(colour)} className="flex">
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    aria-label={t('brand.preset', { n: index + 1 })}
+                    aria-pressed={view.brandColor === colour}
+                    onClick={() => view.onBrandColor(colour)}
+                    className="size-11 cursor-pointer rounded-control border border-border-strong aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-action bg-agency"
+                  />
+                </BrandScope>
               ))}
               <input
                 type="color"
                 aria-label={t('brand.picker')}
                 disabled={!canEdit}
-                value={view.brandColor ?? '#000000'}
+                value={view.brandColor ?? BRAND_PRESETS[0]}
                 onChange={(event) => view.onBrandColor(event.target.value)}
                 className="size-11 cursor-pointer rounded-control border border-border-strong bg-transparent p-0.5"
               />
@@ -229,7 +236,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
                 ? t('brand.invalid')
                 : view.brandColor && view.onBrand
                   ? t('brand.text', {
-                      tone: t(view.onBrand === '#000000' ? 'brand.dark' : 'brand.light'),
+                      tone: t(view.onBrand === BRAND_INK ? 'brand.dark' : 'brand.light'),
                       ratio: view.contrast.toFixed(1),
                     })
                   : t('brand.none')}

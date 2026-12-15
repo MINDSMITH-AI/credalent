@@ -2,6 +2,7 @@
 // workspaces module's; the logo rules here run in the browser before the upload and on the server before the save.
 import {
   ACCENTS,
+  BRAND_INK,
   BRAND_PRESETS,
   DEFAULT_ACCENT,
   brandColorSchema,
@@ -12,7 +13,7 @@ import {
 } from '@credalent/workspaces';
 import type { DirectUpload } from '@/features/files';
 
-export { ACCENTS, BRAND_PRESETS, DEFAULT_ACCENT, brandForeground, contrastRatio };
+export { ACCENTS, BRAND_INK, BRAND_PRESETS, DEFAULT_ACCENT, brandForeground, contrastRatio };
 export type { Accent, Branding };
 
 /** The smallest side of a raster logo, in pixels (the Settings artboard: "Square, at least 256 px."). */
@@ -114,10 +115,9 @@ export const brandingView = (b: Branding): BrandingView => ({
   onBrand: b.brandColor && brandForeground(b.brandColor),
 });
 
-/** What was typed in the colour box as a stored colour: `#RRGGBB` upper case, null when it is not one. A leading # is optional. */
+/** What was typed in the colour box as a stored colour: `#RRGGBB` upper case, null when it is not one. */
 export function parseBrandColor(typed: string): string | null {
-  const text = typed.trim();
-  const parsed = brandColorSchema.safeParse(text.startsWith('#') ? text : `#${text}`);
+  const parsed = brandColorSchema.safeParse(typed.trim());
   return parsed.success ? parsed.data : null;
 }
 

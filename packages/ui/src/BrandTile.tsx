@@ -72,7 +72,7 @@ export function BrandTile({ label, initials, logoSrc, accent, brand = false, siz
       <img
         src={logoSrc}
         alt={label}
-        className={`${SIZE[size]} flex-none object-contain ${brand === 'inverse' ? 'bg-white p-0.5' : ''}`}
+        className={`${SIZE[size]} flex-none object-contain ${brand === 'inverse' ? 'bg-surface p-0.5' : ''}`}
       />
     );
   return (

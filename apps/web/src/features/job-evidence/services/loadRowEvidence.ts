@@ -11,7 +11,7 @@ import { getFiles } from '@/server/files';
 import { getApprovedRubricReads } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 
-const input = z.object({ candidateId: z.uuid(), jobId: z.uuid() });
+const input = z.strictObject({ candidateId: z.uuid(), jobId: z.uuid() });
 
 /**
  * One row of the Evidence page, opened: the candidate's evidence by competency as the profile builds it

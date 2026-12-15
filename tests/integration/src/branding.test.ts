@@ -352,7 +352,7 @@ describe('AIV-P2-078: branded email', () => {
 
     const { html, plainText } = sent[0]?.content ?? { html: '', plainText: '' };
     const logo = `https://credalent.example/l/logo/${createLogoLinks(key).token(w1, w1Branding.logoFileId ?? '')}`;
-    expect(html).toContain(`src="${logo}" alt="Gulf Talent Partners logo"`);
+    expect(html).toContain(`src="${logo}" alt="GT"`);
     expect(html).toContain('background-color:#0B3D5C');
     expect(html).not.toContain('#8A4B08');
     expect(html).toMatch(/font-weight:700;color:#142343">Gulf Talent Partners<\/td>/);

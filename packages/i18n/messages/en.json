@@ -2937,10 +2937,10 @@
       "label": "Agency colour",
       "note": "Your client’s pack, its invitation email and your candidate pages use this colour. Credalent’s own screens, scores, evidence and status colours never change.",
       "hex": "Colour code",
-      "hexHint": "Like #FFDA33",
-      "invalid": "Use a colour like #FFDA33.",
+      "hexHint": "#FFDA33",
+      "invalid": "Enter a colour as # followed by six hex digits.",
       "picker": "Pick a colour",
-      "preset": "Use {colour}",
+      "preset": "Use preset colour {n}",
       "none": "No agency colour: the accent above is used.",
       "text": "Text on this colour is {tone}, contrast {ratio} to 1.",
       "dark": "dark",
@@ -3588,7 +3588,10 @@
     "title": "Application links",
     "direct": "Direct link",
     "linkedin": "LinkedIn link",
-    "copy": { "direct": "Copy direct link", "linkedin": "Copy LinkedIn link" },
+    "copy": {
+      "direct": "Copy direct link",
+      "linkedin": "Copy LinkedIn link"
+    },
     "copied": "{which} copied.",
     "copyFailed": "The link was not copied. Select it and copy it by hand.",
     "help": "Copy the LinkedIn application link and use it as the external application website when posting this job on LinkedIn. Applications received through this link will be labelled LinkedIn in your Inbox and on this job. Credalent does not post to LinkedIn for you.",
@@ -6621,8 +6624,7 @@
       "previous": "Previous page",
       "nextPage": "Next page",
       "pages": "Pages",
-      "noMatch": "No candidate matches this filter or search.",
-      "expand": "Show {name}’s evidence by skill"
+      "noMatch": "No candidate matches this filter or search."
     },
     "action": {
       "request": "Request",
@@ -6644,7 +6646,8 @@
       "sources": "Sources",
       "weight": "{value, number}% of the score",
       "request": "Request:",
-      "profile": "Open the full profile"
+      "profile": "Open the full profile",
+      "inspected": "Inspected work below the needed level"
     }
   },
   "authorshipChecks": {

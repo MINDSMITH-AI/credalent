@@ -38,7 +38,10 @@
       "compositePrimaryKeys": {
         "inbox_consumer_message_id_pk": {
           "name": "inbox_consumer_message_id_pk",
-          "columns": ["consumer", "message_id"]
+          "columns": [
+            "consumer",
+            "message_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -47,7 +50,9 @@
           "name": "inbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"notifications\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"notifications\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -167,7 +172,9 @@
           "name": "message_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"notifications\".\"message\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"notifications\".\"message\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         },
@@ -175,14 +182,18 @@
           "name": "message_delivery_report_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["aivera_app"],
+          "to": [
+            "aivera_app"
+          ],
           "using": "provider_message_id = nullif(current_setting('app.provider_message_id', true), '')"
         },
         "message_delivery_report_mark": {
           "name": "message_delivery_report_mark",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["aivera_app"],
+          "to": [
+            "aivera_app"
+          ],
           "using": "provider_message_id = nullif(current_setting('app.provider_message_id', true), '')",
           "withCheck": "provider_message_id = nullif(current_setting('app.provider_message_id', true), '')"
         }
@@ -285,7 +296,10 @@
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "dedupe_key"]
+          "columns": [
+            "workspace_id",
+            "dedupe_key"
+          ]
         }
       },
       "policies": {
@@ -293,7 +307,9 @@
           "name": "outbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"notifications\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"notifications\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         },
@@ -301,14 +317,18 @@
           "name": "outbox_relay_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["aivera_relay"],
+          "to": [
+            "aivera_relay"
+          ],
           "using": "true"
         },
         "outbox_relay_mark": {
           "name": "outbox_relay_mark",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["aivera_relay"],
+          "to": [
+            "aivera_relay"
+          ],
           "using": "true",
           "withCheck": "true"
         }

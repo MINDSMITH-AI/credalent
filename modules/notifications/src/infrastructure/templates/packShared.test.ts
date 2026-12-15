@@ -74,21 +74,12 @@ describe('pack-shared template', () => {
     expect(html).toContain('Review the shortlist');
   });
 
-  it("greets the recipient by name and puts the recruiter's note in place of the standard introduction", async () => {
-    const note = 'Three strong people for the evaluation work.\n\nI would start with the first two.';
-    const { html, text } = await renderEmail('pack-shared', { ...data, recipientName: 'Huda Client', note }, ctx);
-    for (const body of [html, text]) {
-      expect(body).toContain('Hello Huda Client,');
-      expect(body).toContain('Three strong people for the evaluation work.');
-      expect(body).toContain('I would start with the first two.');
-      expect(body).toContain(
-        'The shortlist for Senior AI Engineer has 3 candidates. Open it to choose who to interview.',
-      );
-      expect(body).not.toContain('prepared a shortlist of 3');
-    }
-    // The plain text holds every line the HTML shows, in its order.
-    expect(text.indexOf('Hello Huda Client,')).toBeLessThan(text.indexOf('Three strong people'));
-    expect(text.indexOf('I would start')).toBeLessThan(text.indexOf('Review the shortlist:'));
+  it('greets the recipient by name above the standard introduction, and takes no free text', async () => {
+    const { html, text } = await renderEmail('pack-shared', { ...data, recipientName: 'Huda Client' }, ctx);
+    for (const body of [html, text]) expect(body).toContain('Hello Huda Client,');
+    expect(text.indexOf('Hello Huda Client,')).toBeLessThan(text.indexOf('Review the shortlist:'));
+    // SAFETY: mutation check: re-adding a `note` field to packSharedData -> this assertion failed (free text accepted)
+    expect(packSharedData.safeParse({ ...data, note: 'The top one has 412 of 460 commits.' }).success).toBe(false);
   });
 
   it('states the expiry as what to act before, asks to keep it private, and signs with the recruiter and agency', async () => {

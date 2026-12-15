@@ -18,8 +18,8 @@ const person = (i: number, request: RequestLine): EvidenceRow => ({
 });
 // 15 not asked, 3 waiting: two pages of ten.
 const rows = [
-  ...Array.from({ length: 15 }, (_, i) => person(i, { status: 'none' })),
-  ...Array.from({ length: 3 }, (_, i) => person(15 + i, { status: 'sent', sentAt: null })),
+  ...Array.from({ length: 30 }, (_, i) => person(i, { status: 'none' })),
+  ...Array.from({ length: 3 }, (_, i) => person(30 + i, { status: 'sent', sentAt: null })),
 ];
 const data: Extract<JobEvidenceData, { status: 'ready' }> = {
   status: 'ready',
@@ -28,7 +28,7 @@ const data: Extract<JobEvidenceData, { status: 'ready' }> = {
   columns: [{ competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 100 }],
   rows,
   requests: true,
-  read: { count: 18, total: 18, unread: 0, all: 'yes' },
+  read: { count: 33, total: 33, unread: 0, all: 'yes' },
 };
 const setup = (load = vi.fn()) => renderHook(() => useEvidenceMatrixController(data, load));
 
@@ -41,21 +41,21 @@ describe('useEvidenceMatrixController', () => {
     expect(result.current.rows).toHaveLength(8);
     act(() => result.current.onFilter('waiting'));
     expect(result.current.page).toBe(0);
-    expect(result.current.rows.map((r) => r.personId)).toEqual(['p15', 'p16', 'p17']);
-    act(() => result.current.onQuery('candidate 16'));
-    expect(result.current.rows.map((r) => r.personId)).toEqual(['p16']);
+    expect(result.current.rows.map((r) => r.personId)).toEqual(['p30', 'p31', 'p32']);
+    act(() => result.current.onQuery('candidate 31'));
+    expect(result.current.rows.map((r) => r.personId)).toEqual(['p31']);
   });
 
   // SAFETY: mutation check: scope built from the page's rows -> this test failed (10 selected, not 15)
   it('the header checkbox ticks every filtered candidate not yet asked, on every page, and nobody already asked', () => {
     const { result } = setup();
-    expect(result.current.scope).toBe(15);
+    expect(result.current.scope).toBe(30);
     act(() => result.current.onToggleScope());
-    expect(result.current.selectedRows).toHaveLength(15);
+    expect(result.current.selectedRows).toHaveLength(30);
     expect(result.current.selectedRows.every((r) => r.request?.status === 'none')).toBe(true);
     // Ticks last across pages.
     act(() => result.current.onPage(1));
-    expect(result.current.selectedRows).toHaveLength(15);
+    expect(result.current.selectedRows).toHaveLength(30);
     act(() => result.current.onToggleScope());
     expect(result.current.selectedRows).toHaveLength(0);
   });

@@ -121,7 +121,6 @@ export function useSendShortlistController(
           jobId: page.jobId,
           candidateIds: page.rows.filter((r) => ticked.has(r.candidateId)).map((r) => r.candidateId),
           recipientName: recipients[0]?.name.trim() ?? '',
-          note,
         })
         .then(setEmailPreview, () => setEmailPreview({ status: 'off' }));
     },

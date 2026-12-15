@@ -264,11 +264,6 @@ export const packSharedData = z.strictObject({
   answerBy: z.iso.date().optional(),
   /** "Hello Huda,": the recipient's name as the recruiter gave it (AIV-P1-551); absent, "Hello,". */
   recipientName: z.string().trim().min(1).max(120).optional(),
-  /**
-   * The recruiter's own note, in place of the standard introduction (AIV-P1-551). The caller passes it only when it
-   * names nobody on the job (the web app's `invitationNote`), so the email still carries no candidate (AGENTS.md 1.2).
-   */
-  note: z.string().trim().min(1).max(1000).optional(),
 });
 export type PackSharedData = z.infer<typeof packSharedData>;
 

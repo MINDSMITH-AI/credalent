@@ -340,7 +340,15 @@ describe('EvidenceMatrix', () => {
         name: 'Arabic and bilingual NLP',
         weightPercent: 40,
         lead: { strength: 'supporting', provenance: 'claim' },
-        items: [{ id: 'i2', excerpt: 'Bilingual search', source: 'CV, page 1', highlighted: false, own: null }],
+        items: [
+          {
+            id: 'i2',
+            excerpt: 'Bilingual search',
+            source: 'CV, page 1',
+            highlighted: false,
+            own: { strength: 'supporting', provenance: 'claim' },
+          },
+        ],
         sources: [],
         claimOnly: true,
         limits: [],

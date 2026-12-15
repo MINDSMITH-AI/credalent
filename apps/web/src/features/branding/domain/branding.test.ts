@@ -80,7 +80,8 @@ describe('hardToSeeOnWhite', () => {
     const view = brandingView({ name: 'Harbour Talent', accent: 'ink', logoFileId: null, brandColor: '#FFDA33' });
     expect(view).toMatchObject({ brandColor: '#FFDA33', onBrand: '#000000' });
     expect(brandingView({ name: 'x', accent: 'ink', logoFileId: null, brandColor: null }).onBrand).toBeNull();
-    expect(parseBrandColor('ffda33')).toBe('#FFDA33');
+    expect(parseBrandColor('#ffda33')).toBe('#FFDA33');
+    expect(parseBrandColor('ffda33')).toBeNull();
     expect(parseBrandColor(' #7a2a5e ')).toBe('#7A2A5E');
     expect(parseBrandColor('#12')).toBeNull();
     expect(parseBrandColor('red')).toBeNull();

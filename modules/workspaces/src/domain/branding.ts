@@ -15,7 +15,7 @@ export const brandColorSchema = z
   .string()
   .trim()
   .transform((v) => v.toUpperCase())
-  .pipe(z.string().regex(HEX, { error: 'Use a colour like #FFDA33.' }));
+  .pipe(z.string().regex(HEX, { error: 'Enter a colour as # followed by six hex digits.' }));
 
 /** The preset brand colours Settings offers beside the picker: examples of an agency's identity, none is a default. */
 export const BRAND_PRESETS = ['#FFDA33', '#7A2A5E', '#0B3D5C', '#0F766E', '#15803D', '#C2410C'] as const;

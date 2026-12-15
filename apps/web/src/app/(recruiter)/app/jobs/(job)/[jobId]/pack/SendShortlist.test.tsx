@@ -188,7 +188,6 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
       jobId: id(9),
       candidateIds: [id(1), id(2), id(3)],
       recipientName: 'Huda Client',
-      note: 'Three strong people.',
     });
     const email = await within(card).findByRole('region', { name: 'The email' });
     expect(email.textContent).toContain('huda@example.com');

@@ -13,8 +13,8 @@ import { env } from '@/server/env';
 import { getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
-import { invitationNote, type EmailPreviewState } from '../domain/emailPreview.ts';
-import { clientViewOf, NOTE_MAX, sharePath } from '../domain/pack.ts';
+import type { EmailPreviewState } from '../domain/emailPreview.ts';
+import { clientViewOf, sharePath } from '../domain/pack.ts';
 import { answerByChoices, reusablePackId, sendShortlistSchema, simpleViewOf, type SendResult } from '../domain/send.ts';
 import { previewIn } from './loadPack.ts';
 import { shortlistIn } from './loadSendShortlist.ts';
@@ -43,7 +43,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       const header = await getJobs().getJobHeader(ctx, jobId);
       if (!header) return 'notFound';
       // The ranking now, so the order and the figures are the server's, never the browser's.
-      const { rows: ranked, applicants, notAssessed, unscored } = await shortlistIn(ctx, jobId);
+      const { rows: ranked, applicants, notAssessed } = await shortlistIn(ctx, jobId);
       const members = ranked.filter((r) => candidateIds.includes(r.candidateId));
       if (members.length !== new Set(candidateIds).size) return { status: 'error', error: 'invalid' };
       const t = await getTranslations(defaultLocale, timeZone);
@@ -80,10 +80,6 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       );
       const email = getNotifications();
       const sender = email && (await senderFor(ctx));
-      const emailNote = invitationNote(
-        note,
-        [...ranked, ...unscored].map((r) => r.name),
-      );
       const { links } = await decisions.sharePack(
         ctx,
         {
@@ -118,7 +114,6 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
                     answerBy,
                     recipientName: recipients.find((r) => r.email.toLowerCase() === share.clientEmail.toLowerCase())
                       ?.name,
-                    ...(emailNote && { note: emailNote }),
                   },
                 },
               );
@@ -161,7 +156,6 @@ const previewInput = z.strictObject({
   jobId: z.uuid(),
   candidateIds: z.array(z.uuid()).min(1).max(50),
   recipientName: z.string().trim().max(120),
-  note: z.string().trim().max(NOTE_MAX),
 });
 const DAY_MS = 86_400_000;
 
@@ -176,22 +170,18 @@ export async function previewShortlistEmail(input: unknown): Promise<EmailPrevie
   const parsed = previewInput.safeParse(input);
   const preview = getEmailPreview();
   if (!parsed.success || !preview || !getNotifications()) return { status: 'off' };
-  const { jobId, candidateIds, recipientName, note } = parsed.data;
+  const { jobId, candidateIds, recipientName } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx): Promise<EmailPreviewState> => {
       const header = await getJobs().getJobHeader(ctx, jobId);
       if (!header) return { status: 'off' };
       await getWorkspaces().authorize(ctx, 'pack.prepare', { jobId, clientId: header.job.clientId });
-      const { rows, unscored } = await shortlistIn(ctx, jobId);
+      const { rows } = await shortlistIn(ctx, jobId);
       const count = rows.filter((r) => candidateIds.includes(r.candidateId)).length;
       if (count !== new Set(candidateIds).size) return { status: 'off' };
       const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
       const days = (await getWorkspaces().getSettings(ctx)).clientShareLinkDays;
-      const emailNote = invitationNote(
-        note,
-        [...rows, ...unscored].map((r) => r.name),
-      );
       const email = await preview.previewEmail(
         { tx: ctx.tx, workspaceId: ctx.workspaceId },
         'pack-shared',
@@ -199,10 +189,10 @@ export async function previewShortlistEmail(input: unknown): Promise<EmailPrevie
           jobTitle: header.job.title,
           count,
           competencies: rubric?.competencies.length ?? 0,
+          // shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9): it only labels the preview, the share stores its own; take both from one clock when the web app has a port.
           expiresAt: new Date(Date.now() + days * DAY_MS),
           link: `${preview.origin}${sharePath('preview')}`,
           ...(recipientName && { recipientName }),
-          ...(emailNote && { note: emailNote }),
         },
         await senderFor(ctx),
       );

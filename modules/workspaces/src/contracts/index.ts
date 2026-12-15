@@ -84,6 +84,7 @@ export type {
 } from '../domain/settings.ts';
 export {
   ACCENTS,
+  BRAND_INK,
   BRAND_PRESETS,
   DEFAULT_ACCENT,
   brandColorSchema,
