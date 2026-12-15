@@ -41,6 +41,9 @@ const ALLOWED = [
   'code',
   'err.type',
   'err.stack',
+  // The sign-in token's authentication method names (pwd, otp, mfa) and policy value, logged when no second factor shows (AIV-P1-396).
+  'auth.amr',
+  'auth.acr',
   // Per-call AI telemetry (packages/ai): exact keys, so nothing else under these prefixes passes (AIV-P0-027).
   'credalent.ai.operation',
   'credalent.ai.task',

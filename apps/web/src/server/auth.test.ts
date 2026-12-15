@@ -421,6 +421,15 @@ describe('second factor (AIV-P1-396)', () => {
     expect(token).toMatchObject({ google: true, mfaAt: token?.['signedInAt'] });
   });
 
+  // Why Settings stays locked: a tenant sign-in with no second factor logs the method names and acr, nothing personal.
+  it('a tenant sign-in without a second factor logs its amr and acr and none of the identity claims', async () => {
+    silence();
+    const token = await signInWith('entra', { amr: ['pwd'], acr: 'knowledge' });
+    expect(token?.['mfaAt']).toBeUndefined();
+    expect(line()).toMatchObject({ area: 'auth', 'auth.amr': ['pwd'], 'auth.acr': 'knowledge' });
+    expect(raw().join(' ')).not.toMatch(/nadia|haddad|pia\.platform/i);
+  });
+
   // Scenario: An operator's Google console session still ends after an hour with no request: the sign-in sets the
   // operator flag as the tenant's does, and tokenMaxAge gives a flagged token one hour (tested above).
   it("a listed operator's Google sign-in carries the operator flag", async () => {
