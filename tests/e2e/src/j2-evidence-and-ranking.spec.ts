@@ -292,7 +292,15 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await page.goto(`/app/jobs/${jobId}/evidence`);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
   const preview = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
-  const open = () => openPreview(page.getByRole('button', { name: 'Request evidence from 2' }), preview);
+  // AIV-P1-553: the two drafted candidates are ticked in the list; nothing is asked until the preview is confirmed.
+  const list = page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' });
+  // A click before the page hydrates is lost: tick until the bulk button shows the two.
+  await expect(async () => {
+    await list.getByRole('checkbox', { name: 'Select Priya Nair' }).check({ timeout: 1000 });
+    await list.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' }).check({ timeout: 1000 });
+    await expect(page.getByRole('button', { name: 'Request evidence (2)' })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const open = () => openPreview(page.getByRole('button', { name: 'Request evidence (2)' }), preview);
   await open();
   await expectAccessible(page);
   await preview.getByRole('button', { name: 'Cancel' }).click();
@@ -442,10 +450,14 @@ test('J2 nothing on file: an unread CV says so, and a candidate with nothing on 
 
   // The job does not claim every CV was read.
   await page.goto(`/app/jobs/${jobId}/evidence`);
-  await expect(page.getByText('2 of 3 read against the 2 competencies · 1 could not be read')).toBeVisible();
-  // AIV-P1-466: every row with nothing on file offers "Request evidence".
-  await expect(page.getByRole('button', { name: 'Request evidence from Anjali Iyer' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi' })).toBeVisible();
+  await expect(page.getByText('2 of 3 CVs assessed')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^1 unreadable CV/ })).toBeVisible();
+  // AIV-P1-466: every candidate with nothing on file offers "Request evidence" in the panel once chosen.
+  const candidates = page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' });
+  for (const name of ['Anjali Iyer', 'Omar Al Suwaidi']) {
+    await candidates.getByRole('button', { name: new RegExp(name) }).click();
+    await expect(page.getByRole('button', { name: `Request evidence from ${name}` })).toBeVisible();
+  }
 
   // Hala's profile: the CV could not be read, with Re-assess and Ask for another CV.
   await page.goto(`/app/candidates/${people['Hala Saleh']}?job=${jobId}`);

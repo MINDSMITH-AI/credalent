@@ -30,7 +30,8 @@ const data: Extract<JobEvidenceData, { status: 'ready' }> = {
   requests: true,
   read: { count: 33, total: 33, unread: 0, all: 'yes' },
 };
-const setup = (load = vi.fn()) => renderHook(() => useEvidenceMatrixController(data, load));
+const setup = (load = vi.fn(async () => ({ status: 'ready' as const, cards: [] }))) =>
+  renderHook(() => useEvidenceMatrixController(data, load));
 
 describe('useEvidenceMatrixController', () => {
   it('pages through the filtered rows and goes back to page one on a new filter or search', () => {
@@ -77,20 +78,65 @@ describe('useEvidenceMatrixController', () => {
     expect(result.current.selectedRows).toEqual([]);
   });
 
-  it('opens a row, reads its evidence once, closes it, and reads again on retry', async () => {
+  it('chooses the first candidate of the page, reads its evidence once, and reads again on retry', async () => {
     const load = vi.fn(async () => ({ status: 'ready' as const, cards: [] }));
     const { result } = setup(load);
-    act(() => result.current.onExpand('p01'));
-    expect(result.current.expanded.get('p01')).toEqual({ status: 'loading' });
-    await waitFor(() => expect(result.current.expanded.get('p01')).toEqual({ status: 'ready', cards: [] }));
-    expect(load).toHaveBeenCalledWith({ candidateId: 'p01', jobId: data.jobId });
-    act(() => result.current.onExpand('p01'));
-    expect(result.current.expanded.has('p01')).toBe(false);
+    expect(result.current.active?.personId).toBe('p00');
+    await waitFor(() => expect(result.current.evidence).toEqual({ status: 'ready', cards: [] }));
+    expect(load).toHaveBeenCalledWith({ candidateId: 'p00', jobId: data.jobId });
+    act(() => result.current.onActive('p01'));
+    expect(result.current.active?.personId).toBe('p01');
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    act(() => result.current.onActive('p00'));
+    expect(load).toHaveBeenCalledTimes(2);
     load.mockRejectedValueOnce(new Error('offline'));
-    act(() => result.current.onExpand('p02'));
-    await waitFor(() => expect(result.current.expanded.get('p02')).toEqual({ status: 'failed' }));
+    act(() => result.current.onActive('p02'));
+    await waitFor(() => expect(result.current.evidence).toEqual({ status: 'failed' }));
     act(() => result.current.onRetryRow('p02'));
-    await waitFor(() => expect(result.current.expanded.get('p02')).toEqual({ status: 'ready', cards: [] }));
-    expect(load).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(result.current.evidence).toEqual({ status: 'ready', cards: [] }));
+  });
+
+  it('opens the detail screen on a choice, not on an arrow key, and goes back to the list', () => {
+    const { result } = setup(vi.fn(async () => ({ status: 'ready' as const, cards: [] })));
+    act(() => result.current.onActive('p03'));
+    expect(result.current.detailOpen).toBe(false);
+    act(() => result.current.onOpen('p04'));
+    expect(result.current.active?.personId).toBe('p04');
+    expect(result.current.detailOpen).toBe(true);
+    act(() => result.current.onBack());
+    expect(result.current.detailOpen).toBe(false);
+  });
+
+  it('a new filter, search or sort leaves the detail screen, so it is never empty', () => {
+    const { result } = setup();
+    for (const change of [
+      () => result.current.onFilter('waiting'),
+      () => result.current.onQuery('zz'),
+      () => result.current.onSort('name'),
+    ]) {
+      act(() => result.current.onFilter('all'));
+      act(() => result.current.onQuery(''));
+      act(() => result.current.onSort('gap'));
+      act(() => result.current.onOpen('p00'));
+      expect(result.current.detailOpen).toBe(true);
+      act(change);
+      expect(result.current.detailOpen).toBe(false);
+    }
+  });
+
+  it('closes the detail screen when the chosen candidate leaves the list, never showing another’s', () => {
+    const { result } = setup();
+    act(() => result.current.onOpen('p31'));
+    act(() => result.current.onFilter('notAsked'));
+    expect(result.current.detailOpen).toBe(false);
+    act(() => result.current.onOpen('p01'));
+    expect(result.current.detailOpen).toBe(true);
+  });
+
+  it('falls back to the first row of the page when the chosen candidate is on another page', () => {
+    const { result } = setup(vi.fn(async () => ({ status: 'ready' as const, cards: [] })));
+    act(() => result.current.onActive('p03'));
+    act(() => result.current.onPage(1));
+    expect(result.current.active?.personId).toBe('p06');
   });
 });

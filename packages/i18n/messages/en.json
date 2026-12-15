@@ -6529,7 +6529,6 @@
   },
   "jobEvidence": {
     "caption": "Evidence by candidate, biggest gap first",
-    "candidate": "Candidate",
     "unnamed": "Unnamed applicant",
     "requestStatus": {
       "notRequested": "Not sent",
@@ -6547,7 +6546,6 @@
     "error": "We could not load the evidence. Try again.",
     "retry": "Try again",
     "awaitingRubric": "Starts once the scoring guide is approved.",
-    "requestFrom": "{count, plural, =0 {Request evidence} other {Request evidence from #}}",
     "next": {
       "title": "Ready for the next step",
       "body": "Top 10 are assessed. Check the ranking, then choose who to interview.",
@@ -6556,25 +6554,15 @@
       "request": "Request evidence",
       "requestLabel": "Request evidence from those with nothing backed"
     },
-    "skills": "{count, plural, one {# skill} other {# skills}}",
     "percent": "{value, number}%",
     "percentAverage": "{value, number, ::.#}%",
     "count": "{value, number}",
-    "skill": "{name}: {state}",
-    "skillsLabel": "Skills, heaviest first: {list}",
     "select": "Select {name}",
-    "requestRowName": "Request evidence from {name}",
-    "openEvidence": "Open {name}’s evidence",
-    "openEvidenceShort": "Open evidence",
     "basis": {
       "observed": "Observed",
       "notAvailable": "Not yet available"
     },
-    "filter": {
-      "toolbar": "Filter by request"
-    },
     "legend": {
-      "label": "Squares",
       "supported": "Supported",
       "claimed": "Claimed in the CV",
       "none": "Not mentioned"
@@ -6582,61 +6570,48 @@
     "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next.",
     "summary": {
       "title": "Evidence requests",
-      "line": "{count, plural, one {# candidate} other {# candidates}} assessed against {skills, plural, one {# skill} other {# skills}}",
       "cardsLabel": "Show candidates by request status",
-      "requestHint": "Tick candidates not yet asked, or open a row’s Request.",
-      "facts": "Evidence figures",
-      "cvCoverage": "CV coverage {value}",
-      "backed": "{value} backed by work",
-      "sent": "{count, plural, one {# request sent} other {# requests sent}}",
-      "assessed": "{count, plural, one {# candidate assessed} other {# candidates assessed}}",
-      "competencies": "{count, plural, one {# competency assessed} other {# competencies assessed}}"
+      "assessed": "{count, number} of {total, number} CVs assessed",
+      "requests": "{notAsked, number} not asked · {drafts, plural, one {# unsent draft} other {# unsent drafts}} · {sent, number} sent",
+      "checks": "{kind, select, both {{unread, plural, one {# unreadable CV} other {# unreadable CVs}} · {checks, plural, one {# source check} other {# source checks}}} cv {{unread, plural, one {# unreadable CV} other {# unreadable CVs}}} other {{checks, plural, one {# source check} other {# source checks}}}}"
     },
     "status": {
       "notAsked": "Not asked yet",
       "undelivered": "Not delivered",
       "waiting": "Waiting for reply",
-      "replied": "Replied"
-    },
-    "statusHint": {
-      "notAsked": "First request",
-      "undelivered": "Check addresses",
-      "waiting": "Awaiting replies",
-      "replied": "Ready to review"
+      "replied": "Replied",
+      "draft": "Unsent draft"
     },
     "table": {
       "heading": "Candidates",
-      "captionByName": "Evidence by candidate, by name",
       "search": "Search candidates",
       "sort": "Sort",
       "sortGap": "Biggest evidence gap first",
       "sortName": "Name A–Z",
-      "cvCoverage": "CV coverage",
-      "backed": "Backed by work",
-      "status": "Request status",
-      "next": "Next action",
-      "rowFacts": "CV {covers} · backed {backed}",
+      "rowFacts": "{backed} backed · {cvOnly} CV only",
       "selectScope": "{count, plural, =0 {No filtered candidate is waiting for a first request} one {Select the # filtered candidate not yet asked, across pages} other {Select the # filtered candidates not yet asked, across pages}}",
       "selected": "{count, plural, =0 {None selected} other {# selected}}",
       "clear": "Clear selection",
       "range": "{from, number}–{to, number} of {total, number}",
-      "page": "Page {page, number} of {pages, number}",
+      "page": "{page, number} / {pages, number}",
       "previous": "Previous page",
       "nextPage": "Next page",
       "pages": "Pages",
       "noMatch": "No candidate matches this filter or search."
     },
     "action": {
-      "request": "Request",
+      "request": "Request evidence",
       "viewStatus": "View status",
       "viewStatusName": "View status of {name}’s request",
       "checkEmail": "Check email",
       "checkEmailName": "Check email: {name}’s request was not delivered, send it again from My desk",
       "reviewReply": "Review reply",
-      "reviewReplyName": "Review reply from {name}"
+      "reviewReplyName": "Review reply from {name}",
+      "requestName": "Request evidence from {name}",
+      "viewDraft": "View draft",
+      "viewDraftName": "View draft for {name}"
     },
     "detail": {
-      "title": "Evidence by skill",
       "loading": "Loading the evidence by skill…",
       "error": "We could not load this candidate’s evidence. Try again.",
       "supported": "Supported by work",
@@ -6644,10 +6619,30 @@
       "missing": "Nothing on file for this skill yet.",
       "askNext": "Ask next: work that shows {name}.",
       "sources": "Sources",
-      "weight": "{value, number}% of the score",
-      "request": "Request:",
       "profile": "Open the full profile",
       "inspected": "Inspected work below the needed level"
+    },
+    "requestN": "Request evidence ({count, number})",
+    "panel": {
+      "back": "Back to candidates",
+      "coverage": "{value, number}% CV coverage",
+      "ask": "Ask about {name}",
+      "followUp": "Follow up · {count, number}",
+      "backedByWork": "Backed by work · {count, number}",
+      "weight": "Job weight",
+      "split": {
+        "backed": "{value, number}% backed",
+        "cvOnly": "{value, number}% CV only",
+        "unmentioned": "{value, number}% unmentioned"
+      }
+    },
+    "list": {
+      "chosen": "{name} chosen"
+    },
+    "footer": {
+      "average": "Average across {count, plural, one {# candidate} other {# candidates}}",
+      "coverage": "{value} CV coverage",
+      "backed": "{value} backed"
     }
   },
   "authorshipChecks": {

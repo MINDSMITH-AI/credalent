@@ -39,6 +39,9 @@ type AuthorshipChecksProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rows: AuthorshipRow[] };
   /** "Ask them to walk through it live": opens the shared evidence request preview, for admins and recruiters only. */
   onAskLive?: ((row: AuthorshipRow) => void) | undefined;
+  /** Open state kept by the page, so its warning chip can open the panel (AIV-P1-553); else the panel keeps its own. */
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 };
 
 const icon = (Glyph: typeof CheckCheck) => <Glyph aria-hidden="true" className="size-3.5 shrink-0" />;
@@ -56,9 +59,11 @@ const OUTCOMES: Record<AuthorshipRow['check']['outcome'], { tone: ChipTone; icon
   checking: { tone: 'neutral', icon: icon(Hourglass) },
 };
 
-export function AuthorshipChecks({ view, onAskLive }: AuthorshipChecksProps) {
+export function AuthorshipChecks({ view, onAskLive, open: controlled, onOpenChange }: AuthorshipChecksProps) {
   const t = useTranslations('authorshipChecks');
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const body = useId();
   const rows = view.status === 'ready' ? view.rows : [];
   return (
