@@ -22,6 +22,8 @@ export const generateMetadata = screenMetadata('desk');
 //   shows only to admins and recruiters, and a desk with no open job leads with the Empty state's "Add a job" instead;
 // - the assistant strip shows for admins and recruiters only (the ones who can ask); its questions open Ask Credalent
 //   through the shared `useAskAssistant`;
+// - from 1280 px "Needs you" and "Moving on its own" sit left and "Your jobs" in a right rail, so the page does not
+//   stack them into one long scroll (owner, 15 Dec 2026);
 // - what waits on others has no artboard place: it sits under "Needs you" as "Moving on its own", collapsed;
 // - an empty desk points to the demo workspace under "No open jobs yet." (AIV-P1-295, the owner's decision on #1027).
 // Each card's own deviations are in its component's header.
@@ -61,9 +63,15 @@ export default async function DeskPage() {
         coverage={desk.jobs ? mix : null}
         hires={desk.hires}
       />
-      <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
-      <MovingOnItsOwn items={desk.others} />
-      {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
+      {/* From 1280 px the jobs sit in a right rail beside what needs the member, so the page is as tall as the longer
+          column, not both stacked (owner, 15 Dec 2026). Narrow screens keep the one column. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
+          <MovingOnItsOwn items={desk.others} />
+        </div>
+        {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
+      </div>
     </PageLayout>
   );
 }
