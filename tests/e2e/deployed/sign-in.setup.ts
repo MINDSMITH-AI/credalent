@@ -38,6 +38,12 @@ setup('sign in through Entra', async ({ page }) => {
       await demo.click();
       await expect(page.getByRole('button', { name: 'Switch workspace: Meridian Talent' })).toBeVisible();
     }
+  } else {
+    // One workspace: its name is plain text in the top bar, and it must be the demo.
+    await expect(
+      page.getByText('Meridian Talent', { exact: true }).first(),
+      'the only workspace of the signed-in recruiter is not Meridian Talent: is SEED_ADMIN_EMAILS this email?',
+    ).toBeVisible();
   }
   await page.context().storageState({ path: authFile });
 });
