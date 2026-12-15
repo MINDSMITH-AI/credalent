@@ -552,7 +552,7 @@ describe('Feature: Protected traits never reach the model', () => {
     expect(cvText(text, 'cv', [name])).toBe(text),
   );
 
-  // AIV-P1-550. SAFETY: mutation check: removed the title-word lookahead from NAME_WORDS -> the title rows failed; restored قائد/من to TITLE_WORDS -> the label and
+  // AIV-P1-550. SAFETY: mutation check: removed the title-word lookahead from NAME_WORDS -> the title rows failed; restored قائد/من to TITLE_WORDS -> a row failed; put the filter on the labelled rule -> "الاسم: مهندس ناصر" failed; the label and
   // first-line name rows failed (review of #1573); the first three rows failed (title and "وهو مواطن" became [CANDIDATE]); removed the Arabic name alternative -> the name rows failed.
   it.each([
     ['Daniel Novak\nمهندس خلفية أول\nHe is a Czech national.', '[CANDIDATE]\nمهندس خلفية أول\nHe is a Czech national.'],
@@ -561,6 +561,8 @@ describe('Feature: Protected traits never reach the model', () => {
     ['Daniel Novak\nدانيال نوفاك\nمهندس خلفية أول', '[CANDIDATE]\n[CANDIDATE]\nمهندس خلفية أول'],
     ['دانيال نوفاك\nمهندس خلفية أول\nDaniel Novak', '[CANDIDATE]\nمهندس خلفية أول\n[CANDIDATE]'],
     ['Daniel Novak · مهندس خلفية أول', '[CANDIDATE] · مهندس خلفية أول'],
+    ['الاسم: مهندس ناصر', 'الاسم: [CANDIDATE]'],
+    ['Name: كريم مدير ناصر\nDubai', 'Name: [CANDIDATE]\nDubai'],
     ['Name: قائد العتيبي\nمهندس خلفية أول', 'Name: [CANDIDATE]\nمهندس خلفية أول'],
     ['الاسم: كريم من ناصر', 'الاسم: [CANDIDATE]'],
     ['الاسم:\nقائد ناصر', 'الاسم:\n[CANDIDATE]'],
