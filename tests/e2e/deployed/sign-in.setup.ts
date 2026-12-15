@@ -41,7 +41,12 @@ setup('sign in through Entra', async ({ page }) => {
   } else {
     // One workspace: its name is plain text in the top bar, and it must be the demo.
     const demoName = page.getByText('Meridian Talent', { exact: true }).first();
-    if (!(await demoName.isVisible())) {
+    if (
+      !(await demoName.waitFor({ timeout: 5_000 }).then(
+        () => true,
+        () => false,
+      ))
+    ) {
       // The path and first heading only (never an address), so the log says whether the account has a workspace at all.
       const heading = await page
         .getByRole('main')
