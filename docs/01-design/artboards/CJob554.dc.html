@@ -1,0 +1,243 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Senior AI Engineer · Credalent for candidates</title><style>body{margin:0;background:light-dark(#f3f6fb,#0b1226);color-scheme:light dark}body:has(#fit[style*="scheme: dark"]){color-scheme:dark}body:has(#fit[style*="scheme: light"]){color-scheme:light}button,select{cursor:pointer}</style><body><style>
+#fit{color-scheme:light dark;container-type:inline-size;--paper:light-dark(#f3f6fb,#0b1226);--surface:light-dark(#fff,#141d36);--subtle:light-dark(#f7f9fd,#10192e);--txt:light-dark(#142343,#f2f5fb);--dim:light-dark(#52627b,#b4c1d8);--rule:light-dark(#dde4ee,#2b3957);--blue:light-dark(#234aca,#a9c3ff);--fill:light-dark(#315aeb,#7596ff);--tint:light-dark(#edf3ff,#1c305d);--warm:light-dark(#8e480c,#ffd093);--warmbg:light-dark(#fff4e1,#392919);--green:light-dark(#08634f,#88edce);--greenbg:light-dark(#e3f7f0,#113938);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--txt);background:var(--paper);border-radius:15px;overflow:hidden}
+#fit *{box-sizing:border-box}
+#fit [hidden]{display:none!important}
+#fit :is(h1,h2,h3,p){margin:0;font-family:inherit;color:inherit}
+#fit :is(h1,h2,h3){letter-spacing:-.035em;font-weight:670;line-height:1.25}
+#fit h2{font-size:20px}
+#fit h3{font-size:16px}
+#fit :is(button,select){font:inherit;font-size:13px;color:inherit;background:transparent;border:0;padding:0 10px;min-height:44px;border-radius:9px;font-weight:600;max-width:100%}
+#fit button,#fit .row{display:flex;align-items:center;gap:8px}
+#fit button{justify-content:center}
+#fit .row{flex-wrap:wrap}
+#fit button:hover{background:var(--subtle)}
+#fit :is(button,select,input):focus-visible{outline:3px solid var(--fill);outline-offset:2px}
+#fit svg{display:block;flex:none}
+#fit .end{margin-inline-start:auto}
+#fit .wrap{max-width:1170px;margin:auto;padding-inline:3.5%}
+#fit header{background:var(--surface);border-bottom:1px solid var(--rule)}
+#fit header .wrap{padding-block:10px;gap:12px}
+#fit .word{font-size:20px;font-weight:730;letter-spacing:-.9px}
+#fit small,#fit .dim{font-size:12px;color:var(--dim);font-weight:450}
+#fit .word small{border-inline-start:1px solid var(--rule);padding-inline-start:12px;margin-inline-start:4px;letter-spacing:0}
+#fit select,#fit .secondary{background:var(--surface);border:1px solid var(--rule)}
+#fit .secondary:hover{border-color:var(--blue)}
+#fit .primary{background:#315aeb;color:white;padding-inline:18px}
+#fit .primary:hover{background:#254ac9}
+#fit .hero{overflow:hidden;position:relative;isolation:isolate;background:radial-gradient(ellipse 52% 135% at 93% 50%,#234ea7 1%,transparent 93%),linear-gradient(106deg,#0f1c3a,#102656 76%);color:#fff;padding-block:25px}
+#fit .hero .wrap{position:relative}
+#fit .wave{position:absolute;inset-inline-end:0;top:0;width:53%;height:100%;z-index:-1}
+#fit .company{font-weight:600;gap:10px}
+#fit .company small{color:#c7d7fa}
+#fit .logo{display:grid;place-items:center;border-radius:10px;width:36px;height:36px;background:#a3eedc;color:#112447}
+#fit .hero h1{font-size:clamp(28px,4.3cqw,42px);letter-spacing:-.052em;margin:11px 0 7px}
+#fit .meta{color:#d9e5ff;gap:6px 18px;font-size:13px}
+#fit .actions{margin-top:19px;gap:10px}
+#fit .hero .secondary{background:#112655ed;color:white;border-color:#7487b0;padding-inline:15px}
+#fit .hero .secondary:hover{background:#243e71}
+#fit .hero button[aria-pressed=true] svg{fill:currentColor}
+#fit .smallnav{display:flex;gap:25px;border-bottom:1px solid var(--rule);margin-top:7px}
+#fit .smallnav button{border-radius:0;min-height:49px;padding:0 2px;color:var(--dim)}
+#fit .smallnav button[aria-pressed=true]{box-shadow:inset 0 -3px var(--fill);color:var(--blue)}
+#fit .cols{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(272px,1fr);gap:20px;align-items:start;margin-top:20px}
+#fit .box{border-radius:15px;background:var(--surface);border:1px solid var(--rule);box-shadow:0 3px 10px #071c4704}
+#fit .pad{padding:20px 22px}
+#fit .pad p,#fit dialog p{color:var(--dim);font-size:13px;line-height:1.6;margin-top:5px}
+#fit .attention{background:var(--warmbg);color:var(--warm)}
+#fit .done{background:var(--greenbg);color:var(--green)}
+#fit .flag{display:inline-flex;gap:5px;align-items:center;font-size:11.5px;font-weight:600;padding:4px 8px;border-radius:6px}
+#fit .skill{border-top:1px solid var(--rule)}
+#fit .skill>button{width:100%;padding:12px 22px;text-align:start;justify-content:flex-start;gap:12px;min-height:64px;border-radius:0}
+#fit .skill>button[aria-expanded=true] svg.arrow{transform:rotate(180deg)}
+#fit .skill .name{display:grid;gap:3px;flex:1;font-size:14px;line-height:1.4}
+#fit .skill .symbol{display:grid;place-items:center;color:var(--dim);border-radius:9px;width:34px;height:34px;background:var(--subtle);border:1px solid var(--rule);flex:none}
+#fit .body{margin:0 22px 17px 68px;padding:14px 16px;background:var(--subtle);border-radius:10px;font-size:13px;line-height:1.55}
+#fit .body p{color:var(--dim);margin:3px 0 10px}
+#fit .body p:last-child{margin-bottom:0}
+#fit .body button{color:var(--blue);margin-top:8px;padding-inline:0}
+#fit .group{padding:12px 22px;border-top:1px solid var(--rule);color:var(--dim);font-size:12px;font-weight:600;background:var(--subtle)}
+#fit aside{display:grid;gap:15px}
+#fit .avatar{display:grid;place-items:center;border-radius:50%;width:42px;height:42px;color:var(--blue);border:1px solid var(--rule);background:var(--tint);font-size:14px;font-weight:700}
+#fit .user{gap:11px;padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:15px}
+#fit .user strong{font-size:15px}
+#fit .user small{display:block}
+#fit .user>.flag{color:var(--blue);background:var(--tint)}
+#fit .summary{display:flex;align-items:center;gap:15px;margin-bottom:19px}
+#fit .ring{position:relative;flex:none;width:92px;aspect-ratio:1}
+#fit .ring span{display:grid;place-content:center;position:absolute;inset:0;text-align:center;font-size:20px;font-weight:670;letter-spacing:-.7px}
+#fit .stat{display:flex;align-items:center;gap:9px;margin:10px 0;font-size:13px}
+#fit .key{height:10px;width:10px;border-radius:3px;background:var(--fill);flex:none}
+#fit .hatch{background:repeating-linear-gradient(115deg,light-dark(#5877dd,#7692ea) 0 2px,light-dark(#e3eaff,#1b2a5c) 2px 4px)}
+#fit .neutral{background:var(--rule)}
+#fit .line{border-top:1px solid var(--rule);padding-top:14px;margin-top:15px}
+#fit .full{width:100%;margin-top:14px}
+#fit .private{display:flex;align-items:flex-start;gap:8px;color:var(--dim);font-size:12px;line-height:1.55}
+#fit .private svg{margin-top:2px}
+#fit .intro{color:var(--blue);background:var(--tint);padding:16px;border-radius:10px;margin:14px 0}
+#fit .intro p{color:var(--txt)}
+#fit .intro b{font-size:14px}
+#fit .text{color:var(--blue);padding:0}
+#fit footer{padding-block:20px;justify-content:space-between;font-size:12px;color:var(--dim)}
+#fit dialog{background:var(--surface);color:var(--txt);border:1px solid var(--rule);border-radius:16px;width:min(450px,94%);margin:auto;padding:22px;box-shadow:0 24px 80px #03091e44}
+#fit dialog::backdrop{background:#060e25aa}
+#fit dialog label{display:flex;align-items:center;gap:10px;font-size:13px;min-height:44px}
+#fit dialog input{accent-color:#315aeb;width:17px;height:17px;flex:none}
+#fit dialog .row{margin-top:16px}
+#fit .tiny{display:none}
+@container(max-width:820px){
+#fit .pad{padding:16px}
+#fit .cols{gap:13px}
+#fit .skill>button{padding-inline:16px;gap:8px}
+#fit .skill .symbol{display:none}
+#fit .body{margin-inline:16px}
+#fit .ring{width:75px}
+#fit .summary{gap:11px}
+#fit .word small{display:none}
+}
+@container(max-width:690px){
+#fit .cols{grid-template-columns:minmax(0,1fr);margin-top:14px}
+#fit aside{grid-row:1}
+#fit .user{padding-bottom:9px;margin-bottom:10px}
+#fit .summary{margin-bottom:8px}
+#fit .ring{width:64px}
+#fit .ring span{font-size:16px}
+#fit .wave{opacity:.5;width:48%}
+#fit .smallnav{gap:17px}
+#fit .smallnav button{font-size:12px}
+#fit .desk{display:none}
+#fit .tiny{display:flex}
+#fit .stats{display:flex;gap:8px 14px;flex-wrap:wrap}
+#fit .stat{margin:0;font-size:12px}
+#fit .line{margin-top:10px;padding-top:10px}
+#fit header .wrap{gap:5px}
+#fit header .word{font-size:17px}
+#fit header select{padding:0 4px;font-size:12px}
+#fit .hero{padding-block:18px}
+#fit .skill>button{display:grid;grid-template-columns:1fr 18px;gap:6px}
+#fit .skill .flag{grid-row:2;justify-self:start}
+#fit .skill svg.arrow{grid-column:2;grid-row:1/3}
+#fit .hero h1{font-size:27px}
+#fit .hero button{padding-inline:11px}
+}
+@container(max-width:400px){
+#fit .word{font-size:16px;gap:4px}
+#fit .word svg{width:24px}
+#fit header .wrap{gap:2px}
+#fit header button{padding:0 4px}
+#fit header select{max-width:130px}
+#fit .smallnav{gap:9px;justify-content:space-between}
+#fit .smallnav button{font-size:12px}
+#fit .meta{font-size:12px}
+}
+</style>
+<div id="fit" aria-label="Candidate job and evidence review">
+<header><div class="row wrap">
+<div class="word row"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#315AEB" rx="12"/><path d="M25 10a11.3 11.3 0 1 0 3.4 17.8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="m16 19 4.6 4.6L32 12" fill="none" stroke="#8EF1DF" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Credalent<small>for candidates</small></div>
+<label class="row end"><small class="desk">Preview as</small><select aria-label="Preview candidate account"><option>Signed in · Plus</option><option>Signed in · Free</option><option>Guest</option></select></label><button id="mode" aria-label="Switch colour theme"></button>
+</div></header>
+<div class="hero">
+<svg class="wave" viewBox="0 0 500 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><defs><linearGradient id="fribbon"><stop stop-color="#437dff" stop-opacity="0"/><stop offset=".4" stop-color="#619bff"/><stop offset=".72" stop-color="#90f3df"/><stop offset="1" stop-color="#588cff"/></linearGradient></defs><g id="threads" fill="none" stroke="url(#fribbon)" stroke-width=".95"></g></svg>
+<div class="wrap">
+<div class="row company"><span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 3h21l-4 5H6zm4 7h12l-4 5h-4zm4 7h4l-2 5z"/></svg></span>Falcon Pay <small>·　Posted 6 days ago</small></div>
+<h1>Senior AI Engineer</h1>
+<div class="row meta"><span class="row" id="where"></span><span class="row" id="money"></span></div>
+<div class="row actions"><button class="primary" id="apply">Review application →</button><button class="secondary" aria-pressed="false" id="bookmark"></button></div>
+</div>
+</div>
+<main class="wrap">
+<div class="smallnav"></div>
+<div class="cols"><section class="box" id="report"></section><aside></aside></div>
+<footer class="row"><span>Design preview · Synthetic profile and job</span><span>Paying never changes your ranking.</span></footer>
+</main>
+<dialog aria-labelledby="popupTitle"><h2 id="popupTitle"></h2><div id="popup"></div><div class="row"><button class="secondary" id="back">Back to role</button><button class="primary end" id="next"></button></div></dialog>
+</div>
+<script>
+(()=>{
+const r=document.getElementById('fit'),q=s=>r.querySelector(s)
+const paths={sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',pin:'M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',wallet:'M3 5h18v15H3z M21 10h-7v5h7 M17 12.5h.1 M4 5l12-3 1 3',bookmark:'M5 3h14v18l-7-5-7 5z',lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',arrow:'M6 9l6 6 6-6',cost:'M3 4v16h18M6 14l5-5 4 3 6-7M17 5h4v4',lang:'M2 5h12M8 2v3M5 8l7 8M12 5q-2 8-9 12M12 22l5-12 5 12M14 18h6',ai:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',eval:'M2 12h5l3-8 4 16 3-8h5',code:'M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18',product:'M3 7h18v14H3zM8 7V3h8v4M3 13h18M10 13v2h4v-2',yes:'M4 12l5 5L20 6',plus:'M12 5v14M5 12h14',file:'M5 2h10l4 4v16H5z M9 10h6m-6 4h6m-6 4h4',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2'}
+function icon(key,n=17){return `<svg class="${key}" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`}
+q('#threads').innerHTML=Array.from({length:49},(_,j)=>`<path opacity="${.45+j*.009}" d="M-50 ${190+j*1.1} C105 ${182-j*3.8} 141 ${-45+j*5.5} 256 ${99+j*2.4} S403 ${235-j*7} 546 ${-28+j*4}"/>`).join('')
+q('#where').innerHTML=icon('pin')+'DIFC, Dubai'
+q('#money').innerHTML=icon('wallet')+'AED 35,000–48,000 / month'
+q('#mode').innerHTML=icon('sun',19)
+q('#mode').onclick=()=>r.style.colorScheme=getComputedStyle(r).colorScheme==='dark'?'light':'dark'
+const skills=[
+['Cost and reliability','cost',2,1,'CV only','Your CV says you cut cost per request by 40%. There’s no before-and-after data to support that figure.','Share a redacted cost report for two comparable periods. Explain what you changed and whether response times held steady.','Show an example of managing latency, costs or incidents.'],
+['Arabic and bilingual NLP','lang',2,0,'CV only','Your CV mentions Gulf Arabic evaluation. The profile has no language samples to inspect.','If you can share them, add a few anonymised examples and explain how you judged answer quality in each language.','Show how you tested a system in both Arabic and English.'],
+['Production AI systems','ai',4,5,'Merchant help assistant','A project write-up and an independent reference support your role in shipping the assistant. They cover the retrieval workflow. Cost savings still need separate evidence.','Describe how the assistant handled questions it could not answer.','Show an assistant you shipped and explain your part in the launch.'],
+['Retrieval and evaluation','eval',4,5,'Evaluation harness','The code history attributes 412 of 460 commits to you. The test set tracks retrieval quality. Commit counts alone do not measure quality.','Bring an example where the test results changed a release decision.','Share a test set, a retrieval metric and the decision it informed.'],
+['Python services','code',3,3,'Model serving project','Your submitted Python service includes endpoint tests and deployment scripts. The sample does not establish how the service performed under real traffic.','Explain one failure you designed the service to handle.','Walk through a Python service you wrote, including tests and deployment.'],
+['Product judgement','product',3,3,'Refund workflow decision','Your decision note and a reference support your role in choosing when to require human approval. They do not measure the impact on support volume.','Explain which alternatives you considered and why.','Describe a trade-off you made with your product team.']]
+const cv=[
+['Stated only','The CV lists a 40% cost reduction without a source.','If you have the figures, include comparable periods and link to a redacted cost report.'],
+['Stated only','The CV mentions bilingual evaluation without a work sample.',skills[1][7]],
+['Link included','Your CV links to the merchant assistant write-up. A link alone does not establish your contribution.','Point to the part of the write-up that describes your role.'],
+['Link included','Your CV links to an evaluation repository. This check only finds the link.','Identify a test you wrote and what changed after it failed.'],
+['Stated only','Python appears in the skills list without an example.','If you built a service, name it and explain what you wrote or tested.'],
+['Not mentioned','Your CV doesn’t describe a decision you made with a product team.','If you made a trade-off, describe the problem, your decision and its outcome. Otherwise leave this out.']]
+let mode=0,tab='fit',expanded=0,checked=false,saved=false
+const plan=new Set(),dialog=q('dialog')
+const labels={fit:'Your fit',role:'Job details',cv:'CV check'}
+const privacy=text=>`<div class="private line">${icon('lock',15)}<span>${text}</span></div>`
+const stat=(style,label,n)=>`<div class="stat"><span class="key ${style}"></span>${label}<b class="end">${n}</b></div>`
+function ring(n){return `<div class="ring"><svg width="100%" height="100%" viewBox="0 0 100 100" aria-hidden="true">${Array.from({length:6},(_,i)=>`<circle cx="50" cy="50" r="43" fill="none" stroke="${i<n?'var(--fill)':'var(--rule)'}" stroke-width="9" pathLength="360" stroke-dasharray="55 305" transform="rotate(${i*60-88} 50 50)"/>`).join('')}</svg><span>${n} / 6</span></div>`}
+function profile(){
+const isCV=tab==='cv'&&checked
+const person=mode===2?'':`<div class="row user"><span class="avatar">SA</span><div><strong>Sara Al Qahtani</strong><small>AI engineer · Dubai</small></div><span class="flag end">${mode?'Free':'Plus'}</span></div>`
+let body
+if(isCV)body=`<div class="summary">${ring(5)}<div><h3>Skills in your CV</h3><p>Two have a link to work.</p></div></div><div class="stats">${stat('','Link included',2)+stat('hatch','Stated only',3)+stat('neutral','Not mentioned',1)}</div>${privacy('This check is private. It reads CV content without inspecting linked work.')}`
+else if(tab==='cv')body='<h3>What gets checked?</h3><p>CV readability, skill mentions and links to work. Your portfolio is assessed separately.</p>'
+else if(mode===0)body=`<div class="summary">${ring(4)}<div><h3>Skills at the level required</h3><p>Based on your work and references.</p></div></div><div class="stats">${stat('','Supported by work',4)+stat('hatch','CV claims only',2)}</div><button class="secondary full" data-nav="${tab==='fit'?'cv':'fit'}">${tab==='fit'?'Check my CV separately':'See my evidence'}</button>${privacy('Private to you. This compares your evidence with this job’s requirements. A person makes the hiring decision.')}`
+else body=`<h3>What’s missing from your CV?</h3><p>Check one job for free. See which skills appear, where links are missing and whether hiring software can read your CV.</p><button class="secondary full" data-nav="cv">Try a sample CV</button>${privacy('No account needed for this example. No file is uploaded or shared.')}`
+q('aside').innerHTML=`<div class="box pad">${person+body}</div>`+(isCV?`<div class="box pad"><h3>Readability · 3 of 4 passed</h3><p>Sections, dates and selectable text look good. Two columns may scramble the reading order. Try one column.</p></div>`:`<div class="box pad desk"><h3>How hiring works</h3><p>You can apply with gaps. The recruiter may ask for more examples. A person makes every hiring decision.</p></div>`)
+}
+function skill(i){
+const [name,k,level,shown,source,why,ask,role]=skills[i],fit=tab==='fit',check=tab==='cv',good=fit?shown>=level:cv[i][0]==='Link included',isOpen=i===expanded
+const meta=fit?'Evidence level '+shown+'/5 · Job needs '+level+'/5':check?'CV check · '+(i===5?'No matching passage':i===4?'Skills section':'Experience section'):'Required level '+level+' of 5'
+const badge=fit?(good?'Meets level':'Needs evidence'):cv[i][0]
+const body=fit?`<b>${source}</b><p>${why}</p><b>${good?'For the interview':'What to add'}</b><p>${ask}</p>`:check?`<p>${cv[i][1]}</p><b>How to improve it</b><p>${cv[i][2]}</p>`:`<b>What you could share</b><p>${role}</p>`
+const key=tab+i
+return `<div class="skill"><button data-id="${i}" aria-expanded="${isOpen}"><span class="symbol">${icon(k,19)}</span><span class="name">${name}<small>${meta}</small></span>${tab==='role'?'':`<span class="flag ${good?'done':'attention'}">${icon(good?'yes':'file',14)}${badge}</span>`}${icon('arrow',16)}</button>${isOpen?`<div class="body">${body}${tab==='role'?'':`<button data-add="${i}" aria-pressed="${plan.has(key)}">${icon(plan.has(key)?'yes':'plus')}${plan.has(key)?'On your checklist · Remove':'Add to my checklist'}</button>`}</div>`:''}</div>`
+}
+function draw(){
+q('.smallnav').innerHTML=(mode?['role','cv']:['fit','role','cv']).map(t=>`<button data-nav="${t}" aria-pressed="${tab===t}">${labels[t]}</button>`).join('')+`<button id="plan" class="end">Checklist (${plan.size})</button>`
+let content=''
+if(tab==='fit')content=`<div class="pad"><h2>Two skills need more evidence</h2><p>Your CV mentions both. A work sample could show the recruiter what you did.</p></div>${[0,1].map(skill).join('')}<div class="group">Supported by your work · 4</div>${[2,3,4,5].map(skill).join('')}`
+if(tab==='role')content=`<div class="pad"><h2>What you’ll do</h2><p>Build a customer and merchant assistant in English and Arabic. You’ll improve retrieval, measure answer quality and own the Python services behind it.</p><p>Work with product teams to balance cost, response time and reliability.</p></div><div class="group">What the recruiter will look for · 6 skills</div>${[2,3,4,0,1,5].map(skill).join('')}`
+if(tab==='cv')content=checked?`<div class="pad"><h2>One skill is missing from your CV</h2><p>Three more have no linked example. Add only work you actually did.</p></div>${[5,0,1,4].map(skill).join('')}<div class="group">Work samples linked · 2</div>${[2,3].map(skill).join('')}`:`<div class="pad"><h2>Check your CV for this role</h2><p>Compare a sample CV with the six skills in this job.</p><div class="intro"><b>Sample CV · AI engineer</b><p>Experience, education and a skills section across two columns.</p></div><button class="secondary" data-nav="cv">Run free sample check</button></div>`
+q('#report').innerHTML=content
+profile()
+q('#bookmark').innerHTML=icon('bookmark')+(saved?'Saved':'Save job')
+q('#bookmark').setAttribute('aria-pressed',String(saved))
+}
+function modal(title,content,label,action){
+q('#popupTitle').textContent=title;q('#popup').innerHTML=content;q('#next').hidden=!label
+q('#next').textContent=label||'';q('#next').onclick=action||null
+if(!dialog.open)dialog.showModal()
+q('#back').focus()
+}
+function review(){
+const options=mode===0?skills.slice(2).map(s=>`<label><input type="checkbox">${s[4]}</label>`).join(''):''
+modal('Review your application',`<p>Senior AI Engineer · Falcon Pay</p><div class="intro"><b>Sample CV included</b><p>Your private checklist and CV feedback stay out of the application.</p></div>${options?'<b>Optional work samples</b>'+options:'<p>This preview uses a sample CV. You can apply without completing every skill.</p>'}<p>Simulation only. Nothing will be submitted.</p>`,'Preview selection',()=>{
+const chosen=Array.from(q('#popup').querySelectorAll('input:checked'),el=>el.parentElement.textContent)
+modal('Application preview','<p>Sample CV'+chosen.map(n=>'<br>+ '+n).join('')+'</p><p>No application was sent.</p>')})
+}
+q('#back').onclick=()=>dialog.close()
+q('#apply').onclick=review
+q('#bookmark').onclick=()=>{saved=!saved;draw()}
+q('select').onchange=e=>{mode=e.target.selectedIndex;tab=mode?'role':'fit';expanded=mode?2:0;plan.clear();saved=checked=false;draw()}
+r.addEventListener('click',e=>{
+const b=e.target.closest('button');if(!b)return
+const {nav,id,add}=b.dataset
+if(nav){
+if(nav==='cv'&&(tab==='cv'||b.closest('aside')))checked=true
+tab=nav;expanded=nav==='role'?2:nav==='cv'?5:0;draw()
+q('.smallnav [aria-pressed=true]').focus({preventScroll:true})
+}else if(id!==undefined){expanded=expanded===+id?-1:+id;draw();q('[data-id="'+id+'"]').focus({preventScroll:true})}
+else if(add!==undefined){const k=tab+add;if(plan.has(k))plan.delete(k);else plan.add(k);draw();q('[data-add="'+add+'"]').focus({preventScroll:true})}
+else if(b.id==='plan')modal('Your private checklist',plan.size?Array.from(plan,k=>{const i=Number(k.slice(-1));return '<p><b>'+skills[i][0]+' · '+(k.startsWith('cv')?'CV':'Profile')+'</b><br>'+(k.startsWith('cv')?cv[i][2]:skills[i][6])+'</p>'}).join('')+'<p>Saved for this preview only. Adding a task does not change your evidence.</p>':'<p>Open a skill in your fit report or CV check and add an action to prepare for this job.</p>')
+})
+draw()
+})()
+</script>
+</body></html>
