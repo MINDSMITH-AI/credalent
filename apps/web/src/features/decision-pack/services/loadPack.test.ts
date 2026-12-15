@@ -311,6 +311,8 @@ describe('loadPack', () => {
       hires: [],
       // The built-in rounds and no interview yet: "Advance to the next stage" (AIV-P1-287).
       nextRound: null,
+      // The fake context is no admin: the branding chip does not link to Settings (AIV-P1-551).
+      mayBrand: false,
     });
     expect(fake.getUser).toHaveBeenCalledWith(AYESHA);
   });
@@ -435,6 +437,18 @@ describe('loadPack', () => {
     ]);
   });
 
+  // AIV-P1-551: only an admin saves branding, so only an admin's chip links to Settings.
+  it('an admin may change the branding; anyone else may not', async () => {
+    const ctx = fake.ctx;
+    fake.ctx = { role: 'admin' };
+    try {
+      expect(await loadPack(JOB, PACK)).toMatchObject({ mayBrand: true });
+    } finally {
+      fake.ctx = ctx;
+    }
+    expect(await loadPack(JOB, PACK)).toMatchObject({ mayBrand: false });
+  });
+
   it('no scoring guide version, role or weights once the job has approved another', async () => {
     fake.header.mockResolvedValue({ job: { title: 'Senior AI Engineer' }, approved: { id: id(9), version: 3 } });
     fake.approvedRubric.mockResolvedValue({ ...RUBRIC, id: id(9) });
@@ -546,8 +560,8 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
       decided: null,
       nextRound: null,
       competencies: [
-        { competencyId: LLM, name: 'LLM systems in production', weightPercent: 60, needed: 3 },
-        { competencyId: COST, name: 'Cost and reliability', weightPercent: 40, needed: 2 },
+        { competencyId: LLM, name: 'LLM systems in production', weightPercent: 60, needed: 3, required: true },
+        { competencyId: COST, name: 'Cost and reliability', weightPercent: 40, needed: 2, required: false },
       ],
       counts: { cvsRead: 2, assessed: 2, asOf: expect.any(Date) },
       members: [

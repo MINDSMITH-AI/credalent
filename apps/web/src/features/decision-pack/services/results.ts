@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getDecisions } from '@/server/decisions';
-import { getNotifications, senderFor } from '@/server/notifications';
+import { getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
 import { inActiveWorkspace } from '@/server/workspace';
 import {
   copyResultsSchema,
@@ -66,13 +66,26 @@ export async function previewResults(input: unknown): Promise<ResultsPreview> {
   const { jobId, packId } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => reportIn(ctx, jobId, packId));
+    result = await inActiveWorkspace(async (ctx) => {
+      const built = await reportIn(ctx, jobId, packId);
+      // The email as it leaves (AIV-P1-551), from the same template; rendered only, never queued.
+      const preview = getNotifications() && getEmailPreview();
+      const email = preview
+        ? await preview.previewEmail(
+            { tx: ctx.tx, workspaceId: ctx.workspaceId },
+            'pack-results',
+            built.report,
+            await senderFor(ctx),
+          )
+        : null;
+      return { ...built, email };
+    });
   } catch (error) {
     return refused(error, 'pack results preview failed');
   }
   if (!result) forbidden();
-  const { report, digest } = result.value;
-  return { status: 'ready', report, digest, sendId: randomUUID() };
+  const { report, digest, email } = result.value;
+  return { status: 'ready', report, digest, sendId: randomUUID(), email };
 }
 
 /**

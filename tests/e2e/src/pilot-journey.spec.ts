@@ -340,7 +340,8 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
   await openPreviewLink.click();
   const shortlist = page.getByRole('article', { name: packTitle });
   await expect(shortlist).toBeVisible();
-  await expect(shortlist.getByRole('region', { name: ASSESSED[0] })).toBeVisible();
+  // AIV-P1-551: the client's report, one row per person; "Review" opens their details.
+  await expect(shortlist.getByRole('button', { name: `Review ${ASSESSED[0]}` })).toBeVisible();
 
   // Nothing was queued or sent to anyone across the whole journey (AIV-P1-165 §16), with sending on in this app.
   // SAFETY: mutation check: queueDecisionEmail emailing the approver of a draft never sent -> this test failed (1 and 1)

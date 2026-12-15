@@ -197,14 +197,15 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
     new RegExp(`^/app/candidates/${people['Sara Al Qahtani']}\\?job=${jobId}#evidence-[0-9a-f-]{36}$`),
   );
   // A claim in the line is labelled a claim, and said to count 0 (AGENTS.md 1.6). AIV-P1-256: nothing was inspected
-  // (alone in the highest claims-only band), so the line does not repeat it; AIV-P1-263: her suggestion says so.
+  // (alone in the highest claims-only band), so the line does not repeat it; her next step asks for evidence.
   const maria = row(page, 'Maria Santos');
   await expect(maria).toContainText('Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.');
-  await expect(maria.getByText('Needs evidence', { exact: true })).toBeVisible();
+  await expect(maria).toContainText('Request evidence');
   // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
   const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
-  await expect(item('Priya Nair')).toHaveText('Priya NairNewAssessing the evidence…');
-  await expect(item('Synthetic applicant 07')).toHaveText('Synthetic applicant 07NewReading the CV…');
+  // Each name follows its avatar's initials (first and last word).
+  await expect(item('Priya Nair')).toHaveText('PNPriya NairNewAssessing the evidence…');
+  await expect(item('Synthetic applicant 07')).toHaveText('S0Synthetic applicant 07NewReading the CV…');
   // Everyone stays on the page (AGENTS.md 1.5): the three assessed in the table, Maria's band (20 wide on this
   // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.
   await expect(table(page).getByRole('row')).toHaveCount(5);

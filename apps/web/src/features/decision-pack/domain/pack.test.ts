@@ -1,6 +1,7 @@
 import type { HistoryStep } from '@credalent/assessment';
 import { describe, expect, it } from 'vitest';
 import {
+  linkAccess,
   byBackedScore,
   nextRound,
   scoreNow,
@@ -232,5 +233,21 @@ describe('scoreNow', () => {
     ['no result', null],
   ])('nothing beside the snapshot for %s', (_, current) => {
     expect(scoreNow(joined, current, 'v2', interview, rounds)).toBeNull();
+  });
+});
+
+// AIV-P1-551: the "Links and access" badge.
+const when = (iso: string) => new Date(iso);
+describe('linkAccess', () => {
+  it('counts the active links and the soonest of their expiries; expired and revoked ones count for nothing', () => {
+    expect(
+      linkAccess([
+        { state: 'active', expiresAt: when('2026-12-30T00:00:00Z') },
+        { state: 'revoked', expiresAt: when('2026-12-01T00:00:00Z') },
+        { state: 'active', expiresAt: when('2026-12-20T00:00:00Z') },
+        { state: 'expired', expiresAt: when('2026-11-01T00:00:00Z') },
+      ]),
+    ).toEqual({ active: 2, nextExpiry: when('2026-12-20T00:00:00Z') });
+    expect(linkAccess([])).toEqual({ active: 0, nextExpiry: null });
   });
 });

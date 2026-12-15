@@ -27,7 +27,7 @@ export function dropInviteFromUrl() {
   window.history.replaceState(null, '', url);
 }
 
-// "Show competencies" in a table row's menu opens that candidate's row in the ranked list above; this brings it into view.
+// "Show competencies" in a table row's menu opens that row's details; this brings them into view.
 export function revealRankedRow(personId: string) {
   requestAnimationFrame(() => document.getElementById(rankedRowId(personId))?.scrollIntoView?.({ block: 'nearest' }));
 }

@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { expand, expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 import { auditNote } from './demo.ts';
 
@@ -258,6 +258,9 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
   page,
 }) => {
   await openPack(page, recruiter);
+  // AIV-P1-551: the note's editor and "what you know" sit behind "Edit note" and "Why".
+  await expand(page, 'Edit note');
+  await expand(page, 'Show why for Sara Al Qahtani');
   const note = page.getByRole('textbox', { name: 'Note for the hiring owner' });
   // Typed before hydration, the note is reset to empty and "Save note" stores that.
   await hydrated(note);
@@ -300,6 +303,8 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
   });
 
   await page.reload();
+  await expand(page, 'Edit note');
+  await expand(page, 'Show why for Sara Al Qahtani');
   await expect(note).toHaveValue('Sara and Arjun are both free next week. Huda needs a Sunday slot.');
   const edit = page.getByRole('button', { name: 'Edit what you know about Sara Al Qahtani' });
   await hydrated(edit); // a click before React has hydrated the button is lost
@@ -335,6 +340,7 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   expect(before.decisions).toBe(0);
   await openPack(page, zaid);
   // AIV-P1-287: the job's must-have with its level, and Sara's Round 1 scorecard on her card, linked to it.
+  await expand(page, 'Show the scoring guide');
   await expect(page.getByRole('list', { name: 'Must-haves' })).toHaveText(
     'Python service engineering · level 3 needed',
   );

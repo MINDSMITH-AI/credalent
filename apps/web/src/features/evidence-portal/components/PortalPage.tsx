@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
+  BrandScope,
   BrandStrip,
   BrandTile,
   Button,
@@ -128,8 +129,8 @@ export function PortalFrame({
   );
   const content = (
     <>
-      <header className="border-b border-border bg-surface">
-        {branding && <BrandStrip accent={branding.accent} />}
+      <header className={branding?.brandColor ? 'bg-agency text-on-agency' : 'border-b border-border bg-surface'}>
+        {branding && !branding.brandColor && <BrandStrip accent={branding.accent} />}
         <div className="px-4 md:px-9">
           {branding ? (
             <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
@@ -139,16 +140,24 @@ export function PortalFrame({
                   initials={initials(branding.name)}
                   logoSrc={branding.logoSrc}
                   accent={branding.accent}
+                  {...(branding.brandColor && { brand: 'inverse' as const })}
                 />
                 <b className="text-section font-bold">{branding.name}</b>
               </span>
-              <span className="flex flex-col gap-0.5 text-meta text-text-2 sm:items-end">
+              <span
+                className={`flex flex-col gap-0.5 text-meta sm:items-end ${branding.brandColor ? '' : 'text-text-2'}`}
+              >
                 {header && <span>{header}</span>}
                 {/* The accent marks the workspace's links only (ADR-016); in the preview the recruiter stays on their page. */}
                 {preview ? (
-                  <span className={ACCENT_TEXT[branding.accent]}>{t('branding.preview.poweredBy')}</span>
+                  <span className={branding.brandColor ? '' : ACCENT_TEXT[branding.accent]}>
+                    {t('branding.preview.poweredBy')}
+                  </span>
                 ) : (
-                  <Link href="/" className={`${ACCENT_TEXT[branding.accent]} rounded-control underline`}>
+                  <Link
+                    href="/"
+                    className={`${branding.brandColor ? '' : ACCENT_TEXT[branding.accent]} rounded-control underline`}
+                  >
                     {t('branding.preview.poweredBy')}
                   </Link>
                 )}
@@ -174,14 +183,18 @@ export function PortalFrame({
       </PageContainer>
     </>
   );
-  return preview ? (
-    <Card flush tone="page" data-accent={branding?.accent} contentClassName="flex flex-col text-text">
-      {content}
-    </Card>
-  ) : (
-    <div data-accent={branding?.accent} className="flex min-h-screen flex-col bg-bg text-text">
-      {content}
-    </div>
+  return (
+    <BrandScope color={branding?.brandColor ?? null} onColor={branding?.onBrand ?? null}>
+      {preview ? (
+        <Card flush tone="page" data-accent={branding?.accent} contentClassName="flex flex-col text-text">
+          {content}
+        </Card>
+      ) : (
+        <div data-accent={branding?.accent} className="flex min-h-screen flex-col bg-bg text-text">
+          {content}
+        </div>
+      )}
+    </BrandScope>
   );
 }
 

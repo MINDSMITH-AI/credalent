@@ -8,6 +8,7 @@ import {
   cancelScheduled,
   queueEmail,
   queueReminder,
+  renderOnly,
   sendQueued,
   stillDue,
   type CancelPorts,
@@ -547,5 +548,29 @@ describe('cancelling a scheduled email (AIV-P2-075)', () => {
     fake.job = async () => null;
     await expect(cancelScheduled(fake, member, id)).rejects.toEqual(new EmailError('not_found'));
     expect(fake.authorize).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P1-551: the preview before a send renders the email with the workspace's branding, and writes nothing.
+describe('renderOnly', () => {
+  const data = {
+    jobTitle: 'Senior AI Engineer',
+    count: 3,
+    competencies: 6,
+    expiresAt: new Date('2026-12-29T08:00:00.000Z'),
+    link: 'https://credalent.example/share/preview',
+  };
+  const branding = { name: 'Gulf Talent Partners', accent: 'teal' as const, brandColor: '#7A2A5E', logoUrl: null };
+
+  it('renders the validated data with the branding it is given', async () => {
+    const render = vi.fn(async () => body('preview'));
+    expect(await renderOnly(render, 'pack-shared', data, replyTo, branding)).toEqual(body('preview'));
+    expect(render).toHaveBeenCalledWith('pack-shared', data, replyTo, branding);
+  });
+
+  it('refuses data the email would refuse, before rendering', async () => {
+    const render = vi.fn(async () => body('preview'));
+    await expect(renderOnly(render, 'pack-shared', { ...data, count: 0 }, replyTo)).rejects.toBeInstanceOf(EmailError);
+    expect(render).not.toHaveBeenCalled();
   });
 });

@@ -13,7 +13,12 @@ async function read(store: WorkspaceStore, workspaceId: string): Promise<Brandin
   const found = await store.findWorkspace(workspaceId);
   if (!found) throw new WorkspaceError('not_found');
   const stored = await store.readBranding(workspaceId);
-  return { name: found.name, accent: stored?.accent ?? DEFAULT_ACCENT, logoFileId: stored?.logoFileId ?? null };
+  return {
+    name: found.name,
+    accent: stored?.accent ?? DEFAULT_ACCENT,
+    logoFileId: stored?.logoFileId ?? null,
+    brandColor: stored?.brandColor ?? null,
+  };
 }
 
 /** Workspace branding (AIV-P2-077, ADR-016): the name, logo and accent candidates and hiring owners see. */

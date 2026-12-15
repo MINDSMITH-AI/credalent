@@ -10,7 +10,7 @@ import { labelName, type CandidateRow } from '../domain/ranking.ts';
 // AIV-P1-477 deviation: nor "Add to decision pack", which opens the bulk bar's own preview for the one row.
 /**
  * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): the shared IconButton, its tooltip naming what it holds,
- * opens "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess", in the row itself, so the
+ * opens "Show competencies" (the row's details) and, for admins and recruiters, "Re-assess", in the row itself, so the
  * table's scroll box never clips them. Escape or a choice closes it and returns focus to the button.
  */
 export function RowMenu({
@@ -84,7 +84,6 @@ export function RowMenu({
             <Button
               size="compact"
               variant="ghost"
-              aria-controls="ranked-candidates"
               aria-label={t('rowMenu.showFor', { name })}
               onClick={() => {
                 onShow();

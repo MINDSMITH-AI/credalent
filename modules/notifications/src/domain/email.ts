@@ -46,7 +46,13 @@ export type Sender = z.infer<typeof senderSchema>;
  * How the sending workspace brands its email (AIV-P2-078, ADR-016): its name, its accent token's name and its logo's
  * hosted address, a signed token only (null: its initials). Read in that workspace's own transaction, never another's.
  */
-export type EmailBranding = { name: string; accent: Accent; logoUrl: string | null };
+export type EmailBranding = {
+  name: string;
+  accent: Accent;
+  /** The agency's own colour, `#RRGGBB` (ADR-016 point 8); null keeps the named accent. */
+  brandColor?: string | null;
+  logoUrl: string | null;
+};
 
 /**
  * Credalent's own emails, which keep its logo and no workspace brands (ADR-016 point 3), so no branding is read for
@@ -256,6 +262,8 @@ export const packSharedData = z.strictObject({
    * reminder is rendered and sealed with this email, while its link is at hand (as an evidence request's are).
    */
   answerBy: z.iso.date().optional(),
+  /** "Hello Huda,": the recipient's name as the recruiter gave it (AIV-P1-551); absent, "Hello,". */
+  recipientName: z.string().trim().min(1).max(120).optional(),
 });
 export type PackSharedData = z.infer<typeof packSharedData>;
 

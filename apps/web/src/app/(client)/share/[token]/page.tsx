@@ -13,6 +13,13 @@ export default async function ClientSharePage({ params }: PageProps<'/share/[tok
   if (loaded.status === 'limited') return <ClientLinkLimited />;
   if (loaded.status !== 'open') notFound();
   return (
-    <ClientShare token={token} view={loaded.view} share={loaded.share} sent={loaded.sent} decided={loaded.decided} />
+    <ClientShare
+      token={token}
+      view={loaded.view}
+      share={loaded.share}
+      sent={loaded.sent}
+      decided={loaded.decided}
+      brand={loaded.brand}
+    />
   );
 }

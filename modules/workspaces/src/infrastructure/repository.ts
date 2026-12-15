@@ -204,20 +204,20 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     },
     async readBranding(workspaceId) {
       const [row] = await tx
-        .select({ accent: branding.accent, logoFileId: branding.logoFileId })
+        .select({ accent: branding.accent, logoFileId: branding.logoFileId, brandColor: branding.brandColor })
         .from(branding)
         .where(eq(branding.workspaceId, workspaceId));
       return row ?? null;
     },
-    async writeBranding(workspaceId, { name, accent, logoFileId }, updatedBy) {
+    async writeBranding(workspaceId, { name, accent, logoFileId, brandColor }, updatedBy) {
       await tx.update(workspace).set({ name }).where(eq(workspace.id, workspaceId));
       await tx
         .insert(branding)
-        .values({ workspaceId, accent, logoFileId, updatedBy })
+        .values({ workspaceId, accent, logoFileId, brandColor, updatedBy })
         // shortcut: the database clock, like every timestamp in this module; move to the Clock port when it has one.
         .onConflictDoUpdate({
           target: branding.workspaceId,
-          set: { accent, logoFileId, updatedBy, updatedAt: sql`now()` },
+          set: { accent, logoFileId, brandColor, updatedBy, updatedAt: sql`now()` },
         });
     },
     readSettings: (workspaceId) => readSettings(tx, workspaceId),

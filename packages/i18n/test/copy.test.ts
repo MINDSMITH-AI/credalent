@@ -147,7 +147,12 @@ describe('the message catalogue', () => {
   // SAFETY: mutation check: "Claim, not yet shown in work" written as "Not yet shown in work" -> this test failed
   it('keeps rule 1.6 in plain words: a claim is still called a claim, and its zero travels with it', () => {
     expect(message('evidence.provenance.claim')).toMatch(/^Claim\b/);
-    for (const key of ['ranking.reason.claimLevel', 'ranking.introShort', 'candidateProfile.claimLimit']) {
+    for (const key of [
+      'ranking.reason.claimLevel',
+      'ranking.summary.explain.lead',
+      'ranking.summary.explain.claimsOnly',
+      'candidateProfile.claimLimit',
+    ]) {
       expect(message(key), key).toMatch(/claim/i);
       expect(message(key), key).toMatch(/counts (0|zero)/i);
     }

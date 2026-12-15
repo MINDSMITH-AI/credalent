@@ -290,7 +290,8 @@ test('Scenario: Submitting applies the change, by keyboard, after a failed try, 
   // interview and is an admin, so may see it).
   await page.goto(packPath);
   const member = page.getByRole('region', { name: `Daniel Novak` });
-  await expect(member.getByText(/^75 now · 55 when added on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
+  await expect(member.getByText(/^Score when added to the pack, .+$/)).toBeVisible();
+  await expect(member.getByText('Current score: 75 of 100, up 20 since added')).toBeVisible();
   await expect(member.getByText('Changed by: Round 1 scorecard')).toBeVisible();
   await expect(member.getByRole('list', { name: 'Interview results' })).toHaveText(
     /^Round 1 · 1 scorecard · .+ · Recommendation: Do not recommend for Round 2$/,

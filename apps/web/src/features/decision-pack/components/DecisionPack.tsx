@@ -1,5 +1,15 @@
 'use client';
-// AIV-P1-515: ported to the Credalent Blue artboard R-Pack 6.3 (docs/01-design/artboards/R-Pack.dc.html): "You record
+// AIV-P1-551 (redesign of the recruiter's pack, from the approved agency reference's Recruiter view): a compact overview
+// (PackHeader.tsx) with the actions and the note, one list of the candidates (PackMember.tsx: snapshot and current score
+// labelled, the decision on the row, "Why" collapsed), "Record decisions" and "Record the hire" as before, then one card
+// of collapsed sections: "Scoring guide" and "Links and access" (the client links, their expiry and revocation history,
+// "Revoke link" and the results emailed). Deviations from AIV-P1-515 below, each with its reason:
+// - the three summary cards and the top summary are gone from this page: the overview's facts and the candidate list
+//   say the same once (the hiring owner's preview keeps the top summary, PackPreview.tsx);
+// - the workspace's BrandBar no longer heads the page: the overview's chip shows the tile and name (ADR-016: the
+//   recruiter app stays Credalent Blue);
+// - "What the job needs" and the weights moved from their own card into the collapsed "Scoring guide".
+// Earlier (AIV-P1-515): ported to the Credalent Blue artboard R-Pack 6.3 (docs/01-design/artboards/R-Pack.dc.html): "You record
 // each decision. Credalent only suggests." under the title, the assistant strip, three summary cards with their tiles
 // ("What the job needs", "N candidates" with the decisions so far, "Client sees scores and evidence" with "Preview the
 // client view"), and per member a card with the Ring (backed solid, claims dotted), "N strengths", "N risks", the
@@ -27,31 +37,12 @@
 // plain words, "N of 100"), not the artboard's terms.
 
 import { useTranslations } from '@credalent/i18n/react';
-import {
-  Accordion,
-  Agent,
-  Button,
-  Card,
-  CheckIcon,
-  Link as UiLink,
-  Chip,
-  ClockIcon,
-  PeopleIcon,
-  Ring,
-  Skeleton,
-  Tile,
-  ValueBasis,
-  buttonClassName,
-} from '@credalent/ui';
-import { Eye, ListChecks } from 'lucide-react';
+import { Accordion, Agent, Button, Card, Skeleton, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import type { BrandingView } from '@/features/branding';
 import { MAX_COMPARE, MIN_COMPARE, compareHref } from '@/features/compare/domain/compare.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
-import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
-import { packHref } from '@/features/ranking/domain/pack.ts';
 import type {
   ClientLinks,
   DecisionPackView,
@@ -60,17 +51,16 @@ import type {
   NoteView,
   PackPage,
   RecordView,
-  ScoreNow,
   ShareView,
 } from '../domain/pack.ts';
 import type { ResultsView } from '../domain/resultsReport.ts';
-import { Needs, SummaryText } from './CardSummary.tsx';
-import { EmailResults, SentResults } from './EmailResults.tsx';
-import { MemberFacts, PackNote } from './PackFacts.tsx';
+import { EmailResults } from './EmailResults.tsx';
+import { MemberFacts } from './PackFacts.tsx';
+import { PackHeader } from './PackHeader.tsx';
+import { PackMember } from './PackMember.tsx';
 import { DecisionChoice, RecordSection } from './RecordDecisions.tsx';
 import { HireSection } from './RecordHire.tsx';
-import { ClientLinksList, ClientSaid, ShareWithClient } from './ShareWithClient.tsx';
-import { TopSummary } from './TopSummary.tsx';
+import { ClientSaid, LinkedOnce, LinksAndAccess, ShareWithClient } from './ShareWithClient.tsx';
 
 // AIV-P2-010, AIV-P2-011: the decision pack, from the Pack artboard (docs/01-design/artboards/Pack.dc.html). Ported:
 // the pack's name, "prepared <date> · rubric vN", "What the job needs" and "Competencies and weights", one card per
@@ -132,6 +122,7 @@ export function DecisionPack({
   facts,
   share,
   hire,
+  branding,
   onAsk,
 }: {
   view: DecisionPackView;
@@ -144,6 +135,8 @@ export function DecisionPack({
   facts?: FactsView;
   /** "Share with client" and the client links (AIV-P2-013), for a reader who may share. */
   share?: { view: ShareView; links: ClientLinks; results: ResultsView } | undefined;
+  /** The workspace's branding, for the overview's chip (AIV-P1-551). */
+  branding?: BrandingView | undefined;
 }) {
   const t = useTranslations();
   if (view.status === 'loading')
@@ -161,7 +154,18 @@ export function DecisionPack({
         <Button onClick={view.onRetry}>{t('ranking.retry')}</Button>
       </div>
     );
-  return <Pack pack={view.pack} record={record} hire={hire} note={note} facts={facts} share={share} onAsk={onAsk} />;
+  return (
+    <Pack
+      pack={view.pack}
+      record={record}
+      hire={hire}
+      note={note}
+      facts={facts}
+      share={share}
+      branding={branding}
+      onAsk={onAsk}
+    />
+  );
 }
 
 function Pack({
@@ -171,6 +175,7 @@ function Pack({
   note,
   facts,
   share,
+  branding,
   onAsk,
 }: {
   pack: PackPage;
@@ -179,6 +184,7 @@ function Pack({
   note: NoteView | undefined;
   facts: FactsView | undefined;
   share: { view: ShareView; links: ClientLinks; results: ResultsView } | undefined;
+  branding: BrandingView | undefined;
   onAsk: ((question: string) => void) | undefined;
 }) {
   const t = useTranslations();
@@ -193,52 +199,44 @@ function Pack({
       {label}
     </Link>
   );
+  const shared = share && pack.members.length > 0;
   return (
     <section aria-labelledby="pack-title" className="flex flex-col gap-4 self-stretch">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="pack-title" className="text-card text-text">
-            {t('decisionPack.title', { name: pack.name, job: pack.job })}
-          </h2>
-          <p className="text-meta text-text-2">
-            {pack.rubricVersion === null
-              ? t('decisionPack.prepared', { date: pack.preparedAt })
-              : t('decisionPack.preparedOn', { date: pack.preparedAt, version: pack.rubricVersion })}
-          </p>
-          {pack.client && (
-            <p className="text-meta text-text-2">{t('decisionPack.preparedFor', { client: pack.client })}</p>
-          )}
-          <p className="text-body text-text-2">{t('decisionPack.youDecide')}</p>
-        </div>
-        {/* packHref and compareHref build their paths from opaque ids, which typed routes cannot check. */}
-        <div className="flex flex-wrap gap-2">
-          {pack.members.length >= MIN_COMPARE && pack.members.length <= MAX_COMPARE && (
-            <Link
-              href={
-                compareHref(
-                  pack.jobId,
-                  pack.members.map((m) => m.candidateId),
-                ) as Route
-              }
-              className={buttonClassName('secondary')}
-            >
-              {t('decisionPack.openComparison')}
-            </Link>
-          )}
-          {share && pack.members.length > 0 && (
-            <ShareWithClient
-              view={share.view}
-              links={share.links}
-              pack={{
-                job: pack.job,
-                count: pack.members.length,
-                competencies: pack.role?.competencies.length ?? 0,
-              }}
-            />
-          )}
-          {share && pack.members.length > 0 && <EmailResults view={share.results} links={share.links} />}
-        </div>
-      </div>
+      <PackHeader
+        pack={pack}
+        branding={branding}
+        note={note}
+        actions={
+          <>
+            {/* compareHref builds its path from opaque ids, which typed routes cannot check. */}
+            {pack.members.length >= MIN_COMPARE && pack.members.length <= MAX_COMPARE && (
+              <Link
+                href={
+                  compareHref(
+                    pack.jobId,
+                    pack.members.map((m) => m.candidateId),
+                  ) as Route
+                }
+                className={buttonClassName('secondary')}
+              >
+                {t('decisionPack.openComparison')}
+              </Link>
+            )}
+            {shared && (
+              <ShareWithClient
+                view={share.view}
+                links={share.links}
+                pack={{
+                  job: pack.job,
+                  count: pack.members.length,
+                  competencies: pack.role?.competencies.length ?? 0,
+                }}
+              />
+            )}
+            {shared && <EmailResults view={share.results} links={share.links} />}
+          </>
+        }
+      />
       {onAsk && (
         <Agent
           prompt={t('decisionPack.agent.prompt')}
@@ -246,70 +244,53 @@ function Pack({
           onSelect={onAsk}
         />
       )}
-      {share && <ClientLinksList view={share.view} links={share.links} />}
-      {share && share.links.results.length > 0 && <SentResults results={share.links.results} />}
-      <SummaryCards pack={pack} />
-      {pack.role && (
-        <Card>
-          <div className="flex flex-wrap gap-x-10 gap-y-5">
-            <div className="flex min-w-0 flex-[2_1_380px] flex-col gap-2">
-              {pack.role.successStatement && <p className="text-body text-text-2">{pack.role.successStatement}</p>}
-              {/* The must-haves and the level each needs (AIV-P1-287), so the box is never empty. */}
-              {pack.role.mustHaves.length ? (
-                <ul aria-label={t('decisionPack.role.mustHaves')} className="flex flex-col gap-1 text-body text-text">
-                  {pack.role.mustHaves.map((c) => (
-                    <li key={c.name}>{t('decisionPack.role.mustHave', { name: c.name, level: c.levelNeeded })}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-body text-text-2">{t('decisionPack.role.noMustHaves')}</p>
-              )}
-            </div>
-            <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2">
-              <h3 className="text-section text-text">{t('decisionPack.role.weights')}</h3>
-              <p className="text-meta text-text-2 tabular-nums">
-                {pack.role.competencies
-                  .map((c) => t('decisionPack.role.weight', { name: c.name, weight: c.weightPercent }))
-                  .join(' · ')}
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
+      {share && <LinkedOnce view={share.view} />}
       {pack.members.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-body text-text">{t('decisionPack.empty')}</p>
           {ranking(t('decisionPack.toRanking'), 'primary')}
         </div>
       ) : (
-        <>
-          <TopSummary members={pack.members} />
-          {pack.mayPrepare && note && <PackNote view={note} />}
-          {pack.members.map((m) => (
-            <Member
-              key={m.candidateId}
-              jobId={pack.jobId}
-              member={m}
-              decision={
-                <DecisionChoice
-                  member={m}
-                  name={names.get(m.candidateId) ?? ''}
-                  record={record}
-                  readOnly={readOnly}
-                  next={pack.nextRound}
-                />
-              }
-            >
-              {pack.mayPrepare && facts && (
-                <MemberFacts view={facts} member={m} name={names.get(m.candidateId) ?? ''} />
-              )}
-              {share && <ClientSaid links={share.links} candidateId={m.candidateId} />}
-            </Member>
-          ))}
-        </>
+        <Card as="section" aria-labelledby="pack-candidates" flush>
+          <div className="flex flex-col gap-1 px-6 pt-4 pb-3">
+            <h3 id="pack-candidates" className="text-section text-text">
+              {t('decisionPack.snapshot.title')}
+            </h3>
+            <p className="text-meta text-text-2">{t('decisionPack.snapshot.hint')}</p>
+          </div>
+          <ul className="divide-y divide-border border-t border-border">
+            {pack.members.map((m) => (
+              <PackMember
+                key={m.candidateId}
+                jobId={pack.jobId}
+                member={m}
+                decision={
+                  <DecisionChoice
+                    member={m}
+                    name={names.get(m.candidateId) ?? ''}
+                    record={record}
+                    readOnly={readOnly}
+                    next={pack.nextRound}
+                  />
+                }
+              >
+                {pack.mayPrepare && facts && (
+                  <MemberFacts view={facts} member={m} name={names.get(m.candidateId) ?? ''} />
+                )}
+                {share && <ClientSaid links={share.links} candidateId={m.candidateId} />}
+              </PackMember>
+            ))}
+          </ul>
+        </Card>
       )}
       {pack.members.length > 0 && <RecordSection pack={pack} record={record} names={names} />}
       {pack.decided && <HireSection pack={pack} hire={hire} names={names} />}
+      {(pack.role || share) && (
+        <Card flush contentClassName="[&>*:first-child]:border-t-0">
+          {pack.role && <ScoringGuide role={pack.role} />}
+          {share && <LinksAndAccess view={share.view} links={share.links} />}
+        </Card>
+      )}
       <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
         <ValueBasis basis="observed" label={t('ranking.observed')} />
         {t('decisionPack.basis')}
@@ -320,240 +301,31 @@ function Pack({
   );
 }
 
-function Member({
-  jobId,
-  member: m,
-  decision,
-  children,
-}: {
-  jobId: string;
-  member: PackPage['members'][number];
-  /** The decision segments, beside the score as R-Pack draws them. */
-  decision: ReactNode;
-  children: ReactNode;
-}) {
-  const t = useTranslations();
-  const titleId = `member-${m.candidateId}`;
-  const profile = profileHref(m.candidateId, jobId);
-  const name = m.name ?? t('ranking.unnamed');
-  const summary = m.summary.status === 'ready' ? m.summary.summary : null;
-  const lastRound = m.scorecards.at(-1);
-  const inLast = lastRound ? m.scorecards.filter((s) => s.round === lastRound.round).length : 0;
-  return (
-    <Card as="section" aria-labelledby={titleId} flush>
-      <div className="flex flex-wrap items-center gap-5 p-6">
-        <Ring
-          size="summary"
-          value={m.backedScore}
-          upTo={m.upperBound}
-          label={
-            m.upperBound === m.backedScore
-              ? t('score.backed', { backed: m.backedScore })
-              : t('score.backedUpToCompact', { backed: m.backedScore, upTo: m.upperBound })
-          }
-          unit={t('decisionPack.member.backed')}
-          unavailableLabel={t('score.unavailable')}
-        />
-        <div className="flex min-w-50 flex-[1_1_200px] flex-col gap-1.5">
-          <h3 id={titleId} className="text-card text-text">
-            {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-            <Link href={profile as Route} className="underline-offset-2 hover:underline">
-              {name}
-            </Link>
-          </h3>
-          {m.added && (
-            <span className="text-meta text-text-2">
-              {t('decisionPack.addedBy', { name: m.added.by, date: m.added.at })}
-            </span>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {summary && (
-              <>
-                <Chip tone="ok" icon={<CheckIcon className="size-3.5" />}>
-                  {t('decisionPack.member.strengths', { count: summary.strengths.length })}
-                </Chip>
-                <Chip tone="warn" icon={<ClockIcon className="size-3.5" />}>
-                  {t('decisionPack.member.risks', { count: summary.risks.length })}
-                </Chip>
-              </>
-            )}
-            {lastRound && (
-              <Chip tone="info">
-                {t('decisionPack.member.round', {
-                  round: lastRound.roundName ?? t('interviews.roundNumber', { n: lastRound.round }),
-                  count: inLast,
-                })}
-              </Chip>
-            )}
-          </div>
-          {m.now && <ScoreNowLine now={m.now} joined={m.backedScore} added={m.added?.at ?? null} />}
-        </div>
-        <div className="min-w-0 flex-[1_1_320px]">{decision}</div>
-      </div>
-      <Accordion
-        defaultOpen
-        title={t('decisionPack.member.why')}
-        meta={t('decisionPack.member.whyMeta', {
-          round: m.scorecards.find((s) => s.round === 1)?.roundName ?? t('interviews.roundNumber', { n: 1 }),
-        })}
-        toggleLabel={t('decisionPack.member.showWhy', { name })}
-      >
-        <Interviews scorecards={m.scorecards} />
-        {m.summary.status === 'ready' ? (
-          <SummaryText
-            summary={m.summary.summary}
-            labels={{
-              strengths: t('decisionPack.summary.strengths'),
-              risks: t('decisionPack.summary.risks'),
-              recommendation: t('decisionPack.summary.suggestion'),
-            }}
-            interviewers={m.scorecards.flatMap((s) =>
-              s.recommendation
-                ? [
-                    {
-                      interviewId: s.interviewId,
-                      text: t('decisionPack.summary.interviewer', {
-                        round: s.roundName ?? t('interviews.roundNumber', { n: s.round }),
-                        recommendation: t(`scorecard.recommendations.${s.recommendation}`, { round: s.round }),
-                      }),
-                    },
-                  ]
-                : [],
-            )}
-            // A source opens its evidence item on the profile, by opaque id; the assessment's facts open the profile.
-            hrefFor={(itemId) => (itemId ? `${profile}#${evidenceAnchor(itemId)}` : profile)}
-          />
-        ) : m.summary.status === 'preparing' ? (
-          <output className="block text-body text-text-2">{t('decisionPack.summary.preparing')}</output>
-        ) : (
-          <>
-            <p className="text-body text-text-2">{t('decisionPack.summary.unavailable')}</p>
-            <Needs
-              title={t('decisionPack.summary.strengths')}
-              rows={m.summary.strengths}
-              empty={t('decisionPack.preview.noStrengths')}
-            />
-          </>
-        )}
-        {children}
-      </Accordion>
-    </Card>
-  );
-}
-
-/** R-Pack's three summary cards: what the job needs, the candidates and the decisions so far, what the client sees. */
-function SummaryCards({ pack }: { pack: PackPage }) {
+/** "Scoring guide": the success statement, the must-haves with their levels and the weights, collapsed by default. */
+function ScoringGuide({ role }: { role: NonNullable<PackPage['role']> }) {
   const t = useTranslations('decisionPack');
-  // Recorded decisions only: a choice not yet recorded is nobody's decision (AGENTS.md 1.5).
-  const decisions = pack.members.map((m) => m.decision);
-  const count = (d: string) => decisions.filter((x) => x === d).length;
-  const cards = [
-    {
-      key: 'needs',
-      icon: <ListChecks aria-hidden="true" className="size-4.5" />,
-      title: t('role.needs'),
-      meta: pack.role
-        ? t('summaryCards.competencies', {
-            count: pack.role.competencies.length,
-            mustHaves: pack.role.mustHaves.length,
-          })
-        : null,
-    },
-    {
-      key: 'members',
-      icon: <PeopleIcon className="size-4.5" />,
-      title: t('summaryCards.candidates', { count: pack.members.length }),
-      meta: decisions.some(Boolean)
-        ? t('summaryCards.decisions', {
-            advance: count('advance'),
-            hold: count('hold'),
-            no: count('do_not_advance'),
-          })
-        : t('summaryCards.undecided'),
-    },
-    {
-      key: 'client',
-      icon: <Eye aria-hidden="true" className="size-4.5" />,
-      title: t('summaryCards.clientSees', { agency: pack.client ? 'yes' : 'no' }),
-      meta: <UiLink href={`${packHref(pack.jobId, pack.packId)}/preview`}>{t('openPreview')}</UiLink>,
-    },
-  ];
   return (
-    <ul aria-label={t('summaryCards.label')} className="grid gap-5 md:grid-cols-3">
-      {cards.map((c) => (
-        <Card key={c.key} as="li" contentClassName="flex items-center gap-4">
-          <Tile>{c.icon}</Tile>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 className="text-card text-text">{c.title}</h3>
-            {c.meta && <span className="text-meta text-text-2">{c.meta}</span>}
-          </div>
-        </Card>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * The member's interview result (AIV-P1-287): per round, its submitted scorecards and who submitted each, linked to the
- * scorecard, with the interviewer's own recommendation when the reader may see it. Deviation: no overall rating, which
- * a scorecard does not have (it rates each competency).
- */
-function Interviews({ scorecards }: { scorecards: PackPage['members'][number]['scorecards'] }) {
-  const t = useTranslations('decisionPack.interviews');
-  const tRound = useTranslations('interviews');
-  const tRecommend = useTranslations('scorecard.recommendations');
-  const rounds = [...new Set(scorecards.map((s) => s.round))];
-  if (!rounds.length) return <p className="text-meta text-text-2">{t('none')}</p>;
-  return (
-    <ul aria-label={t('label')} className="flex flex-col gap-1 text-body text-text">
-      {rounds.map((round) => {
-        const inRound = scorecards.filter((s) => s.round === round);
-        const name = inRound[0]?.roundName ?? tRound('roundNumber', { n: round });
-        return (
-          <li key={round}>
-            {t('round', { round: name, count: inRound.length })}
-            {inRound.map((s) => (
-              // A separator before each interviewer, so a screen reader never runs the names together.
-              <span key={s.interviewId}>
-                {t('separator')}
-                {/* scorecardHref builds the path from an opaque id, which typed routes cannot check. */}
-                <Link href={scorecardHref(s.interviewId) as Route} className="underline underline-offset-2">
-                  {s.by ?? t('unknown')}
-                </Link>
-                {s.recommendation &&
-                  t('recommendation', {
-                    recommendation: tRecommend(s.recommendation, { round: s.round }),
-                  })}
-              </span>
-            ))}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/**
- * "31 now · 0 when added on 6 Dec · Changed by: Round 1 scorecard" (AIV-P1-287): the current backed score beside the snapshot the
- * card draws, and what changed it. The snapshot stays the pack's record; the current one is observed now.
- */
-function ScoreNowLine({ now, joined, added }: { now: ScoreNow; joined: number; added: Date | null }) {
-  const t = useTranslations('decisionPack.now');
-  const tRound = useTranslations('interviews');
-  const cause =
-    now.cause &&
-    (now.cause.kind === 'interview'
-      ? t('cause.interview', { round: now.cause.roundName ?? tRound('roundNumber', { n: now.cause.round }) })
-      : t(`cause.${now.cause.kind}`));
-  return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-2 text-meta text-text-2">
-      <span className="font-bold text-text tabular-nums">
-        {added
-          ? t('line', { now: now.backedScore, joined, date: added })
-          : t('lineUndated', { now: now.backedScore, joined })}
-      </span>
-      {cause && <span>{t('because', { cause })}</span>}
-      <ValueBasis basis="observed" label={t('observed')} />
-    </span>
+    <Accordion
+      title={t('guide.title')}
+      meta={t('guide.meta', { count: role.competencies.length, mustHaves: role.mustHaves.length })}
+      toggleLabel={t('guide.show')}
+    >
+      <h3 className="text-section text-text">{t('role.needs')}</h3>
+      {role.successStatement && <p className="text-body text-text-2">{role.successStatement}</p>}
+      {/* The must-haves and the level each needs (AIV-P1-287), so the box is never empty. */}
+      {role.mustHaves.length ? (
+        <ul aria-label={t('role.mustHaves')} className="flex flex-col gap-1 text-body text-text">
+          {role.mustHaves.map((c) => (
+            <li key={c.name}>{t('role.mustHave', { name: c.name, level: c.levelNeeded })}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-body text-text-2">{t('role.noMustHaves')}</p>
+      )}
+      <h3 className="text-section text-text">{t('role.weights')}</h3>
+      <p className="text-meta text-text-2 tabular-nums">
+        {role.competencies.map((c) => t('role.weight', { name: c.name, weight: c.weightPercent })).join(' · ')}
+      </p>
+    </Accordion>
   );
 }

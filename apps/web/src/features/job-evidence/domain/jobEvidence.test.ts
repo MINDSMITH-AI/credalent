@@ -12,8 +12,13 @@ import {
   inFilter,
   requestGroup,
   skillState,
+  nextAction,
+  selectable,
+  toggleScope,
+  visibleRows,
   type EvidenceColumn,
   type EvidenceRow,
+  type RequestLine,
 } from './jobEvidence.ts';
 
 // AIV-P1-105: the Evidence page's rules. Synthetic cast and ids only (docs/00-product/personas.md).
@@ -217,5 +222,62 @@ describe('nothing backed (AIV-P1-278)', () => {
   it('reads "Not sent" until every mandatory competency meets its need, then "Not needed"', () => {
     expect(noRequestKey({ needsMet: false })).toBe('notRequested');
     expect(noRequestKey({ needsMet: true })).toBe('notNeeded');
+  });
+});
+
+// Evidence redesign (Dec 2026): the table's search, order, selection scope and next action.
+const named = (personId: string, name: string, request: RequestLine): EvidenceRow => ({
+  ...row(personId, { llm: 'claim' }),
+  name,
+  request,
+});
+const ids = (list: readonly { personId: string }[]) => list.map((r) => r.personId);
+
+describe('the table', () => {
+  const rows = byBiggestGap(COLUMNS, [
+    named('sara', 'Sara Al Qahtani', { status: 'sent', sentAt: null }),
+    named('arjun', 'Arjun Menon', { status: 'none' }),
+    named('priya', 'Priya Nair', { status: 'draft', sentAt: null }),
+    named('hala', 'Hala Saleh', { status: 'sent', sentAt: null, undelivered: true }),
+    named('noor', 'Noor Haddad', { status: 'answered', sentAt: null }),
+  ]);
+
+  it('filters by request state, searches names in any case, and sorts by name', () => {
+    expect(ids(visibleRows(rows, { filter: 'notAsked', query: '', sort: 'gap' }))).toEqual(['arjun', 'priya']);
+    expect(ids(visibleRows(rows, { filter: 'all', query: '  ARJ ', sort: 'gap' }))).toEqual(['arjun']);
+    expect(ids(visibleRows(rows, { filter: 'all', query: '', sort: 'name' }))).toEqual([
+      'arjun',
+      'hala',
+      'noor',
+      'priya',
+      'sara',
+    ]);
+  });
+
+  // SAFETY: mutation check: `selectable` without the requestGroup check -> this test failed (sara, hala, noor selectable)
+  it('lets only candidates not yet asked, with something to ask, be ticked', () => {
+    expect(ids(rows.filter((r) => selectable(COLUMNS, r)))).toEqual(['arjun', 'priya']);
+    const full = {
+      ...named('omar', 'Omar', { status: 'none' }),
+      cells: { llm: 'strong', retrieval: 'strong', arabic: 'strong' },
+    } as const;
+    expect(selectable(COLUMNS, full)).toBe(false);
+  });
+
+  it('names each row’s next step from its request', () => {
+    expect(rows.map((r) => nextAction(COLUMNS, r))).toEqual([
+      'viewStatus',
+      'request',
+      'request',
+      'checkEmail',
+      'reviewReply',
+    ]);
+  });
+
+  it('the header checkbox ticks the whole scope, then clears it, leaving other ticks alone', () => {
+    expect(toggleScope(['x'], ['a', 'b'])).toEqual(['x', 'a', 'b']);
+    expect(toggleScope(['x', 'a'], ['a', 'b'])).toEqual(['x', 'a', 'b']);
+    expect(toggleScope(['x', 'a', 'b'], ['a', 'b'])).toEqual(['x']);
+    expect(toggleScope(['x'], [])).toEqual(['x']);
   });
 });

@@ -612,11 +612,21 @@ describe('Feature: Branded candidate pages (AIV-P2-079)', () => {
   it("Scenario: The upload page: a live link reads its own workspace's branding, and keeps it once sent", async () => {
     clock = NOW;
     await as(w2, (ctx) =>
-      workspaces.saveBranding(ctx, { name: 'Gulf Talent Partners', accent: 'teal', logoFileId: LOGO }),
+      workspaces.saveBranding(ctx, {
+        name: 'Gulf Talent Partners',
+        accent: 'teal',
+        logoFileId: LOGO,
+        brandColor: null,
+      }),
     );
     await as(w2, (ctx) => evidence.recordEvidence(ctx, claim(NADIA, 'ran the support desk on a model', COST)));
     const { requestId, token } = await sent(w2, NADIA);
-    expect((await brandOf(token))?.value).toEqual({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId: LOGO });
+    expect((await brandOf(token))?.value).toEqual({
+      name: 'Gulf Talent Partners',
+      accent: 'teal',
+      logoFileId: LOGO,
+      brandColor: null,
+    });
     // Reading the branding records nothing: the request is still only sent.
     expect(await statusOf(w2, requestId)).toBe('sent');
     expect(await portal().saveAnswers(token, [answer(COST, { interview: true })], true)).toBe('sent');
@@ -624,7 +634,12 @@ describe('Feature: Branded candidate pages (AIV-P2-079)', () => {
     // A workspace that saved none reads its own name on the default accent, with no logo.
     await as(w1, (ctx) => evidence.recordEvidence(ctx, claim(TARIQ, 'ran the support desk on a model', COST)));
     const other = await sent(w1, TARIQ);
-    expect((await brandOf(other.token))?.value).toEqual({ name: 'Demo hiring team', accent: 'ink', logoFileId: null });
+    expect((await brandOf(other.token))?.value).toEqual({
+      name: 'Demo hiring team',
+      accent: 'ink',
+      logoFileId: null,
+      brandColor: null,
+    });
   });
 
   // SAFETY: mutation check: readAsLink ran `work` in the token's workspace without the link's expiry check -> this test failed

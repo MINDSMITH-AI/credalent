@@ -28,6 +28,12 @@ async function openEvidence(page: Page) {
     .click();
   await expect(page).toHaveURL(/\/evidence$/);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
+  // The panel is closed by default; a press before the page hydrates is lost, so it is pressed until it opens.
+  const show = page.getByRole('button', { name: /^(Show|Hide) authorship checks$/ });
+  await expect(async () => {
+    if ((await show.getAttribute('aria-expanded')) !== 'true') await show.click({ timeout: 1000 });
+    await expect(show).toHaveAttribute('aria-expanded', 'true', { timeout: 2000 });
+  }).toPass();
   return /\/app\/jobs\/([0-9a-f-]+)\//.exec(page.url())?.[1] ?? '';
 }
 

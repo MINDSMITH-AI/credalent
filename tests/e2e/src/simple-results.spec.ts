@@ -4,7 +4,7 @@ import { seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 
-// AIV-P1-263, AIV-P1-510: Results in Simple mode, laid out as R-Ranking 5.1, on the seeded Senior AI Engineer job, as AP, admin of "Demo"
+// AIV-P1-263, AIV-P1-510, ranking redesign (15 Dec 2026): the summary and the one review table, on the seeded Senior AI Engineer job, as AP, admin of "Demo"
 // (seed.ts). The thresholds and tie rules are unit-tested (features/ranking/domain/simple.test.ts) and the page's
 // scenarios component-tested (Ranking.test.tsx); this spec proves them in the browser: the keyboard path, axe, and that no candidate name reaches a URL. Synthetic cast only.
 const AP = 'ap@example.com';
@@ -16,26 +16,27 @@ async function openResults(page: Page) {
   return page.getByRole('table', { name: 'Ranked candidates' });
 }
 
-test('Scenario: the head, the Kpis and everyone highest first, with no verdict word', async ({ page }) => {
+test('Scenario: the summary and everyone highest first in one table, with no verdict word', async ({ page }) => {
   await signIn(page, { email: AP });
-  await openResults(page);
+  const table = await openResults(page);
   const counts = page.getByRole('region', { name: 'At a glance' });
-  await expect(counts).toContainText('Candidates assessed8of 9');
+  await expect(counts).toContainText('Candidates assessed8 of 9');
   // The seed has nine applicants for this job, one not assessed yet: the Kpi states that basis; the table lists the 8.
   // Sara alone: her checked repository verifies most of her match; the others' matches are too small (seed.ts).
   await expect(counts).toContainText('Ready to interview1');
-  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
-  await expect(ranked.getByRole('heading', { level: 3 }).first()).toHaveText('Sara Al Qahtani');
-  // Sara is strictly ahead of Arjun: she is the top pick, named in words with an ink outline.
-  await expect(ranked.getByText('#1 · Top pick')).toBeVisible();
+  const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
+  await expect(rows.first()).toContainText('Sara Al Qahtani');
+  // Sara is strictly ahead of Arjun on backed evidence: the summary's headline names her.
+  await expect(page.getByRole('heading', { level: 2, name: 'Sara Al Qahtani leads on backed evidence' })).toBeVisible();
   // AIV-P1-328: one notation, "N of 100", never "N%" or "best"; the ring's solid part is the backed score only.
   const sara = await seededScore('Sara Al Qahtani');
   await expect(
-    ranked.getByRole('img', { name: `${sara.backed} of 100 backed by evidence · up to ${sara.upTo} if claims hold` }),
+    table.getByRole('img', { name: `${sara.backed} of 100 backed by evidence · up to ${sara.upTo} if claims hold` }),
   ).toBeVisible();
   // Lower-ranked candidates stay listed: all 8 assessed, those needing evidence included (AGENTS.md 1.5).
-  await expect(ranked.getByRole('heading', { level: 3 })).toHaveCount(8);
-  await expect(ranked.getByText('Needs evidence').first()).toBeVisible();
+  await expect(rows).toHaveCount(8);
+  // One list: each name is one link on the page.
+  await expect(page.getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveCount(1);
   await expect(page.getByRole('main')).not.toContainText(/\d%\s?match|% best/);
   await expect(page.getByText(/Unlikely fit/)).toHaveCount(0);
 });
@@ -51,7 +52,7 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await expect(page.getByRole('radio', { name: /^Interview/ })).toBeChecked();
   // Sara alone (seed.ts).
   await expect(rows).toHaveCount(1);
-  await expect(rows.nth(0)).toContainText('1Sara Al Qahtani');
+  await expect(rows.nth(0)).toContainText('Sara Al Qahtani');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: /^Verify first/ })).toBeChecked();
   // Nobody is in it on the seeded job: no row is a candidate's.
@@ -63,23 +64,20 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('radio', { name: /^Needs evidence/ })).toBeChecked();
   // Each keeps their overall rank: Arjun is #2, after Sara, who is not in this bucket.
-  await expect(rows.nth(0)).toContainText('2Arjun Menon');
-  for (const row of await rows.all()) await expect(row).toContainText('Needs evidence');
+  await expect(rows.nth(0)).toContainText('Arjun Menon');
+  await expect(rows.nth(0).getByRole('cell').filter({ hasText: /^2$/ })).toHaveCount(1);
   await page.keyboard.press('ArrowRight');
   await expect(rows).toHaveCount(8);
 });
 
-test('Scenario: a row opens by keyboard, "Show competencies" opens it too, and no URL carries a name', async ({
-  page,
-}) => {
+test('Scenario: a row’s details open by keyboard, and no URL carries a name', async ({ page }) => {
   await signIn(page, { email: AP });
-  await openResults(page);
-  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
-  const toggle = ranked.getByRole('button', { name: 'Show details, Sara Al Qahtani' });
+  const ranked = await openResults(page);
+  const toggle = ranked.getByRole('button', { name: 'Details, Sara Al Qahtani' });
   await toggle.focus();
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(ranked.getByText('Strongest evidence').first()).toBeVisible();
+  await expect(ranked.getByRole('list', { name: 'Competencies' })).toBeVisible();
   await expect(ranked.getByRole('link', { name: 'Open profile, Sara Al Qahtani' })).toBeVisible();
   await expectAccessible(page);
   for (const href of await page.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href'))))
@@ -88,9 +86,8 @@ test('Scenario: a row opens by keyboard, "Show competencies" opens it too, and n
 
 test('Scenario: "Invite to interview" changes nothing until a person confirms', async ({ page }) => {
   await signIn(page, { email: AP });
-  await openResults(page);
-  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
-  await ranked.getByRole('button', { name: 'Show details, Huda Al Mansoori' }).click();
+  const ranked = await openResults(page);
+  await ranked.getByRole('button', { name: 'Details, Huda Al Mansoori' }).click();
   await ranked.getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' }).click();
   const note = page.getByRole('region', { name: /^Preview: / });
   await expect(note).toBeVisible();

@@ -199,10 +199,12 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await page.getByRole('button', { name: 'Preview as Huda Client' }).click();
   const dialog = page.getByRole('dialog', { name: 'Preview as Huda Client' });
   await expect(dialog).toContainText(note);
-  await expect(dialog.getByRole('article').first()).toContainText('Recommended');
-  await expect(dialog.getByRole('article').first()).toContainText('Daniel Novak');
-  await expect(dialog.getByRole('article').nth(1)).toContainText('Option 2');
+  // AIV-P1-551: the client's report, one row per person; the recommended first, with its chip only.
+  const rows = dialog.getByRole('button', { name: /^Review (?!feedback)/ });
+  await expect(rows.first()).toHaveAccessibleName('Review Daniel Novak');
+  await expect(dialog.getByText('Recommended', { exact: true })).toHaveCount(1);
   for (const [name] of PEOPLE.slice(0, 3)) await expect(dialog).toContainText(name);
+  await rows.first().click();
   await expect(dialog).toContainText('% verified');
   await expect(dialog).not.toContainText('Fatima');
   expect(await stored()).toMatchObject({ links: 0, emails: 0, shared: 0 });
@@ -384,14 +386,22 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   await expect(page.getByText('QA Automation Engineer', { exact: false }).first()).toBeVisible();
   // AIV-P1-471: the headline judges nobody (all 4 applicants are assessed, so none is "not assessed yet"); the last
   // send recommended nobody, so no card is "Recommended".
-  // AIV-P1-515: K-Shortlist's title; the count of applicants under it.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Your shortlist: \d+ candidates?$/);
+  // AIV-P1-551: the agency report: the job as its title, the count for review and the applicants under it.
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('QA Automation Engineer');
+  await expect(page.getByRole('heading', { level: 2, name: /^\d+ candidates? for review$/ })).toBeVisible();
   await expect(page.getByText(/people on this shortlist, from 4 applicants$/)).toBeVisible();
   await expect(page.getByText('One click on each tells me who to book.')).toBeVisible();
-  const first = page.getByRole('article').first();
-  await expect(first).toContainText('Option 1');
   await expect(page.getByText('Recommended', { exact: true })).toHaveCount(0);
-  await expect(first.getByRole('img', { name: /^\d+ of 100 backed by evidence$/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^\d+ of 100 backed by evidence/ }).first()).toBeVisible();
+  const review = page.getByRole('button', { name: /^Review (?!feedback)/ }).first();
+  await expect(async () => {
+    if ((await review.getAttribute('aria-expanded')) !== 'true') await review.click();
+    await expect(page.getByRole('radiogroup').first()).toBeVisible({ timeout: 250 });
+  }).toPass();
+  const first = page
+    .getByRole('region')
+    .filter({ has: page.getByRole('radiogroup') })
+    .first();
   await expect(first).toContainText('% verified');
   await expect(first).toContainText(/\d+ of 1 competenc(y|ies) at your level/);
   await expect(page.getByText(/What a CV says without evidence counts zero\./)).toBeVisible();
@@ -406,7 +416,7 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   }).toPass();
   await page.keyboard.press('ArrowRight');
   await expect(group.getByRole('radio', { name: 'Not now' })).toBeChecked();
-  await expect(page.getByText(/^1 of \d+ decided$/)).toBeVisible();
+  await expect(page.getByText(/^1 of \d+ reviewed$/)).toBeVisible();
   await expectAccessible(page);
   await context.close();
 });

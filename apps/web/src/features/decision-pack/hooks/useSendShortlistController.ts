@@ -13,7 +13,7 @@ import * as send from '../services/sendShortlist.ts';
  */
 export function useSendShortlistController(
   page: SendPage,
-  services: Pick<typeof send, 'sendShortlist' | 'undoSend'> &
+  services: Pick<typeof send, 'sendShortlist' | 'undoSend' | 'previewShortlistEmail'> &
     Pick<typeof revoke, 'revokeClientLink' | 'reissueClientLink'> & { copy?: (text: string) => Promise<void> } = {
     ...send,
     ...revoke,
@@ -40,6 +40,7 @@ export function useSendShortlistController(
   const [emailed, setEmailed] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [emailPreview, setEmailPreview] = useState<SendView['email']>({ status: 'off' });
   const [reason, setReason] = useState('');
   const [reissueReason, setReissueReason] = useState('');
   const [reissuing, setReissuing] = useState<string | null>(null);
@@ -110,7 +111,20 @@ export function useSendShortlistController(
     pending,
     error,
     confirming,
-    onConfirming: setConfirming,
+    onConfirming(open) {
+      setConfirming(open);
+      // The email as it will leave (AIV-P1-551), from the server's template; where none leaves, nothing to show.
+      if (!open || !page.outbound) return;
+      setEmailPreview({ status: 'loading' });
+      void services
+        .previewShortlistEmail({
+          jobId: page.jobId,
+          candidateIds: page.rows.filter((r) => ticked.has(r.candidateId)).map((r) => r.candidateId),
+          recipientName: recipients[0]?.name.trim() ?? '',
+        })
+        .then(setEmailPreview, () => setEmailPreview({ status: 'off' }));
+    },
+    email: emailPreview,
     reason,
     onReasonChange: setReason,
     reissueReason,

@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expand, expandAll, expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-033, journey J3 (interviews and decisions) as one flow, in a workspace of its own so no other spec's rows move
@@ -372,6 +372,8 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await first.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Client review');
   await first.getByRole('button', { name: 'Send link' }).click();
   await expect(first).toHaveCount(0);
+  // The link history is in the collapsed "Links and access" section (AIV-P1-551).
+  await expand(page, 'Show links and access');
   await expect(page.getByText(/CPO, Payments · shared/)).toBeVisible();
   expect((await stored()).shared).toBe(1);
 
@@ -383,16 +385,19 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   const choose = async (name: string, choice: string) => {
     const radio = answer(name).getByRole('radio', { name: choice });
     await expect(async () => {
+      // AIV-P1-551: each person's answer is inside their row's "Review".
+      const review = clientPage.getByRole('button', { name: `Review ${name}` });
+      if (await review.count()) await review.click();
       await radio.focus();
       await clientPage.keyboard.press('Space');
       await expect(radio).toBeChecked({ timeout: 250 });
     }).toPass();
   };
-  await expect(answer('Daniel Novak').getByRole('radio')).toHaveCount(3);
   await choose('Daniel Novak', 'Interview');
+  await expect(answer('Daniel Novak').getByRole('radio')).toHaveCount(3);
   await choose('Arjun Menon', 'Not now');
   await choose('Huda Al Mansoori', 'Interview');
-  await clientPage.getByRole('button', { name: 'Send my answers to your recruiter' }).click();
+  await clientPage.getByRole('button', { name: 'Review feedback' }).click();
   await clientPage.getByRole('button', { name: 'Send my choices' }).click();
   await expect(clientPage.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();
   await client.close();
@@ -402,6 +407,8 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page.getByText('Client decisions received: Senior AI Engineer')).toBeVisible();
   await page.getByRole('link', { name: 'Review client decisions: Senior AI Engineer' }).first().click();
+  // The hiring owner's answers sit under each candidate's collapsed "Why" (AIV-P1-551).
+  await expandAll(page, /^Show why for /);
   await expect(page.getByText('Client said: Interview').first()).toBeVisible();
   await expect(page.getByText('Client said: Hold')).toBeVisible();
 
@@ -451,8 +458,13 @@ test('Scenario: the client view shows the decisions and "Candidates are not cont
   const decidedPage = await decided.newPage();
   await decidedPage.goto(`/share/${await linkToLatestShare()}`);
   await expect(decidedPage.getByText('Candidates are not contacted from this page.')).toBeVisible();
+  await expect(async () => {
+    const review = decidedPage.getByRole('button', { name: /^Review (?!feedback)/ }).first();
+    if (await review.count()) await review.click();
+    await expect(decidedPage.getByText(/^Decision: /).first()).toBeVisible({ timeout: 250 });
+  }).toPass();
   await expect(decidedPage.getByText('Decision: Advance to Round 2').first()).toBeVisible();
-  await expect(decidedPage.getByRole('button', { name: /^Send my answers/ })).toHaveCount(0);
+  await expect(decidedPage.getByRole('button', { name: 'Review feedback' })).toHaveCount(0);
   await decided.close();
   expect((await stored()).toCandidates).toBe(0);
 });
@@ -465,20 +477,21 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
   await page.goto(`/app/jobs/${jobId}/packs/${packId}`);
   const dialog = await openResults(page);
   const email = dialog.getByRole('region', { name: 'The email' });
-  await expect(email).toContainText('Subject: Interview results: Senior AI Engineer');
+  await expect(email).toContainText(/Subject\s*Interview results: Senior AI Engineer/);
   await expect(email).toContainText(/Decisions recorded by .+ on \d{1,2} [A-Z][a-z]+ \d{4}/);
+  // The preview is the real email in a sandboxed frame (AIV-P1-551): read its text there.
+  const body = email.frameLocator('iframe').locator('body');
   // In the pack's order, whatever their decision: Daniel's 75 first.
-  await expect(email.getByRole('heading', { level: 4 })).toHaveText(NAMES);
-  const daniel = email.getByRole('region', { name: 'Daniel Novak' });
-  await expect(daniel).toContainText('Advance to Round 2');
-  await expect(daniel).toContainText('75 of 100 backed by evidence · up to 75 if claims hold');
-  await expect(daniel).toContainText('Round 1 · 1 scorecard');
+  await expect(body).toContainText(new RegExp(NAMES.join('[\\s\\S]*')));
+  await expect(body).toContainText('Advance to Round 2');
+  await expect(body).toContainText('75 of 100 backed by evidence · up to 75 if claims hold');
+  await expect(body).toContainText('Round 1 · 1 scorecard');
   // Nobody wrote his summary here (no worker), so his competencies are listed, each with its source.
-  await expect(daniel).toContainText('Python service engineering: Backed 5 of 5 · job needs 4');
-  await expect(daniel).toContainText('Source: the assessment');
-  await expect(email).toContainText('Ranking orders attention. A person made every decision here.');
+  await expect(body).toContainText('Python service engineering: Backed 5 of 5 · job needs 4');
+  await expect(body).toContainText('Source: the assessment');
+  await expect(body).toContainText('Ranking orders attention. A person made every decision here.');
   // Never the scorecard's note, the CV's words or the recorded reason.
-  await expect(email).not.toContainText(/200-question|71% to 88%|evidence reviewed|Recommendation/);
+  await expect(body).not.toContainText(/200-question|71% to 88%|evidence reviewed|Recommendation/);
   await expect(dialog).toContainText('You cannot unsend this email.');
 
   const people = [
@@ -498,6 +511,8 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
+  // AIV-P1-551: the results emailed sit in the collapsed "Links and access".
+  await expand(page, 'Show links and access');
   const sent = page.getByRole('region', { name: 'Results emailed' }).getByRole('listitem');
   await expect(sent).toHaveText([/^Panel lead · .+Sending$/, /^Hassan Barakat · .+Sending$/]);
   expect(await stored()).toMatchObject({ results: 2, resultsAudited: 2, toCandidates: 0 });
@@ -509,5 +524,6 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
       from audit.entry e where e.action = 'pack.results_emailed' and e.after->>'messageId' = m.id::text`),
   );
   await page.reload();
+  await expand(page, 'Show links and access');
   await expect(sent).toHaveText([/^Panel lead · .+Sent$/, /^Hassan Barakat · .+Not delivered$/]);
 });

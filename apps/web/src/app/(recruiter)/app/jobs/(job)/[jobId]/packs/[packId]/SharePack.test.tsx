@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ClientLinks } from '@/features/decision-pack/domain/pack.ts';
 import { useShareController } from '@/features/decision-pack/hooks/useShareController.ts';
-import { ClientLinksList, ShareWithClient } from '@/features/decision-pack/components/ShareWithClient.tsx';
+import { ClientLinksList, LinkedOnce, ShareWithClient } from '@/features/decision-pack/components/ShareWithClient.tsx';
 
 // AIV-P1-218: "Share pack" with 1 to 10 people, the hiring owner offered first, with its controller; the server action
 // and the router are faked. One link each, all or nothing, is proven in tests/integration/src/client-share.test.ts.
@@ -45,6 +45,7 @@ function Harness({ value }: { value: ClientLinks }) {
   return (
     <>
       <ShareWithClient view={view} links={value} pack={{ job: 'Senior AI Engineer', count: 3, competencies: 4 }} />
+      <LinkedOnce view={view} />
       <ClientLinksList view={view} links={value} />
     </>
   );

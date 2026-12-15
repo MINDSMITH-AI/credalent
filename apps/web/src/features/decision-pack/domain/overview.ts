@@ -4,7 +4,14 @@ import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 // zero (AGENTS.md 1.6): only the proven level meets a need, never the claimed one.
 
 /** A row of "Side by side": the pack's rubric competency, heaviest first. */
-export type OverviewCompetency = { competencyId: string; name: string; weightPercent: number; needed: number };
+export type OverviewCompetency = {
+  competencyId: string;
+  name: string;
+  weightPercent: number;
+  needed: number;
+  /** Mandatory on the rubric (AIV-P1-551: "Required" in the client's scoring guide); absent on views stored before it. */
+  required?: boolean;
+};
 
 /** A member's levels from the assessment they joined with; null once it was replaced ("Not yet available"). */
 type Levels = { levels: readonly NeedRow[] | null };

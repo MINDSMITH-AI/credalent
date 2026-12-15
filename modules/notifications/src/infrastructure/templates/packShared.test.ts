@@ -34,20 +34,26 @@ describe('pack-shared template', () => {
       [
         'Sent by Layla Haddad at Gulf Talent Partners through Credalent',
         '',
+        'SENIOR AI ENGINEER',
+        '',
         'Decision needed · Shortlist',
         '',
-        'THE SHORTLIST IS READY FOR YOUR DECISION',
+        'Hello,',
         '',
         'Layla Haddad at Gulf Talent Partners prepared a shortlist of 3 for Senior AI Engineer. Open it to choose who to interview.',
         '',
         'For each candidate you will see what their work shows against the 6 competencies, and what still rests on their word.',
         '',
-        '*The link works until 1 December 2026.* Ask the recruiter for a new one after that.',
-        '',
         'Note: Credalent recommends. You decide. No candidate is contacted from the shortlist page.',
         '',
-        'Open the shortlist:',
+        'Review the shortlist:',
         data.link,
+        '',
+        '*The link works until 1 December 2026.* Ask the recruiter for a new one after that. It is for your use only: please do not forward this email or the link.',
+        '',
+        'Best wishes,',
+        'Layla Haddad',
+        'Gulf Talent Partners',
         '',
         '--',
         'Gulf Talent Partners',
@@ -60,10 +66,56 @@ describe('pack-shared template', () => {
     );
   });
 
-  it('renders the HTML with the preheader and one button to the link', async () => {
+  it('renders the HTML with the preheader, the role as the heading and one button to the link', async () => {
     const { html } = await renderEmail('pack-shared', data, ctx);
     expect(html).toContain('3 candidates, with what is backed and what still needs testing.');
-    expect(html.split(`href="${data.link}"`).length - 1).toBeGreaterThanOrEqual(1);
+    expect(html).toMatch(/<h1 class="e-h1 e-text"[^>]*>Senior AI Engineer<\/h1>/);
+    expect(html.split(`href="${data.link}"`).length - 1).toBe(1);
+    expect(html).toContain('Review the shortlist');
+  });
+
+  it('greets the recipient by name above the standard introduction, and takes no free text', async () => {
+    const { html, text } = await renderEmail('pack-shared', { ...data, recipientName: 'Huda Client' }, ctx);
+    for (const body of [html, text]) expect(body).toContain('Hello Huda Client,');
+    expect(text.indexOf('Hello Huda Client,')).toBeLessThan(text.indexOf('Review the shortlist:'));
+    // SAFETY: mutation check: re-adding a `note` field to packSharedData -> this assertion failed (free text accepted)
+    expect(packSharedData.safeParse({ ...data, note: 'The top one has 412 of 460 commits.' }).success).toBe(false);
+  });
+
+  it('states the expiry as what to act before, asks to keep it private, and signs with the recruiter and agency', async () => {
+    const { html, text } = await renderEmail('pack-shared', data, ctx);
+    expect(html).toMatch(/class="e-hl"[^>]*>The link works until 1 December 2026\.<\/span>/);
+    expect(html).toContain('It is for your use only: please do not forward this email or the link.');
+    expect(html).toContain('Best wishes,<br/><strong>Layla Haddad</strong><br/>Gulf Talent Partners');
+    expect(text).toContain('Best wishes,\nLayla Haddad\nGulf Talent Partners');
+    expect(text.endsWith('\n\nPowered by Credalent')).toBe(true);
+  });
+
+  it.each([
+    ['#FFDA33', '#000000'],
+    ['#7A2A5E', '#FFFFFF'],
+  ])("the agency's colour %s heads the email with the role title in readable %s", async (brandColor, fg) => {
+    const branding = { name: 'Gulf Talent Partners', accent: 'teal' as const, brandColor, logoUrl: null };
+    const { html } = await renderEmail('pack-shared', data, { ...ctx, branding });
+    expect(html).toMatch(new RegExp(`background-color:${brandColor};color:${fg}`));
+    expect(html).toMatch(new RegExp(`<h1 class="e-h1" style="[^"]*color:${fg}">Senior AI Engineer</h1>`));
+    expect(html).toContain(`style="background-color:${brandColor};border-radius:8px"`);
+  });
+
+  it('a blocked logo leaves the initials on a white tile, then the agency name', async () => {
+    const logoUrl = 'https://credalent.example/l/logo/c2lnbmVk';
+    const branding = { name: 'Gulf Talent Partners', accent: 'teal' as const, brandColor: '#7A2A5E', logoUrl };
+    const { html } = await renderEmail('pack-shared', data, { ...ctx, branding });
+    expect(html).toMatch(/background-color:#FFFFFF;border-radius:8px"><img class="e-logo" src="[^"]+" alt="GT"/);
+    expect(html).toMatch(/>Gulf Talent Partners<\/td>/);
+  });
+
+  // SAFETY: mutation check: appended ' Sara Al Qahtani' to the template's greeting -> "carries no candidate" failed
+  it('carries no candidate: the subject, HTML and text hold the job and counts only, and the data takes nothing more', async () => {
+    const cast = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori', '412 of 460', 'of 100'];
+    const { subject, html, text } = await renderEmail('pack-shared', { ...data, recipientName: 'Huda Client' }, ctx);
+    for (const name of cast) for (const body of [subject, html, text]) expect(body).not.toContain(name);
+    expect(packSharedData.safeParse({ ...data, candidates: ['Sara Al Qahtani'] }).success).toBe(false);
   });
 
   it('refuses a link that is not http(s) and a pack with no candidate', () => {

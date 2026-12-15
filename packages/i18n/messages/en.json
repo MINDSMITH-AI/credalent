@@ -2933,7 +2933,22 @@
       "mulberry": "Mulberry",
       "amber": "Amber"
     },
+    "brand": {
+      "label": "Agency colour",
+      "note": "Your client’s pack, its invitation email and your candidate pages use this colour. Credalent’s own screens, scores, evidence and status colours never change.",
+      "hex": "Colour code",
+      "hexHint": "#FFDA33",
+      "invalid": "Enter a colour as # followed by six hex digits.",
+      "picker": "Pick a colour",
+      "preset": "Use preset colour {n}",
+      "none": "No agency colour: the accent above is used.",
+      "text": "Text on this colour is {tone}, contrast {ratio} to 1.",
+      "dark": "dark",
+      "light": "light",
+      "reset": "Reset to defaults"
+    },
     "preview": {
+      "client": "Preview: what the hiring owner sees",
       "label": "Preview: what a candidate sees",
       "poweredBy": "powered by Credalent",
       "job": "Senior AI Engineer",
@@ -3568,10 +3583,15 @@
     }
   },
   "applicationLinks": {
+    "copyApply": "Copy apply link",
+    "publishFirst": "Publish to get an apply link",
     "title": "Application links",
     "direct": "Direct link",
     "linkedin": "LinkedIn link",
-    "copy": { "direct": "Copy direct link", "linkedin": "Copy LinkedIn link" },
+    "copy": {
+      "direct": "Copy direct link",
+      "linkedin": "Copy LinkedIn link"
+    },
     "copied": "{which} copied.",
     "copyFailed": "The link was not copied. Select it and copy it by hand.",
     "help": "Copy the LinkedIn application link and use it as the external application website when posting this job on LinkedIn. Applications received through this link will be labelled LinkedIn in your Inbox and on this job. Credalent does not post to LinkedIn for you.",
@@ -3891,7 +3911,12 @@
       "body": "For each candidate you will see what their work shows against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}}, and what still rests on their word.",
       "expires": "<hl>The link works until {expiresAt, date, fullDate}.</hl> Ask the recruiter for a new one after that.",
       "callout": "Credalent recommends. You decide. No candidate is contacted from the shortlist page.",
-      "button": "Open the shortlist"
+      "button": "Review the shortlist",
+      "greeting": "Hello {name},",
+      "greetingNoName": "Hello,",
+      "count": "The shortlist for {jobTitle} has {count, plural, one {# candidate} other {# candidates}}. Open it to choose who to interview.",
+      "confidential": "It is for your use only: please do not forward this email or the link.",
+      "signOff": "Best wishes,"
     },
     "packResults": {
       "subject": "Interview results: {jobTitle}",
@@ -4590,6 +4615,20 @@
     "retry": "Try again"
   },
   "decisionPack": {
+    "emailPreview": {
+      "label": "The email",
+      "notSent": "Not sent yet",
+      "loading": "Preparing the email…",
+      "to": "To",
+      "subject": "Subject",
+      "size": "Show as",
+      "desktop": "Desktop",
+      "mobile": "Mobile",
+      "frame": "Email preview: {subject}",
+      "plainText": "Plain-text version",
+      "eachRecipient": "Each person gets their own copy. This shows the first.",
+      "scroll": "Email preview, scrolls sideways"
+    },
     "title": "{name}: {job}",
     "prepared": "Decision pack · prepared {date, date, fullDate}",
     "preparedOn": "Decision pack · prepared {date, date, fullDate} · scoring guide version {version}",
@@ -4911,7 +4950,8 @@
       "clientSaidBy": "{client}, {date, date, fullDate}",
       "willJoin": "{client} will join",
       "suits": "suits {start, date, weekday} {start, date, dayMonth} {start, time, clock}–{end, time, clock} ({timeZone})",
-      "responded": "Responded {date, date, fullDate}"
+      "responded": "Responded {date, date, fullDate}",
+      "revokedOn": "Revoked {date, date, fullDate}"
     },
     "hire": {
       "title": "Record the hire",
@@ -5032,13 +5072,34 @@
       "prompt": "Ask Credalent, or let your agent do it",
       "draftNote": "Draft the note to the {agency, select, yes {client} other {hiring owner}}"
     },
-    "summaryCards": {
-      "label": "Pack summary",
-      "competencies": "{count, plural, one {# competency} other {# competencies}} · {mustHaves, plural, =0 {no must-haves} one {# must-have} other {# must-haves}}",
+    "header": {
       "candidates": "{count, plural, one {# candidate} other {# candidates}}",
-      "decisions": "Recorded: {advance} advance · {hold} hold · {no} do not advance",
-      "undecided": "No decisions recorded yet",
-      "clientSees": "{agency, select, yes {Client} other {Hiring owner}} sees scores and evidence"
+      "progress": "{decided, number} of {count, number} decided",
+      "decided": "Decided {date, date, fullDate}",
+      "open": "Not decided yet",
+      "actions": "Pack actions",
+      "brand": "{name} branding",
+      "notePreview": "How the {agency, select, yes {client} other {hiring owner}} reads your note",
+      "noteEmpty": "No note yet.",
+      "editNote": "Edit note"
+    },
+    "snapshot": {
+      "title": "Candidates",
+      "hint": "Each score is as it was when the person was added to the pack. Where the current score differs, both are shown.",
+      "when": "Score when added to the pack",
+      "whenOn": "Score when added to the pack, {date, date, fullDate}",
+      "current": "Current score: {now, number} of 100, {change, select, up {up} other {down}} {points, number} since added"
+    },
+    "guide": {
+      "title": "Scoring guide",
+      "meta": "{count, plural, one {# competency} other {# competencies}} · {mustHaves, plural, =0 {no must-haves} one {# must-have} other {# must-haves}}",
+      "show": "Show the scoring guide"
+    },
+    "access": {
+      "title": "Links and access",
+      "show": "Show links and access",
+      "active": "{count, plural, =0 {No active links} one {# active link} other {# active links}}",
+      "expires": "next expiry {date, date, fullDate}"
     },
     "member": {
       "backed": "backed",
@@ -5094,13 +5155,11 @@
         "undone": "Merge undone. Both people are separate again."
       }
     },
-    "introShort": "Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.",
     "howOrdered": "How this is ordered",
     "tied": "Tied #{from}–{to}",
     "claimsOnly": "Claims only",
     "allZero": {
       "tag": "Not verified",
-      "banner": "No one has evidence backing a competency yet. They are grouped by what their CVs claim, which counts zero.",
       "order": "Grouped by the “up to” score, which rests on claims, in bands of {width} points, then by who applied first. Every candidate stays in the list."
     },
     "bands": {
@@ -5159,6 +5218,7 @@
       "verified": "Verified",
       "suggestion": "Suggestion",
       "meetsNeed": "At the needed level",
+      "gap": "Main evidence gap",
       "confidence": "Weight on Strong evidence",
       "missing": "Missing critical evidence",
       "lastScored": "Last scored",
@@ -5259,6 +5319,42 @@
     "sendRubric": "Send scoring guide for approval",
     "assessing": "Assessing {count, plural, one {# CV} other {# CVs}}",
     "footer": "Showing {shown} of {assessed}",
+    "pages": {
+      "label": "Pages",
+      "footer": "Showing {from}–{to} of {shown} · {assessed} assessed",
+      "status": "Page {page} of {pages}",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "summary": {
+      "headline": {
+        "none": "No one is assessed yet",
+        "claimsOnly": "No candidate has an evidence-backed lead",
+        "lead": "{name} leads on backed evidence",
+        "tied": "Tied at the top on backed evidence"
+      },
+      "explain": {
+        "none": "Assessed candidates appear in the table below, highest first, each with the evidence behind their score.",
+        "claimsOnly": "An unverified CV claim counts zero toward the score backed by evidence, so nobody leads yet, and a larger claim does not mean a stronger candidate. Request evidence to tell them apart.",
+        "lead": "Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.",
+        "tied": "More than one candidate has the top score backed by evidence, so no one is named ahead. A claim counts 0."
+      },
+      "ofTotal": "{count} of {total}",
+      "backed": "Evidence-backed",
+      "percent": "{value}%",
+      "requestSelected": "Request evidence ({count})",
+      "requestSelectedFor": "Request evidence from the {count, plural, one {# selected candidate} other {# selected candidates}}"
+    },
+    "details": {
+      "show": "Details",
+      "for": "Details, {name}",
+      "skills": "Competencies"
+    },
+    "gapNoEvidence": "No evidence yet",
+    "stageCompare": {
+      "empty": "The stage comparison appears once someone completes an interview round. Until then everyone is at “Evidence assessed”.",
+      "show": "Compare by interview stage"
+    },
     "empty": "No candidates yet. Add CVs to see the ranking.",
     "emptyAction": "Add CVs",
     "emptyNoGuide": "No approved scoring guide yet. Nothing is ranked until one is approved.",
@@ -5321,6 +5417,8 @@
       "messageTooMany": "Message up to {max} at a time",
       "selectAll": "Select all {count} shown",
       "selectRow": "Select {name}",
+      "selectMatching": "Select all {count} matching",
+      "clear": "Clear selection",
       "compare": {
         "ready": "Compare",
         "tooFew": "Choose {min} or more to compare",
@@ -5351,34 +5449,17 @@
     },
     "board": {
       "title": "Who is ahead, and how sure are we?",
-      "lead": "{job} · Ranked by the score that is backed by evidence.",
-      "leadNoJob": "Ranked by the score that is backed by evidence.",
       "agent": {
         "prompt": "Ask Credalent, or let your agent do it",
         "ahead": "Why is {first} ahead of {second}?",
         "evidence": "Who needs one more piece of evidence?"
       },
       "assessed": "Candidates assessed",
-      "of": "of {total}",
       "openClaims": "Open claims",
       "openClaimsDetail": "Competencies claimed above what the evidence shows. A claim counts 0.",
-      "sure": "How sure are we",
-      "backedUnit": "% backed",
       "sureDetail": "How much of the possible score evidence backs",
-      "list": "Ranked candidates",
-      "keyBacked": "Backed by evidence",
-      "keyClaim": "Rests on a claim",
-      "keyNone": "Unknown",
-      "meets": "Meets {meets} of {count}",
-      "details": "Show details, {name}",
-      "strongest": "Strongest evidence",
-      "nothingCited": "No cited item to show here yet.",
       "openProfile": "Open profile",
       "openProfileFor": "Open profile, {name}",
-      "emptyTitle": "No one is assessed yet",
-      "emptyBody": "Assessed candidates appear here, highest first, each with the evidence behind their score.",
-      "emptyAction": "Bring in candidates",
-      "nothingBacked": "Nothing backed yet",
       "requestNeeded": "{total, plural, one {Request evidence from # who needs it} other {Request evidence from # who need it}}",
       "requestFirstNeeded": "Request evidence from the first {asked} of {total} who need it"
     },
@@ -6447,10 +6528,8 @@
     }
   },
   "jobEvidence": {
-    "title": "Every candidate, biggest gap first",
     "caption": "Evidence by candidate, biggest gap first",
     "candidate": "Candidate",
-    "request": "Request",
     "unnamed": "Unnamed applicant",
     "requestStatus": {
       "notRequested": "Not sent",
@@ -6477,19 +6556,13 @@
       "request": "Request evidence",
       "requestLabel": "Request evidence from those with nothing backed"
     },
-    "covers": "CV covers",
-    "toVerify": "To verify",
-    "pts": "pts",
-    "actions": "Actions",
     "skills": "{count, plural, one {# skill} other {# skills}}",
     "percent": "{value, number}%",
     "percentAverage": "{value, number, ::.#}%",
     "count": "{value, number}",
     "skill": "{name}: {state}",
     "skillsLabel": "Skills, heaviest first: {list}",
-    "selectAll": "Select all {count, number} shown",
     "select": "Select {name}",
-    "requestRow": "Request evidence",
     "requestRowName": "Request evidence from {name}",
     "openEvidence": "Open {name}’s evidence",
     "openEvidenceShort": "Open evidence",
@@ -6497,21 +6570,7 @@
       "observed": "Observed",
       "notAvailable": "Not yet available"
     },
-    "stat": {
-      "covers": "CVs cover the job",
-      "notAsked": "not asked yet",
-      "notAskedDetail": "No request sent to them yet",
-      "sent": "requests sent",
-      "sentDetail": "{replied, number} replied, {waiting, number} waiting{undelivered, plural, =0 {} other { · # not delivered}}",
-      "backed": "is backed"
-    },
     "filter": {
-      "label": "Filter candidates",
-      "all": "Everyone",
-      "notAsked": "Not asked yet",
-      "waiting": "Asked, waiting",
-      "undelivered": "Not delivered",
-      "replied": "Replied",
       "toolbar": "Filter by request"
     },
     "legend": {
@@ -6520,8 +6579,76 @@
       "claimed": "Claimed in the CV",
       "none": "Not mentioned"
     },
-    "backed": "Backed",
-    "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next."
+    "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next.",
+    "summary": {
+      "title": "Evidence requests",
+      "line": "{count, plural, one {# candidate} other {# candidates}} assessed against {skills, plural, one {# skill} other {# skills}}",
+      "cardsLabel": "Show candidates by request status",
+      "requestHint": "Tick candidates not yet asked, or open a row’s Request.",
+      "facts": "Evidence figures",
+      "cvCoverage": "CV coverage {value}",
+      "backed": "{value} backed by work",
+      "sent": "{count, plural, one {# request sent} other {# requests sent}}",
+      "assessed": "{count, plural, one {# candidate assessed} other {# candidates assessed}}",
+      "competencies": "{count, plural, one {# competency assessed} other {# competencies assessed}}"
+    },
+    "status": {
+      "notAsked": "Not asked yet",
+      "undelivered": "Not delivered",
+      "waiting": "Waiting for reply",
+      "replied": "Replied"
+    },
+    "statusHint": {
+      "notAsked": "First request",
+      "undelivered": "Check addresses",
+      "waiting": "Awaiting replies",
+      "replied": "Ready to review"
+    },
+    "table": {
+      "heading": "Candidates",
+      "captionByName": "Evidence by candidate, by name",
+      "search": "Search candidates",
+      "sort": "Sort",
+      "sortGap": "Biggest evidence gap first",
+      "sortName": "Name A–Z",
+      "cvCoverage": "CV coverage",
+      "backed": "Backed by work",
+      "status": "Request status",
+      "next": "Next action",
+      "rowFacts": "CV {covers} · backed {backed}",
+      "selectScope": "{count, plural, =0 {No filtered candidate is waiting for a first request} one {Select the # filtered candidate not yet asked, across pages} other {Select the # filtered candidates not yet asked, across pages}}",
+      "selected": "{count, plural, =0 {None selected} other {# selected}}",
+      "clear": "Clear selection",
+      "range": "{from, number}–{to, number} of {total, number}",
+      "page": "Page {page, number} of {pages, number}",
+      "previous": "Previous page",
+      "nextPage": "Next page",
+      "pages": "Pages",
+      "noMatch": "No candidate matches this filter or search."
+    },
+    "action": {
+      "request": "Request",
+      "viewStatus": "View status",
+      "viewStatusName": "View status of {name}’s request",
+      "checkEmail": "Check email",
+      "checkEmailName": "Check email: {name}’s request was not delivered, send it again from My desk",
+      "reviewReply": "Review reply",
+      "reviewReplyName": "Review reply from {name}"
+    },
+    "detail": {
+      "title": "Evidence by skill",
+      "loading": "Loading the evidence by skill…",
+      "error": "We could not load this candidate’s evidence. Try again.",
+      "supported": "Supported by work",
+      "claims": "CV claims, counted zero",
+      "missing": "Nothing on file for this skill yet.",
+      "askNext": "Ask next: work that shows {name}.",
+      "sources": "Sources",
+      "weight": "{value, number}% of the score",
+      "request": "Request:",
+      "profile": "Open the full profile",
+      "inspected": "Inspected work below the needed level"
+    }
   },
   "authorshipChecks": {
     "title": "Authorship checks",
@@ -6545,6 +6672,19 @@
     },
     "askLive": "Ask them to walk through it live",
     "askLiveLabel": "Ask them to walk through it live: {name}, {repository}",
+    "summary": "{count, plural, =0 {Nothing needs review} one {# source needs review} other {# sources need review}}",
+    "show": "Show authorship checks",
+    "hide": "Hide authorship checks",
+    "note": "Work that is unavailable or unclear counts zero until the candidate shows it. It is a gap to close, not a sign of dishonesty.",
+    "group": "{repositories, plural, one {# repository} other {# repositories}}{actions, plural, =0 {} one { · # live walkthrough to ask for} other { · # live walkthroughs to ask for}}",
+    "category": {
+      "attributable": "Work attributable to the candidate",
+      "unclear": "Authorship unclear",
+      "unavailable": "Repository unavailable",
+      "fork": "Forked repository",
+      "checking": "Being checked"
+    },
+    "liveRequired": "Live walkthrough required",
     "unnamed": "Unnamed applicant",
     "empty": "No repositories linked yet.",
     "loading": "Loading the authorship checks…",
@@ -7062,7 +7202,54 @@
         "back": "Change answers"
       }
     },
-    "notContacted": "Candidates are not contacted from this page."
+    "notContacted": "Candidates are not contacted from this page.",
+    "report": {
+      "confidential": "Private & confidential",
+      "shortlistFor": "Shortlist for {client}",
+      "shortlist": "Shortlist",
+      "preparedOn": "/ {date, date, fullDate}",
+      "expiresOn": "· Link works until {date, date, fullDate}",
+      "answerBy": "· Answer by <nw>{date, date, weekday} {date, date, dayMonth}</nw>",
+      "noteLabel": "Recruiter’s assessment",
+      "noteBy": "{name} · Recruitment partner / Recruiter’s assessment",
+      "count": "{count, plural, one {# candidate} other {# candidates}} for review",
+      "atCreation": "· At pack creation",
+      "legend": {
+        "backed": "Solid: backed by work",
+        "claim": "Stripes: potential if claims hold",
+        "unknown": "Empty: no evidence yet"
+      },
+      "claimsZero": "Unverified claims count zero toward the score.",
+      "guide": "Scoring guide · {count, plural, one {# competency} other {# competencies}}",
+      "guideRequired": "Scoring guide · {count, plural, one {# competency} other {# competencies}}, {required} required",
+      "required": "Required",
+      "optional": "Optional",
+      "weight": "{weight}%",
+      "columns": {
+        "candidate": "Candidate",
+        "score": "Score backed by work · at pack creation",
+        "evidence": "Evidence to consider",
+        "details": "Details"
+      },
+      "noClaim": "No claim increase",
+      "met": "{name} at the level the job needs",
+      "noInspected": "No inspected work yet. A gap to close, not a reason to pass.",
+      "review": "Review",
+      "close": "Close",
+      "reviewName": "Review {name}",
+      "closeName": "Close {name}",
+      "evidence": "Observed evidence",
+      "preparing": "The evidence summary is being prepared.",
+      "yourAnswer": "Your answer: {choice}",
+      "feedbackTo": "Your feedback to {agency}",
+      "reason": "Reason for {name} (optional)",
+      "reviewed": "{reviewed} of {count} reviewed",
+      "missing": "{reviewed} of {count} reviewed. Choose an answer for everyone before you review your feedback.",
+      "reviewFeedback": "Review feedback",
+      "confirmLine": "{name}: {choice}",
+      "confirmLineReason": "{name}: {choice} · {reason}",
+      "preparedFor": "· Prepared for {client}"
+    }
   },
   "value": {
     "loading": "Loading the value dashboard…",

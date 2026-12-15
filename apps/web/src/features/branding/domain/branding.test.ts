@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCENTS, brandingView, hardToSeeOnWhite, logoProblem } from './branding.ts';
+import { ACCENTS, brandingView, hardToSeeOnWhite, logoProblem, parseBrandColor } from './branding.ts';
 
 /** The first 24 bytes of a PNG: the signature and an IHDR chunk of `width` by `height`. */
 function png(width: number, height: number) {
@@ -37,10 +37,12 @@ describe('Logo rules (AIV-P2-077)', () => {
 
   it('the logo address carries the opaque file id only, and none when there is no logo', () => {
     const id = '0190d4a2-0000-7000-8000-000000000001';
-    expect(brandingView({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId: id }).logoSrc).toBe(
-      `/api/branding/logo?v=${id}`,
-    );
-    expect(brandingView({ name: 'Gulf Talent Partners', accent: 'ink', logoFileId: null }).logoSrc).toBeNull();
+    expect(
+      brandingView({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId: id, brandColor: null }).logoSrc,
+    ).toBe(`/api/branding/logo?v=${id}`);
+    expect(
+      brandingView({ name: 'Gulf Talent Partners', accent: 'ink', logoFileId: null, brandColor: null }).logoSrc,
+    ).toBeNull();
   });
 });
 
@@ -72,5 +74,16 @@ describe('hardToSeeOnWhite', () => {
     ],
   ] as const)('%s', (_, rgba, warned) => {
     expect(hardToSeeOnWhite(rgba)).toBe(warned);
+  });
+
+  it('computes the readable text colour for a brand colour and parses what is typed', () => {
+    const view = brandingView({ name: 'Harbour Talent', accent: 'ink', logoFileId: null, brandColor: '#FFDA33' });
+    expect(view).toMatchObject({ brandColor: '#FFDA33', onBrand: '#000000' });
+    expect(brandingView({ name: 'x', accent: 'ink', logoFileId: null, brandColor: null }).onBrand).toBeNull();
+    expect(parseBrandColor('#ffda33')).toBe('#FFDA33');
+    expect(parseBrandColor('ffda33')).toBeNull();
+    expect(parseBrandColor(' #7a2a5e ')).toBe('#7A2A5E');
+    expect(parseBrandColor('#12')).toBeNull();
+    expect(parseBrandColor('red')).toBeNull();
   });
 });

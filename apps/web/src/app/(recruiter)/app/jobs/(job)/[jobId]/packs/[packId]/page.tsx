@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { BrandBar, loadBranding } from '@/features/branding';
+import { loadBranding } from '@/features/branding';
 import { loadClientLinks } from '@/features/decision-pack/services/loadClientShare.ts';
 import { jobPageMetadata } from '../../metadata.ts';
 import { loadPackOnce } from './loadPackOnce.ts';
@@ -20,11 +20,6 @@ export default async function PackPage({ params }: PageProps<'/app/jobs/[jobId]/
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!pack || !branding) return null;
   if (pack === 'notFound') notFound();
-  // AIV-P2-077: the workspace's branding heads the pack, as the hiring owner sees it.
-  return (
-    <div className="flex flex-col gap-6 self-stretch">
-      <BrandBar branding={branding} />
-      <PackClient pack={pack} links={links} />
-    </div>
-  );
+  // AIV-P2-077: the workspace's branding, as the hiring owner sees it; AIV-P1-551 shows it as the overview's chip.
+  return <PackClient pack={pack} links={links} branding={branding} />;
 }

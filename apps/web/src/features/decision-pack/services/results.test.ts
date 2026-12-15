@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   exportResults: vi.fn(),
   hasQueued: vi.fn(),
   queueEmail: vi.fn(),
+  previewEmail: vi.fn(),
   outbound: true,
   logged: [] as unknown[],
 }));
@@ -38,6 +39,7 @@ const sender = {
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
     fake.outbound ? { notifications: { hasQueued: fake.hasQueued, queueEmail: fake.queueEmail } } : null,
+  getEmailPreview: () => ({ previewEmail: fake.previewEmail, origin: 'https://credalent.example' }),
   senderFor: async () => sender,
 }));
 vi.mock('@credalent/observability', () => ({
@@ -102,6 +104,11 @@ beforeEach(() => {
   fake.pack.mockImplementation(async () => pack());
   fake.hasQueued.mockResolvedValue(false);
   fake.queueEmail.mockResolvedValue({ messageId: 'm1' });
+  fake.previewEmail.mockResolvedValue({
+    subject: 'Interview results: Senior AI Engineer',
+    html: '<html/>',
+    text: 'text',
+  });
   // As the module does: every recipient's email, then the audits.
   fake.emailResults.mockImplementation(async (_ctx, { recipients }, _content, queue) => {
     for (const r of recipients) await queue(r);
@@ -116,6 +123,9 @@ describe('previewResults', () => {
     expect(one.report.title).toBe('Interview results: Senior AI Engineer');
     expect(one.digest).toBe(two.digest);
     expect(one.sendId).not.toBe(two.sendId);
+    // AIV-P1-551: the email itself, rendered from the same template and report, for the preview.
+    expect(one.email?.subject).toBe('Interview results: Senior AI Engineer');
+    expect(fake.previewEmail).toHaveBeenCalledWith(expect.anything(), 'pack-results', one.report, sender);
     expect(fake.queueEmail).not.toHaveBeenCalled();
     expect(fake.emailResults).not.toHaveBeenCalled();
     expect(fake.exportResults).not.toHaveBeenCalled();

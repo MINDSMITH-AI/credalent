@@ -165,11 +165,12 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
     async (template) => {
       const { html, text } = await render(template, { name: 'Gulf Talent Partners', accent: 'teal', logoUrl: LOGO });
       const teal = accentColor.light.teal;
-      // The accent strip, then the logo with its alt text, and the name.
+      // The accent strip, then the logo, its alt text the initials (shown on its white tile when images are blocked;
+      // the name follows), and the name.
       expect(html).toContain(
         `<td class="e-accent" height="4" style="height:4px;line-height:4px;font-size:0;background-color:${teal}">`,
       );
-      expect(html).toMatch(new RegExp(`<img class="e-logo" src="${LOGO}" alt="Gulf Talent Partners logo"`));
+      expect(html).toMatch(new RegExp(`<img class="e-logo" src="${LOGO}" alt="GT"`));
       expect(html).toMatch(/font-weight:700;color:#142343">Gulf Talent Partners<\/td>/);
       expect(html).not.toContain('alt="Credalent"');
       // The button, where the email has one, on the accent; its dark shade in the dark block.
@@ -248,6 +249,49 @@ const contrast = (a: string, b: string) => {
 const tokens = JSON.parse(
   readFileSync(new URL('../../../../../packages/tokens/src/tokens.json', import.meta.url), 'utf8'),
 ) as { color: Record<'light' | 'dark', Record<string, string>> };
+
+describe("An agency's own brand colour (ADR-016 point 8)", () => {
+  it.each([
+    ['#FFDA33', '#000000'],
+    ['#7A2A5E', '#FFFFFF'],
+  ])('%s: a full-width header and the button in the colour, text %s, kept in dark mode', async (brandColor, fg) => {
+    const { html, text } = await render('pack-shared', {
+      name: 'Harbour Talent',
+      accent: 'ink',
+      brandColor,
+      logoUrl: null,
+    });
+    expect(html).toContain(`padding:28px 32px 28px;text-align:left;background-color:${brandColor};color:${fg}`);
+    expect(html).toContain(`style="background-color:${brandColor};border-radius:8px"`);
+    expect(html).toContain(`color:${fg};text-decoration:none`);
+    // The colour is an agency's: dark mode does not recolour it, and the accent strip is gone.
+    expect(html).not.toContain('.e-accent,.e-button{');
+    expect(html).not.toContain('class="e-accent" height="4"');
+    expect(text.endsWith('\n\nPowered by Credalent')).toBe(true);
+  });
+
+  // AIV-P1-551: the other emails a recruiter sends go through the same layout, so they wear the same band.
+  it.each(['evidence-request', 'recruiter-message', 'pack-results'] as const)(
+    '%s: the same branded header band, and its button where it has one',
+    async (template) => {
+      const { html } = await render(template, {
+        name: 'Harbour Talent',
+        accent: 'ink',
+        brandColor: '#7A2A5E',
+        logoUrl: null,
+      });
+      expect(html).toContain('background-color:#7A2A5E;color:#FFFFFF');
+      if (html.includes('text-decoration:none;border-radius:8px'))
+        expect(html).toContain('style="background-color:#7A2A5E;border-radius:8px"');
+    },
+  );
+
+  it("Credalent's own email ignores a brand colour", async () => {
+    const own = [...CREDALENT_OWN][0] as TemplateName;
+    const { html } = await render(own, { name: 'Harbour Talent', accent: 'ink', brandColor: '#FFDA33', logoUrl: LOGO });
+    expect(html).not.toContain('#FFDA33');
+  });
+});
 
 describe('The email accents (ADR-016 point 1)', () => {
   for (const theme of ['light', 'dark'] as const) {

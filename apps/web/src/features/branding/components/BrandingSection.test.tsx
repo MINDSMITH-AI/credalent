@@ -18,6 +18,11 @@ const LOGO = '/api/branding/logo?v=0190d4a2-0000-7000-8000-000000001291';
 const view = (more: Partial<BrandingSectionView> = {}): BrandingSectionView => ({
   name: 'Gulf Talent Partners',
   accent: 'ink',
+  brandColorText: '',
+  brandColor: null,
+  onBrand: null,
+  contrast: 0,
+  brandColorInvalid: false,
   logoSrc: LOGO,
   upload: { phase: 'idle' },
   accept: 'image/png,image/svg+xml',
@@ -27,6 +32,8 @@ const view = (more: Partial<BrandingSectionView> = {}): BrandingSectionView => (
   status: 'idle',
   onName: () => {},
   onAccent: () => {},
+  onBrandColor: () => {},
+  onReset: () => {},
   onLogo: () => {},
   onSave: async () => {},
   ...more,
@@ -74,5 +81,15 @@ describe('Scenario: A low-contrast logo is warned', () => {
       'Warning: Your logo may be hard to see on a white page. Upload a version for light backgrounds.',
     );
     expect(live?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  });
+});
+
+describe('Scenario: An agency colour (ADR-016 point 8)', () => {
+  it('shows the computed text colour beside a valid colour, and the refusal for an invalid one', () => {
+    show(view({ brandColorText: '#FFDA33', brandColor: '#FFDA33', onBrand: '#000000', contrast: 13.4 }));
+    expect(screen.getByText('Text on this colour is dark, contrast 13.4 to 1.')).toBeTruthy();
+    cleanup();
+    show(view({ brandColorText: 'red', brandColorInvalid: true }));
+    expect(screen.getByRole('alert').textContent).toBe('Enter a colour as # followed by six hex digits.');
   });
 });

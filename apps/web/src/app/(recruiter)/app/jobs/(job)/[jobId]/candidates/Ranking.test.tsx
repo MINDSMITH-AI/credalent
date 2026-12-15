@@ -7,7 +7,8 @@ import { useEffect, useReducer } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AskAssistantProvider } from '@/features/assistant';
 import { REASSESS_WAIT_MS } from '@/features/evidence-profile/domain/cvStatus.ts';
-import { NextActionCell, RankingTable, type RankingTableView } from '@/features/ranking/components/RankingTable.tsx';
+import { NextActionCell } from '@/features/ranking/components/NextActionCell.tsx';
+import { RankingTable, type RankingTableView } from '@/features/ranking/components/RankingTable.tsx';
 import type { RowDuplicates } from '@/features/ranking/domain/duplicates.ts';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import type { BulkActionId } from '@/features/ranking/domain/selection.ts';
@@ -153,7 +154,7 @@ const table = () => screen.getByRole('table', { name: 'Ranked candidates' });
 // AIV-P1-322: the applicants not assessed yet, named under the table.
 const notAssessed = () => screen.getByRole('list', { name: 'Not assessed yet' });
 const NO_BACKING =
-  'No one has evidence backing a competency yet. They are grouped by what their CVs claim, which counts zero.';
+  'An unverified CV claim counts zero toward the score backed by evidence, so nobody leads yet, and a larger claim does not mean a stronger candidate. Request evidence to tell them apart.';
 // A claims-only band’s header row (AIV-P1-244) has no cells: it is not a candidate’s row.
 const bodyRows = () =>
   within(table())
@@ -170,13 +171,20 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       within(table())
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['#', 'Candidate', 'Score', 'Up toObserved', 'Verified', 'Suggestion', 'Next action', 'Actions']);
+    ).toEqual(['#', 'Candidate', 'Score', 'At the needed level', 'Main evidence gap', 'Next action', 'Actions']);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold84—Not yet availableNeeds evidenceRequest evidence',
+      '1SQSara Al QahtaniNewDetails68 of 100up to 84 if claims hold4 of 6NoneRequest evidence',
     );
     // AIV-P1-165 §9: the other columns are one click away, in the Columns menu.
     await userEvent.click(screen.getByText('Columns'));
-    for (const name of ['At the needed level', 'Weight on Strong evidence', 'Missing critical evidence', 'Last scored'])
+    for (const name of [
+      'Up to',
+      'Verified',
+      'Suggestion',
+      'Weight on Strong evidence',
+      'Missing critical evidence',
+      'Last scored',
+    ])
       await userEvent.click(screen.getByRole('checkbox', { name }));
     expect(
       within(table())
@@ -187,9 +195,10 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'Candidate',
       'Score',
       'Up toObserved',
+      'At the needed level',
+      'Main evidence gap',
       'Verified',
       'Suggestion',
-      'At the needed level',
       'Weight on Strong evidence',
       'Missing critical evidence',
       'Last scored (Gulf time)',
@@ -197,7 +206,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'Actions',
     ]);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold84—Not yet availableNeeds evidence4 of 660% or more1 competencyProduct judgementSun 15 NovRequest evidence',
+      '1SQSara Al QahtaniNewDetails68 of 100up to 84 if claims hold844 of 6None—Not yet availableNeeds evidence60% or more1 competencyProduct judgementSun 15 NovRequest evidence',
     );
     // AIV-P1-043: the name opens the candidate’s profile for this job.
     expect(within(table()).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
@@ -229,7 +238,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     // AIV-P1-496: "Run first pass" went to the Inbox, an unrelated page.
     expect(screen.queryByRole('link', { name: 'Run first pass' })).toBeNull();
     // One line says it, not one "Not yet available" in every column (AIV-P1-165 §9).
-    expect(notAssessed().textContent).toBe('Huda RahmanNewNot yet scored—Not yet available');
+    expect(notAssessed().textContent).toBe('HRHuda RahmanNewNot yet scored—Not yet available');
     expect(within(table()).queryByText('Huda Rahman')).toBeNull();
   });
 
@@ -273,7 +282,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     showRanking([withReason(scoredRow(1, 'Maria Santos', 0, 60, []), true)]);
     const cell = within(bodyRows()[0] as HTMLElement).getAllByRole('cell')[1];
     expect(cell?.textContent).toBe(
-      'Maria SantosNewClaim, not yet shown in workNo work inspected yet. Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.',
+      'MSMaria SantosNewClaim, not yet shown in workNo work inspected yet. Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.Details',
     );
   });
 
@@ -284,13 +293,14 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     showRanking([withGlance(withReason(scoredRow(1, 'Kristine Dela Cruz', 0, 47, []), true), onPaper)]);
     const cell = within(bodyRows()[0] as HTMLElement).getAllByRole('cell')[1] as HTMLElement;
     expect(cell.textContent).toBe(
-      'Kristine Dela CruzNewLargest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.',
+      'KCKristine Dela CruzNewLargest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.Details',
     );
     expect(cell.querySelector('mark')).toBeNull();
     expect(within(cell).getByRole('link', { name: 'Evaluation design' }).getAttribute('href')).toBe(
       `/app/candidates/p1?job=${JOB}#evidence-item-7`,
     );
-    expect(bodyRows()[0]?.textContent).toContain('Needs evidence');
+    // The suggestion column is one tick away in Columns; the next step asks for evidence.
+    expect(bodyRows()[0]?.textContent).toContain('Request evidence');
   });
 
   // The Gherkin’s thresholds, on the table: an icon and words, "Interview" supported, Maybe and Needs evidence neutral, never a warning colour.
@@ -299,9 +309,11 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     [75, 30, 'Verify first', 'info-text'],
     [55, 30, 'Maybe', 'text-2'],
     [28, 5, 'Needs evidence', 'text-2'],
-  ] as const)('Scenario Outline: match %i, verified %i reads "%s"', (backed, verified, words, tone) => {
+  ] as const)('Scenario Outline: match %i, verified %i reads "%s"', async (backed, verified, words, tone) => {
     const row = scoredRow(1, 'Hessa Al Mazrouei', backed, 95, []);
     showRanking([{ ...row, score: { ...(row.score as NonNullable<CandidateRow['score']>), verifiedScore: verified } }]);
+    await userEvent.click(screen.getByText('Columns'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Suggestion' }));
     const status = within(table()).getByText(words);
     expect(status.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(status.className).toContain(`text-${tone}`);
@@ -317,7 +329,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   it('Scenario: Before scoring, one line: an unscored applicant says where its CV is and nothing else', () => {
     showRanking(six);
     const lines = within(notAssessed()).getAllByRole('listitem');
-    expect(lines[4]?.textContent).toBe('Name not read yetcv-f.pdfNewAssessing the evidence…');
+    expect(lines[4]?.textContent).toBe('?Name not read yetcv-f.pdfNewAssessing the evidence…');
     for (const line of lines) expect(line.textContent).not.toContain('Not yet available');
   });
 
@@ -371,8 +383,8 @@ describe('Scenario: Filter by missing evidence', () => {
       'Retrieval and evaluation',
     );
     expect(bodyRows().map((r) => within(r).getAllByRole('cell')[1]?.textContent)).toEqual([
-      'Arjun MenonNew',
-      'Huda Al MansooriNew',
+      'AMArjun MenonNewDetails',
+      'HMHuda Al MansooriNewDetails',
     ]);
   });
 
@@ -457,7 +469,7 @@ describe('Scenario: Job without an approved scoring guide', () => {
     expect(screen.getByRole('link', { name: 'Send scoring guide for approval' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/rubric`,
     );
-    expect(notAssessed().textContent).toMatch(/^Huda Rahman/);
+    expect(notAssessed().textContent).toMatch(/^HRHuda Rahman/);
     expect(
       within(table()).getByText('No approved scoring guide yet. Nothing is ranked until one is approved.'),
     ).toBeTruthy();
@@ -471,12 +483,10 @@ describe('Scenario: When every evidence score is 0, one plain banner says so (AI
       scoredRow(2, 'Priya Nair', 0, 77, []),
       { id: 'a9', personId: 'p9', name: 'Maria Santos', stage: 'new', score: null },
     ]);
+    expect(screen.getAllByText(NO_BACKING)).toHaveLength(1);
     expect(
-      screen.getAllByText(
-        'No one has evidence backing a competency yet. They are grouped by what their CVs claim, which counts zero.',
-      ),
-    ).toHaveLength(1);
-    expect(screen.getByText('Not verified')).toBeTruthy();
+      screen.getByRole('heading', { level: 2, name: /^Not verified\s*No candidate has an evidence-backed lead$/ }),
+    ).toBeTruthy();
     expect(screen.getByText(/^Grouped by the “up to” score, which rests on claims/)).toBeTruthy();
     expect(screen.queryByText(/^Ranked by the score backed by evidence/)).toBeNull();
     const names = ['Daniel Novak', 'Priya Nair'];
@@ -495,7 +505,7 @@ describe('Scenario: When every evidence score is 0, one plain banner says so (AI
 
   it('shows no banner once anyone has an evidence score', () => {
     showRanking([scoredRow(1, 'Daniel Novak', 55, 78, []), scoredRow(2, 'Priya Nair', 0, 77, [])]);
-    expect(screen.queryByText(/^No one has evidence backing a competency yet/)).toBeNull();
+    expect(screen.queryByText(NO_BACKING)).toBeNull();
     expect(screen.getByText(/^Ranked by the score backed by evidence:/)).toBeTruthy();
   });
 });
@@ -514,11 +524,8 @@ describe('One line of explanation, the detail behind "How this is ordered" (AIV-
   it('nobody inspected yet: "Not verified", its sentence and "Observed" stay visible with the disclosure closed', async () => {
     showRanking([scoredRow(1, 'Daniel Novak', 0, 78, []), scoredRow(2, 'Priya Nair', 0, 77, [])]);
     expect(disclosure().open).toBe(false);
-    expect(line()).toEqual([
-      'Not verified',
-      'No one has evidence backing a competency yet. They are grouped by what their CVs claim, which counts zero.',
-      'Observed',
-    ]);
+    expect(line()).toEqual([NO_BACKING, 'Observed']);
+    expect(screen.getByRole('heading', { level: 2, name: /^Not verified/ })).toBeTruthy();
     // Moved, not cut (AGENTS.md 1.5, 1.7): the order, the band rule with its own marker, and the scores' basis.
     expect([...disclosure().querySelectorAll('p')].map((p) => p.textContent)).toEqual([
       'Grouped by the “up to” score, which rests on claims, in bands of 10 points, then by who applied first. Every candidate stays in the list.',
@@ -1613,17 +1620,15 @@ const tiedBands = (first = 1) => [
   cvOnly(4, 'Paolo Garcia', 15, first + 2, first + 3),
 ];
 
-// AIV-P1-510: the ranked list of R-Ranking 5.1, its rows in rank order (the legend's items hold no heading).
-const ranked = () => screen.getByRole('region', { name: 'Ranked candidates' });
-const rankedRows = () =>
-  within(ranked())
-    .getAllByRole('listitem')
-    .filter((li) => li.querySelector('h3'));
-const rankedNames = () => rankedRows().map((li) => li.querySelector('h3')?.textContent);
+// Ranking redesign: one review table holds what R-Ranking 5.1's ranked list did; its rows in rank order.
+const ranked = () => table();
+const rankedRows = () => bodyRows();
+// The name link's last text: the avatar's initials before it are decorative.
+const rankedNames = () => rankedRows().map((row) => row.querySelector('a')?.lastChild?.textContent);
 const ringOf = (i: number) =>
   within(rankedRows()[i] as HTMLElement)
-    .getByRole('img')
-    .getAttribute('aria-label');
+    .getAllByRole('img')[0]
+    ?.getAttribute('aria-label');
 const glance = () => screen.getByRole('region', { name: 'At a glance' });
 
 describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
@@ -1635,9 +1640,9 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     // Sneha (up to 27) and Hessa (23) share a band: each row still shows its exact figure (AIV-P1-488).
     expect(bodyRows()[0]?.textContent).toContain('up to 27 if claims hold');
     expect(bodyRows()[0]?.textContent).not.toMatch(/up to \d+–\d+/);
-    // The ranked list says the same, in its marker and its ring's name.
-    expect(rankedRows()[0]?.textContent).toContain('Tied #1–2');
-    expect(ranked().textContent).not.toContain('Top pick');
+    // The summary names no leader.
+    expect(screen.getByRole('heading', { level: 2, name: /No candidate has an evidence-backed lead$/ })).toBeTruthy();
+    expect(screen.queryByText(/leads on backed evidence/)).toBeNull();
     expect(ringOf(0)).toContain('up to 27 if claims hold');
   });
 
@@ -1673,7 +1678,6 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
       'Tied #4–5',
       'Tied #4–5',
     ]);
-    expect(rankedRows()[0]?.textContent).toContain('Claims only');
     expect(rankedRows()[0]?.textContent).not.toContain('#1');
     expect(screen.queryByRole('link', { name: 'Compare top 3' })).toBeNull();
   });
@@ -1721,8 +1725,9 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
 
   it('Scenario: "How sure are we" reads 0 % backed while only claims stand, with its basis', () => {
     showRanking(tiedBands());
-    expect(glance().textContent).toContain('How sure are we0% backed');
-    expect(within(glance()).getAllByText('Observed')).toHaveLength(4);
+    expect(glance().textContent).toContain('Evidence-backed0%');
+    // One basis for the four figures (AGENTS.md 1.7).
+    expect(within(glance()).getAllByText('Observed')).toHaveLength(1);
   });
 
   it('Scenario: Skills count while assessing reads the approved rubric, never 0', () => {
@@ -1755,7 +1760,7 @@ describe('Feature: Tell CV-only candidates apart honestly (AIV-P1-277)', () => {
     const youssef = scoredRow(9, 'Youssef Aziz', 31, 40, []);
     showRanking([{ ...youssef, score: youssef.score && { ...youssef.score, rank: 1 } }, ...tiedBands(2)]);
     expect(rankedNames()).toEqual(['Youssef Aziz', 'Sneha Iyer', 'Hessa Al Mazrouei', 'Lukas Schmidt', 'Paolo Garcia']);
-    expect(rankedRows()[0]?.textContent).toContain('#1 · Top pick');
+    expect(screen.getByRole('heading', { level: 2, name: 'Youssef Aziz leads on backed evidence' })).toBeTruthy();
     expect(bodyRows().map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
       '1',
       'Tied #2–3',
@@ -1818,15 +1823,18 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
 
   it('Scenario: The page draws the head, the Kpis and everyone in rank order', () => {
     showRanking(qa);
-    expect(screen.getByRole('heading', { name: 'Who is ahead, and how sure are we?' })).toBeTruthy();
-    expect(screen.getByText('Ranked by the score that is backed by evidence.')).toBeTruthy();
+    // The headline names the top pick only when strictly ahead on backed evidence.
+    expect(screen.getByRole('heading', { level: 2, name: 'Priya Nair leads on backed evidence' })).toBeTruthy();
+    expect(
+      screen.getByText('Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.'),
+    ).toBeTruthy();
     // No assistant for this member (no provider): no strip.
     expect(screen.queryByText('Show a job’s ranking')).toBeNull();
-    expect(glance().textContent).toContain('Candidates assessed6of 6');
+    expect(glance().textContent).toContain('Candidates assessed6 of 6');
     expect(glance().textContent).toContain('Ready to interview3');
     expect(glance().textContent).toContain('Open claims0');
     // (82 + 75 + 75 + 75 + 64 + 28) backed of (92 + 85 + 85 + 85 + 74 + 38) possible.
-    expect(glance().textContent).toContain('How sure are we87% backed');
+    expect(glance().textContent).toContain('Evidence-backed87%');
     expect(rankedNames()).toEqual([
       'Priya Nair',
       'Daniel Novak',
@@ -1835,13 +1843,11 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
       'Anjali Iyer',
       'Karim Nasser',
     ]);
-    const [priya, daniel] = rankedRows();
-    expect(priya?.textContent).toContain('#1 · Top pick');
-    expect(priya?.textContent).toContain('Meets 4 of 6');
+    const [priya] = rankedRows();
+    expect(priya?.textContent).toContain('4 of 6');
     expect(ringOf(0)).toBe('82 of 100 backed by evidence · up to 92 if claims hold');
-    expect(daniel?.textContent).not.toContain('Top pick');
-    // The lowest ranked stays listed, with its suggestion in words.
-    expect(rankedRows()[5]?.textContent).toContain('Needs evidence');
+    // The lowest ranked stays listed, its gap a step to close: "Request evidence", never a rejection (AGENTS.md 1.6).
+    expect(rankedRows()[5]?.textContent).toContain('Request evidence');
     expect(screen.queryByText(/Unlikely fit/)).toBeNull();
   });
 
@@ -1881,7 +1887,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     );
     const request = screen.getByRole('button', { name: 'Request evidence from 1 who needs it' });
     expect(request.className).toContain('bg-action');
-    await userEvent.click(screen.getByRole('button', { name: 'Show details, Priya Nair' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Details, Priya Nair' }));
     await userEvent.click(within(ranked()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
     await screen.findByRole('region', { name: /^Preview: / });
     expect(request.className).not.toContain('bg-action');
@@ -1890,7 +1896,8 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
 
   it('names no top pick on a tie', () => {
     showRanking([simpleRow(1, 'Daniel Novak', 75, 42, 2), simpleRow(2, 'Hessa Al Mazrouei', 75, 39, 4)]);
-    expect(within(ranked()).queryByText('#1 · Top pick')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Tied at the top on backed evidence' })).toBeTruthy();
+    expect(screen.queryByText(/leads on backed evidence/)).toBeNull();
   });
 
   it('Scenario: Filtering by a bucket orders attention and hides no one', async () => {
@@ -1904,12 +1911,12 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
 
   it('Scenario: A row’s detail opens by keyboard, and "Show competencies" in the table opens it too', async () => {
     showRanking(qa);
-    const priya = screen.getByRole('button', { name: 'Show details, Priya Nair' });
+    const priya = screen.getByRole('button', { name: 'Details, Priya Nair' });
     expect(priya.getAttribute('aria-expanded')).toBe('false');
     priya.focus();
     await userEvent.keyboard('{Enter}');
     expect(priya.getAttribute('aria-expanded')).toBe('true');
-    expect(within(rankedRows()[0] as HTMLElement).getByText('Strongest evidence')).toBeTruthy();
+    expect(within(rankedRows()[0] as HTMLElement).getByText('Best at Automated test suites')).toBeTruthy();
     // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, opened and chosen by keyboard.
     const menu = within(table()).getByRole('button', { name: 'More actions for Daniel Novak' });
     menu.focus();
@@ -1919,9 +1926,9 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     // One open at a time.
     expect(priya.getAttribute('aria-expanded')).toBe('false');
     const daniel = rankedRows()[1] as HTMLElement;
-    expect(
-      within(daniel).getByRole('button', { name: 'Show details, Daniel Novak' }).getAttribute('aria-expanded'),
-    ).toBe('true');
+    expect(within(daniel).getByRole('button', { name: 'Details, Daniel Novak' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
     expect(within(daniel).getByRole('img', { name: 'API and SQL: 2 backed, need 3' })).toBeTruthy();
     // No candidate name in any link the page builds (AGENTS.md 1.2).
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/Priya|Daniel/);
@@ -1929,7 +1936,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
 
   it('Scenario: "Invite to interview" changes nothing until a person confirms', async () => {
     showRanking(qa, false, ['chooseForInterview']);
-    await userEvent.click(screen.getByRole('button', { name: 'Show details, Priya Nair' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Details, Priya Nair' }));
     await userEvent.click(within(ranked()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
     expect((await screen.findByRole('region', { name: /^Preview: / })).textContent).toContain(
       'Nothing changes until you confirm.',
@@ -1937,14 +1944,12 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(fake.choose).not.toHaveBeenCalled();
   });
 
-  it('Scenario: no one assessed yet shows the counts at 0 and the empty list offers "Bring in candidates"', () => {
+  it('Scenario: no one assessed yet shows the counts at 0 and the backed share as not yet available', () => {
     showRanking(six.slice(1));
     expect(glance().textContent).toContain('Candidates assessed0');
-    expect(glance().textContent).toContain('How sure are weNot yet available');
-    expect(within(ranked()).getByRole('heading', { name: 'No one is assessed yet' })).toBeTruthy();
-    expect(within(ranked()).getByRole('link', { name: 'Bring in candidates' }).getAttribute('href')).toBe(
-      `/app/jobs/${JOB}/import`,
-    );
+    expect(glance().textContent).toContain('Evidence-backed—Not yet available');
+    expect(screen.getByRole('heading', { level: 2, name: 'No one is assessed yet' })).toBeTruthy();
+    expect(within(table()).getByText('No one is assessed for this job yet.')).toBeTruthy();
   });
 });
 
@@ -2020,7 +2025,7 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
   });
 });
 
-const names = () => bodyRows().map((r) => within(r).getAllByRole('cell')[1]?.textContent?.replace('New', ''));
+const names = () => rankedNames();
 
 // AIV-P1-496: filters and sort in the address, sortable headers, one empty message.
 describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)', () => {
@@ -2061,6 +2066,8 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     showRanking(nine);
     const header = (name: string) => within(table()).getByRole('columnheader', { name });
     expect(header('Score').getAttribute('aria-sort')).toBe('descending');
+    await userEvent.click(screen.getByText('Columns'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Up to' }));
     await userEvent.click(within(table()).getByRole('button', { name: 'Up toObserved' }));
     expect(header('Up toObserved').getAttribute('aria-sort')).toBe('descending');
     expect(header('Score').getAttribute('aria-sort')).toBeNull();
@@ -2096,13 +2103,16 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
 // AIV-P1-530: the job header draws no "Ranking" heading, so the page draws one in every state.
 // SAFETY: mutation check: removed the awaiting-rubric heading -> this test failed
 describe('The ranking page always has its heading', () => {
-  it.each([true, false])('awaiting the scoring guide: %s', (awaitingRubric) => {
+  it.each([
+    [true, 'Who is ahead, and how sure are we?'],
+    [false, 'No one is assessed yet'],
+  ] as const)('awaiting the scoring guide: %s', (awaitingRubric, heading) => {
     showRanking([], awaitingRubric);
-    expect(screen.getByRole('heading', { level: 2, name: 'Who is ahead, and how sure are we?' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: heading })).toBeTruthy();
   });
 });
 
-// AIV-P1-530: one look for every "Next action", and every overview card has its icon tile.
+// AIV-P1-530: one look for every "Next action"; the summary's four figures share one basis.
 // Mutation check: the request button back to Button size="compact" -> this test failed
 describe('The ranking lines up', () => {
   it('gives a next step one link style, whether it opens a page or a preview', () => {
@@ -2119,10 +2129,153 @@ describe('The ranking lines up', () => {
     expect(button.className).toContain('text-action-text');
   });
 
-  it('draws an icon tile on each of the four overview cards', () => {
+  it('draws the four summary figures in one row, each with its label', () => {
     showRanking([scoredRow(1, 'Sara Al Qahtani', 72, 72, [])]);
-    const cards = screen.getByRole('region', { name: 'At a glance' }).children;
-    expect(cards).toHaveLength(4);
-    for (const one of cards) expect(one.querySelector('svg')).not.toBeNull();
+    expect(
+      within(glance())
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Candidates assessed', 'Ready to interview', 'Open claims', 'Evidence-backed']);
+  });
+});
+
+// Ranking redesign (owner-approved, 15 Dec 2026): one review table, its pages and selection scope, honest score states
+// and a compact stage comparison. Synthetic cast only (docs/00-product/personas.md).
+describe('Feature: One candidate review table (ranking redesign)', () => {
+  it('Scenario: Each candidate is listed once: one table, no second ranked list', () => {
+    showRanking(nine);
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    for (const name of ['Sara Al Qahtani', 'Youssef Aziz'])
+      expect(screen.getAllByRole('link', { name })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Ranked candidates' })).toBeNull();
+  });
+
+  // SAFETY: mutation check: ScoreCell drew an unscored row as 0 of 100 -> this test failed (a bar on the unassessed)
+  it('Scenario: a claims-only candidate, a zero score and a missing assessment look different', () => {
+    const claims = scoredRow(1, 'Sneha Iyer', 0, 60, []);
+    const zero = scoredRow(2, 'Lukas Schmidt', 0, 0, []);
+    const missing: CandidateRow = {
+      id: 'a3',
+      personId: 'p3',
+      name: 'Tarek Mansour',
+      stage: 'new',
+      score: null,
+      noEvidence: true,
+    };
+    showRanking([claims, zero, missing]);
+    const [a, b, c] = bodyRows();
+    // A claim is the hatched part only: the backed score is 0 and the claim is named as such (AGENTS.md 1.6).
+    expect(
+      within(a as HTMLElement)
+        .getByRole('img')
+        .getAttribute('aria-label'),
+    ).toBe('0 of 100 backed by evidence · up to 60 if claims hold');
+    expect(
+      within(b as HTMLElement)
+        .getByRole('img')
+        .getAttribute('aria-label'),
+    ).toBe('0 of 100 backed by evidence');
+    // Not assessed is a dash with "Not yet scored", never 0 or a bar; its gap is the evidence itself.
+    expect(within(c as HTMLElement).queryByRole('img')).toBeNull();
+    expect(c?.textContent).toContain('Not yet scored—Not yet available');
+    expect(c?.textContent).toContain('No evidence yet');
+    expect(c?.textContent).not.toContain('0 of 100');
+  });
+
+  // SAFETY: mutation check: headline returned 'lead' when every backed score is 0 -> this test failed
+  it('Scenario: the headline never implies a larger claim is a stronger candidate', () => {
+    showRanking([scoredRow(1, 'Sneha Iyer', 0, 95, []), scoredRow(2, 'Lukas Schmidt', 0, 20, [])]);
+    expect(screen.getByRole('heading', { level: 2, name: /No candidate has an evidence-backed lead$/ })).toBeTruthy();
+    expect(screen.getByText(NO_BACKING)).toBeTruthy();
+    expect(screen.queryByText(/Sneha Iyer leads/)).toBeNull();
+  });
+
+  const thirty = Array.from({ length: 30 }, (_, i) =>
+    scoredRow(i + 1, `Candidate ${i + 1}`, 60 - i, 80, ['Test data']),
+  );
+
+  it('Scenario: the selection keeps rows on other pages, says so, selects every match and clears', async () => {
+    requestable(true, thirty);
+    expect(bodyRows()).toHaveLength(25);
+    expect(screen.getByText('Showing 1–25 of 30 · 30 assessed')).toBeTruthy();
+    await pick('Candidate 1');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Page 2 of 2')).toBeTruthy();
+    expect(bodyRows()).toHaveLength(5);
+    await pick('Candidate 26');
+    expect(within(bar()).getByRole('status').textContent).toBe('2 selected · 1 not shown in the table');
+    await userEvent.click(screen.getByRole('button', { name: 'Select all 30 matching' }));
+    expect(within(bar()).getByRole('status').textContent).toBe('30 selected · 25 not shown in the table');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+    expect(new URLSearchParams(window.location.search).has('selected')).toBe(false);
+  });
+
+  it('Scenario: a filter goes back to the first page', async () => {
+    requestable(true, thirty);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'Candidate 2');
+    // "Candidate 2" and "Candidate 20"–"Candidate 29": eleven, one page.
+    expect(bodyRows()).toHaveLength(11);
+    expect(screen.getByText('Showing 11 of 30')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+  });
+
+  // SAFETY: mutation check: the summary's request ignored the selection (asked those needing evidence) -> this test failed
+  it('Scenario: bulk and summary "Request evidence" preview exactly the selection, across pages; nothing is sent', async () => {
+    fake.openRequest.mockImplementation(drafted);
+    requestable(true, thirty);
+    await pick('Candidate 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await pick('Candidate 27');
+    await userEvent.click(screen.getByRole('button', { name: 'Request evidence from the 2 selected candidates' }));
+    await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p27']);
+    fake.openRequest.mockClear();
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
+    await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
+    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p27']);
+    expect(fake.sendRequests).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: past ten selected, the summary request is disabled with its reason', async () => {
+    requestable(true, thirty);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 25 shown' }));
+    // The summary's and the bulk bar's, both disabled with the reason as their words.
+    const buttons = screen.getAllByRole<HTMLButtonElement>('button', {
+      name: 'Request evidence from up to 10 at a time',
+    });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) expect(button.disabled).toBe(true);
+  });
+
+  it('Scenario: the details row opens under the name and closes again, one at a time', async () => {
+    showRanking(nine);
+    const sara = screen.getByRole('button', { name: 'Details, Sara Al Qahtani' });
+    await userEvent.click(sara);
+    expect(sara.getAttribute('aria-expanded')).toBe('true');
+    const panel = document.getElementById(sara.getAttribute('aria-controls') ?? '') as HTMLElement;
+    expect(within(panel).getByRole('link', { name: 'Open profile, Sara Al Qahtani' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Details, Arjun Menon' }));
+    expect(sara.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: 'Details, Arjun Menon' }));
+    expect(screen.getByRole('button', { name: 'Details, Arjun Menon' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('Scenario: no interview data shows one line, not an empty chart; with a completed round the chart is one click away', async () => {
+    showRanking(nine);
+    expect(screen.getByText(/The stage comparison appears once someone completes an interview round/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Who is ahead at each stage' })).toBeNull();
+    cleanup();
+    const [sara, ...rest] = nine;
+    const interviewed: CandidateRow = {
+      ...(sara as CandidateRow),
+      interview: { id: 'i1', round: 1, roundName: null, status: 'completed', scheduledAt: null, today: false },
+    };
+    showRanking([interviewed, ...rest]);
+    const summary = screen.getByText('Compare by interview stage');
+    expect((summary.closest('details') as HTMLDetailsElement).open).toBe(false);
+    await userEvent.click(summary);
+    expect(screen.getByRole('region', { name: 'Who is ahead at each stage' })).toBeTruthy();
   });
 });

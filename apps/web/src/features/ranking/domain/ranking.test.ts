@@ -332,13 +332,12 @@ describe('the row reason', () => {
 });
 
 describe('the default columns and "Compare top 3"', () => {
-  // AIV-P1-263, board S.3: Simple mode's table opens on match, verified and suggestion.
-  it('opens on name, match, verified, suggestion and next action', () => {
+  // Ranking redesign (15 Dec 2026): the review table opens on the score, evidence coverage, the main gap and next action.
+  it('opens on score, evidence coverage, main gap and next action', () => {
     expect(HIDEABLE_COLUMNS.filter((column) => !HIDDEN_BY_DEFAULT.includes(column))).toEqual([
       'score',
-      'upTo',
-      'verified',
-      'suggestion',
+      'meetsNeed',
+      'gap',
       'nextAction',
     ]);
   });

@@ -72,3 +72,9 @@ export function chartInitials(name: string) {
   const [first, last] = [words[0], words.at(-1)];
   return ((first?.[0] ?? '') + (words.length > 1 ? (last?.[0] ?? '') : '')).toUpperCase();
 }
+
+/**
+ * Whether the chart compares anything: someone scored has completed an interview round. Until then every dot sits in
+ * "Evidence assessed" and the table already says it, so the page shows a short line instead of a mostly empty chart.
+ */
+export const hasStageData = (rows: CandidateRow[]) => scored(rows).some((row) => stageColumn(row.interview) > 0);

@@ -1,9 +1,19 @@
 // Workspace branding (AIV-P2-077, ADR-016). Pure: no React, no I/O (ADR-003). The accents and the stored shape are the
 // workspaces module's; the logo rules here run in the browser before the upload and on the server before the save.
-import { ACCENTS, DEFAULT_ACCENT, type Accent, type Branding } from '@credalent/workspaces';
+import {
+  ACCENTS,
+  BRAND_INK,
+  BRAND_PRESETS,
+  DEFAULT_ACCENT,
+  brandColorSchema,
+  brandForeground,
+  contrastRatio,
+  type Accent,
+  type Branding,
+} from '@credalent/workspaces';
 import type { DirectUpload } from '@/features/files';
 
-export { ACCENTS, DEFAULT_ACCENT };
+export { ACCENTS, BRAND_INK, BRAND_PRESETS, DEFAULT_ACCENT, brandForeground, contrastRatio };
 export type { Accent, Branding };
 
 /** The smallest side of a raster logo, in pixels (the Settings artboard: "Square, at least 256 px."). */
@@ -89,18 +99,42 @@ export const ACCENT_TEXT: Record<Accent, string> = {
 };
 
 /** What the decision pack and the preview draw (ADR-016): the name, the logo's address and the accent. */
-export type BrandingView = { name: string; logoSrc: string | null; accent: Accent };
+export type BrandingView = {
+  name: string;
+  logoSrc: string | null;
+  accent: Accent;
+  /** The agency's own colour and its readable text colour (ADR-016 point 8), both null when it keeps its accent. */
+  brandColor: string | null;
+  onBrand: string | null;
+};
 export const brandingView = (b: Branding): BrandingView => ({
   name: b.name,
   logoSrc: logoSrc(b.logoFileId),
   accent: b.accent,
+  brandColor: b.brandColor,
+  onBrand: b.brandColor && brandForeground(b.brandColor),
 });
+
+/** What was typed in the colour box as a stored colour: `#RRGGBB` upper case, null when it is not one. */
+export function parseBrandColor(typed: string): string | null {
+  const parsed = brandColorSchema.safeParse(typed.trim());
+  return parsed.success ? parsed.data : null;
+}
 
 export type BrandingStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 export type BrandingSectionView = {
   name: string;
   accent: Accent;
+  /** The colour box as typed, and the colour it is when valid (null: the accent is used). */
+  brandColorText: string;
+  brandColor: string | null;
+  /** The readable text colour for `brandColor`, computed, never chosen. */
+  onBrand: string | null;
+  /** The contrast ratio of `onBrand` on `brandColor`, 0 without one: always at least 4.5. */
+  contrast: number;
+  /** Something is typed in the colour box that is not #RRGGBB. */
+  brandColorInvalid: boolean;
   /** The logo to draw: the file just chosen, else the saved one; null shows the initials. */
   logoSrc: string | null;
   upload: DirectUpload;
@@ -113,6 +147,9 @@ export type BrandingSectionView = {
   status: BrandingStatus;
   onName(name: string): void;
   onAccent(accent: Accent): void;
+  onBrandColor(typed: string): void;
+  /** Back to the default look: the ink accent and no brand colour. The logo and name are kept. */
+  onReset(): void;
   onLogo(file: File): void;
   onSave(): Promise<void>;
 };

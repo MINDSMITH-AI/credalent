@@ -22,6 +22,7 @@ import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { compareState, parseSelected } from '../domain/selection.ts';
 import { assessedRows, suggestionCounts } from '../domain/simple.ts';
 import { isDefaultSort, listParams, parseListState, sortRows, type RankingSort } from '../domain/listState.ts';
+import { pageCount, pageOf } from '../domain/review.ts';
 import { replaceListInUrl, replaceSelectedInUrl, revealRankedRow } from '../services/selectionUrl.ts';
 
 // The search text is a candidate's name, so it is in neither the address nor browser storage (AGENTS.md 1.2). It is
@@ -64,8 +65,11 @@ export function useRankingController({
       searches.get(jobId) ?? '',
     ),
   );
+  // The review table's page (from 0): client state, back to the first page whenever the filters or sort change.
+  const [pageAsked, setPage] = useState(0);
   const setListState = (next: { filters: RankingFilters; sort: RankingSort }) => {
     setList(next);
+    setPage(0);
     if (next.filters.query) searches.set(jobId, next.filters.query);
     else searches.delete(jobId);
     replaceListInUrl(listParams(next.filters, next.sort));
@@ -83,6 +87,11 @@ export function useRankingController({
     filters.stage === 'removed' ? filterRows(removed, filters) : filterRows(assessed, filters),
     sort,
   );
+  const page = pageOf(shown, pageAsked);
+  const select = (ids: string[]) => {
+    setPicked(ids.join(','));
+    replaceSelectedInUrl(ids);
+  };
   const assessing = inProgress(rows);
   // While a CV is read or assessed, the page refreshes itself until it is scored (AIV-P1-165 §7).
   useLiveRefresh(assessing > 0);
@@ -101,13 +110,21 @@ export function useRankingController({
     assessing,
     /** Simple mode (AIV-P1-263): each suggestion's count over every scored row, for the filter and the summary. */
     counts: suggestionCounts(rows),
-    /** The person whose detail is open in the ranked list (AIV-P1-510); none until one is opened. */
+    /** The person whose details row is open in the table (AIV-P1-510); none until one is opened. */
     panelId: rows.some((row) => row.personId === panelId) ? panelId : null,
     onPanelChange(personId: string | null) {
       setPanelId(personId);
       if (personId) revealRankedRow(personId);
     },
-    rows: shown,
+    /** The rows of the page shown, in the order chosen. */
+    rows: page.rows,
+    /** Every assessed row the filters match, across pages: the footer's "Showing N of M" and the stage chart. */
+    matching: shown,
+    page: page.page,
+    pages: pageCount(shown.length),
+    /** Where the page starts in `matching`, for "Showing 26–50 of 60". */
+    from: page.from,
+    onPageChange: setPage,
     filters,
     onFiltersChange: (change: Partial<RankingFilters>) => setListState({ filters: { ...filters, ...change }, sort }),
     /** "Clear filters" on the empty result; the sort stays. */
@@ -130,12 +147,13 @@ export function useRankingController({
       bulkActions.length > 0 && filters.stage !== 'removed'
         ? {
             selectedIds,
-            onSelectedIdsChange(ids: string[]) {
-              setPicked(ids.join(','));
-              replaceSelectedInUrl(ids);
+            onSelectedIdsChange: select,
+            /** Selected rows not on the page shown (another page, or hidden by the filters): the bar says so. */
+            notShown: selectedIds.filter((id) => !page.rows.some((row) => row.id === id)).length,
+            /** "Select all N matching": every row the filters match, on every page, keeping what is ticked already. */
+            onSelectMatching() {
+              select([...new Set([...selectedIds, ...shown.map((row) => row.id)])]);
             },
-            /** Selected rows the filters do not show: the bar says so. */
-            notShown: selectedIds.filter((id) => !shown.some((row) => row.id === id)).length,
             compare: bulkActions.includes('compare') ? compareState(selectedIds.length) : null,
             // compareHref builds the path from opaque ids, which typed routes cannot check.
             onCompare: () =>

@@ -7,8 +7,8 @@ import * as actions from '../services/clientDecisions.ts';
 
 /**
  * The client's answer per candidate on the shortlist (AIV-P2-014; AIV-P1-269: Interview, Not now or Question, a Question
- * with its text). "Send my answers" needs an answer for everyone and a Question's text, names who has none, then shows
- * the answers to confirm (AIV-P1-515), and sends once on confirm; after that the page is read-only. An answer changes nothing by itself: the recruiter acts on it.
+ * with its text; AIV-P1-551: an optional reason with any answer). "Review feedback" needs an answer for everyone and a
+ * Question's text, names who has none, then shows the answers and reasons to confirm (AIV-P1-515), and sends once on confirm; after that the page is read-only. An answer changes nothing by itself: the recruiter acts on it.
  */
 export function useClientChoicesController(
   token: string,
@@ -88,8 +88,8 @@ export function useClientChoicesController(
       const responses = candidateIds.map((candidateId) => ({
         candidateId,
         choice: choices[candidateId] as ClientChoice,
-        // Only a Question carries text: what was typed before choosing another answer is not sent.
-        ...(choices[candidateId] === 'question' && { feedback: feedback[candidateId] }),
+        // AIV-P1-551: the reason goes with any answer when one is written; a Question needs its text (`needsText`).
+        ...(feedback[candidateId]?.trim() && { feedback: feedback[candidateId]?.trim() }),
         ...(choices[candidateId] === 'interview' && joining(candidateId)),
       }));
       return services

@@ -2,7 +2,7 @@
 // AIV-P2-077: the Settings artboard's Branding section (docs/01-design/artboards/Settings.dc.html): rows for the
 // workspace name, the logo with "Replace", the accent colour, the preview of what a candidate sees, and
 // "Save branding". Deviations:
-// - "Candidate page address" and "Custom domain" are not built: ADR-016 point 6 defers them to the owner (AIV-P5-021);
+// - "Candidate page address" and "Custom domain" are not built: ADR-016 point 8 defers them to the owner (AIV-P5-021);
 // - the section's card, title and lead are drawn by SettingsSection on the Settings page (AIV-P1-108);
 // - the accents are a radio group drawn as segments (SegmentedControl) where the artboard draws pressed buttons: the
 //   ticket asks for labelled radios; each keeps its swatch and its name;
@@ -17,6 +17,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  BrandScope,
   BrandTile,
   Button,
   Card,
@@ -28,7 +29,14 @@ import {
   SuccessBanner,
 } from '@credalent/ui';
 import { initials } from '@/features/shell/domain/shell.ts';
-import { ACCENTS, type Accent, type BrandingSectionView } from '../domain/branding.ts';
+import {
+  ACCENTS,
+  BRAND_INK,
+  BRAND_PRESETS,
+  brandForeground,
+  type Accent,
+  type BrandingSectionView,
+} from '../domain/branding.ts';
 
 const row = 'flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4';
 const titleCol = 'flex min-w-0 flex-[1_1_280px] flex-col gap-0.5';
@@ -45,159 +53,246 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
   const tFiles = useTranslations('files');
   const { upload } = view;
   const busy = upload.phase === 'uploading' || upload.phase === 'checking';
+  const brand = !!view.brandColor;
   const tile = (
     <BrandTile
       label={t('logo.alt', { name: view.name })}
       initials={initials(view.name)}
       logoSrc={view.logoSrc}
       accent={view.accent}
+      brand={brand}
     />
   );
   return (
-    <form
-      noValidate
-      className="flex flex-col"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canEdit && !busy) void view.onSave();
-      }}
-    >
-      {!canEdit && <p className="mb-3 max-w-none rounded-card bg-surface-subtle p-3 text-body">{t('readOnly')}</p>}
+    <BrandScope color={view.brandColor} onColor={view.onBrand}>
+      <form
+        noValidate
+        className="flex flex-col"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canEdit && !busy) void view.onSave();
+        }}
+      >
+        {!canEdit && <p className="mb-3 max-w-none rounded-card bg-surface-subtle p-3 text-body">{t('readOnly')}</p>}
 
-      <div className={row}>
-        <div className={titleCol}>
-          <Label htmlFor="branding-name">{t('name.label')}</Label>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Input
-            id="branding-name"
-            className="min-w-60"
-            autoComplete="organization"
-            value={view.name}
-            readOnly={!canEdit}
-            aria-invalid={view.nameMissing || undefined}
-            aria-describedby={view.nameMissing ? 'branding-name-error' : undefined}
-            onChange={(event) => view.onName(event.target.value)}
-          />
-          {view.nameMissing && (
-            <p id="branding-name-error" role="alert" className="text-meta font-bold text-err-text">
-              {t('name.required')}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className={row}>
-        <div className={titleCol}>
-          <span className="font-bold text-text">{t('logo.label')}</span>
-          {!canEdit && <p className={note}>{t('logo.help')}</p>}
-        </div>
-        <div className="flex items-start gap-3">
-          {view.logoSrc ? (
-            // The logo as it will sit on a light and on a dark page (AIV-P1-291): each surface scopes its theme.
-            <span className="flex gap-2">
-              {(['light', 'dark'] as const).map((theme) => (
-                <span key={theme} data-theme={theme} className="rounded-control border border-border bg-surface p-1.5">
-                  <BrandTile
-                    label={t(theme === 'light' ? 'logo.onLight' : 'logo.onDark', { name: view.name })}
-                    initials={initials(view.name)}
-                    logoSrc={view.logoSrc}
-                    accent={view.accent}
-                  />
-                </span>
-              ))}
-            </span>
-          ) : (
-            tile
-          )}
-          {canEdit && (
-            <FilePicker
-              label={view.logoSrc ? t('logo.replace') : t('logo.upload')}
-              hint={t('logo.help')}
-              accept={view.accept}
-              disabled={busy}
-              onSelect={(files) => files[0] && view.onLogo(files[0])}
-              progress={upload.phase === 'uploading' ? upload.percent : null}
-              status={
-                upload.phase === 'uploading'
-                  ? tFiles('uploading', { percent: upload.percent })
-                  : upload.phase === 'checking'
-                    ? tFiles('stillChecking')
-                    : null
-              }
-              error={
-                view.logoError ? t(`logo.${view.logoError}`) : upload.phase === 'error' ? tFiles(upload.message) : null
-              }
+        <div className={row}>
+          <div className={titleCol}>
+            <Label htmlFor="branding-name">{t('name.label')}</Label>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Input
+              id="branding-name"
+              className="min-w-60"
+              autoComplete="organization"
+              value={view.name}
+              readOnly={!canEdit}
+              aria-invalid={view.nameMissing || undefined}
+              aria-describedby={view.nameMissing ? 'branding-name-error' : undefined}
+              onChange={(event) => view.onName(event.target.value)}
             />
-          )}
+            {view.nameMissing && (
+              <p id="branding-name-error" role="alert" className="text-meta font-bold text-err-text">
+                {t('name.required')}
+              </p>
+            )}
+          </div>
         </div>
-        {/* Mounted empty, so the warning is announced when it appears (AIV-P1-291). */}
-        <output className="block basis-full empty:hidden">
-          {view.logoHardToSee && (
-            <Note tone="warn" lead={t('logo.warning')}>
-              {t('logo.lowContrast')}
-            </Note>
-          )}
-        </output>
-      </div>
 
-      <div className={row}>
-        <div className={titleCol}>
-          <span className="font-bold text-text">{t('accent.label')}</span>
-          <span className="text-meta text-text-2">{t('accent.note')}</span>
-        </div>
-        <SegmentedControl
-          legend={<span className="sr-only">{t('accent.label')}</span>}
-          value={view.accent}
-          disabled={!canEdit}
-          onValueChange={(value) => view.onAccent(value as Accent)}
-          options={ACCENTS.map((accent) => ({
-            value: accent,
-            label: (
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className={`size-4 rounded-xs ${SWATCH[accent]}`} />
-                {t(`accents.${accent}`)}
+        <div className={row}>
+          <div className={titleCol}>
+            <span className="font-bold text-text">{t('logo.label')}</span>
+            {!canEdit && <p className={note}>{t('logo.help')}</p>}
+          </div>
+          <div className="flex items-start gap-3">
+            {view.logoSrc ? (
+              // The logo as it will sit on a light and on a dark page (AIV-P1-291): each surface scopes its theme.
+              <span className="flex gap-2">
+                {(['light', 'dark'] as const).map((theme) => (
+                  <span
+                    key={theme}
+                    data-theme={theme}
+                    className="rounded-control border border-border bg-surface p-1.5"
+                  >
+                    <BrandTile
+                      label={t(theme === 'light' ? 'logo.onLight' : 'logo.onDark', { name: view.name })}
+                      initials={initials(view.name)}
+                      logoSrc={view.logoSrc}
+                      accent={view.accent}
+                    />
+                  </span>
+                ))}
               </span>
-            ),
-          }))}
-        />
-      </div>
-
-      <div className="flex flex-col gap-2.5 border-t border-border pt-4">
-        <span className="text-meta font-bold text-text-2">{t('preview.label')}</span>
-        <Card flush className="max-w-140">
-          <div className="flex items-center gap-3 border-b border-border px-4.5 py-3.5">
-            {tile}
-            <span className="text-card font-bold text-text">{view.name}</span>
-            <span className="ms-auto text-meta text-text-2">{t('preview.poweredBy')}</span>
+            ) : (
+              tile
+            )}
+            {canEdit && (
+              <FilePicker
+                label={view.logoSrc ? t('logo.replace') : t('logo.upload')}
+                hint={t('logo.help')}
+                accept={view.accept}
+                disabled={busy}
+                onSelect={(files) => files[0] && view.onLogo(files[0])}
+                progress={upload.phase === 'uploading' ? upload.percent : null}
+                status={
+                  upload.phase === 'uploading'
+                    ? tFiles('uploading', { percent: upload.percent })
+                    : upload.phase === 'checking'
+                      ? tFiles('stillChecking')
+                      : null
+                }
+                error={
+                  view.logoError
+                    ? t(`logo.${view.logoError}`)
+                    : upload.phase === 'error'
+                      ? tFiles(upload.message)
+                      : null
+                }
+              />
+            )}
           </div>
-          <div className="flex flex-col gap-2 p-4.5">
-            <span className="text-section font-bold text-text">{t('preview.job')}</span>
-            <span className="text-body text-text-2">{t('preview.where', { name: view.name })}</span>
-            <span
-              className={`self-start rounded-control px-4 py-2.5 text-body font-bold text-on-accent ${SWATCH[view.accent]}`}
+          {/* Mounted empty, so the warning is announced when it appears (AIV-P1-291). */}
+          <output className="block basis-full empty:hidden">
+            {view.logoHardToSee && (
+              <Note tone="warn" lead={t('logo.warning')}>
+                {t('logo.lowContrast')}
+              </Note>
+            )}
+          </output>
+        </div>
+
+        <div className={row}>
+          <div className={titleCol}>
+            <span className="font-bold text-text">{t('accent.label')}</span>
+            <span className="text-meta text-text-2">{t('accent.note')}</span>
+          </div>
+          <SegmentedControl
+            legend={<span className="sr-only">{t('accent.label')}</span>}
+            value={view.accent}
+            disabled={!canEdit}
+            onValueChange={(value) => view.onAccent(value as Accent)}
+            options={ACCENTS.map((accent) => ({
+              value: accent,
+              label: (
+                <span className="inline-flex items-center gap-2">
+                  <span aria-hidden="true" className={`size-4 rounded-xs ${SWATCH[accent]}`} />
+                  {t(`accents.${accent}`)}
+                </span>
+              ),
+            }))}
+          />
+        </div>
+
+        <div className={row}>
+          <div className={titleCol}>
+            <Label htmlFor="branding-hex">{t('brand.label')}</Label>
+            <span className="text-meta text-text-2">{t('brand.note')}</span>
+          </div>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {BRAND_PRESETS.map((colour, index) => (
+                <BrandScope key={colour} color={colour} onColor={brandForeground(colour)} className="flex">
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    aria-label={t('brand.preset', { n: index + 1 })}
+                    aria-pressed={view.brandColor === colour}
+                    onClick={() => view.onBrandColor(colour)}
+                    className="size-11 cursor-pointer rounded-control border border-border-strong aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-action bg-agency"
+                  />
+                </BrandScope>
+              ))}
+              <input
+                type="color"
+                aria-label={t('brand.picker')}
+                disabled={!canEdit}
+                value={view.brandColor ?? BRAND_PRESETS[0]}
+                onChange={(event) => view.onBrandColor(event.target.value)}
+                className="size-11 cursor-pointer rounded-control border border-border-strong bg-transparent p-0.5"
+              />
+              <Input
+                id="branding-hex"
+                className="w-32"
+                placeholder={t('brand.hexHint')}
+                autoComplete="off"
+                maxLength={7}
+                value={view.brandColorText}
+                readOnly={!canEdit}
+                aria-invalid={view.brandColorInvalid || undefined}
+                aria-describedby="branding-hex-note"
+                onChange={(event) => view.onBrandColor(event.target.value)}
+              />
+              {canEdit && (
+                <Button type="button" variant="secondary" onClick={view.onReset}>
+                  {t('brand.reset')}
+                </Button>
+              )}
+            </div>
+            <p
+              id="branding-hex-note"
+              role={view.brandColorInvalid ? 'alert' : undefined}
+              className={view.brandColorInvalid ? 'text-meta font-bold text-err-text' : note}
             >
-              {t('preview.apply')}
-            </span>
-          </div>
-        </Card>
-      </div>
-
-      {canEdit && (
-        <div className="flex flex-col gap-3 pt-4">
-          <SuccessBanner>{view.status === 'saved' && t('saved')}</SuccessBanner>
-          {view.status === 'failed' && (
-            <p role="alert" className="text-body font-bold text-err-text">
-              {t('failed')}
+              {view.brandColorInvalid
+                ? t('brand.invalid')
+                : view.brandColor && view.onBrand
+                  ? t('brand.text', {
+                      tone: t(view.onBrand === BRAND_INK ? 'brand.dark' : 'brand.light'),
+                      ratio: view.contrast.toFixed(1),
+                    })
+                  : t('brand.none')}
             </p>
-          )}
-          <div>
-            <Button type="submit" variant="primary" disabled={busy || view.status === 'saving'}>
-              {view.status === 'saving' ? t('saving') : t('save')}
-            </Button>
           </div>
         </div>
-      )}
-    </form>
+
+        <div className="flex flex-col gap-2.5 border-t border-border pt-4">
+          <span className="text-meta font-bold text-text-2">{t('preview.label')}</span>
+          <Card flush className="max-w-140">
+            <div className="flex items-center gap-3 border-b border-border px-4.5 py-3.5">
+              {tile}
+              <span className="text-card font-bold text-text">{view.name}</span>
+              <span className="ms-auto text-meta text-text-2">{t('preview.poweredBy')}</span>
+            </div>
+            <div className="flex flex-col gap-2 p-4.5">
+              <span className="text-section font-bold text-text">{t('preview.job')}</span>
+              <span className="text-body text-text-2">{t('preview.where', { name: view.name })}</span>
+              <span
+                className={`self-start rounded-control px-4 py-2.5 text-body font-bold ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
+              >
+                {t('preview.apply')}
+              </span>
+            </div>
+          </Card>
+          <span className="text-meta font-bold text-text-2">{t('preview.client')}</span>
+          <Card flush className="max-w-140 overflow-hidden">
+            <div
+              className={`flex items-center gap-3 px-4.5 py-5 ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
+            >
+              <span aria-hidden="true">{tile}</span>
+              <span className="text-card font-bold">{view.name}</span>
+            </div>
+            <div className="flex flex-col gap-1 p-4.5">
+              <span className="text-section font-bold text-text">{t('preview.job')}</span>
+              <span className="text-meta text-text-2">{t('preview.poweredBy')}</span>
+            </div>
+          </Card>
+        </div>
+
+        {canEdit && (
+          <div className="flex flex-col gap-3 pt-4">
+            <SuccessBanner>{view.status === 'saved' && t('saved')}</SuccessBanner>
+            {view.status === 'failed' && (
+              <p role="alert" className="text-body font-bold text-err-text">
+                {t('failed')}
+              </p>
+            )}
+            <div>
+              <Button type="submit" variant="primary" disabled={busy || view.status === 'saving'}>
+                {view.status === 'saving' ? t('saving') : t('save')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </form>
+    </BrandScope>
   );
 }

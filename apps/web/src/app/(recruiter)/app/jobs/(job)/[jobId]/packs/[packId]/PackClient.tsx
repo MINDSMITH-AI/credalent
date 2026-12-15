@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { useAskAssistant } from '@/features/assistant';
+import type { BrandingView } from '@/features/branding';
 import { DecisionPack } from '@/features/decision-pack/components/DecisionPack.tsx';
 import type { ClientLinks, PackPage } from '@/features/decision-pack/domain/pack.ts';
 import { useMemberFactsController } from '@/features/decision-pack/hooks/useMemberFactsController.ts';
@@ -16,7 +17,15 @@ import { useRecordHireController } from '@/features/decision-pack/hooks/useRecor
  * Admins and recruiters write the note for the hiring owner and what they know about each member (AIV-P1-174). Once
  * decided, the recruiter records the hire (AIV-P2-032).
  */
-export function PackClient({ pack, links = null }: { pack: PackPage; links?: ClientLinks | null }) {
+export function PackClient({
+  pack,
+  links = null,
+  branding,
+}: {
+  pack: PackPage;
+  links?: ClientLinks | null;
+  branding?: BrandingView;
+}) {
   const record = useRecordDecisionsController(pack, undefined, links?.links);
   const note = usePackNoteController(pack);
   const facts = useMemberFactsController(pack);
@@ -33,6 +42,7 @@ export function PackClient({ pack, links = null }: { pack: PackPage; links?: Cli
       note={note}
       facts={facts}
       share={links ? { view: share, links, results } : undefined}
+      branding={branding}
       onAsk={ask ?? undefined}
     />
   );

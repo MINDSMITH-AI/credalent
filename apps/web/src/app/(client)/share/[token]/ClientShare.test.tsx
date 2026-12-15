@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
+import { brandForeground, contrastRatio } from '@credalent/workspaces';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { clientBrand, type ClientBrand } from '@/features/decision-pack/domain/client.ts';
 import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
 import { ClientShare } from './ClientShare.tsx';
 
-// AIV-P1-269: the client’s shortlist page in Simple mode with its controller; the send is faked. Storing, once per
-// link, and that nothing moves a stage are proven against PostgreSQL in tests/integration/src/client-share.test.ts.
+// AIV-P1-269, AIV-P1-551: the client's shortlist, the agency-branded report, with its controller; the send is faked.
+// Storing, once per link, and that nothing moves a stage are proven against PostgreSQL in
+// tests/integration/src/client-share.test.ts; axe runs on this page in tests/e2e/src/client-share.spec.ts.
 // Synthetic cast only (personas.md, epic #958's mapping).
 const fake = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock('@/features/decision-pack/services/clientDecisions.ts', () => ({ sendClientDecisions: fake.send }));
@@ -51,19 +54,51 @@ const view = (over: Partial<ClientView['simple']> | null = {}) =>
     preparedFor: 'Falcon Pay',
     note: 'Hi Huda, here are the 3 strongest of 21 for the QA role.',
     decided: null,
-    competencies: null,
+    competencies: [
+      { competencyId: id(50), name: 'Automated test suites', weightPercent: 60, needed: 3, required: true },
+      { competencyId: id(51), name: 'Test data', weightPercent: 40, needed: 2, required: false },
+    ],
     counts: { cvsRead: 21, assessed: 21, asOf: new Date('2026-12-05T07:20:00.000Z') },
     accent: 'ink',
-    members: MEMBERS.map((m) => ({
+    members: MEMBERS.map((m, i) => ({
       candidateId: m.candidateId,
       name: m.name,
       backedScore: m.match,
-      upperBound: m.match,
+      // Priya's claims could take her to 90; the others have none.
+      upperBound: i === 0 ? 90 : m.match,
       levels: null,
-      summary: { status: 'preparing' },
+      summary:
+        i === 0
+          ? {
+              status: 'ready',
+              summary: {
+                strengths: [
+                  {
+                    text: 'Priya wrote the regression suite of payments-qa.',
+                    citations: [
+                      { itemId: id(20), label: 'payments-qa', quote: 'authored 212 of 240 commits', claim: false },
+                    ],
+                  },
+                ],
+                risks: [],
+                round1: null,
+                recommendation: {
+                  action: 'advance',
+                  focus: null,
+                  citations: [{ itemId: null, label: 'Assessment', quote: 'Work meets the need', claim: false }],
+                },
+              },
+            }
+          : { status: 'preparing' },
       facts: null,
       decision: null,
-      questions: { status: 'not_suggested' },
+      questions:
+        i === 0
+          ? {
+              status: 'suggested',
+              questions: [{ text: 'How did you pick the flaky tests to fix first?', sources: ['payments-qa'] }],
+            }
+          : { status: 'not_suggested' },
     })),
     ...(over && {
       simple: {
@@ -78,7 +113,13 @@ const view = (over: Partial<ClientView['simple']> | null = {}) =>
     }),
   }) as unknown as ClientView;
 
-const show = (value = view(), sent = { respondedAt: null as Date | null, responses: [] as never[] }, decided = false) =>
+const NO_BRAND: ClientBrand = { color: null, onColor: null };
+const show = (
+  value = view(),
+  sent = { respondedAt: null as Date | null, responses: [] as never[] },
+  decided = false,
+  brand = NO_BRAND,
+) =>
   render(
     <IntlProvider {...intl}>
       <ClientShare
@@ -87,82 +128,109 @@ const show = (value = view(), sent = { respondedAt: null as Date | null, respons
         share={{ sharedAt: new Date('2026-12-05T07:20:00.000Z'), expiresAt: new Date('2026-12-19T07:20:00.000Z') }}
         sent={sent}
         decided={decided}
+        brand={brand}
       />
     </IntlProvider>,
   );
-const card = (name: string) => screen.getByRole('article', { name });
-/** Each card's name and badge, in page order (AIV-P1-471). */
-const badges = () =>
-  screen
-    .getAllByRole('article')
-    .map(
-      (a) =>
-        `${a.querySelector('h2')?.textContent}: ${within(a).getByText(/^(?:Recommended|Option \d+)$/).textContent}`,
-    );
+const review = (name: string) => userEvent.click(screen.getByRole('button', { name: `Review ${name}` }));
+const details = (name: string) => screen.getByRole('region', { name });
 const answer = (name: string, choice: string) =>
   within(screen.getByRole('radiogroup', { name: `Your answer for ${name}` })).getByRole('radio', { name: choice });
 
-describe('Feature: The client’s shortlist page in Simple mode', () => {
-  it('Scenario: The branded page shows the note, the cards and what the numbers mean, and no contact detail', () => {
+describe('Feature: The client’s shortlist as an agency-branded report (AIV-P1-551)', () => {
+  it('Scenario: The report shows the header, the signed note, the count with its basis, and one row per person', () => {
     show();
     const header = screen.getByRole('banner');
     expect(header.textContent).toContain('Gulf Talent Partners');
+    expect(header.textContent).toContain('Private & confidential');
+    expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe('QA Automation Engineer · Dubai');
     expect(header.textContent).toContain('Shortlist for Falcon Pay');
+    expect(header.textContent).toContain('/ 5 December 2026');
     expect(header.textContent).toContain('Answer by Tue 8 Dec');
-    expect(screen.getByText('QA Automation Engineer · Dubai')).toBeTruthy();
-    // AIV-P1-515: K-Shortlist's title and line; the count of applicants under them.
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your shortlist: 3 candidates');
-    expect(
-      screen.getByText('Each score shows what is backed by evidence. Choose Interview, Not now or Question.'),
-    ).toBeTruthy();
-    expect(screen.getByText('3 people on this shortlist, from 21 applicants')).toBeTruthy();
-    expect(screen.getByText('Layla Haddad, your recruiter')).toBeTruthy();
-    expect(screen.getByText('Hi Huda, here are the 3 strongest of 21 for the QA role.')).toBeTruthy();
-    const priya = card('Priya Nair');
-    expect(priya.textContent).toContain('Option 1');
-    expect(within(priya).getByRole('img', { name: '82 of 100 backed by evidence' })).toBeTruthy();
-    for (const text of ['72% verified', '7 of 11 competencies at your level', 'Automated test suites, inspected'])
-      expect(priya.textContent).toContain(text);
-    expect(priya.textContent).toContain('CI test runs, from the CV');
-    expect(priya.textContent).toContain('Test data below what the job needs');
-    expect(card('Daniel Novak').textContent).toContain('Option 2');
-    expect(document.body.textContent).toContain('What a CV says without evidence counts zero.');
-    expect(document.body.textContent).toContain('People decide, nobody is rejected automatically.');
-    expect(document.body.textContent).toContain(
-      'Contact details are shared only after you choose Interview and the candidate agrees to the introduction.',
-    );
+    const note = screen.getByRole('figure', { name: 'Recruiter’s assessment' });
+    expect(note.textContent).toContain('Hi Huda, here are the 3 strongest of 21 for the QA role.');
+    expect(note.textContent).toContain('Layla Haddad · Recruitment partner / Recruiter’s assessment');
+    expect(screen.getByRole('heading', { level: 2, name: '3 candidates for review' })).toBeTruthy();
+    expect(document.body.textContent).toContain('Observed· At pack creation');
+    for (const text of ['Solid: backed by work', 'Stripes: potential if claims hold', 'Unverified claims count zero'])
+      expect(document.body.textContent).toContain(text);
+    expect(screen.getByRole('img', { name: '82 of 100 backed by evidence · up to 90 if claims hold' })).toBeTruthy();
+    // The strongest line rests on inspected work: Priya's cited statement, the others' inspected strength.
+    expect(screen.getByText('Priya wrote the regression suite of payments-qa.')).toBeTruthy();
+    expect(screen.getAllByText('Automated test suites, inspected')).toHaveLength(2);
+    expect(screen.getAllByText('No claim increase')).toHaveLength(2);
     expect(document.body.textContent).not.toContain('@');
   });
 
-  it('Scenario: Answers are recorded: Interview, Not now and a Question with its text, sent once', async () => {
+  it('Scenario: The scoring guide lists each competency, required or optional, with its weight', async () => {
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Scoring guide · 2 competencies, 1 required' }));
+    const items = screen.getAllByRole('listitem').filter((li) => li.textContent?.endsWith('%'));
+    expect(items.map((li) => li.textContent)).toEqual(['Automated test suitesRequired60%', 'Test dataOptional40%']);
+  });
+
+  it('Scenario: Review opens one person’s details with cited sources, questions and the feedback; Close folds it', async () => {
+    show();
+    const button = screen.getByRole('button', { name: 'Review Priya Nair' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    await review('Priya Nair');
+    expect(screen.getByRole('button', { name: 'Close Priya Nair' }).getAttribute('aria-expanded')).toBe('true');
+    const priya = details('Priya Nair');
+    expect(priya.textContent).toContain('72% verified · 7 of 11 competencies at your level');
+    expect(within(priya).getByText('authored 212 of 240 commits').closest('mark')).toBeTruthy();
+    expect(priya.textContent).toContain('Source: payments-qa');
+    expect(priya.textContent).toContain('How did you pick the flaky tests to fix first?');
+    // AIV-P1-471: the AI summary is Credalent's suggestion, never the agency's word.
+    expect(priya.textContent).toContain('Credalent suggests');
+    expect(priya.textContent).toContain('Your feedback to Gulf Talent Partners');
+    // No pack summary yet: Simple mode's strengths and gap, in words; a CV line is a claim.
+    await review('Daniel Novak');
+    expect(details('Daniel Novak').textContent).toContain('CI test runs, from the CV');
+    expect(details('Daniel Novak').textContent).toContain('API and SQL below what the job needs');
+    await userEvent.click(screen.getByRole('button', { name: 'Close Priya Nair' }));
+    expect(screen.getByRole('button', { name: 'Review Priya Nair' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  // SAFETY: mutation check: "Review feedback" called onConfirm, not onSend -> this test failed (sent before the confirm)
+  it('Scenario: Feedback is reviewed first and sent only on confirm, each answer with its reason', async () => {
     fake.send.mockResolvedValue({ status: 'sent', respondedAt: new Date('2026-12-06T08:00:00.000Z') });
     show();
-    expect(document.body.textContent).toContain('0 of 3 decided');
+    expect(document.body.textContent).toContain('0 of 3 reviewed');
+    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei']) await review(name);
     await userEvent.click(answer('Priya Nair', 'Interview'));
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Reason for Priya Nair (optional)' }),
+      'Strong suite work',
+    );
     await userEvent.click(answer('Daniel Novak', 'Not now'));
     await userEvent.click(answer('Hessa Al Mazrouei', 'Question'));
-    expect(document.body.textContent).toContain('2 of 3 decided');
+    expect(document.body.textContent).toContain('2 of 3 reviewed');
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Your question about Hessa Al Mazrouei' }),
       'Has she led a payments test plan?',
     );
-    expect(document.body.textContent).toContain('3 of 3 decided');
-    await userEvent.click(screen.getByRole('button', { name: 'Send my answers to Layla' }));
-    // AIV-P1-515: the answers are shown first; nothing is sent until "Send my choices".
-    // SAFETY: mutation check: the footer button called onConfirm, not onSend -> this test failed (sent before the confirm)
+    expect(document.body.textContent).toContain('3 of 3 reviewed');
+    await userEvent.click(screen.getByRole('button', { name: 'Review feedback' }));
     expect(fake.send).not.toHaveBeenCalled();
-    const confirm = screen.getByRole('region', { name: 'Your answers' });
+    const confirm = screen.getByRole('region', { name: 'Your feedback to Gulf Talent Partners' });
     expect(
       within(confirm)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['Priya Nair: Interview', 'Daniel Novak: Not now', 'Hessa Al Mazrouei: Question']);
+    ).toEqual([
+      'Priya Nair: Interview · Strong suite work',
+      'Daniel Novak: Not now',
+      'Hessa Al Mazrouei: Question · Has she led a payments test plan?',
+    ]);
     expect(confirm.textContent).toContain('No candidate is contacted by sending them.');
+    // SAFETY: mutation check: answers stayed editable while confirming (readOnly without `confirming`) -> this failed
+    expect(answer('Daniel Novak', 'Interview').matches(':disabled')).toBe(true);
     await userEvent.click(within(confirm).getByRole('button', { name: 'Send my choices' }));
     expect(fake.send).toHaveBeenCalledExactlyOnceWith({
       token: TOKEN,
       responses: [
-        { candidateId: id(1), choice: 'interview', willJoin: false, times: [] },
+        { candidateId: id(1), choice: 'interview', feedback: 'Strong suite work', willJoin: false, times: [] },
         { candidateId: id(2), choice: 'hold' },
         { candidateId: id(3), choice: 'question', feedback: 'Has she led a payments test plan?' },
       ],
@@ -171,56 +239,48 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(answer('Priya Nair', 'Interview').matches(':disabled')).toBe(true);
   });
 
-  // AIV-P1-515: what is confirmed is what is sent: the answers cannot change while the confirm is open, focus moves
-  // to the confirm and back to the send button on "Change answers" (WCAG 2.4.3).
-  // SAFETY: mutation check: dropped `|| choices.confirming` from ClientPage's readOnly -> this test failed (radio enabled)
-  it('Scenario: While the answers are shown to confirm, they cannot change; Change answers returns focus', async () => {
+  it('Scenario: Change answers returns focus to Review feedback and nothing is sent', async () => {
     show();
-    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'])
+    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei']) {
+      await review(name);
       await userEvent.click(answer(name, 'Interview'));
-    const send = screen.getByRole('button', { name: 'Send my answers to Layla' });
+    }
+    const send = screen.getByRole('button', { name: 'Review feedback' });
     await userEvent.click(send);
-    expect(document.activeElement?.textContent).toBe('Your answers');
-    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'])
-      expect(answer(name, 'Not now').matches(':disabled')).toBe(true);
+    expect(document.activeElement?.textContent).toBe('Your feedback to Gulf Talent Partners');
     await userEvent.click(screen.getByRole('button', { name: 'Change answers' }));
     expect(document.activeElement).toBe(send);
-    expect(answer('Priya Nair', 'Not now').matches(':disabled')).toBe(false);
     expect(fake.send).not.toHaveBeenCalled();
   });
 
-  it('Scenario Outline: with only 2 of 3 decided, the page asks for the third and nothing is sent', async () => {
+  it('Scenario Outline: an unanswered person or a Question with no text is opened and named, and nothing is sent', async () => {
     show();
-    await userEvent.click(answer('Priya Nair', 'Interview'));
-    await userEvent.click(answer('Daniel Novak', 'Not now'));
-    await userEvent.click(screen.getByRole('button', { name: 'Send my answers to Layla' }));
-    expect(screen.getByRole('alert').textContent).toContain('2 of 3 decided');
+    await review('Priya Nair');
+    await userEvent.click(answer('Priya Nair', 'Question'));
+    await userEvent.click(screen.getByRole('button', { name: 'Review feedback' }));
+    expect(screen.getByRole('alert').textContent).toContain('0 of 3 reviewed');
+    // The rows the send found unanswered open by themselves.
+    expect(screen.getByRole('button', { name: 'Close Daniel Novak' }).getAttribute('aria-expanded')).toBe('true');
     expect(fake.send).not.toHaveBeenCalled();
   });
 
-  it('Scenario Outline: "Question" with no text asks for the text and nothing is sent', async () => {
+  it.each([
+    ['gone', 'This link is no longer active. Ask your recruiter for a new one.'],
+    ['decided', 'The decisions on this shortlist are already recorded. Nothing was sent.'],
+    ['limited', 'Too many tries from this link.'],
+  ])('Scenario Outline: a send answered %s says so', async (status, text) => {
+    fake.send.mockResolvedValue({ status });
     show();
-    await userEvent.click(answer('Priya Nair', 'Interview'));
-    await userEvent.click(answer('Daniel Novak', 'Not now'));
-    await userEvent.click(answer('Hessa Al Mazrouei', 'Question'));
-    await userEvent.click(screen.getByRole('button', { name: 'Send my answers to Layla' }));
-    // Said in the footer’s alert, and beside the field.
-    expect(screen.getByRole('alert').textContent).toBe('Write your question, or choose another answer.');
-    expect(screen.getAllByText('Write your question, or choose another answer.')).toHaveLength(2);
-    expect(fake.send).not.toHaveBeenCalled();
-  });
-
-  it('Scenario Outline: the 11th send in a minute is refused as too many tries', async () => {
-    fake.send.mockResolvedValue({ status: 'limited' });
-    show();
-    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'])
+    for (const name of ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei']) {
+      await review(name);
       await userEvent.click(answer(name, 'Interview'));
-    await userEvent.click(screen.getByRole('button', { name: 'Send my answers to Layla' }));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Review feedback' }));
     await userEvent.click(screen.getByRole('button', { name: 'Send my choices' }));
-    expect(screen.getByRole('alert').textContent).toContain('Too many tries from this link.');
+    expect(screen.getByRole('alert').textContent).toContain(text);
   });
 
-  it('Scenario Outline: an already answered link shows the answers read-only', () => {
+  it('Scenario Outline: an already answered link shows the answers read-only', async () => {
     show(view(), {
       respondedAt: new Date('2026-12-06T08:00:00.000Z'),
       responses: [
@@ -229,73 +289,121 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
         { candidateId: id(3), choice: 'question', feedback: 'Has she led a payments test plan?' },
       ] as never[],
     });
+    await review('Daniel Novak');
     expect(answer('Daniel Novak', 'Not now')).toHaveProperty('checked', true);
     expect(answer('Daniel Novak', 'Not now').matches(':disabled')).toBe(true);
-    expect(screen.queryByRole('button', { name: /Send my answers/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Review feedback' })).toBeNull();
+  });
+
+  // SAFETY: mutation check: `answering` ignored the `decided` prop -> this test failed (the feedback form was drawn)
+  it('a decided pack (AIV-P1-218): the recipient reviews, with no answer form and nothing to send', async () => {
+    show(view(), { respondedAt: null, responses: [] }, true);
+    await review('Priya Nair');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Review feedback' })).toBeNull();
+    expect(document.body.textContent).toContain('Candidates are not contacted from this page.');
+  });
+
+  it('a decided view shows each recorded decision as a person’s, with who and when', async () => {
+    const decided = view();
+    show(
+      {
+        ...decided,
+        decided: { by: 'Layla Haddad', at: new Date('2026-12-07T08:00:00.000Z') },
+        members: decided.members.map((m, i) => ({ ...m, decision: i === 0 ? 'advance' : 'hold' })),
+      } as ClientView,
+      undefined,
+      true,
+    );
+    await review('Priya Nair');
+    expect(details('Priya Nair').textContent).toContain('Recorded by Layla Haddad on 7 December 2026');
+  });
+
+  it('the snapshot is labelled "At pack creation" and no later score is mentioned', () => {
+    show();
+    expect(screen.getByText('Score backed by work · at pack creation')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bnow\b.*of 100|when added/);
+  });
+
+  it('nothing internal: no link, no recruiter control, no "Preview" badge; "Powered by Credalent" always closes it', () => {
+    show();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    for (const text of ['Back to the pack', 'Preview', 'Edit', 'Record decisions', 'Share pack'])
+      expect(screen.queryByRole('button', { name: text })).toBeNull();
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.textContent).toContain('Gulf Talent Partners· Prepared for Falcon Pay');
+    expect(footer.textContent).toContain('Powered by Credalent. People decide, nobody is rejected automatically.');
   });
 
   // AIV-P1-291 Scenario: The share page shows the logo; with none stored, the letter placeholder.
   it.each([false, true])('the header shows the logo stored with the link, served through it (decided: %s)', (done) => {
     show({ ...view(), logoFileId: '0190d4a2-0000-7000-8000-000000001291' }, undefined, done);
-    const logo = screen.getAllByRole('img', { name: 'Gulf Talent Partners logo' })[0];
-    expect(logo?.tagName).toBe('IMG');
-    expect(logo?.getAttribute('src')).toBe(`/share/${TOKEN}/logo`);
+    const logo = screen.getByRole('img', { name: 'Gulf Talent Partners logo' });
+    expect(logo.tagName).toBe('IMG');
+    expect(logo.getAttribute('src')).toBe(`/share/${TOKEN}/logo`);
   });
 
-  it('with no logo stored with the link, the header shows the initials', () => {
+  it('with no logo and no brand colour, the header is the accent band with the initials', () => {
     show();
-    const tile = screen.getAllByRole('img', { name: 'Gulf Talent Partners logo' })[0];
-    expect(tile?.tagName).toBe('SPAN');
-    expect(tile?.textContent).toBe('GT');
+    const tile = screen.getByRole('img', { name: 'Gulf Talent Partners logo' });
+    expect(tile.textContent).toBe('GT');
+    expect(screen.getByRole('banner').parentElement?.className).toContain('bg-accent-ink');
   });
 
-  // SAFETY: mutation check: dropped `renderChoice={() => null}` from ClientPack’s decided branch -> this test failed (the
-  // disabled hiring-owner choice form was drawn)
-  it('a decided pack (AIV-P1-218): the recipient reviews, with no answer or choice form and nothing to send', () => {
-    show(view(), { respondedAt: null, responses: [] }, true);
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
+  // SAFETY: mutation check: BrandStrip drawn without `brand` -> this test failed (the accent band, not the agency colour)
+  it.each(['#FFDA33', '#7A2A5E'])('the header is the agency’s own colour %s with its readable text', (color) => {
+    const brand = clientBrand(color);
+    show(view(), undefined, false, brand);
+    const band = screen.getByRole('banner').parentElement as HTMLElement;
+    expect(band.className).toContain('bg-agency');
+    expect(band.className).toContain('text-on-agency');
+    const scope = band.parentElement as HTMLElement;
+    expect(scope.style.getPropertyValue('--agency')).toBe(color);
+    expect(scope.style.getPropertyValue('--on-agency')).toBe(brandForeground(color));
+    expect(contrastRatio(color, brandForeground(color))).toBeGreaterThanOrEqual(4.5);
+    // The initials sit on the band in its own colours; the buttons stay Credalent Blue, never the brand.
+    expect(screen.getByRole('img', { name: 'Gulf Talent Partners logo' }).className).toContain('bg-on-agency');
+    for (const button of screen.getAllByRole('button')) expect(button.className).not.toContain('--agency');
   });
 
-  it('Scenario: A link shared before answer-by dates shows no "Answer by" and every other section', () => {
+  it('A link shared before answer-by dates shows no "Answer by" and every other section', () => {
     show(view(null));
     expect(document.body.textContent).not.toContain('Answer by');
     expect(screen.getByText('3 people on this shortlist')).toBeTruthy();
-    const side = screen.getByRole('heading', { name: 'Side by side' }).parentElement as HTMLElement;
-    // AIV-P1-328: each row reads "82 of 100", never "82%".
-    expect(side.textContent).toContain('82 of 100');
-    expect(side.textContent).not.toMatch(/\d%/);
     expect(screen.getByRole('heading', { name: 'What the numbers mean' })).toBeTruthy();
-    expect(card('Priya Nair').textContent).toContain('Verified share not yet available');
   });
 });
 
+/** Each row's name, in page order, from its Review button. */
+const names = () =>
+  screen.getAllByRole('button', { name: /^Review (?!feedback)/ }).map((b) => b.getAttribute('aria-label'));
+
 // AIV-P1-471: the client view says only what is true.
 describe('Feature: The client view says only what is true', () => {
-  // SAFETY: mutation check: restored `index === 0` for the badge in ClientPage -> this test failed (Priya "Recommended")
+  // SAFETY: mutation check: drew the "Recommended" chip on every row -> this test failed
   it('Scenario: Nobody is "Recommended" unless the recruiter says so', () => {
     show();
-    expect(badges()).toEqual(['Priya Nair: Option 1', 'Daniel Novak: Option 2', 'Hessa Al Mazrouei: Option 3']);
     expect(document.body.textContent).not.toContain('Recommended');
   });
 
   it('Scenario: "Recommended" follows the recruiter\'s choice, listed first', () => {
     show({ ...view(), recommended: [id(2)] } as ClientView);
-    expect(badges()).toEqual(['Daniel Novak: Recommended', 'Priya Nair: Option 2', 'Hessa Al Mazrouei: Option 3']);
+    expect(names()).toEqual(['Review Daniel Novak', 'Review Priya Nair', 'Review Hessa Al Mazrouei']);
+    expect(screen.getAllByText('Recommended')).toHaveLength(1);
   });
 
-  it('Scenario: A competency backed only by a scorecard is not called inspected', () => {
+  it('Scenario: A competency backed only by a scorecard is not called inspected', async () => {
     const interviewed = MEMBERS.map((m, i) =>
-      i === 0
+      i === 1
         ? { ...m, strengths: [{ name: 'Set product strategy', source: 'interview' as const }], interview: true }
         : m,
     );
     show(view({ members: interviewed }));
-    expect(card('Priya Nair').textContent).toContain('Set product strategy, shown in interview');
-    expect(card('Priya Nair').textContent).not.toContain('inspected');
+    expect(screen.getByText('Set product strategy, shown in interview')).toBeTruthy();
+    await review('Daniel Novak');
+    expect(details('Daniel Novak').textContent).not.toContain('inspected');
     expect(document.body.textContent).toContain('counting work we could inspect and what interviewers saw');
-    expect(document.body.textContent).not.toContain('counting only work we could inspect');
   });
 
   it('Scenario: The headline does not judge people who were not assessed', () => {

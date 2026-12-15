@@ -1,6 +1,16 @@
 import { CLIENT_CHOICES } from '@credalent/decisions';
 import { describe, expect, it } from 'vitest';
-import { clientPageOf, decidedCount, joinIncomplete, joinRanges, needsText, PAGE_CHOICES } from './client.ts';
+import {
+  clientBrand,
+  clientPageOf,
+  decidedCount,
+  joinIncomplete,
+  joinRanges,
+  needsText,
+  PAGE_CHOICES,
+  strongestOf,
+  type ClientMember,
+} from './client.ts';
 import type { ClientView } from './pack.ts';
 
 // AIV-P1-269: the client's page in Simple mode, its pure rules. Synthetic cast only (personas.md, epic #958's mapping).
@@ -140,5 +150,77 @@ describe('joinIncomplete (AIV-P1-282)', () => {
     expect(joinIncomplete({ willJoin: true, times: [day('12:00', '10:00')] })).toBe(true);
     expect(joinIncomplete({ willJoin: true, times: [day('10:00', '12:00'), day('', '', '')] })).toBe(false);
     expect(joinIncomplete({ willJoin: false, times: [day('10:00', '')] })).toBe(false);
+  });
+});
+
+const member = (over: Partial<ClientMember>): ClientMember => ({
+  candidateId: PRIYA,
+  name: 'Priya Nair',
+  match: 82,
+  verified: 72,
+  atLevel: { met: 7, of: 11 },
+  strengths: [
+    { name: 'CI test runs', source: 'cv' },
+    { name: 'Automated test suites', source: 'proven' },
+  ],
+  gap: null,
+  recommended: false,
+  ...over,
+});
+const cited = (claim: boolean, text: string) => ({
+  text,
+  citations: [{ itemId: id(20), label: 'payments-qa', quote: 'q', claim }],
+});
+const ready = (...strengths: ReturnType<typeof cited>[]) => ({
+  summary: {
+    status: 'ready' as const,
+    summary: {
+      strengths,
+      risks: [],
+      round1: null,
+      recommendation: {
+        action: 'advance' as const,
+        focus: null,
+        citations: [{ itemId: null, label: 'Assessment', quote: 'q', claim: false }],
+      },
+    },
+  },
+  facts: null,
+  decision: null,
+  questions: { status: 'not_suggested' as const },
+});
+
+describe('the report (AIV-P1-551)', () => {
+  it("clientPageOf takes the pack's snapshot, its claim range and details by named fields only", () => {
+    const page = clientPageOf({
+      ...preview,
+      members: [{ ...preview.members[0], email: 'priya.nair@example.com' } as ClientView['members'][number]],
+    });
+    expect(page.members[0]).toMatchObject({ match: 82, upTo: 90, detail: { summary: { status: 'preparing' } } });
+    expect(page).toMatchObject({ preparedAt: preview.preparedAt, competencies: preview.competencies });
+    expect(JSON.stringify(page)).not.toContain('@');
+  });
+
+  // SAFETY: mutation check: dropped the `!c.claim` test -> this test failed (the CV statement was the strongest line)
+  it('strongestOf: the first statement resting on inspected work, never a claim; else a strength not from the CV', () => {
+    expect(strongestOf(member({ detail: ready(cited(true, 'Says so'), cited(false, 'Wrote it')) }))).toEqual({
+      kind: 'statement',
+      text: 'Wrote it',
+    });
+    expect(strongestOf(member({ detail: ready(cited(true, 'Says so')) }))).toEqual({
+      kind: 'strength',
+      strength: { name: 'Automated test suites', source: 'proven' },
+    });
+    expect(strongestOf(member({ strengths: [{ name: 'CI test runs', source: 'cv' }] }))).toEqual({ kind: 'none' });
+  });
+
+  // SAFETY: mutation check: dropped `m.match === 0` -> this test failed (a strength shown with nothing inspected)
+  it('strongestOf: nothing inspected names no evidence', () => {
+    expect(strongestOf(member({ match: 0, detail: ready(cited(false, 'Wrote it')) }))).toEqual({ kind: 'none' });
+  });
+
+  it('clientBrand: a colour gets its readable text colour; none keeps the accent', () => {
+    expect(clientBrand('#FFDA33')).toEqual({ color: '#FFDA33', onColor: expect.stringMatching(/^#[0-9A-F]{6}$/) });
+    expect(clientBrand(null)).toEqual({ color: null, onColor: null });
   });
 });

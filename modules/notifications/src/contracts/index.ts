@@ -69,6 +69,18 @@ export interface NotificationsContract {
    */
   renderText<T extends TemplateName>(template: T, data: TemplateData[T], sender: Sender): Promise<string>;
   /**
+   * The email `data` would make, as its recipient would get it (AIV-P1-551): subject, HTML and plain text, branded with
+   * the caller's workspace read in its transaction, as `queueEmail` renders it, but queued, sealed and sent never: the
+   * preview a person sees before confirming a send. Throws `EmailError` as `renderText` does. It holds what the email
+   * holds: the caller never logs it.
+   */
+  previewEmail<T extends TemplateName>(
+    ctx: { tx: Tx; workspaceId: string },
+    template: T,
+    data: TemplateData[T],
+    sender: Sender,
+  ): Promise<{ subject: string; html: string; text: string }>;
+  /**
    * Whether `causedBy` already queued an email to this address, in the caller's transaction (AIV-P1-306): a repeated
    * confirm of one send skips who already has it. `message_pack_results_key` holds the rule for results emails.
    */

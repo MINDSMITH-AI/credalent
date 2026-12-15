@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName } from '@credalent/ui';
+import { type ApplicationLinksView, CopyApplyLink, useCopyLink } from '@/features/application-links';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
 import { ChangeHiringOwner } from '@/features/job-header/components/ChangeHiringOwner.tsx';
 import { CloseJob } from '@/features/job-header/components/CloseJob.tsx';
@@ -18,12 +19,15 @@ import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members'
 export function JobHeaderNav({
   view,
   canImport,
+  applyLinks,
   hired,
   invitedOwner,
   outbound,
 }: {
   view: JobHeaderView;
   canImport: boolean;
+  /** The published job's public apply addresses; null while it is not published (AIV-P1-551). */
+  applyLinks: ApplicationLinksView | null;
   hired: boolean;
   invitedOwner: InvitedOwner | null;
   outbound: boolean;
@@ -43,6 +47,7 @@ export function JobHeaderNav({
   // A closed job takes nothing new (AIV-P1-478): no CVs, no invitations, no edits until it is reopened.
   const open = !view.closed;
   const inviting = canImport && open && view.hiringOwner === null;
+  const copyLink = useCopyLink();
   const addCvs = useAddApplicantsController(view.jobId);
   const close = useCloseJobController(
     view.jobId,
@@ -80,6 +85,9 @@ export function JobHeaderNav({
       jobActions={
         canImport && (
           <>
+            {open && (
+              <CopyApplyLink links={applyLinks} copyLink={copyLink} publishHref={`/app/jobs/${view.jobId}/rubric`} />
+            )}
             {open && <EditJobDetails view={details} jobId={view.jobId} published={view.published} />}
             <CloseJob view={close} reopen={view.closed} />
             {/* Deviation (AIV-P2-133): no artboard draws it; it is the pilot gate's evidence (#148). Not a Next Link: a

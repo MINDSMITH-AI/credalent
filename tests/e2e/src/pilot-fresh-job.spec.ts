@@ -168,7 +168,7 @@ async function stored() {
 }
 
 const BANNER =
-  'No one has evidence backing a competency yet. They are grouped by what their CVs claim, which counts zero.';
+  'An unverified CV claim counts zero toward the score backed by evidence, so nobody leads yet, and a larger claim does not mean a stronger candidate. Request evidence to tell them apart.';
 
 async function openRanking(page: Page) {
   await signIn(page, { email: admin });
@@ -215,9 +215,12 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   const table = await openRanking(page);
   await expect(page.getByText(BANNER, { exact: true })).toHaveCount(1);
   await expectAccessible(page);
-  // AIV-P1-255: one line, "Not verified", its sentence and the "Observed" marker; the rest is behind the disclosure.
+  // AIV-P1-255, ranking redesign: the headline with "Not verified", then one line, its sentence and the "Observed"
+  // marker; the rest is behind the disclosure.
+  await expect(
+    page.getByRole('heading', { level: 2, name: /^Not verified\s*No candidate has an evidence-backed lead$/ }),
+  ).toBeVisible();
   const line = page.getByText(BANNER, { exact: true }).locator('..');
-  await expect(line.getByText('Not verified', { exact: true })).toBeVisible();
   await expect(line.locator(':scope > :not(details)').filter({ hasText: /^Observed$/ })).toBeVisible();
   const order = page.getByText(
     'Grouped by the “up to” score, which rests on claims, in bands of 20 points, then by who applied first. Every candidate stays in the list.',
@@ -242,8 +245,8 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   }
 });
 
-// AIV-P1-510: with nothing backed, the ranked list names no top pick and "How sure are we" reads 0 % backed.
-const SURE = 'How sure are we0% backed';
+// AIV-P1-510: with nothing backed, the summary names no leader and "Evidence-backed" reads 0 %.
+const SURE = 'Evidence-backed0%';
 
 // AIV-P1-278: with nothing backed, every page points to asking for evidence. Before the AIV-P1-277 test below, which
 // drafts requests: here nobody has one yet.
@@ -273,7 +276,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(preview).toHaveCount(0);
 
   await page.goto(rankingPath.replace(/\/candidates$/, '/evidence'));
-  await expect(page.getByRole('heading', { level: 2, name: 'Every candidate, biggest gap first' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Evidence requests' })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Next: request evidence from 3 candidates with nothing backed' }),
   ).toBeVisible();
@@ -328,8 +331,8 @@ test('Scenarios: Tied bands and no top pick; "Request evidence" previews and sen
     await expect(row(name)).toContainText(`0 of 100up to ${range} if claims hold`);
   }
   await expect(page.getByText('All read against the one competency')).toBeVisible();
-  const ranked = page.getByRole('region', { name: 'Ranked candidates' });
-  await expect(ranked.getByText(/^#1/)).toHaveCount(0);
+  await expect(table.getByRole('cell', { name: /^#?1$/ })).toHaveCount(0);
+  await expect(page.getByText(/leads on backed evidence/)).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'At a glance' })).toContainText(SURE);
   // By keyboard: the head's "Request evidence" opens the preview with the first candidates' drafts; Cancel sends nothing.
   await page.getByRole('button', { name: 'Request evidence from 3 who need it' }).focus();

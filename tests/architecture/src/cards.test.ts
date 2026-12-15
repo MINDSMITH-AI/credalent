@@ -18,7 +18,7 @@ export const ALLOWED: readonly (readonly [string, number, string])[] = [
     'a popover menu that is a list (ul role="menu"); Card wraps its body in a div',
   ],
   [
-    'ranking/components/RankingTable.tsx',
+    'ranking/components/RankingToolbar.tsx',
     1,
     'the columns menu is a fieldset with a screen-reader-only legend; Card draws a visible one',
   ],

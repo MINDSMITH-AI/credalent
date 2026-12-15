@@ -1,4 +1,4 @@
-import type { Accent } from '@credalent/workspaces';
+import { brandForeground, type Accent } from '@credalent/workspaces';
 import type { ReactNode } from 'react';
 
 // The email components of the "Email: shared layout", "Email: components" and "Email style sheet" artboards
@@ -11,6 +11,9 @@ import type { ReactNode } from 'react';
 // the artboards keep the light one, so the ink and teal button stays visible on the dark card. Not built: the ERtl
 // Arabic "بدعم من Credalent" (no Arabic messages ship yet; the layout already follows `dir`), and the From name
 // "<recruiter> via <workspace>" (ACS sets no display name per message: ADR-016 point 4, the owner's sender decision).
+// AIV-P1-551: an agency's own colour heads the email as a full-width band (never recoloured in dark mode), with an
+// optional headline (the invitation's role title); a logo sits on a white tile whose alt text is the initials, so a
+// blocked image still leaves an initials tile beside the name.
 
 // The EStyle colour tokens. Mail clients need literal values, and modules may not import @credalent/tokens (AGENTS.md
 // 9.4), so they are written here; each equals its Credalent Blue token (AIV-P1-515) (packages/tokens/src/tokens.json).
@@ -54,8 +57,13 @@ const c = color.light;
 const font = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const mono = 'Menlo, Consolas, monospace';
 
+/** The fill and text colour of what a workspace brands: its own `brandColor` (ADR-016 point 8) or its named accent. */
+export type Fill = { bg: string; fg: string };
+export const fillOf = (accent: Accent, brandColor: string | null): Fill =>
+  brandColor ? { bg: brandColor, fg: brandForeground(brandColor) } : { bg: accentColor.light[accent], fg: c.onAccent };
+
 // Classes only switch colours (dark) and the 375 px layout; every value also sits inline for clients without <style>.
-const css = (accent: Accent) => `
+const css = (accent: Accent, brandColor: string | null) => `
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 @media (prefers-color-scheme:dark){
 .e-bg{background-color:${color.dark.bg}!important}
@@ -66,8 +74,12 @@ const css = (accent: Accent) => `
 .e-rule{border-color:${color.dark.border}!important}
 .e-subtle{background-color:${color.dark.subtle}!important;border-color:${color.dark.border}!important}
 .e-icon{stroke:${color.dark.textMuted}!important}
-.e-accent,.e-button{background-color:${accentColor.dark[accent]}!important;color:${color.dark.onAccent}!important}
-.e-button a{color:${color.dark.onAccent}!important}
+${
+  brandColor
+    ? ''
+    : `.e-accent,.e-button{background-color:${accentColor.dark[accent]}!important;color:${color.dark.onAccent}!important}
+.e-button a{color:${color.dark.onAccent}!important}`
+}
 .e-hl{background-color:${color.dark.highlight}!important;color:${color.dark.onHighlight}!important}
 .e-logo{border-color:${color.dark.logoBorder}!important}
 .e-ok{color:${color.dark.ok}!important}
@@ -210,22 +222,30 @@ export function Callout({ dir, children }: { dir: Direction; children: ReactNode
 export function Button({
   dir,
   accent: name,
+  brandColor = null,
   href,
   children,
 }: {
   dir: Direction;
   accent: Accent;
+  /** The agency's own colour: the button takes it and its computed text colour (ADR-016 point 8). */
+  brandColor?: string | null;
   href: string;
   children: ReactNode;
 }) {
-  const accent = accentColor.light[name];
+  const branded = Boolean(brandColor);
+  const fill = fillOf(name, brandColor);
   return (
     <tr>
       <td className="e-pad" align={startOf(dir)} style={{ padding: '8px 32px 8px' }}>
         <table role="presentation" className="e-full" cellPadding={0} cellSpacing={0} border={0}>
           <tbody>
             <tr>
-              <td className="e-button" align="center" style={{ backgroundColor: accent, borderRadius: '8px' }}>
+              <td
+                className={branded ? undefined : 'e-button'}
+                align="center"
+                style={{ backgroundColor: fill.bg, borderRadius: '8px' }}
+              >
                 <a
                   href={href}
                   style={{
@@ -235,7 +255,7 @@ export function Button({
                     fontSize: '16px',
                     lineHeight: '20px',
                     fontWeight: 700,
-                    color: c.onAccent,
+                    color: fill.fg,
                     textDecoration: 'none',
                     borderRadius: '8px',
                   }}
@@ -532,6 +552,10 @@ export type LayoutCopy = {
   devBand: string | null;
   /** The sending workspace's accent token, for the strip, the initials tile and the button; `ink` for Credalent's own. */
   accent: Accent;
+  /** The agency's own colour: a full-width branded header in it, and its button (ADR-016 point 8); null: the accent. */
+  brandColor: string | null;
+  /** The email's main heading, in the header under the name: the shortlist invitation's role title (AIV-P1-551). */
+  headline?: string;
   /** An email a workspace sends: its initials and the "Powered by Credalent" band. Null for Credalent's own. */
   workspace: { initials: string; poweredBy: string; poweredByLogoUrl: string } | null;
   footer: {
@@ -545,7 +569,8 @@ export type LayoutCopy = {
 /** EmailLayout: DevBand, accent strip, Header (logo or initials, and name), SentBy, the body slot, Footer, Powered by. */
 export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: ReactNode }) {
   const align = startOf(copy.dir);
-  const accent = accentColor.light[copy.accent];
+  const fill = fillOf(copy.accent, copy.brandColor);
+  const accent = fill.bg;
   const small = { fontFamily: font, fontSize: '14px', lineHeight: '20px', color: c.textMuted, textAlign: align };
   return (
     <html lang={copy.lang} dir={copy.dir}>
@@ -555,7 +580,7 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
         <title>{copy.title}</title>
-        <style>{css(copy.accent)}</style>
+        <style>{css(copy.accent, copy.brandColor)}</style>
       </head>
       <body className="e-bg" style={{ margin: 0, backgroundColor: c.bg }}>
         <table
@@ -607,7 +632,7 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                         </td>
                       </tr>
                     )}
-                    {copy.workspace && (
+                    {copy.workspace && !copy.brandColor && (
                       <tr>
                         <td
                           className="e-accent"
@@ -619,28 +644,54 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                       </tr>
                     )}
                     <tr>
-                      <td className="e-pad e-header" style={{ padding: '24px 32px 8px', textAlign: align }}>
+                      <td
+                        className="e-pad e-header"
+                        // A brand colour makes the header a full-width band in it, the text in its readable colour.
+                        style={{
+                          padding: copy.brandColor ? '28px 32px 28px' : '24px 32px 8px',
+                          textAlign: align,
+                          ...(copy.brandColor && { backgroundColor: fill.bg, color: fill.fg }),
+                        }}
+                      >
                         <table role="presentation" cellPadding={0} cellSpacing={0} border={0} align={align}>
                           <tbody>
                             <tr>
                               {copy.logoUrl ? (
-                                <td width="32" style={{ width: '32px' }}>
+                                // On a white tile: a blocked image shows its alt text there, the workspace's initials
+                                // in ink (the name follows), and a transparent logo reads on any brand colour.
+                                <td
+                                  width="32"
+                                  height="32"
+                                  align="center"
+                                  style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    backgroundColor: c.card,
+                                    borderRadius: '8px',
+                                  }}
+                                >
                                   <img
                                     className="e-logo"
                                     src={copy.logoUrl}
-                                    alt={copy.logoAlt}
+                                    alt={copy.workspace?.initials ?? copy.logoAlt}
                                     width="32"
                                     height="32"
                                     style={{
                                       display: 'block',
                                       borderRadius: '8px',
                                       border: `1px solid ${c.logoBorder}`,
+                                      fontFamily: font,
+                                      fontSize: '13px',
+                                      lineHeight: '30px',
+                                      fontWeight: 700,
+                                      color: c.text,
+                                      textAlign: 'center',
                                     }}
                                   />
                                 </td>
                               ) : (
                                 <td
-                                  className="e-accent"
+                                  className={copy.brandColor ? undefined : 'e-accent'}
                                   role="img"
                                   aria-label={copy.logoAlt}
                                   width="32"
@@ -650,25 +701,25 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                                     width: '32px',
                                     height: '32px',
                                     borderRadius: '8px',
-                                    backgroundColor: accent,
+                                    backgroundColor: copy.brandColor ? fill.fg : accent,
                                     fontFamily: font,
                                     fontSize: '13px',
                                     lineHeight: '32px',
                                     fontWeight: 700,
-                                    color: c.onAccent,
+                                    color: copy.brandColor ? fill.bg : c.onAccent,
                                   }}
                                 >
                                   {copy.workspace?.initials}
                                 </td>
                               )}
                               <td
-                                className="e-text"
+                                className={copy.brandColor ? undefined : 'e-text'}
                                 style={{
                                   paddingInlineStart: '10px',
                                   fontFamily: font,
                                   fontSize: '18px',
                                   fontWeight: 700,
-                                  color: c.text,
+                                  color: copy.brandColor ? fill.fg : c.text,
                                 }}
                               >
                                 {copy.brand}
@@ -676,10 +727,30 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                             </tr>
                           </tbody>
                         </table>
+                        {copy.headline && (
+                          <h1
+                            className={copy.brandColor ? 'e-h1' : 'e-h1 e-text'}
+                            style={{
+                              margin: copy.brandColor ? '20px 0 0' : '16px 0 0',
+                              fontFamily: font,
+                              fontSize: '26px',
+                              lineHeight: '32px',
+                              fontWeight: 700,
+                              letterSpacing: '-0.01em',
+                              textAlign: align,
+                              color: copy.brandColor ? fill.fg : c.text,
+                            }}
+                          >
+                            {copy.headline}
+                          </h1>
+                        )}
                       </td>
                     </tr>
                     <tr>
-                      <td className="e-pad e-muted" style={{ padding: '0 32px 20px', ...small }}>
+                      <td
+                        className="e-pad e-muted"
+                        style={{ padding: copy.brandColor ? '20px 32px 20px' : '0 32px 20px', ...small }}
+                      >
                         {copy.sentBy}
                       </td>
                     </tr>

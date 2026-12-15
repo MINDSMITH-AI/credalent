@@ -94,7 +94,8 @@ const noteIcon = icon(
   </>,
 );
 
-function Chip({ chip }: { chip: SourceChip }) {
+/** One source of a card: a link or file opening in a new tab, plain text, or how it was checked. */
+export function SourceChipLink({ chip }: { chip: SourceChip }) {
   const t = useTranslations('candidateProfile');
   const via = useTranslations('evidence.sourceVia');
   if (chip.kind === 'check') return <>{t('checked', { method: chip.method, at: chip.at })}</>;
@@ -339,7 +340,7 @@ export function EvidenceCards({
                         <li key={chip.key} className="inline-flex items-center gap-1.5">
                           {linkIcon}
                           <span>
-                            <Chip chip={chip} />
+                            <SourceChipLink chip={chip} />
                           </span>
                         </li>
                       ))}

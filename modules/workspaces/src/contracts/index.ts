@@ -82,7 +82,16 @@ export type {
   WorkWeek,
   WorkWeekChange,
 } from '../domain/settings.ts';
-export { ACCENTS, DEFAULT_ACCENT, brandingSchema } from '../domain/branding.ts';
+export {
+  ACCENTS,
+  BRAND_INK,
+  BRAND_PRESETS,
+  DEFAULT_ACCENT,
+  brandColorSchema,
+  brandForeground,
+  brandingSchema,
+  contrastRatio,
+} from '../domain/branding.ts';
 export type { Accent, Branding } from '../domain/branding.ts';
 export {
   ForbiddenError,

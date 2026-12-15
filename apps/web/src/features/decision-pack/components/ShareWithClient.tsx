@@ -1,9 +1,10 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, Chip, Input, Label, PreviewConfirmCard } from '@credalent/ui';
+import { Accordion, Button, Card, Chip, Input, Label, PreviewConfirmCard } from '@credalent/ui';
 import { useId } from 'react';
-import type { ClientLinks, ShareView } from '../domain/pack.ts';
+import { linkAccess, type ClientLinks, type ShareView } from '../domain/pack.ts';
+import { SentResults } from './EmailResults.tsx';
 import { ReasonField } from './ReasonField.tsx';
 import { RecipientFields } from './RecipientFields.tsx';
 
@@ -12,6 +13,9 @@ import { RecipientFields } from './RecipientFields.tsx';
 // preview-confirm card and the email's own copy (EPack.dc.html) as its preview.
 // AIV-P1-517 deviation: the card asks for "Reason, recorded in the audit log", the share's audit note; no artboard draws it.
 // The link's length is the workspace setting (AIV-P1-051), shown, not chosen here: an owner decision (18 Nov 2026).
+// AIV-P1-551: the links, their expiry and revocation history and "Revoke link" sit in one "Links and access" section,
+// collapsed by default with a badge (LinksAndAccess); a revoked link reads its revocation date. The links made when
+// sending is off are shown above it (LinkedOnce), never folded away. No artboard draws the section.
 // AIV-P1-218: 1 to 10 people, one fieldset each with "Add another person", the job's hiring owner offered first; one
 // link per person, all or nothing.
 
@@ -70,31 +74,53 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
   );
 }
 
-/** The pack's client links, newest first: who, when, until when, last opened, and "Revoke link" while active. */
-export function ClientLinksList({ view, links }: { view: ShareView; links: ClientLinks }) {
+/** The links made when sending is off here, each shown once to copy (AIV-P1-218); outside "Links and access" so it is seen. */
+export function LinkedOnce({ view }: { view: ShareView }) {
   const t = useTranslations('decisionPack.share');
   const linkId = useId();
+  if (!view.linked) return null;
   return (
-    <section aria-labelledby="client-links" className="flex flex-col gap-3">
-      <h3 id="client-links" className="text-section text-text">
-        {t('links')}
-      </h3>
-      {view.linked && (
-        <Card>
-          <div className="flex flex-col gap-3">
-            <output className="block text-body text-text">{t('linked', { count: view.linked.length })}</output>
-            {view.linked.map((link, i) => (
-              <div key={link.url} className="flex flex-col gap-1.5">
-                <Label htmlFor={`${linkId}-${i}`}>{t('copyFor', { client: link.client })}</Label>
-                <Input id={`${linkId}-${i}`} readOnly value={link.url} onFocus={(event) => event.target.select()} />
-              </div>
-            ))}
-            <Button className="self-start" onClick={view.onDismissLinked}>
-              {t('close')}
-            </Button>
+    <Card>
+      <div className="flex flex-col gap-3">
+        <output className="block text-body text-text">{t('linked', { count: view.linked.length })}</output>
+        {view.linked.map((link, i) => (
+          <div key={link.url} className="flex flex-col gap-1.5">
+            <Label htmlFor={`${linkId}-${i}`}>{t('copyFor', { client: link.client })}</Label>
+            <Input id={`${linkId}-${i}`} readOnly value={link.url} onFocus={(event) => event.target.select()} />
           </div>
-        </Card>
-      )}
+        ))}
+        <Button className="self-start" onClick={view.onDismissLinked}>
+          {t('close')}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * "Links and access" (AIV-P1-551): the pack's client links and the results emailed, collapsed by default, its badge the
+ * active links and the soonest expiry. Revoking stays here, each behind its own button; nothing about it changed.
+ */
+export function LinksAndAccess({ view, links }: { view: ShareView; links: ClientLinks }) {
+  const t = useTranslations('decisionPack.access');
+  const { active, nextExpiry } = linkAccess(links.links);
+  return (
+    <Accordion
+      title={t('title')}
+      toggleLabel={t('show')}
+      meta={[t('active', { count: active }), ...(nextExpiry ? [t('expires', { date: nextExpiry })] : [])].join(' · ')}
+    >
+      <ClientLinksList view={view} links={links} />
+      {links.results.length > 0 && <SentResults results={links.results} />}
+    </Accordion>
+  );
+}
+
+/** The pack's client links, newest first: who, when, until when, last opened or revoked, and "Revoke link" while active. */
+export function ClientLinksList({ view, links }: { view: ShareView; links: ClientLinks }) {
+  const t = useTranslations('decisionPack.share');
+  return (
+    <section aria-label={t('links')} className="flex flex-col gap-3">
       {links.links.length === 0 ? (
         <p className="text-body text-text-2">{t('none')}</p>
       ) : (
@@ -112,7 +138,7 @@ export function ClientLinksList({ view, links }: { view: ShareView; links: Clien
                 </span>
                 <span className="text-meta text-text-2">
                   {[
-                    t('until', { date: link.expiresAt }),
+                    link.revokedAt ? t('revokedOn', { date: link.revokedAt }) : t('until', { date: link.expiresAt }),
                     link.respondedAt
                       ? t('responded', { date: link.respondedAt })
                       : link.lastOpenedAt

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CandidateRow, RowInterview } from './ranking.ts';
-import { chartInitials, chartPoints, columnCentre, scoreY, stageColumn } from './stageChart.ts';
+import { chartInitials, chartPoints, columnCentre, hasStageData, scoreY, stageColumn } from './stageChart.ts';
 
 const interview = (round: number, status: RowInterview['status']): RowInterview => ({
   id: 'i',
@@ -77,5 +77,13 @@ describe('chartInitials', () => {
     expect(chartInitials('Sara Al Qahtani')).toBe('SQ');
     expect(chartInitials('Omar Al Suwaidi')).toBe('OS');
     expect(chartInitials('Madonna')).toBe('M');
+  });
+});
+
+describe('hasStageData', () => {
+  it('is false until someone scored has completed a round; a scheduled Round 1 is not enough', () => {
+    expect(hasStageData([row(1, 60), row(2, null, interview(1, 'completed'))])).toBe(false);
+    expect(hasStageData([row(1, 60, interview(1, 'scheduled'))])).toBe(false);
+    expect(hasStageData([row(1, 60), row(2, 40, interview(1, 'completed'))])).toBe(true);
   });
 });

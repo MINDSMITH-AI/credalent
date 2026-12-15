@@ -13,6 +13,7 @@ import {
   cancelScheduled,
   queueEmail,
   queueReminder,
+  renderOnly,
   renderText,
   sendQueued,
   stillDue,
@@ -31,7 +32,7 @@ import {
   type ReminderQueue,
   type TemplateName,
 } from './contracts/index.ts';
-import { TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
+import { CREDALENT_OWN, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
@@ -258,6 +259,7 @@ export function createNotifications(config: {
       read && {
         name: read.name,
         accent: read.accent,
+        brandColor: read.brandColor,
         logoUrl: read.logoFileId && `${config.origin}/l/logo/${logoLinks.token(ctx.workspaceId, read.logoFileId)}`,
       }
     );
@@ -286,6 +288,12 @@ export function createNotifications(config: {
   };
   return {
     renderText: (template, data, sender) => renderText(render, template, data, sender),
+    previewEmail: async (ctx, template, data, sender) => {
+      // As `queueEmail` brands it: the caller's own workspace, in its transaction; Credalent's own emails read none.
+      const brand = CREDALENT_OWN.has(template) ? undefined : await branding(ctx);
+      const { subject, html, text } = await renderOnly(render, template, data, sender, brand);
+      return { subject, html, text };
+    },
     deleteUrl: (workspaceId, candidateId) => `${config.origin}/l/delete/${deleteLinks.token(workspaceId, candidateId)}`,
     cancelQueued,
     cancelScheduled: async (ctx, messageId) => {

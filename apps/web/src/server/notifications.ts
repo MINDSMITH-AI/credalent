@@ -53,7 +53,7 @@ type Scope = Pick<WorkspaceContext, 'tx' | 'workspaceId'>;
  * type with the branding or rasterise SVG to PNG (ADR-016 point 2) when branded email is sent in volume.
  */
 async function readEmailBranding(ctx: Scope) {
-  const { name, accent, logoFileId } = await getWorkspaces().getBranding(ctx);
+  const { name, accent, brandColor, logoFileId } = await getWorkspaces().getBranding(ctx);
   const read = getCleanFileReader();
   const file =
     logoFileId && read
@@ -63,7 +63,7 @@ async function readEmailBranding(ctx: Scope) {
         })
       : null;
   const png = file && typeof file !== 'string' && file.purpose === 'workspace_logo' && file.contentType === 'image/png';
-  return { name, accent, logoFileId: png ? logoFileId : null };
+  return { name, accent, brandColor, logoFileId: png ? logoFileId : null };
 }
 // One read per transaction: a bulk send (evidence requests, shortlists) queues many emails in one.
 // Kept with its workspace: another workspace's id in the same transaction reads again (and RLS refuses it).
@@ -136,13 +136,20 @@ export function getCopyableTexts():
 }
 
 /**
- * The text an email would carry, for its preview before a person sends or copies it (AIV-P2-073), whether sending is on
- * or off: renders only, never queues, and signs nothing (the preview's delete-data link is a placeholder). Null without
- * the email key and public origin.
+ * The text an email would carry, for its preview before a person sends or copies it (AIV-P2-073), and the whole branded
+ * email (`previewEmail`, AIV-P1-551), whether sending is on or off: renders only, never queues, and signs nothing (the
+ * preview's links are placeholders). Null without the email key and public origin.
  */
-export function getEmailPreview(): (Pick<NotificationsContract, 'renderText'> & { origin: string }) | null {
+export function getEmailPreview():
+  (Pick<NotificationsContract, 'renderText' | 'previewEmail'> & { origin: string }) | null {
   const built = build();
-  return built && { renderText: built.notifications.renderText, origin: built.origin };
+  return (
+    built && {
+      renderText: built.notifications.renderText,
+      previewEmail: built.notifications.previewEmail,
+      origin: built.origin,
+    }
+  );
 }
 
 /** The member an email is from: named in it, and its replies go to their work email. Read in the context's transaction. */
