@@ -17,6 +17,7 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
+import { auditNote } from './demo.ts';
 
 // AIV-P2-012 and AIV-P1-217, the J3 step "record decisions": a recruiter (not an admin) records a decision for each of
 // the three people in "Round 2 shortlist: Senior AI Engineer", by keyboard, after a preview. Its own workspace, so nothing
@@ -175,7 +176,7 @@ async function auditedReasons() {
     return await withWorkspace(db, workspaceId, async (tx) =>
       (
         await tx.execute<{ note: string }>(
-          sql`select note from audit.entry where action = 'decision.recorded' order by note`,
+          sql`select ${auditNote} from audit.entry where action = 'decision.recorded' order by 1`,
         )
       ).map((row) => row.note),
     );

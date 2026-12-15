@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { signIn } from './auth.ts';
-import { AP, inDemo } from './demo.ts';
+import { AP, auditNote, inDemo } from './demo.ts';
 
 // AIV-P2-029 and AIV-P2-030, J4 "ask on the ranking" and "confirm a move from the assistant": the Ask Credalent
 // drawer on AP's "Demo" workspace (seed.ts), the model stubbed by ai-fixtures.json ("Question: …", keyed as the
@@ -125,7 +125,7 @@ test('Scenario: confirm a move from the assistant: a preview first, then the rou
     expect(await rounds()).toEqual([1, 2]);
     const [entry] = await inDemo((tx) =>
       tx.execute<{ note: string }>(
-        sql`select note from audit.entry where action = 'assistant.confirmed' and subject_id = ${ids.sara} order by seq desc limit 1`,
+        sql`select ${auditNote} from audit.entry where action = 'assistant.confirmed' and subject_id = ${ids.sara} order by seq desc limit 1`,
       ),
     );
     expect(entry?.note).toMatch(/^Proposed by Credalent, confirmed by .+/);

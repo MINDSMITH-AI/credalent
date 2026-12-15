@@ -9,6 +9,9 @@ import { t } from './a11y.ts';
 
 export const AP = 'ap@example.com';
 
+/** An audit entry's note as `note`, wherever it is kept: a note about a person lives in audit.note (ADR-025). */
+export const auditNote = sql`coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note`;
+
 /** Runs `fn` in AP's "Demo" workspace (seed.ts), as the app does: row-level security on. */
 export async function inDemo<T>(fn: Parameters<typeof withWorkspace<T>>[2]) {
   const db = createDb(databaseUrl, { max: 1 });
