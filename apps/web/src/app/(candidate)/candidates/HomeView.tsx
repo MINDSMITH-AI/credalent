@@ -1,4 +1,9 @@
 'use client';
-
-// The client boundary for the presentational CandidateHome (it reads its words through useTranslations).
-export { CandidateHome as HomeView } from '@/features/candidate-home/components/CandidateHome.tsx';
+import { useContext } from 'react';
+import { CandidateHome, type CandidateHomeProps } from '@/features/candidate-home/components/CandidateHome.tsx';
+import { useStepController } from '@/features/marketing-home/index.ts';
+import { CandidateSignedIn } from '../CandidateSite.tsx';
+export function HomeView({ newJobs }: Pick<CandidateHomeProps, 'newJobs'>) {
+  const signedIn = useContext(CandidateSignedIn);
+  return <CandidateHome newJobs={newJobs} signedIn={signedIn} {...useStepController()} />;
+}

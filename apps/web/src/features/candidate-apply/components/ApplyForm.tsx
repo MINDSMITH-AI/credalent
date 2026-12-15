@@ -61,7 +61,7 @@ function Heading({ title, slug, lead }: { title: string; slug: string; lead?: st
   return (
     <PageHeader
       breadcrumb={
-        <nav aria-label={t('breadcrumb')} className="flex gap-1.5 text-meta text-text-2">
+        <nav aria-label={t('breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-brand-text">
           <Link href="/jobs" className="underline underline-offset-3">
             {t('jobs')}
           </Link>

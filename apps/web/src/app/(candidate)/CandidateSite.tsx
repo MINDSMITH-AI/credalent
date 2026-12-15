@@ -1,9 +1,11 @@
 'use client';
 
 import { IntlProvider } from '@credalent/i18n/react';
-import type { ComponentProps, ReactNode } from 'react';
+import { createContext, type ComponentProps, type ReactNode } from 'react';
 import { CandidateShell } from '@/features/candidate-shell/components/CandidateShell.tsx';
 import { useCandidateShellController } from '@/features/candidate-shell/hooks/useCandidateShellController.ts';
+
+export const CandidateSignedIn = createContext(false);
 
 type Props = {
   intl: Omit<ComponentProps<typeof IntlProvider>, 'children'>;
@@ -25,7 +27,7 @@ export function CandidateSite({ intl, signedIn, signOutAction, year, themeContro
         themeControl={themeControl}
         {...controller}
       >
-        {children}
+        <CandidateSignedIn value={signedIn}>{children}</CandidateSignedIn>
       </CandidateShell>
     </IntlProvider>
   );

@@ -46,11 +46,17 @@ async function open(context: BrowserContext, paths: string[]) {
 async function openRealProfile(context: BrowserContext) {
   const page = await context.newPage();
   await page.goto('/app/jobs', { timeout: 120_000 });
-  await page.getByRole('link', { name: 'Senior AI Engineer' }).click({ timeout: 120_000 });
-  await page
+  const ranking = await page
+    .getByRole('link', { name: 'Senior AI Engineer' })
+    .getAttribute('href', { timeout: 120_000 });
+  if (!ranking) throw new Error('warm.ts: no ranking link');
+  await page.goto(ranking, { timeout: 120_000 });
+  const profile = await page
     .getByRole('table', { name: 'Ranked candidates' })
-    .getByRole('link', { name: 'Sara Al Qahtani' })
-    .click({ timeout: 120_000 });
+    .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
+    .getAttribute('href', { timeout: 120_000 });
+  if (!profile) throw new Error('warm.ts: no candidate profile link');
+  await page.goto(profile, { timeout: 120_000 });
   await page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' }).waitFor({ timeout: 120_000 });
   await page.close();
 }
@@ -105,7 +111,7 @@ export default async function warm(config: FullConfig) {
   };
   const browser = await chromium.launch();
   try {
-    const paths = pagePaths();
+    const paths = [...pagePaths(), '/app/interviews?show=list'];
     const candidate = paths.filter((path) => path.startsWith('/candidates/me'));
     const warmMain = async () => {
       const baseURL = baseURLOf('gallery');

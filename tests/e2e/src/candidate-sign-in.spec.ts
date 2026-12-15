@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P0-011: candidate sign-in on a separate session, against the mocked tenant (tests/e2e/mock-oidc.ts) standing in
 // for the candidate app registration and user flow. The unconfigured environment is candidate-sign-in.unconfigured.spec.ts.
@@ -46,7 +46,9 @@ test('Scenario: Google through the tenant sends no email_verified and is not tru
     // applications, not Create account (AIV-P1-335).
     const banner = page.getByRole('banner');
     await expect(banner.getByRole('link', { name: 'My applications' })).toBeVisible();
-    await banner.getByRole('button', { name: 'Account' }).click();
+    const account = banner.getByRole('button', { name: 'Account' });
+    await hydrated(account);
+    await account.click();
     await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
     // The header's link and the menu's item.
     await expect(banner.getByRole('link', { name: 'My applications' })).toHaveCount(2);

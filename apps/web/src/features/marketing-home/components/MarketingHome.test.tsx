@@ -23,8 +23,7 @@ const labels: MarketingHomeLabels = {
   headline: 'See the work behind every score.',
   lead: 'Lead',
   createWorkspace: 'Create a workspace',
-  seeProduct: 'See the product',
-  seeProductHref: '#how-it-works',
+  tour: <button type="button">See how it works</button>,
   reassurance: 'Reassurance',
 };
 const card = {
@@ -49,6 +48,14 @@ const card = {
     sourceRepo: 'hessa.credalent.example/checkout-e2e',
     sourceCi: 'CI history',
     synthetic: 'Illustrative candidate, synthetic data.',
+    sample: 'Sample',
+    view: 'View evidence',
+    close: 'Close',
+    question: 'What did you test?',
+    limit: 'One skill',
+    unit: '/ 100',
+    backedTitle: 'Backed by evidence',
+    summary: 'The suite caught 23 regressions.',
   },
 };
 
@@ -78,15 +85,16 @@ describe('Feature: Pilot mode closes the candidate site (AIV-P2-094)', () => {
 });
 
 describe('Feature: the header fits who is reading (AIV-P1-493)', () => {
-  it('Scenario: a visitor sees Sign in and Create workspace, and See the product goes to How it works', () => {
+  it('Scenario: a visitor sees Sign in and Create workspace, and a guided tour alongside the How it works link', () => {
     show(labels);
     expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Go to your desk' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'See the product' }).getAttribute('href')).toBe('#how-it-works');
+    expect(screen.getByRole('button', { name: 'See how it works' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('#how-it-works');
   });
 
   it('Scenario: a signed-in recruiter sees a way back to the desk, not Sign in or Create workspace', () => {
-    show({ ...labels, desk: 'Go to your desk', seeProductHref: '/app' });
+    show({ ...labels, desk: 'Go to your desk' });
     expect(
       screen.getAllByRole('link', { name: 'Go to your desk' }).every((a) => a.getAttribute('href') === '/app'),
     ).toBe(true);

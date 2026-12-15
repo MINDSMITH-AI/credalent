@@ -1,70 +1,91 @@
-import { Card } from '@credalent/ui';
+// AIV-P1-531: replace the Landing table with a keyboard-operated catalogue explorer. New published families get a generic prompt.
+import { Card, Tile } from '@credalent/ui';
+import {
+  BookOpen,
+  BrainCircuit,
+  ChartNoAxesCombined,
+  CloudCog,
+  CodeXml,
+  FlaskConical,
+  FolderSearch,
+  Handshake,
+  Network,
+  PanelsTopLeft,
+  PenTool,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { column, sectionTitle } from '../domain/layout.ts';
+import type { Selection } from './HowItWorks.tsx';
 import { Reveal } from './Reveal.tsx';
 
-export type RoleFamiliesProps = {
-  title: string;
-  lead: string;
-  noPublicWork: string;
-  familyHeader: string;
-  evidenceHeader: string;
-  /** One row per job type, in the catalogue's order (@credalent/jobs), so the website and Add a job agree. */
-  rows: readonly { key: string; family: string; evidence: string }[];
-  more: ReactNode;
-  /** "Tell us the role you need" (AIV-P5-014), at the end of the "This list is a start." row; absent where nothing can be sent. */
+const icons: Record<string, LucideIcon> = {
+  software_engineering: CodeXml,
+  qa_test_automation: FlaskConical,
+  ai_llm_engineering: BrainCircuit,
+  forward_deployed_engineering: Network,
+  data_ml: ChartNoAxesCombined,
+  devops_sre: CloudCog,
+  product_management: PanelsTopLeft,
+  product_design: PenTool,
+  sales: Handshake,
+  technical_writing_support: BookOpen,
+};
+type Props = Selection & {
+  title: ReactNode;
+  eyebrow: string;
+  ask: string;
+  unavailable: string;
+  rows: readonly { key: string; family: string; evidence: string; question: string }[];
   request?: ReactNode;
 };
-
-/** "Not only software engineers" (Landing artboard). */
-export function RoleFamilies(p: RoleFamiliesProps) {
+export function RoleFamilies({ title, eyebrow, ask, rows, selected, select, unavailable, request }: Props) {
+  const row = rows[selected] ?? rows[0];
   return (
-    <section
-      aria-labelledby="roles"
-      className={`${column} flex flex-wrap items-start gap-x-14 gap-y-8 py-[clamp(40px,5vw,72px)]`}
-    >
-      <Reveal className="flex min-w-0 flex-[4_1_320px] flex-col gap-4">
-        <h2 id="roles" tabIndex={-1} className={`${sectionTitle} max-w-[22ch]`}>
-          {p.title}
+    <section className="border-y border-border bg-surface" aria-labelledby="roles">
+      <Reveal className={`${column} mk-block`}>
+        <p className="mk-kicker">{eyebrow}</p>
+        <h2 id="roles" tabIndex={-1} className={sectionTitle}>
+          {title}
         </h2>
-        <p className="max-w-[44ch] text-lead text-text-2">{p.lead}</p>
-        <p className="max-w-[44ch] text-body text-text-2">{p.noPublicWork}</p>
-      </Reveal>
-      {/* A reading table with row headers, not the app's DataTable (sorting, selection, dense cells). */}
-      <Reveal index={1} className="min-w-0 flex-[7_1_480px]">
-        <Card flush>
-          {/* No min width: cells wrap on a phone, so there is no scroll region axe would need focusable. */}
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-start">
-              <thead>
-                <tr className="border-b border-border text-meta font-bold text-text-2">
-                  <th scope="col" className="px-5 py-3 text-start">
-                    {p.familyHeader}
-                  </th>
-                  <th scope="col" className="px-5 py-3 text-start">
-                    {p.evidenceHeader}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.rows.map((r) => (
-                  <tr key={r.key} className="border-b border-border last:border-b-0">
-                    <th scope="row" className="min-w-50 px-5 py-4 text-start align-top text-lead font-bold text-text">
-                      {r.family}
-                    </th>
-                    <td className="px-5 py-4 text-lead leading-6 text-text-2">{r.evidence}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-4.5">
-            <p className="max-w-[46ch] text-lead leading-6 text-text-2 [&_strong]:font-bold [&_strong]:text-text">
-              {p.more}
-            </p>
-            {p.request}
-          </div>
-        </Card>
+        {row ? (
+          <>
+            <div className="mk-roles">
+              {rows.map((r, i) => {
+                const Icon = (Object.hasOwn(icons, r.key) && icons[r.key]) || FolderSearch;
+                return (
+                  <button key={r.key} type="button" aria-pressed={r === row} onClick={() => select(i)}>
+                    <Icon aria-hidden size={20} />
+                    {r.family}
+                  </button>
+                );
+              })}
+            </div>
+            <div aria-live="polite" aria-atomic>
+              <Card
+                key={row.key}
+                flush
+                className="mk-result mt-8"
+                contentClassName="flex flex-col gap-5 p-6 md:flex-row md:p-9"
+              >
+                <Tile>
+                  <FolderSearch size={24} />
+                </Tile>
+                <div className="flex-1">
+                  <h3 className="text-section">{row.family}</h3>
+                  <p>{row.evidence}</p>
+                </div>
+                <div className="flex-1 border-border-strong md:border-s md:ps-9">
+                  <b>{ask}</b>
+                  <p>{row.question}</p>
+                </div>
+              </Card>
+            </div>
+          </>
+        ) : (
+          <p className="mt-6 text-text-2">{unavailable}</p>
+        )}
+        {request && <div className="mt-5">{request}</div>}
       </Reveal>
     </section>
   );

@@ -41,7 +41,7 @@ export function JobsList({
     <>
       <PageHeader title={t('candidate.jobs.title')} description={t('candidate.jobs.intro')} />
       <JobSearch q={q} family={family} city={city} className="block" />
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 border-y border-border-strong py-5">
         <FilterTabs
           label={t('candidate.jobs.familyLabel')}
           value={family}

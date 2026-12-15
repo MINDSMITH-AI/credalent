@@ -2,6 +2,10 @@
 
 Every screen is an artboard in the claude.ai Design canvas "Credalent — Evidence Intelligence", copied verbatim into [`artboards/`](artboards/) (with `canvas.json`, the canvas layout) so every agent, reviewer and Copilot can read it. Open the file before building or reviewing its screen (AGENTS.md section 4); deviations are listed in the component and the PR. The artboard is the spec for layout and copy; [DESIGN.md](../../DESIGN.md) is the spec for tokens and components. Interactive states named in the artboard (preview, sent, done…) are the states the screen must implement.
 
+### Public pages · AIV-P1-531
+
+The approved public design in [#1536](https://github.com/MINDSMITH-AI/credalent/issues/1536) updates R-Website and CHome. Both lead with a decorative fictional portrait, a labelled example and an action. Recruiters can inspect the sources, walk through the four stages and explore the published job families. Candidates can inspect the sample requirements and search current jobs. The mobile menu holds the same destinations. Account, job, application and legal pages retain their existing flows and use the updated public styling.
+
 ## Credalent Blue: the recruiter journey (AIV-P1-E20)
 
 The canvas's "Recruiter journey" page redraws the recruiter screens in Credalent Blue ([ADR-024](../adr/ADR-024-credalent-blue-design-system.md)). Each port follows the artboard for layout and the corrected design system ([credalent-blue.md](credalent-blue.md), owner, 12 Dec 2026) for its rules and shared components: [evidence grammar](credalent-blue/evidence.md), [mobile](credalent-blue/surfaces.md), [theming](credalent-blue/theming.md) and the [component guides](credalent-blue/components/); where they disagree, the corrected system wins and the port lists it as a deviation from the artboard. The theme is already Credalent Blue everywhere (AIV-P1-501); each screen's layout moves to its `R-*` artboard in the epic step named here, and until then the artboard in the table below stays its layout spec. Routes are today's; a port may confirm or change them.

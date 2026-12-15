@@ -19,7 +19,12 @@ function useRevealOnScroll<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (
+      !el ||
+      typeof IntersectionObserver === 'undefined' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
     if (el.getBoundingClientRect().top < window.innerHeight) return;
     el.dataset.reveal = 'pending';
     const observer = new IntersectionObserver(
@@ -48,18 +53,5 @@ export function Reveal({ children, index = 0, as = 'div', className = '' }: Reve
     >
       {children}
     </Tag>
-  );
-}
-
-/** An ink rule drawn from the start edge as it scrolls into view; drawn in full without JavaScript or under reduced motion. */
-export function DrawnRule({ index = 0 }: { index?: number }) {
-  const ref = useRevealOnScroll<HTMLSpanElement>();
-  return (
-    <span
-      ref={ref}
-      aria-hidden="true"
-      className="mk-rule block h-0.5 origin-left bg-text rtl:origin-right"
-      style={{ transitionDelay: `calc(${index} * var(--motion-duration))` }}
-    />
   );
 }

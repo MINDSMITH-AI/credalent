@@ -37,7 +37,7 @@ test("Scenario: A job card's next action is a link", async ({ page }) => {
   const next = page
     .getByRole('article')
     .getByRole('link', { name: /^(Send shortlist|Review top|Request evidence|Open candidates|Invite)/ });
-  expect(await next.count()).toBeGreaterThan(0);
+  await expect(next.first()).toBeVisible();
   for (const link of await next.all()) await expect(link).toHaveAttribute('href', /^\/app\/jobs\/[0-9a-f-]{36}\//);
   await expectAccessible(page);
 });

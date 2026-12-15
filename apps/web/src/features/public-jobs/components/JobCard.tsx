@@ -21,14 +21,14 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
   return (
     <Card
       as="article"
-      className="relative w-full min-w-0 transition-[border-color] duration-motion ease-case hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none"
-      contentClassName="flex flex-col gap-1.5"
+      className="relative w-full min-w-0 transition-[border-color] duration-motion ease-case hover:border-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none"
+      contentClassName="flex flex-col gap-3"
     >
-      <Heading className="text-lead leading-6 font-bold text-balance">
+      <Heading className="text-section text-balance">
         {/* The stretched link: its ::after covers the card, so a click anywhere opens the job. */}
         <Link
           href={`/jobs/${job.slug}`}
-          className="text-text underline-offset-4 outline-none after:absolute after:inset-0 after:content-[''] hover:underline"
+          className="text-brand-text underline-offset-4 outline-none after:absolute after:inset-0 after:content-[''] hover:underline"
         >
           {job.title}
         </Link>

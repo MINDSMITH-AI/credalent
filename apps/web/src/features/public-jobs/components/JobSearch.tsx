@@ -1,6 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Input, Label } from '@credalent/ui';
-import { useId, type CSSProperties } from 'react';
+import { useId } from 'react';
+import { Search } from 'lucide-react';
 import type { City, Family } from '../domain/jobs-list.ts';
 
 export type JobSearchProps = {
@@ -10,21 +11,24 @@ export type JobSearchProps = {
   family?: Family | 'all';
   city?: City | 'all';
   className?: string;
-  style?: CSSProperties;
+  hero?: boolean;
 };
 
 /**
  * The one jobs search, on the candidate home and /jobs (AIV-P1-377): a plain GET form, so it works before any script
- * runs and the URL holds the query. A visible label, the same input and the same "Search" button with its arrow.
+ * runs and the URL holds the query. The hero uses a compact integrated field with a screen-reader label and a visible search hint.
  */
-export function JobSearch({ q = '', family = 'all', city = 'all', className = '', style }: JobSearchProps) {
+export function JobSearch({ q = '', family = 'all', city = 'all', className = '', hero = false }: JobSearchProps) {
   const t = useTranslations('candidate.jobs');
   const id = useId();
   return (
-    <search className={className} style={style}>
-      <form action="/jobs" className="flex max-w-140 flex-wrap items-end gap-3">
+    <search className={className}>
+      <form action="/jobs" className={hero ? 'mk-search' : 'flex max-w-140 flex-wrap items-end gap-3'}>
+        {hero && <Search size={20} aria-hidden />}
         <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1.5">
-          <Label htmlFor={id}>{t('searchLabel')}</Label>
+          <Label htmlFor={id} className={hero ? 'sr-only' : ''}>
+            {t('searchLabel')}
+          </Label>
           {/* Keyed on the query: a client navigation (Clear filters, paging) keeps this input, so its value must follow q. */}
           <Input
             key={q}
@@ -39,8 +43,8 @@ export function JobSearch({ q = '', family = 'all', city = 'all', className = ''
         </div>
         {family !== 'all' && <input type="hidden" name="family" value={family} />}
         {city !== 'all' && <input type="hidden" name="city" value={city} />}
-        <button type="submit" className={`group ${buttonClassName('primary', 'touch')}`}>
-          {t('search')}
+        <button type="submit" className={`group ${buttonClassName('primary', hero ? 'large' : 'touch')}`}>
+          {t(hero ? 'find' : 'search')}
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
