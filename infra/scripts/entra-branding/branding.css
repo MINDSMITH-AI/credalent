@@ -93,8 +93,10 @@ a:focus:hover {
 
 /* The footer's "..." (troubleshooting details: error code, request id) is not for a recruiter signing in. Terms of use and
    Privacy stay. Support still gets the request id from the tenant's sign-in log. */
-/* !important: Entra's own atomic class sets the link's display and is loaded after this sheet. */
-.ext-debug-item {
+/* !important: Entra's own atomic class sets the link's display and is loaded after this sheet. A bare .ext-debug-item rule
+   was not served by Entra (15 Dec 2026), so the id and a compound selector are tried; check the page after applying. */
+#moreOptions,
+.ext-footer-item.ext-debug-item {
   display: none !important;
 }
 
