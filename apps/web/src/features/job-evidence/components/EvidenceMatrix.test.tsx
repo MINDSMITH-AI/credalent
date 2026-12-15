@@ -3,7 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import {
   byBiggestGap,
@@ -20,9 +20,14 @@ import { EvidenceMatrix } from './EvidenceMatrix.tsx';
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
+let original: typeof window.matchMedia;
+afterAll(() => {
+  window.matchMedia = original;
+});
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
   // jsdom has no matchMedia: a narrow screen (below tablet width), where the list and the detail take turns.
+  original = window.matchMedia;
   window.matchMedia = ((query: string) => ({ matches: false, media: query })) as typeof window.matchMedia;
 });
 
@@ -425,6 +430,8 @@ describe('EvidenceMatrix', () => {
       </IntlProvider>,
     );
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: scored[0]?.name ?? '' }));
+    // A browser drops focus when the focused control is hidden.
+    (document.activeElement as HTMLElement).blur();
     rerender(
       <IntlProvider {...intl}>
         <EvidenceMatrix view={view({ detailOpen: false })} />

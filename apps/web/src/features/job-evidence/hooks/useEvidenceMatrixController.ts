@@ -98,7 +98,8 @@ export function useEvidenceMatrixController(
       setActiveId(personId);
       setDetailOpen(true);
     },
-    detailOpen,
+    // Only while the chosen candidate is still listed (a send can move them out of the filter): never another's detail.
+    detailOpen: detailOpen && rows.some((row) => row.personId === activeId),
     onBack: () => setDetailOpen(false),
     evidence: activeKey ? (read.get(activeKey) ?? { status: 'loading' }) : undefined,
     onRetryRow(personId) {

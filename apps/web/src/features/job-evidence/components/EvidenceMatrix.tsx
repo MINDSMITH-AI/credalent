@@ -48,10 +48,13 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow,
   // Below tablet width the list or the detail is hidden: move focus with it, so a keyboard or screen-reader user is
   // not left on a hidden control (WCAG 2.4.3). Not on a wide screen, where both stay on show.
   useEffect(() => {
+    const was = wasOpen.current;
+    wasOpen.current = detailOpen;
     if (window.matchMedia('(min-width: 64rem)').matches) return;
     if (detailOpen) document.querySelector<HTMLElement>('[data-panel-heading]')?.focus();
-    else if (wasOpen.current) document.querySelector<HTMLElement>(`button[data-row="${activeId ?? ''}"]`)?.focus();
-    wasOpen.current = detailOpen;
+    // Only when focus was lost with the hidden detail (Back); a chip pressed meanwhile keeps its own focus.
+    else if (was && document.activeElement === document.body)
+      document.querySelector<HTMLElement>(`button[data-row="${activeId ?? ''}"]`)?.focus();
   }, [detailOpen, activeId]);
   return (
     <section aria-labelledby="evidence-by-competency" className="flex flex-col gap-4 self-stretch">
@@ -218,7 +221,10 @@ function NextStep({
           <p className="text-body text-text-2">{t('next.body')}</p>
           <div>
             {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
-            <Link href={jobPageHref(ready.jobId, 'candidates') as Route} className={buttonClassName('primary')}>
+            <Link
+              href={jobPageHref(ready.jobId, 'candidates') as Route}
+              className={buttonClassName(ready.selectedRows.length > 0 ? 'secondary' : 'primary')}
+            >
               {t('next.ranking')}
             </Link>
           </div>

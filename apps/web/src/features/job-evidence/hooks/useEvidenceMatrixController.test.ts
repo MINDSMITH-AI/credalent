@@ -114,11 +114,23 @@ describe('useEvidenceMatrixController', () => {
       () => result.current.onQuery('zz'),
       () => result.current.onSort('name'),
     ]) {
+      act(() => result.current.onFilter('all'));
+      act(() => result.current.onQuery(''));
+      act(() => result.current.onSort('gap'));
       act(() => result.current.onOpen('p00'));
       expect(result.current.detailOpen).toBe(true);
       act(change);
       expect(result.current.detailOpen).toBe(false);
     }
+  });
+
+  it('closes the detail screen when the chosen candidate leaves the list, never showing another’s', () => {
+    const { result } = setup();
+    act(() => result.current.onOpen('p31'));
+    act(() => result.current.onFilter('notAsked'));
+    expect(result.current.detailOpen).toBe(false);
+    act(() => result.current.onOpen('p01'));
+    expect(result.current.detailOpen).toBe(true);
   });
 
   it('falls back to the first row of the page when the chosen candidate is on another page', () => {
