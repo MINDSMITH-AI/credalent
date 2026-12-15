@@ -75,6 +75,19 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
   // J0: the desk greets the recruiter, and signing out lands on the sign-in page.
   await open(page, '/app');
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/sign-in$/);
+  // Sign-out ends our session, then goes to the tenant's logout page, which may stop there for a confirmation: the
+  // intermediate page is not asserted, the end state is (nothing signed in, so /app sends the browser to sign-in).
+  const appOrigin = new URL(page.url()).origin;
+  // shortcut: the tenant's own logout page is not asserted (no id_token_hint, it may wait for a click); a logout_hint would return users to /sign-in by itself.
+  const logout = page.waitForRequest((request) => /\/logout\?/.test(request.url()));
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('button', { name: 'Sign out' })
+    .click({ noWaitAfter: true });
+  const url = new URL((await logout).url());
+  // The tenant is asked to come back to our sign-in page (the address must be registered on the app registration).
+  expect(url.origin).not.toBe(appOrigin);
+  expect(url.searchParams.get('post_logout_redirect_uri')).toBe(`${appOrigin}/sign-in`);
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/sign-in(\?|$)/);
 });
