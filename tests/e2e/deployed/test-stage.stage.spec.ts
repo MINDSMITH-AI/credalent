@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { addJobWithApprovedRubric, expectRanked, importCvsAndWait } from './steps.ts';
+import { addJobWithApprovedRubric, expectRanked, importCvsAndWait, jobBase } from './steps.ts';
 
 // AIV-P1-123: what the release flow's test stage checks on the freshly reseeded test environment (tools/seed, "Meridian
 // Talent"), beside journeys.deployed.spec.ts (J0 smoke, every screen axe clean). Test only: it adds a job and CVs to the
@@ -47,8 +47,7 @@ test('the reseeded Senior AI Engineer ranking shows each seeded candidate at the
   await page.goto('/app/jobs');
   const href = await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).getAttribute('href');
   expect(href, 'the seeded job is missing: was the test environment reseeded?').toBeTruthy();
-  // An active job's link already ends in /candidates (jobHref); a draft's in /rubric.
-  await page.goto(`${href?.replace(/\/(rubric|candidates)$/, '')}/candidates`);
+  await page.goto(`${jobBase(href ?? '')}/candidates`);
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   const boxes = table.getByRole('checkbox', { name: /^Select [A-Z]/ });
   for (const [i, name] of RANKED.entries()) await expect(boxes.nth(i)).toHaveAccessibleName(`Select ${name}`);
@@ -56,7 +55,7 @@ test('the reseeded Senior AI Engineer ranking shows each seeded candidate at the
     const score = figures.get(name)?.score;
     expect(score, `${name} is not in personas.md`).toBeTruthy();
     const row = table.getByRole('row').filter({ hasText: name });
-    await expect(row).toContainText(`${score?.[1]}%`);
+    await expect(row).toContainText(`${score?.[1]} of 100`);
     await expect(row).toContainText(`up to ${score?.[2]} if claims hold`);
   }
 });

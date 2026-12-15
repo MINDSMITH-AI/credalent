@@ -4,6 +4,7 @@ node_modules/
 .next-e2e-unconfigured/
 .next-e2e-production/
 .next-e2e-pilot/
+.next-e2e-deployed-local/
 out/
 dist/
 build/

@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { jobBase } from './steps.ts';
 
 // AIV-P2-034: a walk over the J0 to J4 recruiter screens on a deployed environment, read-only. The session comes from
 // sign-in.setup.ts. It checks that each screen loads (an ok response, no "not found" page) and passes axe in light and
@@ -23,8 +24,10 @@ async function firstHref(page: Page, listPath: string, prefix: string) {
 }
 
 /** Axe on the settled page; only serious and critical violations fail (the gate's wording). */
-async function expectNoSeriousViolations(page: Page, path: string) {
+async function expectNoSeriousViolations(page: Page, path: string, theme: string) {
   await open(page, path);
+  // The choice is saved by a request the page makes; a pass that ran in the other theme would prove nothing.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(page).toHaveTitle(/\S/);
   const { violations } = await new AxeBuilder({ page }).exclude('nextjs-portal').analyze();
   const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
@@ -37,7 +40,7 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
   // The toggle's name follows the resolved theme, so start from a known system theme: light.
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
 
-  const job = await firstHref(page, '/app/jobs', '/app/jobs/');
+  const job = jobBase(await firstHref(page, '/app/jobs', '/app/jobs/'));
   const candidate = await firstHref(page, '/app/candidates', '/app/candidates/');
   const interview = await firstHref(page, '/app/interviews?show=list', '/app/interviews/');
   const screens = [
@@ -64,7 +67,9 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
     await open(page, '/app');
     await page.getByRole('button', { name: `Switch to ${theme} theme` }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    for (const path of screens) await expectNoSeriousViolations(page, path);
+    // The toggle saves the choice in a cookie by a request; navigating before it lands would drop the theme.
+    await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === 'theme')?.value).toBe(theme);
+    for (const path of screens) await expectNoSeriousViolations(page, path, theme);
   }
 
   // J0: the desk greets the recruiter, and signing out lands on the sign-in page.

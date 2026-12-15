@@ -59,6 +59,9 @@ export function syntheticCvs(count: number) {
   }));
 }
 
+/** A job link from the jobs list ends in the page jobHref picks (/candidates, or /rubric before approval): the job's own path. */
+export const jobBase = (href: string) => href.replace(/\/(rubric|candidates)$/, '');
+
 /** Adds a job from its description, saves its drafted scoring guide and approves it as the recruiter; returns the job's path. */
 export async function addJobWithApprovedRubric(page: Page, title: string) {
   await page.goto('/app/jobs/new');
@@ -79,22 +82,32 @@ export async function addJobWithApprovedRubric(page: Page, title: string) {
   expect(href, `no job link named ${title}`).toMatch(/^\/app\/jobs\/[0-9a-f-]{36}/);
   await page.goto(href);
   await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
-  await page.getByRole('button', { name: 'Approve scoring guide' }).click();
-  await page.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Matches the job description');
+  const reason = page.getByRole('textbox', { name: 'Reason, recorded in the audit log' });
+  // A click before the page is hydrated opens nothing, so click again until the preview shows.
+  await expect(async () => {
+    if (!(await reason.isVisible())) await page.getByRole('button', { name: 'Approve scoring guide' }).click();
+    await expect(reason).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await reason.fill('Matches the job description');
   await page.getByRole('button', { name: 'Confirm approval' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Version 1 is approved. Assessment can now start for this job.' }),
   ).toBeVisible();
-  return href.replace(/\/(rubric|candidates)?$/, '');
+  return jobBase(href);
 }
 
 /** Adds `count` synthetic CVs to the job through the Add CVs page and waits until every one is assessed. */
 export async function importCvsAndWait(page: Page, jobPath: string, count: number, waitMs: number) {
   await page.goto(`${jobPath}/import`);
-  await page.locator('input[type="file"]').first().setInputFiles(syntheticCvs(count));
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('radio', { name: 'Recruiter' }).check();
+  // A pick before the page is hydrated is dropped without opening the dialog, so choose again until it opens.
+  await expect(async () => {
+    // Not again once the dialog is open (even a slow one), so the files are never added twice.
+    if (!(await dialog.isVisible()))
+      await page.locator('input[type="file"]').first().setInputFiles(syntheticCvs(count));
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await dialog.getByRole('radio', { name: 'Email' }).check();
   await dialog.getByRole('checkbox').check();
   await expect(dialog.getByText(`${count} of ${count} ready`)).toBeVisible({ timeout: 120_000 });
   await dialog.getByRole('button', { name: `Add ${count} CVs` }).click();

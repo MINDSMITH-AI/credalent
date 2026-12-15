@@ -8,6 +8,8 @@
     "playwright.config.ts",
     "playwright.production.config.ts",
     "playwright.deployed.config.ts",
+    "playwright.deployed-local.config.ts",
+    "local-deployed.setup.ts",
     "mock-oidc.ts",
     "seed.ts",
     "confirmedBatch.ts",
