@@ -113,9 +113,9 @@ export const sourceLabel = (index: number) => `S${index + 1}`;
 /**
  * The text as the model reads it, without layout that means nothing: line endings, space runs, a line's trailing spaces and
  * blank lines (live, one blank line moved a mapped level by up to 2). findQuote reads whitespace as one, so a quote of the
- * tidied text still resolves to offsets in the stored text. A line's leading indentation stays (it is nesting in code,
- * columns in a table). Line breaks stay: a quote never crosses a list item.
- * shortcut: Unicode form is left as written (offsets are in the stored text); fold it if a variant moves a grade.
+ * tidied text still resolves to offsets in the stored text. A line's leading indentation stays (it is nesting in code). Line breaks stay: a quote never crosses a list item.
+ * shortcut: space-aligned columns lose their alignment (interior runs collapse); keep them if a table-heavy source shows
+ * the model misreading it. Unicode form is left as written (offsets are in the stored text); fold it if a variant moves a grade.
  */
 const tidyLayout = (text: string) =>
   text
