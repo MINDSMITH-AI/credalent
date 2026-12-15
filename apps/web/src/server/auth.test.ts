@@ -422,6 +422,7 @@ describe('second factor (AIV-P1-396)', () => {
   });
 
   // Why Settings stays locked: a tenant sign-in with no second factor logs the method names and acr, nothing personal.
+  // SAFETY: mutation check: removed 'auth.amr' and 'auth.acr' from the redaction allowlist -> this test failed
   it('a tenant sign-in without a second factor logs its amr and acr and none of the identity claims', async () => {
     silence();
     const token = await signInWith('entra', { amr: ['pwd'], acr: 'knowledge' });
