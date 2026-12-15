@@ -14,6 +14,8 @@ setup('sign in through Entra', async ({ page }) => {
   // Credalent's own first step (AIV-P1-531): the email decides the route and is not passed on, so the tenant asks again.
   await page.getByLabel('Email', { exact: true }).fill(email ?? '');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
+  // Credalent's own Email box also matches the tenant's locator below, so leave this page first.
+  await page.waitForURL(/ciamlogin\.com|\/signup/, { timeout: 60_000 });
   // An address with no Credalent user yet goes to /signup, whose "Continue with email" opens the same tenant page.
   const signUp = page.getByRole('link', { name: 'Continue with email', exact: true });
   // The box is named by the branding's placeholder (infra/scripts/entra-branding/apply.sh, usernameHintText).
@@ -22,7 +24,27 @@ setup('sign in through Entra', async ({ page }) => {
   if (await signUp.isVisible()) await signUp.click();
   await tenantBox.fill(email ?? '');
   await page.getByRole('button', { name: /^(next|continue)$/i }).click();
-  await page.getByLabel(/password/i).fill(password ?? '');
+  const passwordBox = page.getByLabel(/password/i);
+  if (
+    !(await passwordBox.waitFor({ timeout: 30_000 }).then(
+      () => true,
+      () => false,
+    ))
+  ) {
+    // The host, path and the first words of the page, addresses masked: what the tenant showed instead of a password box.
+    const seen = (
+      await page
+        .locator('body')
+        .innerText()
+        .catch(() => '')
+    )
+      .replace(/\S+@\S+/g, '<email>')
+      .replace(/\s+/g, ' ')
+      .slice(0, 300);
+    const at = new URL(page.url());
+    throw new Error(`no password box after the email step: ${at.host}${at.pathname}: "${seen}"`);
+  }
+  await passwordBox.fill(password ?? '');
   await page.getByRole('button', { name: /^sign in$/i }).click();
   // "Stay signed in?" appears only for some tenant settings.
   await page
