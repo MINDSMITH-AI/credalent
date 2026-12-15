@@ -103,6 +103,9 @@ export function secondFactorAt(claims: unknown, mfaAcr: string | undefined, now:
   return proven ? (authTime ?? now) : null;
 }
 
+const authMethods = (claims: unknown) => idTokenClaims.shape.amr.parse(Object(claims).amr);
+const authContext = (claims: unknown) => idTokenClaims.shape.acr.parse(Object(claims).acr);
+
 const isDiscovery = (input: string | URL | Request) =>
   (input instanceof Request ? input.url : String(input)).endsWith('/.well-known/openid-configuration');
 
@@ -383,6 +386,12 @@ export function authConfig(
         // tenant's token must prove one. shortcut: Google's 2-Step Verification is trusted unseen (its token has no
         // amr); /ops moves to Credalent's company Google sign-in with AIV-P1-457.
         const mfaAt = google ? now : secondFactorAt(profile, auth.mfaAcr, now);
+        // Why Settings stays locked: method names and the policy value only, never a claim that names a person.
+        if (mfaAt === null)
+          log.info(
+            { area: 'auth', 'auth.amr': authMethods(profile), 'auth.acr': authContext(profile) },
+            'no second factor',
+          );
         return {
           sub: user.id,
           remember,
