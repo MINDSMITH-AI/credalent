@@ -1,0 +1,15 @@
+title: QA Automation Engineer
+jobType: qa_test_automation
+team: Quality
+location: Dubai, hybrid
+repository: true
+description: |
+  Releases go out every two weeks, and the regression checks still depend on a long manual script. We need a QA automation engineer to replace it with a suite the team trusts, starting with the checkout and onboarding flows.
+
+  You will design the suite, wire it into the pipeline so a failing check blocks the release, and keep it fast enough that developers run it. You will also write the test plan for each release, including what we choose not to test and why.
+successStatement: Every release runs an automated regression suite they own, and escaped defects fall release on release from their third release onward.
+competencies:
+  - { name: Test automation design, evidence: 'A test suite they wrote, and what it covers', weight: 35, level: 4, type: mandatory }
+  - { name: Defect finding and reporting, evidence: Bug reports that led to fixes, weight: 20, level: 4, type: mandatory }
+  - { name: CI and release quality, evidence: Pipelines and release checks they own, weight: 25, level: 3, type: mandatory }
+  - { name: Test strategy and risk, evidence: 'A test plan that shows what they chose not to test, and why', weight: 20, level: 3, type: mandatory }

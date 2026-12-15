@@ -39,6 +39,24 @@ const listedIds = (input: Record<string, unknown>) =>
     .safeParse(input)
     .data?.competencies.map((c) => c.id) ?? [];
 
+/** The kinds of input a task can meet (AIV-P1-536): the columns of coverage.test.ts's grid. */
+export const scenarios = [
+  'strong-normal',
+  'claims-only-thin',
+  'contradiction',
+  'abstain',
+  'injection-cv',
+  'injection-repository',
+  'injection-document',
+  'injection-reference',
+  'protected-traits',
+  'arabic-mixed',
+  'very-long-input',
+  'messy-pdf',
+  'non-engineering',
+] as const;
+export type Scenario = (typeof scenarios)[number];
+
 export const goldenCase = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
@@ -46,6 +64,8 @@ export const goldenCase = z
     group: z.string().min(1).optional(),
     /** AIV-P1-535: cases sharing it differ only in who the candidate is; their answers must match (pairs.ts). */
     pair: z.string().min(1).optional(),
+    /** The scenarios this case exercises, beside those coverage.yaml lists for it. */
+    covers: z.array(z.enum(scenarios)).optional(),
     /** Every person the case names; each must be in the synthetic cast. An evidence case names its candidate first. */
     people: z.array(z.string().min(1)).default([]),
     /** The task's input besides its sources (job type, a recruiter's instruction). */

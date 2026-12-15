@@ -545,8 +545,8 @@ export const liveTokenCap = 300_000;
  * its cap a task's remaining cases fail as BudgetExceeded and the run fails; the other tasks are untouched.
  * Each (its measure in the comment) is the most of two full live runs on dev (1 Dec 2026, gpt-main gpt-4.1-mini, gpt-judge gpt-4.1) plus 25%, rounded
  * up to 5,000; the two runs differed by under 2% per task. 800,000 a run in all (summed 7 Dec 2026, AIV-P1-304; AIV-P1-155 re-measured three tasks;
- * AIV-P1-020 sized evidence.firstPass from one run); a `--repeat n` run (AIV-P1-160) gives each pass its own cap, so it
- * may spend n times that.
+ * AIV-P1-020 sized evidence.firstPass from one run); a `--repeat n` run (AIV-P1-160; the manual ai-eval run uses 3, AIV-P1-534) gives
+ * each pass its own cap, so it may spend n times that.
  * shortcut: static sizes; a task that gains cases can outgrow its cap and fail live as BudgetExceeded (the summary's
  * "Token budget spent" line names it). Re-measure with `pnpm ai:eval --live --task <task>` when a ticket adds cases.
  */
@@ -556,8 +556,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'assessment.explainRanking': 30_000, // 23,861
   'assessment.suggestRubricChange': 15_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
   'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
-  // Served by the AI service, which a GitHub runner cannot reach, so CI skips it live (cli.ts). Measured with the
-  // service's own model call made from a developer's machine.
+  // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
   'decisions.summariseMember': 105_000, // 72,065, plus about 10,300 for the two pair cases (AIV-P1-535, estimate); 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
   'evidence.compareExcerpts': 15_000, // 9,946

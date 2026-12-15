@@ -4,7 +4,7 @@
 import { buttonClassName, Logo, PublicFooter, PublicHeader } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { column } from '@/features/marketing-home/domain/layout.ts';
+import { column, navLink } from '@/features/marketing-home/domain/layout.ts';
 import type { ReactNode } from 'react';
 
 export type LegalPageProps = {
@@ -24,9 +24,6 @@ export type LegalPageProps = {
   sections: { key: string; title: string; body: string; mailto?: string | undefined }[];
   themeControl: ReactNode;
 };
-
-const navLink =
-  'inline-flex min-h-11 items-center px-1.5 font-normal text-text-2 hover:text-text aria-[current=page]:text-text aria-[current=page]:underline aria-[current=page]:underline-offset-8';
 
 export function LegalPage({ labels, nav, title, updated, sections, themeControl }: LegalPageProps) {
   return (
@@ -49,15 +46,15 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
         ))}
       </PublicHeader>
       <main id="content" tabIndex={-1} className={`${column} flex-1 py-[clamp(32px,6vw,72px)]`}>
-        <article className="max-w-180">
+        <article className="mx-auto max-w-180">
           <h1 className="font-display text-legal font-bold text-balance">{title}</h1>
           <p className="mt-3 text-meta text-text-2">{updated}</p>
           {sections.map((s) => (
-            <section key={s.key} className="mt-8" aria-labelledby={`legal-${s.key}`}>
+            <section key={s.key} className="mt-8 border-t border-border-strong pt-7" aria-labelledby={`legal-${s.key}`}>
               <h2 id={`legal-${s.key}`} className="font-display text-title tracking-tight">
                 {s.title}
               </h2>
-              <p className="mt-2 text-body text-text-2">{s.body}</p>
+              <p className="mt-3 text-lead leading-relaxed text-text-2">{s.body}</p>
               {s.mailto && (
                 <a href={`mailto:${s.mailto}`} className={`${buttonClassName('secondary')} mt-3`}>
                   {s.mailto}
@@ -68,6 +65,7 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
         </article>
       </main>
       <PublicFooter
+        wordmark={labels.wordmark}
         columnClassName={column}
         navLabel={labels.footerNav}
         links={nav.map((n) => ({ label: n.label, href: n.href }))}

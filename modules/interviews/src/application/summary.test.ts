@@ -594,7 +594,7 @@ describe('analysing a stored transcript', () => {
       lines: LINES,
     };
     s.analysis.mapSummary.mockResolvedValueOnce({
-      promptVersion: 'interviews.mapSummary@7',
+      promptVersion: 'interviews.mapSummary@8',
       answer: {
         findings: findings.map(({ competencyId, quote, at }) => ({
           competencyId,

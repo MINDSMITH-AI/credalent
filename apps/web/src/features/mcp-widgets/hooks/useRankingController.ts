@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { firstPage, withNextPage, type RankingView } from '../domain/ranking.ts';
+import type { HostStatus } from '../domain/hostMessage.ts';
 import { connectToHost, type Host, type Theme } from '../services/bridge.ts';
 
 /**
@@ -8,6 +9,7 @@ import { connectToHost, type Host, type Theme } from '../services/bridge.ts';
  */
 export function useRankingController() {
   const [view, setView] = useState<RankingView | null>(null);
+  const [status, setStatus] = useState<HostStatus>('loading');
   const [theme, setTheme] = useState<Theme>('light');
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -17,7 +19,11 @@ export function useRankingController() {
 
   useEffect(() => {
     host.current ??= connectToHost({
-      onToolResult: (result) => setView(firstPage(result.structuredContent)),
+      onToolResult: (result) => {
+        const first = result.isError ? null : firstPage(result.structuredContent);
+        setView(first);
+        setStatus(first ? 'ready' : 'error');
+      },
       onTheme: setTheme,
     });
   }, []);
@@ -45,6 +51,7 @@ export function useRankingController() {
 
   return {
     view,
+    status,
     loading,
     failed,
     focusRank,

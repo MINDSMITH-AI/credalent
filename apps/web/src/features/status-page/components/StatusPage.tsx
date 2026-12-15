@@ -4,7 +4,7 @@
 // until the shared footer ticket of epic #1153 lands; the status icon is a plain circle-and-bar glyph. AIV-P1-347's
 // 5xx pages reuse this layout.
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import Image from 'next/image';
+import { Logo } from '@credalent/ui';
 import type { ReactNode } from 'react';
 
 type StatusPageProps = {
@@ -43,17 +43,8 @@ export async function StatusPage({ code, title, body, children, inShell }: Statu
   if (inShell) return <div className="flex max-w-md flex-col gap-4 py-10">{message}</div>;
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text">
-      <header className="px-[clamp(20px,4vw,40px)] py-5">
-        <span className="flex items-center gap-2.5 font-display text-section font-bold tracking-tight">
-          <Image
-            src="/brand/credalent-mark.png"
-            alt=""
-            width={34}
-            height={34}
-            className="rounded-control ring-1 ring-border-strong"
-          />
-          {t('shell.wordmark')}
-        </span>
+      <header className="border-b border-border bg-surface px-[clamp(20px,4vw,40px)] py-5">
+        <Logo wordmark={t('shell.wordmark')} />
       </header>
       <main
         id="content"

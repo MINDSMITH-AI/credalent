@@ -26,7 +26,7 @@ const item =
 export function AccountMenu({ menu: { open, id, root, button, toggle, close }, signOutAction }: AccountMenuProps) {
   const t = useTranslations('candidate.shell');
   return (
-    <div ref={root} className="relative self-start md:self-auto">
+    <div ref={root} className="relative self-start lg:self-auto">
       <Button
         ref={button}
         type="button"
@@ -41,7 +41,7 @@ export function AccountMenu({ menu: { open, id, root, button, toggle, close }, s
         <Card
           id={id}
           tone="menu"
-          className="z-20 mt-1 min-w-52 md:absolute md:end-0 md:top-full"
+          className="z-20 mt-1 min-w-52 lg:absolute lg:end-0 lg:top-full"
           contentClassName="flex flex-col"
         >
           <Link href={myApplicationsLink.href} className={item} onClick={close}>

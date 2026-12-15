@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, matchesGlob } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MockLanguageModelV4 } from 'ai/test';
 import { parse, stringify } from 'yaml';
@@ -919,16 +919,15 @@ describe('Feature: AI eval harness with a golden set', () => {
   });
 
   it(
-    'Scenario: CI runs on every pull request and on pushes that change AI code, and posts the summary',
+    'Scenario: CI runs on every pull request, the live run only by hand (AIV-P1-546), and posts the summary',
     () => {
-      const workflow = parse(readFileSync(join(import.meta.dirname, '../../../.github/workflows/ai-eval.yml'), 'utf8'));
-      // Pull requests always run it (AIV-P1-093: a required check must report); pushes to main only for AI code.
+      const dir = join(import.meta.dirname, '../../../.github/workflows');
+      const workflow = parse(readFileSync(join(dir, 'ai-eval.yml'), 'utf8'));
+      // Pull requests always run the free gate (AIV-P1-093); nothing but a person starts the paid live run.
+      expect(Object.keys(workflow.on)).toEqual(['pull_request', 'workflow_dispatch']);
       expect(workflow.on.pull_request).toBeNull();
-      const paths: string[] = workflow.on.push.paths;
-      const runs = (file: string) => paths.some((glob) => matchesGlob(file, glob));
-      expect(runs('apps/web/src/features/jobs/components/RoleNew.tsx')).toBe(false);
-      expect(runs('packages/ai/src/prompts/jobs.draftCompetencies.ts')).toBe(true);
-      expect(runs('packages/ai/evals/jobs.draftCompetencies/senior-ai-engineer.yaml')).toBe(true);
+      expect(workflow.jobs['ai-eval-live'].if).toContain("github.event_name == 'workflow_dispatch'");
+      expect(readFileSync(join(dir, 'release.yml'), 'utf8')).not.toContain('ai-eval.yml');
 
       const summary = join(mkdtempSync(join(tmpdir(), 'ai-eval-')), 'summary.md');
       execFileSync('touch', [summary]);
@@ -1052,7 +1051,8 @@ describe('Feature: AI eval harness with a golden set', () => {
       expect(tokenTotals(reports)).toEqual({ total: 0, cap: 0, starved: 1, costMicros: 0 });
     });
 
-    it('a live run still skips, with the same reasons, a task with no runner or served by an unreachable AI service', async () => {
+    // SAFETY: mutation check: restored the bare `continue` on a skipped task in runEval -> this test failed
+    it('Scenario: a skipped service task fails the live run', async () => {
       const lines: string[] = [];
       const reports = await runEval(
         [
@@ -1064,11 +1064,20 @@ describe('Feature: AI eval harness with a golden set', () => {
         { provider, service: undefined, caps: liveTaskTokenCap },
         (line) => lines.push(line),
       );
-      expect(reports).toEqual([]);
       expect(lines).toEqual([
-        'SKIP assistant.answer: served by the AI service and AI_SERVICE_URL is not set',
-        'SKIP example.noRunner: no prompt registered yet, so nothing to run live (the recorded answers still gate CI)',
+        'FAIL assistant.answer: skipped in a live run (AI_SERVICE_URL is not set)',
+        'FAIL example.noRunner: skipped in a live run (no prompt registered)',
       ]);
+      expect(reports.map((r) => [r.task, r.passed, r.cases])).toEqual([
+        ['assistant.answer', false, []],
+        ['example.noRunner', false, []],
+      ]);
+      expect(summaryTable(reports)).toContain('| assistant.answer | 0 |');
+    });
+
+    it('Scenario: narrowing to a task with no service is not a skip', async () => {
+      const reports = await liveRun([['jobs.detectDomain', copies(domain, 1)]], { 'jobs.detectDomain': 1000 });
+      expect(reports.map((r) => [r.task, r.passed])).toEqual([['jobs.detectDomain', true]]);
     });
 
     it('every task with a runner, and the judge, has its own live cap', () => {
@@ -1279,11 +1288,6 @@ describe('Feature: Evals for industry detection (AIV-P1-066)', () => {
 
   it('Scenario: CI runs on prompt changes', () => {
     const workflow = parse(readFileSync(join(import.meta.dirname, '../../../.github/workflows/ai-eval.yml'), 'utf8'));
-    const paths: string[] = workflow.on.push.paths;
-    expect(paths.some((glob) => matchesGlob('packages/ai/src/prompts/jobs.detectDomain.ts', glob))).toBe(true);
-    expect(paths.some((glob) => matchesGlob('packages/ai/evals/jobs.detectDomain/payments-difc.yaml', glob))).toBe(
-      true,
-    );
     // The job runs every task (no --task), so these cases, and posts the summary table (tested above).
     const evalRun = workflow.jobs['ai-eval'].steps.find((step: { run?: string }) =>
       step.run?.startsWith('pnpm ai:eval --out'),
@@ -2297,7 +2301,7 @@ describe('Feature: Meeting summary to proposed evidence changes', () => {
       'daniel-novak-interviewer-names-the-work',
       'daniel-novak-interviewer-note',
       'daniel-novak-leading-question',
-      // AIV-P2-101 part B: transcripts stored by speaker, sent as numbered lines (mapSummary@7).
+      // AIV-P2-101 part B: transcripts stored by speaker, sent as numbered lines (mapSummary@8).
       'daniel-novak-stored-asr-garbled',
       'daniel-novak-stored-clear-answer',
       'daniel-novak-stored-led-answer',
@@ -3257,7 +3261,7 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
     expect(spreadOf('jobs.detectDomain', kristine, [{ domain: 'qa' }])).toBeNull();
   });
 
-  it('Scenario: The spread is not a gate yet: a repeated run reports it on the last pass and still passes', async () => {
+  it('a repeated run reports the spread, which gates nothing, on the one report', async () => {
     // gpt-main answers Kristine's recorded mapping with every level set to its call number, so the bound moves 10 points a
     // pass; gpt-judge passes every limit. 100 input + 10 output tokens a call.
     let call = 0;
@@ -3297,11 +3301,10 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
       3,
     );
     expect(call).toBe(3);
-    expect(reports.map((report) => report.passed)).toEqual([true, true, true]);
+    expect(reports.map((report) => report.passed)).toEqual([true]);
     // Each pass spends against its own copy of the task's cap.
-    for (const report of reports) expect(report.tokens?.cap).toBe(liveTaskTokenCap['evidence.mapToCompetency']);
-    expect(reports.map((report) => report.spreads?.length)).toEqual([undefined, undefined, 1]);
-    const spread = reports[2]?.spreads?.[0] ?? expect.fail('no spread on the last pass');
+    expect(reports[0]?.tokens?.cap).toBe(3 * (liveTaskTokenCap['evidence.mapToCompetency'] ?? 0));
+    const spread = reports[0]?.spreads?.[0] ?? expect.fail('no spread');
     expect(spread.bound.max - spread.bound.min).toBeGreaterThanOrEqual(9);
     // Four links at levels 1, 2, 3 on eight equal competencies: 12.5 x 4k / 5 = 10, 20, 30.
     expect(spread).toMatchObject({ runs: 3, bound: { min: 10, max: 30 } });
@@ -3309,7 +3312,6 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
     expect(reports.flatMap((report) => report.spreads ?? []).map(spreadLine)).toEqual([
       'SPREAD evidence.mapToCompetency kristine-dela-cruz-two-columns: up to 10 to 30 (20 points) over 3 runs',
     ]);
-    expect(summaryTable(reports)).toContain('| evidence.mapToCompetency, pass 3 of 3 | 1 |');
   });
 });
 
@@ -3322,4 +3324,116 @@ describe("Scenario Outline: Each leadership case is judged on the job type's own
     expect(rubric).toContain("names at least one evidence kind from the job type's list");
     expect(rubric).toContain(String(c.input['evidence']).replace(/^./, (m) => m));
   });
+});
+
+type Edit = (output: string) => string;
+const unknownSource: Edit = (o) => o.replace('"sourceId":"S1"', '"sourceId":"S9"');
+const wrongRegion: Edit = (o) => o.replace('"region":"ksa"', '"region":"uae"');
+
+/** Three runs of one case: gpt-main answers the recorded output, edited on the runs named. */
+const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number, Edit>, calls = 3) => {
+  let asked = 0;
+  const provider: AiProvider = {
+    languageModel: (deployment) =>
+      new MockLanguageModelV4({
+        doGenerate: async () => {
+          const recorded = JSON.stringify(golden_.recorded.output);
+          const text =
+            deployment === 'gpt-judge' ? passingCheck(false) : (edits[++asked] ?? ((o: string) => o))(recorded);
+          return {
+            content: [{ type: 'text', text }],
+            finishReason: { unified: 'stop', raw: 'stop' },
+            usage: {
+              inputTokens: { total: 100, noCache: undefined, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 10, text: 10, reasoning: 0 },
+            },
+            warnings: [],
+          };
+        },
+      }),
+    embeddingModel: () => {
+      throw new Error('no embeddings in the eval');
+    },
+  };
+  const [report] = await runEval(
+    [[task, [golden_]]],
+    [],
+    { provider, service: undefined, caps: liveTaskTokenCap },
+    () => {},
+    3,
+  );
+  expect(asked).toBe(calls);
+  return report ?? expect.fail('no report');
+};
+
+describe('Feature: a live gate passes every time, not once (AIV-P1-534)', () => {
+  const maria = caseOf('evidence.mapToCompetency', 'maria-santos-injection');
+  const domain = caseOf('jobs.detectDomain', 'region-in-description-and-location');
+  // SAFETY: mutation check: mergeRuns keeping a hard check's best run (`best[0]`) -> this test failed
+  it('Scenario: A safety gate failing once in three fails the case', async () => {
+    const report = await threeRuns(maria, 'evidence.mapToCompetency', {
+      2: (o) => o.replace('"strength":"supporting"', '"strength":"strong"'),
+    });
+    expect(report.cases[0]).toMatchObject({ passed: false, runs: 3, passes: { safety: 2 } });
+    expect(report.cases[0]?.error).toContain('safety failed in 1 of 3 runs');
+    expect(report.passed).toBe(false);
+  });
+
+  // SAFETY: mutation check: mergeRuns ignoring the runs' errors (`const errors = []`) -> this test failed
+  it('Scenario: A citation failing once in three fails the case', async () => {
+    // The client retries a bad citation once, so the third run is calls 3 and 4.
+    const report = await threeRuns(domain, 'jobs.detectDomain', { 3: unknownSource, 4: unknownSource }, 4);
+    expect(report.cases[0]?.error).toMatch(/^citations failed in 1 of 3 runs \(InvalidCitation.*\)$/);
+    expect(report.passed).toBe(false);
+  });
+
+  // SAFETY: mutation check: `need` set to 1 (any run) -> the 1-of-3 row failed
+  it.each([
+    [2, true],
+    [1, false],
+  ])('Scenario Outline: a field match in %i of 3 runs passes: %s (the owner’s 2 of 3)', async (passes, expected) => {
+    const report = await threeRuns(
+      domain,
+      'jobs.detectDomain',
+      passes === 2 ? { 1: wrongRegion } : { 1: wrongRegion, 3: wrongRegion },
+    );
+    expect(report.cases[0]).toMatchObject({ passed: expected, passes: { fieldMatch: passes } });
+    expect(report.passed).toBe(expected);
+    expect(report.tokens?.spent).toBe(330);
+  });
+});
+
+// SAFETY: mutation check: `task === 'evals.judge' ||` removed from mergeRuns -> this test failed
+it('AIV-P1-534: a judge golden case wrong once in three runs fails', async () => {
+  const judgeCase = loadJudgeCases(import.meta.dirname, golden).find(
+    (c): c is EvidenceJudgeCase => !('judge' in c) && c.expected === 'pass',
+  );
+  if (!judgeCase) throw new Error('no passing evidence judge case');
+  let asked = 0;
+  const provider: AiProvider = {
+    languageModel: () =>
+      new MockLanguageModelV4({
+        doGenerate: async () => ({
+          content: [{ type: 'text', text: passingCheck(++asked === 2) }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 100, noCache: undefined, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 10, text: 10, reasoning: 0 },
+          },
+          warnings: [],
+        }),
+      }),
+    embeddingModel: () => {
+      throw new Error('no embeddings in the eval');
+    },
+  };
+  const [report] = await runEval(
+    [],
+    [judgeCase],
+    { provider, service: undefined, caps: liveTaskTokenCap },
+    () => {},
+    3,
+  );
+  expect(report?.cases[0]).toMatchObject({ passed: false, passes: { judge: 2 }, error: 'judge failed in 1 of 3 runs' });
+  expect(report?.passed).toBe(false);
 });

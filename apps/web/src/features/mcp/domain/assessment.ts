@@ -1,11 +1,12 @@
 import type { CompetencyResult } from '@credalent/assessment';
-import type { EvidenceItemView } from '@credalent/evidence';
+import { FIXED_LIMITS, type EvidenceItemView } from '@credalent/evidence';
 import { defaultTimeZone, type getTranslations } from '@credalent/i18n';
 import { z } from 'zod';
 import { evidenceCards } from '@/features/evidence-profile/domain/evidenceCards';
 import { needRows } from '@/features/evidence-profile/domain/needs';
 import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/profile';
 import type { CandidateRow } from '@/features/ranking/domain/ranking';
+import { shownName, untrusted } from './tools';
 
 // The ranking and evidence tools (AIV-P1-233, AIV-P1-234), within ADR-021 point 1: ids, the display name, backed
 // scores with their claim range and basis, citations as references (kind, label, date and a deep link into
@@ -28,11 +29,19 @@ const day = new Intl.DateTimeFormat('en-CA', { timeZone: defaultTimeZone });
 const profileLink = (origin: string, candidateId: string, jobId: string) =>
   `${origin}${profileHref(candidateId, jobId)}`;
 
+/**
+ * Only limit sentences Credalent's code wrote leave in a result; a model-written one (it read the candidate's file and
+ * can echo it) becomes one fixed sentence that points at the profile (ADR-021 point 1, no verbatim excerpts).
+ */
+const chatSafeLimits = (t: T, limits: readonly string[]) => [
+  ...new Set(limits.map((l) => (FIXED_LIMITS.has(l) ? l : t('mcp.evidence.limitInCredalent')))),
+];
+
 /** A cited item as a reference: its source's kind, label and date, and a link to the item on the profile. */
 export function citationOf(t: T, origin: string, jobId: string, item: EvidenceItemView): Citation {
   return {
     kind: t(`evidence.duplicate.kind.${item.source.kind}`),
-    label: item.source.label,
+    label: untrusted(item.source.label, 120),
     date: day.format(item.source.capturedAt),
     link: `${profileLink(origin, item.candidateId, jobId)}#${evidenceAnchor(item.id)}`,
   };
@@ -128,7 +137,7 @@ export function getRankingResult(
     };
     return {
       candidateId: personId,
-      name: name ?? t('ranking.unnamed'),
+      name: shownName(name, t('ranking.unnamed')),
       rank: score.rank,
       score: scoreOf(t, score.backedScore, score.upperBound),
       reason: reason ?? null,
@@ -240,12 +249,12 @@ export function getCandidateEvidenceResult(
 ): z.input<typeof getCandidateEvidenceOutput> {
   const { candidateId, jobId } = ids;
   const link = profileLink(origin, candidateId, jobId);
-  const shownName = name ?? t('ranking.unnamed');
+  const nameShown = shownName(name, t('ranking.unnamed'));
   if (typeof assessed === 'string')
     return {
       candidateId,
       jobId,
-      name: shownName,
+      name: nameShown,
       state: assessed,
       basis: 'not_yet_available',
       score: null,
@@ -253,7 +262,7 @@ export function getCandidateEvidenceResult(
       gaps: [],
       link,
       summary: [
-        shownName,
+        nameShown,
         t(assessed === 'awaiting_rubric' ? 'mcp.ranking.awaitingRubric' : 'mcp.evidence.reading'),
         link,
       ].join('\n'),
@@ -308,7 +317,7 @@ export function getCandidateEvidenceResult(
         upTo,
         needed: need.needed,
         text,
-        limits: card.limits,
+        limits: chatSafeLimits(t, card.limits),
         ...(card.contradiction && { contradiction: true as const }),
         evidence: [...cited, ...contradicted].map(({ item, provenance, strength: stored, counts }) => {
           const citation = citationOf(t, origin, jobId, item);
@@ -342,7 +351,7 @@ export function getCandidateEvidenceResult(
   return {
     candidateId,
     jobId,
-    name: shownName,
+    name: nameShown,
     state: 'assessed',
     basis: 'observed',
     score,
@@ -350,7 +359,7 @@ export function getCandidateEvidenceResult(
     gaps,
     link,
     summary: [
-      joined(shownName, score.text),
+      joined(nameShown, score.text),
       ...competencies.flatMap((c) => [
         `${c.name}: ${c.text}`,
         ...(c.limits.length > 0 ? [`  ${t('mcp.evidence.limits', { limits: c.limits.join(' ') })}`] : []),

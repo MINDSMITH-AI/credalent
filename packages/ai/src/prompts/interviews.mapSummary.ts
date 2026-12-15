@@ -25,7 +25,7 @@ export const MAP_SUMMARY_VERSION = 'interviews.mapSummary@6';
  * The same task for a transcript stored by speaker (AIV-P2-101 part B): the system prompt with
  * MAP_TRANSCRIPT_RULES added, and no `question_quoted` rule. A pasted summary still sends MAP_SUMMARY_VERSION.
  */
-export const MAP_TRANSCRIPT_VERSION = 'interviews.mapSummary@7';
+export const MAP_TRANSCRIPT_VERSION = 'interviews.mapSummary@8';
 
 export const MAX_REASON_WORDS = 40;
 
@@ -81,6 +81,9 @@ export const MAP_TRANSCRIPT_RULES = [
   'across two lines. An interviewer line holding a question mark is a question: never quote it and give no finding',
   'from it, even when the candidate never answers it. A line the speech recognition garbled, whose words do not make',
   'sense, gives no finding.',
+  // AIV-P1-E21: the schema rejects a second excerpt (`one_excerpt`); "one citation" above did not stop it.
+  'Each finding has exactly one entry in citations, never two: when several lines or sentences support it, cite only',
+  'the one that best names the thing built, shown or measured.',
 ].join(' ');
 
 const words = (text: string) => text.trim().split(/\s+/).length;

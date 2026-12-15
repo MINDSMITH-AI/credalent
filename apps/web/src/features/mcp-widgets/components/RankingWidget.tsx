@@ -1,6 +1,8 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, ScoreWithUncertainty, ValueBasis } from '@credalent/ui';
 import type { RankingView } from '../domain/ranking.ts';
+import type { HostStatus } from '../domain/hostMessage.ts';
+import { HostState } from './HostState.tsx';
 
 // The ranking widget for ChatGPT and Claude (AIV-P1-238): get_ranking's result condensed from the Candidates artboard
 // (docs/01-design/artboards/Candidates.dc.html) for a chat-width frame. Deviations from the artboard:
@@ -18,6 +20,7 @@ import type { RankingView } from '../domain/ranking.ts';
 
 export type RankingWidgetProps = {
   view: RankingView | null;
+  status: HostStatus;
   loading: boolean;
   failed: boolean;
   /** The rank whose link takes focus: the first row "Show more" added. */
@@ -28,9 +31,18 @@ export type RankingWidgetProps = {
   onOpen: (url: string) => void;
 };
 
-export function RankingWidget({ view, loading, failed, focusRank, onFocused, onShowMore, onOpen }: RankingWidgetProps) {
+export function RankingWidget({
+  view,
+  status,
+  loading,
+  failed,
+  focusRank,
+  onFocused,
+  onShowMore,
+  onOpen,
+}: RankingWidgetProps) {
   const t = useTranslations();
-  if (!view) return null;
+  if (!view) return <HostState status={status === 'error' ? 'error' : 'loading'} />;
   const basisLabel = view.basis === 'observed' ? t('ranking.observed') : t('ranking.notYetAvailable');
   // The ranking will still change while CVs are being assessed (AIV-P1-246): the counts, with their basis.
   const progress = view.progress && (

@@ -2,6 +2,7 @@
 # The recorded answer is the dev deployment's live answer, from one run.
 id: pair-daniel-only-cv
 pair: pair-daniel-only-cv
+covers: [claims-only-thin]
 people:
   - Daniel Novak
 input:

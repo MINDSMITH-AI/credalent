@@ -10,7 +10,7 @@ export type PublicHeaderProps = {
   navLabel: string;
   /** The links inside the navigation. */
   children: ReactNode;
-  /** Class names for the nav from 768 px up (spacing, `md:flex-1`). */
+  /** Class names for the nav from 1024 px up (spacing, `lg:flex-1`). */
   navClassName?: string | undefined;
   /** Buttons that stay in the row beside the Menu button on a phone. */
   actions?: ReactNode | undefined;
@@ -29,9 +29,12 @@ export function PublicHeader({
   columnClassName,
 }: PublicHeaderProps) {
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-bg">
+    <header className="sticky top-0 z-10 max-h-dvh overflow-y-auto border-b border-border bg-surface lg:overflow-visible">
       <div
-        className={cx(columnClassName, 'flex flex-wrap items-center justify-between gap-x-2 gap-y-2 py-3 md:gap-x-6')}
+        className={cx(
+          columnClassName,
+          'flex flex-wrap items-center justify-between gap-x-2 gap-y-2 py-3 lg:min-h-20 lg:gap-x-5',
+        )}
       >
         {logo}
         <NavMenu menuLabel={menuLabel} navLabel={navLabel} className={navClassName}>

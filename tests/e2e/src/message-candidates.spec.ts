@@ -376,6 +376,8 @@ test('Scenarios: Schedule for tomorrow, then cancel before it goes, by keyboard'
     }));
   await signIn(page, { email: recruiter });
   await page.goto(`/app/jobs/${jobId}/message?selected=${priya?.applicationId}`);
+  // Text typed before hydration stays on screen but never reaches the form, so "Review and send" stays disabled.
+  await hydrated(page.getByRole('textbox', { name: 'Subject' }));
   await page.getByRole('textbox', { name: 'Subject' }).fill('Interview dates have moved: Senior AI Engineer');
   await page
     .getByRole('textbox', { name: 'Opening paragraph' })

@@ -10,10 +10,11 @@ import { useCandidateController } from './hooks/useCandidateController.ts';
 declare const WIDGET_MESSAGES: Messages;
 
 function Candidate() {
-  const { view, requesting, reply, failed, requestEvidence, open } = useCandidateController();
+  const { view, status, requesting, reply, failed, requestEvidence, open } = useCandidateController();
   return (
     <CandidateCard
       view={view}
+      status={status}
       requesting={requesting}
       reply={reply}
       failed={failed}

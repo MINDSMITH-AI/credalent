@@ -1,139 +1,199 @@
+// AIV-P1-531: owner-approved CHome revision. Keep live jobs, feed failure and the pay rule, omit unbuilt CV check and Plus actions.
+// Lead with three requirements, then show the full illustrative criteria in the accessible dialog.
 import { useTranslations } from '@credalent/i18n/react';
-import { LevelMeter, Card, CardHead } from '@credalent/ui';
+import { Dialog, Card, CardHead } from '@credalent/ui';
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { type CSSProperties, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { JobCard, JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
+import { Benefits, Hero, HowItWorks, TrustAndPilot, type Selection } from '@/features/marketing-home/index.ts';
+import { column, more } from '@/features/marketing-home/domain/layout.ts';
 
-// Deviation from the CHome artboard: no "Check my CV, free" button until the CV check is built (AIV-P1-095).
-// Deviation from the CHome artboard: no Plus price ("AED 49 a month") until Plans and billing own it (AIV-P4-003).
-// Deviation from the CHome artboard: the job search shows a visible "Search jobs" label and a "Search" button (a labelled field
-// and a real submit for keyboard and screen-reader users, WCAG 2.2 AA).
-// Deviation from the CHome artboard: the pay-rule line moved from the footer to the Plus band, beside the offer it qualifies.
-// Deviation from the CHome artboard: the Plus band is one line (no heading or button) until Plus can be bought (AIV-P1-331).
-// Deviation: the sample card shows a visible "Illustrative example:" label, so sighted users see it is a sample (AIV-P2-066).
-export type CandidateHomeProps = {
-  /** Up to three newest open jobs; null when the jobs could not be read (the rest of the page still renders). */
-  newJobs: JobCardData[] | null;
-};
-
-// The sample card's rows (artboard CHome): what the Senior AI Engineer listing shows, as an example, not live data.
-const SAMPLE = [
+export type CandidateHomeProps = Selection & { newJobs: JobCardData[] | null; signedIn: boolean };
+const sample = [
   ['llm', 4],
   ['retrieval', 4],
   ['python', 3],
   ['product', 3],
 ] as const;
-const PRINCIPLES = ['needs', 'work', 'person'] as const;
+const mark = (chunks: ReactNode) => <span className="text-score-fill">{chunks}</span>;
+const mint = (chunks: ReactNode) => <span className="text-brand-mint">{chunks}</span>;
+const line = (chunks: ReactNode) => <span className="block">{chunks}</span>;
 
-// The hero rises in 150 ms steps and the highlighter sweeps over the promise (marketing.css, off under reduced motion).
-const step = (n: number) => ({ '--mk-step': n }) as CSSProperties;
-const mark = (chunks: ReactNode) => (
-  <mark className="mk-sweep rounded-tag bg-hl px-2 text-hl-text box-decoration-clone">{chunks}</mark>
-);
-
-/** The candidate home page (artboard CHome): hero and sample job, principles, New this week and the Plus teaser. */
-export function CandidateHome({ newJobs }: CandidateHomeProps) {
+function SampleRole() {
   const t = useTranslations();
+  const rows = sample.map(([key, level]) => (
+    <li className="flex justify-between gap-2" key={key}>
+      <span>{t(`candidate.home.sample.${key}`)}</span>
+      <strong className="shrink-0 text-brand-text">{t('candidate.job.level', { level })}</strong>
+    </li>
+  ));
+  const title = t('candidate.home.sampleTitle');
+  const label = t('candidate.home.sampleExample');
   return (
-    <div className="flex flex-col gap-7">
-      <section className="flex flex-wrap items-center gap-x-14 gap-y-10 py-[clamp(16px,3vw,40px)]">
-        <div className="flex min-w-0 flex-[6_1_420px] flex-col gap-5.5">
-          <h1 className="mk-rise font-display text-home font-bold text-balance" style={step(0)}>
-            {t.rich('candidate.home.title', { mark })}
-          </h1>
-          <p className="mk-rise max-w-[52ch] text-lede leading-normal text-text-2" style={step(1)}>
-            {t('candidate.home.lead')}
-          </p>
-          <JobSearch className="mk-rise" style={step(2)} />
-          <p className="mk-rise text-text-2" style={step(3)}>
-            {t('candidate.home.free')}
-          </p>
+    <Card as="section" flush aria-labelledby="sample-label sample-role" className="mk-sample">
+      <div className="flex items-start justify-between gap-1">
+        <div>
+          <h2 id="sample-role">{title}</h2>
+          <p>{t('candidate.home.location')}</p>
         </div>
-        <div className="mk-rise min-w-0 flex-[5_1_360px]" style={step(4)}>
-          <Card as="section" tone="raised" aria-labelledby="sample" contentClassName="flex flex-col gap-3.5">
-            <div className="flex flex-col gap-0.5">
-              {/* Named as an example, so the illustration is never read as a real listing. */}
-              <h2 id="sample" className="text-card">
-                <span className="text-text-2">{t('candidate.home.sampleExample')}</span>{' '}
-                {t('candidate.home.sampleTitle')}
-              </h2>
-              <p className="text-meta text-text-2">{t('candidate.home.sampleJob')}</p>
-            </div>
-            <ul>
-              {SAMPLE.map(([key, level]) => (
-                <li
-                  key={key}
-                  className="flex items-center justify-between gap-3 border-t border-border py-2.5 font-normal"
-                >
-                  <span>{t(`candidate.home.sample.${key}`)}</span>
-                  <LevelMeter level={level} label={t('candidate.job.level', { level })} />
+        <span className="mk-tag" id="sample-label">
+          {label}
+        </span>
+      </div>
+      <div className="mt-4 border-t border-border pt-3 text-body">
+        <b>{t('candidate.home.sampleJob')}</b>
+        <ul className="mt-2 grid gap-2 text-text-2">{rows.slice(0, 3)}</ul>
+      </div>
+      <Dialog
+        title={title}
+        closeLabel={t('home.tour.close')}
+        description={label}
+        trigger={
+          <button className={more} type="button">
+            {t('candidate.home.explore')}
+            <ArrowRight size={17} aria-hidden className="rtl:-scale-x-100" />
+          </button>
+        }
+      >
+        <p>{t('candidate.home.sampleBody')}</p>
+        <h3 className="my-4 text-section">{t('candidate.home.sampleJob')}</h3>
+        <ul className="grid gap-3">{rows}</ul>
+        <p className="my-4 text-text-2">{t('candidate.job.needsIntro')}</p>
+        <p className="text-meta text-text-2">{t('candidate.home.sampleNote')}</p>
+        <Link className={more} href="/jobs">
+          {t('candidate.home.browse')}
+        </Link>
+      </Dialog>
+    </Card>
+  );
+}
+
+export function CandidateHome({ newJobs, signedIn, ...selection }: CandidateHomeProps) {
+  const t = useTranslations();
+  const home = useTranslations('candidate.home');
+  const examples = {
+    read: (
+      <>
+        <h3>{home('sample.retrieval')}</h3>
+        <p>{home('required', { level: sample[1][1] })}</p>
+        <blockquote>{home('exampleQuestion')}</blockquote>
+        <Link href="/jobs" className={more}>
+          {home('browse')}
+        </Link>
+      </>
+    ),
+    describe: (
+      <>
+        <h3>{home('exampleTitle')}</h3>
+        <blockquote>{home('example')}</blockquote>
+        <p>{home('include')}</p>
+      </>
+    ),
+    share: (
+      <>
+        <h3>{home('before')}</h3>
+        <ul className="my-4 grid list-disc gap-2 ps-5 text-text-2">
+          {(['part', 'links', 'private'] as const).map((key) => (
+            <li key={key}>{home(`checks.${key}`)}</li>
+          ))}
+        </ul>
+        <Link href="/jobs" className={more}>
+          {home('browse')}
+        </Link>
+      </>
+    ),
+  };
+  return (
+    <div className="mk-page">
+      <Hero
+        candidate
+        eyebrow={home('eyebrow')}
+        headline={home.rich('title', { mark, line })}
+        lead={home('lead')}
+        actions={<JobSearch hero />}
+        note={
+          <>
+            <span>{home('free')}</span>
+            <Link href="/jobs" className="font-bold text-brand-text hover:underline">
+              {home('browse')}
+            </Link>
+          </>
+        }
+      >
+        <SampleRole />
+      </Hero>
+      <Benefits
+        candidate
+        label={home('principlesTitle')}
+        items={(['needs', 'work', 'person'] as const).map((key) => ({
+          title: home(`principles.${key}.title`),
+          body: home(`principles.${key}.body`),
+        }))}
+      />
+      <HowItWorks
+        {...selection}
+        id="your-application"
+        eyebrow={home('how')}
+        title={home.rich('guide', { mark })}
+        jobTitle={home('sampleTitle')}
+        sample={home('sampleApplication')}
+        steps={(['read', 'describe', 'share'] as const).map((key) => ({
+          title: home(`steps.${key}.title`),
+          caption: home(`steps.${key}.caption`),
+          example: examples[key],
+        }))}
+      />
+      <div className={column}>
+        <Card as="section" flush aria-labelledby="new-jobs" className="min-w-0">
+          <CardHead
+            id="new-jobs"
+            level={2}
+            title={t('candidate.home.newTitle')}
+            action={
+              <Link
+                href="/jobs"
+                className="inline-flex min-h-11 items-center font-normal text-text underline underline-offset-4"
+              >
+                {t('candidate.home.allJobs')}
+              </Link>
+            }
+          />
+          {newJobs === null ? (
+            <p role="alert" className="border-t border-border px-5 py-4.5 text-text-2">
+              {t('candidate.jobs.failed')}
+            </p>
+          ) : newJobs.length === 0 ? (
+            <p className="border-t border-border px-5 py-4.5 text-text-2">{t('candidate.home.noNew')}</p>
+          ) : (
+            // The same JobCard as /jobs (AIV-P1-375), so one job reads the same on both pages.
+            <ul className="grid gap-3 border-t border-border p-5 md:grid-cols-3">
+              {newJobs.map((job) => (
+                <li key={job.slug} className="flex">
+                  <JobCard job={job} headingLevel={3} />
                 </li>
               ))}
             </ul>
-            <p className="text-meta text-text-2">{t('candidate.job.needsIntro')}</p>
-          </Card>
-        </div>
-      </section>
+          )}
+        </Card>
 
-      <section aria-labelledby="principles">
-        {/* Named for screen readers; the artboard shows the three principles without a heading. */}
-        <h2 id="principles" className="sr-only">
-          {t('candidate.home.principlesTitle')}
-        </h2>
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-x-10 gap-y-8">
-          {PRINCIPLES.map((key) => (
-            <li key={key} className="flex flex-col gap-2">
-              <span aria-hidden="true" className="mb-3 block h-0.5 bg-text" />
-              <h3 className="text-section">{t(`candidate.home.principles.${key}.title`)}</h3>
-              <p className="text-lead leading-6 text-text-2">{t(`candidate.home.principles.${key}.body`)}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <Card as="section" flush aria-labelledby="new-jobs" className="min-w-0">
-        <CardHead
-          id="new-jobs"
-          level={2}
-          title={t('candidate.home.newTitle')}
-          action={
-            <Link
-              href="/jobs"
-              className="inline-flex min-h-11 items-center font-normal text-text underline underline-offset-4"
-            >
-              {t('candidate.home.allJobs')}
-            </Link>
-          }
-        />
-        {newJobs === null ? (
-          <p role="alert" className="border-t border-border px-5 py-4.5 text-text-2">
-            {t('candidate.jobs.failed')}
-          </p>
-        ) : newJobs.length === 0 ? (
-          <p className="border-t border-border px-5 py-4.5 text-text-2">{t('candidate.home.noNew')}</p>
-        ) : (
-          // The same JobCard as /jobs (AIV-P1-375), so one job reads the same on both pages.
-          <ul className="grid gap-3 border-t border-border p-5 md:grid-cols-3">
-            {newJobs.map((job) => (
-              <li key={job.slug} className="flex">
-                <JobCard job={job} headingLevel={3} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      {/* An ink panel (dark tokens in either theme), like the website's pilot band. */}
-      <div
-        data-theme="dark"
-        className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-card bg-surface p-[clamp(20px,3vw,28px)] text-text"
-      >
-        {/* One honest line, no dead end: Plus is not open, and paying never changes ranking. */}
-        <p className="max-w-[70ch] text-lead leading-6.5 text-text-2">
-          {t('candidate.home.plusBody')} {t('candidate.home.payRule')}
+        <p className="mt-4 text-body text-text-2">
+          {home('plusBody')} {home('payRule')}
         </p>
-        {/* Deviation from the CHome artboard: no "See what Plus adds" call to action until Plans is built (AIV-P1-095). */}
       </div>
+      <TrustAndPilot
+        id="candidate-faq"
+        eyebrow={home('questions')}
+        trustTitle={home.rich('faqTitle', { mark })}
+        principles={(['portfolio', 'cost', 'decision', 'privacy'] as const).map((key) => ({
+          title: home(`faq.${key}.title`),
+          body: home(`faq.${key}.body`),
+        }))}
+        pilotTitle={home.rich('ready', { mark: mint })}
+        pilotBody={home(signedIn ? 'resume' : 'create')}
+        action={t(signedIn ? 'candidate.shell.myApplications' : 'candidate.shell.createAccount')}
+        href={signedIn ? '/candidates/me' : '/candidates/signup'}
+      />
     </div>
   );
 }

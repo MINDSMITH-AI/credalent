@@ -5,6 +5,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
+import { hydrated } from './gallery.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 
@@ -20,10 +21,11 @@ const preview = (page: Page) => page.getByRole('region', { name: 'Preview: evide
 async function openSara(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await page
+  const profile = page
     .getByRole('table', { name: 'Ranked candidates' })
-    .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
-    .focus();
+    .getByRole('link', { name: 'Sara Al Qahtani', exact: true });
+  await hydrated(profile);
+  await profile.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
   const url = new URL(page.url());
@@ -32,7 +34,9 @@ async function openSara(page: Page) {
 
 /** Opens the preview by keyboard and checks what it says. */
 async function openPreview(page: Page) {
-  await page.getByRole('button', { name: 'Request evidence', exact: true }).focus();
+  const request = page.getByRole('button', { name: 'Request evidence', exact: true });
+  await hydrated(request);
+  await request.focus();
   await page.keyboard.press('Enter');
   const card = preview(page);
   await expect(card).toBeVisible();

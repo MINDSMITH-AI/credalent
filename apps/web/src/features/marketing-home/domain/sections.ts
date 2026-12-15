@@ -7,4 +7,4 @@ export const valueKeys = ['criteria', 'sources', 'interview'] as const;
 export const howSteps = ['define', 'collect', 'score', 'decide'] as const;
 
 /** `home.trust.principles.<key>.title` and `.body`. */
-export const trustPrinciples = ['cites', 'claims', 'human', 'numbers'] as const;
+export const trustPrinciples = ['human', 'claims', 'cites', 'clients', 'numbers'] as const;

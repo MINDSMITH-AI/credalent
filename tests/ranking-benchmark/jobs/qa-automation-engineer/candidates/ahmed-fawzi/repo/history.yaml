@@ -1,0 +1,7 @@
+url: https://code.credalent.example/ahmed-fawzi/selenium-practice
+githubLogin: ahmed-credalent-example
+authoredCommits: 9
+totalCommits: 9
+commits:
+  - { date: 2023-10-01, author: ahmed-credalent-example, message: Login test }
+  - { date: 2023-10-15, author: ahmed-credalent-example, message: Add to cart test }

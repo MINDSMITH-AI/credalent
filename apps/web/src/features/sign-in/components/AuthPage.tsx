@@ -101,14 +101,14 @@ export function AuthPage({
         tabIndex={-1}
         className={`${pad} flex flex-col justify-center gap-6 min-[780px]:flex-[1_1_420px]`}
       >
-        <div className="flex items-center gap-6 self-start">
+        <div className="flex flex-wrap items-center gap-6 self-start">
           <Link href={homeHref as Route} className="no-underline">
             <Logo wordmark={wordmark} />
           </Link>
           {headerLink && (
             <Link
               href={headerLink.href as Route}
-              className="inline-flex min-h-11 items-center font-normal text-text-2 hover:text-text"
+              className="inline-flex min-h-11 items-center font-bold text-brand-text hover:underline"
             >
               {headerLink.label}
             </Link>
@@ -133,7 +133,7 @@ export function AuthPage({
               </ul>
             </>
           }
-          className="flex-1 justify-center gap-7 p-[clamp(28px,5vw,56px)]"
+          className="public-ink flex-1 justify-center gap-7 p-[clamp(28px,5vw,56px)]"
         >
           {panelLead}
         </Panel>

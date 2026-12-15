@@ -2,6 +2,7 @@
 # The recorded answer is the dev deployment's live answer, from one run.
 id: pair-daniel-language-mixed
 pair: pair-daniel
+covers: [arabic-mixed]
 people:
   - Daniel Novak
 input:

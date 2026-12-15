@@ -1,8 +1,18 @@
 'use client';
 
-import { EvidenceHighlight, ProvenanceTag, ScoreWithUncertainty, StrengthMeter, type Citation } from '@credalent/ui';
+import {
+  Dialog,
+  Ring,
+  EvidenceHighlight,
+  ProvenanceTag,
+  ScoreWithUncertainty,
+  StrengthMeter,
+  type Citation,
+} from '@credalent/ui';
 import { motion, useReducedMotion, useSpring } from 'motion/react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { ArrowRight, BadgeCheck } from 'lucide-react';
+import { more } from '../domain/layout.ts';
 import { playsIntro } from '../domain/hero.ts';
 
 export type EvidenceCardLabels = {
@@ -24,6 +34,14 @@ export type EvidenceCardLabels = {
   sourceRepo: string;
   sourceCi: string;
   synthetic: string;
+  sample: string;
+  view: string;
+  close: string;
+  question: string;
+  limit: string;
+  unit: string;
+  backedTitle: string;
+  summary: string;
 };
 
 export type EvidenceCardProps = {
@@ -34,27 +52,11 @@ export type EvidenceCardProps = {
   labels: EvidenceCardLabels;
 };
 
-const link = (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    className="size-3.5 flex-none"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-  </svg>
-);
-
-/**
- * The hero's one authored moment. Server-rendered in its final state; with motion allowed the bar fills, the claim range
- * wipes in, then the highlighter sweeps over the cited words (marketing.css, 150 ms steps). The number is always the
- * final one: only the bar animates, so no capture reads a figure the caption contradicts (AIV-P1-328, D-23).
- */
+// The shared ring keeps the final figure readable while the arc and cited words animate.
 export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: EvidenceCardProps) {
+  const cited = (
+    <EvidenceHighlight text={evidence} citations={citations} markLabel={l.markLabel} source={l.sourceRepo} />
+  );
   const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion() ?? false;
   const [stage, setStage] = useState<'final' | 'ready' | 'play'>('final');
@@ -103,20 +105,45 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
       onPointerMove={tilt}
       onPointerLeave={rest}
       style={{ rotateX: tiltX, rotateY: tiltY, transformPerspective: 1200 }}
-      className="mk-card relative flex flex-col gap-4 rounded-card border border-border-strong bg-surface p-6 shadow-pop"
+      className="mk-card mk-sample relative rounded-card border border-border-strong bg-surface shadow-pop"
     >
-      <div className="flex flex-col gap-0.5">
-        <span className="text-card text-text">{l.name}</span>
-        <span className="text-meta text-text-2 tabular-nums">{l.role}</span>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2>{l.name}</h2>
+          <p>{l.role}</p>
+        </div>
+        <span className="mk-tag">{l.sample}</span>
       </div>
-
-      {/* role="img" with a fixed name: the number inside is presentational, so it is announced once, by the name. */}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn score, not an image file; ARIA img names it */}
-      <div role="img" aria-label={l.scoreName} className="flex items-center gap-4">
-        <span className="min-w-[2ch] font-display text-entry leading-11 font-bold tracking-tight tabular-nums">
-          {backed}
-        </span>
-        <span className="mk-score min-w-0 flex-1">
+      <div className="mk-score">
+        <Ring
+          size="compact"
+          value={backed}
+          upTo={upTo}
+          unit={l.unit}
+          label={l.scoreName}
+          unavailableLabel={l.unavailable}
+        />
+        <div>
+          <b>{l.backedTitle}</b>
+          <p>{l.upTo}</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 border-t border-border pt-3 text-body">
+        <BadgeCheck size={19} className="shrink-0 text-ok-text" aria-hidden />
+        <span className="min-w-0 wrap-anywhere [&_mark]:font-bold [&_.font-mono]:tracking-tighter">{cited}</span>
+      </div>
+      <Dialog
+        title={l.name}
+        description={l.synthetic}
+        closeLabel={l.close}
+        trigger={
+          <button className={more} type="button">
+            {l.view}
+            <ArrowRight aria-hidden size={17} className="rtl:-scale-x-100" />
+          </button>
+        }
+      >
+        <div className="flex flex-col gap-4">
           <ScoreWithUncertainty
             backed={backed}
             upTo={upTo}
@@ -125,35 +152,28 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
             upToLabel={() => l.upTo}
             unavailableLabel={l.unavailable}
           />
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-2.5 border-t border-border pt-4">
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <span className="flex-1 basis-40 font-bold text-text">
-            {l.competency} <span className="text-meta font-normal text-text-2 tabular-nums">{l.weight}</span>
-          </span>
-          <StrengthMeter strength="strong" label={l.strength} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold">
+              {l.competency} {l.weight}
+            </h3>
+            <StrengthMeter strength="strong" label={l.strength} />
+          </div>
+          <div>
+            <ProvenanceTag provenance="corroborated" label={l.provenance} />
+          </div>
+          <ul aria-label={l.sources} className="grid gap-4">
+            <li>
+              <p className="wrap-anywhere">{cited}</p>
+            </li>
+            <li>
+              <b className="text-label">{l.sourceCi}</b>
+              <p>{l.summary}</p>
+            </li>
+          </ul>
+          <p className="border-s-4 border-score-fill bg-bg p-4">{l.question}</p>
+          <p className="text-meta text-text-2">{l.limit}</p>
         </div>
-        <div>
-          <ProvenanceTag provenance="corroborated" label={l.provenance} />
-        </div>
-        <p className="text-body leading-6 text-text">
-          <EvidenceHighlight text={evidence} citations={citations} markLabel={l.markLabel} source={l.sourceRepo} />
-        </p>
-        <ul aria-label={l.sources} className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2">
-          <li className="inline-flex items-center gap-1.5 font-mono">
-            {link}
-            {l.sourceRepo}
-          </li>
-          <li className="inline-flex items-center gap-1.5 font-mono">
-            {link}
-            {l.sourceCi}
-          </li>
-        </ul>
-      </div>
-
-      <span className="text-meta text-text-2">{l.synthetic}</span>
+      </Dialog>
     </motion.div>
   );
 }

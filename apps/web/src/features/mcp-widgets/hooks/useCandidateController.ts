@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { candidateView, requestReply, type CandidateView, type RequestReply } from '../domain/candidate.ts';
+import type { HostStatus } from '../domain/hostMessage.ts';
 import { connectToHost, type Host, type Theme } from '../services/bridge.ts';
 
 /**
@@ -12,6 +13,7 @@ import { connectToHost, type Host, type Theme } from '../services/bridge.ts';
  */
 export function useCandidateController() {
   const [view, setView] = useState<CandidateView | null>(null);
+  const [status, setStatus] = useState<HostStatus>('loading');
   const [theme, setTheme] = useState<Theme>('light');
   const [requesting, setRequesting] = useState(false);
   const [reply, setReply] = useState<RequestReply | null>(null);
@@ -20,7 +22,11 @@ export function useCandidateController() {
 
   useEffect(() => {
     host.current ??= connectToHost({
-      onToolResult: (result) => setView(candidateView(result.structuredContent)),
+      onToolResult: (result) => {
+        const shown = result.isError ? null : candidateView(result.structuredContent);
+        setView(shown);
+        setStatus(shown ? 'ready' : 'error');
+      },
       onTheme: setTheme,
     });
   }, []);
@@ -50,6 +56,7 @@ export function useCandidateController() {
 
   return {
     view,
+    status,
     requesting,
     reply,
     failed,

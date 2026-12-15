@@ -8,7 +8,9 @@ import * as z from 'zod/mini';
 
 export const RANKING_URI = 'ui://credalent/ranking';
 
-const citation = z.object({ kind: z.string(), label: z.string(), date: z.string(), link: z.url() });
+// https only: a `javascript:` or `data:` link in a result never becomes a link in the frame (as the candidate card's).
+const link = z.url({ protocol: /^https$/ });
+const citation = z.object({ kind: z.string(), label: z.string(), date: z.string(), link });
 const rank = z.int().check(z.positive());
 const candidate = z.object({
   candidateId: z.string(),
@@ -17,7 +19,7 @@ const candidate = z.object({
   score: z.object({ backed: z.number(), upTo: z.number(), text: z.string() }),
   reason: z.nullable(z.object({ text: z.string(), claim: z.boolean(), citation: z.nullable(citation) })),
   gaps: z.array(z.string()),
-  link: z.url(),
+  link,
 });
 export const rankingContent = z.object({
   jobId: z.string(),

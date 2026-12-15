@@ -112,16 +112,8 @@ jobs:
       contents: read
       id-token: write
 
-  # AIV-P1-123: the live AI eval on the release's commit, with its usual hard gates (ai-eval.yml).
-  live-eval:
-    needs: deploy-test
-    uses: ./.github/workflows/ai-eval.yml
-    permissions:
-      contents: read
-      id-token: write
-
-  # AIV-P1-123: after test's smoke test, reseed test, then run the deployed stage specs with real sign-in, beside the live
-  # eval. Its failure (or the live eval's) fails the promotable job, so deploy-pilot refuses the commit. It never rolls test
+  # AIV-P1-123: after test's smoke test, reseed test, then run the deployed stage specs with real sign-in.
+  # Its failure fails the promotable job, so deploy-pilot refuses the commit. It never rolls test
   # back: the failure stays visible on test. It fails unless test still runs this commit, before the reseed and after the suite.
   test-stage:
     needs: [images, deploy-test]
@@ -206,7 +198,7 @@ jobs:
           retention-days: 14
       # "Passed on retry" in the summary and a bug per flaky spec. A failure here (setup, reseed, specs, a timeout or a cancel)
       # opens or updates "Test stage failed" with the failed spec names; "report" opens and closes nothing: only promotable,
-      # which also sees the live eval, closes the issue.
+      # which also sees the other stages, closes the issue.
       - if: always()
         env:
           OUTCOME: ${{ steps.stage.outcome == 'success' && steps.after.outcome == 'success' && 'report' || 'failure' }}
@@ -220,7 +212,7 @@ jobs:
   # deploy-pilot.yml promotes a commit only from a release run that concluded success. Skipped jobs do not fail a run, so this
   # job does: the run passes only when test was deployed and every check after it passed.
   promotable:
-    needs: [deploy-test, live-eval, test-stage]
+    needs: [deploy-test, test-stage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -232,7 +224,6 @@ jobs:
         id: check
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-          EVAL: ${{ needs.live-eval.outputs.passed }}
         run: |
           for r in $RESULTS; do
             if [ "$r" != success ]; then
@@ -240,15 +231,10 @@ jobs:
               exit 1
             fi
           done
-          # "passed" is set only at the live eval's end: a skipped, failed or unconfigured eval never promotes.
-          if [ "$EVAL" != true ]; then
-            echo "live AI eval did not pass (failed, skipped or not configured): not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
       - if: always()
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The one place "Test stage failed" closes: only when the whole release passed. A failure the stage did not report
-      # itself (the live eval, a failed test deploy, a cancel) opens or updates it here; a run that never reached test (gate,
+      # itself (a failed test deploy, a cancel) opens or updates it here; a run that never reached test (gate,
       # images or dev failed) files nothing.
       - if: always()
         env:

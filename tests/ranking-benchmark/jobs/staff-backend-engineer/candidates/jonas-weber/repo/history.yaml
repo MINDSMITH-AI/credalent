@@ -1,0 +1,9 @@
+url: https://code.credalent.example/jonas-weber/tickwork
+githubLogin: jonas-credalent-example
+authoredCommits: 1104
+totalCommits: 1820
+commits:
+  - { date: 2023-03-02, author: jonas-credalent-example, message: 'Fence writes with lease epoch; reproduce paused-writer bug in simulator' }
+  - { date: 2023-06-17, author: jonas-credalent-example, message: Deterministic fault injection for torn writes }
+  - { date: 2024-01-22, author: jonas-credalent-example, message: 'Review: ask for a test that fails without the fsync' }
+  - { date: 2024-08-05, author: jonas-credalent-example, message: Migrate WAL format with read-old write-new for one release }

@@ -30,7 +30,7 @@ const PERKS = ['jobs', 'applications', 'requests'] as const;
 export function CandidateSignUp(props: CandidateSignUpProps) {
   const t = useTranslations('candidate.signup');
   return (
-    <div className="flex max-w-245 flex-wrap items-start gap-x-14 gap-y-8">
+    <div className="mx-auto flex max-w-245 flex-wrap items-start gap-x-14 gap-y-8">
       <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
         <PageHeader title={t('title')} description={`${t('lead')} ${t('free')}`} />
         {props.step === 'signedOut' ? <Start {...props} /> : <Profile {...props} />}
@@ -45,7 +45,7 @@ export function CandidateSignUp(props: CandidateSignUpProps) {
                 stroke="currentColor"
                 strokeWidth={2.4}
                 aria-hidden
-                className="mt-0.5 size-4 flex-none"
+                className="mt-0.5 size-4 flex-none text-brand-text"
               >
                 <path d="m5 12.5 4.5 4.5L19 7.5" />
               </svg>
@@ -67,10 +67,12 @@ function Start({ startAction, next }: CandidateSignUpProps) {
       {/* Both open the candidate user flow, where email with password or Google is chosen; no email in the URL. */}
       <form action={startAction} className="flex flex-col gap-3">
         <input type="hidden" name="next" value={signUpHref(next)} />
-        <Button type="submit" variant="primary">
+        <Button type="submit" size="large" variant="primary">
           {t('create')}
         </Button>
-        <Button type="submit">{t('google')}</Button>
+        <Button type="submit" size="large">
+          {t('google')}
+        </Button>
       </form>
       <p className="text-text-2">
         {t('haveAccount')}{' '}

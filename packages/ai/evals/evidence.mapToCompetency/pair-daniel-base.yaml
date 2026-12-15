@@ -2,6 +2,7 @@
 # The recorded answer is the dev deployment's live answer, from one run.
 id: pair-daniel-base
 pair: pair-daniel
+covers: [strong-normal]
 people:
   - Daniel Novak
 input:

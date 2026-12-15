@@ -52,6 +52,8 @@ const jobs = vi.hoisted(() => ({
 }));
 const draftCompetencies = vi.hoisted(() => vi.fn());
 const after = vi.hoisted(() => vi.fn());
+const audit = vi.hoisted(() => ({ record: vi.fn(async () => undefined) }));
+vi.mock('@/server/operator', () => ({ getAudit: () => audit }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => jobs,
@@ -319,5 +321,35 @@ describe('Scenario: No tool approves a rubric', () => {
     expect(
       LISTED['credalent.mcp.tool'].filter((name) => /approve|rubric|guide|weight|publish|edit/.test(name)),
     ).toEqual([]);
+  });
+});
+
+describe('A preview is audited, last (ADR-021 point 5, AIV-P1-532)', () => {
+  // SAFETY: mutation check: removed the preview's audit record from mcpWriteTool -> this test failed
+  it('records the tool, the client and that it was a preview, after the confirmation is prepared', async () => {
+    audit.record.mockClear();
+    const result = await call(input);
+    expect(result.isError).toBeUndefined();
+    expect(audit.record).toHaveBeenCalledTimes(1);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: MERIDIAN, actor: { type: 'user', id: AYESHA } }),
+      expect.objectContaining({
+        action: 'connector.tool_called',
+        subject: { type: 'workspace', id: MERIDIAN },
+        note: 'Prepared in Claude, nothing changed',
+        after: { tool: 'create_job_draft', client: 'Claude', phase: 'preview' },
+      }),
+    );
+    // The entry is the last statement: the confirmation is prepared before it.
+    const prepared = workspaces.prepareConfirmation.mock.invocationCallOrder.at(-1) ?? 0;
+    expect(prepared).toBeLessThan(audit.record.mock.invocationCallOrder.at(-1) ?? 0);
+  });
+
+  // SAFETY: mutation check: swallowed the audit error in the preview path -> this test failed
+  it('fails the call, with no preview id handed out, when the entry cannot be written', async () => {
+    audit.record.mockRejectedValueOnce(new Error('audit down'));
+    const result = await call(input);
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('confirmationId');
   });
 });

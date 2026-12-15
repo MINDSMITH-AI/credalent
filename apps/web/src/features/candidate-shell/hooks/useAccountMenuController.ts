@@ -14,19 +14,21 @@ export function useAccountMenuController() {
   }, [open, id]);
   useEffect(() => {
     if (!open) return;
+    const panel = root.current;
     const close = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      e.stopPropagation(); // Escape closes only the innermost menu.
       setOpen(false);
       button.current?.focus();
     };
     const outside = (e: Event) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener('keydown', close);
+    panel?.addEventListener('keydown', close);
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
     return () => {
-      document.removeEventListener('keydown', close);
+      panel?.removeEventListener('keydown', close);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);
     };

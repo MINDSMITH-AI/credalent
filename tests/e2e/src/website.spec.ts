@@ -5,12 +5,12 @@ import { expectAccessible, hydrated } from './gallery.ts';
 
 const scoreName = 'Backed score 72, up to 85 if her open claim holds';
 const card = (page: Page) => page.locator('.mk-card');
-// The counting number alone, not the caption beside it.
-const count = (page: Page) => card(page).getByRole('img').locator('> span').first();
+// The backed number alone, not the caption beside it.
+const count = (page: Page) => card(page).getByRole('img').locator('b');
 
 // SAFETY: mutation check: removed aria-label={l.scoreName} from the score -> this test failed (no img with that name)
-// AIV-P1-328 (D-23): the bar animates, the number never counts: it reads 72 before, during and after the intro.
-test('Scenario: Only the bar animates; the score reads its final value under one unchanging name', async ({ page }) => {
+// AIV-P1-328 (D-23): the arc animates, the number never counts: it reads 72 before, during and after the intro.
+test('Scenario: Only the arc animates; the score reads its final value under one unchanging name', async ({ page }) => {
   // A short phone screen puts the card well below the fold, so the intro always waits for the scroll: no race.
   await page.setViewportSize({ width: 390, height: 480 });
   await page.goto('/');
@@ -22,8 +22,9 @@ test('Scenario: Only the bar animates; the score reads its final value under one
   await expect(card(page)).toHaveAttribute('data-stage', 'play');
   await expect(count(page)).toHaveText('72');
   await expect(score).toHaveAccessibleName(scoreName);
-  await expect(card(page).getByText('72 backed by evidence · up to 85 if her open claim holds')).toBeVisible();
-  await expect(card(page).locator('mark')).toContainText('wrote 148 of 171 test cases');
+  await expect(card(page).getByText('Backed by evidence')).toBeVisible();
+  await expect(card(page).getByText('Up to 85 if claims hold')).toBeVisible();
+  await expect(card(page).locator('mark')).toContainText('148 of 171 test cases');
 });
 
 test.describe('reduced motion', () => {
@@ -41,7 +42,15 @@ test.describe('reduced motion', () => {
 
 test('Scenario: The demo person is labelled synthetic', async ({ page }) => {
   await page.goto('/');
-  await expect(card(page).getByText('Illustrative candidate, synthetic data.')).toBeVisible();
+  await expect(card(page).getByText('Sample', { exact: true })).toBeVisible();
+  const inspect = card(page).getByRole('button', { name: 'View evidence' });
+  await hydrated(inspect);
+  await inspect.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Illustrative candidate, synthetic data.')).toBeVisible();
+  await expect(dialog.getByText('72 backed by evidence · up to 85 if her open claim holds')).toBeVisible();
+  await expect(dialog.getByText('hessa.credalent.example/checkout-e2e')).toBeVisible();
+  await expect(dialog.getByText('How did you decide which checkout risks to test first?')).toBeVisible();
 });
 
 test('Scenario: Calls to action', async ({ page }) => {
@@ -76,7 +85,7 @@ test('the header keyboard path reaches every link in order', async ({ page }) =>
 test('Scenario: The header anchor scrolls here and moves focus to the heading', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('banner').getByRole('link', { name: 'How it works' }).click();
-  const heading = page.getByRole('heading', { level: 2, name: 'From job description to a decision you can defend' });
+  const heading = page.getByRole('heading', { level: 2, name: 'From job brief to shortlist.' });
   await expect(heading).toBeFocused();
 });
 

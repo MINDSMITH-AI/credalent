@@ -1,0 +1,8 @@
+url: https://code.credalent.example/chidi-okafor/bdd-framework
+githubLogin: chidi-credalent-example
+authoredCommits: 6
+totalCommits: 74
+commits:
+  - { date: 2022-03-01, author: qa-engineer-a, message: Framework skeleton }
+  - { date: 2022-04-11, author: qa-engineer-b, message: Checkout features }
+  - { date: 2022-09-30, author: chidi-credalent-example, message: Update README }
