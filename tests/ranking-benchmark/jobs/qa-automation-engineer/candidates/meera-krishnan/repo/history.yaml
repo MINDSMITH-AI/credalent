@@ -1,0 +1,8 @@
+url: https://code.credalent.example/meera-krishnan/checkout-checks
+githubLogin: meera-credalent-example
+authoredCommits: 121
+totalCommits: 133
+commits:
+  - { date: 2023-04-05, author: meera-credalent-example, message: API fixtures for merchants and baskets }
+  - { date: 2023-09-18, author: meera-credalent-example, message: Parallel refund test }
+  - { date: 2024-03-02, author: meera-credalent-example, message: Required check on merge; 11 minutes }

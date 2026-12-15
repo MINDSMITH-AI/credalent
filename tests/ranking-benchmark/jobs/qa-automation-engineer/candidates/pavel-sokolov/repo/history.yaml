@@ -1,0 +1,8 @@
+url: https://code.credalent.example/pavel-sokolov/panel-load
+githubLogin: pavel-credalent-example
+authoredCommits: 64
+totalCommits: 64
+commits:
+  - { date: 2022-02-11, author: pavel-credalent-example, message: k6 scenario for server creation }
+  - { date: 2022-07-30, author: pavel-credalent-example, message: Thresholds fail the job when p95 over 2s }
+  - { date: 2023-12-04, author: pavel-credalent-example, message: Browser smoke for login and billing page }

@@ -1,0 +1,7 @@
+url: https://code.credalent.example/yasmin-tawfik/booking-appium
+githubLogin: yasmin-credalent-example
+authoredCommits: 48
+totalCommits: 57
+commits:
+  - { date: 2023-02-12, author: yasmin-credalent-example, message: Page objects for booking }
+  - { date: 2023-06-25, author: yasmin-credalent-example, message: Add explicit waits }

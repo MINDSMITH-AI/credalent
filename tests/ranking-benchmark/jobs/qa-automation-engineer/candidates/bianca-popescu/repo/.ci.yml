@@ -1,0 +1,7 @@
+jobs:
+  e2e:
+    strategy: { matrix: { shard: [1, 2, 3, 4] } }
+    steps:
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
+release:
+  needs: [e2e]
