@@ -84,6 +84,8 @@
   --font-sans: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* One family in Credalent Blue: headings are Inter bold, so font-display stays only as the heading role. */
   --font-display: var(--font-sans);
+  /* The recruiter's signed quote on the client pack (the approved agency reference sets it in a serif). */
+  --font-serif: Georgia, 'Times New Roman', serif;
   --font-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
 
   /* Inter ships two weights only, Regular 400 and Bold 700 (credalent-blue.md "Type"): every font-medium and
@@ -138,6 +140,10 @@
   --text-lead--line-height: 1.6;
   --text-lede: clamp(17px, 1.5vw, 20px);
   --text-lede--line-height: 1.5;
+  /* The client pack's masthead: the job title in the agency's header band. */
+  --text-masthead: clamp(30px, 5vw, 48px);
+  --text-masthead--line-height: 1.08;
+  --text-masthead--font-weight: 700;
   --text-hero: clamp(28px, 4vw, 36px);
   --text-hero--line-height: 1.15;
   --text-hero--letter-spacing: -0.02em;

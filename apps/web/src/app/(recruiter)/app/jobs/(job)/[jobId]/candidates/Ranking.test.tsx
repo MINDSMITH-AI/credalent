@@ -226,19 +226,23 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
 
   // AIV-P1-322 "Every assessed candidate is in the table" and "The unassessed person is named, not dropped".
   // SAFETY: mutation check: dropped the NotAssessed list from RankingTable -> this test failed (Huda Rahman not on the page)
-  it('lists all 8 assessed, one number for each count, and names the one not assessed yet, with no link to the Inbox', () => {
+  it('lists all 8 assessed, one number for each count, and names the one not assessed yet, with no link to the Inbox', async () => {
     showRanking(nine, false, ['compare']);
-    expect(bodyRows()).toHaveLength(8);
+    // Six a page: the eight assessed are on two pages.
+    expect(bodyRows()).toHaveLength(6);
     expect(screen.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'All 8' })).toBeTruthy();
-    expect(within(table()).getByRole('checkbox', { name: 'Select all 8 shown' })).toBeTruthy();
-    expect(screen.getByText('Showing 8 of 8')).toBeTruthy();
+    expect(within(table()).getByRole('checkbox', { name: 'Select all 6 shown' })).toBeTruthy();
+    expect(screen.getByText('Showing 1–6 of 8 · 8 assessed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
     expect(screen.getByRole('heading', { name: /^1 not assessed yet/ })).toBeTruthy();
     // AIV-P1-496: "Run first pass" went to the Inbox, an unrelated page.
     expect(screen.queryByRole('link', { name: 'Run first pass' })).toBeNull();
     // One line says it, not one "Not yet available" in every column (AIV-P1-165 §9).
     expect(notAssessed().textContent).toBe('HRHuda RahmanNewNot yet scored—Not yet available');
+    expect(within(table()).queryByText('Huda Rahman')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(bodyRows()).toHaveLength(2);
     expect(within(table()).queryByText('Huda Rahman')).toBeNull();
   });
 
@@ -1024,7 +1028,8 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
   it('past ten selected, "Request evidence" is disabled with its reason', async () => {
     // Eighteen rows: the cast twice, each copy its own application and person.
     requestable(true, [...nine, ...nine.map((row) => ({ ...row, id: `${row.id}b`, personId: `${row.personId}b` }))]);
-    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all 16 shown' }));
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all 6 shown' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select all 16 matching' }));
     const button = within(bar()).getByRole<HTMLButtonElement>('button', {
       name: 'Request evidence from up to 10 at a time',
     });
@@ -1976,7 +1981,8 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     };
     requestable(true, [...nine.slice(0, 8), tarek, ...nine.slice(8)]);
     expect(screen.getByRole('heading', { name: '9 assessed for this job, highest first' })).toBeTruthy();
-    expect(screen.getByText(/^Showing 9 of 9$/)).toBeTruthy();
+    expect(screen.getByText('Showing 1–6 of 9 · 9 assessed')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     const row = bodyRows().find((r) => r.textContent?.includes('Tarek Mansour')) as HTMLElement;
     expect(row.textContent).toContain('Not yet scored');
     expect(within(row).queryByRole('button', { name: /^More actions/ })).toBeNull();
@@ -2087,7 +2093,8 @@ describe('Feature: The ranking keeps my filters and sorts by column (AIV-P1-496)
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'zzz');
     expect(screen.getAllByText('No candidates match these filters.')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(bodyRows()).toHaveLength(8);
+    expect(bodyRows()).toHaveLength(6);
+    expect(screen.getByText('Showing 1–6 of 8 · 8 assessed')).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search candidates' }).value).toBe('');
   });
 
@@ -2142,11 +2149,14 @@ describe('The ranking lines up', () => {
 // Ranking redesign (owner-approved, 15 Dec 2026): one review table, its pages and selection scope, honest score states
 // and a compact stage comparison. Synthetic cast only (docs/00-product/personas.md).
 describe('Feature: One candidate review table (ranking redesign)', () => {
-  it('Scenario: Each candidate is listed once: one table, no second ranked list', () => {
+  it('Scenario: Each candidate is listed once: one table, no second ranked list', async () => {
     showRanking(nine);
     expect(screen.getAllByRole('table')).toHaveLength(1);
-    for (const name of ['Sara Al Qahtani', 'Youssef Aziz'])
-      expect(screen.getAllByRole('link', { name })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'Sara Al Qahtani' })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'Youssef Aziz' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getAllByRole('link', { name: 'Youssef Aziz' })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'Sara Al Qahtani' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Ranked candidates' })).toBeNull();
   });
 
@@ -2196,16 +2206,16 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
 
   it('Scenario: the selection keeps rows on other pages, says so, selects every match and clears', async () => {
     requestable(true, thirty);
-    expect(bodyRows()).toHaveLength(25);
-    expect(screen.getByText('Showing 1–25 of 30 · 30 assessed')).toBeTruthy();
+    expect(bodyRows()).toHaveLength(6);
+    expect(screen.getByText('Showing 1–6 of 30 · 30 assessed')).toBeTruthy();
     await pick('Candidate 1');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('Page 2 of 2')).toBeTruthy();
-    expect(bodyRows()).toHaveLength(5);
-    await pick('Candidate 26');
+    expect(screen.getByText('Page 2 of 5')).toBeTruthy();
+    expect(bodyRows()).toHaveLength(6);
+    await pick('Candidate 7');
     expect(within(bar()).getByRole('status').textContent).toBe('2 selected · 1 not shown in the table');
     await userEvent.click(screen.getByRole('button', { name: 'Select all 30 matching' }));
-    expect(within(bar()).getByRole('status').textContent).toBe('30 selected · 25 not shown in the table');
+    expect(within(bar()).getByRole('status').textContent).toBe('30 selected · 24 not shown in the table');
     await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
     expect(new URLSearchParams(window.location.search).has('selected')).toBe(false);
@@ -2215,10 +2225,11 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     requestable(true, thirty);
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'Candidate 2');
-    // "Candidate 2" and "Candidate 20"–"Candidate 29": eleven, one page.
-    expect(bodyRows()).toHaveLength(11);
-    expect(screen.getByText('Showing 11 of 30')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+    // "Candidate 2" and "Candidate 20"–"Candidate 29": eleven, two pages, from the first.
+    expect(bodyRows()).toHaveLength(6);
+    expect(screen.getByText('Showing 1–6 of 11 · 30 assessed')).toBeTruthy();
+    expect(screen.getByText('Page 1 of 2')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Previous page' }).disabled).toBe(true);
   });
 
   // SAFETY: mutation check: the summary's request ignored the selection (asked those needing evidence) -> this test failed
@@ -2227,20 +2238,21 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     requestable(true, thirty);
     await pick('Candidate 2');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await pick('Candidate 27');
+    await pick('Candidate 8');
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from the 2 selected candidates' }));
     await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
-    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p27']);
+    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p8']);
     fake.openRequest.mockClear();
     await userEvent.click(within(bar()).getByRole('button', { name: 'Request evidence' }));
     await screen.findByRole('region', { name: 'Preview: evidence requests to 2 people' });
-    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p27']);
+    expect(fake.openRequest.mock.calls.map(([input]) => input.candidateId)).toEqual(['p2', 'p8']);
     expect(fake.sendRequests).not.toHaveBeenCalled();
   });
 
   it('Scenario: past ten selected, the summary request is disabled with its reason', async () => {
     requestable(true, thirty);
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 25 shown' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 6 shown' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select all 30 matching' }));
     // The summary's and the bulk bar's, both disabled with the reason as their words.
     const buttons = screen.getAllByRole<HTMLButtonElement>('button', {
       name: 'Request evidence from up to 10 at a time',

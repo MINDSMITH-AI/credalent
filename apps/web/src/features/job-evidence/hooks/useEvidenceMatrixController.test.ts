@@ -16,7 +16,7 @@ const person = (i: number, request: RequestLine): EvidenceRow => ({
   needsMet: false,
   request,
 });
-// 15 not asked, 3 waiting: two pages of ten.
+// 30 not asked, 3 waiting: six pages of six, the last holding three.
 const rows = [
   ...Array.from({ length: 30 }, (_, i) => person(i, { status: 'none' })),
   ...Array.from({ length: 3 }, (_, i) => person(30 + i, { status: 'sent', sentAt: null })),
@@ -36,9 +36,9 @@ describe('useEvidenceMatrixController', () => {
   it('pages through the filtered rows and goes back to page one on a new filter or search', () => {
     const { result } = setup();
     expect(result.current.rows).toHaveLength(PAGE_SIZE);
-    expect(result.current.pages).toBe(2);
-    act(() => result.current.onPage(1));
-    expect(result.current.rows).toHaveLength(8);
+    expect(result.current.pages).toBe(6);
+    act(() => result.current.onPage(5));
+    expect(result.current.rows).toHaveLength(3);
     act(() => result.current.onFilter('waiting'));
     expect(result.current.page).toBe(0);
     expect(result.current.rows.map((r) => r.personId)).toEqual(['p30', 'p31', 'p32']);

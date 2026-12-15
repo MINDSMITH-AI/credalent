@@ -279,9 +279,13 @@ async function openRanking(page: Page, signedIn = false) {
   if (!signedIn) await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Ranking · QA Automation Engineer · Credalent', { timeout: 15_000 });
-  // AIV-P1-322: every assessed candidate is in the table, all eight.
-  await expect(boxes(page)).toHaveCount(8);
+  // AIV-P1-322: every assessed candidate is in the table, all eight, six a page (AIV-P1-551).
+  await expect(boxes(page)).toHaveCount(6);
+  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
 }
+const PAGE_1 = ORDER.slice(0, 6);
+const PAGE_2 = ORDER.slice(6);
+const nextPage = (page: Page) => page.getByRole('button', { name: 'Next page' }).click();
 
 /** Audit entries, outbox emails and application stages of the workspace: what a ranking read must not change. */
 async function writes() {
@@ -308,9 +312,8 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
     'Noura Al Ketbi',
     'Imran Qureshi',
   ]);
-  expect(await named(band(page, 'Lukas Schmidt').getByRole('checkbox'))).toEqual(['Lukas Schmidt']);
   // Every assessed candidate shows (AIV-P1-322); no band header sits above the backed candidates.
-  expect(await named(boxes(page))).toEqual(ORDER);
+  expect(await named(boxes(page))).toEqual(PAGE_1);
   await expect(table(page).getByRole('rowgroup').nth(1).getByRole('rowheader')).toHaveCount(0);
   // The # column: a shared band reads its first and last positions; one alone in its band reads "Claims only" (AIV-P1-277).
   for (const [name, rank] of [
@@ -319,12 +322,16 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
     ['Kristine Dela Cruz', 'Tied #4–6'],
     ['Noura Al Ketbi', 'Tied #4–6'],
     ['Imran Qureshi', 'Tied #4–6'],
-    ['Lukas Schmidt', 'Claims only'],
   ] as const)
     await expect(row(page, name).getByRole('cell').nth(1)).toHaveText(rank);
   // Each row keeps its backed score, a claim counts 0 (AGENTS.md 1.6), and its exact "up to" (AIV-P1-488; the band only orders rows).
   await expect(row(page, 'Kristine Dela Cruz')).toContainText('0 of 100up to 45 if claims hold');
   await expect(row(page, 'Kristine Dela Cruz')).not.toContainText(/up to \d+–\d+/);
+  // The rest are on page 2, in order.
+  await nextPage(page);
+  expect(await named(boxes(page))).toEqual(PAGE_2);
+  expect(await named(band(page, 'Lukas Schmidt').getByRole('checkbox'))).toEqual(['Lukas Schmidt']);
+  await expect(row(page, 'Lukas Schmidt').getByRole('cell').nth(1)).toHaveText('Claims only');
 });
 
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
@@ -378,11 +385,12 @@ test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ p
   await signIn(page, { email: creator });
   const before = await writes();
   await openRanking(page, true);
-  await expect(boxes(page)).toHaveCount(8);
-  expect(await named(boxes(page))).toEqual(ORDER);
+  expect(await named(boxes(page))).toEqual(PAGE_1);
+  await nextPage(page);
+  expect(await named(boxes(page))).toEqual(PAGE_2);
   expect(await named(band(page, 'Paolo Garcia').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
   await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('Claims only');
-  await expect(page.getByText(/^Showing 8 of 8$/)).toBeVisible();
+  await expect(page.getByText('Showing 7–8 of 8 · 8 assessed')).toBeVisible();
   // The address carries no band, score or name.
   expect(new URL(page.url()).pathname).toBe(`/app/jobs/${jobId}/candidates`);
   expect(new URL(page.url()).search).toBe('');
@@ -428,18 +436,24 @@ async function openKristine(page: Page) {
     await page.getByRole('checkbox', { name: 'Suggestion' }).check();
     await page.keyboard.press('Escape');
     // Kristine, Noura and Imran share the highest claims-only band: each needs more evidence, none is "strongest".
-    for (const name of ['Kristine Dela Cruz', 'Noura Al Ketbi', 'Imran Qureshi', 'Lukas Schmidt', 'Hessa Al Mazrouei'])
+    for (const name of ['Kristine Dela Cruz', 'Noura Al Ketbi', 'Imran Qureshi', 'Hessa Al Mazrouei'])
       await expect(row(page, name).getByText(MORE, { exact: true })).toBeVisible();
     await expect(page.getByText(/Strongest on paper/)).toHaveCount(0);
     // Never a verdict, never colour alone, never the highlighter, and never the error or amber status.
     const statuses = table(page).getByText(/^(Interview|Verify first|Maybe|Needs evidence)$/);
-    // All eight assessed are in the table (AIV-P1-322), each with its suggestion.
-    await expect(statuses).toHaveCount(8);
-    for (const status of await statuses.all()) {
-      expect(await status.textContent()).not.toMatch(VERDICT);
-      await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    // All eight assessed are in the table (AIV-P1-322), each with its suggestion: six on page 1, two on page 2.
+    for (const count of [6, 2]) {
+      await expect(statuses).toHaveCount(count);
+      for (const status of await statuses.all()) {
+        expect(await status.textContent()).not.toMatch(VERDICT);
+        await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+      }
+      await expect(table(page).locator('mark')).toHaveCount(0);
+      if (count === 6) await nextPage(page);
     }
-    await expect(table(page).locator('mark')).toHaveCount(0);
+    await expect(row(page, 'Lukas Schmidt').getByText(MORE, { exact: true })).toBeVisible();
+    expect(await named(boxes(page))).toEqual(PAGE_2);
+    await page.getByRole('button', { name: 'Previous page' }).click();
     // The reason line drops its repeated lead, still calls it a claim, and still links to the cited item.
     const kristineRow = row(page, 'Kristine Dela Cruz');
     await expect(kristineRow).toContainText(
@@ -451,7 +465,7 @@ async function openKristine(page: Page) {
       /#evidence-[0-9a-f-]{36}$/,
     );
     // Everyone is still listed in the same order, and reading the ranking wrote nothing.
-    expect(await named(boxes(page))).toEqual(ORDER);
+    expect(await named(boxes(page))).toEqual(PAGE_1);
     await expectAccessible(page);
     const status = kristineRow.getByText(MORE, { exact: true });
     await expect(status).toBeVisible();

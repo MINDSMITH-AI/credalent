@@ -19,8 +19,8 @@ export function headline(rows: readonly CandidateRow[]): Headline {
   return topPick(rows) ? 'lead' : 'tied';
 }
 
-/** Rows per page of the review table. */
-export const PAGE_SIZE = 25;
+/** Rows per page of the review table: six, as the approved reference draws it ("1–6 of 22 · 1 / 4"). */
+export const PAGE_SIZE = 6;
 
 /** How many pages `count` rows take; at least one, so an empty result still reads "page 1 of 1". */
 export const pageCount = (count: number) => Math.max(1, Math.ceil(count / PAGE_SIZE));

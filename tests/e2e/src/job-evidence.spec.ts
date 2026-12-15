@@ -69,8 +69,10 @@ test('Scenario: The table for Senior AI Engineer', async ({ page }) => {
   const sara = row(page, 'Sara Al Qahtani');
   // Other specs draft or send Sara's request.
   await expect(sara).toContainText(/Not sent|Not needed|Draft ready|Sent [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/);
-  // Every candidate is listed: lower-ranked ones are never hidden (AGENTS.md 1.5).
-  expect(await matrix(page).getByRole('row').count()).toBeGreaterThanOrEqual(9);
+  // Every candidate is listed, six a page: lower-ranked ones are never hidden (AGENTS.md 1.5).
+  const range = page.getByText(/^1–6 of \d+$/);
+  expect(Number(/of (\d+)$/.exec((await range.textContent()) ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+  await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Omar');
   const omar = row(page, 'Omar Al Suwaidi');
   await expect(omar).toContainText('Sent Tue 10 Nov · no reply');
   await expectAccessible(page);

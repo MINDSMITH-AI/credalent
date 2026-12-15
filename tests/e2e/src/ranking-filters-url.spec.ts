@@ -13,7 +13,7 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(9);
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(7); // six a page and Select all
   await hydrated(page.getByRole('searchbox', { name: 'Search candidates' }));
   return table;
 }
@@ -82,5 +82,6 @@ test('Scenario: One empty message, with Clear filters', async ({ page }) => {
   await expect(page.getByText('No candidates match these filters.')).toHaveCount(1);
   await expectAccessible(page);
   await table.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(9);
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(7);
+  await expect(page.getByText('Showing 1–6 of 8 · 8 assessed')).toBeVisible();
 });

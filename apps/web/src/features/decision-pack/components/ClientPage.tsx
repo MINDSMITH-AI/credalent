@@ -16,6 +16,7 @@ import { useId, type ReactNode } from 'react';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { PAGE_CHOICES, type ClientBrand, type ClientPage as Page } from '../domain/client.ts';
 import type { ClientChoicesView, ShareDates } from '../domain/pack.ts';
+import { BrandMotif } from './BrandMotif.tsx';
 import { ClientReportRow } from './ClientReportRow.tsx';
 
 // AIV-P1-551: the client's shortlist as an agency-branded report, from the owner-approved agency reference ("Client
@@ -86,7 +87,8 @@ export function ClientPage({
       <div className="mx-auto my-0 w-full max-w-page overflow-hidden bg-surface md:my-6 md:rounded-card md:shadow-1">
         <BrandScope color={brand.color} onColor={brand.onColor}>
           <BrandStrip accent={page.accent} brand={branded}>
-            <Header className="flex flex-col gap-6 px-5 pt-6 pb-7 md:px-10">
+            <Header className="relative isolate flex flex-col gap-8 overflow-hidden px-5 pt-6 pb-8 md:px-10 md:pt-7 md:pb-9">
+              <BrandMotif className="pointer-events-none absolute -end-16 -top-1/4 -z-10 h-[165%] w-auto opacity-20 forced-colors:hidden" />
               <div className="flex flex-wrap items-center gap-3">
                 <span className={branded ? undefined : 'rounded-control ring-2 ring-on-accent'}>
                   <BrandTile
@@ -98,11 +100,11 @@ export function ClientPage({
                     brand={branded && 'inverse'}
                   />
                 </span>
-                <span className="text-section font-bold">{page.workspace}</span>
-                <span className="ms-auto text-meta font-bold tracking-wide uppercase">{t('confidential')}</span>
+                <span className="text-section font-bold tracking-tighter">{page.workspace}</span>
+                <span className="ms-auto text-meta font-bold tracking-widest uppercase">{t('confidential')}</span>
               </div>
               <div className="flex flex-col gap-1.5">
-                <H1 className="text-title font-bold tracking-tight md:text-hero">
+                <H1 className="text-masthead tracking-tighter">
                   {page.location ? ts('jobAt', { job: page.job, location: page.location }) : page.job}
                 </H1>
                 <p className="flex flex-wrap gap-x-2 text-body">
@@ -120,16 +122,23 @@ export function ClientPage({
         <Main {...(doc && { id: 'content', tabIndex: -1 })} className="flex flex-col gap-6 px-5 py-6 md:px-10">
           {page.note && (
             // The recruiter's opinion, set apart from the evidence: a signed quote, never mixed into the table.
-            <figure aria-label={t('noteLabel')} className="max-w-195 border-s-4 border-border-strong ps-4">
-              <blockquote className="font-display text-card whitespace-pre-line text-text">{page.note}</blockquote>
-              <figcaption className="mt-1.5 text-meta text-text-2">
-                {t('noteBy', { name: page.recruiter ?? ts('recruiterNoName') })}
-              </figcaption>
-            </figure>
+            <BrandScope color={brand.color} onColor={brand.onColor}>
+              <figure
+                aria-label={t('noteLabel')}
+                className={`max-w-195 border-s-4 ps-4 ${branded ? 'border-agency' : 'border-border-strong'}`}
+              >
+                <blockquote className="font-serif text-section leading-snug tracking-tight whitespace-pre-line text-text md:text-title">
+                  {page.note}
+                </blockquote>
+                <figcaption className="mt-2 text-meta text-text-2">
+                  {t('noteBy', { name: page.recruiter ?? ts('recruiterNoName') })}
+                </figcaption>
+              </figure>
+            </BrandScope>
           )}
           <section aria-labelledby={`${alertId}-count`} className="flex flex-col gap-2">
             <div className="flex flex-wrap items-baseline gap-3">
-              <H2 id={`${alertId}-count`} className="font-display text-section font-bold">
+              <H2 id={`${alertId}-count`} className="font-display text-title font-bold tracking-tight">
                 {t('count', { count })}
               </H2>
               <span className="ms-auto flex items-center gap-2 text-meta text-text-2">
