@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { authConfigured, getIdentity } from '@/server/auth';
 import { publicEntry } from '@/server/publicEntry';
 import { safeNext, signInHref, signUpPath } from '../domain/signIn';
-import { emailCheckAllowed } from './limit';
-import { startSignIn } from './startSignIn';
+import { emailCheckAllowed } from './limit.ts';
+import { startSignIn } from './startSignIn.ts';
 
 /**
  * The sign-in page's first step (AIV-P1-531): an address that has an account goes to sign-in with it as the login hint;

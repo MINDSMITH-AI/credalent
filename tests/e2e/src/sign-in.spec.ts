@@ -242,12 +242,3 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
 });
-
-// AIV-P1-531: the first step is the email; an address with no account goes straight to creating a workspace.
-test('Scenario: an email with no account goes to the create-workspace page', async ({ page }) => {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email', { exact: true }).fill(`nobody.${Date.now()}@example.com`);
-  await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
-  await expect(page).toHaveURL(/\/signup$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
-});

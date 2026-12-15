@@ -306,7 +306,8 @@ export function AppShell({
             {/* AIV-P2-029: after the theme toggle, beside the avatar, as the artboards place it. */}
             {assistant}
           </div>
-          {/* AIV-P1-228: the avatar opens the member's account page; it shows initials only. The operator has no account page: the avatar only says who is acting. */}
+          {/* AIV-P1-228: the avatar opens the member's account page and shows initials only. The operator has no
+              account page: the avatar only says who is acting. */}
           {member ? (
             <Link
               href="/app/account"

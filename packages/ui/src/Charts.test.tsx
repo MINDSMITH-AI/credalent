@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Mix, Pipeline, ScoreKey, Vbar } from './Charts.tsx';
+import { Hbar, Mix, Pipeline, ScoreKey, Vbar } from './Charts.tsx';
 import { Ring } from './Ring.tsx';
 
 afterEach(cleanup);
@@ -125,5 +125,27 @@ describe('Scenario: A claim counts zero in the backed number', () => {
     expect(container.querySelector('[data-part="backed"]')).toBeNull();
     expect(container.querySelector('[data-part="claimed"][style]')).toBeTruthy();
     expect(container.querySelector('b')?.textContent).toBe('0');
+  });
+});
+
+describe('Hbar', () => {
+  const rows = [
+    { label: 'CVs received', value: 40, text: '40' },
+    { label: 'Interview', value: 1, text: '1' },
+    { label: 'Maybe', value: 0, text: '0' },
+  ];
+
+  // SAFETY: mutation check: the 3 % floor removed -> failed
+  it('prints every number and keeps a sliver for a small non-zero value, none for zero', () => {
+    const { container } = render(<Hbar rows={rows} max={40} unavailableLabel="x" />);
+    expect(screen.getByText('CVs received').closest('li')?.textContent).toContain('40');
+    const widths = [...container.querySelectorAll('li span[aria-hidden] > span')].map(
+      (bar) => (bar as HTMLElement).style.width,
+    );
+    expect(widths).toEqual(['100%', '3%', '0%']);
+  });
+
+  it('refuses a value above max, loud outside production', () => {
+    expect(() => render(<Hbar rows={rows} max={10} unavailableLabel="x" />)).toThrow('Hbar: values out of range');
   });
 });

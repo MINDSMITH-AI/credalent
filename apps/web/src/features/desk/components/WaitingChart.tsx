@@ -21,7 +21,7 @@ export function WaitingChart({ ages }: { ages: number[] }) {
       <Vbar
         max={Math.max(...counts)}
         unavailableLabel={notYet}
-        bars={counts.map((value, i) => ({ label: labels[i] ?? '', value, text: String(value), tone: 'on' as const }))}
+        bars={counts.map((value, i) => ({ label: labels[i] ?? '', value, text: String(value) }))}
       />
       <ValueBasis basis="observed" label={observed} />
     </Card>

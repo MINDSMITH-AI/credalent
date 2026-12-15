@@ -131,6 +131,44 @@ export function Vbar({ bars, max = 100, unavailableLabel }: VbarProps) {
   );
 }
 
+export type HbarRow = {
+  /** The row's word, from i18n: "CVs received". */
+  label: string;
+  /** The value, 0 to `max`: the bar's length. */
+  value: number;
+  /** The value as printed at the end of the row, formatted by the caller. */
+  text: string;
+};
+
+export type HbarProps = {
+  rows: HbarRow[];
+  /** The value of a full-length bar. */
+  max: number;
+  unavailableLabel: string;
+};
+
+/** Labelled horizontal bars in ink, each printing its number, so length is never the only signal (a bar of 0 draws no fill). */
+export function Hbar({ rows, max, unavailableLabel }: HbarProps) {
+  if (!(max > 0 && rows.every((r) => r.value >= 0 && r.value <= max))) return refuse('Hbar', unavailableLabel);
+  return (
+    <ul className="flex flex-col gap-2">
+      {rows.map((row) => (
+        <li key={row.label} className="flex items-center gap-2 text-meta">
+          <span className="w-30 flex-none text-text-2">{row.label}</span>
+          <span aria-hidden="true" className="h-2.5 min-w-0 flex-1 rounded-full bg-border">
+            {/* A non-zero value keeps a visible sliver, so one CV in forty is not drawn as none. */}
+            <span
+              className="block h-full rounded-full bg-text-2"
+              style={{ width: `${row.value > 0 ? Math.max(3, (row.value / max) * 100) : 0}%` }}
+            />
+          </span>
+          <span className="w-8 flex-none text-end font-bold text-text tabular-nums">{row.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export type PipelineStage = {
   /** The stage: "Evidence checked", from i18n. */
   label: string;
