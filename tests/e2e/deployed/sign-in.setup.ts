@@ -11,7 +11,7 @@ const password = process.env['E2E_RECRUITER_PASSWORD'];
 setup('sign in through Entra', async ({ page }) => {
   expect(email && password, 'E2E_RECRUITER_EMAIL and E2E_RECRUITER_PASSWORD are not set').toBeTruthy();
   await page.goto('/sign-in');
-  // Credalent's own first step (AIV-P1-531): the email decides the route and is not passed on, so the tenant asks again.
+  // Credalent's own first step (AIV-P1-531): the email decides the route and goes to the tenant as its login hint (its own box is then prefilled).
   await page.getByLabel('Email', { exact: true }).fill(email ?? '');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
   // Credalent's own Email box also matches the tenant's locator below, so leave this page first.

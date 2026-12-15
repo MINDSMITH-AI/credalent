@@ -8,6 +8,9 @@ import { expectAccessible, tabTo } from './gallery.ts';
 // Synthetic people only (docs/00-product/personas.md).
 
 const PIA = 'pia.platform@example.com';
+// The mocked tenant (playwright.config.ts): the sign-in sends it the typed email as `login_hint`, as the real tenant gets
+// it (owner decision, 15 Dec 2026). Every other request URL must still hold no email.
+const TENANT_ORIGIN = 'http://localhost:3299';
 const cookie = async (context: BrowserContext, name: string) => (await context.cookies()).find((c) => c.name === name);
 
 async function expectConsole(page: Page) {
@@ -157,7 +160,11 @@ test('Scenario: No operator email reaches URLs', async ({ page }) => {
   await signIn(page, { email: 'alex@example.com' });
   await expectRefused(page);
   expect(urls.length).toBeGreaterThan(0);
-  expect(urls.filter((url) => /pia\.platform|example\.com/i.test(decodeURIComponent(url)))).toEqual([]);
+  expect(
+    urls
+      .filter((url) => new URL(url).origin !== TENANT_ORIGIN)
+      .filter((url) => /pia\.platform|example\.com/i.test(decodeURIComponent(url))),
+  ).toEqual([]);
 });
 
 // SAFETY: mutation check: removed `await platformOperator()` from the /ops layout and page -> the 403 test failed.
