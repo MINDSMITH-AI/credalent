@@ -206,7 +206,10 @@ test('Scenario: Sign out', async ({ page, context }) => {
   const authorize = page.waitForRequest((request) => new URL(request.url()).pathname === '/authorize');
   await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
-  expect(new URL((await authorize).url()).searchParams.get('prompt')).toBe('login');
+  const params = new URL((await authorize).url()).searchParams;
+  expect(params.get('prompt')).toBe('login');
+  // The typed address opens the tenant's page already filled (AGENTS.md 1.2 exception, 15 Dec 2026).
+  expect(params.get('login_hint')).toBe('alex@example.com');
 });
 
 test('Scenario: The session lives only in a secure cookie', async ({ page, context }) => {
