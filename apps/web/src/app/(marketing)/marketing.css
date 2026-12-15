@@ -468,7 +468,7 @@
     width: 89%;
     position: relative;
     margin: auto;
-    padding-top: clamp(245px, 42vw, 316px);
+    padding-top: 144px;
     padding-bottom: 28px;
   }
   .mk-sample {
@@ -478,13 +478,14 @@
   .mk-photo {
     position: relative;
     grid-area: 2/1;
-    height: clamp(426px, 76vw, 565px);
-    width: 100%;
+    width: 180px;
+    height: 180px;
+    margin-inline: auto;
+    border-radius: 50%;
+    border: 4px solid var(--surface);
+    box-shadow: var(--shadow-float);
     overflow: hidden;
-    mask-image: linear-gradient(transparent, currentColor 13%, currentColor 78%, transparent);
-  }
-  .mk-photo img {
-    object-position: 67% top;
+    mask-image: none;
   }
   .mk-benefits {
     grid-template-columns: 1fr;
@@ -607,13 +608,16 @@
   .mk-photo img {
     animation: mk-arrive calc(var(--motion-duration) * 10) var(--motion-ease) both;
   }
-  .mk-pitch > *,
+  @media (min-width: 801px) {
+    .mk-pitch h1 {
+      animation: mk-rise var(--entrance) var(--motion-ease) var(--motion-duration) both;
+    }
+  }
+  .mk-pitch > :not(h1),
   .mk-float {
     animation: mk-rise var(--entrance) var(--motion-ease) both;
   }
-  .mk-pitch h1 {
-    animation-delay: var(--motion-duration);
-  }
+
   .mk-lead {
     animation-delay: calc(2 * var(--motion-duration));
   }

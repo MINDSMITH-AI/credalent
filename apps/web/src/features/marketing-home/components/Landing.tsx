@@ -1,4 +1,5 @@
 // AIV-P1-531: the approved public design supersedes the separate R-Website and CHome hero and value layouts.
+// On phones the headline renders immediately and a compact portrait leaves more room for the example (AIV-P1-531).
 // The portraits are decorative, fictional illustrations. No applicant image or job data is requested here.
 import { Tile } from '@credalent/ui';
 import {
@@ -26,20 +27,23 @@ type HeroProps = {
   children: ReactNode;
 };
 export function Hero({ candidate, eyebrow, headline, lead, note, actions, children }: HeroProps) {
+  const photo = candidate ? '/brand/talent' : '/brand/hiring';
   const Icon = candidate ? BriefcaseBusiness : Layers;
   const Check = candidate ? CircleCheck : ShieldCheck;
   return (
     <section className="mk-hero">
-      <div className="mk-photo">
+      <picture className="mk-photo">
+        <source media="(max-width: 800px)" srcSet={`${photo}-small.webp`} />
         <Image
           alt=""
-          src={candidate ? '/brand/talent.webp' : '/brand/hiring.webp'}
+          src={`${photo}.webp`}
           width={1536}
           height={1024}
           unoptimized
-          preload
+          loading="eager"
+          fetchPriority="high"
         />
-      </div>
+      </picture>
       <div className={`${column} mk-stage`}>
         <div className="mk-pitch">
           <p className="mk-kicker">
