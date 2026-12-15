@@ -783,14 +783,17 @@ describe('Feature: Aggregate AI quality in telemetry (AIV-P1-125)', () => {
 
 describe('formatSources layout (AIV-P1-549)', () => {
   const base: Source = { id: 'a', kind: 'cv', text: 'Staff Engineer\nBased in Dubai.\nBuilt a gate.' };
-  const noisy: Source = { ...base, text: 'Staff  Engineer \r\n\r\n\n Based in\u00a0Dubai.\t\n\nBuilt a gate.\n\n' };
+  const noisy: Source = { ...base, text: 'Staff  Engineer \r\n\r\n\nBased in\u00a0Dubai.\t\n\nBuilt a gate.\n\n' };
 
+  // SAFETY: mutation check: formatSources without tidyLayout -> this test failed
   it('gives the model the same text whatever blank lines, space runs or line endings the CV has', () => {
     expect(formatSources([noisy], true)).toBe(formatSources([base], true));
   });
 
-  // SAFETY: mutation check: formatSources without tidyLayout -> the first test failed
-  it('keeps line breaks, so a list item stays a boundary', () => {
+  it("keeps line breaks and a line's indentation", () => {
+    expect(formatSources([{ ...base, text: 'def f():\n\n    return  1 \n' }], true)).toContain(
+      'def f():\n    return 1\n',
+    );
     expect(formatSources([base], true)).toContain('Staff Engineer\nBased in Dubai.\nBuilt a gate.');
   });
 

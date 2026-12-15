@@ -111,16 +111,17 @@ export class InvalidCitation extends Error {
 export const sourceLabel = (index: number) => `S${index + 1}`;
 
 /**
- * The text as the model reads it, without layout that means nothing: line endings, space runs, a line's edge spaces and
+ * The text as the model reads it, without layout that means nothing: line endings, space runs, a line's trailing spaces and
  * blank lines (live, one blank line moved a mapped level by up to 2). findQuote reads whitespace as one, so a quote of the
- * tidied text still resolves to offsets in the stored text. Line breaks stay: a quote never crosses a list item.
+ * tidied text still resolves to offsets in the stored text. A line's leading indentation stays (it is nesting in code,
+ * columns in a table). Line breaks stay: a quote never crosses a list item.
  * shortcut: Unicode form is left as written (offsets are in the stored text); fold it if a variant moves a grade.
  */
-export const tidyLayout = (text: string) =>
+const tidyLayout = (text: string) =>
   text
     .split(/\r\n|\r|\n/)
-    .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
+    .filter((line) => line.trim())
+    .map((line) => line.replace(/\S.*$/, (rest) => rest.replace(/\s+/g, ' ').trimEnd()))
     .join('\n');
 
 /**
