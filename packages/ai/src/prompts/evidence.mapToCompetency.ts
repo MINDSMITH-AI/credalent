@@ -100,4 +100,5 @@ export const mapToCompetencyRequest = (competencies: readonly RubricCompetencyIn
   schema: mapToCompetencySchema,
   sources,
   dropInvalidCitations: true,
+  tidyLayout: true,
 });

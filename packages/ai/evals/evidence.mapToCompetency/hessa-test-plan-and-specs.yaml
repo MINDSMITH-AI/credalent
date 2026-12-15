@@ -51,7 +51,7 @@ expected:
     links[*].label: [submitted]
 recorded:
   promptVersion: evidence.mapToCompetency@7
-  promptHash: 51be1fea94ba
+  promptHash: ecb28a839d3e
   output:
     links:
       - competencyId: c-strategy
@@ -71,22 +71,15 @@ recorded:
         strength: strong
         label: submitted
         level: 5
-        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
+        limit: This evidence does not show the scale of the test suite or its adoption beyond this project.
         citations:
           - sourceId: S1
-            quote: test('rejects an order with an expired card and leaves stock unchanged'
+            quote: test('rejects an order with an expired card and leaves stock unchanged', async ({ request }) => {
             start: 679
-            end: 750
-        claim: false
-      - competencyId: c-design
-        strength: strong
-        label: submitted
-        level: 5
-        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
-        citations:
+            end: 776
           - sourceId: S1
-            quote: test('pays by card and shows the receipt'
+            quote: test('pays by card and shows the receipt', async ({ page }) => {
             start: 1062
-            end: 1103
+            end: 1126
         claim: false
     changes: []
