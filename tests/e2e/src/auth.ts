@@ -27,8 +27,16 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
   const button = options.button ?? 'Continue with email';
   // Stays on a sign-in page a redirect already opened, so its `next` is kept.
   if (options.from || !page.url().includes('/sign-in')) await page.goto(from);
-  await page.getByRole('button', { name: button, exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
+  const tenant = page.getByRole('heading', { name: 'Mock tenant sign-in' });
+  if (button === 'Continue with email') {
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByRole('button', { name: button, exact: true }).click();
+    // An address with no account is sent to /signup (AIV-P1-531), whose link goes on to the same tenant page.
+    const signUp = page.getByRole('link', { name: button, exact: true });
+    await tenant.or(signUp).first().waitFor();
+    if (await signUp.isVisible()) await signUp.click();
+  } else await page.getByRole('button', { name: button, exact: true }).click();
+  await expect(tenant).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   if (options.name) await page.getByLabel('Name', { exact: true }).fill(options.name);
   if (!verified) await page.getByLabel('Email verified').uncheck();

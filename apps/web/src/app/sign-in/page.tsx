@@ -4,7 +4,7 @@ import { mintMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { proofLabels } from '../proofLabels.tsx';
 import { SignInForm } from '@/features/sign-in/components/SignInForm.tsx';
 import { isSettingsStepUp, safeNext, safeSettingsNext, signInError } from '@/features/sign-in/domain/signIn.ts';
-import { startSignIn } from '@/features/sign-in/services/startSignIn.ts';
+import { continueWithEmail } from '@/features/sign-in/services/continueWithEmail.ts';
 import { googleConfigured } from '@/server/auth';
 import { candidateSignedIn } from '@/features/candidate-sign-in/services/candidateSignedIn.ts';
 import { pilotMode } from '@/server/flags';
@@ -27,7 +27,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
   const candidate = !pilotMode() && (await candidateSignedIn());
   return (
     <SignInForm
-      action={startSignIn}
+      action={continueWithEmail}
       next={forSettings ? safeSettingsNext(next) : safeNext(next)}
       error={errorKey && t(forSettings ? 'signIn.errors.settingsMfaRequired' : `signIn.errors.${errorKey}`)}
       google={googleConfigured()}
@@ -41,6 +41,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
         proof: proofLabels(t),
         title: t('signIn.heading'),
         lead: t('signIn.lead'),
+        email: t('signIn.email'),
         passwordNote: t('signIn.passwordNote'),
         errorLead: t('signIn.errorLead'),
         remember: t('signIn.remember'),

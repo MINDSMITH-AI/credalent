@@ -56,9 +56,20 @@ a:focus:hover {
   html:not([dir='rtl']) .ext-vertical-split-main-section > * {
     direction: ltr;
   }
-  /* !important: Entra's own atomic class sets the form cell to vertical-align: top and wins otherwise. */
-  .ext-vertical-split-main-section > * {
-    vertical-align: middle !important;
+  /* Flex, not table cells: a table cell centres only when the table fills the viewport, and the card sat near the top.
+     min-height fills the screen, the image keeps stretching and the form cell centres the card both ways (AIV-P1-531). */
+  .ext-vertical-split-main-section {
+    display: flex !important;
+    min-height: 100vh;
+    width: 100%;
+  }
+  .ext-vertical-split-main-section > :not(.ext-vertical-split-background-image-container) {
+    flex: 1 1 50%;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 16px;
   }
   .ext-vertical-split-background-image-container {
     width: 50%;

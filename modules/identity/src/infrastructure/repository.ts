@@ -20,6 +20,7 @@ export function identityStore(tx: Tx): IdentityStore {
       return row ?? null;
     },
     findById: (id) => findBy(eq(user.id, id)),
+    findByEmail: (email) => findBy(eq(user.email, email)),
     async findOrInsertByEmail(values) {
       const inserted = await tx
         .insert(user)
