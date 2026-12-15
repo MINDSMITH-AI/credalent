@@ -103,8 +103,8 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
       const onJob = ranking.status === 'ranked' ? onJobRanking(ranking.rows, applicants) : [];
       const row = onJob.find((r) => r.candidateId === candidateId);
       const fit: RoleFit =
-        applicant.stage === 'removed'
-          ? { status: 'removed' }
+        applicant.stage === 'removed' || applicant.stage === 'withdrawn'
+          ? { status: applicant.stage }
           : ranking.status === 'awaiting_rubric'
             ? { status: 'awaiting_rubric' }
             : row && !row.notYetScored

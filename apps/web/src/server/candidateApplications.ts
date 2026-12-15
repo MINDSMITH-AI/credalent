@@ -20,6 +20,7 @@ import {
 } from '@credalent/candidates/composition';
 import type { Tx } from '@credalent/db/client';
 import { withWorkspace } from '@credalent/db/with-workspace';
+import { log } from '@credalent/observability';
 import type { PortalKey } from '@credalent/evidence';
 import { credalentSender } from '@credalent/notifications';
 import { readApplicationStageAsSystem, withdrawApplicationAsSystem } from '@credalent/intake/composition';
@@ -64,13 +65,14 @@ export const withdrawMine = (userId: string, applicationId: string) =>
  * it with the candidate as approver, so its erasure participants run; the account goes last. `verifiedEmail` is
  * identity's, never typed.
  */
-export const deleteMine = (userId: string, verifiedEmail: string) => {
+export const deleteMine = async (userId: string, verifiedEmail: string): Promise<void> => {
   const audit = createAudit(getDb());
-  return deleteMyAccount(
+  const { skipped } = await deleteMyAccount(
     {
       accounts: getCandidateAccounts(),
       inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
+      emailOnFile: personHasEmailAsSystem,
       startErasure: async (tx, workspaceId, personId) => {
         const now = new Date();
         await recordDeletionRequest(tx, workspaceId, personId, audit, now, 'candidate site');
@@ -80,6 +82,9 @@ export const deleteMine = (userId: string, verifiedEmail: string) => {
     userId,
     verifiedEmail,
   );
+  // shortcut: an operator resolves each skipped link (a record that may be someone else's) from this log line, by ids.
+  for (const { linkId, workspaceId } of skipped)
+    log.warn({ area: 'candidate-delete', linkId, workspaceId }, 'erasure link skipped after an undone merge');
 };
 
 /**

@@ -212,7 +212,7 @@ export async function withdrawApplicationAsSystem(
       subject: { type: 'application', id: applicationId },
       note: 'Withdrawn by the candidate',
       before: { stage: found.stage },
-      after: { stage: 'withdrawn', jobId: found.jobId },
+      after: { stage: 'withdrawn', jobId: found.jobId, candidateId },
     },
   );
   return true;

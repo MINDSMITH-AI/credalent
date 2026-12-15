@@ -181,6 +181,7 @@ export const deletionRequest = candidates
       // AIV-P1-406: the person who approved it (a member, an operator or the candidate, by opaque id; who in the audit
       // log), and when every erasure participant had reported. Nothing is erased before `approved_at`.
       approvedAt: timestamp('approved_at', { withTimezone: true }),
+      // A candidate who approves their own erasure (AIV-P3-014) is recorded by their person id in this workspace.
       approvedBy: uuid('approved_by'),
       // Every record of the person at approval (AIV-P1-406): the one asked about, the record its merges lead to, and
       // every record merged into that one, through chains. Fixed then, so a participant retried after the person rows

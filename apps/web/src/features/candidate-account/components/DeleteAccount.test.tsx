@@ -2,6 +2,7 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DeleteAccountModel } from '../domain/deleteAccount.ts';
@@ -50,6 +51,18 @@ describe('Delete my account and data (AIV-P3-014)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete my account and data' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('alert').textContent).toBe('This is not the email you signed in with.');
-    expect(dialog.getByLabelText('Type your email to confirm').getAttribute('aria-invalid')).toBe('true');
+    const field = dialog.getByLabelText('Type your email to confirm');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(dialog.getByRole('alert').id);
+  });
+
+  it('Escape closes the dialog and returns focus to the button that opened it', async () => {
+    show();
+    const open = screen.getByRole('button', { name: 'Delete my account and data' });
+    await userEvent.click(open);
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(open);
   });
 });

@@ -6,6 +6,8 @@ import type { MyApplicationsPorts } from './myApplications.ts';
 // holds, then the account goes. Only linked workspaces are told: an email on file elsewhere is never searched for.
 
 export type DeleteAccountPorts = Pick<MyApplicationsPorts, 'inWorkspace' | 'survivingPerson'> & {
+  /** Whether the verified email is one of the person's email identifiers (candidates' `personHasEmailAsSystem`). */
+  emailOnFile: (tx: Tx, workspaceId: string, personId: string, email: string) => Promise<boolean>;
   accounts: Pick<
     CandidateAccountsContract,
     'withAccount' | 'linkGuestApplications' | 'listMyWorkspaceLinks' | 'eraseMyAccount'
@@ -27,27 +29,29 @@ export type DeleteAccountPorts = Pick<MyApplicationsPorts, 'inWorkspace' | 'surv
 // This starts PersonErasureRequested.v1 (AIV-P1-406) per workspace rather than the ticket's CandidateErasureRequested.v1:
 // the same opaque ids (that workspace and its candidate), written in the workspace's own outbox by the use case that
 // already handles approval, progress and idempotence, so no second event and consumer are needed.
-// shortcut: a link whose merge was undone since it was made erases the record it was made to; follow the split to the
-// candidate's own record if a recruiter ever reports one erased wrongly.
+// shortcut: a link whose merge was undone since it was made, to a record without her verified email, is skipped and
+// returned (opaque ids) for the caller to log: that record may be someone else's, so an operator resolves it by hand.
 export async function deleteMyAccount(
   ports: DeleteAccountPorts,
   accountId: string,
   verifiedEmail: string,
-): Promise<void> {
+): Promise<{ skipped: { linkId: string; workspaceId: string }[] }> {
   const { accounts } = ports;
   const links = await accounts.withAccount(accountId, async (ctx) => {
     await accounts.linkGuestApplications(ctx, verifiedEmail);
     return accounts.listMyWorkspaceLinks(ctx);
   });
+  const skipped: { linkId: string; workspaceId: string }[] = [];
   // One link per application, so a person can repeat: the request is one per person in a workspace, so a repeat
   // starts nothing more.
-  for (const { workspaceId, workspaceCandidateId, createdAt } of links)
-    await ports.inWorkspace(workspaceId, async (tx) =>
-      ports.startErasure(
-        tx,
-        workspaceId,
-        (await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, createdAt)) ?? workspaceCandidateId,
-      ),
-    );
+  for (const { id, workspaceId, workspaceCandidateId, createdAt } of links)
+    await ports.inWorkspace(workspaceId, async (tx) => {
+      const person = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, createdAt);
+      // SAFETY: after an undone merge the linked record may be another person's: erase it only if her email is on it.
+      if (person || (await ports.emailOnFile(tx, workspaceId, workspaceCandidateId, verifiedEmail)))
+        await ports.startErasure(tx, workspaceId, person ?? workspaceCandidateId);
+      else skipped.push({ linkId: id, workspaceId });
+    });
   await accounts.withAccount(accountId, (ctx) => accounts.eraseMyAccount(ctx));
+  return { skipped };
 }

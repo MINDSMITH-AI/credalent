@@ -38,12 +38,13 @@ export function DeleteAccount({ model }: { model: DeleteAccountModel }) {
               autoComplete="email"
               value={model.email}
               aria-invalid={model.error === 'mismatch' || undefined}
+              aria-describedby={model.error ? `${id}-error` : undefined}
               onChange={(event) => model.onEmail(event.target.value)}
             />
           </div>
           <DialogFooter>
             {model.error && (
-              <p role="alert" className="w-full text-meta font-bold text-err-text">
+              <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
                 {t(model.error)}
               </p>
             )}

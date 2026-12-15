@@ -633,7 +633,7 @@
       "confirm": "Delete my account and data",
       "deleting": "Deleting…",
       "mismatch": "This is not the email you signed in with.",
-      "failed": "Your account could not be deleted. Try again.",
+      "failed": "Your account could not be fully deleted yet. Try again to finish it.",
       "cancel": "Cancel",
       "close": "Close",
       "deletedTitle": "Account deleted",
@@ -3571,10 +3571,7 @@
     "title": "Application links",
     "direct": "Direct link",
     "linkedin": "LinkedIn link",
-    "copy": {
-      "direct": "Copy direct link",
-      "linkedin": "Copy LinkedIn link"
-    },
+    "copy": { "direct": "Copy direct link", "linkedin": "Copy LinkedIn link" },
     "copied": "{which} copied.",
     "copyFailed": "The link was not copied. Select it and copy it by hand.",
     "help": "Copy the LinkedIn application link and use it as the external application website when posting this job on LinkedIn. Applications received through this link will be labelled LinkedIn in your Inbox and on this job. Credalent does not post to LinkedIn for you.",

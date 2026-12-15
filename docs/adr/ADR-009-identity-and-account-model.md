@@ -56,7 +56,7 @@ Two identity systems would also mean two sets of user flows, secrets and sign-in
 - **Separate data.** Recruiter-side data hangs off workspace memberships (`workspaces`). The candidate's own data hangs off the candidate account (`candidate-accounts`). Both point at the identity user id, and neither reads the other.
 - **Nothing on the recruiter side reveals that a recruiter is also a candidate.** No recruiter-side module imports `candidate-accounts`, and `identity` offers recruiter code no "is a candidate" lookup.
 - **A candidate's profile reaches a workspace only with consent**, when the candidate applies to that workspace's job or answers its evidence request. At that point `candidate-accounts` records a link (account → workspace, workspace candidate id, reason, consent). The workspace receives only what the candidate submitted. It never receives the account id or the rest of the profile.
-- **Deletion requests propagate** to every workspace in the account's links, as `CandidateErasureRequested.v1` events carrying opaque ids (AIV-P3-014).
+- **Deletion requests propagate** to every workspace in the account's links, and only those (AIV-P3-014): the candidate site records and approves the person's deletion request in each linked workspace's own transaction (candidates' `recordDeletionRequest` and `approveErasure`, the candidate as approver), which writes `PersonErasureRequested.v1` with opaque ids for the erasure participants (AIV-P1-406). The account, its consents and links go last. Amended 15 Dec 2026: a direct call replaces the planned `CandidateErasureRequested.v1` event, as the approval, progress and idempotence already live with the request.
 
 ### 5. Recruiter pricing is decided later
 

@@ -63,6 +63,15 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
   await expect(row).toContainText('Received');
   await expect(page.getByText('Huda, you have 1 application in progress.')).toBeVisible();
 
+  // "Delete my account and data" asks for the email first; axe on its dialog, then Cancel deletes nothing. Deleting is
+  // proven in tests/integration/src/candidate-erasure.test.ts.
+  await page.getByRole('button', { name: 'Delete my account and data' }).click();
+  const deletion = page.getByRole('dialog', { name: 'Delete your account and data?' });
+  await expect(deletion.getByLabel('Type your email to confirm')).toBeVisible();
+  await expectAccessible(page);
+  await deletion.getByRole('button', { name: 'Cancel' }).click();
+  await expect(deletion).toBeHidden();
+
   // The keyboard path: the row's link opens the job.
   await page.getByRole('link', { name: 'View job: Senior AI Engineer' }).focus();
   await page.keyboard.press('Enter');

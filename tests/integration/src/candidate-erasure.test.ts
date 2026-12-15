@@ -299,3 +299,55 @@ describe('Feature: Delete my account and data (AIV-P3-014)', () => {
     expect(await memberships()).toEqual(kept);
   });
 });
+
+describe('Delete my account and data: the hard cases (AIV-P3-014)', () => {
+  // Layla's record Y was wrongly merged into Huda's X in Gulf Talent Partners; Layla's answer linked her account to X;
+  // the merge has since been undone. X is Huda's again.
+  // SAFETY: mutation check: deleteMyAccount fell back to the linked record without the email check -> this test failed (a deletion request for Huda)
+  it('a link whose merge was undone never erases the other person: it is skipped', async () => {
+    const LAYLA = '0190d4a2-0000-7000-8000-00000000c515';
+    const huda = await personIn(GULF, 'Huda Al Mansoori', 'huda.almansoori@example.com');
+    const layla = await personIn(GULF, 'Layla Haddad', 'layla.haddad@example.com');
+    const hour = new Date(NOW.getTime() - 3_600_000).toISOString();
+    await admin.execute(sql`insert into candidates.merge (id, workspace_id, survivor_id, merged_id, reason, automatic,
+      merged_at, undo_until, moved, undone_at, undone_by, undo_reason) values (gen_random_uuid(), ${GULF}, ${huda},
+      ${layla}, 'same email', false, ${hour}::timestamptz, ${NOW.toISOString()}::timestamptz, '{}'::jsonb,
+      ${NOW.toISOString()}::timestamptz, ${nadia}, 'two people')`);
+    await link(LAYLA, GULF, huda, GULF_JOB, true);
+    await deleteMine(LAYLA, 'layla.haddad@example.com');
+    expect(
+      await admin.execute(sql`select 1 from candidates.deletion_request where candidate_id in (${huda}, ${layla})`),
+    ).toHaveLength(0);
+    expect(await rowsHolding(GULF, 'huda.almansoori@example.com')).toContain('candidates.person_identifier');
+    expect(await accountRows(LAYLA)).toBe(0);
+  });
+
+  // SAFETY: mutation check: erased the account before starting the workspaces' erasures -> this test failed (no account left to retry)
+  it('a failure part-way keeps the account and its links; trying again finishes, without starting anything twice', async () => {
+    const DANIEL = '0190d4a2-0000-7000-8000-00000000c516';
+    const email = 'daniel.reyes@example.com';
+    const inDemo = await personIn(demo, 'Daniel Reyes', email);
+    const inGulf = await personIn(GULF, 'Daniel Reyes', email);
+    await link(DANIEL, demo, inDemo, sara.applications[0]?.jobId ?? GULF_JOB);
+    await link(DANIEL, GULF, inGulf, GULF_JOB, true);
+    await admin.execute(sql`create function candidates.refuse_request() returns trigger language plpgsql as $$
+      begin if new.workspace_id = ${sql.raw(`'${GULF}'`)} then raise exception 'database unavailable'; end if; return new;
+      end $$`);
+    await admin.execute(sql`create trigger refuse_request before insert on candidates.deletion_request
+      for each row execute function candidates.refuse_request()`);
+    try {
+      await expect(deleteMine(DANIEL, email)).rejects.toThrow();
+    } finally {
+      await admin.execute(sql`drop trigger refuse_request on candidates.deletion_request`);
+      await admin.execute(sql`drop function candidates.refuse_request()`);
+    }
+    expect(await accountRows(DANIEL)).toBeGreaterThan(0);
+    await deleteMine(DANIEL, email);
+    expect(await accountRows(DANIEL)).toBe(0);
+    const started = await admin.execute<{ workspace_id: string }>(
+      sql`select workspace_id from candidates.outbox where type = ${PersonErasureRequestedV1.type}
+        and payload ->> 'personId' in (${inDemo}, ${inGulf})`,
+    );
+    expect(started.map((r) => r.workspace_id).toSorted()).toEqual([demo, GULF].toSorted());
+  });
+});
