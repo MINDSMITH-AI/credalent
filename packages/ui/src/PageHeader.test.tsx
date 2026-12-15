@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PageHeader } from './PageHeader.tsx';
@@ -9,5 +11,13 @@ describe('PageHeader', () => {
     expect(screen.getByText('Every open role').className.split(' ')).toEqual(
       expect.arrayContaining(['text-meta', 'text-text-3']),
     );
+  });
+
+  // jsdom has no cascade: guard the source. Tailwind merges this rule with .hidden, so a bare :has() here beats lg:flex
+  // and hides the whole sidebar at desktop width.
+  // SAFETY: mutation check: :where() removed from hidden-without-controls -> failed
+  it('keeps hidden-without-controls at one-class specificity so lg:flex still wins', () => {
+    const css = readFileSync(join(__dirname, 'styles.css'), 'utf8');
+    expect(css).toMatch(/&:where\(:not\(:has\(button, a, input, select\)\)\)/);
   });
 });

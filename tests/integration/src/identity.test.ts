@@ -316,3 +316,11 @@ describe('revokeSessions', () => {
     expect(await identity.sessionsValidAfter('0190d4a2-0000-7000-8000-00000000ffff')).toBeNull();
   });
 });
+
+describe('emailExists', () => {
+  it('AIV-P1-531: true for a stored address in any case or padding, false for an unknown one', async () => {
+    await identity.upsertUserFromIdToken(token({ subject: 'exists-1', email: 'known@example.com' }));
+    expect(await identity.emailExists('  Known@Example.com ')).toBe(true);
+    expect(await identity.emailExists('nobody@example.com')).toBe(false);
+  });
+});

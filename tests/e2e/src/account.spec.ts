@@ -8,7 +8,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-382, a J1 step: the recruiter opens Your account from the labelled entry in the top bar and sees her profile:
+// AIV-P1-382, a J1 step: the recruiter opens Your account from the avatar in the top bar and sees her profile:
 // display name (editable), email (read only), the workspace's time zone and language (read only, and says so). Saving
 // the name shows it across the workspace and is audited with her id and no name. With no connected apps the section
 // shows the Packs empty state. Her email is never in the address or the page title. The save's gate and transaction:

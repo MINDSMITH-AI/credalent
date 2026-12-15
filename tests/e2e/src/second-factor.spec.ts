@@ -104,6 +104,7 @@ test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async
     [candidate, '/candidates/sign-in'],
   ] as const) {
     await page.goto(from);
+    if (from === '/sign-in') await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
     await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
   }

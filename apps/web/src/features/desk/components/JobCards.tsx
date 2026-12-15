@@ -25,6 +25,7 @@
 //   view) and its accessible name adds the job;
 // - the CVs line adds " · N assessed" (omitted with none): the ranking's count, so the Desk, Jobs and Candidates agree
 //   (AIV-P1-321); the board does not draw it;
+// - the page puts this card in a right rail from 1280 px up, and each title links to the job's candidates (owner, 15 Dec 2026);
 // - the cards wrap to one column on narrow screens instead of a fixed two-column grid;
 // - with no open job, a line under "No open jobs yet." switches to the demo workspace ("See a filled job in the demo
 //   workspace Meridian Talent"): the board does not draw it; it is the owner's decision on AIV-P1-294 (AIV-P1-295). It
@@ -34,6 +35,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Card, CardHead, Empty, Mix, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { Score } from '@/features/ranking';
 import { SUGGESTIONS } from '@/features/ranking/domain/simple.ts';
 import { nextStepHref, type DemoWorkspace, type JobCard } from '../domain/desk.ts';
@@ -56,6 +58,17 @@ function Legend({ counts }: { counts: JobCard['counts'] }) {
   );
 }
 
+/** The title goes straight to the job's candidates (owner, 15 Dec 2026: from the desk, one click to the job). */
+function Title({ job }: { job: JobCard }) {
+  return (
+    <h3 className="text-card font-bold">
+      <Link href={jobPageHref(job.jobId, 'candidates') as Route} className="hover:underline">
+        {job.title}
+      </Link>
+    </h3>
+  );
+}
+
 function Row({ job }: { job: JobCard }) {
   const t = useTranslations('desk.simple');
   const observed = useTranslations('ranking')('observed');
@@ -75,7 +88,7 @@ function Row({ job }: { job: JobCard }) {
   if (total === 0 || job.best === null)
     return (
       <li className="flex flex-col gap-2 border-t border-border px-6 py-4">
-        <h3 className="text-card font-bold">{job.title}</h3>
+        <Title job={job} />
         <span className="text-meta text-text-2">{t('noBest')}</span>
         <div className="mt-1">{link}</div>
       </li>
@@ -84,7 +97,7 @@ function Row({ job }: { job: JobCard }) {
   return (
     <li className="flex flex-col gap-3.5 border-t border-border px-6 py-4">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h3 className="text-card font-bold">{job.title}</h3>
+        <Title job={job} />
         <span className="text-meta text-text-2">
           {job.client
             ? t('clientCvs', { client: job.client, count: job.cvs, assessed: job.assessed })

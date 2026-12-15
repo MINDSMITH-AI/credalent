@@ -36,6 +36,15 @@ const QA: JobCard = {
 
 const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
 
+describe('Scenario: A job title goes straight to the job', () => {
+  // SAFETY: mutation check: Title rendered as plain text -> failed
+  it('links the title of an assessed job and of one nobody is assessed on to its candidates', () => {
+    show([QA, { ...QA, jobId: 'new', title: 'Data Analyst', best: null, next: { kind: 'addCvs' } }]);
+    expect(href('QA Automation Engineer')).toBe('/app/jobs/qa/candidates');
+    expect(href('Data Analyst')).toBe('/app/jobs/new/candidates');
+  });
+});
+
 describe('Scenario: Her jobs, each with its highest score and one next action', () => {
   it('"82 of 100 · up to 90", "Falcon Pay · 21 CVs", "3 to interview · 2 to verify" and "Send shortlist"', () => {
     show([QA]);

@@ -5,7 +5,7 @@ const state = vi.hoisted(() => ({ candidate: null as string | null, pilot: false
 vi.mock('@/server/candidateAuth', () => ({ getCandidateSessionUserId: async () => state.candidate }));
 vi.mock('@/server/flags', () => ({ pilotMode: () => state.pilot }));
 vi.mock('@/server/auth', () => ({ googleConfigured: () => false }));
-vi.mock('@/features/sign-in/services/startSignIn.ts', () => ({ startSignIn: async () => undefined }));
+vi.mock('@/features/sign-in/services/continueWithEmail.ts', () => ({ continueWithEmail: async () => undefined }));
 
 beforeEach(() => {
   state.candidate = null;

@@ -377,6 +377,7 @@ export const sample = {
     mixLabel: '96 backed, 54 claim, 34 unknown',
     key: { backed: 'Backed by evidence', claim: 'Rests on a claim', unknown: 'Unknown' },
     vbar: 'Bars: applications per day, today highlighted',
+    hbar: 'Horizontal bars: counts per stage',
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     pipeline: 'Pipeline, and its mini version in a card',
     stages: ['Applied', 'Evidence checked', 'Interview', 'Decision'],

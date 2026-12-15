@@ -15,6 +15,7 @@ export type IdentityStore = {
   /** The user of the method with this issuer and any of these subjects (the current key, then the one before it). */
   findByMethod(issuer: string, subjects: string[]): Promise<User | null>;
   findById(id: string): Promise<User | null>;
+  findByEmail(email: string): Promise<User | null>;
   /**
    * Inserts the user unless one with this email exists (a concurrent first sign-in), then returns the stored user and
    * whether this call created it.
@@ -78,6 +79,11 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers, 
         await store.setDisplayName(userId, name);
       };
       await (tx ? set(storeFor(tx)) : inTransaction(set));
+    },
+
+    /** Whether a user has this email (normalised). Public callers must rate-limit it: it tells whether an address has an account. */
+    async emailExists(email: string): Promise<boolean> {
+      return (await inTransaction((store) => store.findByEmail(normalizeEmail(email)))) !== null;
     },
 
     getUser(id: string, within?: { tx: Tx }): Promise<User | null> {

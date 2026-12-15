@@ -37,8 +37,11 @@ a:focus:hover {
   text-underline-offset: 3px;
 }
 
-/* AIV-P1-531: External ID renders a split table with the image cell first. Reverse the
-   desktop columns for LTR pages only. Restore the reading direction inside both cells. */
+/* AIV-P1-531: External ID renders the image panel first, then the form. Entra's CSS filter silently drops any rule whose
+   selector holds a child combinator (>) or :not(), so none is used here; apply.sh --check refuses them. The form
+   cell has no class of ours to select, so the card (.ext-sign-in-box) is centred in its half of the screen by position:
+   the section is the positioning box, the image panel keeps the left half (the owner chose this, 15 Dec 2026), and the
+   card sits at the middle of the right half (75 % across, 50 % down). */
 .ext-vertical-split-main-section {
   background-color: #ffffff;
 }
@@ -50,18 +53,17 @@ a:focus:hover {
   box-sizing: border-box;
 }
 @media (min-width: 960px) {
-  html:not([dir='rtl']) .ext-vertical-split-main-section {
-    direction: rtl;
-  }
-  html:not([dir='rtl']) .ext-vertical-split-main-section > * {
-    direction: ltr;
-  }
-  /* !important: Entra's own atomic class sets the form cell to vertical-align: top and wins otherwise. */
-  .ext-vertical-split-main-section > * {
-    vertical-align: middle !important;
+  .ext-vertical-split-main-section {
+    display: flex !important;
+    min-height: 100vh;
+    width: 100%;
+    position: relative;
   }
   .ext-vertical-split-background-image-container {
     width: 50%;
+    min-height: 100vh;
+    height: auto !important;
+    align-self: stretch;
     border: 16px solid #ffffff;
     border-radius: 36px;
     background-clip: padding-box;
@@ -69,15 +71,28 @@ a:focus:hover {
     box-sizing: border-box;
   }
   .ext-sign-in-box {
+    position: absolute;
+    top: 50%;
+    left: 75%;
+    transform: translate(-50%, -50%);
     width: 100%;
     max-width: 528px;
-    margin-inline: auto;
+    margin: 0;
+    /* A card, as on our own sign-in page: the --border token, the card radius and a soft shadow. */
+    border: 1px solid #e1e7f1;
+    border-radius: 17px;
+    box-shadow:
+      0 12px 36px rgba(35, 54, 93, 0.12),
+      0 2px 6px rgba(35, 54, 93, 0.06);
   }
   .ext-sign-in-box .ext-title {
     font-size: 40px;
     line-height: 46px;
   }
 }
+
+/* The footer's "..." (troubleshooting details) cannot be hidden: on 15 Dec 2026 Entra served none of .ext-debug-item,
+   #moreOptions or .ext-footer-item.ext-debug-item, with or without !important. Do not add a rule for it again. */
 
 .ext-title {
   font-family: 'Inter', system-ui, sans-serif;

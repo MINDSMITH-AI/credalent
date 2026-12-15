@@ -1,8 +1,9 @@
 // Sign in (AIV-P1-516), the form of R-SignIn on the shared AuthPage, whose header lists the page's deviations. The
-// primary button reads "Continue with email" and goes to the tenant's page, where the email and password are typed;
+// email field comes first (AIV-P1-531): the action sends an address with an account to the tenant and one without to
+// /signup. The primary button reads "Continue with email" and goes to the tenant's page, where the email and password are typed;
 // "Keep me signed in" stays, since it sets the session length (auth.ts); no environment pill, language switch or footer
 // links (Arabic and the legal pages are not shipped).
-import { Button, Checkbox, Link as TextLink, Note } from '@credalent/ui';
+import { Button, Checkbox, Field, Input, Link as TextLink, Note } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { signUpPath } from '../domain/signIn.ts';
@@ -16,6 +17,7 @@ type SignInFormLabels = {
   proof: ProofLabels;
   points: readonly string[];
   title: string;
+  email: string;
   lead: string;
   passwordNote: string;
   remember: string;
@@ -67,12 +69,15 @@ export function SignInForm({ action, next, error, labels: l, google, candidateNo
       )}
       <form action={action} className="flex flex-col gap-4">
         <input type="hidden" name="next" value={next} />
+        <Field label={l.email}>
+          {(control) => <Input {...control} name="email" type="email" autoComplete="email" required />}
+        </Field>
         <Checkbox name="remember" label={l.remember} className="min-h-11" />
         <Button type="submit" name="method" value="password" variant="primary" size="large">
           {l.signIn}
         </Button>
         {google && (
-          <Button type="submit" name="method" value="google">
+          <Button type="submit" name="method" value="google" formNoValidate>
             {l.google}
           </Button>
         )}

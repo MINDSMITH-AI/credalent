@@ -86,6 +86,11 @@ export interface IdentityContract {
    */
   upsertUserFromIdToken(token: IdTokenIdentity): Promise<User>;
   /**
+   * Whether a user has this email (trimmed, lower-cased). It reveals that an address has an account: the caller must
+   * rate-limit it and return nothing but the boolean.
+   */
+  emailExists(email: string): Promise<boolean>;
+  /**
    * Pass the request context (`{ tx }`) when one is open, so the read shares its connection instead of taking a second
    * one from the pool while the first is held (AIV-P2-061).
    */

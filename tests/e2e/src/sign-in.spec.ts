@@ -45,6 +45,7 @@ for (const headers of [
     context,
   }) => {
     await page.goto('/sign-in');
+    await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
     await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
     const prefetch = await context.request.get('/signup/start', { headers, maxRedirects: 0 });
@@ -203,6 +204,7 @@ test('Scenario: Sign out', async ({ page, context }) => {
   // The tenant's own session outlives ours: the next sign-in must make the tenant ask again (shared computer).
   // SAFETY: mutation check: dropped `prompt: 'login'` from authorizationParams -> this test failed
   const authorize = page.waitForRequest((request) => new URL(request.url()).pathname === '/authorize');
+  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
   expect(new URL((await authorize).url()).searchParams.get('prompt')).toBe('login');
 });
@@ -223,6 +225,7 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
     // The skip link on every page first (AIV-P1-346).
     page.getByRole('link', { name: 'Skip to content' }),
     page.getByRole('link', { name: 'Credalent' }),
+    page.getByRole('textbox', { name: 'Email', exact: true }),
     page.getByRole('checkbox', { name: 'Keep me signed in' }),
     page.getByRole('button', { name: 'Continue with email', exact: true }),
     page.getByRole('button', { name: 'Continue with Google' }),
@@ -234,6 +237,7 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Keep me signed in' }).focus();
   await page.keyboard.press('Space');
   await expect(page.getByRole('checkbox', { name: 'Keep me signed in' })).toBeChecked();
+  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();

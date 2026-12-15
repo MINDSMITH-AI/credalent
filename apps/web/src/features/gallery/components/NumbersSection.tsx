@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Mix, Pipeline, Ring, ScoreKey, Stat, Vbar } from '@credalent/ui';
+import { Card, Hbar, Mix, Pipeline, Ring, ScoreKey, Stat, Vbar } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
@@ -68,6 +68,15 @@ export function NumbersSection() {
               tone: i === applied.length - 1 ? 'on' : undefined,
             }))}
             unavailableLabel={t('score.unavailable')}
+          />
+        </div>
+      </State>
+      <State title={n.hbar}>
+        <div className="max-w-105">
+          <Hbar
+            max={184}
+            unavailableLabel={t('score.unavailable')}
+            rows={n.stages.map((label, i) => ({ label, value: Number(counts[i]), text: counts[i] ?? '' }))}
           />
         </div>
       </State>

@@ -2,7 +2,10 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { PageLayout } from '@credalent/ui';
 import { AddCvsChooser } from '@/features/desk/components/AddCvsChooser.tsx';
 import { JobCards } from '@/features/desk/components/JobCards.tsx';
+import { EvidenceByJob } from '@/features/desk/components/EvidenceByJob.tsx';
+import { PipelineChart } from '@/features/desk/components/PipelineChart.tsx';
 import { MovingOnItsOwn } from '@/features/desk/components/MovingOnItsOwn.tsx';
+import { WaitingChart } from '@/features/desk/components/WaitingChart.tsx';
 import { needsYou } from '@/features/desk/domain/desk.ts';
 import { loadDesk } from '@/features/desk/services/loadDesk.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
@@ -22,6 +25,8 @@ export const generateMetadata = screenMetadata('desk');
 //   shows only to admins and recruiters, and a desk with no open job leads with the Empty state's "Add a job" instead;
 // - the assistant strip shows for admins and recruiters only (the ones who can ask); its questions open Ask Credalent
 //   through the shared `useAskAssistant`;
+// - three charts (pipeline, evidence by job, how long things have waited) sit above the lists, and from 1280 px the two
+//   lists sit side by side (owner, 15 Dec 2026); the charts are not on the artboard;
 // - what waits on others has no artboard place: it sits under "Needs you" as "Moving on its own", collapsed;
 // - an empty desk points to the demo workspace under "No open jobs yet." (AIV-P1-295, the owner's decision on #1027).
 // Each card's own deviations are in its component's header.
@@ -61,9 +66,19 @@ export default async function DeskPage() {
         coverage={desk.jobs ? mix : null}
         hires={desk.hires}
       />
-      <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
-      <MovingOnItsOwn items={desk.others} />
-      {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
+      {/* Charts first, then the two lists side by side from 1280 px; the page scrolls as a whole (owner, 15 Dec 2026). */}
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <PipelineChart jobs={jobs} />
+        <EvidenceByJob jobs={jobs} />
+        <WaitingChart ages={you} />
+      </div>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
+          <MovingOnItsOwn items={desk.others} />
+        </div>
+        {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
+      </div>
     </PageLayout>
   );
 }

@@ -11,6 +11,7 @@ test('Scenario: The Google button appears only when Google is configured (unset)
   // A hand-made post of method "google" (no button exists to click) is refused, not sent to the tenant.
   await page.locator('main form').evaluate((form) => {
     const button = Object.assign(document.createElement('button'), { type: 'submit', name: 'method', value: 'google' });
+    button.formNoValidate = true;
     button.textContent = 'Posted google';
     form.append(button);
   });
