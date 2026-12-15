@@ -23,5 +23,27 @@ setup('sign in through Entra', async ({ page }) => {
     .click({ timeout: 5_000 })
     .catch(() => undefined);
   await page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
+  // The reseeded demo is one of the recruiter's workspaces (ADR-009 point 4), and sign-in opens the oldest if none is
+  // active: a recruiter who owns another workspace would land there and see no seeded jobs. The pointer is server-side.
+  await page.getByRole('main').waitFor(); // the shell is drawn, so a missing switcher means one workspace
+  const switcher = page.getByRole('button', { name: /^Switch workspace: / });
+  if (await switcher.isVisible()) {
+    await switcher.click();
+    const demo = page.getByRole('menuitemradio', { name: /^Meridian Talent · / });
+    await expect(
+      demo,
+      'Meridian Talent is not among the signed-in recruiter workspaces: is SEED_ADMIN_EMAILS this email?',
+    ).toBeVisible();
+    if ((await demo.getAttribute('aria-checked')) !== 'true') {
+      await demo.click();
+      await expect(page.getByRole('button', { name: 'Switch workspace: Meridian Talent' })).toBeVisible();
+    }
+  } else {
+    // One workspace: its name is plain text in the top bar, and it must be the demo.
+    await expect(
+      page.getByText('Meridian Talent', { exact: true }).first(),
+      'the only workspace of the signed-in recruiter is not Meridian Talent: is SEED_ADMIN_EMAILS this email?',
+    ).toBeVisible();
+  }
   await page.context().storageState({ path: authFile });
 });
