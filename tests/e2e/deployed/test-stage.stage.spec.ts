@@ -47,7 +47,8 @@ test('the reseeded Senior AI Engineer ranking shows each seeded candidate at the
   await page.goto('/app/jobs');
   const href = await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).getAttribute('href');
   expect(href, 'the seeded job is missing: was the test environment reseeded?').toBeTruthy();
-  await page.goto(`${href}/candidates`);
+  // An active job's link already ends in /candidates (jobHref); a draft's in /rubric.
+  await page.goto(`${href?.replace(/\/(rubric|candidates)$/, '')}/candidates`);
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   const boxes = table.getByRole('checkbox', { name: /^Select [A-Z]/ });
   for (const [i, name] of RANKED.entries()) await expect(boxes.nth(i)).toHaveAccessibleName(`Select ${name}`);
