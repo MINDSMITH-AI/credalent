@@ -78,11 +78,23 @@ a:focus:hover {
     width: 100%;
     max-width: 528px;
     margin: 0;
+    /* A card, as on our own sign-in page: the --border token, the card radius and a soft shadow. */
+    border: 1px solid #e1e7f1;
+    border-radius: 17px;
+    box-shadow:
+      0 12px 36px rgba(35, 54, 93, 0.12),
+      0 2px 6px rgba(35, 54, 93, 0.06);
   }
   .ext-sign-in-box .ext-title {
     font-size: 40px;
     line-height: 46px;
   }
+}
+
+/* The footer's "..." (troubleshooting details: error code, request id) is not for a recruiter signing in. Terms of use and
+   Privacy stay. Support still gets the request id from the tenant's sign-in log. */
+.ext-debug-item {
+  display: none;
 }
 
 .ext-title {
