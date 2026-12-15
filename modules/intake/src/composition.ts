@@ -79,7 +79,10 @@ export function createIntake(
           after: { jobId: batch.jobId, wordingVersion: batch.wordingVersion, cvs: batch.cvs, people },
         },
       ),
-    auditStageChanged: (ctx, { applicationId, jobId, from, to, interviewId, reason, connector, removalReason }) =>
+    auditStageChanged: (
+      ctx,
+      { applicationId, personId, jobId, from, to, interviewId, reason, connector, removalReason },
+    ) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
         {
@@ -90,6 +93,8 @@ export function createIntake(
           after: {
             stage: to,
             jobId,
+            // The person, so the reason goes to the deletable audit.note (ADR-025).
+            candidateId: personId,
             interviewId: interviewId ?? null,
             ...(connector && { via: 'connector', client: connector.client, tool: connector.tool }),
             ...(removalReason && { removalReason }),
@@ -254,7 +259,7 @@ export const createDecisionStageHandler = (config: {
   const ports: DecisionStagePorts = {
     storeFor: intakeStore,
     decisionsOf: config.decisionsOf,
-    auditStageChanged: (tx, workspaceId, { applicationId, jobId, packId, from, to, decidedBy, note }) =>
+    auditStageChanged: (tx, workspaceId, { applicationId, candidateId, jobId, packId, from, to, decidedBy, note }) =>
       config.audit.record(
         { tx, workspaceId, actor: { type: 'user', id: decidedBy } },
         {
@@ -262,7 +267,7 @@ export const createDecisionStageHandler = (config: {
           subject: { type: 'application', id: applicationId },
           note,
           before: { stage: from },
-          after: { stage: to, jobId, packId },
+          after: { stage: to, jobId, packId, candidateId },
         },
       ),
   };

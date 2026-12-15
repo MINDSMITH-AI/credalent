@@ -27,13 +27,6 @@ export function createAudit(db: Db, now: () => Date = () => new Date()): AuditCo
   });
 }
 
-/**
- * Deletes the text of every audit note about a person (ADR-025), in the caller's `withWorkspace` transaction: their
- * entries stay with actor, time, action and opaque ids, and read "Removed on request". Not authorised itself: erasure
- * (AIV-P1-406) calls it once a person approved the request. Returns how many notes went.
- */
-export const eraseNotesOf = deletePersonNotes;
-
 /** The audit module's erasure participant (AIV-P1-406): the text of the person's notes; their entries stay. */
 export const personErasure: ErasureParticipant = {
   name: 'audit',

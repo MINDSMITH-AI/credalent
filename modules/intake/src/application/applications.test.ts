@@ -392,6 +392,7 @@ describe('chooseForInterview', () => {
     ]);
     expect(auditStageChanged).toHaveBeenCalledWith(recruiter, {
       applicationId: id(1),
+      personId: expect.any(String),
       jobId: JOB.jobId,
       from: 'assessing',
       to: 'interview',
@@ -498,6 +499,7 @@ describe('moveFromInbox', () => {
     expect(calls).toEqual([`stage:${id(1)}`, `stage:${id(2)}`, `audit:${id(1)}`, `audit:${id(2)}`]);
     expect(auditStageChanged).toHaveBeenCalledWith(recruiter, {
       applicationId: id(1),
+      personId: expect.any(String),
       jobId: JOB.jobId,
       from: 'new',
       to: 'assessing',
@@ -589,6 +591,7 @@ describe('removeFromJob', () => {
     );
     expect(auditStageChanged).toHaveBeenCalledWith(recruiter, {
       applicationId: id(1),
+      personId: expect.any(String),
       jobId: JOB.jobId,
       from: 'assessing',
       to: 'removed',
@@ -687,6 +690,7 @@ describe('restoreToJob', () => {
     });
     expect(auditStageChanged).toHaveBeenCalledWith(recruiter, {
       applicationId: id(1),
+      personId: expect.any(String),
       jobId: JOB.jobId,
       from: 'removed',
       to: 'assessing',

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { AuditError, type AuditContext, type AuditContract, type NewEntry } from '@credalent/audit';
-import { createAudit, eraseNotesOf } from '@credalent/audit/composition';
+import { createAudit, personErasure } from '@credalent/audit/composition';
 import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -483,9 +483,9 @@ describe('Feature: Audit notes can be erased', () => {
     expect([...(await noteRows(CARA))]).toEqual([{ text: 'Cara Candidate: strongest evidence on evaluation' }]);
   });
 
-  // SAFETY: mutation check: erasure of notes skipped (eraseNotesOf deleted nothing) -> erased-note-unreadable test failed
+  // SAFETY: mutation check: erasure of notes skipped (personErasure deleted nothing) -> erased-note-unreadable test failed
   it('Scenario: Erasing a person removes the personal text of their audit notes (erased-note-unreadable)', async () => {
-    expect(await withWorkspace(app, W2, (tx) => eraseNotesOf(tx, W2, CARA))).toBe(1);
+    expect(await withWorkspace(app, W2, (tx) => personErasure.erase(tx, W2, CARA))).toEqual({ note: 1 });
     const [entry] = await audit.listFor(W2, { type: 'candidate', id: CARA });
     expect(entry).toMatchObject({
       action: 'decision.recorded',
@@ -523,7 +523,7 @@ describe('Feature: Audit notes can be erased', () => {
     );
     expect([...seen]).toEqual([]);
     // Erasing from the wrong workspace scope deletes nothing.
-    expect(await withWorkspace(app, W1, (tx) => eraseNotesOf(tx, W2, HANA))).toBe(0);
+    expect(await withWorkspace(app, W1, (tx) => personErasure.erase(tx, W2, HANA))).toEqual({ note: 0 });
     expect([...(await noteRows(HANA))]).toHaveLength(1);
     await expect(
       withWorkspace(app, W2, (tx) => tx.execute(sql`update audit.note set text = 'x' where person_id = ${HANA}`)),

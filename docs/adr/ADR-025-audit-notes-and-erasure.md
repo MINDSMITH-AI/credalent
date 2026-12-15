@@ -18,11 +18,11 @@
 
 Option (b), the ticket's recommendation: the simplest that meets erasure, with no tamper-evidence needed on the note itself (the entry's actor, time, action and ids stay tamper-proof).
 
-1. **Which notes go to the side table.** `record` stores the note in `audit.note` when the entry is about a person: its subject is a `candidate`, or its `after.candidateId` names one (`personOf` in `modules/audit/src/domain/entry.ts`). That covers every writer of a person's reason (decisions, hires, renames, archives, score changes, deletion requests) without each writer choosing. Every other note (a job's close reason, an operator's reason, a pack-results recipient) stays in `audit.entry.note`.
+1. **Which notes go to the side table.** `record` stores the note in `audit.note` when the entry is about a person: its subject is a `candidate`, or its `after.candidateId` names one (`personOf` in `modules/audit/src/domain/entry.ts`). That covers every writer of a person's reason (decisions, hires, renames, archives, score changes, deletion requests) without each writer choosing; the required-note writers whose subject is another record pass the person in `after.candidateId` (`application.stage_changed` from intake's people and decisions paths, `evidence.level_changed`, `evidence.contradiction_resolved`). Every other note (a job's close reason, an operator's reason, a pack-results recipient) stays in `audit.entry.note`.
 2. **The entry stays append-only.** It references the note by `note_id` with no foreign key, so the note can go while the entry cannot change. `entry_note_check` accepts a note in either place (`NOT VALID`, as every change to it). The append-only triggers and the REVOKE on `audit.entry` are untouched.
 3. **The side table** has `workspace_id`, `ENABLE` + `FORCE ROW LEVEL SECURITY` with the tenant policy, and `aivera_app` may insert, read and delete, never update or truncate (migration `0083_note`).
 4. **Reads.** `listFor`, `listForJob` and `listOperatorEntries` join the note. An entry whose note row is gone returns `note: null` and `noteRemoved: true`; the audit trail CSV shows "Removed on request".
-5. **Erasure.** `eraseNotesOf(tx, workspaceId, personId)` (`@credalent/audit/composition`) deletes the person's notes in the caller's transaction; the audit module's erasure participant (AIV-P1-406) calls it.
+5. **Erasure.** The audit module's erasure participant (`personErasure` from `@credalent/audit/composition`, AIV-P1-406) deletes the person's notes in the erasure job's transaction.
 6. **No personal text outside the note.** `record` refuses a `before` or `after` key that names free text or a person (`PERSONAL_KEY`: a key ending in `Name`, `Email`, `Phone` or `Address`, such as `displayName`, or the key email, phone, address, note, comment, message, body or text; a bare `name` is a workspace's), so a new writer cannot route around the side table. `rubric.returned` moved its reason from `after.note` to the note.
 
 ## What stays, and why (legal basis)
@@ -32,5 +32,5 @@ The entry itself (actor, time, action, the person's opaque id, ids and numbers i
 ## Consequences
 
 - Entries written before `0083_note` keep their note in `audit.entry.note`; they cannot be changed, so a deletion cannot remove those (shortcut in `modules/audit/README.md`). The pilot tenant starts empty.
-- A note about a person that a writer puts on a subject other than `candidate`, without `after.candidateId`, stays in the entry. Writers that know the person pass `after.candidateId`.
+- A note about a person that a writer puts on a subject other than `candidate`, without `after.candidateId`, stays in the entry. Every writer of a person's free-text reason passes it today; shortcut: two writers with a fixed note and no person (`application.stage_changed` from the candidate's own withdrawal, "Withdrawn by the candidate", and the demo seed's "Demo seed") keep it in the entry, as it says nothing about the person; give them `after.candidateId` if either ever takes free text.
 - Option (a) can replace (b) later without changing the entry: encrypt `audit.note.text` and destroy keys instead of deleting rows.

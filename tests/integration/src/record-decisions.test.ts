@@ -348,8 +348,9 @@ describe('Scenario: Record decisions, and No candidate is contacted', () => {
     expect(audits.map((a) => a.note).toSorted()).toEqual([ARJUN_WHY, WHY].toSorted());
     expect(audits.map((a) => a.after)).toEqual(
       expect.arrayContaining([
-        { stage: 'round2_shortlist', jobId, packId },
-        { stage: 'not_advanced', jobId, packId },
+        // The candidate, so the reason can be erased with them (ADR-025).
+        { stage: 'round2_shortlist', jobId, packId, candidateId: sara },
+        { stage: 'not_advanced', jobId, packId, candidateId: arjun },
       ]),
     );
     // Nothing reaches a candidate: no notification, and no event in any other module's outbox.

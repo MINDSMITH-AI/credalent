@@ -256,7 +256,9 @@ describe('Scenario: Preview, then confirm', () => {
         at: NOW,
         note: REASON,
         before: { stage: 'new' },
-        after: { stage: 'interview', jobId: seniorAi, interviewId: interview?.id },
+        // The candidate, so the reason can be erased with them (ADR-025).
+        // SAFETY: mutation check: dropped `candidateId: personId` from intake's auditStageChanged -> this test failed
+        after: { stage: 'interview', jobId: seniorAi, candidateId: expect.any(String), interviewId: interview?.id },
       });
     }
     // The Interviews page lists both as not scheduled yet.

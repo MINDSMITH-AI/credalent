@@ -209,6 +209,23 @@ beforeAll(async () => {
         { action: 'decision.recorded', subject: { type: 'candidate', id: person }, note: 'Strong on evaluation' },
       ),
     );
+    // A typed removal reason, in the shape intake's `application.stage_changed` writer records it (its application as
+    // subject, the person in `after.candidateId`; checked in choose-for-interview.test.ts).
+    const [application] = await admin.execute<{ id: string }>(
+      sql`select id from intake.application where person_id = ${person} limit 1`,
+    );
+    await withWorkspace(app, ws, (tx) =>
+      audit.record(
+        { tx, workspaceId: ws, actor: { type: 'user', id: adminUser } },
+        {
+          action: 'application.stage_changed',
+          subject: { type: 'application', id: application?.id ?? '' },
+          note: 'Other: asked us to hold until March',
+          before: { stage: 'new' },
+          after: { stage: 'removed', candidateId: person, removalReason: 'other' },
+        },
+      ),
+    );
   }
 }, 180_000);
 
@@ -358,6 +375,10 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       (e) => e.action === 'decision.recorded',
     );
     expect(entry).toMatchObject({ note: null, noteRemoved: true });
+    const stageReasons = await admin.execute<{ note: string | null; text: string | null }>(sql`
+      select e.note, n.text from audit.entry e left join audit.note n on n.id = e.note_id
+      where e.action = 'application.stage_changed' and e.after ->> 'candidateId' = ${cara}`);
+    expect([...stageReasons]).toEqual([{ note: null, text: null }]);
     const erased = await outboxOf('PersonErased.v1');
     expect(erased).toHaveLength(9);
     for (const { payload } of erased)
@@ -370,6 +391,10 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       (e) => e.action === 'decision.recorded',
     );
     expect(entry?.note).toBe('Strong on evaluation');
+    const [stage] = await admin.execute<{ text: string }>(sql`
+      select n.text from audit.entry e join audit.note n on n.id = e.note_id
+      where e.action = 'application.stage_changed' and e.after ->> 'candidateId' = ${hana}`);
+    expect(stage?.text).toBe('Other: asked us to hold until March');
   });
 
   it('a later copy of the event (another message id) is idempotent on the request: nothing runs again', async () => {

@@ -5,6 +5,8 @@ import type { IntakeStore } from './applications.ts';
 /** One application moved by a recorded decision, as audited (`application.stage_changed`). */
 export type DecisionStageChange = {
   applicationId: string;
+  /** The decided candidate, so their reason is kept where erasing them deletes it (ADR-025). */
+  candidateId: string;
   jobId: string;
   packId: string;
   from: Stage;
@@ -44,7 +46,16 @@ export async function applyDecisions(
     // Conditional on the stage read, so a person's concurrent move wins and is not overwritten.
     const by: StageActor = { kind: 'user', userId: decidedBy, reason: note };
     if (!(await store.moveStage(workspaceId, application.id, application.stage, to, by))) continue;
-    changes.push({ applicationId: application.id, jobId, packId, from: application.stage, to, decidedBy, note });
+    changes.push({
+      applicationId: application.id,
+      candidateId,
+      jobId,
+      packId,
+      from: application.stage,
+      to,
+      decidedBy,
+      note,
+    });
   }
   for (const change of changes) await ports.auditStageChanged(tx, workspaceId, change);
 }

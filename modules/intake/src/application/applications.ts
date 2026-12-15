@@ -119,6 +119,8 @@ export type IntakeStore = {
  * or out of the Inbox (AIV-P1-023) with none. */
 export type StageChange = {
   applicationId: string;
+  /** The applicant, so a person's reason is kept where erasing them deletes it (ADR-025). */
+  personId: string;
   jobId: string;
   from: Stage;
   to: Stage;
@@ -808,6 +810,7 @@ export function applicationUseCases({
         chosen.push({ applicationId: application.id, interviewId });
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: job.jobId,
           from: application.stage,
           to: 'interview',
@@ -848,6 +851,7 @@ export function applicationUseCases({
         }
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: application.jobId,
           from: application.stage,
           to: input.to,
@@ -906,6 +910,7 @@ export function applicationUseCases({
         if (await removal.closeOpenRequest(ctx, application.personId, application.jobId)) requestsClosed += 1;
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: application.jobId,
           from: application.stage,
           to: 'removed',
@@ -939,6 +944,7 @@ export function applicationUseCases({
         }
         changes.push({
           applicationId: application.id,
+          personId: application.personId,
           jobId: application.jobId,
           from: 'removed',
           to,

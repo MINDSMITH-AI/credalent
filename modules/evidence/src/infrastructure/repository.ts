@@ -41,7 +41,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
     },
     async link(workspaceId, itemId, { jobId, competencyId, level }) {
       const [found] = await tx
-        .select({ id: item.id })
+        .select({ candidateId: item.candidateId })
         .from(item)
         .where(and(eq(item.workspaceId, workspaceId), eq(item.id, itemId)));
       if (!found) return null;
@@ -64,7 +64,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           target: [competencyLink.workspaceId, competencyLink.itemId, competencyLink.competencyId],
           set: { level },
         });
-      return { level: before?.level ?? null };
+      return { level: before?.level ?? null, candidateId: found.candidateId };
     },
     async list(workspaceId, { candidateId, candidateIds, itemId, itemIds, unmapped }, jobId) {
       // For a job, a mapped item counts only from the candidate's newest mapping run for it (AIV-P1-027).
