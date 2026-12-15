@@ -118,10 +118,10 @@ const TRAIT = [
 // shortcut: an Arabic name elsewhere, or past the first 300 characters of its line, is removed only when the record
 // holds it, and an email counts as a line the name matched only when a name part stands alone in it
 // (sara.qahtani@, not alqahtani@); widen if pilot CVs need. The bound and the leading Arabic check keep the lookbehinds linear on long lines.
-// A line holding a job-title or sentence word is a work fact, not the name written in Arabic (AIV-P1-550).
-// shortcut: a short list of common title and connective words, not a name test; a title without one still reads as a
-// name and is removed (over-removal, never a leak); widen from pilot CVs. The record's own Arabic name is matched by
-// `name` whatever the words.
+// A span that starts with a job-title or sentence word is a work fact, not the name written in Arabic (AIV-P1-550).
+// shortcut: a short list of title and connective words, not a name test. Never list a word people are named (قائد,
+// خبير, من): the name would stay. A title without a listed word still reads as a name and is removed (over-removal);
+// a name written only in the record's Arabic form is matched by `name` whatever the words. Widen from pilot CVs.
 const TITLE_WORDS = [
   'مهندس',
   'مهندسة',
@@ -135,12 +135,6 @@ const TITLE_WORDS = [
   'مصممة',
   'مستشار',
   'مستشارة',
-  'خبير',
-  'خبيرة',
-  'رئيس',
-  'رئيسة',
-  'قائد',
-  'قائدة',
   'أول',
   'خلفية',
   'برمجيات',
@@ -150,27 +144,28 @@ const TITLE_WORDS = [
   'مقيمة',
   'وهو',
   'وهي',
-  'هو',
-  'هي',
   'في',
-  'من',
   'على',
-  'مع',
   'لمدة',
   'قاد',
   'بنى',
   'أدار',
 ];
-const ARABIC_WORDS = String.raw`(?!(?:\p{sc=Arabic}+[ \t]+){0,3}(?:${TITLE_WORDS.join('|')})(?!\p{sc=Arabic}))\p{sc=Arabic}+(?:[ \t]+\p{sc=Arabic}+){1,3}`;
+const ARABIC_WORDS = String.raw`\p{sc=Arabic}+(?:[ \t]+\p{sc=Arabic}+){1,3}`;
+const TITLE = `(?:${TITLE_WORDS.join('|')})(?!\\p{sc=Arabic})`;
+// Name words stop before a title word: "كريم ناصر مهندس" removes the two name words, and a title that starts the span
+// ("مهندس خلفية أول") matches nothing. Only the unlabelled rules use it; a labelled name ("الاسم:") never does.
+const NAME_WORDS = String.raw`(?:(?!${TITLE})\p{sc=Arabic}+)(?:[ \t]+(?!${TITLE})\p{sc=Arabic}+){1,3}`;
+const TITLE_AHEAD = String.raw`(?=[ \t]+${TITLE})`;
 const FIELD_END = String.raw`(?=${GAP}(?:$|[\n·•|,،;–-]))`;
 const arabicNameOf = (recordName: string) =>
   String.raw`(?=\p{sc=Arabic})(?:${[
-    String.raw`(?<=^(?:\s*|[^\n]{0,300}[·•|,،;–-])${GAP})${ARABIC_WORDS}${FIELD_END}`,
+    String.raw`(?<=^(?:\s*|[^\n]{0,300}[·•|,،;–-])${GAP})${NAME_WORDS}(?:${FIELD_END}|${TITLE_AHEAD})`,
     String.raw`(?<=${FIELD}(?:full name|name|الاسم الكامل|الاسم)[ \t]*[:：]${GAP}(?:\n${GAP})?)${ARABIC_WORDS}${FIELD_END}`,
     ...(recordName
       ? [
-          String.raw`(?<=(?:^|\n)[^\n]{0,300}${recordName}[^\n]{0,300}\n${GAP})${ARABIC_WORDS}(?=${GAP}(?:$|\n))`,
-          String.raw`(?<=(?:^|\n)${GAP})${ARABIC_WORDS}(?=${GAP}\n[^\n]*${recordName})`,
+          String.raw`(?<=(?:^|\n)[^\n]{0,300}${recordName}[^\n]{0,300}\n${GAP})${NAME_WORDS}(?:(?=${GAP}(?:$|\n))|${TITLE_AHEAD})`,
+          String.raw`(?<=(?:^|\n)${GAP})${NAME_WORDS}(?:(?=${GAP}\n[^\n]*${recordName})|${TITLE_AHEAD}(?=[^\n]{0,300}\n[^\n]*${recordName}))`,
         ]
       : []),
   ].join('|')})`;
