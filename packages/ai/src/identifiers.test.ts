@@ -552,7 +552,7 @@ describe('Feature: Protected traits never reach the model', () => {
     expect(cvText(text, 'cv', [name])).toBe(text),
   );
 
-  // AIV-P1-550. SAFETY: mutation check: removed the title-word lookahead from NAME_WORDS -> the title rows failed; restored قائد/من to TITLE_WORDS -> a row failed; put the filter on the labelled rule -> "الاسم: مهندس ناصر" failed; the label and
+  // AIV-P1-550. SAFETY: mutation check (rewrite of 15 Dec; a 18,480-case sweep found nothing main removes that stays): not skipping an all-title match, trimming the labelled name, or trimming no title word each failed rows. Earlier: removed the title-word lookahead from NAME_WORDS -> the title rows failed; restored قائد/من to TITLE_WORDS -> a row failed; put the filter on the labelled rule -> "الاسم: مهندس ناصر" failed; the label and
   // first-line name rows failed (review of #1573); the first three rows failed (title and "وهو مواطن" became [CANDIDATE]); removed the Arabic name alternative -> the name rows failed.
   it.each([
     ['Daniel Novak\nمهندس خلفية أول\nHe is a Czech national.', '[CANDIDATE]\nمهندس خلفية أول\nHe is a Czech national.'],
@@ -563,13 +563,21 @@ describe('Feature: Protected traits never reach the model', () => {
     ['Daniel Novak · مهندس خلفية أول', '[CANDIDATE] · مهندس خلفية أول'],
     ['الاسم: مهندس ناصر', 'الاسم: [CANDIDATE]'],
     ['Name: كريم مدير ناصر\nDubai', 'Name: [CANDIDATE]\nDubai'],
+    ['مهندس هدى المنصوري', 'مهندس [CANDIDATE]'],
+    ['Dubai · مهندس هدى المنصوري', 'Dubai · مهندس [CANDIDATE]'],
+    ['Daniel Novak\nمهندس كريم ناصر', '[CANDIDATE]\nمهندس [CANDIDATE]'],
+    ['Daniel Novak\nمهندس في كريم ناصر', '[CANDIDATE]\nمهندس في [CANDIDATE]'],
+    ['Daniel Novak\nأول كريم ناصر', '[CANDIDATE]\nأول [CANDIDATE]'],
+    ['مهندس كريم ناصر\nDaniel Novak', 'مهندس [CANDIDATE]\n[CANDIDATE]'],
+    ['Daniel Novak\nكريم وهو ناصر', '[CANDIDATE]\n[CANDIDATE]'],
+    ['Daniel Novak\nمُهَنْدِس خلفية أول', '[CANDIDATE]\nمُهَنْدِس خلفية أول'],
     ['Name: قائد العتيبي\nمهندس خلفية أول', 'Name: [CANDIDATE]\nمهندس خلفية أول'],
     ['الاسم: كريم من ناصر', 'الاسم: [CANDIDATE]'],
     ['الاسم:\nقائد ناصر', 'الاسم:\n[CANDIDATE]'],
     ['قائد العتيبي\nمهندس خلفية أول', '[CANDIDATE]\nمهندس خلفية أول'],
-    ['كريم ناصر مهندس برمجيات', '[CANDIDATE] مهندس برمجيات'],
-    ['Daniel Novak\nدانيال نوفاك مهندس', '[CANDIDATE]\n[CANDIDATE] مهندس'],
-    ['Daniel Novak · دانيال نوفاك مهندس خلفية', '[CANDIDATE] · [CANDIDATE] مهندس خلفية'],
+    ['كريم ناصر مهندس برمجيات', '[CANDIDATE]'],
+    ['Daniel Novak\nدانيال نوفاك مهندس', '[CANDIDATE]\n[CANDIDATE]'],
+    ['Daniel Novak · دانيال نوفاك مهندس خلفية', '[CANDIDATE] · [CANDIDATE]'],
     ['Daniel Novak\nمنى مع سالم', '[CANDIDATE]\n[CANDIDATE]'],
   ])('Scenario: Arabic work facts stay and only the person goes: %s', (text, expected) =>
     expect(cvText(text, 'cv', ['Daniel Novak'])).toBe(expected),
