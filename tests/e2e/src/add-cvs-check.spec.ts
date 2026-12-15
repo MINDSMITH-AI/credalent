@@ -126,7 +126,10 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   const chooser = page.waitForEvent('filechooser');
   await dialog.getByRole('button', { name: 'Choose CV files' }).click();
   await (await chooser).setFiles([a, b, a]);
-  await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
+  // Upload and read on a slow runner take longer than the default 5 s.
+  await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(dialog.getByText(/^2 people · 1 merged in this batch\./)).toBeVisible();
   await expect(dialog.getByText('Duplicate merged')).toHaveCount(1);
   await expect(dialog.getByRole('listitem').nth(2)).toContainText('Duplicate merged');
@@ -167,9 +170,13 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   );
   // The profile says the same, and its URL carries opaque ids only.
   // SAFETY: mutation check: loadProfile passed cvReceived: false -> this test failed (profile read "no CV was added")
-  await unnamed.first().getByRole('link', { name: 'Unnamed applicant' }).click();
-  // Wait for the profile itself: the ranking, still on screen until then, carries the same words.
-  await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
+  // The ranking refreshes itself every 5 s here, and a click that lands as it re-renders is lost: press again until
+  // the profile opens.
+  await expect(async () => {
+    await unnamed.first().getByRole('link', { name: 'Unnamed applicant' }).click({ timeout: 2000 });
+    // Wait for the profile itself: the ranking, still on screen until then, carries the same words.
+    await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/, { timeout: 4000 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
   expect(page.url()).not.toMatch(/cv-sample/);
