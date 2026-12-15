@@ -2,6 +2,7 @@
 
 - **Status:** Proposed, 29 Nov 2026, until the owner accepts it on #519. Points 1, 2, 3 and 7 are built in AIV-P2-077, and their candidate-page part (the accent link, the live branding and the logo at `/r/<token>/logo`) in AIV-P2-079; each "Decision for the owner" in points 2, 4, 5 and 6 is open, and nothing in those is built, except point 2's email logo: AIV-P2-078 (8 Dec 2026) built option 3 so branded email works, pending the owner's acceptance (no infrastructure changed; nothing is emailed in the pilot while `OUTBOUND` is off).
 - **Ticket:** AIV-P2-076 (#519). Built by AIV-P2-077 (#520, Settings and the decision pack); emails AIV-P2-078 (#521); candidate pages AIV-P2-079; domains AIV-P5-021; plans AIV-P5-013 (#230).
+- **Amended 15 Dec 2026 (point 8, AIV-P1-551, owner's request):** an agency may also set its own brand colour, and the decision pack and its invitation email take a prominent branded header. Points 1 and 2 stay for the four named accents, which are still the fallback.
 - **Amends:** [DESIGN.md](../../DESIGN.md) ("Ink does the work": the workspace accent exception) and [AGENTS.md](../../AGENTS.md) section 4 (no raw hex: the accent is a token, never a hex value).
 
 ## Context
@@ -89,9 +90,21 @@ Not built in AIV-P2-077; Settings does not show them (recorded as deviations). D
 
 APlans puts branding in every plan and the custom domain in Business and up. **Plan gating waits for AIV-P5-013 (#230).** Until then every workspace can set its name, logo and accent, and no workspace has a custom domain.
 
+### 8. An agency's own brand colour (owner, 15 Dec 2026, AIV-P1-551)
+
+A recruitment agency presents candidates to its clients, so the client must recognise the agency at once. The four-accent limit and the 4 px strip are replaced, for the agency-facing places below, by the agency's own colour.
+
+- **Stored as `#RRGGBB`, upper case, in `workspaces.branding.brand_color`** (nullable; a database check enforces the format). A workspace without one keeps its named accent unchanged, so nothing saved before breaks. The server accepts only that format (zod, `brandColorSchema`); free text, CSS functions and named colours are refused, so a stored value can never carry CSS.
+- **The text colour is computed, never chosen.** `brandForeground(hex)` is black or white, whichever has more contrast with the colour. With black (not near-black) the better of the two is at least 4.5:1 for every colour (WCAG 2.2; a test walks the RGB cube), so no colour is refused for its contrast and none can fail. Yellow gets dark text, burgundy light text.
+- **Scoped variables, no raw hex in features.** `BrandScope` in `@credalent/ui` sets `--brand` and `--on-brand` on a wrapper (and sets nothing for a value that is not `#RRGGBB`); `BrandTile` and `BrandStrip` take `brand` to read them. In email the same two colours are inline styles, from the same function.
+- **Where it may appear:** a full-width branded header on the client-facing decision pack and the hiring owner's preview of it (the logo or initials tile, the agency name, the job title); the same header band and the button in the decision-pack invitation and the agency's other emails (the evidence request, message and results emails use the shared layout); the candidate pages' logo tile, links and primary button (AIV-P2-079); Settings' own swatches and previews. The agency colour is the same in light and dark themes and in dark-mode email: it is an identity, not a theme colour.
+- **Where it never appears:** the recruiter app's shell, navigation, buttons and focus ring (Credalent Blue); and, on every branded page and email, scores, the backed fill, claim hatching, evidence classification, strength, confidence, status and warning colours, the AI violet, verification, value-basis markers and the `--hl` highlighter. Branding marks the agency, never what the evidence says. This keeps AGENTS.md 1.6 and 1.8 whole: paying and branding never reach assessment or ranking.
+- **Tenancy and logo.** Branding is one row per workspace under forced row-level security; only admins (`workspace.settings`) write it, audited as `workspace.settings_changed` with the old and new value. A shared pack reads its agency's branding in the link's own workspace only. The logo keeps point 2's rules (PNG or SVG, square, at least 256 px for a raster, scanned, served sandboxed, SVG only through `<img>`); a stored brand colour adds no new file or URL.
+- **Not decided here:** the agency's recruiter name and signature come from the signed-in recruiter who prepares the pack (their own display name), not from a workspace setting.
+
 ## Consequences
 
-- Branding never brings a raw hex value into a feature: four tokens, tested for contrast, and a stored name. A fifth accent is a tokens change with its contrast test, not a setting.
+- Branding never brings a raw hex value into a feature: a named accent token, or the agency's validated `brand_color` through `BrandScope`'s `--brand` and `--on-brand` (point 8), with a computed readable text colour.
 - The highlighter keeps one meaning on branded pages and emails; the accent marks the workspace, not evidence.
 - The workspaces module owns a `branding` record per workspace (row-level security forced) and `getBranding(ctx)`; the files module has the `workspace_logo` purpose. Other modules read branding through the contract only.
 - An email shows a PNG logo through the web app's public `/l/logo/<token>` route (point 2, built in AIV-P2-078); the owner's choice there may still move it. Custom sending domains, the candidate page address and custom domains cannot ship until points 5 and 6 are decided.

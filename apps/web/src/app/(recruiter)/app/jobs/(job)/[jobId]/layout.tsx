@@ -1,4 +1,7 @@
 import { forbidden, notFound } from 'next/navigation';
+import { applicationLinks } from '@/features/application-links/domain/applicationLinks.ts';
+import { env } from '@/server/env';
+import { pilotMode } from '@/server/flags';
 import { jobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
 import { loadJob } from './loadJob.ts';
 import { JobHeaderNav } from './JobHeaderNav.tsx';
@@ -28,6 +31,12 @@ export default async function JobLayout({ children, params }: LayoutProps<'/app/
             new Date(),
           )}
           canImport={loaded.canImport}
+          // Only while published, and never while pilot mode closes the candidate site (AIV-P2-094).
+          applyLinks={
+            loaded.header.job.published && !pilotMode()
+              ? applicationLinks(env().AUTH_URL, loaded.header.publicSlug ?? null)
+              : null
+          }
           hired={loaded.hired}
           invitedOwner={loaded.invitedOwner}
           outbound={loaded.outbound}

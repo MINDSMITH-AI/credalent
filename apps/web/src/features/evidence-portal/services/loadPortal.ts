@@ -1,5 +1,6 @@
 import 'server-only';
 import { portalPath, type PortalView } from '@credalent/evidence';
+import { brandForeground } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getEvidence } from '@/server/evidence';
 import { getPortal } from '@/server/portal';
@@ -28,6 +29,8 @@ export async function loadPortal(token: string): Promise<PortalLoad> {
     branding: branding && {
       name: branding.value.name,
       accent: branding.value.accent,
+      brandColor: branding.value.brandColor,
+      onBrand: branding.value.brandColor && brandForeground(branding.value.brandColor),
       logoSrc: branding.value.logoFileId ? `${portalPath(parsed.data)}/logo` : null,
     },
   };

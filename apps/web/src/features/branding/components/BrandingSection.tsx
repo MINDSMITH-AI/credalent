@@ -2,7 +2,7 @@
 // AIV-P2-077: the Settings artboard's Branding section (docs/01-design/artboards/Settings.dc.html): rows for the
 // workspace name, the logo with "Replace", the accent colour, the preview of what a candidate sees, and
 // "Save branding". Deviations:
-// - "Candidate page address" and "Custom domain" are not built: ADR-016 point 6 defers them to the owner (AIV-P5-021);
+// - "Candidate page address" and "Custom domain" are not built: ADR-016 point 8 defers them to the owner (AIV-P5-021);
 // - the section's card, title and lead are drawn by SettingsSection on the Settings page (AIV-P1-108);
 // - the accents are a radio group drawn as segments (SegmentedControl) where the artboard draws pressed buttons: the
 //   ticket asks for labelled radios; each keeps its swatch and its name;

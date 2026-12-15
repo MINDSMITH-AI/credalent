@@ -22,7 +22,7 @@ const SIZE = { sm: 'size-8 rounded-control text-meta', md: 'size-10 rounded-card
 const HEX = /^#[0-9A-F]{6}$/;
 
 /**
- * Scopes an agency's own brand colour (ADR-016 point 6) to everything inside: `--brand` and `--on-brand` (its readable
+ * Scopes an agency's own brand colour (ADR-016 point 8) to everything inside: `--brand` and `--on-brand` (its readable
  * text colour, computed by the app). Both must be `#RRGGBB`; anything else sets nothing, so a stored value can never
  * carry CSS. Components inside opt in with `brand`; the internal app, scores and status never read these variables.
  */
@@ -56,22 +56,31 @@ type BrandTileProps = {
   /** A same-origin URL of the stored logo; null or absent shows the initials. */
   logoSrc?: string | null;
   accent: BrandAccent;
-  /** Draw the initials in the surrounding `BrandScope`'s colour instead of the accent. */
-  brand?: boolean;
+  /**
+   * Draw in the surrounding `BrandScope`'s colour instead of the accent; `inverse` for a tile that sits on a band in
+   * that colour (the initials in the band's colour on its text colour, a logo on white).
+   */
+  brand?: boolean | 'inverse';
   size?: keyof typeof SIZE;
 };
 
 /** The logo, or the initials on the accent: one image with one name either way. */
 export function BrandTile({ label, initials, logoSrc, accent, brand = false, size = 'md' }: BrandTileProps) {
   if (logoSrc)
-    // oxlint-disable-next-line next/no-img-element -- the app's own logo route serves it; next/image would re-encode an SVG
-    return <img src={logoSrc} alt={label} className={`${SIZE[size]} flex-none object-contain`} />;
+    return (
+      // oxlint-disable-next-line next/no-img-element -- the app's own logo route serves it; next/image would re-encode an SVG
+      <img
+        src={logoSrc}
+        alt={label}
+        className={`${SIZE[size]} flex-none object-contain ${brand === 'inverse' ? 'bg-white p-0.5' : ''}`}
+      />
+    );
   return (
     <span
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- CSS-drawn initials, not an image file; ARIA img names it
       role="img"
       aria-label={label}
-      className={`${SIZE[size]} ${brand ? 'bg-(--brand) text-(--on-brand)' : `${GROUND[accent]} text-on-accent`} ${TILE}`}
+      className={`${SIZE[size]} ${brand === 'inverse' ? 'bg-(--on-brand) text-(--brand)' : brand ? 'bg-(--brand) text-(--on-brand)' : `${GROUND[accent]} text-on-accent`} ${TILE}`}
     >
       {initials}
     </span>

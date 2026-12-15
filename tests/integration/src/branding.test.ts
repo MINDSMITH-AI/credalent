@@ -106,6 +106,7 @@ describe('AIV-P2-077: workspace branding', () => {
       name: 'Gulf Talent Partners',
       accent: 'ink',
       logoFileId: null,
+      brandColor: null,
     });
   });
 
@@ -138,7 +139,12 @@ describe('AIV-P2-077: workspace branding', () => {
     expect(read).toMatchObject({ purpose: 'workspace_logo', contentType: 'image/png' });
     expect(typeof read !== 'string' && read.data.readUInt32BE(16)).toBe(512);
 
-    const next: Branding = { name: 'Gulf Talent Partners', accent: 'teal', logoFileId: ticket.fileId };
+    const next: Branding = {
+      name: 'Gulf Talent Partners',
+      accent: 'teal',
+      logoFileId: ticket.fileId,
+      brandColor: null,
+    };
     expect(await as(ALEX, w1, (ctx) => workspaces.saveBranding(ctx, next))).toEqual(next);
     for (const userId of [ZAID, OWNER, PANEL])
       expect(await as(userId, w1, (ctx) => workspaces.getBranding(ctx))).toEqual(next);
@@ -179,6 +185,42 @@ describe('AIV-P2-077: workspace branding', () => {
     await expect(
       withWorkspace(app, w1, (tx) => tx.execute(sql`update workspaces.branding set accent = '#0B3D5C'`)),
     ).rejects.toThrow(expect.objectContaining({ code: '23514', constraint: 'branding_accent_check' }));
+  });
+
+  // SAFETY: mutation check: removed the brand_color check constraint -> the database refusal below failed (saved '#FFF; x')
+  it("Scenario: An agency's own colour (ADR-016 point 8): saved upper-cased and audited, refused when not #RRGGBB, and never visible to another workspace", async () => {
+    const before = await as(ALEX, w1, (ctx) => workspaces.getBranding(ctx));
+    const saved = await as(ALEX, w1, (ctx) => workspaces.saveBranding(ctx, { ...before, brandColor: ' #ffda33 ' }));
+    expect(saved.brandColor).toBe('#FFDA33');
+    expect((await as(OWNER, w1, (ctx) => workspaces.getBranding(ctx))).brandColor).toBe('#FFDA33');
+    expect((await entries(w1)).at(-1)).toMatchObject({
+      before: { brandColor: null },
+      after: { brandColor: '#FFDA33' },
+    });
+    // The other workspace's own branding is unchanged, and w1's row is invisible to it with the filter removed.
+    expect((await as(OMAR, w2, (ctx) => workspaces.getBranding(ctx))).brandColor).toBeNull();
+    expect(
+      await withWorkspace(
+        app,
+        w2,
+        async (tx) => (await tx.execute(sql`select brand_color from workspaces.branding`)).length,
+      ),
+    ).toBe(0);
+    for (const bad of ['red', '#FFF', 'url(x)', '#FFDA33;color:red'])
+      await expect(as(ALEX, w1, (ctx) => workspaces.saveBranding(ctx, { ...before, brandColor: bad }))).rejects.toThrow(
+        SettingsError,
+      );
+    await expect(
+      withWorkspace(app, w1, (tx) => tx.execute(sql`update workspaces.branding set brand_color = '#FFF; x'`)),
+    ).rejects.toThrow(expect.objectContaining({ code: '23514', constraint: 'branding_brand_color_check' }));
+    // A recruiter cannot set it.
+    await expect(
+      as(ZAID, w1, (ctx) => workspaces.saveBranding(ctx, { ...before, brandColor: '#7A2A5E' })),
+    ).rejects.toThrow(ForbiddenError);
+    expect((await as(ALEX, w1, (ctx) => workspaces.getBranding(ctx))).brandColor).toBe('#FFDA33');
+    // Resetting to the default clears it.
+    await as(ALEX, w1, (ctx) => workspaces.saveBranding(ctx, { ...before, brandColor: null }));
+    expect((await as(ALEX, w1, (ctx) => workspaces.getBranding(ctx))).brandColor).toBeNull();
   });
 
   // SAFETY: mutation check: removed authorize from saveBranding -> the recruiter, hiring_owner and interviewer rows failed (saved)
@@ -243,7 +285,7 @@ describe('AIV-P2-077: workspace branding', () => {
   // SAFETY: mutation check: NO FORCE alone -> the forced-RLS table list in workspaces.test.ts failed (branding forced: false)
   it("Scenario: Another workspace's branding is invisible: W2 reading with the repository filter removed gets nothing of W1's", async () => {
     await as(OMAR, w2, (ctx) =>
-      workspaces.saveBranding(ctx, { name: 'Oasis Talent', accent: 'amber', logoFileId: null }),
+      workspaces.saveBranding(ctx, { name: 'Oasis Talent', accent: 'amber', logoFileId: null, brandColor: null }),
     );
     const rows = await withWorkspace(app, w2, (tx) =>
       tx.execute<{ workspace_id: string }>(sql`select workspace_id from workspaces.branding`),

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted, 12 Dec 2026, by the owner (the global theme first, then one page at a time).
 - **Ticket:** AIV-P1-501 (#1458), epic AIV-P1-E20 (#1457).
-- **Amends:** [DESIGN.md](../../DESIGN.md) ("Ink does the work" becomes "Cobalt acts, ink reads"; type, spacing, radius, controls, colour tokens) and [AGENTS.md](../../AGENTS.md) section 4 (the token source and the design rules). Keeps [ADR-016](ADR-016-workspace-branding.md) (the four workspace accents) as it is.
+- **Amends:** [DESIGN.md](../../DESIGN.md) ("Ink does the work" becomes "Cobalt acts, ink reads"; type, spacing, radius, controls, colour tokens) and [AGENTS.md](../../AGENTS.md) section 4 (the token source and the design rules). Keeps [ADR-016](ADR-016-workspace-branding.md) (the four workspace accents) as the fallback, and [ADR-016 point 8](ADR-016-workspace-branding.md#8-an-agencys-own-brand-colour-owner-15-dec-2026-aiv-p1-551) adds the agency's own colour (15 Dec 2026): the internal app stays Credalent Blue; only the agency-facing surfaces take `--brand`.
 
 ## Context
 

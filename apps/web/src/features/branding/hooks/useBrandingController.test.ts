@@ -48,7 +48,7 @@ describe('Scenario: A low-contrast logo is warned', () => {
   });
 });
 
-describe("Scenario: An agency's own colour (ADR-016 point 6)", () => {
+describe("Scenario: An agency's own colour (ADR-016 point 8)", () => {
   it('saves a valid colour upper-cased with its computed text colour, and resets to the defaults', async () => {
     const save = vi.fn(async (b) => ({ ok: true as const, branding: b }));
     const { result } = renderHook(() => useBrandingController({ ...saved, accent: 'teal' }, save));

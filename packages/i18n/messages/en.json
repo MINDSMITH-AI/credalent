@@ -2933,7 +2933,22 @@
       "mulberry": "Mulberry",
       "amber": "Amber"
     },
+    "brand": {
+      "label": "Agency colour",
+      "note": "Your client’s pack, its invitation email and your candidate pages use this colour. Credalent’s own screens, scores, evidence and status colours never change.",
+      "hex": "Colour code",
+      "hexHint": "Like #FFDA33",
+      "invalid": "Use a colour like #FFDA33.",
+      "picker": "Pick a colour",
+      "preset": "Use {colour}",
+      "none": "No agency colour: the accent above is used.",
+      "text": "Text on this colour is {tone}, contrast {ratio} to 1.",
+      "dark": "dark",
+      "light": "light",
+      "reset": "Reset to defaults"
+    },
     "preview": {
+      "client": "Preview: what the hiring owner sees",
       "label": "Preview: what a candidate sees",
       "poweredBy": "powered by Credalent",
       "job": "Senior AI Engineer",
@@ -3568,6 +3583,8 @@
     }
   },
   "applicationLinks": {
+    "copyApply": "Copy apply link",
+    "publishFirst": "Publish to get an apply link",
     "title": "Application links",
     "direct": "Direct link",
     "linkedin": "LinkedIn link",
@@ -5158,7 +5175,8 @@
       "stage": "Candidate stage",
       "verified": "Verified",
       "suggestion": "Suggestion",
-      "meetsNeed": "At the needed level",
+      "meetsNeed": "Evidence coverage",
+      "gap": "Main evidence gap",
       "confidence": "Weight on Strong evidence",
       "missing": "Missing critical evidence",
       "lastScored": "Last scored",
@@ -5259,6 +5277,45 @@
     "sendRubric": "Send scoring guide for approval",
     "assessing": "Assessing {count, plural, one {# CV} other {# CVs}}",
     "footer": "Showing {shown} of {assessed}",
+    "pages": {
+      "label": "Pages",
+      "footer": "Showing {from}–{to} of {shown} · {assessed} assessed",
+      "status": "Page {page} of {pages}",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "summary": {
+      "headline": {
+        "none": "No one is assessed yet",
+        "claimsOnly": "No candidate has an evidence-backed lead",
+        "lead": "{name} leads on backed evidence",
+        "tied": "Tied at the top on backed evidence"
+      },
+      "explain": {
+        "none": "Assessed candidates appear in the table below, highest first, each with the evidence behind their score.",
+        "claimsOnly": "Unverified CV claims count zero toward the backed score, so nobody leads yet, and a larger claim does not mean a stronger candidate. Request evidence to tell them apart.",
+        "lead": "Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.",
+        "tied": "More than one candidate has the top backed score, so no one is named ahead. A claim counts 0."
+      },
+      "job": "{job} ·",
+      "ofTotal": "{count} of {total}",
+      "backed": "Evidence-backed",
+      "percent": "{value}%",
+      "requestSelected": "Request evidence ({count})",
+      "requestSelectedFor": "Request evidence from the {count, plural, one {# selected candidate} other {# selected candidates}}"
+    },
+    "details": {
+      "show": "Details",
+      "hide": "Hide details",
+      "showFor": "Show details, {name}",
+      "hideFor": "Hide details, {name}",
+      "skills": "Competencies"
+    },
+    "gapNoEvidence": "No evidence yet",
+    "stageCompare": {
+      "empty": "The stage comparison appears once someone completes an interview round. Until then everyone is at “Evidence assessed”.",
+      "show": "Compare by interview stage"
+    },
     "empty": "No candidates yet. Add CVs to see the ranking.",
     "emptyAction": "Add CVs",
     "emptyNoGuide": "No approved scoring guide yet. Nothing is ranked until one is approved.",
@@ -5321,6 +5378,8 @@
       "messageTooMany": "Message up to {max} at a time",
       "selectAll": "Select all {count} shown",
       "selectRow": "Select {name}",
+      "selectMatching": "Select all {count} matching",
+      "clear": "Clear selection",
       "compare": {
         "ready": "Compare",
         "tooFew": "Choose {min} or more to compare",
@@ -6521,7 +6580,76 @@
       "none": "Not mentioned"
     },
     "backed": "Backed",
-    "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next."
+    "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next.",
+    "summary": {
+      "title": "Evidence requests",
+      "line": "{count, plural, one {# candidate} other {# candidates}} assessed against {skills, plural, one {# skill} other {# skills}}",
+      "cardsLabel": "Show candidates by request status",
+      "requestHint": "Tick candidates not yet asked, or open a row’s Request.",
+      "facts": "Evidence figures",
+      "cvCoverage": "CV coverage {value}",
+      "backed": "{value} backed by work",
+      "sent": "{count, plural, one {# request sent} other {# requests sent}}",
+      "assessed": "{count, plural, one {# candidate assessed} other {# candidates assessed}}",
+      "competencies": "{count, plural, one {# competency assessed} other {# competencies assessed}}"
+    },
+    "status": {
+      "notAsked": "Not asked yet",
+      "undelivered": "Not delivered",
+      "waiting": "Waiting for reply",
+      "replied": "Replied"
+    },
+    "statusHint": {
+      "notAsked": "First request",
+      "undelivered": "Check addresses",
+      "waiting": "Awaiting replies",
+      "replied": "Ready to review"
+    },
+    "table": {
+      "heading": "Candidates",
+      "captionByName": "Evidence by candidate, by name",
+      "search": "Search candidates",
+      "sort": "Sort",
+      "sortGap": "Biggest evidence gap first",
+      "sortName": "Name A–Z",
+      "cvCoverage": "CV coverage",
+      "backed": "Backed by work",
+      "status": "Request status",
+      "next": "Next action",
+      "rowFacts": "CV {covers} · backed {backed}",
+      "selectScope": "{count, plural, =0 {No filtered candidate is waiting for a first request} one {Select the # filtered candidate not yet asked, across pages} other {Select the # filtered candidates not yet asked, across pages}}",
+      "selected": "{count, plural, =0 {None selected} other {# selected}}",
+      "clear": "Clear selection",
+      "range": "{from, number}–{to, number} of {total, number}",
+      "page": "Page {page, number} of {pages, number}",
+      "previous": "Previous page",
+      "nextPage": "Next page",
+      "pages": "Pages",
+      "noMatch": "No candidate matches this filter or search.",
+      "expand": "Show {name}’s evidence by skill"
+    },
+    "action": {
+      "request": "Request",
+      "viewStatus": "View status",
+      "viewStatusName": "View status of {name}’s request",
+      "checkEmail": "Check email",
+      "checkEmailName": "Check email: {name}’s request was not delivered, send it again from My desk",
+      "reviewReply": "Review reply",
+      "reviewReplyName": "Review reply from {name}"
+    },
+    "detail": {
+      "title": "Evidence by skill",
+      "loading": "Loading the evidence by skill…",
+      "error": "We could not load this candidate’s evidence. Try again.",
+      "supported": "Supported by work",
+      "claims": "CV claims, counted zero",
+      "missing": "Nothing on file for this skill yet.",
+      "askNext": "Ask next: work that shows {name}.",
+      "sources": "Sources",
+      "weight": "{value, number}% of the score",
+      "request": "Request:",
+      "profile": "Open the full evidence profile"
+    }
   },
   "authorshipChecks": {
     "title": "Authorship checks",
@@ -6545,6 +6673,19 @@
     },
     "askLive": "Ask them to walk through it live",
     "askLiveLabel": "Ask them to walk through it live: {name}, {repository}",
+    "summary": "{count, plural, =0 {Nothing needs review} one {# source needs review} other {# sources need review}}",
+    "show": "Show authorship checks",
+    "hide": "Hide authorship checks",
+    "note": "Work that is unavailable or unclear counts zero until the candidate shows it. It is a gap to close, not a sign of dishonesty.",
+    "group": "{repositories, plural, one {# repository} other {# repositories}}{actions, plural, =0 {} one { · # live walkthrough to ask for} other { · # live walkthroughs to ask for}}",
+    "category": {
+      "attributable": "Work attributable to the candidate",
+      "unclear": "Authorship unclear",
+      "unavailable": "Repository unavailable",
+      "fork": "Forked repository",
+      "checking": "Being checked"
+    },
+    "liveRequired": "Live walkthrough required",
     "unnamed": "Unnamed applicant",
     "empty": "No repositories linked yet.",
     "loading": "Loading the authorship checks…",

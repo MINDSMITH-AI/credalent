@@ -102,7 +102,7 @@ export type BrandingView = {
   name: string;
   logoSrc: string | null;
   accent: Accent;
-  /** The agency's own colour and its readable text colour (ADR-016 point 6), both null when it keeps its accent. */
+  /** The agency's own colour and its readable text colour (ADR-016 point 8), both null when it keeps its accent. */
   brandColor: string | null;
   onBrand: string | null;
 };
