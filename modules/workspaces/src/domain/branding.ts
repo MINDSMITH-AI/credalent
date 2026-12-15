@@ -1,4 +1,4 @@
-// Workspace branding (AIV-P2-077, ADR-016, amended by ADR-016 point 6): the name, the logo's file id, one of four accent
+// Workspace branding (AIV-P2-077, ADR-016, amended by ADR-016 point 8): the name, the logo's file id, one of four accent
 // tokens and, optionally, the agency's own brand colour. Pure: no I/O.
 import { z } from 'zod';
 import { SettingsError } from './settings.ts';

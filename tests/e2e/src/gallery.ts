@@ -72,6 +72,14 @@ export async function openCard(page: Page, name: string) {
 export const hydrated = (control: Locator) =>
   expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
 
+/** Opens a collapsed section (the shared Accordion) by its toggle's name, once the page has hydrated (AIV-P1-551). */
+export async function expand(page: Page, name: string) {
+  const toggle = page.getByRole('button', { name, exact: true });
+  await hydrated(toggle);
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** The page's primary buttons and button-styled links (ink fill): DESIGN.md allows one per view. */
 export const primaryButtons = (page: Page) => page.getByRole('main').locator(':is(a, button).bg-action');
 

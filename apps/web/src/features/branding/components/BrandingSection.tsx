@@ -249,7 +249,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
               <span className="text-section font-bold text-text">{t('preview.job')}</span>
               <span className="text-body text-text-2">{t('preview.where', { name: view.name })}</span>
               <span
-                className={`self-start rounded-control px-4 py-2.5 text-body font-bold ${brand ? 'bg-(--brand) text-(--on-brand)' : `text-on-accent ${SWATCH[view.accent]}`}`}
+                className={`self-start rounded-control px-4 py-2.5 text-body font-bold ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
               >
                 {t('preview.apply')}
               </span>
@@ -258,7 +258,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
           <span className="text-meta font-bold text-text-2">{t('preview.client')}</span>
           <Card flush className="max-w-140 overflow-hidden">
             <div
-              className={`flex items-center gap-3 px-4.5 py-5 ${brand ? 'bg-(--brand) text-(--on-brand)' : `text-on-accent ${SWATCH[view.accent]}`}`}
+              className={`flex items-center gap-3 px-4.5 py-5 ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
             >
               <span aria-hidden="true">{tile}</span>
               <span className="text-card font-bold">{view.name}</span>

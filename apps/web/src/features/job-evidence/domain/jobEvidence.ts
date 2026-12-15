@@ -1,5 +1,6 @@
 import type { OpenRequestStatus, Strength } from '@credalent/evidence';
 import type { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
+import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 
 export type ReadTally = ReturnType<typeof readTally>;
@@ -67,15 +68,37 @@ export type EvidenceStats = {
   replied: number;
 };
 
-/** The matrix as its component draws it: every row, biggest gap first, with the filter and selection it keeps. */
+/** A row's evidence by competency, read when the row is opened: the profile's own cards. */
+export type RowEvidence = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; cards: EvidenceCard[] };
+
+/** The table as its component draws it: one page of the filtered rows, with the filter, search and selection it keeps. */
 export type EvidenceMatrixView = Omit<Extract<JobEvidenceData, { status: 'ready' }>, 'rows'> & {
+  /** The rows of this page. */
   rows: ScoredRow[];
+  /** Every row the filter and search leave, on every page. */
+  total: number;
   stats: EvidenceStats;
   filter: EvidenceFilter;
   counts: Record<EvidenceFilter, number>;
   onFilter: (filter: EvidenceFilter) => void;
-  selectedIds: string[];
-  onSelectedIds: (ids: string[]) => void;
+  query: string;
+  onQuery: (query: string) => void;
+  sort: EvidenceSort;
+  onSort: (sort: EvidenceSort) => void;
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
+  /** The ticked rows the filter and search leave, on every page, in the table's order: those a request goes to. */
+  selectedRows: ScoredRow[];
+  onToggleRow: (personId: string) => void;
+  /** The header checkbox's scope: the filtered rows not yet asked, on every page (`selectable`). */
+  scope: number;
+  onToggleScope: () => void;
+  onClearSelection: () => void;
+  /** Open rows and what each read. */
+  expanded: ReadonlyMap<string, RowEvidence>;
+  onExpand: (personId: string) => void;
+  onRetryRow: (personId: string) => void;
   /** Ten or more ranked, each with something backed: "Ready for the next step" (`readyForNext`). */
   topReady: boolean;
   /** Candidates with nothing backed and not yet asked, of every row: "Next: request evidence from N" (AIV-P1-278). */
@@ -193,3 +216,51 @@ export function evidenceStats(rows: readonly ScoredRow[]): EvidenceStats {
 }
 
 export const inFilter = (row: EvidenceRow, filter: EvidenceFilter) => filter === 'all' || requestGroup(row) === filter;
+
+/** The table's order: the biggest evidence gap first (`byBiggestGap`), or by name. */
+export type EvidenceSort = 'gap' | 'name';
+export const SORTS: readonly EvidenceSort[] = ['gap', 'name'];
+/** Rows per page of the table. */
+export const PAGE_SIZE = 10;
+
+/**
+ * The rows a filter, a search and an order leave, from rows already in `byBiggestGap` order. The search matches the
+ * name's letters in any case; an unnamed row matches only an empty search.
+ */
+export function visibleRows(
+  rows: readonly ScoredRow[],
+  { filter, query, sort }: { filter: EvidenceFilter; query: string; sort: EvidenceSort },
+): ScoredRow[] {
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = rows.filter(
+    (row) => inFilter(row, filter) && (needle === '' || (row.name ?? '').toLocaleLowerCase().includes(needle)),
+  );
+  return sort === 'name' ? shown.toSorted((a, b) => (a.name ?? '').localeCompare(b.name ?? '')) : shown;
+}
+
+/**
+ * Who may be ticked for a first request: not asked yet (no request, or one still a draft) and with something to ask
+ * (`needsRequest`). Anyone already sent one follows its own flow (status, address, reply), so nobody is asked twice.
+ */
+export const selectable = (columns: readonly EvidenceColumn[], row: EvidenceRow) =>
+  requestGroup(row) === 'notAsked' && needsRequest(columns, row);
+
+/** A row's one next step: ask, see the request, check the address it bounced from, or read the reply; null for none. */
+export type NextAction = 'request' | 'viewStatus' | 'checkEmail' | 'reviewReply';
+export function nextAction(columns: readonly EvidenceColumn[], row: EvidenceRow): NextAction | null {
+  const group = requestGroup(row);
+  if (group === 'notAsked') return needsRequest(columns, row) ? 'request' : null;
+  if (group === 'undelivered') return 'checkEmail';
+  if (group === 'waiting') return 'viewStatus';
+  if (group === 'replied') return 'reviewReply';
+  return null;
+}
+
+/**
+ * The header checkbox: it ticks every row of `scope` (the filtered, selectable rows, on every page), or clears them all
+ * when each is ticked already. Ticks outside the scope stay as they are.
+ */
+export function toggleScope(selected: readonly string[], scope: readonly string[]): string[] {
+  const all = scope.length > 0 && scope.every((id) => selected.includes(id));
+  return all ? selected.filter((id) => !scope.includes(id)) : [...new Set([...selected, ...scope])];
+}

@@ -43,7 +43,7 @@ async function asAdmin<T>(work: (ctx: WorkspaceContext, workspaces: WorkspacesCo
 }
 
 const saveBranding = (accent: Accent, logoFileId: string | null = null) =>
-  asAdmin((ctx, workspaces) => workspaces.saveBranding(ctx, { name, accent, logoFileId }));
+  asAdmin((ctx, workspaces) => workspaces.saveBranding(ctx, { name, accent, logoFileId, brandColor: null }));
 
 test.beforeAll(async () => {
   const stamp = Date.now();

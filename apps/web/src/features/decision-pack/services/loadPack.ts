@@ -41,7 +41,8 @@ const isId = (id: string) => z.uuid().safeParse(id).success;
  * malformed id; null with no workspace. No model is called: the card text was written when the member joined.
  */
 export const loadPack = (jobId: string, packId: string): Promise<PackPage | 'notFound' | null> =>
-  withPack(jobId, packId, async (_ctx, page) => page);
+  // The overview's branding chip links to Settings for an admin only, who alone saves branding (AIV-P1-551).
+  withPack(jobId, packId, async (ctx, page) => ({ ...page, mayBrand: ctx.role === 'admin' }));
 
 /**
  * The pack as the hiring owner will see it (AIV-P1-116), with `loadPack`'s access, answers and card text. Never a
@@ -120,8 +121,13 @@ const readPreview = async (
     competencies:
       rubric?.competencies
         .toSorted((a, b) => b.weightPercent - a.weightPercent)
-        .map((c) => ({ competencyId: c.id, name: c.name, weightPercent: c.weightPercent, needed: c.levelNeeded })) ??
-      null,
+        .map((c) => ({
+          competencyId: c.id,
+          name: c.name,
+          weightPercent: c.weightPercent,
+          needed: c.levelNeeded,
+          required: c.type === 'mandatory',
+        })) ?? null,
     counts: { cvsRead: statuses.filter((s) => s.cv?.status === 'parsed').length, assessed, asOf: new Date() },
     members: page.members.map(({ candidateId, name, backedScore, upperBound, summary, facts, decision }) => ({
       candidateId,

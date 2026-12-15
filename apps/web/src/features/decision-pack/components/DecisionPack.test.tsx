@@ -2,10 +2,20 @@
 import type { MemberSummary } from '@credalent/decisions';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { factsForm, type CardSummary, type FactsView, type NoteView, type PackPage } from '../domain/pack.ts';
+import {
+  factsForm,
+  type CardSummary,
+  type ClientLinks,
+  type FactsView,
+  type NoteView,
+  type PackPage,
+  type ShareView,
+} from '../domain/pack.ts';
 import { DecisionPack } from './DecisionPack.tsx';
+import { LinksAndAccess } from './ShareWithClient.tsx';
+import { TopSummary } from './TopSummary.tsx';
 
 // AIV-P1-139 and AIV-P2-011: the pack page. Synthetic cast and ids only.
 afterEach(cleanup);
@@ -106,6 +116,9 @@ const show = (pack: PackPage) =>
     </IntlProvider>,
   );
 
+/** Opens a collapsed section by its toggle's name: "Why" is closed at first (AIV-P1-551). */
+const expand = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
 const scored = (candidateId: string, name: string, backedScore: number, upperBound: number) => ({
   ...member(candidateId, name, { status: 'ready', summary: sara }),
   backedScore,
@@ -151,7 +164,12 @@ describe('DecisionPack', () => {
     };
     show(page([youssef]));
     const card = screen.getByRole('region', { name: 'Youssef Aziz' });
-    expect(within(card).getByText(/^31 now · 0 when added on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
+    // AIV-P1-551: the snapshot is labelled as such and stays; the current score is a second, labelled line.
+    expect(within(card).getByText('Score when added to the pack, 17 November 2026')).toBeTruthy();
+    expect(
+      within(card).getByRole('img', { name: '0 of 100 backed by evidence · up to 84 if claims hold' }),
+    ).toBeTruthy();
+    expect(within(card).getByText('Current score: 31 of 100, up 31 since added')).toBeTruthy();
     expect(within(card).getByText('Changed by: Round 1 scorecard')).toBeTruthy();
     const results = within(card).getByRole('list', { name: 'Interview results' });
     expect(results.textContent).toBe(
@@ -178,8 +196,12 @@ describe('DecisionPack', () => {
     expect(screen.queryByRole('list', { name: 'Must-haves' })).toBeNull();
   });
 
-  it('Scenario: The role and its weights', () => {
+  it('Scenario: The role and its weights, under the collapsed "Scoring guide"', () => {
     show(page([]));
+    const toggle = screen.getByRole('button', { name: 'Show the scoring guide' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('6 competencies · 2 must-haves')).toBeTruthy();
+    expand('Show the scoring guide');
     expect(screen.getByRole('heading', { name: 'What the job needs' })).toBeTruthy();
     expect(screen.getByText('A bilingual assistant for merchants, live within six months.')).toBeTruthy();
     // AIV-P1-287 "What the job needs is filled": the must-haves with their levels needed.
@@ -201,6 +223,7 @@ describe('DecisionPack', () => {
     expect(
       within(card).getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' }),
     ).toBeTruthy();
+    expand('Show why for Sara Al Qahtani');
     expect(within(card).getByRole('list', { name: 'Strengths shown by evidence' }).textContent).toContain(
       'Checked evidence on the heaviest competencies; 412 of 460 commits in her eval harness.',
     );
@@ -234,6 +257,7 @@ describe('DecisionPack', () => {
       { text: 'She kept the harness in use for a year.', citations: sara.strengths[0]?.citations ?? [] },
     ];
     show(page([member('p1', 'Sara Al Qahtani', { status: 'ready', summary: { ...sara, strengths, round1: null } })]));
+    expand('Show why for Sara Al Qahtani');
     const card = screen.getByRole('region', { name: 'Sara Al Qahtani' });
     const list = within(card).getByRole('list', { name: 'Strengths shown by evidence' });
     // Each sentence names its source by number; the same source keeps its number.
@@ -266,13 +290,18 @@ describe('DecisionPack', () => {
   // (loadPack orders them by evidence score).
   // SAFETY: mutation check: the `source.claim` line removed from TopSummary -> this test failed (a CV-cited risk read as backed)
   it("Scenario: Ordered, summarised and the recruiter's: the top summary lists each person with scores, one cited strength and one risk, and what separates them", () => {
-    show(
-      page([
-        scored('p1', 'Daniel Novak', 55, 78),
-        scored('p2', 'Priya Nair', 49, 77),
-        scored('p3', 'Maria Santos', 31, 69),
-        { ...scored('p4', 'Rami Panel', 31, 40), summary: { status: 'preparing' } },
-      ]),
+    // AIV-P1-551: the top summary left the recruiter's page (the list says the same); the hiring owner's preview keeps it.
+    render(
+      <IntlProvider {...intl}>
+        <TopSummary
+          members={[
+            scored('p1', 'Daniel Novak', 55, 78),
+            scored('p2', 'Priya Nair', 49, 77),
+            scored('p3', 'Maria Santos', 31, 69),
+            { ...scored('p4', 'Rami Panel', 31, 40), summary: { status: 'preparing' } },
+          ]}
+        />
+      </IntlProvider>,
     );
     const top = screen.getByRole('region', { name: 'Summary' });
     const rows = within(top)
@@ -288,10 +317,7 @@ describe('DecisionPack', () => {
       ),
       'Rami Panel · 31 of 100 backed by evidence · up to 40 if claims holdLevel with Maria Santos. Listed in the order they joined the pack.Preparing summary',
     ]);
-    // The cards follow in the same order; the summary links nowhere, so each name is one link (its card's).
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(
-      expect.arrayContaining(['Daniel Novak', 'Priya Nair', 'Maria Santos']),
-    );
+    // The summary links nowhere: each card's sources carry the links.
     expect(within(top).queryAllByRole('link')).toEqual([]);
   });
 
@@ -324,9 +350,9 @@ describe('DecisionPack', () => {
     expect(onAsk).toHaveBeenCalledExactlyOnceWith('Draft the note to the client');
   });
 
-  // AIV-P1-515: the "N candidates" card counts recorded decisions only; a choice not yet recorded is nobody's decision.
-  // SAFETY: mutation check: counted `record.choices` beside `m.decision` in SummaryCards -> this test failed (1 advance)
-  it('the summary card counts recorded decisions, never a choice not yet recorded', () => {
+  // AIV-P1-551: the overview's "N of M decided" counts recorded decisions only; a choice not yet recorded is nobody's.
+  // SAFETY: mutation check: counted every member in PackHeader's `decided` -> this test failed (2 of 2 decided)
+  it('the overview counts recorded decisions, never a choice not yet recorded', () => {
     const chosen = { choices: { p1: 'advance' }, ownerChose: {}, missing: [], reasons: {}, unreasoned: [] } as const;
     const record = {
       ...chosen,
@@ -352,9 +378,9 @@ describe('DecisionPack', () => {
         <DecisionPack view={{ status: 'ready', pack: page(members) }} record={record} />
       </IntlProvider>,
     );
-    const summary = screen.getByRole('list', { name: 'Pack summary' });
-    expect(summary.textContent).toContain('2 candidates');
-    expect(summary.textContent).toContain('No decisions recorded yet');
+    expect(screen.getByText('2 candidates')).toBeTruthy();
+    expect(screen.getByText('0 of 2 decided')).toBeTruthy();
+    expect(screen.getByText('Not decided yet')).toBeTruthy();
     cleanup();
     show(
       page([
@@ -362,9 +388,7 @@ describe('DecisionPack', () => {
         { ...member('p2', 'Arjun Menon', { status: 'preparing' }), decision: 'hold' as const },
       ]),
     );
-    expect(screen.getByRole('list', { name: 'Pack summary' }).textContent).toContain(
-      'Recorded: 1 advance · 1 hold · 0 do not advance',
-    );
+    expect(screen.getByText('2 of 2 decided')).toBeTruthy();
   });
 
   // SAFETY: mutation check: set hasFocus to 'no' in SummaryText -> this test failed (no focus)
@@ -373,6 +397,7 @@ describe('DecisionPack', () => {
   it("Scenario: The AI summary is labelled as Credalent's suggestion, and no decision option is pre-selected", () => {
     const huda = { ...sara, recommendation: { ...sara.recommendation, focus: 'Cost and reliability' } };
     show(page([member('p3', 'Huda Al Mansoori', { status: 'ready', summary: huda })]));
+    expand('Show why for Huda Al Mansoori');
     const card = screen.getByRole('region', { name: 'Huda Al Mansoori' });
     expect(within(card).getByText('Credalent suggests').parentElement?.textContent).toBe(
       'Credalent suggests advance, and look into Cost and reliability next [1]',
@@ -388,9 +413,12 @@ describe('DecisionPack', () => {
     expect(
       document.querySelectorAll('[aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]'),
     ).toHaveLength(0);
-    // AIV-P1-515: only the "Why" toggle; no decision button, and no assistant strip for a member who may not ask.
+    // AIV-P1-515: only disclosure toggles (the phone's actions menu, "Why", the scoring guide); no decision button, and
+    // no assistant strip for a member who may not ask.
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Pack actions',
       'Show why for Huda Al Mansoori',
+      'Show the scoring guide',
     ]);
   });
 
@@ -404,6 +432,7 @@ describe('DecisionPack', () => {
         }),
       ]),
     );
+    expand('Show why for Arjun Menon');
     const card = screen.getByRole('region', { name: 'Arjun Menon' });
     expect(within(card).getByText('Summary unavailable')).toBeTruthy();
     expect(within(card).getByRole('list', { name: 'Strengths shown by evidence' }).textContent).toContain(
@@ -444,6 +473,7 @@ describe('DecisionPack', () => {
     };
     const cited = { ...sara, recommendation: { ...sara.recommendation, citations: [facts, recommendation] } };
     show(page([member('p1', 'Sara Al Qahtani', { status: 'ready', summary: cited })]));
+    expand('Show why for Sara Al Qahtani');
     const card = screen.getByRole('region', { name: 'Sara Al Qahtani' });
     const lists = within(card).getAllByRole('list', { name: 'Sources' });
     const texts = lists.map((l) =>
@@ -460,6 +490,7 @@ describe('DecisionPack', () => {
 
   it('Scenario: Loading and empty: "Preparing summary" with the scores shown; The empty pack teaches the next step', () => {
     show(page([member('p1', 'Sara Al Qahtani', { status: 'preparing' })]));
+    expand('Show why for Sara Al Qahtani');
     const card = screen.getByRole('region', { name: 'Sara Al Qahtani' });
     expect(within(card).getByRole('status').textContent).toBe('Preparing summary');
     expect(
@@ -473,7 +504,7 @@ describe('DecisionPack', () => {
     );
     // One way to the ranking, and no summary of nobody.
     expect(screen.queryByRole('link', { name: 'Back to ranking' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Summary' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Candidates' })).toBeNull();
   });
 
   it('the footer: how many others stay in the ranking', () => {
@@ -531,7 +562,162 @@ describe('DecisionPack: Open comparison', () => {
     expect(screen.queryByRole('button', { name: /what you know/ })).toBeNull();
     cleanup();
     withForms({ ...page(members), mayPrepare: true });
+    expand('Show why for Sara Al Qahtani');
     expect(screen.getByLabelText('Note for the hiring owner')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add what you know about Sara Al Qahtani' })).toBeTruthy();
+  });
+});
+
+// AIV-P1-551: the compact overview, the note's live preview, "Links and access", and who sees what.
+const branding = { name: 'Meridian Talent', logoSrc: null, accent: 'teal' as const, brandColor: null, onBrand: null };
+const noteOf = (text: string): NoteView => ({
+  note: text,
+  onNoteChange: () => {},
+  onSave: () => {},
+  pending: false,
+  error: null,
+  saved: false,
+});
+const three = () => [
+  { ...member('p1', 'Sara Al Qahtani', { status: 'preparing' }), decision: 'advance' as const },
+  member('p2', 'Arjun Menon', { status: 'preparing' }),
+  member('p3', 'Huda Al Mansoori', { status: 'preparing' }),
+];
+const withBrand = (pack: PackPage) =>
+  render(
+    <IntlProvider {...intl}>
+      <DecisionPack view={{ status: 'ready', pack }} branding={branding} />
+    </IntlProvider>,
+  );
+const withNote = (view: NoteView) =>
+  render(
+    <IntlProvider {...intl}>
+      <DecisionPack view={{ status: 'ready', pack: { ...page(three()), mayPrepare: true } }} note={view} />
+    </IntlProvider>,
+  );
+
+describe('DecisionPack: overview, note, links and access', () => {
+  it('the overview reads the pack: job and client, prepared date and scoring guide version, candidates, progress and status', () => {
+    show(page(three(), 'Falcon Pay'));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Round 2 shortlist: Senior AI Engineer');
+    expect(screen.getByText('Decision pack · prepared 17 November 2026 · scoring guide version 2')).toBeTruthy();
+    expect(screen.getByText('Prepared for Falcon Pay')).toBeTruthy();
+    expect(screen.getByText('3 candidates')).toBeTruthy();
+    expect(screen.getByText('1 of 3 decided')).toBeTruthy();
+    expect(screen.getByText('Not decided yet')).toBeTruthy();
+    cleanup();
+    show({ ...page(three()), decided: { by: 'Ayesha Perera', at } });
+    expect(screen.getByText('Decided 17 November 2026')).toBeTruthy();
+  });
+
+  it("the branding chip shows the workspace's tile and name, linking to Settings for an admin only", () => {
+    withBrand({ ...page(three()), mayBrand: true });
+    const link = screen.getByRole('link', { name: 'Edit Meridian Talent branding in Settings' });
+    expect(link.getAttribute('href')).toBe('/app/settings#branding');
+    expect(within(link).getByRole('img', { name: 'Meridian Talent logo' }).textContent).toBe('MT');
+    cleanup();
+    withBrand(page(three()));
+    expect(screen.queryByRole('link', { name: /branding in Settings/ })).toBeNull();
+    expect(screen.getByRole('img', { name: 'Meridian Talent logo' })).toBeTruthy();
+  });
+
+  it('the note reads as the hiring owner will see it, as it is typed, with its editor behind "Edit note"', () => {
+    withNote(noteOf('Huda needs a Sunday slot.'));
+    expect(screen.getByText('How the hiring owner reads your note')).toBeTruthy();
+    expect(screen.getByText('Huda needs a Sunday slot.', { selector: 'p' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit note' }).getAttribute('aria-expanded')).toBe('false');
+    expand('Edit note');
+    expect(screen.getByRole('textbox', { name: 'Note for the hiring owner' })).toHaveProperty(
+      'value',
+      'Huda needs a Sunday slot.',
+    );
+    cleanup();
+    withNote(noteOf('  '));
+    expect(screen.getByText('No note yet.')).toBeTruthy();
+  });
+
+  it('a hiring owner sees what they saw before: no note, no "what you know", no share, choices read-only', () => {
+    show(page(three()));
+    expect(screen.queryByText(/reads your note/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /what you know/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share pack' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show links and access' })).toBeNull();
+    expect(screen.getAllByRole('radio').every((r) => r.matches(':disabled'))).toBe(true);
+    expect(screen.getByRole('link', { name: 'Preview the client view' })).toBeTruthy();
+  });
+});
+
+const shareView = (onRevoke: ShareView['onRevoke']): ShareView => ({
+  open: false,
+  onOpenChange: () => {},
+  recipients: [],
+  onRecipientChange: () => {},
+  onAdd: null,
+  onRemove: () => {},
+  errors: [],
+  rawData: false,
+  reason: '',
+  onReasonChange: () => {},
+  onConfirm: async () => true,
+  linked: null,
+  onDismissLinked: () => {},
+  revoking: null,
+  revokeFailed: false,
+  onRevoke,
+});
+const clientLink = (
+  n: number,
+  state: 'active' | 'expired' | 'revoked',
+  expiresAt: string,
+  revokedAt: Date | null = null,
+) => ({
+  id: id(40 + n),
+  clientName: `Client ${n}`,
+  clientEmail: `client${n}@example.com`,
+  sharedAt: at,
+  expiresAt: new Date(expiresAt),
+  revokedAt,
+  lastOpenedAt: null,
+  respondedAt: null,
+  state,
+  responses: [],
+});
+const clientLinks: ClientLinks = {
+  links: [
+    clientLink(1, 'active', '2026-12-30T08:00:00.000Z'),
+    clientLink(2, 'active', '2026-12-20T08:00:00.000Z'),
+    clientLink(3, 'revoked', '2026-12-25T08:00:00.000Z', new Date('2026-11-20T08:00:00.000Z')),
+  ],
+  results: [],
+  days: 14,
+  expiresAt: new Date('2026-12-31T08:00:00.000Z'),
+  outbound: true,
+  sender: 'Ayesha Perera',
+  workspace: 'Meridian Talent',
+  hiringOwner: null,
+};
+
+describe('Links and access', () => {
+  // SAFETY: mutation check: rendered the panel open by default (defaultOpen) -> this test failed (aria-expanded true)
+  it('is collapsed at first, its badge the active links and the soonest expiry, and holds the link history', () => {
+    const onRevoke = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <LinksAndAccess view={shareView(onRevoke)} links={clientLinks} />
+      </IntlProvider>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Show links and access' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('2 active links · next expiry 20 December 2026')).toBeTruthy();
+    // Hidden, not removed: the history and "Revoke link" are inside the closed panel.
+    expect(screen.queryByRole('button', { name: 'Revoke link for Client 1' })).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Revoke link for Client 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Revoke link for Client 2' })).toBeTruthy();
+    // A revoked link reads its revocation and offers nothing to revoke again.
+    expect(screen.getByText(/^Revoked 20 November 2026/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Revoke link for Client 3' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke link for Client 2' }));
+    expect(onRevoke).toHaveBeenCalledExactlyOnceWith(id(42));
   });
 });

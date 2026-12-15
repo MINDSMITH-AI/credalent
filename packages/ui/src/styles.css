@@ -66,6 +66,9 @@
   --color-accent-mulberry: var(--accent-mulberry);
   --color-accent-amber: var(--accent-amber);
   --color-on-accent: var(--on-accent);
+  /* An agency's own colour (ADR-016 point 8), set by BrandScope; used only inside one. Not Credalent's --brand. */
+  --color-agency: var(--agency);
+  --color-on-agency: var(--on-agency);
 
   --radius-tag: var(--radius-tag);
   --radius-control: var(--radius-control);

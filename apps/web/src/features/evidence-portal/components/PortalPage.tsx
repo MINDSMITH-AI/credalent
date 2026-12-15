@@ -129,7 +129,7 @@ export function PortalFrame({
   );
   const content = (
     <>
-      <header className={branding?.brandColor ? 'bg-(--brand) text-(--on-brand)' : 'border-b border-border bg-surface'}>
+      <header className={branding?.brandColor ? 'bg-agency text-on-agency' : 'border-b border-border bg-surface'}>
         {branding && !branding.brandColor && <BrandStrip accent={branding.accent} />}
         <div className="px-4 md:px-9">
           {branding ? (

@@ -6,7 +6,8 @@ import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-035: "Who is ahead at each stage" (AIV-P1-510; once "Who is ahead, and how sure are we?") on the ranking, as AP, admin of "Demo" (seed.ts). Figures are read
-// from the ranking table on the page, never typed here, so a seed change does not break the spec.
+// from the ranking table on the page, never typed here, so a seed change does not break the spec. Since the ranking
+// redesign (15 Dec 2026) the chart is behind "Compare by interview stage", shown once someone has completed a round.
 // Deviation from the ticket's Gherkin: the Stage filter offers intake stages only, so "Not yet interviewed" is not a
 // choice; the chart is shown to follow the search box instead.
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -17,6 +18,8 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
+  // Sara has completed Round 1 (seed.ts), so the comparison is offered, closed until opened.
+  await page.getByText('Compare by interview stage').click();
   // The table lists every assessed candidate, however many the seed has: wait for the chart's first point instead.
   const chart = page.getByRole('region', { name: 'Who is ahead at each stage' });
   await expect(chart.getByRole('img').first()).toBeVisible();
@@ -62,7 +65,7 @@ test('Scenario: Filters apply to the chart', async ({ page }) => {
 
 test('Scenario: No candidates', async ({ page }) => {
   // A job with an approved rubric whose only applicant is not assessed (its own workspace, synthetic): the table says
-  // so, and the chart says "No one assessed yet" with no axes, never "No candidates match these filters".
+  // so, and no chart is drawn, never "No candidates match these filters".
   const email = `ayesha+stagechart-${Date.now()}@example.com`;
   const { jobId } = await jobWithInterview(await approvedWorkspace(email, 'Stage chart empty'), {
     title: 'Senior AI Engineer',
@@ -70,8 +73,8 @@ test('Scenario: No candidates', async ({ page }) => {
   });
   await signIn(page, { email });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  const chart = page.getByRole('region', { name: 'Who is ahead at each stage' });
-  await expect(chart.getByText('No one assessed yet')).toBeVisible();
-  await expect(chart.locator('svg')).toHaveCount(0);
+  await expect(page.getByText('No one is assessed for this job yet.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Who is ahead at each stage' })).toHaveCount(0);
+  await expect(page.getByText('Compare by interview stage')).toHaveCount(0);
   await expect(page.getByText('No candidates match these filters.')).toHaveCount(0);
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ClientResponse } from '@credalent/decisions';
+import type { ClientBrand } from '@/features/decision-pack/domain/client.ts';
 import { ClientPack } from '@/features/decision-pack/components/ClientPack.tsx';
 import { shareLogoPath, type ClientView, type ShareDates } from '@/features/decision-pack/domain/pack.ts';
 import { useClientChoicesController } from '@/features/decision-pack/hooks/useClientChoicesController.ts';
@@ -12,12 +13,14 @@ export function ClientShare({
   share,
   sent,
   decided,
+  brand,
 }: {
   token: string;
   view: ClientView;
   share: ShareDates;
   sent: { respondedAt: Date | null; responses: ClientResponse[] };
   decided: boolean;
+  brand: ClientBrand;
 }) {
   const choices = useClientChoicesController(
     token,
@@ -25,6 +28,13 @@ export function ClientShare({
     sent,
   );
   return (
-    <ClientPack view={view} share={share} choices={choices} decided={decided} logoSrc={shareLogoPath(token, view)} />
+    <ClientPack
+      view={view}
+      share={share}
+      choices={choices}
+      decided={decided}
+      logoSrc={shareLogoPath(token, view)}
+      brand={brand}
+    />
   );
 }

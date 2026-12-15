@@ -49,3 +49,38 @@ export const offersLive = (row: AuthorshipRow) =>
 
 /** The action itself: only where `offersLive`, and no request was sent. */
 export const canAskLive = (row: AuthorshipRow) => offersLive(row) && sentRequest(row.request) === null;
+
+/**
+ * What a read says, in five kinds: work attributable to the candidate (own, shared or a small share), authorship
+ * unclear, a repository that cannot be read, a fork, or a read still running. None of them says anyone was dishonest.
+ */
+export type AuthorshipCategory = 'attributable' | 'unclear' | 'unavailable' | 'fork' | 'checking';
+const CATEGORY: Record<AuthorshipRow['check']['outcome'], AuthorshipCategory> = {
+  own: 'attributable',
+  shared: 'attributable',
+  small: 'attributable',
+  unclear: 'unclear',
+  unmatched: 'unclear',
+  check_live: 'unavailable',
+  fork: 'fork',
+  checking: 'checking',
+};
+export const category = (row: AuthorshipRow) => CATEGORY[row.check.outcome];
+
+/** A read a person should look at: unclear, unavailable or a fork. */
+export const needsReview = (row: AuthorshipRow) => ['unclear', 'unavailable', 'fork'].includes(category(row));
+
+/** The reads by candidate, in the rows' order, with how many offer the live walkthrough still to ask for. */
+export function authorshipGroups(rows: readonly AuthorshipRow[]) {
+  const groups = new Map<
+    string,
+    { candidateId: string; name: string | null; rows: AuthorshipRow[]; actions: number }
+  >();
+  for (const row of rows) {
+    const group = groups.get(row.candidateId) ?? { candidateId: row.candidateId, name: row.name, rows: [], actions: 0 };
+    group.rows.push(row);
+    if (canAskLive(row)) group.actions++;
+    groups.set(row.candidateId, group);
+  }
+  return [...groups.values()];
+}

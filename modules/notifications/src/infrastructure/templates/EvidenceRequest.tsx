@@ -45,7 +45,7 @@ export function evidenceRequest(data: EvidenceRequestData, { t, layout, sender }
         </Text>
       ))}
       <Callout dir={dir}>{t('emails.evidenceRequest.callout')}</Callout>
-      <Button dir={dir} accent={layout.accent} href={data.link}>
+      <Button dir={dir} accent={layout.accent} brandColor={layout.brandColor} href={data.link}>
         {t('emails.evidenceRequest.button')}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />
@@ -108,7 +108,7 @@ export function evidenceRequestReminder(data: EvidenceRequestReminderData, { t, 
           </p>
         ))}
       />
-      <Button dir={dir} accent={layout.accent} href={data.link}>
+      <Button dir={dir} accent={layout.accent} brandColor={layout.brandColor} href={data.link}>
         {t('emails.evidenceRequest.button')}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />

@@ -348,16 +348,22 @@ export const HIDEABLE_COLUMNS = [
   'verified',
   'suggestion',
   'meetsNeed',
+  'gap',
   'confidence',
   'missing',
   'lastScored',
   'nextAction',
 ] as const;
 export type HideableColumn = (typeof HIDEABLE_COLUMNS)[number];
-/** Hidden until asked for: the ranking opens on name, match, verified, suggestion and next action (AIV-P1-263). */
+/**
+ * Hidden until asked for: the review table opens on the score (backed and "up to" in one cell), evidence coverage, the
+ * main gap and the next action (ranking redesign, 15 Dec 2026). The rest stay one tick away in Columns.
+ */
 export const HIDDEN_BY_DEFAULT: readonly HideableColumn[] = [
+  'upTo',
   'stage',
-  'meetsNeed',
+  'verified',
+  'suggestion',
   'confidence',
   'missing',
   'lastScored',
@@ -372,5 +378,5 @@ export const topRanked = (rows: readonly CandidateRow[]): string[] | null => {
   return top.length === TOP_COMPARED && (top[0]?.score?.backedScore ?? 0) > 0 ? top.map((row) => row.personId) : null;
 };
 
-/** A ranked row's element id on the page, for "Show competencies" to bring it into view (AIV-P1-510). Opaque id only. */
+/** A row's open details on the page, for "Show competencies" to bring them into view (AIV-P1-510). Opaque id only. */
 export const rankedRowId = (personId: string) => `ranked-${personId}`;

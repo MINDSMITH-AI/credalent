@@ -612,7 +612,12 @@ describe('Feature: Branded candidate pages (AIV-P2-079)', () => {
   it("Scenario: The upload page: a live link reads its own workspace's branding, and keeps it once sent", async () => {
     clock = NOW;
     await as(w2, (ctx) =>
-      workspaces.saveBranding(ctx, { name: 'Gulf Talent Partners', accent: 'teal', logoFileId: LOGO }),
+      workspaces.saveBranding(ctx, {
+        name: 'Gulf Talent Partners',
+        accent: 'teal',
+        logoFileId: LOGO,
+        brandColor: null,
+      }),
     );
     await as(w2, (ctx) => evidence.recordEvidence(ctx, claim(NADIA, 'ran the support desk on a model', COST)));
     const { requestId, token } = await sent(w2, NADIA);

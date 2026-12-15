@@ -2,6 +2,7 @@ import { CLIENT_NAME_MAX, hasDuplicateEmail, RECIPIENTS_MAX, type CitedStatement
 import type { getTranslations } from '@credalent/i18n';
 import type { PackResultsData } from '@credalent/notifications';
 import { z } from 'zod';
+import type { RenderedEmail } from './emailPreview.ts';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import { isAssessment, numberedSources, type PackPage, type ShareView } from './pack.ts';
 
@@ -183,7 +184,16 @@ export const copyResultsSchema = z.strictObject(previewed);
 /** `unconfirmed`: no answer came back, so the emails may have gone. */
 export type ResultsError = 'notDecided' | 'rawData' | 'changed' | 'failed' | 'unconfirmed';
 type Refused = { status: 'error'; error: ResultsError };
-export type ResultsPreview = { status: 'ready'; report: Report; digest: string; sendId: string } | Refused;
+export type ResultsPreview =
+  | {
+      status: 'ready';
+      report: Report;
+      digest: string;
+      sendId: string;
+      /** The email as it leaves, branded (AIV-P1-551); null where email does not leave here or cannot be rendered. */
+      email: RenderedEmail | null;
+    }
+  | Refused;
 export type SendResultsResult = { status: 'sent' } | Refused;
 export type CopyResultsResult = { status: 'copied'; text: string } | Refused;
 

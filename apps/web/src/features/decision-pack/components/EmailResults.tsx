@@ -5,12 +5,15 @@ import type { PackResultsData } from '@credalent/notifications';
 import { Button, Card, Chip, ClockIcon, PreviewConfirmCard } from '@credalent/ui';
 import type { ClientLinks } from '../domain/pack.ts';
 import type { ResultsError, ResultsView, SentResult } from '../domain/resultsReport.ts';
+import { EmailPreview } from './EmailPreview.tsx';
 import { RecipientFields } from './RecipientFields.tsx';
 
 // AIV-P1-306: "Email the results" on the pack, its preview, and the results emailed so far. Deviations: no artboard draws
 // any of it (Pack.dc.html, EPack.dc.html); it uses the shared preview-confirm card and the recipient rows of "Share pack".
 // The preview draws the report's own text in the product's type, not the email's HTML; the layout's lines around it are
 // the sender and where replies go. An email still queued reads "Sending", so "Sent" is never shown before it left.
+// AIV-P1-551: where email leaves and the email could be rendered, the preview is the email itself as it leaves, in the
+// agency's branding (EmailPreview.tsx), in place of the report drawn in the product's type.
 
 /** The trigger and the preview-confirm card: who gets it, the exact email, and that it cannot be taken back. */
 export function EmailResults({ view, links }: { view: ResultsView; links: ClientLinks }) {
@@ -73,6 +76,11 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
           <p role="alert" className="text-body text-err-text">
             {wording(preview.error)}
           </p>
+        ) : outbound && preview.email ? (
+          <EmailPreview
+            email={{ status: 'ready', email: preview.email }}
+            to={view.recipients.map((r) => r.email.trim()).filter(Boolean)}
+          />
         ) : (
           <section
             aria-label={outbound ? t('email') : t('report')}

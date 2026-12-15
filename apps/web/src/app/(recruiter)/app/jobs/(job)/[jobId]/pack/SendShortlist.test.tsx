@@ -3,7 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SendPage, ShortlistRow } from '@/features/decision-pack/domain/send.ts';
 import { useSendShortlistController } from '@/features/decision-pack/hooks/useSendShortlistController.ts';
 import { SendShortlist } from '@/features/decision-pack/components/SendShortlist.tsx';
@@ -17,6 +17,7 @@ const fake = vi.hoisted(() => ({
   revoke: vi.fn(),
   reissue: vi.fn(),
   copy: vi.fn(),
+  preview: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fake.refresh }) }));
@@ -24,6 +25,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fake.refresh })
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
+});
+beforeEach(() => {
+  fake.preview.mockResolvedValue({ status: 'off' });
 });
 afterEach(() => {
   cleanup();
@@ -77,13 +81,18 @@ const page = (over: Partial<SendPage> = {}): SendPage => ({
 function Harness({ value }: { value: SendPage }) {
   const view = useSendShortlistController(value, {
     sendShortlist: fake.send,
+    previewShortlistEmail: fake.preview,
     undoSend: fake.undo,
     revokeClientLink: fake.revoke,
     reissueClientLink: fake.reissue,
     copy: fake.copy,
   });
   return (
-    <SendShortlist page={value} view={view} branding={{ name: 'Gulf Talent Partners', logoSrc: null, accent: 'ink' }} />
+    <SendShortlist
+      page={value}
+      view={view}
+      branding={{ name: 'Gulf Talent Partners', logoSrc: null, accent: 'ink', brandColor: null, onBrand: null }}
+    />
   );
 }
 const show = (value = page()) =>
@@ -139,6 +148,8 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
     const dialog = screen.getByRole('dialog', { name: 'Preview as Huda Client' });
     expect(dialog.textContent).toContain(note);
+    // AIV-P1-551: the client's report; "Review" opens a person's details.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Review Priya Nair' }));
     for (const text of ['Priya Nair', '82 of 100', '72% verified', 'Daniel Novak', 'Hessa Al Mazrouei'])
       expect(dialog.textContent).toContain(text);
     expect(dialog.textContent).not.toContain('Fatima');
@@ -158,6 +169,46 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(fake.refresh).toHaveBeenCalled();
   });
 
+  // AIV-P1-551: the card shows the invitation email as it leaves, rendered by the server from the real template.
+  it('Scenario: The send card previews the branded email, desktop or mobile, and only Confirm sends', async () => {
+    fake.send.mockResolvedValue({ status: 'sent', links: [] });
+    fake.preview.mockResolvedValue({
+      status: 'ready',
+      email: {
+        subject: 'Shortlist ready for your decision: QA Automation Engineer',
+        html: '<html><body><h1>QA Automation Engineer</h1></body></html>',
+        text: 'Hello Huda Client,',
+      },
+    });
+    show();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your note to the client' }), 'Three strong people.');
+    await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
+    const card = screen.getByRole('dialog', { name: 'Preview: send the shortlist to Huda Client' });
+    expect(fake.preview).toHaveBeenCalledExactlyOnceWith({
+      jobId: id(9),
+      candidateIds: [id(1), id(2), id(3)],
+      recipientName: 'Huda Client',
+      note: 'Three strong people.',
+    });
+    const email = await within(card).findByRole('region', { name: 'The email' });
+    expect(email.textContent).toContain('huda@example.com');
+    expect(email.textContent).toContain('Shortlist ready for your decision: QA Automation Engineer');
+    const frame = within(email).getByTitle(/^Email preview:/);
+    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('srcdoc')).toContain('<h1>QA Automation Engineer</h1>');
+    expect(fake.send).not.toHaveBeenCalled();
+    await userEvent.type(within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'Review');
+    await userEvent.click(within(card).getByRole('button', { name: 'Send to Huda Client' }));
+    expect(fake.send).toHaveBeenCalledOnce();
+  });
+
+  it('where email does not leave (OUTBOUND off), no email is previewed', async () => {
+    show(page({ outbound: false }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send to Huda Client' }));
+    expect(fake.preview).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: 'The email' })).toBeNull();
+  });
+
   // AIV-P1-471: "Recommended" only from the recruiter's choice, and only for someone ticked.
   it('Scenario: "Recommend to the client" is off by default, shows in the preview and is sent for ticked people only', async () => {
     fake.send.mockResolvedValue({ status: 'sent', links: [] });
@@ -170,13 +221,12 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     await userEvent.click(tick('Hessa Al Mazrouei'));
     expect(screen.queryByRole('checkbox', { name: 'Recommend Hessa Al Mazrouei to the client' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
-    const cards = within(screen.getByRole('dialog', { name: 'Preview as Huda Client' })).getAllByRole('article');
+    // AIV-P1-551: one row per person, the recommended first with its chip; nobody else is marked.
+    const dialog = within(screen.getByRole('dialog', { name: 'Preview as Huda Client' }));
     expect(
-      cards.map(
-        (a) =>
-          `${a.querySelector('h2')?.textContent}: ${within(a).getByText(/^(?:Recommended|Option \d+)$/).textContent}`,
-      ),
-    ).toEqual(['Daniel Novak: Recommended', 'Priya Nair: Option 2']);
+      dialog.getAllByRole('button', { name: /^Review (?!feedback)/ }).map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Review Daniel Novak', 'Review Priya Nair']);
+    expect(dialog.getAllByText('Recommended')).toHaveLength(1);
     await userEvent.keyboard('{Escape}');
     await sendTo('Huda Client');
     expect(fake.send).toHaveBeenCalledExactlyOnceWith(

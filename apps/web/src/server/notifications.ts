@@ -136,13 +136,20 @@ export function getCopyableTexts():
 }
 
 /**
- * The text an email would carry, for its preview before a person sends or copies it (AIV-P2-073), whether sending is on
- * or off: renders only, never queues, and signs nothing (the preview's delete-data link is a placeholder). Null without
- * the email key and public origin.
+ * The text an email would carry, for its preview before a person sends or copies it (AIV-P2-073), and the whole branded
+ * email (`previewEmail`, AIV-P1-551), whether sending is on or off: renders only, never queues, and signs nothing (the
+ * preview's links are placeholders). Null without the email key and public origin.
  */
-export function getEmailPreview(): (Pick<NotificationsContract, 'renderText'> & { origin: string }) | null {
+export function getEmailPreview():
+  (Pick<NotificationsContract, 'renderText' | 'previewEmail'> & { origin: string }) | null {
   const built = build();
-  return built && { renderText: built.notifications.renderText, origin: built.origin };
+  return (
+    built && {
+      renderText: built.notifications.renderText,
+      previewEmail: built.notifications.previewEmail,
+      origin: built.origin,
+    }
+  );
 }
 
 /** The member an email is from: named in it, and its replies go to their work email. Read in the context's transaction. */

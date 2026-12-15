@@ -9,7 +9,7 @@ import {
   NOTICE_MAX_DAYS,
   SALARY_CURRENCIES,
 } from '@credalent/decisions';
-import { Button, Card, Dialog, DialogFooter, Input, Label, Select, Textarea } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, Input, Label, Select, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { NOTE_MAX, type FactsForm, type FactsView, type NoteView, type PackPage } from '../domain/pack.ts';
 
@@ -28,49 +28,47 @@ import { NOTE_MAX, type FactsForm, type FactsView, type NoteView, type PackPage 
 // typed keys' union is too large to narrow a string to.
 const message = (t: ReturnType<typeof useTranslations>, key: string) => (t as unknown as (key: string) => string)(key);
 
-/** "Note for the hiring owner": only for those who may write it (`mayPrepare`). */
+/** "Note for the hiring owner": only for those who may write it (`mayPrepare`). AIV-P1-551: the overview holds it. */
 export function PackNote({ view }: { view: NoteView }) {
   const t = useTranslations('decisionPack.note');
   const tAll = useTranslations();
   const id = useId();
   return (
-    <Card>
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          view.onSave();
-        }}
-      >
-        <Label htmlFor={`${id}-note`}>{t('label')}</Label>
-        <p id={`${id}-hint`} className="text-meta text-text-2">
-          {t('hint')}
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        view.onSave();
+      }}
+    >
+      <Label htmlFor={`${id}-note`}>{t('label')}</Label>
+      <p id={`${id}-hint`} className="text-meta text-text-2">
+        {t('hint')}
+      </p>
+      <Textarea
+        id={`${id}-note`}
+        rows={3}
+        className="max-w-3xl"
+        maxLength={NOTE_MAX}
+        // Free text about candidates: the browser keeps no form history of it (AGENTS.md 1.2).
+        autoComplete="off"
+        aria-describedby={view.error ? `${id}-hint ${id}-error` : `${id}-hint`}
+        aria-invalid={view.error ? true : undefined}
+        value={view.note}
+        onChange={(event) => view.onNoteChange(event.target.value)}
+      />
+      {view.error && (
+        <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
+          {view.error === 'failed' ? t('failed') : message(tAll, view.error)}
         </p>
-        <Textarea
-          id={`${id}-note`}
-          rows={3}
-          className="max-w-3xl"
-          maxLength={NOTE_MAX}
-          // Free text about candidates: the browser keeps no form history of it (AGENTS.md 1.2).
-          autoComplete="off"
-          aria-describedby={view.error ? `${id}-hint ${id}-error` : `${id}-hint`}
-          aria-invalid={view.error ? true : undefined}
-          value={view.note}
-          onChange={(event) => view.onNoteChange(event.target.value)}
-        />
-        {view.error && (
-          <p id={`${id}-error`} role="alert" className="text-meta font-bold text-err-text">
-            {view.error === 'failed' ? t('failed') : message(tAll, view.error)}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={view.pending}>
-            {view.pending ? t('saving') : t('save')}
-          </Button>
-          {view.saved && <output className="text-meta text-text-2">{t('saved')}</output>}
-        </div>
-      </form>
-    </Card>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={view.pending}>
+          {view.pending ? t('saving') : t('save')}
+        </Button>
+        {view.saved && <output className="text-meta text-text-2">{t('saved')}</output>}
+      </div>
+    </form>
   );
 }
 

@@ -1,17 +1,15 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { clientPageOf } from '../domain/client.ts';
+import { PageContainer, PageHeader } from '@credalent/ui';
+import { clientPageOf, type ClientBrand } from '../domain/client.ts';
 import type { ClientChoicesView, ClientView, ShareDates } from '../domain/pack.ts';
 import { ClientPage } from './ClientPage.tsx';
-import { PackPreview } from './PackPreview.tsx';
-import { PageContainer, PageHeader } from '@credalent/ui';
 
 /**
- * The client's shortlist page at /share/[token] (AIV-P2-013, AIV-P2-014), drawn as Simple mode's page (AIV-P1-269,
- * ClientPage.tsx lists its deviations from board S.7) from the view stored with the link. Deviation: on a decided pack
- * (AIV-P1-218) the recipient reviews the recorded decisions, which board S.7 does not draw, so that page stays the
- * shared pack (PackPreview.tsx), with no answers and nothing to send.
+ * The client's shortlist page at /share/[token] (AIV-P2-013, AIV-P2-014): the agency's report (ClientPage.tsx, AIV-P1-551,
+ * which lists its deviations) from the view stored with the link. On a decided pack (AIV-P1-218) the same report shows
+ * the recorded decisions, with no feedback to give and nothing to send.
  */
 export function ClientPack({
   view,
@@ -19,6 +17,7 @@ export function ClientPack({
   choices,
   decided,
   logoSrc = null,
+  brand,
 }: {
   view: ClientView;
   /** The workspace logo, served through the link (AIV-P1-291); null shows the initials. */
@@ -27,20 +26,18 @@ export function ClientPack({
   choices: ClientChoicesView;
   /** The pack's decisions are recorded now: review only (AIV-P1-218). */
   decided: boolean;
+  /** The agency's brand colour, read live in the link's workspace (AIV-P1-551). */
+  brand: ClientBrand;
 }) {
-  const t = useTranslations('clientPack');
-  if (!decided) return <ClientPage page={clientPageOf(view)} choices={choices} logoSrc={logoSrc} />;
   return (
-    <PageContainer as="main" id="content" tabIndex={-1}>
-      <PackPreview
-        preview={view}
-        branding={{ name: view.workspace, logoSrc, accent: view.accent }}
-        share={share}
-        // Simple mode's links were shared before the decisions, so their members carry none: draw no choice form.
-        renderChoice={() => null}
-      />
-      <p className="text-meta text-text-2">{t('notContacted')}</p>
-    </PageContainer>
+    <ClientPage
+      page={clientPageOf(view)}
+      choices={choices}
+      logoSrc={logoSrc}
+      brand={brand}
+      share={share}
+      decided={decided}
+    />
   );
 }
 

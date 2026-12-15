@@ -57,7 +57,7 @@ export function memberInvitation(data: MemberInvitationData, { t, layout, sender
           hl: (chunks: ReactNode) => <Required>{chunks}</Required>,
         })}
       </Callout>
-      <Button dir={dir} accent={layout.accent} href={data.link}>
+      <Button dir={dir} accent={layout.accent} brandColor={layout.brandColor} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />

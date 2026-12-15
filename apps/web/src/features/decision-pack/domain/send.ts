@@ -11,6 +11,7 @@ import {
   verifiedPercent,
   type Suggestion,
 } from '@/features/ranking/domain/simple.ts';
+import type { EmailPreviewState } from './emailPreview.ts';
 import { recipientSchema, type PackLink } from './pack.ts';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode (board S.6). Pure: who is ticked by default, the answer-by days, and
@@ -310,6 +311,8 @@ export type SendView = {
   /** The send's preview-confirm card (AIV-P1-477): "Send to {client}" opens it; only its Confirm shares. */
   confirming: boolean;
   onConfirming: (open: boolean) => void;
+  /** The invitation email as it will leave (AIV-P1-551), read when the card opens; `off` where no email leaves. */
+  email: EmailPreviewState;
   /** The card's Confirm: resolves once the send answered; rejects when it failed, and the card says so. */
   onSend: () => Promise<void>;
   /** "Reason, recorded in the audit log" for the send (AIV-P1-517): the card's Send waits for it. */

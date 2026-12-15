@@ -34,9 +34,9 @@ describe('BrandScope (ADR-016 point 8)', () => {
         <BrandTile label="Harbour logo" initials="HT" accent="ink" brand />
       </BrandScope>,
     );
-    expect((container.firstChild as HTMLElement).style.getPropertyValue('--brand')).toBe('#FFDA33');
-    expect((container.firstChild as HTMLElement).style.getPropertyValue('--on-brand')).toBe('#000000');
-    expect(screen.getByRole('img', { name: 'Harbour logo' }).className).toContain('bg-(--brand)');
+    expect((container.firstChild as HTMLElement).style.getPropertyValue('--agency')).toBe('#FFDA33');
+    expect((container.firstChild as HTMLElement).style.getPropertyValue('--on-agency')).toBe('#000000');
+    expect(screen.getByRole('img', { name: 'Harbour logo' }).className).toContain('bg-agency');
   });
 
   it('an inverse tile reads the band colour as its text on the text colour', () => {
@@ -45,7 +45,7 @@ describe('BrandScope (ADR-016 point 8)', () => {
         <BrandTile label="Harbour logo" initials="HT" accent="ink" brand="inverse" />
       </BrandScope>,
     );
-    expect(screen.getByRole('img', { name: 'Harbour logo' }).className).toContain('bg-(--on-brand)');
+    expect(screen.getByRole('img', { name: 'Harbour logo' }).className).toContain('bg-on-agency');
   });
 
   // SAFETY: mutation check: removed the HEX test -> "sets nothing for a value that is not #RRGGBB" failed

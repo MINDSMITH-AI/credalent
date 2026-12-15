@@ -233,6 +233,8 @@ const brand = (accent: BrandingView['accent'], logoSrc: string | null = null): B
   name: 'Gulf Talent Partners',
   accent,
   logoSrc,
+  brandColor: null,
+  onBrand: null,
 });
 const branded = (branding: BrandingView | null, m = model()) =>
   render(

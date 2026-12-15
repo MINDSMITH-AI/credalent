@@ -31,14 +31,13 @@ export function JobEvidence({
     policy: followUpPolicy,
     // The request column and the count re-read the sent requests.
     onSent: () => {
-      view.onSelectedIds([]);
+      view.onClearSelection();
       router.refresh();
     },
   });
-  // The ticked rows, in the table's order, as many as one preview takes (shortcut: MAX_REQUEST, as the next step's, said under the title; lift with AIV-P2-119 (#989)); else the drafted.
-  const ticked = view.rows
-    .filter((row) => row.toVerify > 0 && view.selectedIds.includes(row.personId))
-    .slice(0, MAX_REQUEST);
+  // The ticked rows not yet asked, on every page, in the table's order, as many as one preview takes (shortcut:
+  // MAX_REQUEST, as the next step's, said under the title; lift with AIV-P2-119 (#989)); else the drafted.
+  const ticked = view.selectedRows.slice(0, MAX_REQUEST);
   const target = ticked.length > 0 ? ticked : draftReady(data.rows);
   const canRequest = data.requests && data.jobTitle !== null;
   const open = (rows: typeof data.rows) =>
@@ -50,7 +49,7 @@ export function JobEvidence({
         // The next step (AIV-P1-278): the first of those with nothing backed, as many as one preview takes. shortcut: at
         // most MAX_REQUEST at a time; asking everyone at once is AIV-P2-119 (#989).
         onRequestUnbacked={canRequest ? () => open(nothingBacked(data.rows).slice(0, MAX_REQUEST)) : undefined}
-        // A row's mail button: that candidate's own draft, in the same preview.
+        // A row's "Request": that candidate's own draft, in the same preview.
         onRequestRow={canRequest ? (row) => open([row]) : undefined}
         // Only where the server let this member read requests (admins and recruiters, AGENTS.md 1.3).
         request={

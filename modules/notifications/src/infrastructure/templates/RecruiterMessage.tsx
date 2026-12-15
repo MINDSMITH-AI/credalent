@@ -39,7 +39,7 @@ export function recruiterMessage(data: RecruiterMessageData, { t, layout, sender
         </Text>
       ))}
       {reply && (
-        <Button dir={dir} accent={layout.accent} href={reply.href}>
+        <Button dir={dir} accent={layout.accent} brandColor={layout.brandColor} href={reply.href}>
           {reply.label}
         </Button>
       )}

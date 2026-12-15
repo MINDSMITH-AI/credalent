@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expand, expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-033, journey J3 (interviews and decisions) as one flow, in a workspace of its own so no other spec's rows move
@@ -383,16 +383,19 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   const choose = async (name: string, choice: string) => {
     const radio = answer(name).getByRole('radio', { name: choice });
     await expect(async () => {
+      // AIV-P1-551: each person's answer is inside their row's "Review".
+      const review = clientPage.getByRole('button', { name: `Review ${name}` });
+      if (await review.count()) await review.click();
       await radio.focus();
       await clientPage.keyboard.press('Space');
       await expect(radio).toBeChecked({ timeout: 250 });
     }).toPass();
   };
-  await expect(answer('Daniel Novak').getByRole('radio')).toHaveCount(3);
   await choose('Daniel Novak', 'Interview');
+  await expect(answer('Daniel Novak').getByRole('radio')).toHaveCount(3);
   await choose('Arjun Menon', 'Not now');
   await choose('Huda Al Mansoori', 'Interview');
-  await clientPage.getByRole('button', { name: 'Send my answers to your recruiter' }).click();
+  await clientPage.getByRole('button', { name: 'Review feedback' }).click();
   await clientPage.getByRole('button', { name: 'Send my choices' }).click();
   await expect(clientPage.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();
   await client.close();
@@ -451,8 +454,13 @@ test('Scenario: the client view shows the decisions and "Candidates are not cont
   const decidedPage = await decided.newPage();
   await decidedPage.goto(`/share/${await linkToLatestShare()}`);
   await expect(decidedPage.getByText('Candidates are not contacted from this page.')).toBeVisible();
+  await expect(async () => {
+    const review = decidedPage.getByRole('button', { name: /^Review (?!feedback)/ }).first();
+    if (await review.count()) await review.click();
+    await expect(decidedPage.getByText(/^Decision: /).first()).toBeVisible({ timeout: 250 });
+  }).toPass();
   await expect(decidedPage.getByText('Decision: Advance to Round 2').first()).toBeVisible();
-  await expect(decidedPage.getByRole('button', { name: /^Send my answers/ })).toHaveCount(0);
+  await expect(decidedPage.getByRole('button', { name: 'Review feedback' })).toHaveCount(0);
   await decided.close();
   expect((await stored()).toCandidates).toBe(0);
 });
@@ -498,6 +506,8 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
+  // AIV-P1-551: the results emailed sit in the collapsed "Links and access".
+  await expand(page, 'Show links and access');
   const sent = page.getByRole('region', { name: 'Results emailed' }).getByRole('listitem');
   await expect(sent).toHaveText([/^Panel lead · .+Sending$/, /^Hassan Barakat · .+Sending$/]);
   expect(await stored()).toMatchObject({ results: 2, resultsAudited: 2, toCandidates: 0 });

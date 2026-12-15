@@ -85,15 +85,17 @@ const email = z.email();
 const causedBy = z.uuid();
 
 /**
- * The plain text the email would carry, validated and rendered as `queueEmail` does, with nothing written (AIV-P1-307):
- * for a person to copy where Credalent sends no email. Throws EmailError before rendering.
+ * The email as it would leave, validated and rendered as `queueEmail` does, with nothing written: the plain text for a
+ * person to copy where Credalent sends no email (AIV-P1-307), and subject, HTML and text for the preview before a
+ * person confirms a send (AIV-P1-551). Throws EmailError before rendering.
  */
-export async function renderText<T extends TemplateName>(
+export async function renderOnly<T extends TemplateName>(
   render: QueuePorts['render'],
   template: T,
   rawData: TemplateData[T],
   rawSender: Sender,
-): Promise<string> {
+  branding?: EmailBranding,
+): Promise<Rendered> {
   const schema = TEMPLATES[template];
   if (!schema) throw new EmailError('unknown_template');
   const data = schema.safeParse(rawData);
@@ -101,8 +103,16 @@ export async function renderText<T extends TemplateName>(
     throw new EmailError('invalid_data', [...new Set(data.error.issues.map((issue) => issue.path.join('.')))]);
   const sender = senderSchema.safeParse(rawSender);
   if (!sender.success) throw new EmailError('invalid_address');
-  return (await render(template, data.data as TemplateData[T], sender.data)).text;
+  return render(template, data.data as TemplateData[T], sender.data, branding);
 }
+
+/** The plain text `renderOnly` gives: what a person copies (AIV-P1-307). */
+export const renderText = async <T extends TemplateName>(
+  render: QueuePorts['render'],
+  template: T,
+  rawData: TemplateData[T],
+  rawSender: Sender,
+): Promise<string> => (await renderOnly(render, template, rawData, rawSender)).text;
 
 /**
  * Validates, renders and seals the email, then writes the queued row and its outbox event in the caller's

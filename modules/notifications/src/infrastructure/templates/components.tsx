@@ -1,5 +1,5 @@
 import { brandForeground, type Accent } from '@credalent/workspaces';
-import { createContext, useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 // The email components of the "Email: shared layout", "Email: components" and "Email style sheet" artboards
 // (docs/01-design/artboards/ELayout, EComponents, EStyle): nested tables, 600 px at most, inline light colours with
@@ -11,6 +11,9 @@ import { createContext, useContext, type ReactNode } from 'react';
 // the artboards keep the light one, so the ink and teal button stays visible on the dark card. Not built: the ERtl
 // Arabic "بدعم من Credalent" (no Arabic messages ship yet; the layout already follows `dir`), and the From name
 // "<recruiter> via <workspace>" (ACS sets no display name per message: ADR-016 point 4, the owner's sender decision).
+// AIV-P1-551: an agency's own colour heads the email as a full-width band (never recoloured in dark mode), with an
+// optional headline (the invitation's role title); a logo sits on a white tile whose alt text is the initials, so a
+// blocked image still leaves an initials tile beside the name.
 
 // The EStyle colour tokens. Mail clients need literal values, and modules may not import @credalent/tokens (AGENTS.md
 // 9.4), so they are written here; each equals its Credalent Blue token (AIV-P1-515) (packages/tokens/src/tokens.json).
@@ -54,12 +57,10 @@ const c = color.light;
 const font = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const mono = 'Menlo, Consolas, monospace';
 
-/** The fill and text colour of what a workspace brands: its own `brandColor` (ADR-016 point 6) or its named accent. */
+/** The fill and text colour of what a workspace brands: its own `brandColor` (ADR-016 point 8) or its named accent. */
 export type Fill = { bg: string; fg: string };
 export const fillOf = (accent: Accent, brandColor: string | null): Fill =>
   brandColor ? { bg: brandColor, fg: brandForeground(brandColor) } : { bg: accentColor.light[accent], fg: c.onAccent };
-/** Set by EmailLayout, read by Button, so no template passes the colour on. */
-const BrandFill = createContext<Fill | null>(null);
 
 // Classes only switch colours (dark) and the 375 px layout; every value also sits inline for clients without <style>.
 const css = (accent: Accent, brandColor: string | null) => `
@@ -221,16 +222,19 @@ export function Callout({ dir, children }: { dir: Direction; children: ReactNode
 export function Button({
   dir,
   accent: name,
+  brandColor = null,
   href,
   children,
 }: {
   dir: Direction;
   accent: Accent;
+  /** The agency's own colour: the button takes it and its computed text colour (ADR-016 point 8). */
+  brandColor?: string | null;
   href: string;
   children: ReactNode;
 }) {
-  const branded = useContext(BrandFill);
-  const fill = branded ?? fillOf(name, null);
+  const branded = Boolean(brandColor);
+  const fill = fillOf(name, brandColor);
   return (
     <tr>
       <td className="e-pad" align={startOf(dir)} style={{ padding: '8px 32px 8px' }}>
@@ -548,8 +552,10 @@ export type LayoutCopy = {
   devBand: string | null;
   /** The sending workspace's accent token, for the strip, the initials tile and the button; `ink` for Credalent's own. */
   accent: Accent;
-  /** The agency's own colour: a full-width branded header in it, and its button (ADR-016 point 6); null: the accent. */
+  /** The agency's own colour: a full-width branded header in it, and its button (ADR-016 point 8); null: the accent. */
   brandColor: string | null;
+  /** The email's main heading, in the header under the name: the shortlist invitation's role title (AIV-P1-551). */
+  headline?: string;
   /** An email a workspace sends: its initials and the "Powered by Credalent" band. Null for Credalent's own. */
   workspace: { initials: string; poweredBy: string; poweredByLogoUrl: string } | null;
   footer: {
@@ -567,214 +573,250 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
   const accent = fill.bg;
   const small = { fontFamily: font, fontSize: '14px', lineHeight: '20px', color: c.textMuted, textAlign: align };
   return (
-    <BrandFill.Provider value={copy.brandColor ? fill : null}>
-      <html lang={copy.lang} dir={copy.dir}>
-        <head>
-          <meta charSet="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <meta name="color-scheme" content="light dark" />
-          <meta name="supported-color-schemes" content="light dark" />
-          <title>{copy.title}</title>
-          <style>{css(copy.accent, copy.brandColor)}</style>
-        </head>
-        <body className="e-bg" style={{ margin: 0, backgroundColor: c.bg }}>
-          <table
-            role="presentation"
-            className="e-bg"
-            width="100%"
-            cellPadding={0}
-            cellSpacing={0}
-            border={0}
-            bgcolor={c.bg}
-            style={{ backgroundColor: c.bg }}
-          >
-            <tbody>
-              <tr>
-                <td className="e-outer" align="center" style={{ padding: '24px' }}>
-                  <span style={{ display: 'none', maxHeight: 0, overflow: 'hidden' }}>{copy.preheader}</span>
-                  <table
-                    role="presentation"
-                    className="e-card"
-                    width="100%"
-                    cellPadding={0}
-                    cellSpacing={0}
-                    border={0}
-                    bgcolor={c.card}
-                    style={{
-                      maxWidth: '600px',
-                      backgroundColor: c.card,
-                      border: `1px solid ${c.border}`,
-                      borderRadius: '12px',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <tbody>
-                      {copy.devBand && (
-                        <tr>
-                          <td
-                            align="center"
-                            style={{
-                              backgroundColor: c.text,
-                              padding: '8px 16px',
-                              fontFamily: font,
-                              fontSize: '14px',
-                              lineHeight: '20px',
-                              fontWeight: 700,
-                              color: c.card,
-                            }}
-                          >
-                            {copy.devBand}
-                          </td>
-                        </tr>
-                      )}
-                      {copy.workspace && !copy.brandColor && (
-                        <tr>
-                          <td
-                            className="e-accent"
-                            height="4"
-                            style={{ height: '4px', lineHeight: '4px', fontSize: 0, backgroundColor: accent }}
-                          >
-                            {' '}
-                          </td>
-                        </tr>
-                      )}
+    <html lang={copy.lang} dir={copy.dir}>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="supported-color-schemes" content="light dark" />
+        <title>{copy.title}</title>
+        <style>{css(copy.accent, copy.brandColor)}</style>
+      </head>
+      <body className="e-bg" style={{ margin: 0, backgroundColor: c.bg }}>
+        <table
+          role="presentation"
+          className="e-bg"
+          width="100%"
+          cellPadding={0}
+          cellSpacing={0}
+          border={0}
+          bgcolor={c.bg}
+          style={{ backgroundColor: c.bg }}
+        >
+          <tbody>
+            <tr>
+              <td className="e-outer" align="center" style={{ padding: '24px' }}>
+                <span style={{ display: 'none', maxHeight: 0, overflow: 'hidden' }}>{copy.preheader}</span>
+                <table
+                  role="presentation"
+                  className="e-card"
+                  width="100%"
+                  cellPadding={0}
+                  cellSpacing={0}
+                  border={0}
+                  bgcolor={c.card}
+                  style={{
+                    maxWidth: '600px',
+                    backgroundColor: c.card,
+                    border: `1px solid ${c.border}`,
+                    borderRadius: '12px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <tbody>
+                    {copy.devBand && (
                       <tr>
                         <td
-                          className="e-pad e-header"
-                          // A brand colour makes the header a full-width band in it, the text in its readable colour.
+                          align="center"
                           style={{
-                            padding: copy.brandColor ? '28px 32px 28px' : '24px 32px 8px',
-                            textAlign: align,
-                            ...(copy.brandColor && { backgroundColor: fill.bg, color: fill.fg }),
+                            backgroundColor: c.text,
+                            padding: '8px 16px',
+                            fontFamily: font,
+                            fontSize: '14px',
+                            lineHeight: '20px',
+                            fontWeight: 700,
+                            color: c.card,
                           }}
                         >
-                          <table role="presentation" cellPadding={0} cellSpacing={0} border={0} align={align}>
-                            <tbody>
-                              <tr>
-                                {copy.logoUrl ? (
-                                  <td width="32" style={{ width: '32px' }}>
-                                    <img
-                                      className="e-logo"
-                                      src={copy.logoUrl}
-                                      alt={copy.logoAlt}
-                                      width="32"
-                                      height="32"
-                                      style={{
-                                        display: 'block',
-                                        borderRadius: '8px',
-                                        border: `1px solid ${c.logoBorder}`,
-                                      }}
-                                    />
-                                  </td>
-                                ) : (
-                                  <td
-                                    className={copy.brandColor ? undefined : 'e-accent'}
-                                    role="img"
-                                    aria-label={copy.logoAlt}
-                                    width="32"
-                                    height="32"
-                                    align="center"
-                                    style={{
-                                      width: '32px',
-                                      height: '32px',
-                                      borderRadius: '8px',
-                                      backgroundColor: copy.brandColor ? fill.fg : accent,
-                                      fontFamily: font,
-                                      fontSize: '13px',
-                                      lineHeight: '32px',
-                                      fontWeight: 700,
-                                      color: copy.brandColor ? fill.bg : c.onAccent,
-                                    }}
-                                  >
-                                    {copy.workspace?.initials}
-                                  </td>
-                                )}
+                          {copy.devBand}
+                        </td>
+                      </tr>
+                    )}
+                    {copy.workspace && !copy.brandColor && (
+                      <tr>
+                        <td
+                          className="e-accent"
+                          height="4"
+                          style={{ height: '4px', lineHeight: '4px', fontSize: 0, backgroundColor: accent }}
+                        >
+                          {' '}
+                        </td>
+                      </tr>
+                    )}
+                    <tr>
+                      <td
+                        className="e-pad e-header"
+                        // A brand colour makes the header a full-width band in it, the text in its readable colour.
+                        style={{
+                          padding: copy.brandColor ? '28px 32px 28px' : '24px 32px 8px',
+                          textAlign: align,
+                          ...(copy.brandColor && { backgroundColor: fill.bg, color: fill.fg }),
+                        }}
+                      >
+                        <table role="presentation" cellPadding={0} cellSpacing={0} border={0} align={align}>
+                          <tbody>
+                            <tr>
+                              {copy.logoUrl ? (
+                                // On a white tile: a blocked image shows its alt text there, the workspace's initials
+                                // in ink (the name follows), and a transparent logo reads on any brand colour.
                                 <td
-                                  className={copy.brandColor ? undefined : 'e-text'}
+                                  width="32"
+                                  height="32"
+                                  align="center"
                                   style={{
-                                    paddingInlineStart: '10px',
-                                    fontFamily: font,
-                                    fontSize: '18px',
-                                    fontWeight: 700,
-                                    color: copy.brandColor ? fill.fg : c.text,
+                                    width: '32px',
+                                    height: '32px',
+                                    backgroundColor: c.card,
+                                    borderRadius: '8px',
                                   }}
                                 >
-                                  {copy.brand}
+                                  <img
+                                    className="e-logo"
+                                    src={copy.logoUrl}
+                                    alt={copy.workspace?.initials ?? copy.logoAlt}
+                                    width="32"
+                                    height="32"
+                                    style={{
+                                      display: 'block',
+                                      borderRadius: '8px',
+                                      border: `1px solid ${c.logoBorder}`,
+                                      fontFamily: font,
+                                      fontSize: '13px',
+                                      lineHeight: '30px',
+                                      fontWeight: 700,
+                                      color: c.text,
+                                      textAlign: 'center',
+                                    }}
+                                  />
                                 </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="e-pad e-muted" style={{ padding: '0 32px 20px', ...small }}>
-                          {copy.sentBy}
-                        </td>
-                      </tr>
-                      {children}
-                      <tr>
-                        <td
-                          className="e-pad e-footer e-muted e-rule"
-                          style={{
-                            padding: '20px 32px 24px',
-                            borderTop: `1px solid ${c.border}`,
-                            ...small,
-                            lineHeight: '21px',
-                          }}
-                        >
-                          <strong style={{ color: c.text }}>{copy.footer.workspace}</strong>
-                          <br />
-                          {copy.footer.reason}
-                          <br />
-                          {copy.footer.replies}
-                          <br />
-                          <span style={{ display: 'inline-block', paddingTop: '10px' }}>
-                            {copy.footer.links.map((link, i) => (
-                              <span key={link.href}>
-                                {i > 0 && ' ·  '}
-                                <a href={link.href} style={{ color: c.textMuted, textDecoration: 'underline' }}>
-                                  {link.label}
-                                </a>
-                              </span>
-                            ))}
-                          </span>
-                        </td>
-                      </tr>
-                      {copy.workspace && (
-                        <tr>
-                          <td
-                            className="e-pad e-bg e-rule e-muted"
-                            align="center"
+                              ) : (
+                                <td
+                                  className={copy.brandColor ? undefined : 'e-accent'}
+                                  role="img"
+                                  aria-label={copy.logoAlt}
+                                  width="32"
+                                  height="32"
+                                  align="center"
+                                  style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    backgroundColor: copy.brandColor ? fill.fg : accent,
+                                    fontFamily: font,
+                                    fontSize: '13px',
+                                    lineHeight: '32px',
+                                    fontWeight: 700,
+                                    color: copy.brandColor ? fill.bg : c.onAccent,
+                                  }}
+                                >
+                                  {copy.workspace?.initials}
+                                </td>
+                              )}
+                              <td
+                                className={copy.brandColor ? undefined : 'e-text'}
+                                style={{
+                                  paddingInlineStart: '10px',
+                                  fontFamily: font,
+                                  fontSize: '18px',
+                                  fontWeight: 700,
+                                  color: copy.brandColor ? fill.fg : c.text,
+                                }}
+                              >
+                                {copy.brand}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        {copy.headline && (
+                          <h1
+                            className={copy.brandColor ? 'e-h1' : 'e-h1 e-text'}
                             style={{
-                              padding: '10px 32px',
-                              borderTop: `1px solid ${c.border}`,
-                              backgroundColor: c.bg,
+                              margin: copy.brandColor ? '20px 0 0' : '16px 0 0',
                               fontFamily: font,
-                              fontSize: '12px',
-                              lineHeight: '16px',
-                              color: c.textMuted,
+                              fontSize: '26px',
+                              lineHeight: '32px',
+                              fontWeight: 700,
+                              letterSpacing: '-0.01em',
+                              textAlign: align,
+                              color: copy.brandColor ? fill.fg : c.text,
                             }}
                           >
-                            <img
-                              src={copy.workspace.poweredByLogoUrl}
-                              alt=""
-                              width="14"
-                              height="14"
-                              style={{ display: 'inline-block', verticalAlign: '-2px', borderRadius: '3px' }}
-                            />
-                            {'  '}
-                            {copy.workspace.poweredBy}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </body>
-      </html>
-    </BrandFill.Provider>
+                            {copy.headline}
+                          </h1>
+                        )}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td
+                        className="e-pad e-muted"
+                        style={{ padding: copy.brandColor ? '20px 32px 20px' : '0 32px 20px', ...small }}
+                      >
+                        {copy.sentBy}
+                      </td>
+                    </tr>
+                    {children}
+                    <tr>
+                      <td
+                        className="e-pad e-footer e-muted e-rule"
+                        style={{
+                          padding: '20px 32px 24px',
+                          borderTop: `1px solid ${c.border}`,
+                          ...small,
+                          lineHeight: '21px',
+                        }}
+                      >
+                        <strong style={{ color: c.text }}>{copy.footer.workspace}</strong>
+                        <br />
+                        {copy.footer.reason}
+                        <br />
+                        {copy.footer.replies}
+                        <br />
+                        <span style={{ display: 'inline-block', paddingTop: '10px' }}>
+                          {copy.footer.links.map((link, i) => (
+                            <span key={link.href}>
+                              {i > 0 && ' ·  '}
+                              <a href={link.href} style={{ color: c.textMuted, textDecoration: 'underline' }}>
+                                {link.label}
+                              </a>
+                            </span>
+                          ))}
+                        </span>
+                      </td>
+                    </tr>
+                    {copy.workspace && (
+                      <tr>
+                        <td
+                          className="e-pad e-bg e-rule e-muted"
+                          align="center"
+                          style={{
+                            padding: '10px 32px',
+                            borderTop: `1px solid ${c.border}`,
+                            backgroundColor: c.bg,
+                            fontFamily: font,
+                            fontSize: '12px',
+                            lineHeight: '16px',
+                            color: c.textMuted,
+                          }}
+                        >
+                          <img
+                            src={copy.workspace.poweredByLogoUrl}
+                            alt=""
+                            width="14"
+                            height="14"
+                            style={{ display: 'inline-block', verticalAlign: '-2px', borderRadius: '3px' }}
+                          />
+                          {'  '}
+                          {copy.workspace.poweredBy}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </body>
+    </html>
   );
 }

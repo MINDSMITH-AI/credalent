@@ -10,10 +10,11 @@ import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { env } from '@/server/env';
-import { getNotifications, senderFor } from '@/server/notifications';
+import { getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
-import { getJobs } from '@/server/jobs';
-import { clientViewOf, sharePath } from '../domain/pack.ts';
+import { getApprovedRubricReads, getJobs } from '@/server/jobs';
+import { invitationNote, type EmailPreviewState } from '../domain/emailPreview.ts';
+import { clientViewOf, NOTE_MAX, sharePath } from '../domain/pack.ts';
 import { answerByChoices, reusablePackId, sendShortlistSchema, simpleViewOf, type SendResult } from '../domain/send.ts';
 import { previewIn } from './loadPack.ts';
 import { shortlistIn } from './loadSendShortlist.ts';
@@ -42,7 +43,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       const header = await getJobs().getJobHeader(ctx, jobId);
       if (!header) return 'notFound';
       // The ranking now, so the order and the figures are the server's, never the browser's.
-      const { rows: ranked, applicants, notAssessed } = await shortlistIn(ctx, jobId);
+      const { rows: ranked, applicants, notAssessed, unscored } = await shortlistIn(ctx, jobId);
       const members = ranked.filter((r) => candidateIds.includes(r.candidateId));
       if (members.length !== new Set(candidateIds).size) return { status: 'error', error: 'invalid' };
       const t = await getTranslations(defaultLocale, timeZone);
@@ -79,6 +80,10 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       );
       const email = getNotifications();
       const sender = email && (await senderFor(ctx));
+      const emailNote = invitationNote(
+        note,
+        [...ranked, ...unscored].map((r) => r.name),
+      );
       const { links } = await decisions.sharePack(
         ctx,
         {
@@ -111,6 +116,9 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
                     expiresAt: share.expiresAt,
                     link: `${email.origin}${sharePath(linkToken)}`,
                     answerBy,
+                    recipientName: recipients.find((r) => r.email.toLowerCase() === share.clientEmail.toLowerCase())
+                      ?.name,
+                    ...(emailNote && { note: emailNote }),
                   },
                 },
               );
@@ -147,6 +155,67 @@ async function reusablePack(ctx: WorkspaceContext, jobId: string, candidateIds: 
   for (const pack of await decisions.listPacks(ctx, jobId))
     packs.push({ ...pack, shared: (await decisions.listShares(ctx, pack.id)).length > 0 });
   return reusablePackId(packs, candidateIds);
+}
+
+const previewInput = z.strictObject({
+  jobId: z.uuid(),
+  candidateIds: z.array(z.uuid()).min(1).max(50),
+  recipientName: z.string().trim().max(120),
+  note: z.string().trim().max(NOTE_MAX),
+});
+const DAY_MS = 86_400_000;
+
+/**
+ * The invitation email "Send to Huda" would queue (AIV-P1-551), rendered by the notifications module from the same
+ * template and data as `sendShortlist`, branded with the workspace's colour and logo, for the preview-confirm card: the
+ * first recipient's greeting, a placeholder link (no link exists before the send) and the expiry a link made now gets.
+ * Writes, queues and sends nothing. `off` where email does not leave here (OUTBOUND) or the people are not on the
+ * ranking. Access as `sendShortlist` (`pack.prepare`).
+ */
+export async function previewShortlistEmail(input: unknown): Promise<EmailPreviewState> {
+  const parsed = previewInput.safeParse(input);
+  const preview = getEmailPreview();
+  if (!parsed.success || !preview || !getNotifications()) return { status: 'off' };
+  const { jobId, candidateIds, recipientName, note } = parsed.data;
+  let result;
+  try {
+    result = await inActiveWorkspace(async (ctx): Promise<EmailPreviewState> => {
+      const header = await getJobs().getJobHeader(ctx, jobId);
+      if (!header) return { status: 'off' };
+      await getWorkspaces().authorize(ctx, 'pack.prepare', { jobId, clientId: header.job.clientId });
+      const { rows, unscored } = await shortlistIn(ctx, jobId);
+      const count = rows.filter((r) => candidateIds.includes(r.candidateId)).length;
+      if (count !== new Set(candidateIds).size) return { status: 'off' };
+      const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+      const days = (await getWorkspaces().getSettings(ctx)).clientShareLinkDays;
+      const emailNote = invitationNote(
+        note,
+        [...rows, ...unscored].map((r) => r.name),
+      );
+      const email = await preview.previewEmail(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId },
+        'pack-shared',
+        {
+          jobTitle: header.job.title,
+          count,
+          competencies: rubric?.competencies.length ?? 0,
+          expiresAt: new Date(Date.now() + days * DAY_MS),
+          link: `${preview.origin}${sharePath('preview')}`,
+          ...(recipientName && { recipientName }),
+          ...(emailNote && { note: emailNote }),
+        },
+        await senderFor(ctx),
+      );
+      return { status: 'ready', email };
+    });
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    failed('shortlist email preview failed', error);
+    return { status: 'off' };
+  }
+  if (!result) forbidden();
+  return result.value;
 }
 
 const undoInput = z.strictObject({ jobId: z.uuid(), packId: z.uuid() });

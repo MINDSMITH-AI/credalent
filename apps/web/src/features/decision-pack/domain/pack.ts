@@ -97,6 +97,8 @@ export type PackPage = {
   others: number;
   /** Whether the reader may record the decisions and the hire: a recruiter or an admin (AIV-P1-217). */
   mayDecide: boolean;
+  /** Whether the reader may change the workspace branding (an admin): the overview's chip links to Settings. */
+  mayBrand?: boolean;
   /** Who recorded the decisions and when; null while undecided. `by` is null once that account is gone. */
   decided: { by: string | null; at: Date } | null;
   /** The hires recorded on the pack's members (AIV-P2-032): who recorded each and when. */
@@ -565,6 +567,13 @@ export function clientViewFrom(stored: Record<string, unknown>): ClientView {
     decided: view.decided ? { ...view.decided, at: new Date(view.decided.at) } : null,
     members: view.members.map((m) => ({ ...m, decision: m.decision ?? null })),
   };
+}
+
+/** "Links and access" badge (AIV-P1-551): how many client links still work, and the soonest of their expiries. */
+export function linkAccess(links: readonly Pick<ShareSummary, 'state' | 'expiresAt'>[]) {
+  const active = links.filter((l) => l.state === 'active');
+  const expiries = active.map((l) => l.expiresAt.getTime());
+  return { active: active.length, nextExpiry: expiries.length ? new Date(Math.min(...expiries)) : null };
 }
 
 /** "Share with client": who it goes to; the view is built on the server from the pack, never sent by the browser. */

@@ -1,10 +1,12 @@
 import { personLabel } from '@credalent/identity';
 import 'server-only';
+import { withWorkspace } from '@credalent/db/with-workspace';
 import { PackError, type ClientResponse } from '@credalent/decisions';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
+import { getDb } from '@/server/db';
 import { getClientShares, getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
 import { messageStatuses, outboundOn } from '@/server/notifications';
@@ -12,6 +14,7 @@ import { getAudit } from '@/server/operator';
 import { publicEntry } from '@/server/publicEntry';
 import { windowLimiter } from '@/server/rateLimit';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { clientBrand, type ClientBrand } from '../domain/client.ts';
 import type { SentResult } from '../domain/resultsReport.ts';
 import { clientViewFrom, type ClientLinks, type ClientView, type ShareDates } from '../domain/pack.ts';
 
@@ -98,6 +101,8 @@ export type ClientShareLoad =
       sent: { respondedAt: Date | null; responses: ClientResponse[] };
       /** The pack is decided: the recipient reviews, with no reply form (AIV-P1-218). */
       decided: boolean;
+      /** The agency's brand colour now (AIV-P1-551), read live in the link's own workspace; nulls keep the accent. */
+      brand: ClientBrand;
     }
   | { status: 'expired' | 'revoked' | 'unknown' | 'limited' };
 
@@ -113,12 +118,23 @@ export const loadClientShare = publicEntry(
     if (!allow(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now())) return { status: 'limited' };
     const opened = await getClientShares().openShare(token);
     if (opened.status !== 'open') return { status: opened.status };
+    // AIV-P1-551: the colour is read live, as the logo route reads its file: under row-level security in the link's own
+    // workspace only (peekShare names it; nothing is recorded). A colour is not candidate data.
+    const live = await getClientShares().peekShare(token);
+    const brandColor = live
+      ? (
+          await withWorkspace(getDb(), live.workspaceId, (tx) =>
+            getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId }),
+          )
+        ).brandColor
+      : null;
     return {
       status: 'open',
       view: clientViewFrom(opened.view),
       share: { sharedAt: opened.sharedAt, expiresAt: opened.expiresAt },
       sent: { respondedAt: opened.respondedAt, responses: opened.responses },
       decided: opened.decided,
+      brand: clientBrand(brandColor),
     };
   },
 );

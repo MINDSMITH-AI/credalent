@@ -22,7 +22,7 @@ const SIZE = { sm: 'size-8 rounded-control text-meta', md: 'size-10 rounded-card
 const HEX = /^#[0-9A-F]{6}$/;
 
 /**
- * Scopes an agency's own brand colour (ADR-016 point 8) to everything inside: `--brand` and `--on-brand` (its readable
+ * Scopes an agency's own brand colour (ADR-016 point 8) to everything inside: `--agency` and `--on-agency` (its readable
  * text colour, computed by the app). Both must be `#RRGGBB`; anything else sets nothing, so a stored value can never
  * carry CSS. Components inside opt in with `brand`; the internal app, scores and status never read these variables.
  */
@@ -41,7 +41,7 @@ export function BrandScope({
   return (
     <div
       className={className}
-      style={valid ? ({ '--brand': color, '--on-brand': onColor } as CSSProperties) : undefined}
+      style={valid ? ({ '--agency': color, '--on-agency': onColor } as CSSProperties) : undefined}
     >
       {children}
     </div>
@@ -80,7 +80,7 @@ export function BrandTile({ label, initials, logoSrc, accent, brand = false, siz
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- CSS-drawn initials, not an image file; ARIA img names it
       role="img"
       aria-label={label}
-      className={`${SIZE[size]} ${brand === 'inverse' ? 'bg-(--on-brand) text-(--brand)' : brand ? 'bg-(--brand) text-(--on-brand)' : `${GROUND[accent]} text-on-accent`} ${TILE}`}
+      className={`${SIZE[size]} ${brand === 'inverse' ? 'bg-on-agency text-agency' : brand ? 'bg-agency text-on-agency' : `${GROUND[accent]} text-on-accent`} ${TILE}`}
     >
       {initials}
     </span>
@@ -101,7 +101,7 @@ export function BrandStrip({
   brand?: boolean;
   children?: ReactNode;
 }) {
-  const ground = brand ? 'bg-(--brand)' : GROUND[accent];
+  const ground = brand ? 'bg-agency' : GROUND[accent];
   if (children === undefined) return <div aria-hidden="true" className={`h-1 ${ground}`} />;
-  return <div className={`${ground} ${brand ? 'text-(--on-brand)' : 'text-on-accent'}`}>{children}</div>;
+  return <div className={`${ground} ${brand ? 'text-on-agency' : 'text-on-accent'}`}>{children}</div>;
 }

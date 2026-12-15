@@ -49,7 +49,7 @@ export type Sender = z.infer<typeof senderSchema>;
 export type EmailBranding = {
   name: string;
   accent: Accent;
-  /** The agency's own colour, `#RRGGBB` (ADR-016 point 6); null keeps the named accent. */
+  /** The agency's own colour, `#RRGGBB` (ADR-016 point 8); null keeps the named accent. */
   brandColor?: string | null;
   logoUrl: string | null;
 };
@@ -262,6 +262,13 @@ export const packSharedData = z.strictObject({
    * reminder is rendered and sealed with this email, while its link is at hand (as an evidence request's are).
    */
   answerBy: z.iso.date().optional(),
+  /** "Hello Huda,": the recipient's name as the recruiter gave it (AIV-P1-551); absent, "Hello,". */
+  recipientName: z.string().trim().min(1).max(120).optional(),
+  /**
+   * The recruiter's own note, in place of the standard introduction (AIV-P1-551). The caller passes it only when it
+   * names nobody on the job (the web app's `invitationNote`), so the email still carries no candidate (AGENTS.md 1.2).
+   */
+  note: z.string().trim().min(1).max(1000).optional(),
 });
 export type PackSharedData = z.infer<typeof packSharedData>;
 

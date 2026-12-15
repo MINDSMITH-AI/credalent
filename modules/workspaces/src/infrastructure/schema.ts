@@ -262,7 +262,7 @@ export const branding = workspaces
         .references(() => workspace.id),
       accent: text({ enum: ACCENTS }).notNull(),
       logoFileId: uuid('logo_file_id'),
-      // The agency's own colour as `#RRGGBB` (ADR-016 point 6); null keeps the named accent.
+      // The agency's own colour as `#RRGGBB` (ADR-016 point 8); null keeps the named accent.
       brandColor: text('brand_color'),
       updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
       // Opaque id of the identity module's user who last saved it.

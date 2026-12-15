@@ -1,6 +1,14 @@
 import type { AuthorshipCheckView } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
-import { authorshipRows, canAskLive, sentRequest, type AuthorshipRow } from './authorshipChecks.ts';
+import {
+  authorshipGroups,
+  authorshipRows,
+  canAskLive,
+  category,
+  needsReview,
+  sentRequest,
+  type AuthorshipRow,
+} from './authorshipChecks.ts';
 
 // AIV-P1-106. Synthetic cast (docs/00-product/personas.md).
 const view = (candidateId: string, sourceId: string, outcome: 'own' | 'check_live'): AuthorshipCheckView => ({
@@ -55,5 +63,40 @@ describe('the walk-through action', () => {
   it('is never offered for any other outcome', () => {
     for (const outcome of ['own', 'unclear', 'shared', 'small', 'fork', 'checking'] as const)
       expect(canAskLive(row(outcome))).toBe(false);
+  });
+});
+
+const at = (candidateId: string, outcome: AuthorshipRow['check']['outcome'], request?: AuthorshipRow['request']) => ({
+  ...row(outcome, request),
+  candidateId,
+});
+
+describe('authorshipGroups', () => {
+  it('groups the reads by candidate in order, counting the walkthroughs still to ask for', () => {
+    const groups = authorshipGroups([
+      at('maria', 'unmatched'),
+      at('daniel', 'check_live', { status: 'sent', sentAt: null }),
+      at('maria', 'check_live'),
+      at('maria', 'own'),
+    ]);
+    expect(groups.map((g) => [g.candidateId, g.rows.length, g.actions])).toEqual([
+      ['maria', 3, 2],
+      ['daniel', 1, 0],
+    ]);
+  });
+
+  it('names five kinds of read, and only unclear, unavailable and forked ones need review', () => {
+    const outcomes = ['own', 'shared', 'small', 'unclear', 'unmatched', 'check_live', 'fork', 'checking'] as const;
+    expect(outcomes.map((o) => category(row(o)))).toEqual([
+      'attributable',
+      'attributable',
+      'attributable',
+      'unclear',
+      'unclear',
+      'unavailable',
+      'fork',
+      'checking',
+    ]);
+    expect(outcomes.filter((o) => needsReview(row(o)))).toEqual(['unclear', 'unmatched', 'check_live', 'fork']);
   });
 });

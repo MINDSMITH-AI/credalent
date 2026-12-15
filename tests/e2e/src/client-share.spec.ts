@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expand, expectAccessible } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-013, the J3 step "share with the client": the recruiter previews the client view, shares "Round 2 shortlist:
@@ -258,7 +258,7 @@ test('Scenario: Summaries and sources, not raw files: the client page carries no
   const response = await page.goto(shareUrl(token));
   const body = (await response?.text()) ?? '';
   expect(body).not.toMatch(/blob\.core\.windows\.net|[?&]sig=|@example\.com/);
-  // AIV-P1-269: the Simple mode page, from a link shared before answer-by dates: no "Answer by" line.
+  // AIV-P1-551: the agency report, from a link shared before answer-by dates: no "Answer by" line.
   await expect(page.getByText(/You see summaries and sources, not CV files\./)).toBeVisible();
   await expect(page.getByText(/^Answer by/)).toHaveCount(0);
   // AIV-P2-077: "Powered by Credalent", as on the recruiter's preview and the decided pack.
@@ -303,8 +303,18 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   const page = await context.newPage();
   await page.goto(shareUrl(token));
   const group = (name: string) => page.getByRole('radiogroup', { name: `Your answer for ${name}` });
-  for (const name of NAMES) await expect(group(name).getByRole('radio')).toHaveCount(3);
-  const send = page.getByRole('button', { name: 'Send my answers to your recruiter' });
+  // AIV-P1-551: each person's feedback is inside their row's "Review", opened until the page has hydrated.
+  const open = async (name: string) =>
+    expect(async () => {
+      const review = page.getByRole('button', { name: `Review ${name}` });
+      if (await review.count()) await review.click();
+      await expect(group(name)).toBeVisible({ timeout: 250 });
+    }).toPass();
+  for (const name of NAMES) {
+    await open(name);
+    await expect(group(name).getByRole('radio')).toHaveCount(3);
+  }
+  const send = page.getByRole('button', { name: 'Review feedback' });
   // Space chooses the focused option, repeated until the page has hydrated.
   const choose = async (name: string, choice: string) => {
     const radio = group(name).getByRole('radio', { name: choice });
@@ -316,7 +326,7 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   };
   await choose('Sara Al Qahtani', 'Interview');
   // AIV-P1-282 Scenario: Choose Interview and join: "I'll join the interview" and a time that suits, for Sara only.
-  const sara = page.getByRole('article').filter({ hasText: 'Sara Al Qahtani' });
+  const sara = page.getByRole('region', { name: 'Sara Al Qahtani' });
   await sara.getByRole('checkbox', { name: 'I’ll join the interview with Sara Al Qahtani' }).check();
   await sara.getByLabel('Date, time 1').fill('2026-12-09');
   await sara.getByLabel('From, time 1').fill('10:00');
@@ -324,8 +334,8 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await choose('Huda Al Mansoori', 'Interview');
   // Scenario: The fields are optional: Huda's Interview is sent with no join line.
   await send.click();
-  await expect(page.getByRole('contentinfo').getByRole('alert')).toHaveText(
-    '2 of 3 decided. Choose an answer for everyone before you send.',
+  await expect(page.getByRole('alert')).toHaveText(
+    '2 of 3 reviewed. Choose an answer for everyone before you review your feedback.',
   );
   // Keyboard: focus Arjun's group, arrow to Not now, then to Question, which asks for its text.
   await group('Arjun Menon').getByRole('radio', { name: 'Interview' }).focus();
@@ -334,15 +344,13 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await page.keyboard.press('ArrowRight');
   await expect(group('Arjun Menon').getByRole('radio', { name: 'Question' })).toBeChecked();
   await send.click();
-  await expect(page.getByRole('contentinfo').getByRole('alert')).toHaveText(
-    'Write your question, or choose another answer.',
-  );
+  await expect(page.getByRole('alert')).toHaveText('Write your question, or choose another answer.');
   expect((await stored()).responded).toBe(before.responded);
   await page.getByRole('textbox', { name: 'Your question about Arjun Menon' }).fill('Arjun: ask about on-call');
-  await expect(page.getByText('3 of 3 decided')).toBeVisible();
+  await expect(page.getByText('3 of 3 reviewed')).toBeVisible();
   await send.click();
   // AIV-P1-515: her answers are shown to confirm, and nothing is sent until "Send my choices".
-  const confirm = page.getByRole('region', { name: 'Your answers' });
+  const confirm = page.getByRole('region', { name: `Your feedback to ${workspaceName}` });
   await expect(confirm.getByRole('listitem')).toHaveText([
     'Sara Al Qahtani: Interview',
     'Arjun Menon: Question',
@@ -360,6 +368,7 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   // Opened again: read-only.
   await page.reload();
   await expect(page.getByText('Sent. Thank you, your recruiter will be in touch.')).toBeVisible();
+  for (const name of ['Arjun Menon', 'Sara Al Qahtani']) await open(name);
   await expect(group('Arjun Menon').getByRole('radio', { name: 'Question' })).toBeChecked();
   await expect(group('Arjun Menon').getByRole('radio', { name: 'Question' })).toBeDisabled();
   await expect(send).toHaveCount(0);
@@ -391,6 +400,8 @@ test('Scenarios: Desk, and Pack shows the client view: the recruiter sees what t
 test('Scenario: Revoke: the next open reads a dead link shows the neutral 404 page', async ({ page, browser }) => {
   const token = await linkMadeAt(new Date());
   await openPack(page);
+  // AIV-P1-551: the links and "Revoke link" sit in the collapsed "Links and access".
+  await expand(page, 'Show links and access');
   const revoke = page.getByRole('button', { name: 'Revoke link for CPO, Payments' });
   const count = await revoke.count();
   await revoke.first().click();
@@ -466,16 +477,22 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   const response = await client.goto(shareUrl(token));
   const body = (await response?.text()) ?? '';
   expect(body).not.toMatch(/blob\.core\.windows\.net|[?&]sig=|@example\.com|weighted competencies/);
-  await expect(client.getByText('Powered by Credalent')).toBeVisible();
-  await expect(client.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
-  // Each card's strengths, risks and cited sources come from the worker's summaries, which this app does not run: the
-  // cards render them as PackPreview.test.tsx proves; here the decided view keeps the cards and the summaries line.
-  await expect(client.getByText('You see summaries and sources, not candidates’ raw files.')).toBeVisible();
+  await expect(client.getByText(/^Powered by Credalent\. People decide/)).toBeVisible();
+  await expect(client.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
+  await expect(client.getByRole('banner')).toContainText(workspaceName);
+  // Each row's strengths, risks and cited sources come from the worker's summaries, which this app does not run: the
+  // rows render them as PackPreview.test.tsx proves; here the decided view keeps the rows and the summaries line.
+  await expect(client.getByText(/You see summaries and sources, not CV files\./)).toBeVisible();
   // AIV-P1-287: no interview is held on this job, so the shared view reads "the next stage", as the recruiter's page.
+  for (const name of NAMES)
+    await expect(async () => {
+      const review = client.getByRole('button', { name: `Review ${name}` });
+      if (await review.count()) await review.click();
+      await expect(client.getByRole('region', { name })).toBeVisible({ timeout: 250 });
+    }).toPass();
   for (const decision of ['Decision: Advance to the next stage', 'Decision: Hold', 'Decision: Do not advance'])
     await expect(client.getByText(decision)).toBeVisible();
-  await expect(client.getByRole('button', { name: /^Send my answers/ })).toHaveCount(0);
-  await expect(client.getByRole('contentinfo')).toHaveCount(0);
+  await expect(client.getByRole('button', { name: 'Review feedback' })).toHaveCount(0);
   await expect(client.getByRole('radiogroup')).toHaveCount(0);
   await context.close();
 });
@@ -494,7 +511,7 @@ test("Scenario: A shared decision pack shows the same branding as the recruiter'
   try {
     const { workspaces } = modules(db);
     await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
-      workspaces.saveBranding(ctx, { name: workspaceName, accent: 'teal', logoFileId }),
+      workspaces.saveBranding(ctx, { name: workspaceName, accent: 'teal', logoFileId, brandColor: null }),
     );
   } finally {
     await db.$client.end();
@@ -506,7 +523,7 @@ test("Scenario: A shared decision pack shows the same branding as the recruiter'
     `/api/branding/logo?v=${logoFileId}`,
   );
   await expect(page.locator('div.bg-accent-teal')).toHaveCount(1);
-  await expect(page.getByText(/^Powered by Credalent$/)).toBeVisible();
+  await expect(page.getByText(/^Powered by Credalent\. People decide/)).toBeVisible();
   // Shared with the hiring owner, the first person offered, after the confirm.
   await page.goto(packPath);
   const dialog = page.getByRole('dialog', { name: 'Preview: share the pack' });
@@ -540,7 +557,7 @@ test("Scenario: A shared decision pack shows the same branding as the recruiter'
     `${shareUrl(token)}/logo`,
   );
   await expect(owners.locator('div.bg-accent-teal')).toHaveCount(1);
-  await expect(owners.getByText(/^Powered by Credalent$/)).toBeVisible();
-  await expect(owners.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
+  await expect(owners.getByText(/^Powered by Credalent\. People decide/)).toBeVisible();
+  await expect(owners.getByRole('banner')).toContainText(workspaceName);
   await context.close();
 });

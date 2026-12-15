@@ -1,78 +1,83 @@
 'use client';
-// The Evidence stage, redesigned (owner, Dec 2026) from docs/01-design/artboards/EvidenceNum.dc.html, "4.3b Evidence,
-// numeric". It replaces the strength-word matrix of AIV-P1-105 (Evidence.dc.html). Deviations:
-// - a fifth filter, "Not delivered" (AIV-P1-497), beside the artboard's four: a bounced request is counted apart from
-//   "waiting", and the recruiter needs to reach those rows;
-// - "Verified" square left out: no verified level exists, and nothing is called verified without a second independent
-//   source (AGENTS.md 1.6). A square is Supported (Supporting or better), Claimed in the CV (a claim) or Not mentioned.
-// - Authorship column left out: there is no job-wide authorship read; the panel under this one (AIV-P1-106) has it.
-// - "Walk through live" and the per-row reminder buttons are not drawn: a reminder has no action yet (AIV-P1-040), and
-//   "walk through live" would open the same draft as the mail button (the Authorship panel under the table has it).
-// - "Request evidence from N" sits on the section's title row, not beside the page title (the job layout's header).
-// - The request line is plain text with no status icon or info/ok colour (status colour needs icon and word; a later pass).
-// - Column-header tooltips are not ported (a hover is no help on touch); the footer says what the figures count.
-// - Copy: "Not asked" reads "Not sent" or "Not needed" (AIV-P1-278), "work we checked" reads "work that can be inspected",
-//   and the page subtitle is the section intro. A row links to the candidate's profile, not to one competency's card.
-// - "Backed" is the weighted share of skills with Supporting work or better; it is not the ranking's backed score, which
-//   also reads each skill's level against its need.
-// - "Proof by skill" and the "Authorship checks" card beside it are not drawn as the artboard has them: the second is the
-//   panel under the table (features/evidence); a per-skill backed count is a later ticket.
-// - The four stat tiles are the shared Kpi (ink only, with a value-basis marker), not the artboard's orange tile.
-// - The filters are the shared FilterTabs (one Tab stop, arrow keys), not four pressed buttons; the stage bar and the
-//   page title are the job layout's, not this page's.
-// - "CV covers", "Backed" and "To verify" are computed in the browser from the rubric weights and each cell's strength
-//   (`coverage`); a claim counts zero in Backed (AGENTS.md 1.6). They never feed ranking. The bar is drawn here: the
-//   score bar's track is not exported and its caption does not fit two figure columns.
-// - Checkboxes, "Request evidence from N" (the selected rows, else the drafted ones) and each row's mail button open the
-//   shared evidence request preview; nothing is sent until the person confirms. Hiring owners get no checkboxes, filters,
-//   request tiles, request column or mail buttons (evidence requests are admins' and recruiters').
-// - The table shows every candidate, biggest gap first (ties in ranking order); it scrolls sideways inside its box on a
-//   phone. The mail button shows only while no request is sent.
-// - A row with no open request reads "Not sent" until something is backed and every mandatory need is met, then "Not
-//   needed" (AIV-P1-278); a request line has no "reminded" date until the follow-up worker (AIV-P1-040).
-// - While candidates have nothing backed and have not been sent a request, the next-step card says so (AIV-P1-278);
-//   "Ready for the next step" shows only with ten ranked and every one with something backed.
-// - Waiting for approval reads "Starts after scoring guide approval" (the code's one name, DESIGN.md), not "rubric".
-// - AIV-P1-466: a row's mail button shows for every candidate not yet asked with a competency resting on a claim or with
-//   nothing on file (`needsRequest`), not only for claim holders.
-// - AIV-P1-468: the "CV covers" tile states how many CVs were read against the competencies and how many could not be
-//   read ("3 of 4 read against the 8 competencies · 1 could not be read"); the artboard's tile has no detail line.
+// The Evidence stage, redesigned again (owner, Dec 2026) after the reference "credalent-evidence" (a compact summary,
+// four status cards, one candidate table with opening rows, authorship checks below), on the layout of
+// docs/01-design/artboards/EvidenceNum.dc.html ("4.3b Evidence, numeric"). Deviations:
+// - The table is this page's own <table>, not the shared DataTable: rows open in place (a detail row under the row), only
+//   candidates not yet asked carry a checkbox, and the header checkbox ticks every filtered candidate not yet asked on
+//   every page; DataTable has none of the three. Its cells follow DataTable's spacing and tokens.
+// - Four status cards are toggle buttons (aria-pressed) that filter the table; pressing the pressed card shows everyone.
+//   "Not delivered" (AIV-P1-497) is drawn in the warning colour with its icon and word while any request bounced.
+// - The compact line replaces the four Kpi tiles: CV coverage (the average, with the hatched bar), backed by work,
+//   requests sent, candidates and competencies assessed, the CVs read (AIV-P1-468) and the "Observed" marker; with
+//   nobody assessed the averages read "Not yet available" (AGENTS.md 1.7).
+// - "Verified" square left out: nothing is called verified without a second independent source (AGENTS.md 1.6). A
+//   square is Supported (Supporting or better), Claimed in the CV (a claim, hatched) or Not mentioned, each named in
+//   words for assistive technology.
+// - "To verify" is no column: it orders the table ("Biggest evidence gap first", ties in ranking order) and is the gap
+//   between the CV and Backed columns. "Backed" is the weighted share of skills with Supporting work or better; it is not
+//   the ranking's backed score, which also reads each skill's level against its need.
+// - The next action is the row's own flow: "Request" opens the shared evidence request preview (nothing is sent until a
+//   person confirms); "Check email" goes to My desk, where a bounced request is sent again after checking the address
+//   (AIV-P1-170, AIV-P1-497); "View status" and "Review reply" open the candidate's profile (its request line, its
+//   answers). A row with nothing to ask and no request offers none. "Open evidence" stays on every row.
+// - The primary "Request evidence from N" asks the ticked candidates, else those whose request is "Draft ready"; it is
+//   never the first N of the table. At most MAX_REQUEST per preview, said under it.
+// - Hiring owners get no cards, checkboxes, request column or request actions (evidence requests are admins' and
+//   recruiters'). The reference's per-row "Authorship check" flag is not drawn: the panel under the table has it.
+// - Below md the status moves under the name, below lg the two percentages do, below sm the squares do; the table
+//   then scrolls inside its box only if a name is very long.
+// - Waiting for approval reads "Starts once the scoring guide is approved" (the code's one name, DESIGN.md).
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
   Card,
-  DataTable,
-  FilterTabs,
-  Toolbar,
+  Checkbox,
+  Chip,
   RowActions,
-  Kpi,
+  Skeleton,
+  Toolbar,
+  ToolbarSearch,
+  ToolbarSelect,
+  ValueBasis,
   buttonClassName,
-  type DataTableColumn,
+  type ChipTone,
 } from '@credalent/ui';
-import { FileText, MailQuestion } from 'lucide-react';
+import {
+  CheckCheck,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clock,
+  FileText,
+  TriangleAlert,
+} from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 import {
-  FILTERS,
-  needsRequest,
+  nextAction,
   noRequestKey,
+  PAGE_SIZE,
   requestGroup,
+  selectable,
   skillState,
+  SORTS,
   type EvidenceColumn,
+  type EvidenceFilter,
   type EvidenceMatrixView,
   type RequestLine,
   type ScoredRow,
-  type SkillState,
 } from '../domain/jobEvidence.ts';
+import { EvidenceRowDetail, Square } from './EvidenceRowDetail.tsx';
 
 type EvidenceMatrixProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | EvidenceMatrixView;
-  /** A row's mail button (not yet asked): that candidate's draft in the preview, for admins and recruiters only. */
+  /** A row's "Request" (not yet asked): that candidate's draft in the preview, for admins and recruiters only. */
   onRequestRow?: ((row: ScoredRow) => void) | undefined;
   /** "Request evidence from N" and its preview, for admins and recruiters only; the send checks it again. */
   request?: { count: number; onPreview: () => void; preview: ReactNode } | undefined;
@@ -80,265 +85,534 @@ type EvidenceMatrixProps = {
   onRequestUnbacked?: (() => void) | undefined;
 };
 
-// Supported is the score colour, a claim hatched (as the score bar's claim stripe), not mentioned empty.
-const squareClass: Record<SkillState, string> = {
-  supported: 'score-solid',
-  claimed: 'score-hatch',
-  none: 'border border-border-strong bg-surface',
+type Group = Exclude<EvidenceFilter, 'all'>;
+const GROUPS: readonly Group[] = ['notAsked', 'undelivered', 'waiting', 'replied'];
+const glyph = (Icon: typeof Circle) => <Icon aria-hidden="true" className="size-3.5 shrink-0" />;
+// Status colour always travels with its icon and word (DESIGN.md); a bounced request is the one warning.
+const STATUS: Record<Group, { tone: ChipTone; icon: ReactNode }> = {
+  notAsked: { tone: 'neutral', icon: glyph(Circle) },
+  undelivered: { tone: 'warn', icon: glyph(TriangleAlert) },
+  waiting: { tone: 'info', icon: glyph(Clock) },
+  replied: { tone: 'ok', icon: glyph(CheckCheck) },
 };
-const Square = ({ state, title }: { state: SkillState; title?: string }) => (
-  <i title={title} className={`inline-block size-3.25 rounded-xs ${squareClass[state]}`} />
-);
 
-type T = ReturnType<typeof useTranslations<'jobEvidence'>>;
-
-/** The table's columns, built outside the component so each cell renderer is stable across renders. */
-function evidenceColumns(
-  t: T,
-  ready: EvidenceMatrixView | null,
-  onRequestRow: ((row: ScoredRow) => void) | undefined,
-): DataTableColumn<ScoredRow>[] {
-  const jobId = ready?.jobId ?? '';
-  // profileHref builds the path from opaque ids, which typed routes cannot check.
-  const profile = (row: ScoredRow) => profileHref(row.personId, jobId) as Route;
-  const nameOf = (row: ScoredRow) => row.name ?? t('unnamed');
-  return [
-    {
-      id: 'candidate',
-      header: t('candidate'),
-      cell: (row) => (
-        <Link href={profile(row)} className="font-bold text-text hover:underline">
-          {nameOf(row)}
-        </Link>
-      ),
-    },
-    { id: 'covers', header: t('covers'), cell: (row) => <CoversCell row={row} /> },
-    {
-      id: 'backed',
-      header: t('backed'),
-      cell: (row) => <b className="font-display text-section tabular-nums">{t('percent', { value: row.backed })}</b>,
-    },
-    {
-      id: 'toVerify',
-      header: t('toVerify'),
-      cell: (row) => (
-        <span className="tabular-nums">
-          <b className="font-display text-section">{row.toVerify}</b>{' '}
-          <span className="text-meta text-text-2">{t('pts')}</span>
-        </span>
-      ),
-    },
-    {
-      id: 'skills',
-      header: t('skills', { count: ready?.columns.length ?? 0 }),
-      cell: (row) => <Squares row={row} columns={ready?.columns ?? []} />,
-    },
-    ...(ready?.requests
-      ? [
-          {
-            id: 'request',
-            header: t('request'),
-            cell: (row: ScoredRow) =>
-              row.request && (
-                <span className={requestGroup(row) === 'notAsked' ? 'whitespace-nowrap text-text-2' : 'text-text-2'}>
-                  <RequestText request={row.request} needsMet={row.needsMet} />
-                </span>
-              ),
-          },
-        ]
-      : []),
-    {
-      id: 'actions',
-      actions: true,
-      header: t('actions'),
-      cell: (row) => (
-        <RowActions
-          actions={[
-            // Every row with a claim or a competency nothing on file speaks to (AIV-P1-466): the draft asks about it.
-            ...(onRequestRow && requestGroup(row) === 'notAsked' && needsRequest(ready?.columns ?? [], row)
-              ? [
-                  {
-                    id: 'request',
-                    label: t('requestRow'),
-                    name: t('requestRowName', { name: nameOf(row) }),
-                    icon: <MailQuestion aria-hidden="true" className="size-4" />,
-                    onClick: () => onRequestRow(row),
-                  },
-                ]
-              : []),
-            {
-              id: 'open',
-              label: t('openEvidenceShort'),
-              name: t('openEvidence', { name: nameOf(row) }),
-              icon: <FileText aria-hidden="true" className="size-4" />,
-              link: <Link href={profile(row)} />,
-            },
-          ]}
-        />
-      ),
-    },
-  ];
-}
+const cell = 'border-b border-border px-3 py-3 align-middle first:ps-6 last:pe-6';
 
 export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow }: EvidenceMatrixProps) {
   const t = useTranslations('jobEvidence');
   const ready = view.status === 'ready' ? view : null;
-  const columns = evidenceColumns(t, ready, onRequestRow);
-
   return (
     <section aria-labelledby="evidence-by-competency" className="flex flex-col gap-4 self-stretch">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h2 id="evidence-by-competency" className="font-display text-section text-text">
-            {t('title')}
+            {t('summary.title')}
           </h2>
+          {ready && (
+            <p className="flex flex-wrap items-center gap-2 text-body text-text-2">
+              {t('summary.line', { count: ready.counts.all, skills: ready.columns.length })}
+              <ValueBasis basis="observed" label={t('basis.observed')} />
+            </p>
+          )}
         </div>
-        {request && request.count > 0 && (
-          <Button variant="primary" onClick={request.onPreview}>
-            {t('requestFrom', { count: request.count })}
-          </Button>
+        {request && (
+          <div className="flex flex-col items-end gap-1">
+            <Button
+              variant="primary"
+              onClick={request.onPreview}
+              disabled={request.count === 0}
+              aria-describedby={request.count === 0 ? 'evidence-request-hint' : undefined}
+            >
+              {t('requestFrom', { count: request.count })}
+            </Button>
+            {request.count === 0 && (
+              <span id="evidence-request-hint" className="text-meta text-text-2">
+                {t('summary.requestHint')}
+              </span>
+            )}
+          </div>
         )}
       </div>
-      {ready && ready.selectedIds.length > MAX_REQUEST && (
+      {ready && ready.selectedRows.length > MAX_REQUEST && (
         <p className="text-meta text-text-2">{t('requestCap', { max: MAX_REQUEST })}</p>
       )}
       {request?.preview}
-      {ready && <Stats ready={ready} />}
-      <div className="flex flex-col gap-3">
-        {ready?.requests && (
-          <Toolbar
-            label={t('filter.toolbar')}
-            start={
-              <FilterTabs
-                bare
-                label={t('filter.label')}
-                value={ready.filter}
-                onValueChange={(value) => ready.onFilter(FILTERS.find((f) => f === value) ?? 'all')}
-                tabs={FILTERS.map((f) => ({ value: f, label: t(`filter.${f}`), count: ready.counts[f] }))}
-              />
-            }
-          />
-        )}
-        <ul
-          aria-label={t('legend.label')}
-          className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-meta text-text-2"
-        >
-          {(['supported', 'claimed', 'none'] as const).map((state) => (
-            <li key={state} className="inline-flex items-center gap-1.5">
-              <Square state={state} />
-              {t(`legend.${state}`)}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <DataTable
-        caption={t('caption')}
-        columns={columns}
-        rows={ready?.rows ?? []}
-        getRowId={(row) => row.personId}
-        emptyMessage={t('empty')}
-        loading={view.status === 'loading'}
-        loadingLabel={t('loading')}
-        {...(ready &&
-          request && {
-            selection: {
-              selectedIds: ready.selectedIds,
-              onSelectedIdsChange: ready.onSelectedIds,
-              allLabel: t('selectAll', { count: ready.rows.length }),
-              rowLabel: (row: ScoredRow) => t('select', { name: row.name ?? t('unnamed') }),
-            },
-          })}
-        {...(view.status === 'error' && {
-          error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
-        })}
-      />
-      {ready && ready.unbacked > 0 ? (
-        <Card
-          as="section"
-          aria-labelledby="evidence-next-step"
-          className="max-w-[60ch]"
-          contentClassName="flex flex-col gap-2.5"
-        >
-          <h2 id="evidence-next-step" className="font-display text-card text-text">
-            {t('next.unbacked', { count: ready.unbacked })}
-          </h2>
-          {onRequestUnbacked && (
-            <div>
-              {/* Its name tells it apart from the title row's "Request evidence" (drafted requests); it starts with the
-                  visible words (WCAG 2.5.3). */}
-              <Button onClick={onRequestUnbacked} aria-label={t('next.requestLabel')}>
-                {t('next.request')}
-              </Button>
-            </div>
-          )}
-        </Card>
-      ) : (
-        ready?.topReady && (
-          <Card
-            as="section"
-            aria-labelledby="evidence-next-step"
-            className="max-w-[60ch]"
-            contentClassName="flex flex-col gap-2.5"
-          >
-            <h2 id="evidence-next-step" className="font-display text-card text-text">
-              {t('next.title')}
-            </h2>
-            <p className="text-body text-text-2">{t('next.body')}</p>
-            <div>
-              {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
-              <Link href={jobPageHref(ready.jobId, 'candidates') as Route} className={buttonClassName('primary')}>
-                {t('next.ranking')}
-              </Link>
-            </div>
-          </Card>
-        )
-      )}
+      {ready?.requests && <StatusCards ready={ready} />}
+      {ready && <Facts ready={ready} />}
+      <Table view={view} onRequestRow={onRequestRow} />
+      {ready && <Legend />}
+      <NextStep ready={ready} onRequestUnbacked={onRequestUnbacked} />
     </section>
   );
 }
 
-/** Four tiles, each with its basis: observed from the CVs and requests, or "not yet available" with no candidates. */
-function Stats({ ready }: { ready: EvidenceMatrixView }) {
+/** Four toggle buttons, one per request state, each with its icon, word, count and what it calls for. */
+function StatusCards({ ready }: { ready: EvidenceMatrixView }) {
+  const t = useTranslations('jobEvidence');
+  return (
+    <fieldset
+      aria-label={t('summary.cardsLabel')}
+      className="m-0 grid min-w-0 grid-cols-2 gap-3 border-0 p-0 lg:grid-cols-4"
+    >
+      {GROUPS.map((group) => {
+        const pressed = ready.filter === group;
+        const warn = group === 'undelivered' && ready.counts.undelivered > 0;
+        return (
+          <button
+            key={group}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => ready.onFilter(pressed ? 'all' : group)}
+            className={`flex min-h-11 flex-col items-start gap-1 rounded-control border p-3.5 text-start transition-colors duration-motion ease-case motion-reduce:transition-none ${
+              warn ? 'border-warn-border bg-warn-bg' : 'border-border bg-surface hover:bg-surface-subtle'
+            } ${pressed ? 'inset-ring-2 inset-ring-action' : ''}`}
+          >
+            <span
+              className={`inline-flex items-center gap-1.5 text-label font-bold ${warn ? 'text-warn-text' : 'text-text'}`}
+            >
+              {STATUS[group].icon}
+              {t(`status.${group}`)}
+            </span>
+            <b className="font-display text-section text-text tabular-nums">
+              {t('count', { value: ready.counts[group] })}
+            </b>
+            <span className="text-meta text-text-2">{t(`statusHint.${group}`)}</span>
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** The compact figures line, every figure observed from the CVs and requests (AGENTS.md 1.7). */
+function Facts({ ready }: { ready: EvidenceMatrixView }) {
   const t = useTranslations('jobEvidence');
   const read = useTranslations('ranking.simple');
   const { stats } = ready;
-  const basis = {
-    basis: 'observed',
-    basisLabel: t('basis.observed'),
-    notAvailableLabel: t('basis.notAvailable'),
-  } as const;
-  const percent = (value: number | null) => (value === null ? null : t('percentAverage', { value }));
+  const percent = (value: number | null) => (value === null ? t('basis.notAvailable') : t('percentAverage', { value }));
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      <Kpi
-        {...basis}
-        label={t('stat.covers')}
-        value={percent(stats.covers)}
-        // The job never says every CV was read when one gave nothing (AIV-P1-468).
-        detail={read('analysedDetail', { skills: ready.columns.length, ...ready.read })}
+    <ul
+      aria-label={t('summary.facts')}
+      className="m-0 flex list-none flex-wrap items-center gap-x-5 gap-y-2 p-0 text-body text-text-2"
+    >
+      <li className="inline-flex items-center gap-2">
+        <b className="text-text">{t('summary.cvCoverage', { value: percent(stats.covers) })}</b>
+        {/* Decorative: the figures beside it say the same. */}
+        <span
+          aria-hidden="true"
+          className="relative block h-2.5 w-27.5 rounded-full bg-surface-subtle inset-ring inset-ring-border"
+        >
+          <span
+            className="score-hatch absolute inset-y-0 start-0 rounded-full"
+            style={{ width: `${stats.covers ?? 0}%` }}
+          />
+          <span
+            className="score-solid absolute inset-y-0 start-0 rounded-full"
+            style={{ width: `${stats.backed ?? 0}%` }}
+          />
+        </span>
+      </li>
+      <li>
+        <b className="text-text">{t('summary.backed', { value: percent(stats.backed) })}</b>
+      </li>
+      {ready.requests && <li>{t('summary.sent', { count: stats.waiting + stats.undelivered + stats.replied })}</li>}
+      <li>{t('summary.assessed', { count: ready.counts.all })}</li>
+      <li>{t('summary.competencies', { count: ready.columns.length })}</li>
+      {/* The job never says every CV was read when one gave nothing (AIV-P1-468). */}
+      <li>{read('analysedDetail', { skills: ready.columns.length, ...ready.read })}</li>
+      <li>
+        <ValueBasis basis="observed" label={t('basis.observed')} />
+      </li>
+    </ul>
+  );
+}
+
+function Table({ view, onRequestRow }: Pick<EvidenceMatrixProps, 'view' | 'onRequestRow'>) {
+  const t = useTranslations('jobEvidence');
+  const ready = view.status === 'ready' ? view : null;
+  const asks = Boolean(ready?.requests);
+  const span = asks ? 7 : 5;
+  const selectedCount = ready?.selectedRows.length ?? 0;
+  const allTicked = ready !== null && ready.scope > 0 && selectedCount >= ready.scope;
+  let body: ReactNode;
+  if (view.status === 'error')
+    body = (
+      <tr>
+        <td colSpan={span} className={`${cell} py-6 text-center`}>
+          <p role="alert" className="mb-3 text-body text-text">
+            {t('error')}
+          </p>
+          <Button onClick={view.onRetry}>{t('retry')}</Button>
+        </td>
+      </tr>
+    );
+  else if (!ready)
+    body = Array.from({ length: 5 }, (_, i) => (
+      <tr key={i}>
+        <td colSpan={span} className={cell}>
+          <Skeleton className="h-4" />
+        </td>
+      </tr>
+    ));
+  else if (ready.rows.length === 0)
+    body = (
+      <tr>
+        <td colSpan={span} className={`${cell} py-6 text-center text-text-2`}>
+          {ready.counts.all === 0 ? t('empty') : t('table.noMatch')}
+        </td>
+      </tr>
+    );
+  else
+    body = ready.rows.map((row) => (
+      <Row key={row.personId} row={row} ready={ready} onRequestRow={onRequestRow} span={span} />
+    ));
+  return (
+    <div className="flex flex-col gap-3">
+      <Toolbar
+        label={t('filter.toolbar')}
+        start={
+          <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 pb-2">
+            <h3 className="font-display text-card text-text">
+              {ready?.filter && ready.filter !== 'all' ? t(`status.${ready.filter}`) : t('table.heading')}
+            </h3>
+            {ready && asks && (
+              <>
+                <span aria-live="polite" className="text-meta text-text-2">
+                  {t('table.selected', { count: selectedCount })}
+                </span>
+                {selectedCount > 0 && (
+                  <Button variant="ghost" onClick={ready.onClearSelection}>
+                    {t('table.clear')}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        }
+        end={
+          ready && (
+            <>
+              <ToolbarSearch
+                label={t('table.search')}
+                value={ready.query}
+                onChange={(e) => ready.onQuery(e.target.value)}
+              />
+              <ToolbarSelect
+                label={t('table.sort')}
+                value={ready.sort}
+                options={SORTS.map((s) => ({ value: s, label: t(s === 'gap' ? 'table.sortGap' : 'table.sortName') }))}
+                onValueChange={(value) => ready.onSort(SORTS.find((s) => s === value) ?? 'gap')}
+              />
+            </>
+          )
+        }
       />
-      <Kpi {...basis} label={t('stat.backed')} value={percent(stats.backed)} />
-      {ready.requests && (
-        <>
-          <Kpi
-            {...basis}
-            label={t('stat.notAsked')}
-            value={t('count', { value: stats.notAsked })}
-            detail={t('stat.notAskedDetail')}
-          />
-          <Kpi
-            {...basis}
-            label={t('stat.sent')}
-            value={t('count', { value: stats.waiting + stats.undelivered + stats.replied })}
-            detail={t('stat.sentDetail', {
-              replied: stats.replied,
-              waiting: stats.waiting,
-              undelivered: stats.undelivered,
+      <Card flush contentClassName="overflow-x-auto">
+        <table aria-busy={view.status === 'loading' || undefined} className="w-full border-collapse text-body">
+          <caption className="sr-only">{ready?.sort === 'name' ? t('table.captionByName') : t('caption')}</caption>
+          <thead className="bg-surface-subtle text-start text-meta text-text-2">
+            <tr>
+              {asks && (
+                <th scope="col" className={`${cell} w-12 py-0`}>
+                  {ready && (
+                    <Checkbox
+                      checked={allTicked}
+                      disabled={ready.scope === 0}
+                      onChange={ready.onToggleScope}
+                      label={<span className="sr-only">{t('table.selectScope', { count: ready.scope })}</span>}
+                      className="w-full justify-center"
+                    />
+                  )}
+                </th>
+              )}
+              <th scope="col" className={`${cell} text-start font-bold`}>
+                {t('candidate')}
+              </th>
+              <th scope="col" className={`${cell} text-start font-bold max-lg:hidden`}>
+                {t('table.cvCoverage')}
+              </th>
+              <th scope="col" className={`${cell} text-start font-bold max-lg:hidden`}>
+                {t('table.backed')}
+              </th>
+              <th scope="col" className={`${cell} text-start font-bold max-sm:hidden`}>
+                {t('skills', { count: ready?.columns.length ?? 0 })}
+              </th>
+              {asks && (
+                <th scope="col" className={`${cell} text-start font-bold max-md:hidden`}>
+                  {t('table.status')}
+                </th>
+              )}
+              <th scope="col" className={`${cell} text-end font-bold`}>
+                {t('table.next')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>{body}</tbody>
+        </table>
+      </Card>
+      {ready && ready.total > 0 && <Pager ready={ready} />}
+    </div>
+  );
+}
+
+function Row({
+  row,
+  ready,
+  onRequestRow,
+  span,
+}: {
+  row: ScoredRow;
+  ready: EvidenceMatrixView;
+  onRequestRow: EvidenceMatrixProps['onRequestRow'];
+  span: number;
+}) {
+  const t = useTranslations('jobEvidence');
+  const name = row.name ?? t('unnamed');
+  const evidence = ready.expanded.get(row.personId);
+  const detailId = `evidence-row-${row.personId}`;
+  const ticked = ready.selectedRows.some((r) => r.personId === row.personId);
+  const status = ready.requests && <RequestStatus row={row} />;
+  return (
+    <Fragment>
+      <tr className="hover:bg-surface-subtle has-checked:bg-surface-subtle">
+        {ready.requests && (
+          <td className={`${cell} w-12 py-0`}>
+            {selectable(ready.columns, row) && (
+              <Checkbox
+                checked={ticked}
+                onChange={() => ready.onToggleRow(row.personId)}
+                label={<span className="sr-only">{t('select', { name })}</span>}
+                className="w-full justify-center"
+              />
+            )}
+          </td>
+        )}
+        <td className={`${cell} min-w-48`}>
+          <button
+            type="button"
+            aria-expanded={evidence !== undefined}
+            aria-controls={detailId}
+            onClick={() => ready.onExpand(row.personId)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-control text-start font-bold text-text hover:underline"
+          >
+            {name}
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-4 shrink-0 text-text-2 transition-transform duration-motion ease-case motion-reduce:transition-none ${evidence ? 'rotate-180' : ''}`}
+            />
+          </button>
+          <span className="block text-meta text-text-2 lg:hidden">
+            {t('table.rowFacts', {
+              covers: t('percent', { value: row.covers }),
+              backed: t('percent', { value: row.backed }),
             })}
-          />
+          </span>
+          <span className="mt-1 block sm:hidden">
+            <Squares row={row} columns={ready.columns} />
+          </span>
+          {status && <span className="mt-1 block md:hidden">{status}</span>}
+        </td>
+        <td className={`${cell} max-lg:hidden`}>
+          <CoversCell row={row} />
+        </td>
+        <td className={`${cell} max-lg:hidden`}>
+          <b className="font-display text-section tabular-nums">{t('percent', { value: row.backed })}</b>
+        </td>
+        <td className={`${cell} max-sm:hidden`}>
+          <Squares row={row} columns={ready.columns} />
+        </td>
+        {ready.requests && <td className={`${cell} max-md:hidden`}>{status}</td>}
+        <td className={`${cell} text-end`}>
+          <span className="inline-flex items-center justify-end gap-1">
+            {ready.requests && <NextAction row={row} ready={ready} onRequestRow={onRequestRow} />}
+            <RowActions
+              actions={[
+                {
+                  id: 'open',
+                  label: t('openEvidenceShort'),
+                  name: t('openEvidence', { name }),
+                  icon: <FileText aria-hidden="true" className="size-4" />,
+                  // profileHref builds the path from opaque ids, which typed routes cannot check.
+                  link: <Link href={profileHref(row.personId, ready.jobId) as Route} />,
+                },
+              ]}
+            />
+          </span>
+        </td>
+      </tr>
+      {evidence && (
+        <tr id={detailId}>
+          <td colSpan={span} className="border-b border-border p-0">
+            <EvidenceRowDetail
+              row={row}
+              columns={ready.columns}
+              jobId={ready.jobId}
+              evidence={evidence}
+              request={row.request && <RequestText request={row.request} needsMet={row.needsMet} />}
+              onRetry={() => ready.onRetryRow(row.personId)}
+            />
+          </td>
+        </tr>
+      )}
+    </Fragment>
+  );
+}
+
+/** The row's request state, as an icon and a word, and its line ("Sent Wed 18 Nov · no reply"). */
+function RequestStatus({ row }: { row: ScoredRow }) {
+  const t = useTranslations('jobEvidence');
+  const group = requestGroup(row);
+  if (!group || !row.request) return null;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <Chip tone={STATUS[group].tone} icon={STATUS[group].icon}>
+        {t(`status.${group}`)}
+      </Chip>
+      <span className="text-meta whitespace-nowrap text-text-2">
+        <RequestText request={row.request} needsMet={row.needsMet} />
+      </span>
+    </span>
+  );
+}
+
+const actionLink = (href: string, label: string, aria: string) => (
+  // The paths carry opaque ids, which typed routes cannot check.
+  <Link href={href as Route} aria-label={aria} className={buttonClassName('secondary', 'compact')}>
+    {label}
+  </Link>
+);
+
+/** The row's next step, in the flow that already exists for its state. */
+function NextAction({
+  row,
+  ready,
+  onRequestRow,
+}: {
+  row: ScoredRow;
+  ready: EvidenceMatrixView;
+  onRequestRow: EvidenceMatrixProps['onRequestRow'];
+}) {
+  const t = useTranslations('jobEvidence');
+  const name = row.name ?? t('unnamed');
+  const action = nextAction(ready.columns, row);
+  const profile = profileHref(row.personId, ready.jobId);
+  if (action === 'request')
+    return onRequestRow ? (
+      // Its name starts with the visible word (WCAG 2.5.3) and names the candidate.
+      <Button size="compact" aria-label={t('requestRowName', { name })} onClick={() => onRequestRow(row)}>
+        {t('action.request')}
+      </Button>
+    ) : null;
+  // A bounced request is sent again from My desk, after checking the address (AIV-P1-170, AIV-P1-497).
+  if (action === 'checkEmail')
+    return actionLink('/app#needs-you', t('action.checkEmail'), t('action.checkEmailName', { name }));
+  if (action === 'viewStatus') return actionLink(profile, t('action.viewStatus'), t('action.viewStatusName', { name }));
+  if (action === 'reviewReply')
+    return actionLink(`${profile}#answers`, t('action.reviewReply'), t('action.reviewReplyName', { name }));
+  return null;
+}
+
+function Pager({ ready }: { ready: EvidenceMatrixView }) {
+  const t = useTranslations('jobEvidence');
+  const from = ready.page * PAGE_SIZE + 1;
+  return (
+    <nav
+      aria-label={t('table.pages')}
+      className="flex flex-wrap items-center justify-between gap-3 text-meta text-text-2"
+    >
+      <span aria-live="polite">
+        {t('table.range', {
+          from: Math.min(from, ready.total),
+          to: Math.min(from + ready.rows.length - 1, ready.total),
+          total: ready.total,
+        })}
+      </span>
+      {ready.pages > 1 && (
+        <span className="flex items-center gap-2">
+          <Button
+            size="iconOnly"
+            variant="ghost"
+            aria-label={t('table.previous')}
+            disabled={ready.page === 0}
+            onClick={() => ready.onPage(ready.page - 1)}
+          >
+            <ChevronLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+          </Button>
+          <span>{t('table.page', { page: ready.page + 1, pages: ready.pages })}</span>
+          <Button
+            size="iconOnly"
+            variant="ghost"
+            aria-label={t('table.nextPage')}
+            disabled={ready.page >= ready.pages - 1}
+            onClick={() => ready.onPage(ready.page + 1)}
+          >
+            <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+          </Button>
+        </span>
+      )}
+    </nav>
+  );
+}
+
+function Legend() {
+  const t = useTranslations('jobEvidence');
+  return (
+    <ul
+      aria-label={t('legend.label')}
+      className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-meta text-text-2"
+    >
+      {(['supported', 'claimed', 'none'] as const).map((state) => (
+        <li key={state} className="inline-flex items-center gap-1.5">
+          <Square state={state} />
+          {t(`legend.${state}`)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Next: request evidence from N" while anyone has nothing backed (AIV-P1-278), else "Ready for the next step". */
+function NextStep({
+  ready,
+  onRequestUnbacked,
+}: {
+  ready: EvidenceMatrixView | null;
+  onRequestUnbacked: EvidenceMatrixProps['onRequestUnbacked'];
+}) {
+  const t = useTranslations('jobEvidence');
+  if (!ready || (ready.unbacked === 0 && !ready.topReady)) return null;
+  return (
+    <Card
+      as="section"
+      aria-labelledby="evidence-next-step"
+      className="max-w-[60ch]"
+      contentClassName="flex flex-col gap-2.5"
+    >
+      <h2 id="evidence-next-step" className="font-display text-card text-text">
+        {ready.unbacked > 0 ? t('next.unbacked', { count: ready.unbacked }) : t('next.title')}
+      </h2>
+      {ready.unbacked > 0 ? (
+        onRequestUnbacked && (
+          <div>
+            {/* Its name tells it apart from the title row's "Request evidence" (ticked or drafted requests); it starts
+                with the visible words (WCAG 2.5.3). */}
+            <Button onClick={onRequestUnbacked} aria-label={t('next.requestLabel')}>
+              {t('next.request')}
+            </Button>
+          </div>
+        )
+      ) : (
+        <>
+          <p className="text-body text-text-2">{t('next.body')}</p>
+          <div>
+            {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
+            <Link href={jobPageHref(ready.jobId, 'candidates') as Route} className={buttonClassName('primary')}>
+              {t('next.ranking')}
+            </Link>
+          </div>
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -351,7 +625,7 @@ function CoversCell({ row }: { row: ScoredRow }) {
       {/* Decorative: the figure beside it and the Backed column say the same. */}
       <span
         aria-hidden="true"
-        className="relative block h-2.5 w-27.5 rounded-full bg-surface-subtle inset-ring inset-ring-border"
+        className="relative block h-2.5 w-20 rounded-full bg-surface-subtle inset-ring inset-ring-border"
       >
         <span className="score-hatch absolute inset-y-0 start-0 rounded-full" style={{ width: `${row.covers}%` }} />
         <span className="score-solid absolute inset-y-0 start-0 rounded-full" style={{ width: `${row.backed}%` }} />
@@ -372,7 +646,7 @@ function Squares({ row, columns }: { row: ScoredRow; columns: readonly EvidenceC
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- CSS-drawn squares, not an image file; ARIA img names them
       role="img"
       aria-label={t('skillsLabel', { list: parts.map((p) => p.text).join(', ') })}
-      className="inline-flex gap-0.75"
+      className="inline-flex flex-wrap gap-0.75"
     >
       {parts.map((p) => (
         <Square key={p.column.competencyId} state={p.state} title={p.text} />
@@ -390,13 +664,13 @@ function RequestText({ request, needsMet }: { request: RequestLine; needsMet: bo
   return request.sentAt ? t(request.status, { sentAt: new Date(request.sentAt) }) : t('sentUndated');
 }
 
-/** Waiting for the scoring guide: no matrix (nothing is assessed before approval). */
+/** Waiting for the scoring guide: no table (nothing is assessed before approval). */
 export function EvidenceAwaitingRubric() {
   const t = useTranslations('jobEvidence');
   return (
     <section aria-labelledby="evidence-by-competency" className="flex flex-col gap-1">
       <h2 id="evidence-by-competency" className="font-display text-section text-text">
-        {t('title')}
+        {t('summary.title')}
       </h2>
       <p className="text-body text-text-2">{t('awaitingRubric')}</p>
     </section>

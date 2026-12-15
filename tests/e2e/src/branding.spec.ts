@@ -155,14 +155,17 @@ async function open(page: Page, email: string) {
   await signIn(page, { email });
 }
 
-/** The pack and its preview each show the tile on `accent`, the accent strip or band and "Powered by Credalent". */
+/**
+ * The pack shows the tile on `accent` in its overview's branding chip (AIV-P1-551: the recruiter's page stays Credalent
+ * Blue); its preview shows the tile, the header band in the accent and "Powered by Credalent" (AIV-P1-175).
+ */
 async function expectPackBranding(page: Page, accent: Accent) {
   for (const path of [packPath, `${packPath}/preview`]) {
     await page.goto(path);
     await expect(tile(page)).toHaveText('GT');
     await expect(tile(page)).toHaveClass(new RegExp(`\\bbg-accent-${accent}\\b`));
-    await expect(page.getByText(/^Powered by Credalent$/)).toBeVisible();
-    // The pack's accent strip, or the preview's header band in the accent (AIV-P1-175).
+    if (path === packPath) continue;
+    await expect(page.getByText(/^Powered by Credalent\. People decide/)).toBeVisible();
     await expect(page.locator(`div.bg-accent-${accent}`)).toHaveCount(1);
   }
 }

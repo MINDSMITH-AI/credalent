@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AuthorshipRow } from '../domain/authorshipChecks.ts';
@@ -31,12 +31,17 @@ const line = (
 });
 const own = { totalCommits: 460, authoredCommits: 412, generatedOnlyCommits: 0, truncated: false };
 
-const view = (rows: AuthorshipRow[], onAskLive?: (row: AuthorshipRow) => void) =>
-  render(
+const view = (rows: AuthorshipRow[], onAskLive?: (row: AuthorshipRow) => void) => {
+  const rendered = render(
     <IntlProvider {...intl}>
       <AuthorshipChecks view={{ status: 'ready', rows }} onAskLive={onAskLive} />
     </IntlProvider>,
   );
+  // Closed by default: the panel opens behind its own button.
+  const show = screen.queryByRole('button', { name: 'Show authorship checks' });
+  if (show) fireEvent.click(show);
+  return rendered;
+};
 
 describe('AuthorshipChecks', () => {
   it('shows each outcome as a word, with its reason from the stored numbers', () => {
@@ -103,7 +108,7 @@ describe('AuthorshipChecks', () => {
       onAskLive,
     );
     const asks = screen.getAllByRole('button', { name: /^Ask them to walk through it live/ });
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getAllByRole('button')).toHaveLength(3);
     expect(onAskLive).not.toHaveBeenCalled();
     await userEvent.click(asks[0] as HTMLElement);
     await userEvent.click(asks[1] as HTMLElement);
@@ -120,11 +125,11 @@ describe('AuthorshipChecks', () => {
       ],
       vi.fn(),
     );
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Ask them/ })).toBeNull();
     expect(within(screen.getByRole('listitem')).getByText(/^Sent .*8 Dec/)).toBeTruthy();
     cleanup();
     view([line('Daniel Novak', 'support-search', 'check_live')]);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Ask them/ })).toBeNull();
   });
 
   it('says so when nothing is linked yet, and shows its own retry on an error', async () => {
@@ -140,6 +145,47 @@ describe('AuthorshipChecks', () => {
     expect(screen.getByRole('alert').textContent).toContain('We could not load the authorship checks.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('opens and closes behind one button, counts what needs review, and groups the reads by candidate', () => {
+    render(
+      <IntlProvider {...intl}>
+        <AuthorshipChecks
+          view={{
+            status: 'ready',
+            rows: [
+              line('Maria Santos', 'rag-notebook', 'unclear', own),
+              line('Maria Santos', 'vector-cache', 'own', own),
+              line('Daniel Novak', 'support-search', 'check_live'),
+              line('Omar Al Suwaidi', 'rag-kit', 'fork'),
+            ],
+          }}
+          onAskLive={vi.fn()}
+        />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('3 sources need review')).toBeTruthy();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Show authorship checks' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const groups = screen.getAllByRole('listitem');
+    expect(groups).toHaveLength(3);
+    expect(groups[0]?.textContent).toContain('Maria Santos2 repositories');
+    expect(groups[0]?.textContent).toContain('Authorship unclear');
+    expect(groups[0]?.textContent).toContain('Work attributable to the candidate');
+    expect(groups[1]?.textContent).toContain('1 repository · 1 live walkthrough to ask for');
+    expect(groups[1]?.textContent).toContain('Repository unavailable');
+    expect(groups[1]?.textContent).toContain('Live walkthrough required');
+    expect(groups[2]?.textContent).toContain('Forked repository');
+    // Unavailable or unclear work is a gap, never called dishonest.
+    expect(screen.getByText(/not a sign of dishonesty/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Authorship checks' }).textContent).not.toMatch(
+      /\b(lied|lying|fraud|cheat)/i,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hide authorship checks' }));
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 
   it('shows a skeleton and announces the loading', () => {
