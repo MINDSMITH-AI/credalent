@@ -14,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { AI_POLICIES, GUIDE_STATUSES, type GuideGap } from '../domain/guide.ts';
@@ -336,6 +337,10 @@ export const candidateLinks = interviews
       id: uuid().primaryKey(),
       workspaceId: uuid('workspace_id').notNull(),
       interviewId: uuid('interview_id').notNull(),
+      // The round the link opens (AIV-P1-316): copied from the interview when issued, so the database holds one open link
+      // per candidate and round whichever panellist's row carries it.
+      applicationId: uuid('application_id').notNull(),
+      round: integer().notNull(),
       tokenHash: text('token_hash').notNull(),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
@@ -347,6 +352,9 @@ export const candidateLinks = interviews
     (t) => [
       unique('candidate_links_token_hash_key').on(t.tokenHash),
       index('candidate_links_interview_idx').on(t.workspaceId, t.interviewId),
+      uniqueIndex('candidate_links_one_open_per_round')
+        .on(t.workspaceId, t.applicationId, t.round)
+        .where(sql`${t.revokedAt} is null`),
       foreignKey({
         name: 'candidate_links_interview_fk',
         columns: [t.workspaceId, t.interviewId],

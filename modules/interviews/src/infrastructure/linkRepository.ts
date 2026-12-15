@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import type { LinkStore } from '../application/candidateLinks.ts';
 import { candidateLinks, interview } from './schema.ts';
 
@@ -7,28 +7,31 @@ import { candidateLinks, interview } from './schema.ts';
 export function linkStore(tx: Tx): LinkStore {
   return {
     async issue(link, at, scheduledAt) {
-      // The interview's row is locked first, so two links issued at once queue and the second revokes the first.
+      // The round's rows are locked first (in id order), so two links issued for it at once queue and the second revokes the first.
       const [locked] = await tx
-        .select({ id: interview.id })
+        .select({ id: interview.id, status: interview.status, scheduledAt: interview.scheduledAt })
         .from(interview)
         .where(
           and(
             eq(interview.workspaceId, link.workspaceId),
-            eq(interview.id, link.interviewId),
-            eq(interview.status, 'scheduled'),
-            eq(interview.scheduledAt, scheduledAt),
+            eq(interview.applicationId, link.applicationId),
+            eq(interview.round, link.round),
           ),
         )
-        .for('update');
-      if (!locked) return null;
-      // One open link per interview: a new one revokes the old.
+        .orderBy(asc(interview.id))
+        .for('update')
+        .then((rows) => rows.filter((row) => row.id === link.interviewId));
+      if (!locked || locked.status !== 'scheduled' || locked.scheduledAt?.getTime() !== scheduledAt.getTime())
+        return null;
+      // One open link per round: a new one revokes the old.
       const revoked = await tx
         .update(candidateLinks)
         .set({ revokedAt: at })
         .where(
           and(
             eq(candidateLinks.workspaceId, link.workspaceId),
-            eq(candidateLinks.interviewId, link.interviewId),
+            eq(candidateLinks.applicationId, link.applicationId),
+            eq(candidateLinks.round, link.round),
             isNull(candidateLinks.revokedAt),
           ),
         )
@@ -40,12 +43,20 @@ export function linkStore(tx: Tx): LinkStore {
     async openFor(workspaceId, interviewIds, at) {
       if (interviewIds.length === 0) return [];
       const rows = await tx
-        .selectDistinct({ interviewId: candidateLinks.interviewId })
-        .from(candidateLinks)
+        .selectDistinct({ interviewId: interview.id })
+        .from(interview)
+        .innerJoin(
+          candidateLinks,
+          and(
+            eq(candidateLinks.workspaceId, interview.workspaceId),
+            eq(candidateLinks.applicationId, interview.applicationId),
+            eq(candidateLinks.round, interview.round),
+          ),
+        )
         .where(
           and(
-            eq(candidateLinks.workspaceId, workspaceId),
-            inArray(candidateLinks.interviewId, interviewIds),
+            eq(interview.workspaceId, workspaceId),
+            inArray(interview.id, interviewIds),
             isNull(candidateLinks.revokedAt),
             gt(candidateLinks.expiresAt, at),
           ),

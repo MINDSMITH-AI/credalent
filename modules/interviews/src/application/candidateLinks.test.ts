@@ -42,6 +42,8 @@ const link = (over: Partial<CandidateLink> = {}): CandidateLink => ({
   id: id(70),
   workspaceId: 'w1',
   interviewId: id(60),
+  applicationId: id(20),
+  round: 1,
   tokenHash: 'hash',
   createdAt: NOW,
   expiresAt: new Date(AT.getTime() + 2 * 3_600_000),
