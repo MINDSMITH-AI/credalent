@@ -184,7 +184,7 @@ One rule for every form in the recruiter app and the operator console. Build wit
 - Dialog: `DialogFooter` as the Dialog row says: right-aligned, Cancel first, main action last, the failed save's message above them.
 - A destructive action (Archive, Delete) sits apart at the far left of the bar, as a secondary button in `--err-text` with an icon and a word. It is never the primary and asks for a second confirmation.
 - One primary per view. The label is a verb and its object: "Publish version", "Add alias". Never OK, Submit or Yes. While saving the label becomes "Publishing…" and the button is disabled. An invalid form is not disabled: let the person submit and show the errors.
-- Unsaved changes: once the form differs from the saved record the bar shows "Unsaved changes". Leaving by link, Back, Cancel or closing a dialog asks "Leave without saving?" with Keep editing (primary) and Discard changes. A form with no changes leaves silently.
+- Unsaved changes: once the form differs from the saved record the bar shows a neutral note with a dot icon and the words "Unsaved changes". Leaving by link, Back, Cancel or closing a dialog asks "Leave without saving?" with Keep editing (primary) and Discard changes; that dialog is its own view, so its primary does not compete with the page's. A form with no changes leaves silently.
 
 **Master data.**
 
@@ -193,7 +193,9 @@ One rule for every form in the recruiter app and the operator console. Build wit
 - Publish needs a reason (required, in the last section, written to the audit log).
 - Deprecating or archiving an entry that jobs use states how many, and changes none of them.
 
-Artboard: "4.5 Competency editor (Forms rule)" on the Platform admin page of the design canvas; the Credalent Blue design system carries the same rule on its Field component.
+Artboard: "4.5 Competency editor (Forms rule)" on the Platform admin page of the design canvas; the Credalent Blue design system artifact carries the same rule on its Field component. Neither is copied into the repository yet (`docs/01-design/artboards/`, `docs/01-design/credalent-blue/components/Field/`): #1612 (AIV-P1-565) re-copies them.
+
+Adoption: the rule binds new and rebuilt forms from 16 Dec 2026. The master-data forms adopt it in #1602 (AIV-P1-555); any other existing form adopts it when its next ticket touches it, and is not flagged as a deviation before then. In a form, the "Columns line up" rule means columns share one grid and a short control sits at its column's start.
 
 ## Voice
 
