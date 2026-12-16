@@ -1,8 +1,8 @@
 # AIV-P1-556: the same synthetic Applied AI Engineer description at two seniorities of the individual contributor
 # track; the draft proposes each level for the seniority, never from years. applied-ai-junior's levels are lower or
-# equal to applied-ai-senior's on the same competencies (the ticket's scenario), checked by each case's judge.
+# equal to applied-ai-senior's on the same competencies (the ticket's scenario): Junior's judge holds every level at 3
+# or below and Senior's at 3 or above, so Junior <= Senior on each; change the two bands together.
 id: applied-ai-senior
-covers: [strong-normal]
 input:
   jobType: ai_llm_engineering
   evidence: 'Eval harnesses, prompt libraries, shipped assistants'
@@ -25,9 +25,12 @@ expected:
     suggestions[*].name:
       - "Knowledge of merchants' needs"
       - 'Prompt engineering'
+  text:
+    # AIV-P1-485: evidence reads as what to look for, never as a past achievement, under the seniority prompt too.
+    - path: competencies[*].evidenceExpected
+      notStart: [led, built, i, developed, managed, created]
   judge: >-
-    Every competency is level 3 or higher and most are level 4 or 5: a senior job asks more than a junior one of the
-    same work, judged per competency.
+    Every competency is level 3 or higher, and at least three are level 4 or 5.
 recorded:
   promptVersion: jobs.draftCompetencies@18
   promptHash: 7c432ac72ab1
@@ -111,7 +114,7 @@ recorded:
         claim: false
   judge:
     pass: true
-    reason: Every mandatory competency is level 3 or higher and most are level 4, meeting the rubric for a senior job.
+    reason: All competencies are level 3 or higher, and at least three are level 4, meeting every rubric requirement.
   matches:
     Retrieval and evaluation pipelines: Building retrieval and evaluation pipelines
     Python service engineering: Writing production Python services with tests

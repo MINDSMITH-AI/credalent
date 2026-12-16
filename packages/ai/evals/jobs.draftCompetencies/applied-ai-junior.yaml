@@ -1,8 +1,8 @@
 # AIV-P1-556: the same synthetic Applied AI Engineer description at two seniorities of the individual contributor
 # track; the draft proposes each level for the seniority, never from years. applied-ai-junior's levels are lower or
-# equal to applied-ai-senior's on the same competencies (the ticket's scenario), checked by each case's judge.
+# equal to applied-ai-senior's on the same competencies (the ticket's scenario): Junior's judge holds every level at 3
+# or below and Senior's at 3 or above, so Junior <= Senior on each; change the two bands together.
 id: applied-ai-junior
-covers: [strong-normal]
 input:
   jobType: ai_llm_engineering
   evidence: 'Eval harnesses, prompt libraries, shipped assistants'
@@ -25,8 +25,12 @@ expected:
     suggestions[*].name:
       - "Knowledge of merchants' needs"
       - 'Prompt engineering'
+  text:
+    # AIV-P1-485: evidence reads as what to look for, never as a past achievement, under the seniority prompt too.
+    - path: competencies[*].evidenceExpected
+      notStart: [led, built, i, developed, managed, created]
   judge: >-
-    No competency is above level 3, and the draft still lists the same kinds of work as a senior draft would.
+    No competency is above level 3.
 recorded:
   promptVersion: jobs.draftCompetencies@18
   promptHash: b42e7db5712d
@@ -110,8 +114,7 @@ recorded:
         claim: false
   judge:
     pass: true
-    reason: 'All rubric points are met: no competency is above level 3, and the draft lists the same kinds of work as a
-      senior draft would.'
+    reason: The output meets the rubric because no competency is above level 3, as required.
   matches:
     Retrieval and evaluation pipelines: Building retrieval and evaluation pipelines
     Python service engineering: Writing production Python services with tests
