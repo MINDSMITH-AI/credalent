@@ -111,13 +111,28 @@ describe('Domain pack competencies (AIV-P1-064)', () => {
     expect(() => assertValidCompetencies(one({ ...pack, packVersion: 2 }), CATALOGUE_V1)).toThrow(
       'A competency from a domain pack names its pack',
     );
-    const retired = { ...CATALOGUE_V1, packs: CATALOGUE_V1.packs.map((p) => ({ ...p, retired: true })) };
+    const retired = { ...CATALOGUE_V1, packs: CATALOGUE_V1.packs.map((p) => ({ ...p, state: 'archived' as const })) };
     // SAFETY: mutation check: accepted a retired pack without a kept competency in assertValidCompetencies -> this test failed
     expect(() => assertValidCompetencies(one(pack), retired)).toThrow('A competency from a domain pack names its pack');
     expect(() => assertValidCompetencies(one(pack), retired, one(pack))).not.toThrow();
     expect(() => assertValidCompetencies(one(pack), retired, one({ ...pack, name: 'Another' }))).toThrow(
       'A competency from a domain pack names its pack',
     );
+  });
+
+  // AIV-P1-555, "A deprecated definition keeps working on existing jobs": a rubric that holds a pack competency still
+  // validates when its pack is deprecated (offered, with a warning) and when it is archived and the competency is kept.
+  it('a kept pack competency stays valid when its pack is deprecated or archived', () => {
+    for (const state of ['deprecated', 'archived'] as const) {
+      const moved = { ...CATALOGUE_V1, packs: CATALOGUE_V1.packs.map((p) => ({ ...p, state })) };
+      expect(() => assertValidCompetencies(one(pack), moved, one(pack))).not.toThrow();
+    }
+    const deprecated = {
+      ...CATALOGUE_V1,
+      packs: CATALOGUE_V1.packs.map((p) => ({ ...p, state: 'deprecated' as const })),
+    };
+    // Deprecated is still offered on a new job, so it needs no kept copy.
+    expect(() => assertValidCompetencies(one(pack), deprecated)).not.toThrow();
   });
 
   // SAFETY: mutation check: removed the isRegionalHint check in assertValidCompetencies -> this test failed

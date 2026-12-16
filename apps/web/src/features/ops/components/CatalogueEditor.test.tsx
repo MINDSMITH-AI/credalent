@@ -16,6 +16,7 @@ import {
   type Refusal,
 } from '../domain/catalogueEditor.ts';
 import { CatalogueEditor, JobTypesTable, PackDetail, PacksTable } from './CatalogueEditor.tsx';
+import { competencyUseKey } from '@credalent/jobs';
 
 // AIV-P2-045: the catalogue editor’s states, statuses and refusals. Synthetic catalogue text only.
 afterEach(cleanup);
@@ -46,9 +47,12 @@ const draft = {
       evidence: { en: 'Threat models, security reviews, fixed vulnerabilities' },
       starterCompetencies: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
       codeAnchors: {},
-      retired: false,
+      state: 'published' as const,
     },
-    ...v1.jobTypes.slice(1).map((t) => ({ ...t, retired: t.key === 'technical_writing_support' })),
+    ...v1.jobTypes.slice(1).map((t) => ({
+      ...t,
+      state: t.key === 'technical_writing_support' ? ('archived' as const) : ('published' as const),
+    })),
   ],
   version: 2,
   status: 'draft' as const,
@@ -58,19 +62,29 @@ const draft = {
   packs: [
     {
       ...payments,
-      competencies: payments.competencies.map((c, i) => ({ ...c, retired: i === 0 })),
+      competencies: payments.competencies.map((c, i) => ({
+        ...c,
+        state: i === 0 ? ('archived' as const) : ('published' as const),
+      })),
     },
     // Logistics: its first hint retired. Telecom: no hints for India in the draft (AIV-P2-046).
-    ...v1.packs
-      .slice(1)
-      .map((p) =>
-        p.key === 'logistics_mobility'
-          ? { ...p, hints: p.hints.map((h, i) => ({ ...h, retired: i === 0 })) }
-          : p.key === 'telecom'
-            ? { ...p, hints: p.hints.filter((h) => h.region !== 'india') }
-            : p,
-      ),
-    { key: 'insurance', label: { en: 'Insurance and insurtech' }, retired: false, hints: [], competencies: [] },
+    ...v1.packs.slice(1).map((p) =>
+      p.key === 'logistics_mobility'
+        ? {
+            ...p,
+            hints: p.hints.map((h, i) => ({ ...h, state: i === 0 ? ('archived' as const) : ('published' as const) })),
+          }
+        : p.key === 'telecom'
+          ? { ...p, hints: p.hints.filter((h) => h.region !== 'india') }
+          : p,
+    ),
+    {
+      key: 'insurance',
+      label: { en: 'Insurance and insurtech' },
+      state: 'published' as const,
+      hints: [],
+      competencies: [],
+    },
   ],
 };
 const model = draftModel({ published: v1, draft }) as DraftModel;
@@ -86,6 +100,7 @@ const viewModel = (patch: Partial<EditorViewModel> = {}): EditorViewModel => ({
   packForm: null,
   competencyForm: null,
   jobTypeForm: null,
+  stateForm: null,
   error: null,
   pending: false,
   onAddPack: vi.fn(),
@@ -99,6 +114,8 @@ const viewModel = (patch: Partial<EditorViewModel> = {}): EditorViewModel => ({
   onEditJobType: vi.fn(),
   onJobTypeChange: vi.fn(),
   onRetireJobType: vi.fn(async () => {}),
+  onChangeState: vi.fn(),
+  onStateChange: vi.fn(),
   onSave: vi.fn(async () => {}),
   onClose: vi.fn(),
   onReload: vi.fn(),
@@ -131,10 +148,10 @@ describe('the draft', () => {
     );
   });
 
-  it('a deleted competency stays listed as "Retired" with no actions', () => {
+  it('a deleted competency stays listed as "Archived" with no actions', () => {
     show(detail(model, 'payments_fintech'));
     const row = rowOf(payments.competencies[0]?.name ?? '', section('Competencies'));
-    expect(within(row).getByText('Retired')).toBeTruthy();
+    expect(within(row).getByText('Archived')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
   });
 
@@ -202,10 +219,10 @@ describe('job types in the draft (AIV-P2-047)', () => {
     expect(screen.getByRole('button', { name: 'Retire Security engineering' })).toBeTruthy();
   });
 
-  it('Scenario: A deleted job type stays listed: "Retired" and no controls', () => {
+  it('Scenario: A deleted job type stays listed: "Archived" and no controls', () => {
     show(<JobTypesTable draft={model} view={viewModel()} />);
     const row = rowOf('Technical writing and support');
-    expect(within(row).getByText('Retired')).toBeTruthy();
+    expect(within(row).getByText('Archived')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
     expect(screen.getByRole('button', { name: 'Retire Software engineering' })).toBeTruthy();
   });
@@ -230,5 +247,104 @@ describe('job types in the draft (AIV-P2-047)', () => {
       />,
     );
     expect(screen.getByRole('dialog').querySelector('[role="alert"]')?.textContent).toBe('That did not go through.');
+  });
+});
+
+const withStates = (states: Record<string, 'draft' | 'deprecated'>): DraftModel => ({
+  ...model,
+  jobTypeEntries: model.jobTypeEntries.map((t) => (states[t.key] ? { ...t, status: states[t.key] ?? t.status } : t)),
+});
+
+describe('lifecycle, usage and duplicates (AIV-P1-555)', () => {
+  it('a draft and a deprecated definition say so with a word, and offer "Change state"; an archived one offers nothing', () => {
+    show(<JobTypesTable draft={withStates({ sales: 'draft', data_ml: 'deprecated' })} view={viewModel()} />);
+    expect(within(rowOf('Sales')).getByText('Draft')).toBeTruthy();
+    expect(within(rowOf('Data and machine learning')).getByText('Deprecated')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change state of Sales' })).toBeTruthy();
+    expect(within(rowOf('Technical writing and support')).queryAllByRole('button')).toEqual([]);
+  });
+
+  it('"Change state" names the entry, so the dialog changes that one', async () => {
+    const view = viewModel();
+    show(<JobTypesTable draft={model} view={view} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Change state of Sales' }));
+    expect(view.onChangeState).toHaveBeenCalledWith({ entry: 'jobType', jobTypeKey: 'sales' }, 'Sales', 'live');
+  });
+
+  it('the state dialog offers only the moves the lifecycle allows, with a reason box', async () => {
+    const view = viewModel({
+      stateForm: {
+        target: { entry: 'jobType', jobTypeKey: 'sales' },
+        name: 'Sales',
+        from: 'published',
+        to: '',
+        reason: '',
+      },
+    });
+    show(<CatalogueEditor view={view} />);
+    const dialog = screen.getByRole('dialog', { name: 'Change state of Sales' });
+    expect(
+      within(dialog)
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('value')),
+    ).toEqual(['deprecated', 'archived']);
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Deprecated/ }));
+    expect(view.onStateChange).toHaveBeenCalledWith({ to: 'deprecated' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'R');
+    expect(view.onStateChange).toHaveBeenCalledWith({ reason: 'R' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change state' }));
+    expect(view.onSave).toHaveBeenCalled();
+  });
+
+  it('"Used by" shows workspaces and jobs as counts with the basis Observed, and nothing else', () => {
+    const usage = { jobTypes: { sales: { workspaces: 31, jobs: 412 } }, packs: {}, competencies: {} };
+    const shown = { ...model, usage };
+    show(<JobTypesTable draft={shown} view={viewModel({ draft: shown })} />);
+    expect(screen.getByRole('columnheader', { name: /Used by/ }).textContent).toContain('Observed');
+    expect(within(rowOf('Sales')).getByText('31 workspaces · 412 jobs')).toBeTruthy();
+    expect(within(rowOf('Software engineering')).getByText('0 workspaces · 0 jobs')).toBeTruthy();
+  });
+
+  it("a competency's usage is found by its pack and name", () => {
+    const first = model.packs[0]?.competencies[1];
+    if (!first || !model.packs[0]) throw new Error('no competency');
+    const usage = {
+      jobTypes: {},
+      packs: {},
+      competencies: { [competencyUseKey(model.packs[0].key, first.name)]: { workspaces: 2, jobs: 5 } },
+    };
+    show(detail({ ...model, usage }, model.packs[0].key));
+    expect(screen.getByText('2 workspaces · 5 jobs')).toBeTruthy();
+  });
+
+  it('a duplicate looks like the existing entry, with a link, and asks for a reason to go on', async () => {
+    const view = viewModel({
+      packForm: { previousKey: null, key: 'telecom_two', label: 'Telecom ', keyEditable: true },
+      error: { ok: false, error: 'duplicate', field: 'label', duplicateOf: 'Telecom' },
+    });
+    show(<CatalogueEditor view={view} />);
+    const alert = screen.getByText(/Looks like/).closest('p') as HTMLElement;
+    expect(within(alert).getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs',
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Why add it anyway' }), 'x');
+    expect(view.onPackChange).toHaveBeenCalledWith({ duplicateReason: 'x' });
+  });
+
+  it('says "Not yet available" when the usage read failed, never a made-up zero', () => {
+    const shown = { ...model, usage: null };
+    show(<JobTypesTable draft={shown} view={viewModel({ draft: shown })} />);
+    expect(within(rowOf('Sales')).getByText('Not yet available')).toBeTruthy();
+  });
+
+  it('a competency duplicate links to the kit that holds it, not the kit being edited', () => {
+    const view = viewModel({
+      competencyForm: newCompetencyForm('telecom'),
+      error: { ok: false, error: 'duplicate', field: 'name', duplicateOf: 'Ledger', duplicateIn: 'payments_fintech' },
+    });
+    show(<CatalogueEditor view={view} />);
+    expect(screen.getByRole('link', { name: 'Ledger' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/payments_fintech',
+    );
   });
 });

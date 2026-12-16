@@ -6,20 +6,28 @@ import { notFound } from 'next/navigation';
 import { MasterDataTabs } from '@/features/ops/components/CatalogueEditor.tsx';
 import { evalView } from '@/features/ops/domain/catalogueEval.ts';
 import { masterDataHref, tablesModel, type MasterDataSection } from '@/features/ops/domain/masterData.ts';
-import { catalogueDraftEval, catalogueEditorView, catalogueEvalRuns, platformOperator } from '@/server/operator';
+import {
+  catalogueDraftEval,
+  catalogueEditorView,
+  catalogueEvalRuns,
+  catalogueUsage,
+  platformOperator,
+} from '@/server/operator';
 import { MasterDataClient } from './MasterDataClient.tsx';
 
 // Every master data page (ADR-013): the same reads and header, then its section. Loading and error: loading.tsx and
 // error.tsx in this folder.
 export async function MasterDataScreen({ section }: { section: MasterDataSection }) {
   await platformOperator();
-  const [t, view, draftEval, runs] = await Promise.all([
+  const [t, view, draftEval, usage, runs] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     catalogueEditorView(),
     catalogueDraftEval(),
+    // A failed usage read leaves the editor working; the column then shows no counts rather than a wrong zero.
+    catalogueUsage().catch(() => undefined),
     section.name === 'evaluations' || section.name === 'overview' ? catalogueEvalRuns() : undefined,
   ]);
-  const model = tablesModel(view);
+  const model = tablesModel(view, usage);
   const pack = section.name === 'pack' ? model.packs.find((p) => p.key === section.key) : undefined;
   if (section.name === 'pack' && !pack) notFound();
   const list = section.name === 'pack' ? 'industry-packs' : section.name === 'overview' ? undefined : section.name;

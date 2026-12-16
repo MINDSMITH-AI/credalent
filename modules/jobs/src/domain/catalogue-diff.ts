@@ -1,5 +1,6 @@
 // What a catalogue draft changes against the latest published version (AIV-P2-049, ADR-013 point 13): the publish
 // preview's list and the audit entry's change counts. Pure: no database, no clock.
+import type { EntryState } from './catalogue.ts';
 import type { EditorCompetency, EditorHint, EditorVersion } from './catalogue-draft.ts';
 
 export type DiffGroup = 'jobTypes' | 'regions' | 'packs' | 'competencies' | 'hints';
@@ -16,9 +17,10 @@ export type DiffField =
   | 'level5'
   | 'appliesTo'
   | 'core'
-  | 'levelNeeded';
+  | 'levelNeeded'
+  | 'state';
 
-/** One entry's change; `fields` lists an edit's before and after (empty when added or retired). */
+/** One entry's change; `fields` lists an edit's before and after (empty when added or archived). */
 export type CatalogueChange = {
   readonly group: DiffGroup;
   readonly kind: 'added' | 'edited' | 'retired';
@@ -51,13 +53,18 @@ const kept = (from: EditorVersion, other: EditorVersion) =>
 function change(
   group: DiffGroup,
   id: string,
-  draft: { retired: boolean; name: string; values: Values },
-  before: { retired: boolean; name: string; values: Values } | undefined,
+  draft: { state: EntryState; name: string; values: Values },
+  before: { state: EntryState; name: string; values: Values } | undefined,
 ): CatalogueChange[] {
-  if (!before) return draft.retired ? [] : [{ group, kind: 'added', id, name: draft.name, fields: [] }];
-  if (draft.retired) return before.retired ? [] : [{ group, kind: 'retired', id, name: before.name, fields: [] }];
-  const fields = (Object.keys(draft.values) as DiffField[]).flatMap((field) => {
-    const [b, a] = [before.values[field] ?? '', draft.values[field] ?? ''];
+  if (!before) return draft.state === 'archived' ? [] : [{ group, kind: 'added', id, name: draft.name, fields: [] }];
+  if (draft.state === 'archived')
+    return before.state === 'archived' ? [] : [{ group, kind: 'retired', id, name: before.name, fields: [] }];
+  const [was, now] = [
+    { ...before.values, state: before.state },
+    { ...draft.values, state: draft.state },
+  ];
+  const fields = (Object.keys(now) as DiffField[]).flatMap((field) => {
+    const [b, a] = [was[field] ?? '', now[field] ?? ''];
     return b === a ? [] : [{ field, before: b, after: a }];
   });
   return fields.length ? [{ group, kind: 'edited', id, name: before.name, fields }] : [];
@@ -83,8 +90,8 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
     return change(
       'jobTypes',
       t.key,
-      { retired: t.retired, name: t.label.en, values: values(t) },
-      before && { retired: before.retired, name: before.label.en, values: values(before) },
+      { state: t.state, name: t.label.en, values: values(t) },
+      before && { state: before.state, name: before.label.en, values: values(before) },
     );
   });
   // A new job type's place is part of adding it; a reorder of published ones is one change of the Add a job order.
@@ -107,8 +114,8 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
     return change(
       'regions',
       r.key,
-      { retired: r.retired, name: r.label.en, values: { label: r.label.en } },
-      before && { retired: before.retired, name: before.label.en, values: { label: before.label.en } },
+      { state: r.state, name: r.label.en, values: { label: r.label.en } },
+      before && { state: before.state, name: before.label.en, values: { label: before.label.en } },
     );
   });
 
@@ -121,8 +128,8 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
       ...change(
         'packs',
         pack.key,
-        { retired: pack.retired, name: pack.label.en, values: { label: pack.label.en } },
-        before && { retired: before.retired, name: before.label.en, values: { label: before.label.en } },
+        { state: pack.state, name: pack.label.en, values: { label: pack.label.en } },
+        before && { state: before.state, name: before.label.en, values: { label: before.label.en } },
       ),
     );
     for (const c of pack.competencies) {
@@ -131,8 +138,8 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
         ...change(
           'competencies',
           `${pack.key}:${c.position}`,
-          { retired: c.retired, name: c.name, values: skill(c) },
-          b && { retired: b.retired, name: b.name, values: skill(b) },
+          { state: c.state, name: c.name, values: skill(c) },
+          b && { state: b.state, name: b.name, values: skill(b) },
         ),
       );
     }
@@ -142,8 +149,8 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
         ...change(
           'hints',
           `${pack.key}:${h.region}:${h.position}`,
-          { retired: h.retired, name: h.name, values: skill(h) },
-          b && { retired: b.retired, name: b.name, values: skill(b) },
+          { state: h.state, name: h.name, values: skill(h) },
+          b && { state: b.state, name: b.name, values: skill(b) },
         ),
       );
     }

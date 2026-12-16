@@ -142,7 +142,7 @@ describe('Feature: Catalogue tables seeded with version 1', () => {
         const db = role === 'aivera_app' ? app : migrator;
         for (const t of TABLES) {
           const table = sql`${sql.identifier('jobs')}.${sql.identifier(t)}`;
-          const column = sql.identifier(t === 'catalogue_version' ? 'reason' : 'retired');
+          const column = sql.identifier(t === 'catalogue_version' ? 'reason' : 'state');
           const refused = { code: '23514', constraint: 'catalogue_version_frozen_check' };
           expect(
             await pgError(db.execute(sql`update ${table} set ${column} = ${column} where version = 1`)),
@@ -372,11 +372,12 @@ describe('Feature: Read the published catalogue from the database', () => {
       await tx.execute(sql`insert into jobs.catalogue_version (version, status, created_by, created_at)
         values (3, 'draft', ${RIYA}, now())`);
       await tx.execute(sql`insert into jobs.catalogue_job_type (version, key, position, label, evidence,
-          starter_competencies, retired)
-        select 3, key, position, label, evidence, starter_competencies, key = 'software_engineering'
+          starter_competencies, state)
+        select 3, key, position, label, evidence, starter_competencies,
+          case when key = 'software_engineering' then 'archived' else 'published' end
         from jobs.catalogue_job_type where version = 2`);
-      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, retired)
-        select 3, key, position, label, key = 'payments_fintech' from jobs.catalogue_pack where version = 2`);
+      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, state)
+        select 3, key, position, label, case when key = 'payments_fintech' then 'archived' else 'published' end from jobs.catalogue_pack where version = 2`);
       await tx.execute(sql`update jobs.catalogue_version set status = 'published', published_by = ${RIYA},
         published_at = now(), reason = 'Retire two entries for the test' where version = 3`);
     });

@@ -30,7 +30,10 @@ describe('parseCreateWorkspaceForm', () => {
       company: '',
       hiringFocus: 'several',
     });
-    const retired = { ...CATALOGUE_V1, jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({ ...t, retired: true })) };
+    const retired = {
+      ...CATALOGUE_V1,
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({ ...t, state: 'archived' as const })),
+    };
     expect(parseCreateWorkspaceForm(form({ hiringFocus: 'sales' }), retired)).toBeNull();
   });
 

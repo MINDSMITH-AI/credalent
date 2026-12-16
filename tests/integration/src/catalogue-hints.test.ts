@@ -93,7 +93,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
       type: 'desirable',
       levelNeeded: 2,
       appliesTo: ['software_engineering'],
-      retired: false,
+      state: 'published',
       position: before.length,
     });
     expect((await entries())[0]).toMatchObject({
@@ -169,7 +169,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
     expect(await editor.retireDraftEntry(PIA, target)).toBe('retired');
     expect((await hints('logistics_mobility', 'uae'))[0]).toMatchObject({
       name: 'UAE customs and free-zone procedures',
-      retired: true,
+      state: 'archived',
     });
     expect((await entries())[0]).toMatchObject({
       action: 'catalogue.entry_retired',
@@ -179,7 +179,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
     const recruiters = await createCatalogueReads(app).getPublishedCatalogue();
     expect(
       recruiters.packs.find((p) => p.key === 'logistics_mobility')?.hints.find((h) => h.region === 'uae'),
-    ).toMatchObject({ name: 'UAE customs and free-zone procedures', retired: false });
+    ).toMatchObject({ name: 'UAE customs and free-zone procedures', state: 'published' });
     expect(await versionOneHints()).toEqual(published);
     // A retired hint is neither edited nor retired again.
     const at = await revision();

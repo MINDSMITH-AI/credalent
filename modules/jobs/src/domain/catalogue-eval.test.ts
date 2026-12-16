@@ -31,10 +31,10 @@ const run = (patch: Partial<EvalRun> = {}): EvalRun => ({
 describe('the content hash', () => {
   it('is stable over field order and ignores version, revision and who saved', () => {
     const reordered = {
-      packs: draft.packs.map(({ competencies, hints, retired, label, key }) => ({
+      packs: draft.packs.map(({ competencies, hints, state, label, key }) => ({
         key,
         label,
-        retired,
+        state,
         hints,
         competencies,
       })),
@@ -46,12 +46,12 @@ describe('the content hash', () => {
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('changes on any field: a label, a retired flag, a competency word, the order of packs, a job type', () => {
+  it('changes on any field: a label, a lifecycle state, a competency word, the order of packs, a job type', () => {
     const [first, ...rest] = draft.packs;
     if (!first) throw new Error('no pack');
     const variants = [
       { ...draft, packs: [{ ...first, label: { en: 'Telecom networks' } }, ...rest] },
-      { ...draft, packs: [{ ...first, retired: true }, ...rest] },
+      { ...draft, packs: [{ ...first, state: 'archived' as const }, ...rest] },
       {
         ...draft,
         packs: [
@@ -72,8 +72,8 @@ describe('the content hash', () => {
       { ...draft, packs: [{ ...first, hints: first.hints.map((h) => ({ ...h, region: 'europe' })) }, ...rest] },
       { ...draft, packs: [{ ...first, hints: first.hints.map((h, position) => ({ ...h, position })) }, ...rest] },
       // Regions as AIV-P2-059 edits them: one added, one retired.
-      { ...draft, regions: [...draft.regions, { key: 'eu', label: { en: 'EU' }, retired: false }] },
-      { ...draft, regions: draft.regions.map((r, i) => (i === 0 ? { ...r, retired: true } : r)) },
+      { ...draft, regions: [...draft.regions, { key: 'eu', label: { en: 'EU' }, state: 'published' as const }] },
+      { ...draft, regions: draft.regions.map((r, i) => (i === 0 ? { ...r, state: 'archived' as const } : r)) },
     ];
     for (const variant of variants) expect(contentHash(variant)).not.toBe(hash);
   });
@@ -83,9 +83,9 @@ describe('the eval keys', () => {
   it('are the packs and regions not retired', () => {
     const [first, ...rest] = draft.packs;
     if (!first) throw new Error('no pack');
-    const keys = evalKeys({ ...draft, packs: [{ ...first, retired: true }, ...rest] });
+    const keys = evalKeys({ ...draft, packs: [{ ...first, state: 'archived' as const }, ...rest] });
     expect(keys.domains).toEqual(rest.map((p) => p.key));
-    expect(keys.regions).toEqual(draft.regions.filter((r) => !r.retired).map((r) => r.key));
+    expect(keys.regions).toEqual(draft.regions.filter((r) => r.state !== 'archived').map((r) => r.key));
   });
 });
 

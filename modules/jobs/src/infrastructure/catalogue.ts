@@ -12,18 +12,7 @@ import {
 } from './schema.ts';
 
 type SkillRow = typeof catalogueRegionalHint.$inferSelect | typeof cataloguePackCompetency.$inferSelect;
-const skill = ({
-  name,
-  meaning,
-  evidence,
-  level1,
-  level3,
-  level5,
-  appliesTo,
-  levelNeeded,
-  type,
-  retired,
-}: SkillRow) => ({
+const skill = ({ name, meaning, evidence, level1, level3, level5, appliesTo, levelNeeded, type, state }: SkillRow) => ({
   name,
   meaning,
   evidence,
@@ -31,7 +20,7 @@ const skill = ({
   appliesTo,
   levelNeeded,
   type,
-  retired,
+  state,
 });
 
 /**
@@ -86,19 +75,19 @@ export async function readCatalogueVersion(tx: Tx, where: SQL): Promise<Catalogu
     revision: header.revision,
     revisedBy: header.revisedBy,
     revisedAt: header.revisedAt ?? header.createdAt,
-    jobTypes: jobTypes.map(({ key, label, evidence, starterCompetencies, codeAnchors, retired }) => ({
+    jobTypes: jobTypes.map(({ key, label, evidence, starterCompetencies, codeAnchors, state }) => ({
       key,
       label,
       evidence,
       starterCompetencies,
       codeAnchors,
-      retired,
+      state,
     })),
-    regions: regions.map(({ key, label, retired }) => ({ key, label, retired })),
-    packs: packs.map(({ key, label, retired }) => ({
+    regions: regions.map(({ key, label, state }) => ({ key, label, state })),
+    packs: packs.map(({ key, label, state }) => ({
       key,
       label,
-      retired,
+      state,
       competencies: competencies
         .filter((c) => c.packKey === key)
         .map((c) => ({ ...skill(c), core: c.core, position: c.position })),

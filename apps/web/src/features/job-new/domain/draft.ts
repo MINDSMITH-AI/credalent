@@ -2,6 +2,7 @@ import {
   CATALOGUE_KEY,
   COMPETENCY_ORIGINS,
   COMPETENCY_TYPES,
+  isOffered,
   isRegionalHint,
   nameKey,
   packForJobType,
@@ -35,6 +36,8 @@ export type DraftCompetency = Pick<
   excerpts: Excerpt[];
   /** The domain pack and catalogue version it came from; null for any other competency. */
   pack: { key: string; version: number } | null;
+  /** The pack competency is deprecated (AIV-P1-555): still valid, but the recruiter is told to choose its replacement. */
+  deprecated?: boolean;
 };
 /** `removed`: taken out of the rubric, kept on the page so it can be restored with its weight. */
 export type DraftRow = DraftCompetency & { id: string; removed: boolean };
@@ -162,9 +165,11 @@ export const toDetectedIndustry = (description: string, detection: DomainDetecti
 
 /** The industries "Add industry skills" offers: the catalogue's, not retired. */
 export const catalogueChoices = (catalogue: CatalogueContent) => ({
-  packs: catalogue.packs.filter((p) => !p.retired).map((p) => ({ key: p.key, label: p.label.en })),
+  packs: catalogue.packs
+    .filter(isOffered)
+    .map((p) => ({ key: p.key, label: p.label.en, deprecated: p.state === 'deprecated' })),
 });
-export type Choice = { key: string; label: string };
+export type Choice = { key: string; label: string; deprecated?: boolean };
 
 const fromPack = (c: CatalogueCompetency, key: string, version: number): DraftCompetency => ({
   name: c.name,
@@ -176,6 +181,7 @@ const fromPack = (c: CatalogueCompetency, key: string, version: number): DraftCo
   why: null,
   excerpts: [],
   pack: { key, version },
+  ...(c.state === 'deprecated' && { deprecated: true }),
 });
 
 /**

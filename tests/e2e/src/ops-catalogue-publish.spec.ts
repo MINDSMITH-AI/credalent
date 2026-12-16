@@ -14,6 +14,7 @@ import { expectAccessible } from './gallery.ts';
 test.skip(!process.env['CI'] && !process.env['E2E_PUBLISH_CATALOGUE'], 'saves permanent master data versions');
 
 const LEDGER = 'Ledger and double-entry accounting';
+const IDEMPOTENT = 'Idempotent payment APIs and retries';
 
 const row = (page: Page, name: string) =>
   page.locator('main tbody tr').filter({ has: page.locator('td:first-child').getByText(name, { exact: true }) });
@@ -53,8 +54,25 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(edit).toBeHidden();
   await expect(row(page, `${added} and insurtech`)).toBeVisible();
 
-  // Retiring is soft: the row stays, marked "Retired", with no actions.
+  // AIV-P1-555: a definition moves through its lifecycle with a reason. Deprecated stays offered, with a warning.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
+  await expect(row(page, IDEMPOTENT)).toBeVisible();
+  // Only the first attempt finds it published.
+  if (!(await row(page, IDEMPOTENT).textContent())?.includes('Deprecated')) {
+    await page.getByRole('button', { name: `Change state of ${IDEMPOTENT}` }).click();
+    const state = page.getByRole('dialog', { name: `Change state of ${IDEMPOTENT}` });
+    // The open dialog is the new state of the page: axe on it.
+    await expectAccessible(page);
+    await state.getByRole('radio', { name: /Deprecated/ }).check();
+    await state.getByLabel('Reason').fill('Replaced by a clearer definition');
+    await state.getByRole('button', { name: 'Change state' }).click();
+    await expect(state).toBeHidden();
+  }
+  await expect(row(page, IDEMPOTENT)).toContainText('Deprecated');
+  await expect(page.getByRole('columnheader', { name: /Used by/ })).toContainText('Observed');
+  await expectAccessible(page);
+
+  // Archiving is soft: the row stays, marked "Archived", with no actions.
   await expect(row(page, LEDGER)).toBeVisible();
   const remove = page.getByRole('button', { name: `Retire ${LEDGER}` });
   // Only the first attempt finds it live.
@@ -62,7 +80,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await remove.click();
     await page.getByRole('button', { name: `Confirm retire ${LEDGER}` }).click();
   }
-  await expect(row(page, LEDGER)).toContainText('Retired');
+  await expect(row(page, LEDGER)).toContainText('Archived');
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
 
   // The eval is a check on the live version, from the keyboard; it blocks nothing.
@@ -96,4 +114,10 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await page.getByText('Add industry competencies').click();
   const packs = page.getByRole('list', { name: 'Industries' }).getByRole('button');
   await expect(packs.filter({ hasText: `${added} and insurtech` })).toHaveCount(1);
+
+  // AIV-P1-555: the archived competency is no longer offered, the deprecated one still is, with its warning.
+  await page.getByRole('list', { name: 'Industries' }).getByRole('button', { name: 'Payments and fintech' }).click();
+  await expect(page.getByText(IDEMPOTENT)).toBeVisible();
+  await expect(page.getByText('Deprecated: choose its replacement')).toBeVisible();
+  await expect(page.getByText(LEDGER)).toHaveCount(0);
 });

@@ -226,8 +226,14 @@ describe('Scenario: Only the published version is read (AIV-P2-044)', () => {
     const retired: CatalogueVersion = {
       ...CATALOGUE_V1,
       version: 2,
-      packs: CATALOGUE_V1.packs.map((p) => ({ ...p, retired: p.key === 'telecom' })),
-      regions: CATALOGUE_V1.regions.map((r) => ({ ...r, retired: r.key === 'india' })),
+      packs: CATALOGUE_V1.packs.map((p) => ({
+        ...p,
+        state: p.key === 'telecom' ? ('archived' as const) : ('published' as const),
+      })),
+      regions: CATALOGUE_V1.regions.map((r) => ({
+        ...r,
+        state: r.key === 'india' ? ('archived' as const) : ('published' as const),
+      })),
     };
     const { schema, catalogueVersion } = await sent(retired);
     expect(schema.safeParse(answer('healthcare', 'uae')).success).toBe(true);
@@ -239,7 +245,10 @@ describe('Scenario: Only the published version is read (AIV-P2-044)', () => {
 
   it('makes no model call and detects nothing when every pack or every region is retired', async () => {
     const { detection, prompts } = setup(payments);
-    const noRegions = { ...CATALOGUE_V1, regions: CATALOGUE_V1.regions.map((r) => ({ ...r, retired: true })) };
+    const noRegions = {
+      ...CATALOGUE_V1,
+      regions: CATALOGUE_V1.regions.map((r) => ({ ...r, state: 'archived' as const })),
+    };
     expect(await detection.detectDomain(workspaceId, input, noRegions)).toEqual({
       domain: 'none',
       citations: [],

@@ -10,6 +10,8 @@ import {
   competencyStatus,
   draftCompetencySchema,
   draftHintSchema,
+  entryStateSchema,
+  findDuplicate,
   draftJobTypeSchema,
   draftPackSchema,
   draftRegionSchema,
@@ -27,6 +29,7 @@ import {
   type EditorPack,
   type EditorVersion,
 } from './catalogue-draft.ts';
+import { canMoveEntry, ENTRY_STATES, isOffered, type EntryState } from './catalogue.ts';
 
 // AIV-P2-045: the rules a catalogue draft save checks (ADR-013 points 5, 6 and 11). Synthetic catalogue text only.
 
@@ -128,13 +131,13 @@ const v1 = withPositions(CATALOGUE_V1);
 const insurance = (core: number): EditorPack => ({
   key: 'insurance',
   label: { en: 'Insurance and insurtech' },
-  retired: false,
+  state: 'published' as const,
   hints: [],
   competencies: Array.from({ length: core }, (_, position) => ({
     ...competency,
     name: `Skill ${position}`,
     type: 'desirable' as const,
-    retired: false,
+    state: 'published' as const,
     position,
   })),
 });
@@ -152,7 +155,13 @@ describe('Scenario: More than four core competencies per job type are refused', 
   it('editing one of the four keeps it core; a retired one does not count; a non-core fifth is saved', () => {
     expect(refusal(() => assertCompetencyFits(v1, insurance(4), { ...competency, position: 2 }, []))).toBe('saved');
     const retiredOne = insurance(4);
-    const pack = { ...retiredOne, competencies: retiredOne.competencies.map((c, i) => ({ ...c, retired: i === 0 })) };
+    const pack = {
+      ...retiredOne,
+      competencies: retiredOne.competencies.map((c, i) => ({
+        ...c,
+        state: i === 0 ? ('archived' as const) : ('published' as const),
+      })),
+    };
     expect(refusal(() => assertCompetencyFits(v1, pack, competency, []))).toBe('saved');
     expect(refusal(() => assertCompetencyFits(v1, insurance(4), { ...competency, core: [] }, []))).toBe('saved');
   });
@@ -179,11 +188,11 @@ describe('entry status and what can be removed', () => {
     expect(packStatus(v1, payments)).toBe('live');
     expect(packStatus(v1, { ...payments, label: { en: 'Payments' } })).toBe('changed');
     expect(packStatus(v1, insurance(0))).toBe('new');
-    expect(packStatus(v1, { ...payments, retired: true })).toBe('retired');
+    expect(packStatus(v1, { ...payments, state: 'archived' as const })).toBe('archived');
     expect(competencyStatus(v1, payments.key, ledger)).toBe('live');
     expect(competencyStatus(v1, payments.key, { ...ledger, evidence: 'Other evidence' })).toBe('changed');
     expect(competencyStatus(v1, payments.key, { ...ledger, position: 999 })).toBe('new');
-    expect(competencyStatus(v1, payments.key, { ...ledger, retired: true })).toBe('retired');
+    expect(competencyStatus(v1, payments.key, { ...ledger, state: 'archived' as const })).toBe('archived');
   });
 
   it('only an entry new in the draft is removable', () => {
@@ -309,7 +318,7 @@ describe('hint status and what can be removed', () => {
     expect(hintStatus(v1, logistics.key, { ...fasah, evidence: 'Other evidence' })).toBe('changed');
     expect(hintStatus(v1, logistics.key, { ...fasah, position: 9 })).toBe('new');
     expect(hintStatus(v1, logistics.key, { ...fasah, region: 'uae', position: 9 })).toBe('new');
-    expect(hintStatus(v1, logistics.key, { ...fasah, retired: true })).toBe('retired');
+    expect(hintStatus(v1, logistics.key, { ...fasah, state: 'archived' as const })).toBe('archived');
     expect(isHintNewInDraft(v1, logistics.key, 'ksa', fasah.position)).toBe(false);
     expect(isHintNewInDraft(v1, logistics.key, 'ksa', 9)).toBe(true);
   });
@@ -318,7 +327,10 @@ describe('hint status and what can be removed', () => {
   it('a retired job type the hint already had stays on it; a new hint cannot take it', () => {
     const retiredSwe = {
       ...v1,
-      jobTypes: v1.jobTypes.map((t) => ({ ...t, retired: t.key === 'software_engineering' })),
+      jobTypes: v1.jobTypes.map((t) => ({
+        ...t,
+        state: t.key === 'software_engineering' ? ('archived' as const) : ('published' as const),
+      })),
     };
     const input = { ...hint, position: fasah.position, core: [] };
     expect(refusal(() => assertCompetencyFits(retiredSwe, logistics, input, ['software_engineering']))).toBe('saved');
@@ -369,7 +381,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     const types = ['a', 'b', 'c', 'd'].map((key) => ({
       ...(CATALOGUE_V1.jobTypes[0] as (typeof CATALOGUE_V1.jobTypes)[number]),
       key,
-      retired: key === 'b',
+      state: key === 'b' ? ('archived' as const) : ('published' as const),
     }));
     expect(placeJobType(types, 'new', 0)).toEqual(['new', 'a', 'b', 'c', 'd']);
     // Offered: a, c, d. Position 1 is before c.
@@ -384,7 +396,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
     expect(jobTypeStatus(v1, swe)).toBe('live');
     expect(jobTypeStatus(v1, { ...swe, starterCompetencies: ['a', 'b', 'c', 'd'] })).toBe('changed');
     expect(jobTypeStatus(v1, { ...swe, key: 'security_engineering' })).toBe('new');
-    expect(jobTypeStatus(v1, { ...swe, retired: true })).toBe('retired');
+    expect(jobTypeStatus(v1, { ...swe, state: 'archived' as const })).toBe('archived');
   });
 });
 
@@ -425,9 +437,58 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     const india = v1.regions.find((r) => r.key === 'india') as (typeof v1.regions)[number];
     expect(regionStatus(v1, india)).toBe('live');
     expect(regionStatus(v1, { ...india, label: { en: 'Republic of India' } })).toBe('changed');
-    expect(regionStatus(v1, { key: 'eu', label: { en: 'EU' }, retired: false })).toBe('new');
-    expect(regionStatus(v1, { ...india, retired: true })).toBe('retired');
+    expect(regionStatus(v1, { key: 'eu', label: { en: 'EU' }, state: 'published' as const })).toBe('new');
+    expect(regionStatus(v1, { ...india, state: 'archived' as const })).toBe('archived');
     expect(isRegionNewInDraft(v1, 'eu')).toBe(true);
     expect(isRegionNewInDraft(v1, 'ksa')).toBe(false);
+  });
+});
+
+const allowed = (from: EntryState) => ENTRY_STATES.filter((to) => canMoveEntry(from, to));
+
+describe('the lifecycle of a definition (AIV-P1-555)', () => {
+  it('moves draft to published or archived, published to deprecated or archived, deprecated back or on; archived is final', () => {
+    expect(allowed('draft')).toEqual(['published', 'archived']);
+    expect(allowed('published')).toEqual(['deprecated', 'archived']);
+    expect(allowed('deprecated')).toEqual(['published', 'archived']);
+    expect(allowed('archived')).toEqual([]);
+  });
+
+  it('offers published and deprecated entries to new jobs, never a draft or an archived one', () => {
+    expect(ENTRY_STATES.filter((state) => isOffered({ state }))).toEqual(['published', 'deprecated']);
+  });
+
+  const move = {
+    version: 3,
+    revision: 0,
+    entry: 'competency',
+    packKey: 'telecom',
+    position: 1,
+    to: 'deprecated',
+    reason: 'Replaced by a clearer definition',
+  };
+
+  it('needs a reason of ten characters, a known state and a known entry kind', () => {
+    expect(entryStateSchema.safeParse(move).success).toBe(true);
+    expect(entryStateSchema.safeParse({ ...move, reason: 'Too short' }).success).toBe(false);
+    expect(entryStateSchema.safeParse({ ...move, to: 'retired' }).success).toBe(false);
+    expect(entryStateSchema.safeParse({ ...move, entry: 'workspace' }).success).toBe(false);
+  });
+});
+
+describe('Scenario: Duplicate warning (AIV-P1-555)', () => {
+  const existing = [
+    { id: 'telecom:0', name: 'Prompt engineering' },
+    { id: 'telecom:1', name: 'Network planning' },
+  ];
+
+  it('matches a name without case or extra spaces, and names the entry it looks like', () => {
+    expect(findDuplicate(existing, 'Prompt Engineering ', null)).toEqual(existing[0]);
+    expect(findDuplicate(existing, ' network   PLANNING', null)).toEqual(existing[1]);
+    expect(findDuplicate(existing, 'Prompt design', null)).toBeUndefined();
+  });
+
+  it('does not match the entry being edited against itself', () => {
+    expect(findDuplicate(existing, 'Prompt Engineering', 'telecom:0')).toBeUndefined();
   });
 });

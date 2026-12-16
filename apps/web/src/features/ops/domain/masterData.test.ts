@@ -20,11 +20,11 @@ describe('master data', () => {
     expect(model.packs.every((p) => p.status === 'live')).toBe(true);
   });
 
-  it('counts each list and the pack list’s sub-items, leaving retired ones out', () => {
+  it('counts each list and the pack list’s sub-items, leaving archived ones out', () => {
     const model = tablesModel({ published, draft: null });
     const [first, ...rest] = model.jobTypeEntries;
     if (!first) throw new Error('no job types');
-    const rows = overviewRows({ ...model, jobTypeEntries: [{ ...first, status: 'retired' }, ...rest] }, 5);
+    const rows = overviewRows({ ...model, jobTypeEntries: [{ ...first, status: 'archived' }, ...rest] }, 5);
     expect(rows.map((r) => [r.list, r.entries])).toEqual([
       ['job-types', 9],
       ['industry-packs', 8],

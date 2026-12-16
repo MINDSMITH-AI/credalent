@@ -240,7 +240,10 @@ describe('isRegionalHint (AIV-P1-064)', () => {
 /** Version 1 with the payments pack's first competency and UAE hint, the KSA region, or the whole pack retired. */
 const retiring = (change: (pack: CataloguePack) => CataloguePack, ksa = false): CatalogueVersion => ({
   ...CATALOGUE_V1,
-  regions: CATALOGUE_V1.regions.map((r) => ({ ...r, retired: ksa && r.key === 'ksa' })),
+  regions: CATALOGUE_V1.regions.map((r) => ({
+    ...r,
+    state: ksa && r.key === 'ksa' ? ('archived' as const) : ('published' as const),
+  })),
   packs: packs.map((p) => (p.key === 'payments_fintech' ? change(p) : p)),
 });
 
@@ -250,8 +253,14 @@ describe('Retired entries (ADR-013 point 6, AIV-P2-044)', () => {
     const retired = retiring(
       (p) => ({
         ...p,
-        competencies: p.competencies.map((c, i) => ({ ...c, retired: i === 0 })),
-        hints: p.hints.map((h) => ({ ...h, retired: h.name === 'CBUAE payment and stored-value rules' })),
+        competencies: p.competencies.map((c, i) => ({
+          ...c,
+          state: i === 0 ? ('archived' as const) : ('published' as const),
+        })),
+        hints: p.hints.map((h) => ({
+          ...h,
+          state: h.name === 'CBUAE payment and stored-value rules' ? ('archived' as const) : ('published' as const),
+        })),
       }),
       true,
     );
@@ -262,7 +271,7 @@ describe('Retired entries (ADR-013 point 6, AIV-P2-044)', () => {
     expect(hintsIn(pack, 'india').length).toBeGreaterThan(0);
     expect(
       packForJobType(
-        retiring((p) => ({ ...p, retired: true })),
+        retiring((p) => ({ ...p, state: 'archived' as const })),
         'payments_fintech',
         'sales',
       ),
@@ -271,7 +280,7 @@ describe('Retired entries (ADR-013 point 6, AIV-P2-044)', () => {
   });
 
   it('still count as regional hints, so a retired hint kept in a rubric can never become mandatory', () => {
-    const retired = retiring((p) => ({ ...p, hints: p.hints.map((h) => ({ ...h, retired: true })) }));
+    const retired = retiring((p) => ({ ...p, hints: p.hints.map((h) => ({ ...h, state: 'archived' as const })) }));
     expect(isRegionalHint(retired, 'cbuae payment and  stored-value rules')).toBe(true);
   });
 });

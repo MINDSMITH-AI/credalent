@@ -1,7 +1,7 @@
 // The eval gate on a catalogue draft (AIV-P2-048, ADR-013 point 12): a run counts only for the draft content it ran on.
 // Pure: no database, no clock (the caller passes `now`).
 import { z } from 'zod';
-import type { CatalogueVersion } from './catalogue.ts';
+import { isOffered, type CatalogueVersion } from './catalogue.ts';
 
 export const EVAL_RUN_STATUSES = ['running', 'passed', 'failed', 'error'] as const;
 export type EvalRunStatus = (typeof EVAL_RUN_STATUSES)[number];
@@ -73,10 +73,10 @@ export type DraftEval =
 export const evalRequestSchema = z.strictObject({ version: z.int().min(1), revision: z.int().min(0) });
 export type EvalRequestInput = z.infer<typeof evalRequestSchema>;
 
-/** The keys the run sends to `jobs.detectDomain`: the draft's packs and regions not retired, as detect-domain.ts does. */
+/** The keys the run sends to `jobs.detectDomain`: the draft's packs and regions offered, as detect-domain.ts does. */
 export const evalKeys = ({ packs, regions }: Pick<CatalogueVersion, 'packs' | 'regions'>) => ({
-  domains: packs.filter((p) => !p.retired).map((p) => p.key),
-  regions: regions.filter((r) => !r.retired).map((r) => r.key),
+  domains: packs.filter(isOffered).map((p) => p.key),
+  regions: regions.filter(isOffered).map((r) => r.key),
 });
 
 const lost = (run: EvalRun, now: Date) => now.getTime() - run.requestedAt.getTime() >= EVAL_RUN_TIMEOUT_MS;

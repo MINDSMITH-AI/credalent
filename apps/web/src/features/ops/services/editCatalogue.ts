@@ -9,6 +9,7 @@ import {
   platformOperator,
   requestCatalogueEval,
   retireCatalogueEntry,
+  setCatalogueEntryState,
   saveCatalogueCompetency,
   saveCatalogueJobType,
   saveCataloguePack,
@@ -17,6 +18,7 @@ import {
   draftCompetencySchema,
   draftJobTypeSchema,
   draftPackSchema,
+  entryStateSchema,
   invalidResult,
   retireEntrySchema,
   type CatalogueSaveResult,
@@ -37,6 +39,8 @@ async function attempt(write: () => Promise<unknown>): Promise<CatalogueSaveResu
         ok: false,
         error: error.code,
         ...(error.field && { field: error.field }),
+        ...(error.duplicateOf && { duplicateOf: error.duplicateOf }),
+        ...(error.duplicateIn && { duplicateIn: error.duplicateIn }),
         ...(error.code === 'stale' && { by: error.by && (await operatorName(error.by)) }),
       };
     // The name only: a database error can quote the refused text (AGENTS.md 1.2).
@@ -76,6 +80,13 @@ export async function retireDraftEntryAction(input: unknown): Promise<CatalogueS
   if (!parsed.success || parsed.data.entry === 'region' || parsed.data.entry === 'regionalHint')
     return { ok: false, error: 'failed' };
   return attempt(() => retireCatalogueEntry(parsed.data));
+}
+
+/** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555); only an operator may. */
+export async function setEntryStateAction(input: unknown): Promise<CatalogueSaveResult> {
+  await platformOperator();
+  const parsed = entryStateSchema.safeParse(input);
+  return parsed.success ? attempt(() => setCatalogueEntryState(parsed.data)) : invalidResult(parsed.error);
 }
 
 /** "Run the eval" on the draft as the page showed it (AIV-P2-048): queues a worker run; one at a time per draft. */

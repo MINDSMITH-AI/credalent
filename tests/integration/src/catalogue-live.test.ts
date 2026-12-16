@@ -100,7 +100,7 @@ describe('Feature: a master data save is live at once', () => {
     const { version } = await published();
     const result = await editor.live.retireDraftEntry(PIA, { version, revision: 0, entry: 'region', region: 'eu' });
     expect(result).toBe('retired');
-    expect((await published()).regions.find((r) => r.key === 'eu')).toMatchObject({ retired: true });
+    expect((await published()).regions.find((r) => r.key === 'eu')).toMatchObject({ state: 'archived' });
   });
 
   it('a save that changes nothing adds no version', async () => {
@@ -129,8 +129,8 @@ describe('Feature: a master data save is live at once', () => {
       jobTypeKey: 'technical_writing_support',
     });
     const after = await published();
-    expect(after.packs.find((p) => p.key === pack?.key)).toEqual({ ...pack, retired: true });
-    expect(after.jobTypes.find((j) => j.key === 'technical_writing_support')).toMatchObject({ retired: true });
+    expect(after.packs.find((p) => p.key === pack?.key)).toEqual({ ...pack, state: 'archived' });
+    expect(after.jobTypes.find((j) => j.key === 'technical_writing_support')).toMatchObject({ state: 'archived' });
   });
 
   it('drops a draft left from before, never publishing its changes', async () => {

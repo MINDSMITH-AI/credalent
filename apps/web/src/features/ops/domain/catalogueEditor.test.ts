@@ -40,6 +40,7 @@ const row = (key: string): JobTypeRow => ({
   evidence: 'Shipped work',
   starters: ['a', 'b', 'c', 'd'],
   status: 'live',
+  dependents: 0,
 });
 
 describe('the job type form', () => {
@@ -53,6 +54,7 @@ describe('the job type form', () => {
     jobTypeEntries: [row('sales'), row('product_design')],
     packs: [],
     changes: [],
+    usage: { jobTypes: {}, packs: {}, competencies: {} },
   };
 
   it('a new job type goes last; an edited one starts where it is', () => {

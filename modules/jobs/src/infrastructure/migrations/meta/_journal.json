@@ -246,6 +246,13 @@
       "when": 1797115972628,
       "tag": "0034_job_create_request",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797435442153,
+      "tag": "0035_entry_lifecycle",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,27 @@ import { z } from 'zod';
 export const CATALOGUE_STATUSES = ['draft', 'published'] as const;
 export type CatalogueStatus = (typeof CATALOGUE_STATUSES)[number];
 
+/**
+ * A definition's lifecycle (AIV-P1-555): draft is not offered, published is offered, deprecated is offered with a warning
+ * and stays valid on jobs that use it, archived is hidden and kept for history. Stored per entry in each version.
+ */
+export const ENTRY_STATES = ['draft', 'published', 'deprecated', 'archived'] as const;
+export type EntryState = (typeof ENTRY_STATES)[number];
+
+/** The moves an operator may make; archived is final (a key is never reused, ADR-013 point 5). */
+export const ENTRY_TRANSITIONS: Readonly<Record<EntryState, readonly EntryState[]>> = {
+  draft: ['published', 'archived'],
+  published: ['deprecated', 'archived'],
+  deprecated: ['published', 'archived'],
+  archived: [],
+};
+export const canMoveEntry = (from: EntryState, to: EntryState): boolean => ENTRY_TRANSITIONS[from].includes(to);
+
+/** Whether new jobs may pick the entry: published, or deprecated with a warning. */
+export const isOffered = (entry: { readonly state: EntryState }): boolean =>
+  entry.state === 'published' || entry.state === 'deprecated';
+export const isArchived = (entry?: { readonly state: EntryState } | null): boolean => entry?.state === 'archived';
+
 /** Label text per locale: `en` required, `ar` optional until the recruiter app ships in Arabic (ADR-013 point 10). */
 export type Labels = { readonly en: string; readonly ar?: string };
 
@@ -34,10 +55,10 @@ export type CatalogueJobType = {
   readonly starterCompetencies: readonly string[];
   /** Code anchors per starter competency, by its name; empty for most job types. */
   readonly codeAnchors: Readonly<Record<string, CodeAnchors>>;
-  readonly retired: boolean;
+  readonly state: EntryState;
 };
 
-export type CatalogueRegion = { readonly key: string; readonly label: Labels; readonly retired: boolean };
+export type CatalogueRegion = { readonly key: string; readonly label: Labels; readonly state: EntryState };
 
 export type CatalogueCompetency = {
   readonly name: string;
@@ -48,7 +69,7 @@ export type CatalogueCompetency = {
   readonly core: readonly string[];
   readonly levelNeeded: number;
   readonly type: 'desirable';
-  readonly retired: boolean;
+  readonly state: EntryState;
 };
 
 export type CatalogueHint = Omit<CatalogueCompetency, 'core'> & { readonly region: string };
@@ -56,7 +77,7 @@ export type CatalogueHint = Omit<CatalogueCompetency, 'core'> & { readonly regio
 export type CataloguePack = {
   readonly key: string;
   readonly label: Labels;
-  readonly retired: boolean;
+  readonly state: EntryState;
   readonly competencies: readonly CatalogueCompetency[];
   readonly hints: readonly CatalogueHint[];
 };
@@ -80,7 +101,7 @@ export type CatalogueContent = Pick<CatalogueVersion, 'version' | 'jobTypes' | '
 export const CATALOGUE_KEY = /^[a-z][a-z0-9_]{2,47}$/;
 
 /** The job types Add a job and the sign-up pickers offer: every one not retired, in catalogue order. */
-export const offeredJobTypes = (catalogue: CatalogueContent) => catalogue.jobTypes.filter((t) => !t.retired);
+export const offeredJobTypes = (catalogue: CatalogueContent) => catalogue.jobTypes.filter(isOffered);
 
 /**
  * A job type's name, retired ones too (an old job keeps its label); the key itself only for a key no version has.
@@ -106,16 +127,16 @@ export type PackForJobType = {
  * pack does not cover gets empty lists.
  */
 export function packForJobType(catalogue: CatalogueContent, key: string, jobType: string): PackForJobType | null {
-  const pack = catalogue.packs.find((p) => p.key === key && !p.retired);
+  const pack = catalogue.packs.find((p) => p.key === key && isOffered(p));
   if (!pack) return null;
-  const regions = new Set(catalogue.regions.filter((r) => !r.retired).map((r) => r.key));
-  const applies = pack.competencies.filter((c) => !c.retired && c.appliesTo.includes(jobType));
+  const regions = new Set(catalogue.regions.filter(isOffered).map((r) => r.key));
+  const applies = pack.competencies.filter((c) => isOffered(c) && c.appliesTo.includes(jobType));
   return {
     key,
     label: pack.label,
     core: applies.filter((c) => c.core.includes(jobType)),
     more: applies.filter((c) => !c.core.includes(jobType)),
-    hints: pack.hints.filter((h) => !h.retired && regions.has(h.region) && h.appliesTo.includes(jobType)),
+    hints: pack.hints.filter((h) => isOffered(h) && regions.has(h.region) && h.appliesTo.includes(jobType)),
   };
 }
 
