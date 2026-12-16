@@ -118,9 +118,10 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
 
   // Each save is a version in the history.
   await page.goto('/ops/master-data/versions');
-  const newest = page.getByRole('table', { name: 'Published master data versions' }).getByRole('row').nth(1);
-  await expect(newest).toContainText('Saved in master data');
-  await expect(newest).toContainText('pia.platform');
+  const versions = page.getByRole('table', { name: 'Published master data versions' });
+  // AIV-P1-568: a version carries the reason typed on its form; the newest one is the archive, an older one the publish.
+  await expect(versions.getByRole('row').nth(1)).toContainText('pia.platform');
+  await expect(versions).toContainText('A clearer meaning after review');
   await expectAccessible(page);
 
   // Mira's Add a job offers the new pack on her next request.
