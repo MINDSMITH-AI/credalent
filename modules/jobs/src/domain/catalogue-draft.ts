@@ -156,7 +156,10 @@ export const draftCompetencySchema = z.strictObject({
   name: filled(200),
   meaning: filled(1000),
   evidence: z.string().trim().max(1000),
-  levels: z.strictObject({ 1: filled(500), 3: filled(500), 5: filled(500) }),
+  // Every save gives all five levels; versions published before AIV-P1-557 stay readable with 2 and 4 absent.
+  levels: z.strictObject({ 1: filled(500), 2: filled(500), 3: filled(500), 4: filled(500), 5: filled(500) }),
+  indicators: z.array(filled(200)).max(10).default([]),
+  negativeIndicators: z.array(filled(200)).max(10).default([]),
   appliesTo: z.array(key).min(1).max(50),
   core: z.array(key).max(50),
   levelNeeded: z.union([z.literal(2), z.literal(3)]),

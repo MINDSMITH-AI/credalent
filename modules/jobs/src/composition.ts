@@ -59,6 +59,7 @@ import {
   jobHiringOwner,
   jobStore,
   jobTitle,
+  rubricGuides,
 } from './infrastructure/repository.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
@@ -291,7 +292,7 @@ export const createDomainDetection = (ai: Pick<AiClient, 'generateStructured'>):
  * itself: the web app's ranked table (AIV-P1-034) calls it in the member's transaction only after `listRanking`
  * authorised the job.
  */
-export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedRubric });
+export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedRubric, rubricGuides });
 
 /** A job's title as the system reads it, for the candidate upload portal (AIV-P1-041); null when there is no such job. */
 export const readJobTitleAsSystem = jobTitle;

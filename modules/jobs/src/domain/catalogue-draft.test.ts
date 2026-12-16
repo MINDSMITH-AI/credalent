@@ -41,7 +41,15 @@ const competency = {
   name: 'Claims processing systems',
   meaning: 'Builds and runs the systems that take a claim from notice to payment.',
   evidence: 'Claims workflow code and tests; incident reviews of claim errors',
-  levels: { 1: 'Has fixed a claim bug', 3: 'Owns a claims service', 5: 'Designs claims platforms' },
+  levels: {
+    1: 'Has fixed a claim bug',
+    2: 'Works alone with guidance',
+    3: 'Owns a claims service',
+    4: 'Leads the hard cases',
+    5: 'Designs claims platforms',
+  },
+  indicators: [],
+  negativeIndicators: [],
   appliesTo: ['software_engineering'],
   core: ['software_engineering'],
   levelNeeded: 3 as const,
@@ -176,6 +184,32 @@ describe('Scenario: More than four core competencies per job type are refused', 
     expect(
       refusal(() => assertCompetencyFits(v1, insurance(0), { ...competency, core: ['qa_test_automation'] }, [])),
     ).toEqual({ code: 'core_not_applied', field: 'core' });
+  });
+});
+
+// AIV-P1-557: every save needs all five levels; a version published before them stays readable with 2 and 4 absent.
+describe('Scenario: A save describes all five levels', () => {
+  // SAFETY: mutation check: made levels 2 and 4 optional in draftCompetencySchema -> the four-level case was saved
+  it.each([2, 4])('refuses a save with no level %i description, for a competency and for a hint', (level) => {
+    const { [level as 2 | 4]: _, ...four } = competency.levels;
+    expect(draftCompetencySchema.safeParse({ ...competency, levels: four }).success).toBe(false);
+    expect(draftHintSchema.safeParse({ ...competency, core: undefined, region: 'uae', levels: four }).success).toBe(
+      false,
+    );
+  });
+
+  it('accepts five, takes indicators as short lines and refuses an empty one', () => {
+    expect(draftCompetencySchema.safeParse(competency).success).toBe(true);
+    expect(draftCompetencySchema.safeParse({ ...competency, indicators: ['Tests run in CI'] }).success).toBe(true);
+    expect(draftCompetencySchema.safeParse({ ...competency, negativeIndicators: [' '] }).success).toBe(false);
+    expect(draftCompetencySchema.safeParse({ ...competency, indicators: Array(11).fill('x') }).success).toBe(false);
+  });
+
+  it('version 1, published with levels 1, 3 and 5 only, still reads as it was', () => {
+    const entry = CATALOGUE_V1.packs[0]?.competencies[0];
+    expect(entry?.levels[2]).toBeUndefined();
+    expect(entry?.levels[3]).toBeTruthy();
+    expect(entry?.indicators).toEqual([]);
   });
 });
 

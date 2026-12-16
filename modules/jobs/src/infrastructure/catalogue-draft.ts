@@ -172,7 +172,14 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
     },
 
     async putCompetency(version, { packKey, position, levels, ...fields }) {
-      const values = { ...fields, level1: levels[1], level3: levels[3], level5: levels[5] };
+      const values = {
+        ...fields,
+        level1: levels[1],
+        level2: levels[2],
+        level3: levels[3],
+        level4: levels[4],
+        level5: levels[5],
+      };
       if (position !== null) {
         await tx
           .update(cataloguePackCompetency)
@@ -235,7 +242,14 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
     },
 
     async putHint(version, { packKey, region, position, levels, ...fields }) {
-      const values = { ...fields, level1: levels[1], level3: levels[3], level5: levels[5] };
+      const values = {
+        ...fields,
+        level1: levels[1],
+        level2: levels[2],
+        level3: levels[3],
+        level4: levels[4],
+        level5: levels[5],
+      };
       if (position !== null) {
         await tx
           .update(catalogueRegionalHint)

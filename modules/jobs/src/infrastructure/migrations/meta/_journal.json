@@ -260,6 +260,20 @@
       "when": 1797440991380,
       "tag": "0036_families_and_seniority",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797449035859,
+      "tag": "0037_proficiency_levels",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797449045766,
+      "tag": "0038_proficiency_catalogue_version",
+      "breakpoints": true
     }
   ]
 }
