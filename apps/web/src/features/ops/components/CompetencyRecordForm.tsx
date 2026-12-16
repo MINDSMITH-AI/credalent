@@ -5,6 +5,7 @@ import { Checkbox, Field, FieldError, Input, Label, RadioGroup, Textarea } from 
 import type { CompetencyRow } from '../domain/catalogueEditor.ts';
 import { LEVELS, toggleJobType, type CompetencyValues, type RecordFormProps } from '../domain/catalogueForm.ts';
 import { packHref } from '../domain/masterData.ts';
+import { RepeatingRows } from './RepeatingRows.tsx';
 import { CatalogueStateDialog } from './CatalogueStateDialog.tsx';
 import { DuplicateNotice, FormSection, ReasonSection, RecordForm, useFieldError } from './CatalogueFormParts.tsx';
 
@@ -22,6 +23,7 @@ export function CompetencyRecordForm({
   row?: CompetencyRow | undefined;
 }) {
   const t = useTranslations('ops.catalogue.editor');
+  const tp = useTranslations('proficiency');
   const error = useFieldError(form);
   const { values, onChange, onBlur } = form;
 
@@ -111,7 +113,7 @@ export function CompetencyRecordForm({
                   className="grid grid-cols-[110px_1fr] items-start gap-x-5 max-sm:grid-cols-1 max-sm:gap-y-1.5"
                 >
                   <Label htmlFor={id} className="pt-2.5 max-sm:pt-0">
-                    {t('fields.level', { level })}
+                    {tp('level', { level })}
                   </Label>
                   <div className="flex flex-col gap-1.5">
                     <Textarea
@@ -137,10 +139,28 @@ export function CompetencyRecordForm({
           {jobTypeGroup('core', t('fields.core'), t('fields.coreHint'))}
           <RadioGroup
             legend={t('fields.levelNeeded')}
-            options={[2, 3].map((level) => ({ value: String(level), label: t('fields.level', { level }) }))}
+            options={[2, 3].map((level) => ({ value: String(level), label: tp('level', { level }) }))}
             value={String(values.levelNeeded)}
             onValueChange={(value) => onChange({ levelNeeded: value === '2' ? 2 : 3 })}
           />
+        </FormSection>
+        <FormSection title={t('sections.indicators.title')} lead={t('sections.indicators.lead')}>
+          {(['indicators', 'negativeIndicators'] as const).map((field) => (
+            <RepeatingRows
+              key={field}
+              legend={t(`fields.${field}`)}
+              hint={t(`fields.${field}Hint`)}
+              values={values[field]}
+              rowLabel={(n) => t(field === 'indicators' ? 'fields.indicatorRow' : 'fields.negativeIndicatorRow', { n })}
+              addLabel={t(field === 'indicators' ? 'fields.addIndicator' : 'fields.addNegativeIndicator')}
+              error={(i) => {
+                const message = error(`${field}.${i}`);
+                return typeof message === 'string' ? message : undefined;
+              }}
+              onChange={(next) => onChange({ [field]: next })}
+              onBlur={(i) => onBlur(`${field}.${i}`)}
+            />
+          ))}
         </FormSection>
         <ReasonSection form={form} />
       </RecordForm>

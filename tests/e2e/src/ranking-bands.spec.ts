@@ -457,7 +457,7 @@ async function openKristine(page: Page) {
     // The reason line drops its repeated lead, still calls it a claim, and still links to the cited item.
     const kristineRow = row(page, 'Kristine Dela Cruz');
     await expect(kristineRow).toContainText(
-      'Largest claim: Testing competency 1, claimed at 5 of 5. A claim counts 0.',
+      'Largest claim: Testing competency 1, claimed at Expert (5 of 5). A claim counts 0.',
     );
     await expect(kristineRow).not.toContainText('No work inspected yet');
     await expect(kristineRow.getByRole('link', { name: 'Testing competency 1' })).toHaveAttribute(
@@ -561,7 +561,7 @@ test('Scenario: Readers outside the job see no status line, CV fact or listed pr
     await expect(
       needs.getByRole('heading', { level: 3, name: 'At the needed level on 0 of 8 competencies' }),
     ).toBeVisible();
-    const rows = needs.getByRole('listitem').filter({ hasText: 'job needs 3' });
+    const rows = needs.getByRole('listitem').filter({ hasText: 'job needs Proficient (3 of 5)' });
     await expect(rows).toHaveCount(8);
     await expect(rows.getByText('Not inspected yet · claimed', { exact: true })).toHaveCount(2);
     await expect(rows.getByText('Not inspected yet', { exact: true })).toHaveCount(6);

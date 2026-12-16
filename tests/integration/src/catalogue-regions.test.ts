@@ -45,11 +45,11 @@ const outcome = (promise: Promise<unknown>) =>
       error instanceof CatalogueError ? error.code : error instanceof ZodError ? 'invalid' : Promise.reject(error),
   );
 const save = async (operator: string, input: Omit<DraftRegionInput, 'version' | 'revision'>) =>
-  editor.saveDraftRegion(operator, { version: 3, revision: await revision(), ...input });
+  editor.saveDraftRegion(operator, { version: 4, revision: await revision(), ...input });
 const retire = async (regionKey: string) =>
-  editor.retireDraftEntry(THEO, { version: 3, revision: await revision(), entry: 'region', region: regionKey });
+  editor.retireDraftEntry(THEO, { version: 4, revision: await revision(), entry: 'region', region: regionKey });
 const hint = (regionKey: string): DraftHintInput => ({
-  version: 3,
+  version: 4,
   revision: 0,
   packKey: 'payments_fintech',
   region: regionKey,
@@ -57,7 +57,15 @@ const hint = (regionKey: string): DraftHintInput => ({
   name: 'SEPA instant credit transfers',
   meaning: 'Builds payment flows on the SEPA instant credit transfer scheme.',
   evidence: 'Integration code and tests against the scheme rulebook',
-  levels: { 1: 'Has read the rulebook', 3: 'Owns a SEPA integration', 5: 'Designs scheme connectivity' },
+  levels: {
+    1: 'Has read the rulebook',
+    2: 'Works alone with guidance',
+    3: 'Owns a SEPA integration',
+    4: 'Leads the hard cases',
+    5: 'Designs scheme connectivity',
+  },
+  indicators: [],
+  negativeIndicators: [],
   appliesTo: ['software_engineering'],
   levelNeeded: 2,
 });
@@ -88,7 +96,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     expect((await entries())[0]).toMatchObject({
       action: 'catalogue.entry_added',
       actorId: PIA,
-      after: { catalogueVersion: 3, revision: 1, entry: 'region', region: 'eu' },
+      after: { catalogueVersion: 4, revision: 1, entry: 'region', region: 'eu' },
     });
     // The hint form works for it unchanged.
     await editor.saveDraftHint(PIA, { ...hint('eu'), revision: await revision() });
@@ -98,7 +106,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
   it('Scenario Outline: The region key and label are validated; a refused save changes nothing', async () => {
     const before = await revision();
     const attempt = (key: string, label: string) =>
-      outcome(editor.saveDraftRegion(PIA, { version: 3, revision: before, previousKey: null, key, label }));
+      outcome(editor.saveDraftRegion(PIA, { version: 4, revision: before, previousKey: null, key, label }));
     expect(await attempt('EU', 'EU')).toBe('invalid');
     expect(await attempt('ksa', 'Saudi Arabia')).toBe('key_taken');
     expect(await attempt('eu', '')).toBe('invalid');
@@ -115,7 +123,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
       actorId: THEO,
       after: { entry: 'region', region: 'ksa' },
     });
-    // Recruiters still read version 2's label.
+    // Recruiters still read version 3's label.
     const published = await createCatalogueReads(app).getPublishedCatalogue();
     expect(published.regions.find((r) => r.key === 'ksa')?.label.en).toBe('KSA');
   });
@@ -166,7 +174,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     expect(
       await outcome(
         editor.retireDraftEntry(PIA, {
-          version: 3,
+          version: 4,
           revision: at,
           entry: 'regionalHint',
           packKey: 'payments_fintech',
@@ -178,7 +186,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     expect(await outcome(retire('india'))).toBe('entry_retired');
     expect(await outcome(save(PIA, { previousKey: 'india', key: 'india', label: 'Bharat' }))).toBe('entry_retired');
     expect(await revision()).toBe(at);
-    // Recruiters read version 2: India and its hints are still offered.
+    // Recruiters read version 3: India and its hints are still offered.
     const published = await createCatalogueReads(app).getPublishedCatalogue();
     expect(published.regions.find((r) => r.key === 'india')?.state).toBe('published');
     expect(
@@ -190,7 +198,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     const stale = (await revision()) - 1;
     const count = (await entries()).length;
     await expect(
-      editor.saveDraftRegion(PIA, { version: 3, revision: stale, previousKey: 'uae', key: 'uae', label: 'Emirates' }),
+      editor.saveDraftRegion(PIA, { version: 4, revision: stale, previousKey: 'uae', key: 'uae', label: 'Emirates' }),
     ).rejects.toMatchObject({ code: 'stale', by: THEO });
     expect((await region('uae'))?.label.en).toBe('UAE');
     expect((await entries()).length).toBe(count);
@@ -200,7 +208,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     const failing = createCatalogueEditor(app, { recordPlatform: async () => Promise.reject(new Error('audit down')) });
     const before = await revision();
     await expect(
-      failing.saveDraftRegion(PIA, { version: 3, revision: before, previousKey: null, key: 'gcc', label: 'GCC' }),
+      failing.saveDraftRegion(PIA, { version: 4, revision: before, previousKey: null, key: 'gcc', label: 'GCC' }),
     ).rejects.toThrow('audit down');
     expect(await region('gcc')).toBeUndefined();
     expect(await revision()).toBe(before);

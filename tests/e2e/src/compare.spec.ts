@@ -64,9 +64,13 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
         .getByRole('img', { name: scoreText(score).caption }),
     ).toBeVisible();
   // Heaviest skill first, each with its weight and need.
-  await expect(grid(page).getByRole('rowheader').first()).toHaveText('LLM systems in productionweight 25% · needs 4');
+  await expect(grid(page).getByRole('rowheader').first()).toHaveText(
+    'LLM systems in productionweight 25% · needs Advanced (4 of 5)',
+  );
   const arabic = row(page, 'Arabic and bilingual NLP');
-  await expect(arabic.getByRole('rowheader')).toHaveText('Arabic and bilingual NLPweight 10% · needs 2');
+  await expect(arabic.getByRole('rowheader')).toHaveText(
+    'Arabic and bilingual NLPweight 10% · needs Developing (2 of 5)',
+  );
   // Huda alone has Arabic proven: hers is the ★. Sara's Arabic is a claim from Round 1: striped, proven 0, no ★.
   await expect(arabic.getByRole('cell').nth(2).getByRole('img', { name: 'Strongest' })).toBeVisible();
   await expect(

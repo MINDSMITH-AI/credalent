@@ -934,6 +934,8 @@ export type ApplicationsPort = {
 export function createEvidenceMappingHandlers(config: {
   ai: AiClient;
   approvedRubric: MappingPorts['approvedRubric'];
+  /** The jobs module's `createApprovedRubricReads().rubricGuides`: absent, the mapping prompt has no level guide. */
+  rubricGuides?: MappingPorts['rubricGuides'];
   applications: ApplicationsPort;
   readPerson: ReadPerson;
   scheduler: Scheduler;
@@ -957,6 +959,7 @@ export function createEvidenceMappingHandlers(config: {
     readStoreFor: repositoryReadStore,
     mappingStoreFor: mappingStore,
     approvedRubric: config.approvedRubric,
+    ...(config.rubricGuides && { rubricGuides: config.rubricGuides }),
     mapToCompetencies: async (workspaceId, jobId, competencies, sources) => {
       let uncited = 0;
       const { links, changes } = await config.ai.generateStructured({

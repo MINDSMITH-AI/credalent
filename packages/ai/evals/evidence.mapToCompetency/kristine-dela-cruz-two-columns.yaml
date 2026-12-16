@@ -77,7 +77,7 @@ expected:
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: 56b6c9879a1a
   output:
     links:

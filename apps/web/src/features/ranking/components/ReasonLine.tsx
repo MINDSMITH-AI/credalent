@@ -40,7 +40,9 @@ export function ReasonLine({
         >
           {reason.competency}
         </Link>
-        {t(reason.claim ? 'ranking.reason.claimLevel' : 'ranking.reason.backedLevel', { level: reason.level })}
+        {t(reason.claim ? 'ranking.reason.claimLevel' : 'ranking.reason.backedLevel', {
+          level: t('proficiency.level', { level: reason.level }),
+        })}
       </span>
     </span>
   );

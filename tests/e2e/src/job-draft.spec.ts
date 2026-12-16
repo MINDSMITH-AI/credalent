@@ -59,10 +59,10 @@ test('Scenario: Drafting the Senior AI Engineer description, cited, from the key
   await rowOf(page, 'Cost and reliability').getByRole('button', { name: 'Edit Cost and reliability' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Competency name, Cost and reliability')).toBeFocused();
-  await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: '3 of 5' });
+  await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: 'Proficient (3 of 5)' });
   await page.getByLabel('Type, Cost and reliability').selectOption({ label: 'Mandatory' });
   await table(page).getByRole('button', { name: 'Done' }).click();
-  await expect(rowOf(page, 'Cost and reliability').getByRole('cell').nth(2)).toHaveText('3 of 5');
+  await expect(rowOf(page, 'Cost and reliability').getByRole('cell').nth(2)).toHaveText('Proficient (3 of 5)');
   await expect(rowOf(page, 'Cost and reliability').getByRole('cell').nth(3)).toHaveText('Mandatory');
 
   await rowOf(page, 'Python service engineering')

@@ -1,4 +1,4 @@
-import { MAX_CALL_SOURCE_CHARS, MAX_SOURCE_CHARS } from '@credalent/ai';
+import { MAX_CALL_SOURCE_CHARS, MAX_SOURCE_CHARS, type CompetencyGuideInput } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Steps } from '@credalent/db/consumer';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -151,13 +151,19 @@ export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
   mappingStoreFor(tx: Tx): MappingStore;
   approvedRubric: ApprovedRubricPort;
   /**
+   * What the catalogue says about each competency of the rubric, by id (AIV-P1-557: level descriptions, indicators, code
+   * anchors); absent, the prompt carries the competency alone. Guidance for the model only: guardLinks caps every level
+   * it gives and `assess` scores from those, so a description never moves a score by itself.
+   */
+  rubricGuides?: (tx: Tx, workspaceId: string, jobId: string) => Promise<ReadonlyMap<string, CompetencyGuideInput>>;
+  /**
    * The `evidence.mapToCompetency` call through `@credalent/ai`; quotes are checked by its citation contract, which
    * drops a link whose quote is not in its source and counts it (`uncited`).
    */
   mapToCompetencies(
     workspaceId: string,
     jobId: string,
-    competencies: { id: string; name: string; evidenceExpected: string }[],
+    competencies: { id: string; name: string; evidenceExpected: string; guide?: CompetencyGuideInput }[],
     sources: { id: string; kind: (typeof AI_KIND)[SourceKind]; text: string }[],
   ): Promise<{ links: ModelLink[]; changes: { competencyId: string; text: string }[]; uncited: number }>;
   /**
@@ -350,6 +356,7 @@ export async function mapEvidence(
       );
     return {
       rubric,
+      guides: (await ports.rubricGuides?.(tx, workspaceId, jobId)) ?? new Map<string, CompetencyGuideInput>(),
       unmapped,
       unmatched,
       dropsUnmatched,
@@ -365,7 +372,7 @@ export async function mapEvidence(
     };
   });
   if (!snapshot) return null;
-  const { rubric, grades, readOf, origins, previous, portal, resolutions, aiFlags, unmapped } = snapshot;
+  const { rubric, guides, grades, readOf, origins, previous, portal, resolutions, aiFlags, unmapped } = snapshot;
 
   const bySource = new Map<string, EvidenceItemView[]>();
   for (const i of unmapped)
@@ -443,7 +450,15 @@ export async function mapEvidence(
   );
   const sent = fitting.filter((s) => !unchanged.has(s.id));
   const answer = sent.length
-    ? await ports.mapToCompetencies(workspaceId, jobId, rubric.competencies, sent)
+    ? await ports.mapToCompetencies(
+        workspaceId,
+        jobId,
+        rubric.competencies.map((c) => {
+          const guide = guides.get(c.id);
+          return guide ? { ...c, guide } : c;
+        }),
+        sent,
+      )
     : { links: [], changes: [], uncited: 0 };
   const answered = linksBySource(answer.links);
   const runSources: RunSource[] = fingerprinted.map(({ source, fingerprint }) => ({

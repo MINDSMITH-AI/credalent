@@ -10,9 +10,11 @@ import {
 } from '@credalent/workspaces';
 import {
   codeAnchorsOf,
+  competencyGuide,
   offeredJobTypes,
   type CatalogueVersion,
   type CompetencyCodeAnchors,
+  type CompetencyGuide,
 } from '../domain/catalogue.ts';
 import {
   approvesAs,
@@ -77,7 +79,10 @@ export type JobStore = {
   approvedVersion(workspaceId: string, jobId: string): Promise<RubricVersion | null>;
   competencies(workspaceId: string, versionId: string): Promise<Competency[]>;
   /** The version's competencies by id and name, in position order (AIV-P1-190). */
-  competencyNames(workspaceId: string, versionId: string): Promise<{ id: string; name: string }[]>;
+  competencyNames(
+    workspaceId: string,
+    versionId: string,
+  ): Promise<{ id: string; name: string; packKey: string | null; packVersion: number | null }[]>;
   insertVersion(version: RubricVersion, competencies: Competency[]): Promise<void>;
   /** Replaces a not-yet-approved version's statement, note, revision and competencies, and sets it back to draft. */
   replaceDraft(version: RubricVersion, competencies: Competency[]): Promise<void>;
@@ -732,6 +737,32 @@ export function jobsUseCases({
         const anchors = codeAnchorsOf(jobType, c.name);
         return anchors ? [{ competencyId: c.id, name: c.name, anchors }] : [];
       });
+    },
+
+    /**
+     * What the catalogue says about each competency of a rubric version (AIV-P1-557): level descriptions, indicators and
+     * code anchors from the catalogue version it was seeded from; competencies with none are left out. Guidance a
+     * reviewer reads, never a score input. `not_found` as `codeAnchorsFor`.
+     */
+    async competencyGuidesFor(
+      ctx: WorkspaceContext,
+      rubricVersionId: string,
+    ): Promise<{ competencyId: string; name: string; guide: CompetencyGuide }[]> {
+      const store = storeFor(ctx.tx);
+      const version = await store.getVersion(ctx.workspaceId, rubricVersionId);
+      if (!version) throw new JobError('not_found');
+      const job = await visibleJob(ctx, version.jobId, 'job.view');
+      if (version.catalogueVersion === null) return [];
+      const catalogues = new Map<number, CatalogueVersion>();
+      const guides = [];
+      for (const c of await store.competencyNames(ctx.workspaceId, version.id)) {
+        const at = c.packVersion ?? version.catalogueVersion;
+        const catalogue = catalogues.get(at) ?? (await publishedCatalogue(ctx, at));
+        catalogues.set(at, catalogue);
+        const guide = competencyGuide(catalogue, job.jobType, c.packKey, c.name);
+        if (guide) guides.push({ competencyId: c.id, name: c.name, guide });
+      }
+      return guides;
     },
 
     /**

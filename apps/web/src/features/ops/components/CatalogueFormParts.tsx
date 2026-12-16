@@ -39,6 +39,8 @@ const PROBLEM_FIELDS = [
   'meaning',
   'evidence',
   'levels',
+  'indicators',
+  'negativeIndicators',
   'appliesTo',
   'core',
   'starters',

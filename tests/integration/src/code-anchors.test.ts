@@ -141,8 +141,9 @@ describe('Feature: Anchored code levels for a competency', () => {
     const [latest] = await admin.execute<{ version: number; reason: string }>(
       sql`select version, reason from jobs.catalogue_version where status = 'published' order by version desc limit 1`,
     );
-    expect(latest?.version).toBe(2);
-    expect(latest?.reason).toContain('Code anchors for Test automation design');
+    // Version 2 (migration 0029) gave "Test automation design" its anchors; version 3 (0038, AIV-P1-557) kept them.
+    expect(latest?.version).toBe(3);
+    expect(latest?.reason).toContain('code anchors for the QA starters');
   });
 
   it('Scenario: The rubric shows the anchors; a competency the recruiter wrote has none', async () => {
@@ -186,9 +187,9 @@ describe('Feature: Anchored code levels for a competency', () => {
           competencies: [competency(TAD, 50), competency('Stakeholder communication', 50)],
         }),
       );
-    // A draft opened on version 2, before version 3 is published.
+    // A draft opened on version 3, before version 4 is published.
     const next = await saveNext();
-    // Version 3 changes the level 3 anchor, published through the editor after a passed eval.
+    // Version 4 changes the level 3 anchor, published through the editor after a passed eval.
     await editor.openDraft(PIA);
     await setDraftAnchors({ [TAD]: { 1: LEVEL_1, 3: ['Changed level 3'], 5: ['Catches planted bugs'] } });
     await editor.requestEval(PIA, await draftAt());
@@ -198,8 +199,8 @@ describe('Feature: Anchored code levels for a competency', () => {
 
     expect((await anchorsOf(demo, qaVersion))[0]?.anchors[3]).toHaveLength(4);
     expect((await anchorsOf(demo, next.id))[0]?.anchors[3]).toHaveLength(4);
-    // Saving the open draft again checks it against version 3, so it is seeded from version 3.
-    // SAFETY: mutation check: dropped catalogueVersion from the in-place save -> this test failed (still version 2)
+    // Saving the open draft again checks it against version 4, so it is seeded from version 4.
+    // SAFETY: mutation check: dropped catalogueVersion from the in-place save -> this test failed (still version 3)
     expect((await saveNext()).id).toBe(next.id);
     expect((await anchorsOf(demo, next.id))[0]?.anchors[3]).toEqual(['Changed level 3']);
     expect((await anchorsOf(demo, qaVersion))[0]?.anchors[3]).not.toEqual(['Changed level 3']);

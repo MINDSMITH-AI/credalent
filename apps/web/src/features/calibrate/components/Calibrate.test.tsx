@@ -105,7 +105,9 @@ describe('Calibrate', () => {
     expect(items[0]?.textContent).toContain('#1');
     expect(items[0]?.textContent).toContain('Sara Al Qahtani · 68 of 100 backed by evidence');
     expect(items[1]?.textContent).toContain('#19');
-    expect(items[1]?.textContent).toContain('Largest part of the score: Product judgement, backed at 3 of 5.');
+    expect(items[1]?.textContent).toContain(
+      'Largest part of the score: Product judgement, backed at Proficient (3 of 5).',
+    );
     // Not shown where it cannot run (no dead control). The suggestion's own states are SuggestedChange.test.tsx's.
     expect(screen.queryByText(/Calibrate with AI/)).toBeNull();
     expect(screen.getByRole('region', { name: 'Suggested scoring guide change' })).toBeTruthy();

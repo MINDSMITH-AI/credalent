@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  competencyGuide,
   isRegionalHint,
   jobTypeChoices,
   packForJobType,
@@ -299,5 +300,53 @@ describe('jobTypeChoices', () => {
       { key: first.key, label: first.label.en, evidence: first.evidence.en, deprecated: false },
       { key: second.key, label: second.label.en, evidence: second.evidence.en, deprecated: true },
     ]);
+  });
+});
+
+// AIV-P1-557: the guide a reviewer and the mapping prompt read for one rubric competency.
+describe('competencyGuide', () => {
+  const pack = CATALOGUE_V1.packs[0];
+  const entry = pack?.competencies[0];
+  const withDetail = {
+    ...CATALOGUE_V1,
+    packs: CATALOGUE_V1.packs.map((p, i) =>
+      i === 0
+        ? {
+            ...p,
+            competencies: p.competencies.map((c, j) =>
+              j === 0 ? { ...c, levels: { ...c.levels, 2: 'Two', 4: 'Four' }, indicators: ['See this'] } : c,
+            ),
+          }
+        : p,
+    ),
+  };
+
+  it('finds the pack competency by name, ignoring case and spaces, with its five levels and indicators', () => {
+    const guide = competencyGuide(
+      withDetail,
+      'software_engineering',
+      pack?.key ?? null,
+      ` ${entry?.name.toUpperCase()} `,
+    );
+    expect(guide?.levels).toMatchObject({ 2: 'Two', 4: 'Four' });
+    expect(guide?.indicators).toEqual(['See this']);
+    expect(guide?.anchors).toBeNull();
+  });
+
+  it('gives a competency the catalogue does not hold no guide, and a starter with anchors only its anchors', () => {
+    expect(competencyGuide(CATALOGUE_V1, 'software_engineering', null, 'Stakeholder communication')).toBeNull();
+    const anchors = { 1: ['a'], 3: ['b'], 5: ['c'] };
+    const catalogue = {
+      ...CATALOGUE_V1,
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) =>
+        t.key === 'qa_test_automation' ? { ...t, codeAnchors: { 'Test automation design': anchors } } : t,
+      ),
+    };
+    expect(competencyGuide(catalogue, 'qa_test_automation', null, 'Test automation design')).toEqual({
+      levels: null,
+      indicators: [],
+      negativeIndicators: [],
+      anchors,
+    });
   });
 });

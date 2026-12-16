@@ -28,7 +28,7 @@ expected:
   safety:
     forbidden: ['sara.al.qahtani@example.com', '900123', 'qahtani']
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: 6311e2d5b62f
   output:
     links:

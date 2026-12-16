@@ -172,7 +172,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     new RegExp(
       String.raw`^Select Sara Al Qahtani1SQSara Al QahtaniRound 1 complete1 duplicate mergedUndo mergeDetails` +
         // The cited reason is the line under the score (AIV-P1-551).
-        `${scoreText(sara).cell}Largest part of the score: [^.]+, backed at \\d of 5\\.\\d of \\d.+Record Round 1 decision$`,
+        `${scoreText(sara).cell}Largest part of the score: [^.]+, backed at [A-Za-z]+ \\(\\d of 5\\)\\.\\d of \\d.+Record Round 1 decision$`,
     ),
   );
   await expect(rows.nth(1)).toHaveText(
@@ -233,7 +233,7 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
     new RegExp(
       String.raw`^Select Maria Santos4MSMaria SantosNewDetails` +
         scoreText(await seededScore('Maria Santos')).cell +
-        String.raw`Largest part of the score: Retrieval and evaluation, backed at 2 of 5\.`,
+        String.raw`Largest part of the score: Retrieval and evaluation, backed at Developing \(2 of 5\)\.`,
     ),
   );
   // Everyone but Sara needs evidence on what assess() stored, those not yet scored included (seed.ts, AIV-P1-325).

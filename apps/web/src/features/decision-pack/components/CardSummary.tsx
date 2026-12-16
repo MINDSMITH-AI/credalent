@@ -196,7 +196,7 @@ export function Needs({ title, rows, empty }: { title: string; rows: NeedRow[]; 
                 proven={row.proven}
                 claimed={row.claimed}
                 needed={row.needed}
-                levelLabel={(v) => t('score.level', v)}
+                levelLabel={(v) => t('score.level', { ...v, needed: t('proficiency.level', { level: v.needed }) })}
                 barLabel={(v) => t('againstNeed.bar', { ...v, name: row.name })}
                 aboveLabel={t('score.aboveNeed')}
                 meetsLabel={t('score.meetsNeed')}

@@ -68,7 +68,7 @@ export function resultsReport(
   const level = ({ name, proven, claimed, needed }: NeedRow) => {
     const short = needed - proven;
     const line = [
-      t('score.level', { proven, levels: LEVELS, needed }),
+      t('score.level', { proven, levels: LEVELS, needed: t('proficiency.level', { level: needed }) }),
       ...(short <= 0
         ? []
         : [

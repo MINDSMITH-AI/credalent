@@ -37,7 +37,7 @@ for (const [title, employer, pay, competencies] of [
     if (title === 'Real Estate Sales Consultant') await expect(needs).not.toContainText('Testing and quality');
     // AIV-P1-374: the recruiter's third person never reaches the candidate.
     await expect(needs).not.toContainText(/\bthey\b|\btheir\b/i);
-    await expect(needs.getByRole('listitem').first()).toContainText('4 of 5');
+    await expect(needs.getByRole('listitem').first()).toContainText('Advanced (4 of 5)');
     // Private fields are never shown: no weight, client name, other candidate or score.
     await expect(page.getByRole('main')).not.toContainText(/weight|%|score/i);
     // seed.ts's client for the banking job: not on any page, nor in the data sent with it, nor in the address.

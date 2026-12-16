@@ -14,6 +14,13 @@ describe('LevelMeter', () => {
     expect(segments(container).filter((s) => s.classList.contains('bg-text'))).toHaveLength(level);
   });
 
+  // AIV-P1-557: the word and the number both read, and the filled segments are decorative, so no meaning is colour alone.
+  it('reads the level word with its number and hides the segments from assistive technology', () => {
+    const { container } = render(<LevelMeter level={4} label="Advanced (4 of 5)" />);
+    expect(screen.getByText('Advanced (4 of 5)')).toBeTruthy();
+    expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+
   it('a count of six (the ranking\'s "4 of 6") draws six segments, four filled', () => {
     const { container } = render(<LevelMeter level={4} of={6} label="4 of 6" />);
     expect(segments(container)).toHaveLength(6);

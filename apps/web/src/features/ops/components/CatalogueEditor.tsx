@@ -120,6 +120,7 @@ function RowActions({ name, editHref, onState }: { name: string; editHref: strin
 }
 
 type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;
+type TP = ReturnType<typeof useTranslations<'proficiency'>>;
 
 /** The status column every list ends with, then its actions while a draft is open; a retired row has none. */
 const endColumns = <Row extends { status: EntryStatus }>(
@@ -264,7 +265,7 @@ export function PacksTable({ draft, view }: { draft: DraftModel; view: EditorVie
 }
 
 /** A competency's own columns. */
-const entryColumns = (t: T, draft: DraftModel, pack: string): DataTableColumn<CompetencyRow>[] => {
+const entryColumns = (t: T, tp: TP, draft: DraftModel, pack: string): DataTableColumn<CompetencyRow>[] => {
   const labels = (keys: readonly string[]) =>
     keys.map((key) => draft.jobTypeEntries.find((j) => j.key === key)?.label ?? key).join(', ');
   return [
@@ -288,11 +289,14 @@ const entryColumns = (t: T, draft: DraftModel, pack: string): DataTableColumn<Co
             <summary className="min-h-11 cursor-pointer content-center pointer-coarse:min-h-11">
               {t('columns.levels')}
             </summary>
-            {LEVELS.map((level) => (
-              <p key={level}>
-                <span className="font-bold">{t('level', { level })}</span> {row.levels[level]}
-              </p>
-            ))}
+            {LEVELS.map(
+              (level) =>
+                row.levels[level] && (
+                  <p key={level}>
+                    <span className="font-bold">{tp('level', { level })}</span> {row.levels[level]}
+                  </p>
+                ),
+            )}
           </details>
         </div>
       ),
@@ -317,7 +321,7 @@ const entryColumns = (t: T, draft: DraftModel, pack: string): DataTableColumn<Co
       cell: (row) => (
         <div className="flex flex-wrap gap-1">
           <Chip>{t('desirable')}</Chip>
-          <Chip>{t('levelNeeded', { level: row.levelNeeded })}</Chip>
+          <Chip>{t('levelNeeded', { level: tp('level', { level: row.levelNeeded }) })}</Chip>
         </div>
       ),
     },
@@ -337,6 +341,7 @@ const competencyActions = (view: EditorViewModel, pack: string) => (row: Compete
 /** One pack's sub-items: its competencies. */
 export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: PackRow; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
+  const tp = useTranslations('proficiency');
   const editable = pack.status === 'archived' ? undefined : view;
   return (
     <div className="flex flex-col gap-6">
@@ -367,7 +372,7 @@ export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: Pac
           }
         }
         columns={[
-          ...entryColumns(t, draft, pack.key),
+          ...entryColumns(t, tp, draft, pack.key),
           ...endColumns<CompetencyRow>(t, editable && competencyActions(editable, pack.key)),
         ]}
         rows={pack.competencies}

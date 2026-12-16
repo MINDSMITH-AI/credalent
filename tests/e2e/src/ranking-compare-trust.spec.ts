@@ -190,7 +190,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   await expectAccessible(page);
   // Work behind the rank: the competency that adds most to the evidence score, linking to the cited item on the profile.
   const sara = row(page, 'Sara Al Qahtani');
-  await expect(sara).toContainText('Largest part of the score: LLM systems in production, backed at 5 of 5.');
+  await expect(sara).toContainText('Largest part of the score: LLM systems in production, backed at Expert (5 of 5).');
   await expect(sara.getByText('Claim, not yet shown in work')).toHaveCount(0);
   await expect(sara.getByRole('link', { name: 'LLM systems in production' })).toHaveAttribute(
     'href',
@@ -199,7 +199,9 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   // A claim in the line is labelled a claim, and said to count 0 (AGENTS.md 1.6). AIV-P1-256: nothing was inspected
   // (alone in the highest claims-only band), so the line does not repeat it; her next step asks for evidence.
   const maria = row(page, 'Maria Santos');
-  await expect(maria).toContainText('Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.');
+  await expect(maria).toContainText(
+    'Largest claim: Evaluation design, claimed at Advanced (4 of 5). A claim counts 0.',
+  );
   await expect(maria).toContainText('Request evidence');
   // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
   const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });

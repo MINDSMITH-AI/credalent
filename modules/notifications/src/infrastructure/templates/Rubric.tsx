@@ -47,7 +47,7 @@ export function rubricApproval(data: RubricApprovalData, { t, layout, sender }: 
   const rows = data.competencies.map((c): [string, string, string] => [
     c.name,
     t(`${k}.weightValue`, { weight: c.weightPercent }),
-    t(`${k}.levelValue`, { level: c.levelNeeded }),
+    t('proficiency.level', { level: c.levelNeeded }),
   ]);
   const changedSince = data.changes && t(`${k}.changedSince`, { version: data.changes.since });
   const changed = t(`${k}.changed`);

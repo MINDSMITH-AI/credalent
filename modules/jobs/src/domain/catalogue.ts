@@ -65,11 +65,26 @@ export type CatalogueFamily = { readonly key: string; readonly label: Labels; re
 
 export type CatalogueRegion = { readonly key: string; readonly label: Labels; readonly state: EntryState };
 
+/**
+ * A competency's level descriptions (AIV-P1-557): all five once saved after the proficiency framework arrived; a version
+ * published before it holds levels 1, 3 and 5 only and never changes (ADR-013 point 4), so 2 and 4 may be absent.
+ */
+export type LevelDescriptions = {
+  readonly 1: string;
+  readonly 2?: string;
+  readonly 3: string;
+  readonly 4?: string;
+  readonly 5: string;
+};
+
 export type CatalogueCompetency = {
   readonly name: string;
   readonly meaning: string;
   readonly evidence: string;
-  readonly levels: { readonly 1: string; readonly 3: string; readonly 5: string };
+  readonly levels: LevelDescriptions;
+  /** What a reviewer sees at the level, and what suggests it is overstated: guidance only, never read by a score. */
+  readonly indicators: readonly string[];
+  readonly negativeIndicators: readonly string[];
   readonly appliesTo: readonly string[];
   readonly core: readonly string[];
   readonly levelNeeded: number;
@@ -206,3 +221,42 @@ export const validCodeAnchors = (jobTypes: readonly CatalogueJobType[]): boolean
  */
 export const codeAnchorsOf = (jobType: CatalogueJobType | undefined, name: string): CodeAnchors | null =>
   Object.entries(jobType?.codeAnchors ?? {}).find(([n]) => nameKey(n) === nameKey(name))?.[1] ?? null;
+
+/**
+ * What a reviewer and the evidence mapping read about one rubric competency (AIV-P1-557): the catalogue's level
+ * descriptions and indicators for it, and its job type's code anchors. Guidance only: no score reads it, the level of a
+ * link is capped and scored by code (evidence guardLinks, assessment assess).
+ */
+export type CompetencyGuide = {
+  /** Null when the catalogue has no pack competency of that name (a competency the recruiter named). */
+  readonly levels: LevelDescriptions | null;
+  readonly indicators: readonly string[];
+  readonly negativeIndicators: readonly string[];
+  /** Null when its job type gives the competency none: the guide then names "No code anchors yet". */
+  readonly anchors: CodeAnchors | null;
+};
+
+/**
+ * The guide of a rubric competency in the catalogue version it was seeded from: its pack's competency (or regional hint)
+ * of that name, and its job type's code anchors; null when it has neither.
+ */
+export function competencyGuide(
+  catalogue: CatalogueContent,
+  jobType: string,
+  packKey: string | null,
+  name: string,
+): CompetencyGuide | null {
+  const pack = packKey === null ? undefined : catalogue.packs.find((p) => p.key === packKey);
+  const entry = [...(pack?.competencies ?? []), ...(pack?.hints ?? [])].find((c) => nameKey(c.name) === nameKey(name));
+  const anchors = codeAnchorsOf(
+    catalogue.jobTypes.find((t) => t.key === jobType),
+    name,
+  );
+  if (!entry && !anchors) return null;
+  return {
+    levels: entry?.levels ?? null,
+    indicators: entry?.indicators ?? [],
+    negativeIndicators: entry?.negativeIndicators ?? [],
+    anchors,
+  };
+}
