@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import type { Library, LibraryEntry } from '@credalent/jobs';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { PolicyView, RemoveView } from '../domain/policy.ts';
+import { LibraryOverview } from './LibraryOverview.tsx';
+
+// AIV-P1-559: the library page. Keyboard and axe on the journey's main state: tests/e2e/src/workspace-library.spec.ts.
+// Synthetic text only.
+
+afterEach(cleanup);
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+
+const definition = (description: string) => ({
+  description,
+  levels: ['a', 'b', 'c', 'd', 'e'] as const,
+  indicators: [],
+  negativeIndicators: [],
+  aliases: [],
+  source: {
+    description: 'platform',
+    levels: 'platform',
+    indicators: 'platform',
+    negativeIndicators: 'platform',
+    aliases: 'platform',
+  } as const,
+});
+const entry = (patch: Partial<LibraryEntry>): LibraryEntry => ({
+  kind: 'skill',
+  packKey: '',
+  key: 'vector_search',
+  name: 'Vector search',
+  packLabel: null,
+  category: 'technical',
+  origin: 'platform',
+  definitionId: null,
+  orphan: false,
+  definition: definition('A'),
+  ...patch,
+});
+const library: Library = {
+  catalogueVersion: 4,
+  revision: 3,
+  policy: { askByDefault: ['repository'], neverAsk: ['proprietary_code', 'confidential_material'] },
+  skills: [
+    entry({}),
+    entry({
+      key: 'northwind_scoring',
+      name: 'Northwind scoring rubric',
+      category: 'method',
+      origin: 'new',
+      definitionId: 'd1',
+    }),
+  ],
+  competencies: [
+    entry({
+      kind: 'competency',
+      packKey: 'payments_fintech',
+      key: 'idempotent',
+      name: 'Idempotent payment APIs',
+      packLabel: 'Payments',
+      category: null,
+    }),
+  ],
+  templates: [
+    {
+      id: 't1',
+      name: 'Applied AI engineer, Senior',
+      seniority: null,
+      competencies: [
+        { source: 'platform', packKey: 'x', key: 'y', levelNeeded: 3, weightPercent: 10, type: 'mandatory' },
+      ],
+      skills: [],
+      updatedAt: new Date('2026-12-17T09:00:00Z'),
+    },
+  ],
+};
+const remove: RemoveView = {
+  target: null,
+  error: null,
+  pending: false,
+  onAsk: vi.fn(),
+  onCancel: vi.fn(),
+  onConfirm: vi.fn(),
+};
+const policy: PolicyView = {
+  open: false,
+  policy: library.policy,
+  error: null,
+  pending: false,
+  onOpen: vi.fn(),
+  onClose: vi.fn(),
+  onToggle: vi.fn(),
+  onSave: vi.fn(),
+};
+const show = (canManage: boolean, view: Partial<RemoveView> = {}) =>
+  render(
+    <IntlProvider {...intl}>
+      <LibraryOverview library={library} canManage={canManage} remove={{ ...remove, ...view }} policy={policy} />
+    </IntlProvider>,
+  );
+
+describe('Scenario: Add a private skill', () => {
+  it('lists the private skill marked "Private to this workspace", beside the platform ones as Platform', () => {
+    show(true);
+    const own = screen.getByText('Northwind scoring rubric').closest('li');
+    expect(within(own as HTMLElement).getByText('Private to this workspace')).toBeTruthy();
+    const platform = screen.getByText('Vector search').closest('li');
+    expect(within(platform as HTMLElement).getByText('Platform')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Platform catalogue version 4. Library revision 3. A job keeps the revision it was started under.',
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe('Scenario: Platform definitions are read-only', () => {
+  it('a platform entry offers only Override and Extend, never Edit or Remove', () => {
+    show(true);
+    const row = screen.getByText('Vector search').closest('li') as HTMLElement;
+    expect(within(row).getByRole('link', { name: 'Override Vector search' }).getAttribute('href')).toBe(
+      '/app/settings/library/definition/new?kind=skill&mode=overrides&pack=&key=vector_search',
+    );
+    expect(within(row).getByRole('link', { name: 'Extend Vector search' })).toBeTruthy();
+    expect(within(row).queryByRole('link', { name: /^Edit/ })).toBeNull();
+    expect(within(row).queryByRole('button', { name: /^Remove/ })).toBeNull();
+  });
+
+  it('a competency override names its pack in the link', () => {
+    show(true);
+    expect(screen.getByRole('link', { name: 'Override Idempotent payment APIs' }).getAttribute('href')).toContain(
+      'pack=payments_fintech',
+    );
+  });
+
+  it('the workspace’s own skill can be edited and removed, with a second confirmation', async () => {
+    const onAsk = vi.fn();
+    show(true, { onAsk });
+    const row = screen.getByText('Northwind scoring rubric').closest('li') as HTMLElement;
+    expect(within(row).getByRole('link', { name: 'Edit Northwind scoring rubric' }).getAttribute('href')).toBe(
+      '/app/settings/library/definition/d1',
+    );
+    await userEvent.click(within(row).getByRole('button', { name: 'Remove Northwind scoring rubric' }));
+    expect(onAsk).toHaveBeenCalledWith({ kind: 'definition', id: 'd1', name: 'Northwind scoring rubric' });
+  });
+
+  it('asks before removing, and says why a rule refused it', () => {
+    show(true, { target: { kind: 'definition', id: 'd1', name: 'Northwind scoring rubric' }, error: 'in_use' });
+    expect(screen.getByRole('dialog', { name: 'Remove Northwind scoring rubric?' })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'A job template still uses it. Remove it from the template first.',
+    );
+  });
+});
+
+describe('Scenario: Roles', () => {
+  it('a recruiter reads the library and sees no control that changes it', () => {
+    show(false);
+    expect(screen.getByText(/Only an admin can change the library/)).toBeTruthy();
+    expect(screen.getByText('Applied AI engineer, Senior')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Override|Extend|Edit|Add a/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Remove|Edit evidence policy/ })).toBeNull();
+  });
+});
+
+describe('The evidence policy', () => {
+  it('says which kinds are asked for and that proprietary code and confidential material never are', () => {
+    show(true);
+    const section = screen
+      .getByRole('heading', { name: 'Evidence policy', level: 2 })
+      .closest('section') as HTMLElement;
+    expect(within(section).getByText('Code repository')).toBeTruthy();
+    expect(within(section).getByText('Proprietary code, Confidential material')).toBeTruthy();
+  });
+});

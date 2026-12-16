@@ -3,7 +3,7 @@ import { defaultLocale, formatDate } from '@credalent/i18n';
 import { personLabel } from '@credalent/identity';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
-import { getJobs } from '@/server/jobs';
+import { getJobs, getLibrary } from '@/server/jobs';
 import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 
 type Option = { value: string; label: string };
@@ -46,6 +46,14 @@ export async function newJobOptions(ctx: WorkspaceContext): Promise<NewJobOption
     synthetic: workspace.synthetic,
     hiringFocus: workspace.hiringFocus,
   };
+}
+
+/**
+ * The role templates "Start from a template" offers (AIV-P1-559), by name; admins and recruiters only, as `newJobOptions`
+ * (the jobs module authorises `library.read`).
+ */
+export async function templateOptions(ctx: WorkspaceContext): Promise<(Option & { title: string })[]> {
+  return (await getLibrary().listTemplates(ctx)).map(({ id, name }) => ({ value: id, label: name, title: name }));
 }
 
 /**

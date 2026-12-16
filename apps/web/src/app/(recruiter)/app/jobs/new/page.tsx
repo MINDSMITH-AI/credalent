@@ -3,7 +3,7 @@ import { SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { defaultJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew.ts';
-import { earlierJobOptions, newJobOptions } from '@/features/job-new/services/newJobOptions.ts';
+import { earlierJobOptions, newJobOptions, templateOptions } from '@/features/job-new/services/newJobOptions.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getCatalogue } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
@@ -18,12 +18,13 @@ export default async function NewJobPage() {
   const result = await inActiveWorkspace(async (ctx) => ({
     ...(await newJobOptions(ctx)),
     earlierJobs: await earlierJobOptions(ctx),
+    templates: await templateOptions(ctx),
     draftScope: `${ctx.workspaceId}:${ctx.userId}`,
   }));
   // No workspace yet: the recruiter layout shows the create-workspace page instead of this one.
   if (!result) return null;
   await requireScreen('jobs');
-  const { hiringOwners, clients, hiringFocus, earlierJobs, draftScope } = result.value;
+  const { hiringOwners, clients, hiringFocus, earlierJobs, templates, draftScope } = result.value;
   // The published version only (ADR-013 point 15). A failed read throws to ./error.tsx: never a list from code.
   const { version, families, jobTypes, regions, packs } = await getCatalogue().getPublishedCatalogue();
   // The entries only, not who published them: this goes to the browser.
@@ -54,6 +55,7 @@ export default async function NewJobPage() {
         hiringOwners={hiringOwners}
         clients={clients}
         earlierJobs={earlierJobs}
+        templates={templates}
         draftScope={draftScope}
         labels={{
           steps: t('jobNew.steps'),

@@ -68,8 +68,11 @@ export type DraftResult =
   | { status: 'failed' }
   /** The workspace has used its daily AI budget. */
   | { status: 'budget' }
-  /** The competencies of an earlier job's rubric are the rows (AIV-P1-165); `from` is that job as the list named it. */
-  | { status: 'copied'; from: string }
+  /**
+   * The competencies of an earlier job's rubric are the rows (AIV-P1-165); `from` is that job as the list named it.
+   * `template`: they came from a role template instead (AIV-P1-559); `skipped` counts its competencies no longer offered.
+   */
+  | { status: 'copied'; from: string; template?: true; skipped?: number }
   /** That job or its rubric was not found, or the copy failed; nothing on the page changed. */
   | { status: 'copyFailed' }
   /** The call threw in the browser (a 403, the network); the rows already on the page stay (AIV-P2-064). */
@@ -262,6 +265,17 @@ export const copiedCompetency = (c: Competency): DraftCompetency => ({
   weightPercent: c.weightPercent,
   levelNeeded: c.levelNeeded,
   type: c.type,
+  origin: 'added_by_recruiter',
+  why: null,
+  excerpts: [],
+  pack: null,
+});
+
+/** A role template's competency as a row of this job's draft (AIV-P1-559): the recruiter's own row from here on. */
+export const templateCompetency = (
+  c: Pick<DraftCompetency, 'name' | 'evidenceExpected' | 'weightPercent' | 'levelNeeded' | 'type'>,
+): DraftCompetency => ({
+  ...c,
   origin: 'added_by_recruiter',
   why: null,
   excerpts: [],

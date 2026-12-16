@@ -1,9 +1,26 @@
 'use client';
 
-import { useTranslations } from '@credalent/i18n/react';
-import { Button, FieldError, IconButton, Input } from '@credalent/ui';
-import { Trash2 } from 'lucide-react';
 import { useId, useRef } from 'react';
+import { Button } from './Button.tsx';
+import { FieldError, Input } from './Field.tsx';
+import { IconButton } from './IconButton.tsx';
+
+function TrashIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+    </svg>
+  );
+}
 
 /**
  * A list of one-field rows (DESIGN.md Forms, repeating rows): each row has Remove as a 44 px icon button whose name
@@ -16,6 +33,7 @@ export function RepeatingRows({
   hint,
   values,
   rowLabel,
+  removeLabel,
   addLabel,
   error,
   onChange,
@@ -26,13 +44,14 @@ export function RepeatingRows({
   values: readonly string[];
   /** The accessible name of the row's field: "Indicator 2". */
   rowLabel: (n: number) => string;
+  /** The accessible name of a row's Remove button, which includes the row's value: "Remove Prompt design". */
+  removeLabel: (value: string) => string;
   addLabel: string;
   /** The message under row `i`, if any. */
   error: (i: number) => string | undefined;
   onChange: (next: string[]) => void;
   onBlur: (i: number) => void;
 }) {
-  const t = useTranslations('ops.catalogue.editor.fields');
   const id = useId();
   // The row to focus once it is on the page: set when "Add" is pressed, taken by the new row's ref.
   const focusAt = useRef<number | null>(null);
@@ -72,11 +91,7 @@ export function RepeatingRows({
                     onChange={(event) => onChange(values.map((v, j) => (j === i ? event.target.value : v)))}
                     onBlur={() => onBlur(i)}
                   />
-                  <IconButton
-                    label={t('remove', { value: label })}
-                    icon={<Trash2 aria-hidden="true" className="size-4" />}
-                    onClick={() => remove(i)}
-                  />
+                  <IconButton label={removeLabel(label)} icon={<TrashIcon />} onClick={() => remove(i)} />
                 </div>
                 {message && <FieldError id={`${id}-${i}-error`}>{message}</FieldError>}
               </li>

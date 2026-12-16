@@ -19,6 +19,8 @@ type Props = Pick<
   breadcrumb: ReactNode;
   title: string;
   earlierJobs: ComponentProps<typeof CompetencyDraft>['earlierJobs'];
+  /** The workspace's role templates (AIV-P1-559); empty when it has none. */
+  templates: ComponentProps<typeof CompetencyDraft>['templates'];
   /** The workspace and user the half-made job is kept for in this tab (AIV-P1-481). */
   draftScope: string;
 };
@@ -33,6 +35,7 @@ function AddJob({
   defaultJobType,
   catalogue,
   earlierJobs,
+  templates,
   breadcrumb,
   title,
   draftScope,
@@ -96,6 +99,7 @@ function AddJob({
             {...draft}
             result={result}
             earlierJobs={earlierJobs}
+            templates={templates}
             title={job.title}
             evidence={props.jobTypes.find((type) => type.value === job.jobType)?.evidence ?? null}
             onUseStarters={() => onUseStarters(job.jobType)}

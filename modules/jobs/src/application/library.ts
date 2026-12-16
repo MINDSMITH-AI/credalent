@@ -183,6 +183,12 @@ export function libraryUseCases(ports: LibraryPorts) {
       };
     },
 
+    /** The role templates, by name: what Add a job offers to start from. Admins and recruiters. */
+    async listTemplates(ctx: WorkspaceContext): Promise<{ id: string; name: string }[]> {
+      await authorize(ctx, 'library.read');
+      return (await storeFor(ctx.tx).templates(ctx.workspaceId)).map(({ id, name }) => ({ id, name }));
+    },
+
     /** By id (null when the workspace holds no such definition: 404 for another's) or by the platform entry it names. */
     async getDefinition(ctx: WorkspaceContext, target: DefinitionTarget): Promise<DefinitionView | null> {
       await authorize(ctx, 'library.read');

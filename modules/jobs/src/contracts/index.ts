@@ -175,6 +175,7 @@ export type {
   DefinitionMode,
   DefinitionRef,
   EvidencePolicy,
+  LibraryErrorCode,
   FieldSource,
   Levels,
   LibraryDefinition,
@@ -729,6 +730,8 @@ export interface WorkspaceLibrary {
    * came from), the workspace's private ones, its role templates and evidence policy. What a job picks a private skill from.
    */
   getLibrary(ctx: WorkspaceContext): Promise<Library>;
+  /** The role templates' ids and names, for "Start from a template" in Add a job. */
+  listTemplates(ctx: WorkspaceContext): Promise<{ id: string; name: string }[]>;
   /** One definition by its id, or by the platform entry it names, beside that entry; null (404) when the workspace holds none and the platform has none. */
   getDefinition(ctx: WorkspaceContext, target: DefinitionTarget): Promise<DefinitionView | null>;
   /**

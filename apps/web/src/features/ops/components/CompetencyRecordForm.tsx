@@ -1,11 +1,10 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Checkbox, Field, FieldError, Input, Label, RadioGroup, Textarea } from '@credalent/ui';
+import { Checkbox, Field, FieldError, Input, Label, RadioGroup, RepeatingRows, Textarea } from '@credalent/ui';
 import type { CompetencyRow } from '../domain/catalogueEditor.ts';
 import { LEVELS, toggleJobType, type CompetencyValues, type RecordFormProps } from '../domain/catalogueForm.ts';
 import { packHref } from '../domain/masterData.ts';
-import { RepeatingRows } from './RepeatingRows.tsx';
 import { CatalogueStateDialog } from './CatalogueStateDialog.tsx';
 import { DuplicateNotice, FormSection, ReasonSection, RecordForm, useFieldError } from './CatalogueFormParts.tsx';
 
@@ -151,6 +150,7 @@ export function CompetencyRecordForm({
               legend={t(`fields.${field}`)}
               hint={t(`fields.${field}Hint`)}
               values={values[field]}
+              removeLabel={(value) => t('fields.remove', { value })}
               rowLabel={(n) => t(field === 'indicators' ? 'fields.indicatorRow' : 'fields.negativeIndicatorRow', { n })}
               addLabel={t(field === 'indicators' ? 'fields.addIndicator' : 'fields.addNegativeIndicator')}
               error={(i) => {

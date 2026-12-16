@@ -73,6 +73,7 @@ export const sample = {
     table: 'Table, tabs and bulk actions',
     preview: 'Preview and confirm',
     formFooter: 'Form footer',
+    repeating: 'Repeating rows',
     assistant: 'Assistant drawer',
     upload: 'File picker',
     brand: 'Workspace logo tile and accents',
@@ -447,6 +448,20 @@ export const sample = {
     close: 'Close preview',
   },
   // AIV-P1-568: the footer bar of a page form (DESIGN.md Forms).
+  repeating: {
+    rowsLegend: 'Aliases',
+    rowsHint: 'Other ways to write the skill. The order does not matter.',
+    rowLabel: (n: number) => `Alias ${n}`,
+    remove: (value: string) => `Remove ${value}`,
+    addRow: 'Add an alias',
+    values: ['AOAI', 'Azure OpenAI Service'],
+    groupLegend: 'Linked competencies',
+    groupHint: 'Each link has a competency and an importance.',
+    addGroup: 'Add a link',
+    groupRemove: (i: number) => `Remove link ${i + 1}`,
+    groupValues: ['RAG design', 'Evaluation design'],
+    groupField: (i: number) => `Competency ${i + 1}`,
+  },
   formFooter: {
     archive: 'Archive',
     cancel: 'Cancel',

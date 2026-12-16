@@ -1,8 +1,25 @@
 'use client';
 
-import { Button, IconButton } from '@credalent/ui';
-import { Trash2 } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Button } from './Button.tsx';
+import { IconButton } from './IconButton.tsx';
+
+function TrashIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+    </svg>
+  );
+}
 
 /**
  * A list of rows with more than one field (DESIGN.md Forms, repeating rows), the sibling of `RepeatingRows`: each row has
@@ -20,7 +37,7 @@ export function RepeatingGroup({
   onRemove,
   error,
   errorId,
-  columns = 'sm:grid-cols-[2fr_1fr_1fr]',
+  columns,
   children,
 }: {
   legend: string;
@@ -34,8 +51,8 @@ export function RepeatingGroup({
   /** A message about the group as a whole (a refusal that names the list), under the rows. */
   error?: ReactNode;
   errorId?: string;
-  /** The row's grid columns from `sm` up; the default fits three fields. */
-  columns?: string;
+  /** The row's grid columns from `sm` up, as a Tailwind class: the caller knows its fields. */
+  columns: string;
   /** Row `i`'s fields. */
   children: (i: number) => ReactNode;
 }) {
@@ -60,7 +77,7 @@ export function RepeatingGroup({
               <div className={`grid min-w-0 flex-1 gap-3 ${columns}`}>{children(i)}</div>
               <IconButton
                 label={removeLabel(i)}
-                icon={<Trash2 aria-hidden="true" className="size-4" />}
+                icon={<TrashIcon />}
                 onClick={() => {
                   if (count === 1) addButton.current?.focus();
                   else focusAt.current = i < count - 1 ? i : i - 1;
