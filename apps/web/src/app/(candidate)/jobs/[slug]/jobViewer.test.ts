@@ -12,6 +12,7 @@ vi.mock('@/server/candidateAccounts', () => ({
 }));
 beforeEach(() => vi.clearAllMocks());
 
+// SAFETY: mutation check: removed the preparation guard -> skips account reads failed.
 it('skips account reads for guests and jobs without preparation', async () => {
   session.mockResolvedValueOnce(null).mockResolvedValueOnce('candidate');
   expect(await jobViewer(true, String)).toEqual({ signedIn: false, profile: null });
@@ -19,6 +20,7 @@ it('skips account reads for guests and jobs without preparation', async () => {
   expect(account).not.toHaveBeenCalled();
 });
 
+// SAFETY: mutation check: replaced the session ID with another ID -> uses the candidate session failed.
 it('uses the candidate session and returns only the headline or job type when available', async () => {
   session.mockResolvedValue('candidate');
   read
