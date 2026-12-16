@@ -8,7 +8,6 @@ import {
   operatorName,
   platformOperator,
   requestCatalogueEval,
-  retireCatalogueEntry,
   setCatalogueEntryState,
   saveCatalogueCompetency,
   saveCatalogueFamily,
@@ -22,7 +21,6 @@ import {
   draftPackSchema,
   entryStateSchema,
   invalidResult,
-  retireEntrySchema,
   type CatalogueSaveResult,
 } from '../domain/catalogueEditor.ts';
 import { evalRequestSchema } from '../domain/catalogueEval.ts';
@@ -88,15 +86,6 @@ export async function saveDraftRoleFamilyAction(input: unknown): Promise<Catalog
   await platformOperator();
   const parsed = draftRoleFamilySchema.safeParse(input);
   return parsed.success ? attempt(() => saveCatalogueRoleFamily(parsed.data)) : invalidResult(parsed.error);
-}
-
-/** Deletes (retires) a pack, competency or job type. Regions and regional hints have no screen (AIV-P2-137). */
-export async function retireDraftEntryAction(input: unknown): Promise<CatalogueSaveResult> {
-  await platformOperator();
-  const parsed = retireEntrySchema.safeParse(input);
-  if (!parsed.success || parsed.data.entry === 'region' || parsed.data.entry === 'regionalHint')
-    return { ok: false, error: 'failed' };
-  return attempt(() => retireCatalogueEntry(parsed.data));
 }
 
 /** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555); only an operator may. */

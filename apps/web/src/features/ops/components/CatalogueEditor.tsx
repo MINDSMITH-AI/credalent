@@ -3,6 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  buttonClassName,
   Chip,
   DataTable,
   IconButton,
@@ -14,18 +15,31 @@ import { Archive, ArrowRightLeft, Check, Copy, FilePen, Pencil, Plus, TriangleAl
 import { competencyUseKey, type Use } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type {
   CompetencyRow,
   DraftModel,
   EditorViewModel,
   EntryStatus,
+  HintRow,
   JobTypeRow,
   PackRow,
+  RegionRow,
+  StateTarget,
 } from '../domain/catalogueEditor.ts';
 import { usageOf } from '../domain/catalogueEditor.ts';
-import { MASTER_DATA, masterDataHref, packHref, type MasterDataList } from '../domain/masterData.ts';
-import { CompetencyFormDialog, JobTypeFormDialog, PackFormDialog, RefusalText } from './CatalogueForms.tsx';
+import { LEVELS } from '../domain/catalogueForm.ts';
+import {
+  competencyEditHref,
+  competencyNewHref,
+  jobTypeEditHref,
+  MASTER_DATA,
+  masterDataHref,
+  packEditHref,
+  packHref,
+  type MasterDataList,
+} from '../domain/masterData.ts';
+import { RefusalText } from './CatalogueFormParts.tsx';
 import { CatalogueStateDialog } from './CatalogueStateDialog.tsx';
 import { UsageCell } from './UsageCell.tsx';
 
@@ -83,42 +97,24 @@ const muted = (value: string) => <span className="text-text-2">{value}</span>;
 const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 const strong = (value: string) => <span className="font-bold">{value}</span>;
 
-/** Edit and Delete. Delete is soft (the entry stays, marked "Deleted") and takes a second press. */
-function RowActions({
-  name,
-  onEdit,
-  onState,
-  onDelete,
-}: {
-  name: string;
-  onEdit: () => void;
-  onState: () => void;
-  onDelete: () => void;
-}) {
+/** Edit (a page form) and Change state; nothing is deleted, an entry leaves by a state change. */
+function RowActions({ name, editHref, onState }: { name: string; editHref: string; onState: () => void }) {
   const t = useTranslations('ops.catalogue.editor');
-  const [confirming, setConfirming] = useState(false);
   return (
     <div className="flex justify-end gap-1">
-      <IconButton
-        label={t('editNamed', { name })}
-        icon={<Pencil aria-hidden="true" className="size-4" />}
-        onClick={onEdit}
-      />
+      <Link
+        href={editHref as Route}
+        aria-label={t('editNamed', { name })}
+        title={t('editNamed', { name })}
+        className={buttonClassName('secondary', 'iconOnly')}
+      >
+        <Pencil aria-hidden="true" className="size-4" />
+      </Link>
       <IconButton
         label={t('state.changeNamed', { name })}
         icon={<ArrowRightLeft aria-hidden="true" className="size-4" />}
         onClick={onState}
       />
-      {/* Not an IconButton: it turns into words while confirming; `title` names the icon until then. */}
-      <Button
-        size={confirming ? 'standard' : 'iconOnly'}
-        aria-label={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
-        title={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
-        onClick={() => (confirming ? onDelete() : setConfirming(true))}
-        onBlur={() => setConfirming(false)}
-      >
-        {confirming ? t('confirmRemove') : <Archive aria-hidden="true" className="size-4" />}
-      </Button>
     </div>
   );
 }
@@ -155,7 +151,7 @@ function List<Row>({
 }: {
   title: string;
   hint?: string;
-  add?: { label: string; name?: string; onClick: () => void } | undefined;
+  add?: { label: string; name?: string; href: string } | undefined;
   columns: DataTableColumn<Row>[];
   rows: Row[];
   getRowId: (row: Row) => string;
@@ -166,10 +162,15 @@ function List<Row>({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-body font-bold text-text">{title}</h2>
         {add && (
-          <Button aria-label={add.name} title={add.name ?? add.label} onClick={add.onClick}>
+          <Link
+            href={add.href as Route}
+            aria-label={add.name}
+            title={add.name ?? add.label}
+            className={buttonClassName('secondary')}
+          >
             <Plus aria-hidden="true" className="size-4" />
             {add.label}
-          </Button>
+          </Link>
         )}
       </div>
       {hint && <p className="text-meta text-text-2">{hint}</p>}
@@ -203,9 +204,8 @@ const jobTypeColumns = (t: T, view: EditorViewModel): DataTableColumn<JobTypeRow
   ...endColumns<JobTypeRow>(t, (row) => (
     <RowActions
       name={row.label}
-      onEdit={() => view.onEditJobType(row)}
+      editHref={jobTypeEditHref(row.key)}
       onState={() => view.onChangeState({ entry: 'jobType', jobTypeKey: row.key }, row.label, row.status)}
-      onDelete={() => void view.onRetireJobType(row.key)}
     />
   )),
 ];
@@ -215,7 +215,7 @@ export function JobTypesTable({ draft, view }: { draft: DraftModel; view: Editor
   return (
     <List
       title={t('lists.names.job-types')}
-      add={{ label: t('editor.addJobType'), onClick: view.onAddJobType }}
+      add={{ label: t('editor.addJobType'), href: masterDataHref('job-types') + '/new' }}
       columns={jobTypeColumns(t, view)}
       rows={draft.jobTypeEntries}
       getRowId={(row) => row.key}
@@ -243,9 +243,8 @@ const packColumns = (t: T, view: EditorViewModel): DataTableColumn<PackRow>[] =>
   ...endColumns<PackRow>(t, (row) => (
     <RowActions
       name={row.label}
-      onEdit={() => view.onEditPack(row)}
+      editHref={packEditHref(row.key)}
       onState={() => view.onChangeState({ entry: 'pack', packKey: row.key }, row.label, row.status)}
-      onDelete={() => void view.onRetire(row.key)}
     />
   )),
 ];
@@ -255,7 +254,7 @@ export function PacksTable({ draft, view }: { draft: DraftModel; view: EditorVie
   return (
     <List
       title={t('lists.names.industry-packs')}
-      add={{ label: t('editor.addPack'), onClick: view.onAddPack }}
+      add={{ label: t('editor.addPack'), href: masterDataHref('industry-packs') + '/new' }}
       columns={packColumns(t, view)}
       rows={draft.packs}
       getRowId={(row) => row.key}
@@ -289,7 +288,7 @@ const entryColumns = (t: T, draft: DraftModel, pack: string): DataTableColumn<Co
             <summary className="min-h-11 cursor-pointer content-center pointer-coarse:min-h-11">
               {t('columns.levels')}
             </summary>
-            {([1, 3, 5] as const).map((level) => (
+            {LEVELS.map((level) => (
               <p key={level}>
                 <span className="font-bold">{t('level', { level })}</span> {row.levels[level]}
               </p>
@@ -328,11 +327,10 @@ const entryColumns = (t: T, draft: DraftModel, pack: string): DataTableColumn<Co
 const competencyActions = (view: EditorViewModel, pack: string) => (row: CompetencyRow) => (
   <RowActions
     name={row.name}
-    onEdit={() => view.onEditCompetency(pack, row)}
+    editHref={competencyEditHref(pack, row.position)}
     onState={() =>
       view.onChangeState({ entry: 'competency', packKey: pack, position: row.position }, row.name, row.status)
     }
-    onDelete={() => void view.onRetire(pack, row.position)}
   />
 );
 
@@ -365,7 +363,7 @@ export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: Pac
           editable && {
             label: t('editor.addCompetency'),
             name: t('editor.addCompetencyTo', { name: pack.label }),
-            onClick: () => editable.onAddCompetency(pack.key),
+            href: competencyNewHref(pack.key),
           }
         }
         columns={[
@@ -380,23 +378,81 @@ export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: Pac
   );
 }
 
-/** A master data page's table with the refusal outside a form and the entry forms. */
+/** The state change of a region or a regional hint: no edit form, no usage count (AIV-P1-568). */
+const stateOnly = <Row extends { status: EntryStatus }>(
+  t: T,
+  name: (row: Row) => string,
+  target: (row: Row) => StateTarget,
+  view: EditorViewModel,
+) =>
+  endColumns<Row>(t, (row) => (
+    <div className="flex justify-end">
+      <IconButton
+        label={t('editor.state.changeNamed', { name: name(row) })}
+        icon={<ArrowRightLeft aria-hidden="true" className="size-4" />}
+        onClick={() => view.onChangeState(target(row), name(row), row.status)}
+      />
+    </div>
+  ));
+
+/** The regions list with a Change state each, and below it the regional hints (AIV-P1-568). Add and edit come later. */
+export function RegionsTables({ draft, view }: { draft: DraftModel; view: EditorViewModel }) {
+  const t = useTranslations('ops.catalogue');
+  const regionColumns: DataTableColumn<RegionRow>[] = [
+    { id: 'name', header: t('columns.region'), cell: (row) => strong(row.label) },
+    { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+    { id: 'hints', header: t('columns.hints'), numeric: true, cell: (row) => row.hints },
+    ...stateOnly<RegionRow>(
+      t,
+      (row) => row.label,
+      (row) => ({ entry: 'region', region: row.key }),
+      view,
+    ),
+  ];
+  const hintColumns: DataTableColumn<HintRow>[] = [
+    { id: 'name', header: t('columns.hint'), cell: (row) => strong(row.name) },
+    { id: 'pack', header: t('columns.pack'), cell: (row) => muted(row.packLabel) },
+    { id: 'region', header: t('columns.region'), cell: (row) => muted(row.regionLabel) },
+    ...stateOnly<HintRow>(
+      t,
+      (row) => row.name,
+      (row) => ({ entry: 'regionalHint', packKey: row.packKey, region: row.region, position: row.position }),
+      view,
+    ),
+  ];
+  return (
+    <div className="flex flex-col gap-8">
+      <List
+        title={t('lists.names.regions')}
+        columns={regionColumns}
+        rows={draft.regionEntries}
+        getRowId={(row) => row.key}
+        empty={t('empty')}
+      />
+      <List
+        title={t('editor.regionalHints')}
+        columns={hintColumns}
+        rows={draft.hintEntries}
+        getRowId={(row) => `${row.packKey}:${row.region}:${row.position}`}
+        empty={t('empty')}
+      />
+    </div>
+  );
+}
+
+/** A master data page's table with the refusal outside a form and the state dialog. */
 export function CatalogueEditor({ view, children }: { view: EditorViewModel; children?: ReactNode }) {
   const t = useTranslations('ops.catalogue');
-  const formOpen = view.packForm !== null || view.competencyForm !== null || view.jobTypeForm !== null;
   return (
     <div className="flex flex-col gap-6">
-      {!formOpen && view.error && (
+      {!view.stateForm && view.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-body font-bold text-err-text">
           <RefusalText error={view.error} />
           {view.error.error === 'stale' && <Button onClick={view.onReload}>{t('editor.reload')}</Button>}
         </div>
       )}
       {children}
-      <JobTypeFormDialog view={view} />
-      <PackFormDialog view={view} />
       <CatalogueStateDialog view={view} />
-      <CompetencyFormDialog view={view} />
     </div>
   );
 }

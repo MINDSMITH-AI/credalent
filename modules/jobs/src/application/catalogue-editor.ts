@@ -131,6 +131,15 @@ const findEntry = (draft: CatalogueDraft, entry: DraftEntry): { state: EntryStat
   if (entry.entry === 'competency') return pack?.competencies.find((c) => c.position === entry.position);
   return pack?.hints.find((h) => h.region === entry.region && h.position === entry.position);
 };
+/**
+ * The state a save sets: 'draft' for a new entry saved as a draft, 'published' for a draft entry saved with `draft: false`
+ * (the same save publishes it); null leaves it as it is.
+ */
+const savedState = (adding: boolean, before: { state: EntryState } | null | undefined, asDraft: boolean | undefined) =>
+  adding ? (asDraft ? 'draft' : null) : before?.state === 'draft' && asDraft === false ? 'published' : null;
+/** The audit values of a draft entry a save published. */
+const movedToPublished = (state: EntryState | null) =>
+  state === 'published' ? { fromState: 'draft', toState: 'published' } : {};
 const audit = (
   operatorId: string,
   action: NewPlatformEntry['action'],
@@ -193,8 +202,8 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         );
         await store.touch(version, operatorId, now());
         await store.putPack(version, previousKey, { key, label: input.label });
-        if (previousKey === null && input.draft)
-          await store.setState(version, { entry: 'pack', packKey: key }, 'draft');
+        const state = savedState(previousKey === null, before, input.draft);
+        if (state) await store.setState(version, { entry: 'pack', packKey: key }, state);
         await store.recordPlatform(
           audit(
             operatorId,
@@ -204,6 +213,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
               revision: next,
               entry: 'pack',
               packKey: key,
+              ...movedToPublished(state),
             },
             input.duplicateReason,
           ),
@@ -214,7 +224,15 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
     /** Adds or edits a pack competency after the fairness check (ADR-013 point 11) and the core limit. */
     saveDraftCompetency: async (operatorId: string, raw: DraftCompetencyInput): Promise<void> => {
       const parsed = draftCompetencySchema.parse(raw);
-      const { revision: _revision, version: _version, draft: asDraft, duplicateReason, ...input } = parsed;
+      const {
+        revision: _revision,
+        version: _version,
+        draft: asDraft,
+        duplicateReason,
+        // The version's publish reason, read by catalogueLive: kept out of putCompetency/putHint and the fairness checks.
+        reason: _reason,
+        ...input
+      } = parsed;
       assertFairCompetency(input);
       return inTransaction(async (store) => {
         const { draft, version, next } = await begin(store, parsed);
@@ -234,8 +252,8 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         );
         await store.touch(version, operatorId, now());
         const position = await store.putCompetency(version, input);
-        if (input.position === null && asDraft)
-          await store.setState(version, { entry: 'competency', packKey: pack.key, position }, 'draft');
+        const state = savedState(input.position === null, before, asDraft);
+        if (state) await store.setState(version, { entry: 'competency', packKey: pack.key, position }, state);
         await store.recordPlatform(
           audit(
             operatorId,
@@ -246,6 +264,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
               entry: 'competency',
               packKey: pack.key,
               position,
+              ...movedToPublished(state),
             },
             duplicateReason,
           ),
@@ -259,7 +278,15 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
      */
     saveDraftHint: async (operatorId: string, raw: DraftHintInput): Promise<void> => {
       const parsed = draftHintSchema.parse(raw);
-      const { revision: _revision, version: _version, draft: asDraft, duplicateReason, ...input } = parsed;
+      const {
+        revision: _revision,
+        version: _version,
+        draft: asDraft,
+        duplicateReason,
+        // The version's publish reason, read by catalogueLive: kept out of putCompetency/putHint and the fairness checks.
+        reason: _reason,
+        ...input
+      } = parsed;
       assertFairHint(input);
       return inTransaction(async (store) => {
         const { draft, version, next } = await begin(store, parsed);
@@ -285,11 +312,12 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         );
         await store.touch(version, operatorId, now());
         const position = await store.putHint(version, input);
-        if (input.position === null && asDraft)
+        const state = savedState(input.position === null, before, asDraft);
+        if (state)
           await store.setState(
             version,
             { entry: 'regionalHint', packKey: pack.key, region: region.key, position },
-            'draft',
+            state,
           );
         await store.recordPlatform(
           audit(
@@ -302,6 +330,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
               packKey: pack.key,
               region: region.key,
               position,
+              ...movedToPublished(state),
             },
             duplicateReason,
           ),
@@ -338,8 +367,8 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         );
         await store.touch(version, operatorId, now());
         await store.putRegion(version, previousKey, { key, label: input.label });
-        if (previousKey === null && input.draft)
-          await store.setState(version, { entry: 'region', region: key }, 'draft');
+        const state = savedState(previousKey === null, before, input.draft);
+        if (state) await store.setState(version, { entry: 'region', region: key }, state);
         await store.recordPlatform(
           audit(
             operatorId,
@@ -349,6 +378,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
               revision: next,
               entry: 'region',
               region: key,
+              ...movedToPublished(state),
             },
             input.duplicateReason,
           ),
@@ -385,8 +415,8 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         await store.touch(version, operatorId, now());
         await store.putJobType(version, input, placeJobType(draft.jobTypes, input.key, input.position));
         if (input.family !== undefined) await store.setRoleFamily(version, input.key, input.family);
-        if (input.adding && input.draft)
-          await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, 'draft');
+        const state = savedState(input.adding, before, input.draft);
+        if (state) await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, state);
         await store.recordPlatform(
           audit(
             operatorId,
@@ -396,6 +426,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
               revision: next,
               entry: 'jobType',
               jobTypeKey: input.key,
+              ...movedToPublished(state),
             },
             input.duplicateReason,
           ),

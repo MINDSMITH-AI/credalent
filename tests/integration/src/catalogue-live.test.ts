@@ -20,6 +20,7 @@ const dbCli = join(repo, 'packages', 'db', 'src', 'cli.ts');
 
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
 const NOW = new Date('2026-12-07T09:00:00.000Z');
+const REASON = 'Archived after review';
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -96,10 +97,16 @@ describe('Feature: a master data save is live at once', () => {
     expect([view.published.version, view.draft]).toEqual([version, null]);
   });
 
-  it('delete is soft: the entry stays, marked deleted, even one just added', async () => {
+  it('archiving is soft: the entry stays, marked archived, even one just added', async () => {
     const { version } = await published();
-    const result = await editor.live.retireDraftEntry(PIA, { version, revision: 0, entry: 'region', region: 'eu' });
-    expect(result).toBe('retired');
+    await editor.live.setEntryState(PIA, {
+      version,
+      revision: 0,
+      entry: 'region',
+      region: 'eu',
+      to: 'archived',
+      reason: REASON,
+    });
     expect((await published()).regions.find((r) => r.key === 'eu')).toMatchObject({ state: 'archived' });
   });
 
@@ -116,17 +123,21 @@ describe('Feature: a master data save is live at once', () => {
   it('a deleted pack and job type keep their labels and entries for the jobs that use them', async () => {
     const before = await published();
     const pack = before.packs[0];
-    await editor.live.retireDraftEntry(PIA, {
+    await editor.live.setEntryState(PIA, {
       version: before.version,
       revision: 0,
       entry: 'pack',
       packKey: pack?.key ?? '',
+      to: 'archived',
+      reason: REASON,
     });
-    await editor.live.retireDraftEntry(PIA, {
+    await editor.live.setEntryState(PIA, {
       version: before.version + 1,
       revision: 0,
       entry: 'jobType',
       jobTypeKey: 'technical_writing_support',
+      to: 'archived',
+      reason: REASON,
     });
     const after = await published();
     expect(after.packs.find((p) => p.key === pack?.key)).toEqual({ ...pack, state: 'archived' });

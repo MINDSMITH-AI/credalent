@@ -165,15 +165,18 @@ export function listJobsResult(t: T, origin: string, listed: readonly ListedJob[
 // limits (job-new's domain); trimming and every rule the jobs module holds run again when the job is created.
 export const listJobTypesInput = z.strictObject({});
 export const listJobTypesOutput = z.object({
-  jobTypes: z.array(z.object({ id: z.string(), name: z.string() })),
+  jobTypes: z.array(z.object({ id: z.string(), name: z.string(), deprecated: z.boolean() })),
   summary,
 });
 
 export const listJobTypesResult = (
-  jobTypes: readonly { key: string; label: { en: string } }[],
+  t: T,
+  jobTypes: readonly { key: string; label: string; deprecated: boolean }[],
 ): z.input<typeof listJobTypesOutput> => {
-  const listed = jobTypes.map((type) => ({ id: type.key, name: type.label.en }));
-  return { jobTypes: listed, summary: listed.map((type) => `${type.name} (${type.id})`).join('\n') };
+  const listed = jobTypes.map((type) => ({ id: type.key, name: type.label, deprecated: type.deprecated }));
+  const named = (type: (typeof listed)[number]) =>
+    type.deprecated ? t('jobNew.deprecatedOption', { label: type.name }) : type.name;
+  return { jobTypes: listed, summary: listed.map((type) => `${named(type)} (${type.id})`).join('\n') };
 };
 
 const someText = (max: number) => z.string().max(max).regex(/\S/);

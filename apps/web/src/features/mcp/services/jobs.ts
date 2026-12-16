@@ -1,6 +1,6 @@
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { jobTypeLabel, offeredJobTypes, rebalanceWeights, type Job } from '@credalent/jobs';
+import { jobTypeChoices, jobTypeLabel, offeredJobTypes, rebalanceWeights, type Job } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { after } from 'next/server';
@@ -87,7 +87,11 @@ export const getJob = mcpTool(
 /** The job types a new job may have, from the published catalogue; for members who may create a job (`job.create`). */
 export const listJobTypes = mcpTool(
   'job.create',
-  async () => listJobTypesResult(offeredJobTypes(await getCatalogue().getPublishedCatalogue())),
+  async () =>
+    listJobTypesResult(
+      await getTranslations(defaultLocale, defaultTimeZone),
+      jobTypeChoices(await getCatalogue().getPublishedCatalogue()),
+    ),
   {
     name: 'list_job_types',
     input: listJobTypesInput,

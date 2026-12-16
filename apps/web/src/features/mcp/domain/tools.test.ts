@@ -6,6 +6,7 @@ import {
   getJobResult,
   listJobsOutput,
   listJobsResult,
+  listJobTypesResult,
   listWorkspacesOutput,
   listWorkspacesResult,
   rubricStatus,
@@ -221,5 +222,19 @@ describe('candidate-authored text for a chat', () => {
     expect(shownName(null, 'Unnamed')).toBe('Unnamed');
     expect(shownName('\u200b\n<>', 'Unnamed')).toBe('Unnamed');
     expect(shownName('Huda Al Mansoori', 'Unnamed')).toBe('Huda Al Mansoori');
+  });
+});
+
+describe('listJobTypesResult: a deprecated job type says so', () => {
+  it('names it in the summary and flags it, as Add a job does (AIV-P1-568)', () => {
+    const result = listJobTypesResult(t, [
+      { key: 'sales', label: 'Sales', deprecated: false },
+      { key: 'support', label: 'Support', deprecated: true },
+    ]);
+    expect(result.jobTypes).toEqual([
+      { id: 'sales', name: 'Sales', deprecated: false },
+      { id: 'support', name: 'Support', deprecated: true },
+    ]);
+    expect(result.summary).toBe('Sales (sales)\nSupport (Deprecated: choose its replacement) (support)');
   });
 });

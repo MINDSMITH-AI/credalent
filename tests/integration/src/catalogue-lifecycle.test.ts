@@ -251,3 +251,102 @@ describe('Scenario: Usage shows counts, not names', () => {
     for (const w of WS) expect(text).not.toContain(w);
   });
 });
+
+const edit = async (position: number, extra: Partial<DraftCompetencyInput>, name = 'Edited draft entry') =>
+  editor.live.saveDraftCompetency(PIA, {
+    ...competencyInput((await published()).version, name, { evidence: `Evidence ${Math.random()}` }),
+    position,
+    ...extra,
+  });
+
+describe('Scenario: Add as draft, and a draft entry published in the same save (AIV-P1-568)', () => {
+  const PUBLISH_REASON = 'Ready for every workspace';
+
+  it('"Add as draft" stores state draft with the operator, time and reason in the audit log', async () => {
+    const entry = await addCompetency('Added as draft', { draft: true, reason: 'Starting this one now' });
+    expect(await stateOf(entry.position)).toBe('draft');
+    expect((await published()).reason).toBe('Starting this one now');
+    const [publishedEntry, added] = await entries();
+    expect(publishedEntry).toMatchObject({
+      action: 'catalogue.published',
+      actorId: PIA,
+      note: 'Starting this one now',
+    });
+    expect(added).toMatchObject({ action: 'catalogue.entry_added', actorId: PIA });
+    // Workspaces cannot see it: it is not offered as a suggestion.
+    const view = packForJobType(await published(), PACK, 'software_engineering');
+    expect([...(view?.core ?? []), ...(view?.more ?? [])].map((c) => c.name)).not.toContain('Added as draft');
+  });
+
+  it('saving a draft entry keeps it a draft (draft: true, or no flag); draft: false publishes it in the same save, audited', async () => {
+    const entry = await addCompetency('Edited draft entry', { draft: true });
+    await edit(entry.position, { draft: true });
+    expect(await stateOf(entry.position)).toBe('draft');
+    await edit(entry.position, {});
+    expect(await stateOf(entry.position)).toBe('draft');
+
+    const before = (await published()).version;
+    await edit(entry.position, { draft: false, reason: PUBLISH_REASON });
+    expect(await stateOf(entry.position)).toBe('published');
+    expect((await published()).version).toBe(before + 1);
+    expect((await published()).reason).toBe(PUBLISH_REASON);
+    const [publishedEntry, edited] = await entries();
+    expect(publishedEntry).toMatchObject({ action: 'catalogue.published', note: PUBLISH_REASON });
+    expect(edited).toMatchObject({
+      action: 'catalogue.entry_edited',
+      actorId: PIA,
+      after: { fromState: 'draft', toState: 'published' },
+    });
+  });
+
+  // SAFETY: mutation check: made savedState publish a published entry too (dropped the `before?.state === 'draft'` test) -> this test failed
+  it('draft: false on an entry that is not a draft changes no state and audits no move', async () => {
+    const entry = await addCompetency('Published stays published');
+    await move(entry.position, 'deprecated');
+    await edit(entry.position, { draft: false }, 'Published stays published');
+    expect(await stateOf(entry.position)).toBe('deprecated');
+    expect((await entries())[1]?.after).not.toHaveProperty('fromState', 'draft');
+  });
+});
+
+describe('Scenario: Change state of a region or regional hint (AIV-P1-568)', () => {
+  it('moves a published region to deprecated in a new version with an audit entry', async () => {
+    const before = await published();
+    const region = before.regions.find((r) => r.state === 'published');
+    if (!region) throw new Error('no published region');
+    await editor.live.setEntryState(PIA, {
+      version: before.version,
+      revision: 0,
+      entry: 'region',
+      region: region.key,
+      to: 'deprecated',
+      reason: REASON,
+    });
+    const after = await published();
+    expect(after.version).toBe(before.version + 1);
+    expect(after.regions.find((r) => r.key === region.key)?.state).toBe('deprecated');
+    expect((await entries())[1]).toMatchObject({ action: 'catalogue.entry_edited', actorId: PIA, note: REASON });
+  });
+
+  it('moves a regional hint along its lifecycle the same way', async () => {
+    const before = await published();
+    const pack = before.packs.find((p) => p.hints.some((h) => h.state === 'published'));
+    const hint = pack?.hints.find((h) => h.state === 'published');
+    if (!pack || !hint) throw new Error('no published hint');
+    await editor.live.setEntryState(PIA, {
+      version: before.version,
+      revision: 0,
+      entry: 'regionalHint',
+      packKey: pack.key,
+      region: hint.region,
+      position: hint.position,
+      to: 'deprecated',
+      reason: REASON,
+    });
+    const moved = (await published()).packs
+      .find((p) => p.key === pack.key)
+      ?.hints.find((h) => h.region === hint.region && h.position === hint.position);
+    expect(moved?.state).toBe('deprecated');
+    expect((await published()).version).toBe(before.version + 1);
+  });
+});

@@ -90,19 +90,26 @@ test('Scenario: Validation: a competency with no name blocks saving and nothing 
 });
 
 test('Scenario: Save fails: the edits stay and nothing is half-saved', async ({ page }) => {
-  await draft(page, 'Refused AI Engineer');
-  // The server refuses a scoring guide the page would never send, as it would any failed save.
-  await page.locator('input[name="rubric"]').evaluate((input: HTMLInputElement) => (input.value = 'not json'));
+  // Unique per attempt: a retry must not find the job an earlier attempt saved.
+  const title = `Refused AI Engineer ${Date.now()}`;
+  await draft(page, title);
+  // The server refuses a scoring guide the page would never send, as it would any failed save. Set on the form data the
+  // save sends, not on the hidden input, which a re-render of the controlled field resets before the click.
+  await page
+    .locator('input[name="rubric"]')
+    .evaluate((input: HTMLInputElement) =>
+      input.form?.addEventListener('formdata', (event) => event.formData.set('rubric', 'not json')),
+    );
   await save(page).click();
   await expect(page.getByRole('alert').filter({ hasText: 'could not save' })).toHaveText(
     'We could not save the job. Your edits are still here.',
   );
-  await expect(page.getByLabel('Job title')).toHaveValue('Refused AI Engineer');
+  await expect(page.getByLabel('Job title')).toHaveValue(title);
   await expect(page.getByRole('table', { name: 'Suggested competencies' })).toContainText('Arabic and bilingual NLP');
 
   for (const tab of ['drafts', 'active']) {
     await page.goto(`/app/jobs?filter=${tab}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-    await expect(page.getByText('Refused AI Engineer')).toHaveCount(0);
+    await expect(page.getByText(title)).toHaveCount(0);
   }
 });

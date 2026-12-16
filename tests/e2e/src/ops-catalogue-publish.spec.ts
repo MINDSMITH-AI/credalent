@@ -39,20 +39,37 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   const id = Date.now().toString(36);
   const added = `Insurance ${id}`;
   await page.goto('/ops/master-data/industry-packs');
-  await page.getByRole('button', { name: 'Add a kit' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a kit' });
-  await dialog.getByLabel('Key').fill(`insurance_${id}`);
-  await dialog.getByLabel('English label').fill(added);
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toBeHidden();
+  await page.getByRole('link', { name: 'Add a kit' }).click();
+  await page.getByLabel('Key').fill(`insurance_${id}`);
+  await page.getByLabel('English label').fill(added);
+  await page.getByLabel('Reason for this version').fill('A new kit for insurance jobs');
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
   await expect(row(page, added)).toContainText('Live');
 
-  await page.getByRole('button', { name: `Edit ${added}` }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit kit' });
-  await edit.getByLabel('English label').fill(`${added} and insurtech`);
-  await edit.getByRole('button', { name: 'Save' }).click();
-  await expect(edit).toBeHidden();
+  // AIV-P1-568: a record is a page form: its key is fixed once saved, and Publish version needs its reason.
+  await page.getByRole('link', { name: `Edit ${added}` }).click();
+  await expect(page.getByLabel('Key')).toHaveJSProperty('readOnly', true);
+  await page.getByLabel('English label').fill(`${added} and insurtech`);
+  await page.getByLabel('Reason for this version').fill('The kit covers insurtech too');
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
   await expect(row(page, `${added} and insurtech`)).toBeVisible();
+
+  // AIV-P1-568, one journey step: edit a competency, see "Unsaved changes", be asked before leaving, then publish.
+  await page.goto('/ops/master-data/industry-packs/payments_fintech');
+  await page.getByRole('link', { name: `Edit ${IDEMPOTENT}` }).click();
+  const meaning = page.getByLabel('What it means');
+  await meaning.fill(`${await meaning.inputValue()} (${id})`);
+  await expect(page.getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+  await expect(leave).toBeVisible();
+  await leave.getByRole('button', { name: 'Keep editing' }).click();
+  await page.getByLabel('Reason for this version').fill('A clearer meaning after review');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
 
   // AIV-P1-555: a definition moves through its lifecycle with a reason. Deprecated stays offered, with a warning.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
@@ -72,16 +89,22 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(page.getByRole('columnheader', { name: /Used by/ })).toContainText('Observed');
   await expectAccessible(page);
 
-  // Archiving is soft: the row stays, marked "Archived", with no actions.
+  // Archiving is soft and a state change (AIV-P1-568): Archive on the record asks for its reason in the state dialog;
+  // the row stays, marked "Archived", with no actions.
   await expect(row(page, LEDGER)).toBeVisible();
-  const remove = page.getByRole('button', { name: `Retire ${LEDGER}` });
+  const edit = row(page, LEDGER).getByRole('link', { name: `Edit ${LEDGER}` });
   // Only the first attempt finds it live.
-  if (await remove.count()) {
-    await remove.click();
-    await page.getByRole('button', { name: `Confirm retire ${LEDGER}` }).click();
+  if (await edit.count()) {
+    await edit.click();
+    await page.getByRole('button', { name: 'Archive' }).click();
+    const archive = page.getByRole('dialog', { name: `Change state of ${LEDGER}` });
+    await archive.getByLabel('Reason').fill('Replaced by a clearer definition');
+    await archive.getByRole('button', { name: 'Change state' }).click();
+    await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
   }
   await expect(row(page, LEDGER)).toContainText('Archived');
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
+  await expect(row(page, LEDGER).getByRole('link')).toHaveCount(0);
 
   // The eval is a check on the live version, from the keyboard; it blocks nothing.
   await page.goto('/ops/master-data/evaluations');
@@ -95,9 +118,10 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
 
   // Each save is a version in the history.
   await page.goto('/ops/master-data/versions');
-  const newest = page.getByRole('table', { name: 'Published master data versions' }).getByRole('row').nth(1);
-  await expect(newest).toContainText('Saved in master data');
-  await expect(newest).toContainText('pia.platform');
+  const versions = page.getByRole('table', { name: 'Published master data versions' });
+  // AIV-P1-568: a version carries the reason typed on its form; the newest one is the archive, an older one the publish.
+  await expect(versions.getByRole('row').nth(1)).toContainText('pia.platform');
+  await expect(versions).toContainText('A clearer meaning after review');
   await expectAccessible(page);
 
   // Mira's Add a job offers the new pack on her next request.

@@ -37,6 +37,7 @@ import { PhoneControlsSection } from './PhoneControlsSection.tsx';
 import { PublicShellSection } from './PublicShellSection.tsx';
 import { IconsSection } from './IconsSection.tsx';
 import { UploadSection } from './UploadSection.tsx';
+import { FormFooterSection } from './FormFooterSection.tsx';
 import { WorkflowSections, type WorkflowProps } from './WorkflowSections.tsx';
 
 type GalleryProps = WorkflowProps & {
@@ -256,6 +257,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         <EvidenceSections />
         <NumbersSection />
         <WorkflowSections {...workflow} />
+        <FormFooterSection />
         <UploadSection />
         <BrandSection />
         <NavMenuSection />

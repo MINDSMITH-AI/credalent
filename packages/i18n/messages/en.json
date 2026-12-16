@@ -592,7 +592,8 @@
         "fullNameTooLong": "Use 200 characters or fewer.",
         "workTypeRequired": "Choose the kind of work you do.",
         "failed": "Your account could not be created. Try again."
-      }
+      },
+      "deprecatedOption": "{label} (Deprecated: choose its replacement)"
     },
     "signIn": {
       "title": "Candidate sign-in",
@@ -2064,7 +2065,10 @@
         "levels": "Level guide",
         "list": "Master data",
         "entries": "Entries",
-        "subItems": "Sub-items"
+        "subItems": "Sub-items",
+        "region": "Region",
+        "hint": "Regional hint",
+        "hints": "Regional hints"
       },
       "evidence": "Evidence that counts",
       "domainPacks": "Industry kits · version {version, number}",
@@ -2128,7 +2132,6 @@
         "copyKey": "Copy key {key}",
         "keyCopied": "Key {key} copied",
         "editNamed": "Edit {name}",
-        "removeNamed": "Retire {name}",
         "addCompetencyTo": "Add a competency to {name}",
         "noCompetencies": "No competencies yet.",
         "status": {
@@ -2152,12 +2155,13 @@
             "published": "Published: offered on new jobs",
             "deprecated": "Deprecated: still valid, with a warning on new jobs",
             "archived": "Archived: hidden, kept for history"
-          }
+          },
+          "usedBy": "Used by {jobs, number} {jobs, plural, one {job} other {jobs}}. Changing its state changes none of them."
         },
         "fields": {
           "key": "Key",
           "keyHint": "3 to 48 lower-case letters, digits and underscores, starting with a letter. It cannot change once saved.",
-          "keyFixed": "A saved key never changes.",
+          "keyFixed": "Fixed once saved",
           "label": "English label",
           "name": "Name",
           "meaning": "What it means",
@@ -2175,14 +2179,15 @@
           "typeHint": "Master data never makes a competency mandatory.",
           "duplicateReason": "Why add it anyway",
           "duplicateReasonHint": "At least 10 characters. Enter a reason, then save again to go on.",
-          "desirable": "Desirable"
+          "desirable": "Desirable",
+          "reason": "Reason for this version",
+          "reasonHint": "At least 10 characters. Required to publish a version.",
+          "levels": "Levels"
         },
         "appliesTo": "Applies to {jobTypes}",
         "coreFor": "Default suggestion for {jobTypes}",
         "evidenceIs": "Evidence that counts: {evidence}",
         "startersAre": "Starter competencies: {starters}",
-        "save": "Save",
-        "saving": "Saving…",
         "cancel": "Cancel",
         "close": "Close",
         "reload": "Reload",
@@ -2287,8 +2292,57 @@
             "state": "state"
           }
         },
-        "confirmRemove": "Confirm retire",
-        "confirmRemoveNamed": "Confirm retire {name}"
+        "version": "Version {version, number}",
+        "unsaved": "Unsaved changes",
+        "archive": "Archive",
+        "addAsDraft": "Add as draft",
+        "saveDraft": "Save draft",
+        "publishing": "Publishing…",
+        "publishVersion": "Publish version",
+        "regionalHints": "Regional hints",
+        "sections": {
+          "pack": {
+            "title": "Industry kit",
+            "lead": "Its name and the key jobs and rubrics know it by."
+          },
+          "jobType": {
+            "title": "Job type",
+            "lead": "Its name and what counts as evidence for it."
+          },
+          "starters": {
+            "title": "Starters and place",
+            "lead": "The four competencies Add a job suggests first, and where it sits in the list."
+          },
+          "competency": {
+            "title": "Competency",
+            "lead": "What it is called."
+          },
+          "content": {
+            "title": "Meaning and levels",
+            "lead": "What it means, what evidence shows it, and what each level looks like."
+          },
+          "relations": {
+            "title": "Where it applies",
+            "lead": "The job types it applies to, and which of them it is a default suggestion for."
+          }
+        },
+        "publish": {
+          "title": "Publish",
+          "lead": "Why this version exists. It goes in the audit log."
+        },
+        "problems": {
+          "key": "Use 3 to 48 lower-case letters, digits and underscores, starting with a letter.",
+          "label": "Add an English label.",
+          "name": "Add a name for this competency.",
+          "meaning": "Say what this competency means.",
+          "evidence": "Say what evidence shows it.",
+          "levels": "Describe what this level looks like.",
+          "appliesTo": "Choose at least one job type.",
+          "core": "Choose job types this competency applies to.",
+          "starters": "Add exactly four starter competencies.",
+          "position": "Enter a whole number from 1.",
+          "reason": "Write a reason of at least 10 characters."
+        }
       },
       "usage": {
         "header": "Used by",
@@ -2304,7 +2358,8 @@
           "job-types": "Job types",
           "families": "Job families",
           "industry-packs": "Industry kits",
-          "evaluations": "Evaluations"
+          "evaluations": "Evaluations",
+          "regions": "Regions"
         },
         "subItems": "{competencies, plural, one {# competency} other {# competencies}}",
         "none": "— Not recorded"
@@ -7915,5 +7970,14 @@
     "from": "From {job}",
     "profile": "Profile",
     "profileFor": "Open the profile of {name}"
+  },
+  "forms": {
+    "leave": {
+      "title": "Leave without saving?",
+      "body": "What you changed is not saved.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard changes",
+      "close": "Close"
+    }
   }
 }

@@ -4,7 +4,7 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, StatusBadge, ValueBasis, type StatusBadgeStatus } from '@credalent/ui';
 import { Play } from 'lucide-react';
 import type { CatalogueEvalViewModel, EvalView } from '../domain/catalogueEval.ts';
-import { RefusalText } from './CatalogueForms.tsx';
+import { RefusalText } from './CatalogueFormParts.tsx';
 
 /*
  * The AI eval of the live version (AIV-P2-048, 136), from the console spec (operator-console.md); there is no artboard.

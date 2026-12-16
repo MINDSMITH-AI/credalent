@@ -59,6 +59,7 @@ export {
   isRegionalHint,
   jobTypeLabel,
   nameKey,
+  jobTypeChoices,
   offeredJobTypes,
   offFamily,
   packForJobType,
@@ -542,7 +543,6 @@ export interface CatalogueEditor {
     | 'saveDraftJobType'
     | 'saveDraftFamily'
     | 'saveDraftRoleFamily'
-    | 'retireDraftEntry'
     | 'setEntryState'
   >;
   /** The newest eval runs of every draft, newest first (at most 50). */

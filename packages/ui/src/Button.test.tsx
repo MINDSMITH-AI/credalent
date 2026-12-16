@@ -32,6 +32,7 @@ describe('Button', () => {
         <Button variant="primary">P</Button>
         <Button variant="secondary">S</Button>
         <Button variant="ghost">G</Button>
+        <Button variant="destructive">D</Button>
       </>,
     );
     expect(classesOf(screen.getByRole('button', { name: 'P' }))).toEqual(
@@ -42,6 +43,9 @@ describe('Button', () => {
     );
     expect(classesOf(screen.getByRole('button', { name: 'G' }))).toEqual(
       expect.arrayContaining(['bg-transparent', 'border-transparent']),
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'D' }))).toEqual(
+      expect.arrayContaining(['bg-surface', 'text-err-text']),
     );
   });
 

@@ -17,7 +17,7 @@ import type { FormEvent } from 'react';
 import type { EditorViewModel } from '../domain/catalogueEditor.ts';
 import type { FamiliesView, FamilyRow } from '../domain/families.ts';
 import { EntryStatusBadge } from './CatalogueEditor.tsx';
-import { RefusalText } from './CatalogueForms.tsx';
+import { RefusalText } from './CatalogueFormParts.tsx';
 
 // Job families and their roles (AIV-P1-556). New files beside the master data forms, which AIV-P1-568 rebuilds.
 // Deviations: no artboard draws this page yet (ArchIntelligence board 8 names it only); the family form is two short
