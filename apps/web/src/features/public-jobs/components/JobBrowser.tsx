@@ -81,10 +81,11 @@ export function JobBrowser({
             })}
           </ul>
           <div
+            key={selected.slug}
             aria-live="polite"
             className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
           >
-            <Card key={selected.slug} contentClassName="flex flex-col gap-4">
+            <Card contentClassName="flex flex-col gap-4">
               <p className="flex items-center gap-2 text-text-2">
                 <BriefcaseBusiness aria-hidden size={18} />
                 {[selected.descriptor, selected.location].filter(Boolean).join(' · ')}

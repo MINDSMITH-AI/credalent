@@ -4,8 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { postedDaysAgo } from '@/features/public-jobs/domain/jobs-list.ts';
-import { getCandidateAccounts } from '@/server/candidateAccounts';
-import { getCandidateSessionUserId } from '@/server/candidateAuth';
+import { jobViewer } from './jobViewer.ts';
 import { candidateSite } from '@/server/flags';
 import { payLine } from '@/server/jobCards';
 import { getCatalogue } from '@/server/jobs';
@@ -59,13 +58,9 @@ export default async function JobPage({ params }: Props) {
     getTranslations(defaultLocale, defaultTimeZone),
     getCatalogue().getPublishedCatalogue(),
   ]);
-  const userId = await getCandidateSessionUserId();
-  const profile = userId
-    ? await getCandidateAccounts().withAccount(userId, async (ctx) => {
-        const { headline, workType } = await getCandidateAccounts().getMyAccount(ctx);
-        return headline?.trim() || (workType ? jobTypeLabel(catalogue, workType) : null);
-      })
-    : null;
+  const { signedIn, profile } = await jobViewer(!closed && job.competencies.length > 0, (key) =>
+    jobTypeLabel(catalogue, key),
+  );
   const pay = job.payBand ? await payLine(job.payBand) : t('candidate.job.payNotDisclosed');
   // JobPosting data only for a job open now that does not ask applicants to pay; `<` is escaped so no listing text can
   // end the script element.
@@ -89,7 +84,7 @@ export default async function JobPage({ params }: Props) {
         postedDays={postedDaysAgo(job.postedAt, new Date())}
         slug={slug}
         key={slug}
-        signedIn={userId !== null}
+        signedIn={signedIn}
         profile={profile}
         description={job.description}
         contract={job.contract}

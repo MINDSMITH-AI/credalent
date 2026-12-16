@@ -8,7 +8,10 @@ import { JobBanner } from './JobBanner.tsx';
 
 import { JobBrowser, type BrowseProps } from './JobBrowser.tsx';
 
-// CJobs554 uses accessible filter tabs and scoped bookmarks for this page, with public descriptors only.
+// CJobs554 deviations: retain the public shell, token-based artwork and keyboard filter tabs.
+// Keep title links for direct navigation and mobile, with a separate desktop preview.
+// Bookmarks stay on this page without account storage. Server paging stays newest first because
+// sorting one page would misrepresent the results and pay bands can use different currencies.
 export type JobsListProps = {
   q: string;
   family: Family | 'all';

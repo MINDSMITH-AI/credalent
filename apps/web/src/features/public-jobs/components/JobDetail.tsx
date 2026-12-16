@@ -8,7 +8,10 @@ import { JobBanner } from './JobBanner.tsx';
 import { Preparation, type PreparationProps } from './Preparation.tsx';
 
 // CJob554: actual account headline and local wording check only. No assessed candidate portfolio exists.
-// Keep the sticky Apply and public descriptor, with no demo account switch or invented levels.
+// Real sessions replace the demo switch. No fit ring or portfolio ratings without a candidate-owned assessment.
+// Keep profile, CV and checklist inline beside sticky Apply so requirements remain visible without changing tabs.
+// Use the token banner, public descriptor and existing application flow. Save remains local to the board
+// until cross-page bookmarks have account storage. Pasted CV wording stays private on this device.
 // Ported from CJob.dc.html … CJob5.dc.html (AIV-P3-005, AIV-P1-374). Deviations:
 // - "You need a free account to apply." beside Apply, by owner decision (AIV-P3-016).
 // - Apply sits in a card at the side that stays in view, a bar held at the bottom on phones (AIV-P1-374), instead of
