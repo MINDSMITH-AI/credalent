@@ -114,7 +114,7 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     expect(screen.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(within(row('Risk-based testing')).getByRole('rowheader').textContent).toBe(
-      'Risk-based testingweight 9% · needs 3',
+      'Risk-based testingweight 9% · needs Proficient (3 of 5)',
     );
   });
 
@@ -128,12 +128,12 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     // Each level is named in words: proven against the need.
     expect(
       within(cells('Risk-based testing')[1] as HTMLElement).getByRole('img', {
-        name: 'Risk-based testing: 4 backed, need 3',
+        name: 'Risk-based testing: 4 backed, need Proficient (3 of 5)',
       }),
     ).toBeTruthy();
   });
 
-  // SAFETY: mutation check: dropped the `belowNeed` branch of the level’s name -> this test failed (it read "2 backed, need 3").
+  // SAFETY: mutation check: dropped the `belowNeed` branch of the level’s name -> this test failed (it read "2 backed, need Proficient (3 of 5)").
   it('names a level below the need in words and gives it no ★', () => {
     show(ready(TRIO));
     const priyaCell = within(cells('Risk-based testing')[0] as HTMLElement);

@@ -342,7 +342,7 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   // AIV-P1-287: the job's must-have with its level, and Sara's Round 1 scorecard on her card, linked to it.
   await expand(page, 'Show the scoring guide');
   await expect(page.getByRole('list', { name: 'Must-haves' })).toHaveText(
-    'Python service engineering · level 3 needed',
+    'Python service engineering · needs Proficient (3 of 5)',
   );
   const sara = page.getByRole('region', { name: 'Sara Al Qahtani' }).getByRole('list', { name: 'Interview results' });
   await expect(sara).toContainText(/^Round 1 · 1 scorecard ·/);

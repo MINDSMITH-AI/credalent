@@ -209,7 +209,10 @@ describe('DecisionPack', () => {
       within(screen.getByRole('list', { name: 'Must-haves' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['LLM systems in production · level 4 needed', 'Retrieval and evaluation · level 3 needed']);
+    ).toEqual([
+      'LLM systems in production · needs Advanced (4 of 5)',
+      'Retrieval and evaluation · needs Proficient (3 of 5)',
+    ]);
     expect(screen.getByRole('heading', { name: 'Competencies and weights' }).nextElementSibling?.textContent).toBe(
       'LLM systems in production 25% · Retrieval and evaluation 20% · Python services 15% · Cost and reliability 15% · Product judgement 15% · Arabic and bilingual NLP 10%',
     );

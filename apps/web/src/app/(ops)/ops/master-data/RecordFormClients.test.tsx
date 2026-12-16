@@ -246,20 +246,25 @@ describe('Scenario: Errors say how to fix them', () => {
     });
   });
 
-  it('indicators are repeating rows: add focuses the new row, move and remove are named by the row, and they are sent', async () => {
+  it('indicators are repeating rows: add focuses the new row, remove focuses the next, else the previous, else Add, and they are sent', async () => {
     editCompetency();
-    await userEvent.click(screen.getByRole('button', { name: 'Add an indicator' }));
+    expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull();
+    const add = screen.getByRole('button', { name: 'Add an indicator' });
+    await userEvent.click(add);
     const first = screen.getByRole('textbox', { name: 'Indicator 1' });
     expect(document.activeElement).toBe(first);
     await userEvent.type(first, 'Tests run in CI');
-    await userEvent.click(screen.getByRole('button', { name: 'Add an indicator' }));
+    await userEvent.click(add);
     await userEvent.type(screen.getByRole('textbox', { name: 'Indicator 2' }), 'Failures are triaged');
-    await userEvent.click(screen.getByRole('button', { name: 'Move down, Tests run in CI' }));
-    expect((screen.getByRole('textbox', { name: 'Indicator 1' }) as HTMLInputElement).value).toBe(
-      'Failures are triaged',
-    );
-    expect(screen.getByRole('button', { name: 'Move up, Failures are triaged' }).hasAttribute('disabled')).toBe(true);
+    await userEvent.click(add);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Indicator 3' }), 'Flaky tests are tracked');
     await userEvent.click(screen.getByRole('button', { name: 'Remove Failures are triaged' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Indicator 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Flaky tests are tracked' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Indicator 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a negative indicator' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Negative indicator 1' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a negative indicator' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a negative indicator' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Negative indicator 1' }), 'Fixed sleeps in every test');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);

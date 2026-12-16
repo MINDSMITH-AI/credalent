@@ -216,7 +216,10 @@ export function Compare({
                     >
                       {row.name}
                       <span className="block text-meta font-normal text-text-2 tabular-nums">
-                        {t('compare.simple.rowMeta', { weight: row.weightPercent, needed: row.needed })}
+                        {t('compare.simple.rowMeta', {
+                          weight: row.weightPercent,
+                          needed: t('proficiency.level', { level: row.needed }),
+                        })}
                       </span>
                     </th>
                     {candidates.map((c) => (
@@ -420,7 +423,7 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
                 name: s.name,
                 proven: s.proven,
                 claimed: s.claimed,
-                needed: s.levelNeeded,
+                needed: t('proficiency.level', { level: s.levelNeeded }),
               })
             : s.proven < s.levelNeeded
               ? t('compare.simple.belowNeed', {
@@ -428,7 +431,11 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
                   proven: t('proficiency.level', { level: s.proven }),
                   needed: t('proficiency.level', { level: s.levelNeeded }),
                 })
-              : t('ranking.simple.panel.bar', { name: s.name, proven: s.proven, needed: s.levelNeeded })
+              : t('ranking.simple.panel.bar', {
+                  name: s.name,
+                  proven: s.proven,
+                  needed: t('proficiency.level', { level: s.levelNeeded }),
+                })
         }
         unavailableLabel={t('score.unavailable')}
       />

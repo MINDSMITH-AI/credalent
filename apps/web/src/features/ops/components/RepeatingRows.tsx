@@ -2,13 +2,14 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, FieldError, IconButton, Input } from '@credalent/ui';
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useId, useRef } from 'react';
 
 /**
- * A list of one-field rows (DESIGN.md Forms, repeating rows): each row has Move up, Move down and Remove as 44 px icon
- * buttons whose names include the row's value, "Add a …" is a secondary button under the list that focuses the new row,
- * and an error sits under its row. Removing changes the form only; Cancel undoes it.
+ * A list of one-field rows (DESIGN.md Forms, repeating rows): each row has Remove as a 44 px icon button whose name
+ * includes the row's value, "Add a …" is a secondary button under the list that focuses the new row, Remove focuses the
+ * next row, else the previous one, else "Add a …", and an error sits under its row. The rows are unordered, so there
+ * is no reorder control. Removing changes the form only; Cancel undoes it.
  */
 export function RepeatingRows({
   legend,
@@ -36,11 +37,12 @@ export function RepeatingRows({
   // The row to focus once it is on the page: set when "Add" is pressed, taken by the new row's ref.
   const focusAt = useRef<number | null>(null);
   const name = (value: string, n: number) => value.trim() || rowLabel(n);
-  const move = (from: number, to: number) => {
-    const next = [...values];
-    const [value] = next.splice(from, 1);
-    next.splice(to, 0, value ?? '');
-    onChange(next);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const remove = (i: number) => {
+    const left = values.length - 1;
+    if (left === 0) addButton.current?.focus();
+    else focusAt.current = i < left ? i : i - 1;
+    onChange(values.filter((_, j) => j !== i));
   };
   return (
     <fieldset className="flex flex-col gap-3">
@@ -52,7 +54,7 @@ export function RepeatingRows({
             const message = error(i);
             const label = name(value, i + 1);
             return (
-              // The position is the row's identity: rows have no id and a reorder rewrites the values.
+              // The position is the row's identity: rows have no id, and a remove shifts the values up under it.
               <li key={i} className="flex flex-col gap-1.5">
                 <div className="flex items-start gap-2">
                   <Input
@@ -71,21 +73,9 @@ export function RepeatingRows({
                     onBlur={() => onBlur(i)}
                   />
                   <IconButton
-                    label={t('moveUp', { value: label })}
-                    icon={<ArrowUp aria-hidden="true" className="size-4" />}
-                    disabled={i === 0}
-                    onClick={() => move(i, i - 1)}
-                  />
-                  <IconButton
-                    label={t('moveDown', { value: label })}
-                    icon={<ArrowDown aria-hidden="true" className="size-4" />}
-                    disabled={i === values.length - 1}
-                    onClick={() => move(i, i + 1)}
-                  />
-                  <IconButton
                     label={t('remove', { value: label })}
                     icon={<Trash2 aria-hidden="true" className="size-4" />}
-                    onClick={() => onChange(values.filter((_, j) => j !== i))}
+                    onClick={() => remove(i)}
                   />
                 </div>
                 {message && <FieldError id={`${id}-${i}-error`}>{message}</FieldError>}
@@ -96,6 +86,7 @@ export function RepeatingRows({
       )}
       <div>
         <Button
+          ref={addButton}
           type="button"
           variant="secondary"
           onClick={() => {

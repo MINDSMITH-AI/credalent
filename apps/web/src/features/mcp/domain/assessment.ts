@@ -280,11 +280,11 @@ export function getCandidateEvidenceResult(
     // AIV-P1-257: with nothing inspected there is no shortfall to report, as on the profile; it stays a gap to close.
     const text =
       need.inspected === false
-        ? t('mcp.evidence.notInspected', { upTo, needed: need.needed })
+        ? t('mcp.evidence.notInspected', { upTo, needed: t('proficiency.level', { level: need.needed }) })
         : t('decisionPack.overview.detail', {
             proven: need.proven,
             upTo,
-            needed: need.needed,
+            needed: t('proficiency.level', { level: need.needed }),
             state: short < 0 ? 'above' : short === 0 ? 'meets' : 'short',
             short,
           });

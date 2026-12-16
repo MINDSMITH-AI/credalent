@@ -1938,7 +1938,7 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(within(daniel).getByRole('button', { name: 'Details, Daniel Novak' }).getAttribute('aria-expanded')).toBe(
       'true',
     );
-    expect(within(daniel).getByRole('img', { name: 'API and SQL: 2 backed, need 3' })).toBeTruthy();
+    expect(within(daniel).getByRole('img', { name: 'API and SQL: 2 backed, need Proficient (3 of 5)' })).toBeTruthy();
     // No candidate name in any link the page builds (AGENTS.md 1.2).
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/Priya|Daniel/);
   });

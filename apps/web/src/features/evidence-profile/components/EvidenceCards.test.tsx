@@ -401,7 +401,9 @@ describe('EvidenceCards: Score bar and Chain', () => {
   // competency was named "Backed 3 of 5")
   it('a claim-only competency is backed at zero: the bar says so and shows the claim as its range', () => {
     drawChain('claim', 0, 3);
-    expect(screen.getByRole('img', { name: 'Backed 0 of 5, claimed 3, the job needs 3' })).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: 'Backed 0 of 5, claimed 3, the job needs Proficient (3 of 5)' }),
+    ).toBeTruthy();
   });
 
   // SAFETY: mutation check: `verified={provenance === 'corroborated'}` -> `verified` always true -> this test failed

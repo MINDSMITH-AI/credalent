@@ -296,7 +296,11 @@ export function getJobResult(
     summary: [
       joined(job.title, job.team, job.location, stage, t('mcp.jobs.rubric', { status })),
       ...competencies.map((c) =>
-        t('mcp.job.competency', { name: c.name, weight: c.weightPercent, level: c.levelNeeded }),
+        t('mcp.job.competency', {
+          name: c.name,
+          weight: c.weightPercent,
+          level: t('proficiency.level', { level: c.levelNeeded }),
+        }),
       ),
       t('mcp.job.links', { link, guideLink: rubricLink }),
     ].join('\n'),

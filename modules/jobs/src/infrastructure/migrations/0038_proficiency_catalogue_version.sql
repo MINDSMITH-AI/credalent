@@ -13,6 +13,8 @@ DO $$
 DECLARE
   latest integer;
   anchored integer;
+  missing integer;
+  note text;
   tbl text;
   cols text;
 BEGIN
@@ -142,7 +144,7 @@ BEGIN
   ) AS v(pack_key, name, l2, l4)
   WHERE c.version = latest + 1 AND c.pack_key = v.pack_key AND c.name = v.name AND c.level_2 IS NULL;
   -- Merged into the anchors the job type already has ("Test automation design"); on a name that is not a starter they
-  -- would make every later publish refuse (validCodeAnchors), so the row count is checked.
+  -- would make every later publish refuse (validCodeAnchors), so they are skipped when the starters are not all there.
   UPDATE "jobs"."catalogue_job_type" SET "code_anchors" = "code_anchors" || jsonb_build_object(
     'Defect finding and reporting', '{
   "1": [
@@ -200,10 +202,16 @@ BEGIN
     AND ARRAY['Defect finding and reporting', 'CI and release quality', 'Test strategy and risk'] <@ starter_competencies;
   GET DIAGNOSTICS anchored = ROW_COUNT;
   IF anchored <> 1 THEN
-    RAISE EXCEPTION 'AIV-P1-557: qa_test_automation lacks the three QA starters in catalogue version %.', latest;
+    RAISE NOTICE 'AIV-P1-557: qa_test_automation lacks the three QA starters in catalogue version %, code anchors skipped.', latest;
   END IF;
+  -- An operator may have renamed or archived a shipped entry on an environment: its levels stay empty, the deploy goes on.
+  SELECT (SELECT count(*) FROM "jobs"."catalogue_pack_competency" WHERE version = latest + 1 AND (level_2 IS NULL OR level_4 IS NULL))
+    + (SELECT count(*) FROM "jobs"."catalogue_regional_hint" WHERE version = latest + 1 AND (level_2 IS NULL OR level_4 IS NULL))
+    INTO missing;
+  RAISE NOTICE 'AIV-P1-557: % competencies and hints of version % still lack level 2 or level 4.', missing, latest + 1;
+  note := CASE WHEN missing = 0 THEN 'for every competency' ELSE format('for the shipped competencies (%s entries still without levels 2 and 4)', missing) END;
   UPDATE "jobs"."catalogue_version"
   SET status = 'published', published_by = 'system:seed', published_at = now(),
-    reason = 'Five proficiency levels for every competency and code anchors for the QA starters (AIV-P1-557), texts reviewed by the owner on #1604'
+    reason = 'Five proficiency levels ' || note || ' and code anchors for the QA starters (AIV-P1-557), texts reviewed by the owner on #1604'
   WHERE version = latest + 1;
 END $$;

@@ -1051,7 +1051,7 @@
       "empty": "No jobs yet. Ask me to create one, or add one in Credalent."
     },
     "job": {
-      "competency": "{name}: weight {weight, number}%, level {level, number} needed",
+      "competency": "{name}: weight {weight, number}%, needs {level}",
       "links": "Open the job: {link}\nOpen its scoring guide: {guideLink}"
     },
     "confirm": {
@@ -2191,8 +2191,6 @@
           "negativeIndicatorRow": "Negative indicator {n, number}",
           "addIndicator": "Add an indicator",
           "addNegativeIndicator": "Add a negative indicator",
-          "moveUp": "Move up, {value}",
-          "moveDown": "Move down, {value}",
           "remove": "Remove {value}"
         },
         "appliesTo": "Applies to {jobTypes}",
@@ -3808,7 +3806,7 @@
     }
   },
   "proficiency": {
-    "level": "{level, select, 1 {Foundation} 2 {Developing} 3 {Proficient} 4 {Advanced} other {Expert}} ({level} of 5)"
+    "level": "{level, select, 1 {Foundation} 2 {Developing} 3 {Proficient} 4 {Advanced} 5 {Expert} other {{level}}} ({level} of 5)"
   },
   "rubric": {
     "tableCaption": "Competencies, levels and weights",
@@ -4866,7 +4864,7 @@
       "weights": "Competencies and weights",
       "weight": "{name} {weight, number}%",
       "mustHaves": "Must-haves",
-      "mustHave": "{name} · level {level, number} needed",
+      "mustHave": "{name} · needs {level}",
       "noMustHaves": "This job has no must-haves"
     },
     "interviews": {

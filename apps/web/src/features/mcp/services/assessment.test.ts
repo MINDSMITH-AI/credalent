@@ -353,7 +353,7 @@ describe('get_ranking', () => {
   });
 });
 
-/** Sara’s result: Evaluation design proven 3 of 5 (needs 4) and claimed 4; LLM systems backed by a CV claim only. */
+/** Sara’s result: Evaluation design proven 3 of 5 (needs Advanced (4 of 5)) and claimed 4; LLM systems backed by a CV claim only. */
 function seedSara(over: Partial<StoredAssessment> = {}) {
   const repo = item('item-repo', SARA, EVAL);
   const claim = item('item-claim', SARA, EVAL, { provenance: 'claim', strength: 'claim', kind: 'cv', label: 'CV' });
@@ -415,7 +415,7 @@ describe('get_candidate_evidence', () => {
     });
     expect(out.competencies[0]).toMatchObject({
       name: 'Evaluation design',
-      text: 'Backed 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
+      text: 'Backed 3 of 5. Up to 4 if claims hold. The job needs Advanced (4 of 5): 1 short.',
       // The inspected item's limit is a sentence a model wrote, so the chat gets the fixed one that points at the
       // profile; the claim beside it states none, nothing was inspected.
       limits: ['What this evidence does not show is on the candidate profile in Credalent.'],
@@ -455,7 +455,7 @@ describe('get_candidate_evidence', () => {
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
     const llm = out.competencies.find((c) => c.name === 'LLM systems');
     // Work was looked at (the contradicted item), so it is a shortfall, as on the profile (AIV-P1-257).
-    expect(llm?.text).toBe('Backed 0 of 5. Up to 3 if claims hold. The job needs 3: 3 short.');
+    expect(llm?.text).toBe('Backed 0 of 5. Up to 3 if claims hold. The job needs Proficient (3 of 5): 3 short.');
     expect(llm?.evidence[0]).toMatchObject({
       counts: 'claimed',
       strength: 'Claim only',
@@ -494,7 +494,7 @@ describe('get_candidate_evidence', () => {
     const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
     expect(out.competencies.find((c) => c.name === 'LLM systems')?.text).toBe(
-      'Backed 0 of 5. Up to 0 if claims hold. The job needs 3: 3 short.',
+      'Backed 0 of 5. Up to 0 if claims hold. The job needs Proficient (3 of 5): 3 short.',
     );
   });
 
@@ -521,7 +521,7 @@ describe('get_candidate_evidence', () => {
     const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
     expect(out.competencies.find((c) => c.name === 'LLM systems')?.text).toBe(
-      'Not inspected yet. Up to 3 if claims hold. The job needs 3.',
+      'Not inspected yet. Up to 3 if claims hold. The job needs Proficient (3 of 5).',
     );
     expect(out.gaps.map((g) => g.competency)).toContain('LLM systems');
   });
