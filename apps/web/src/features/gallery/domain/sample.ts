@@ -72,6 +72,7 @@ export const sample = {
     competency: 'Competency row',
     table: 'Table, tabs and bulk actions',
     preview: 'Preview and confirm',
+    formFooter: 'Form footer',
     assistant: 'Assistant drawer',
     upload: 'File picker',
     brand: 'Workspace logo tile and accents',
@@ -444,6 +445,16 @@ export const sample = {
     followUp: 'Send a reminder after three days',
     success: '2 evidence requests sent. Candidates have 7 days to reply.',
     close: 'Close preview',
+  },
+  // AIV-P1-568: the footer bar of a page form (DESIGN.md Forms).
+  formFooter: {
+    archive: 'Archive',
+    cancel: 'Cancel',
+    saveDraft: 'Save draft',
+    publish: 'Publish version',
+    unsaved: 'Unsaved changes',
+    error: 'Nothing was saved. Check your connection and try again.',
+    states: { clean: 'Clean', unsaved: 'Unsaved changes', failed: 'Failed save' },
   },
   assistant: {
     open: 'Ask Credalent',

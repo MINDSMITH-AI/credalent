@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react';
 import { cx } from './cx.ts';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+/** `destructive`: a secondary button in the error colour (Archive, Delete); never the one primary of a view. */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 export type ButtonSize = 'compact' | 'standard' | 'touch' | 'large' | 'iconOnly' | 'wrap';
 
 // DESIGN.md (Credalent Blue): 44 everywhere, 52 large (website and sign-in pages). `compact` is 36 only inside a dense
@@ -14,6 +15,7 @@ const base =
 const variants: Record<ButtonVariant, string> = {
   primary: 'border-action bg-action text-on-action shadow-action hover:border-action-hover hover:bg-action-hover',
   secondary: 'border-border-strong bg-surface text-text shadow-control hover:bg-surface-subtle',
+  destructive: 'border-border-strong bg-surface text-err-text shadow-control hover:bg-surface-subtle',
   ghost: 'border-transparent bg-transparent text-text-2 hover:bg-surface-subtle hover:text-text',
 };
 
