@@ -29,6 +29,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
     getCatalogue().getPublishedCatalogue(),
   ]);
   const view = jobsListView(jobs, query);
+  const cards = await toJobCards(view.jobs, catalogue);
   return (
     <PublicJobs
       q={query.q}
@@ -38,7 +39,10 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
       cities={view.cities}
       page={view.page}
       pageCount={view.pageCount}
-      jobs={await toJobCards(view.jobs, catalogue)}
+      jobs={cards.map((card, i) => ({
+        ...card,
+        preview: { description: view.jobs[i]?.description ?? null, competencies: view.jobs[i]?.competencies ?? [] },
+      }))}
     />
   );
 }

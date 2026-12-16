@@ -1,4 +1,9 @@
 'use client';
 
-// The client boundary for the presentational JobDetail (it reads its words through useTranslations).
-export { JobDetail as JobDetailView } from '@/features/public-jobs/components/JobDetail.tsx';
+import { JobDetail, type JobDetailProps } from '@/features/public-jobs/components/JobDetail.tsx';
+import { usePreparationController } from '@/features/public-jobs/hooks/usePreparationController.ts';
+
+export function JobDetailView(props: JobDetailProps) {
+  const preparation = usePreparationController(props.competencies);
+  return <JobDetail {...props} preparation={preparation} />;
+}

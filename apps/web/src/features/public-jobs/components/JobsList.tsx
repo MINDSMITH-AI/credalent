@@ -2,9 +2,13 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Card, FilterTabs, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
 import { jobsHref, type City, type Family, type JobCardData, type Option } from '../domain/jobs-list.ts';
-import { JobCard } from './JobCard.tsx';
 import { JobSearch } from './JobSearch.tsx';
 
+import { JobBanner } from './JobBanner.tsx';
+
+import { JobBrowser, type BrowseProps } from './JobBrowser.tsx';
+
+// CJobs554 uses accessible filter tabs and scoped bookmarks for this page, with public descriptors only.
 export type JobsListProps = {
   q: string;
   family: Family | 'all';
@@ -30,47 +34,50 @@ export function JobsList({
   jobs,
   page,
   pageCount,
+  browse,
   pending = false,
   onFilterChange,
-}: JobsListProps) {
+}: JobsListProps & { browse: BrowseProps }) {
   const t = useTranslations();
   const noneOpen = jobs.length === 0 && !q && family === 'all' && city === 'all';
   const tabs = (options: Option<Family | City>[]) =>
     options.map(({ value, count }) => ({ value, count, label: t(`candidate.jobs.filters.${value}`) }));
   return (
     <>
-      <PageHeader title={t('candidate.jobs.title')} description={t('candidate.jobs.intro')} />
-      <JobSearch q={q} family={family} city={city} className="block" />
-      <div className="flex flex-col gap-3 border-y border-border-strong py-5">
-        <FilterTabs
-          label={t('candidate.jobs.familyLabel')}
-          value={family}
-          onValueChange={(value) => onFilterChange('family', value)}
-          tabs={tabs(families)}
-        />
-        <FilterTabs
-          label={t('candidate.jobs.cityLabel')}
-          value={city}
-          onValueChange={(value) => onFilterChange('city', value)}
-          tabs={tabs(cities)}
-        />
-      </div>
+      <JobBanner>
+        <PageHeader title={t('candidate.jobs.title')} description={t('candidate.jobs.intro')} />
+        {!noneOpen && <JobSearch q={q} family={family} city={city} className="block" />}
+      </JobBanner>
+      {!noneOpen && (families.length > 1 || cities.length > 1) && (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {families.length > 1 && (
+            <FilterTabs
+              label={t('candidate.jobs.familyLabel')}
+              value={family}
+              onValueChange={(value) => onFilterChange('family', value)}
+              tabs={tabs(families)}
+            />
+          )}
+          {cities.length > 1 && (
+            <FilterTabs
+              label={t('candidate.jobs.cityLabel')}
+              value={city}
+              onValueChange={(value) => onFilterChange('city', value)}
+              tabs={tabs(cities)}
+            />
+          )}
+        </div>
+      )}
       {jobs.length === 0 ? (
-        <div className="flex flex-col items-start gap-3">
+        <Card contentClassName="flex flex-col items-center gap-4 text-center">
           <p className="text-text-2">{t(noneOpen ? 'candidate.jobs.noneOpen' : 'candidate.jobs.empty')}</p>
           {/* No alert is stored (no new personal data): an account is the way to be ready when a job opens. */}
           <Link href={noneOpen ? '/candidates/signup' : jobsHref({})} className={buttonClassName('secondary')}>
             {t(noneOpen ? 'candidate.jobs.noneOpenAction' : 'candidate.jobs.clearFilters')}
           </Link>
-        </div>
+        </Card>
       ) : (
-        <ul aria-busy={pending || undefined} className="grid gap-3">
-          {jobs.map((job) => (
-            <li key={job.slug}>
-              <JobCard job={job} />
-            </li>
-          ))}
-        </ul>
+        <JobBrowser {...browse} pending={pending} />
       )}
       {pageCount > 1 && (
         <nav aria-label={t('candidate.jobs.pages')} className="flex flex-wrap items-center gap-4">

@@ -4,7 +4,9 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { JobDetail, JobDetailFailed, type JobDetailProps } from './JobDetail.tsx';
+import { JobDetail, JobDetailFailed, type JobDetailProps } from './components/JobDetail.tsx';
+
+import { JobDetailView } from '../../app/(candidate)/jobs/[slug]/JobDetailView.tsx';
 
 afterEach(cleanup); // Vitest globals are off, so Testing Library cannot register its own cleanup.
 
@@ -122,7 +124,7 @@ describe('JobDetail (AIV-P3-005)', () => {
       expect(judged.getByText(line)).toBeDefined();
   });
 
-  it('links to the apply form and to no other page: no CV check or Plans until they are built', () => {
+  it('keeps the private check on the job page and links only to Apply', () => {
     renderDetail();
     expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Apply for this job', '/jobs/senior-ai-engineer-3f9a1c0b2d4e/apply'],
@@ -154,4 +156,27 @@ describe('JobDetail (AIV-P3-005)', () => {
     expect(onRetry).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'See all jobs' })).toHaveProperty('pathname', '/jobs');
   });
+});
+
+// SAFETY: mutation check: removed field.value clearing -> checks CV text privately failed.
+it('checks CV text privately, clears the input and keeps checklist choices separate', async () => {
+  render(
+    <IntlProvider {...intl}>
+      <JobDetailView {...props} signedIn profile="LLM engineer" />
+    </IntlProvider>,
+  );
+  const input = screen.getByLabelText('Paste your CV text');
+  expect(input.closest('form')).toBeNull();
+  expect(screen.getByText('LLM engineer')).toBeDefined();
+  expect(screen.getByText(/Words shared with the job requirements · llm/)).toBeDefined();
+  await userEvent.type(input, 'LLM systems private draft');
+  await userEvent.click(screen.getByRole('button', { name: 'Check my CV' }));
+  expect(input).toHaveProperty('value', '');
+  expect(screen.getByText('Words found for 1 of 2 skills')).toBeDefined();
+  expect(screen.getByText('No matching words found')).toBeDefined();
+  expect(document.body.textContent).not.toContain('private draft');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Add to my checklist · Product judgement' }));
+  expect(screen.getByText('My checklist (1)')).toBeDefined();
+  await userEvent.click(screen.getByRole('button', { name: 'Clear and check again' }));
+  expect(screen.getByLabelText('Paste your CV text')).toHaveProperty('value', '');
 });
