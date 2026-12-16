@@ -253,6 +253,13 @@
       "when": 1797435442153,
       "tag": "0035_entry_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797444569571,
+      "tag": "0036_drop_catalogue_retired",
+      "breakpoints": true
     }
   ]
 }
