@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Docker Hub refuses anonymous pulls from runners at times (AIV-P1-569): Testcontainers pulls Docker Hub images (the
+# databases and its reaper) through Google's public mirror; the service containers name the mirror themselves.
+env:
+  TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
+
 concurrency:
   group: pr-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   # Only pull requests are cancelled: every main commit gets a full run (AIV-P1-093), so release can trust it.
@@ -208,7 +213,7 @@ jobs:
     # Sign-in writes identity.user (AIV-P0-009), so the dev server needs a migrated database.
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: aivera
           POSTGRES_PASSWORD: local_dev_only
@@ -306,7 +311,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: aivera
           POSTGRES_PASSWORD: local_dev_only
@@ -375,6 +380,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Docker Hub refuses anonymous pulls from runners at times (AIV-P1-569): its base images come through Google's public
+      # mirror, and Docker falls back to Docker Hub when the mirror fails. The runner's own daemon settings are kept.
+      - name: Docker Hub through mirror.gcr.io
+        run: |
+          f=/etc/docker/daemon.json
+          { [ -s "$f" ] && sudo cat "$f" || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
       - run: docker build --target web . && docker build --target migrate .
       # The worker image's CMD names a file path; fail here, not at the dev deploy, if that file is not in the image.
       - run: |
