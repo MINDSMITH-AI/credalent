@@ -2,11 +2,9 @@
 
 @AGENTS.md
 
-## Current priority: one job end to end, recruiter side
+## Current direction: the whole product, not only the pilot
 
-**Before anything else, one job must work end to end for a pilot recruiter:** create a workspace, add a job and get its rubric approved, take in applications, collect and assess evidence, see the ranking and a candidate's evidence profile, request missing evidence, run a Round 1 scorecard, and record a decision in the decision pack. It must work on the Azure dev environment (real database, real Entra sign-in), not only locally. Dev and test run in Credalent's own `rg-credalent-nonprod` in UAE North (dev may hold real candidates and CVs that the owner or workspace members add, owner decision 10 Dec 2026, AIV-P1-460; the repository, test and demo stay synthetic), and test doubles as the demo ([ADR-017](docs/adr/ADR-017-environments-and-telemetry.md)); the pilot runs in UAE North in its own group.
-
-Rank every task by whether it moves a pilot recruiter closer to that flow safely. The candidate site and Plus come after the pilot gate.
+The pilot-first priority is lifted (owner, 16 Dec 2026): work spans the whole product (recruiter app, candidate site, Plus, the operator console and the competency, skills and evidence intelligence epic), ranked by the board, not by the pilot gate alone. The one-job recruiter flow (workspace, job and approved rubric, applications, evidence, ranking and evidence profile, evidence requests, Round 1 scorecard, decision pack) must keep working end to end on the Azure dev environment (real database, real Entra sign-in); a change never breaks it. Dev and test run in Credalent's own `rg-credalent-nonprod` in UAE North; dev may hold real people, candidates and employees alike (AGENTS.md 1.1, [ADR-008](docs/adr/ADR-008-dev-environment-shares-medvya-dev.md)); the repository, test and demo stay synthetic; test doubles as the demo ([ADR-017](docs/adr/ADR-017-environments-and-telemetry.md)); the pilot runs in UAE North in its own group.
 
 The non-prod rebuild (epic #578) started on the owner's word on 29 Nov 2026: AIV-P1-120 and AIV-P1-121 moved dev and test out of Medvya's group into `rg-credalent-nonprod`; the epic's other tickets follow in order. The repository is `MINDSMITH-AI/credalent` (renamed from `aivera` on the owner's word, 29 Nov 2026, #591; moved from the user `ALFRED-LUCIFER` to the MINDSMITH-AI organisation, 30 Nov 2026, #773). The delivery board moved with it to the organisation: [MINDSMITH-AI project 1](https://github.com/orgs/MINDSMITH-AI/projects/1) (4 Dec 2026, #852); the user's Project 2 is history only. Never delete anything in `rg-medvya-dev-in`; Medvya's resources live there.
 
