@@ -244,6 +244,7 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
           decidedAt: decision.at,
           decidedReason: decision.reason,
           decidedSkill: decision.skillKey,
+          excerpt: null,
         })
         .where(and(eq(skillProposal.id, id), eq(skillProposal.status, 'pending')))
         .returning({ id: skillProposal.id });

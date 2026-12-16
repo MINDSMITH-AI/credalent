@@ -76,7 +76,7 @@ export const proposeSkillsRequest = (
   task: 'jobs.proposeSkills' as const,
   promptVersion: PROPOSE_SKILLS_VERSION,
   system: PROPOSE_SKILLS_SYSTEM,
-  prompt: `Job type: ${input.jobType}\nTitle: ${input.title}\n\nCatalogue skills:\n${skills.length ? skills.map(line).join('\n') : '(none yet)'}`,
+  prompt: `Job type: ${input.jobType}\nTitle: ${input.title.slice(0, 200)}\n\nCatalogue skills:\n${skills.length ? skills.map(line).join('\n') : '(none yet)'}`,
   schema: proposeSkillsSchema(skills.map((s) => s.key) as unknown as Keys | readonly []),
   sources,
 });

@@ -1,6 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gte } from 'drizzle-orm';
 import type { ProposalStore } from '../application/skill-review.ts';
 import type { SkillProposal } from '../domain/skill-proposals.ts';
 import { readCatalogueVersion } from './catalogue.ts';
@@ -63,10 +63,18 @@ export function proposalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
       return inserted.length;
     },
 
+    async rejectedSince(since) {
+      const rows = await tx
+        .select({ name: skillProposal.normalisedName })
+        .from(skillProposal)
+        .where(and(eq(skillProposal.status, 'rejected'), gte(skillProposal.decidedAt, since)));
+      return new Set(rows.map((r) => r.name));
+    },
+
     async reject(id, { operatorId, at, reason }) {
       const rows = await tx
         .update(skillProposal)
-        .set({ status: 'rejected', decidedBy: operatorId, decidedAt: at, decidedReason: reason })
+        .set({ status: 'rejected', decidedBy: operatorId, decidedAt: at, decidedReason: reason, excerpt: null })
         .where(and(eq(skillProposal.id, id), eq(skillProposal.status, 'pending')))
         .returning({ id: skillProposal.id });
       return rows.length > 0;

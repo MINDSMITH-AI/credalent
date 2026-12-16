@@ -7,7 +7,7 @@ export type ProposalRow = {
   id: string;
   name: string;
   categoryGuess: SkillCategory | null;
-  excerpt: string;
+  excerpt: string | null;
   nearest: { key: string; name: string }[];
   proposedAt: Date;
 };

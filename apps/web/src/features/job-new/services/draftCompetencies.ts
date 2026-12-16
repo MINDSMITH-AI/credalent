@@ -3,6 +3,7 @@
 import { AiUnavailable, BudgetExceeded, SchemaMismatch } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
+import { after } from 'next/server';
 import { getCatalogue, getCompetencyDrafting, getDomainDetection, getSkillProposing } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { toDetectedIndustry, toDraftCompetency, type DraftResult } from '../domain/draft.ts';
@@ -40,16 +41,18 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
           log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'detect failed');
           return null;
         }),
-      // AIV-P1-558: skills the description states that the catalogue lacks go to the operators' review queue. The recruiter
-      // never sees them and nothing here can fail the draft: whatever goes wrong is logged by its name and dropped.
-      Promise.resolve()
-        .then(() =>
-          getSkillProposing().proposeFromDescription(allowed.value, { jobType, title, description }, catalogue),
-        )
-        .catch((error: unknown) => {
-          log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'skills failed');
-        }),
     ]);
+    // AIV-P1-558: skills the description states that the catalogue lacks go to the operators' review queue, after the
+    // response so the recruiter does not wait. It spends the workspace's token budget; BudgetExceeded (any failure) is
+    // logged by name and swallowed on purpose.
+    const workspaceId = allowed.value;
+    after(async () => {
+      try {
+        await getSkillProposing().proposeFromDescription(workspaceId, { jobType, title, description }, catalogue);
+      } catch (error) {
+        log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'skills failed');
+      }
+    });
     return {
       status: 'drafted',
       competencies: [...draft.competencies, ...draft.suggestions].map((c) => toDraftCompetency(description, c)),

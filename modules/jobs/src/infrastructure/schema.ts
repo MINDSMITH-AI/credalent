@@ -659,7 +659,7 @@ export const skillProposal = jobs.table(
     normalisedName: text('normalised_name').notNull(),
     categoryGuess: text('category_guess', { enum: SKILL_CATEGORIES }),
     source: text({ enum: PROPOSAL_SOURCES }).notNull(),
-    excerpt: text().notNull(),
+    excerpt: text(),
     nearest: jsonb().$type<{ key: string; name: string }[]>().notNull(),
     status: text({ enum: PROPOSAL_STATUSES }).notNull().default('pending'),
     proposedAt: timestamp('proposed_at', { withTimezone: true }).notNull(),
@@ -677,7 +677,7 @@ export const skillProposal = jobs.table(
     index('skill_proposal_status_idx').on(t.status, t.proposedAt),
     check(
       'skill_proposal_text_check',
-      sql`${filled(t.name)} and ${filled(t.normalisedName)} and ${filled(t.excerpt)} and char_length(${t.excerpt}) <= 400 and char_length(${t.name}) <= 120`,
+      sql`${filled(t.name)} and ${filled(t.normalisedName)} and char_length(${t.excerpt}) <= 400 and char_length(${t.name}) <= 120`,
     ),
     check('skill_proposal_source_check', sql`${t.source} = 'job_description'`),
     check('skill_proposal_status_check', sql`${t.status} in ('pending', 'approved', 'merged', 'rejected')`),

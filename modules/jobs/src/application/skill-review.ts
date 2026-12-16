@@ -2,6 +2,7 @@ import type { NewPlatformEntry } from '@credalent/audit';
 import {
   newProposalSchema,
   ProposalError,
+  REJECTED_QUIET_DAYS,
   rejectProposalSchema,
   type SkillProposal,
 } from '../domain/skill-proposals.ts';
@@ -20,6 +21,8 @@ export type ProposalStore = {
       normalisedName: string;
     })[],
   ): Promise<number>;
+  /** Normalised names rejected since `since`. */
+  rejectedSince(since: Date): Promise<ReadonlySet<string>>;
   /** Rejects a pending proposal; false when it was not pending. */
   reject(id: string, decision: { operatorId: string; at: Date; reason: string }): Promise<boolean>;
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
@@ -61,6 +64,9 @@ export function skillReview({
     proposeSkills: (proposals) =>
       inTransaction(async (store) => {
         const skills = await store.skills();
+        const at = now();
+        // shortcut: no per-workspace cap, the table deliberately stores no workspace; upgrade with a hashed workspace counter if one floods the queue.
+        const quiet = await store.rejectedSince(new Date(at.getTime() - REJECTED_QUIET_DAYS * 86_400_000));
         const seen = new Set<string>();
         const rows = proposals.flatMap((raw) => {
           // The assistant's output is untrusted: one that does not fit is dropped, never repaired.
@@ -69,7 +75,13 @@ export function skillReview({
           const { name, categoryGuess, excerpt } = parsed.data;
           const normalisedName = normaliseAlias(name);
           // A name some skill already carries (any state: a retired skill's name is not reused), or one seen twice here.
-          if (!normalisedName || seen.has(normalisedName) || findSkillDuplicate(skills, name, null)) return [];
+          if (
+            !normalisedName ||
+            seen.has(normalisedName) ||
+            quiet.has(normalisedName) ||
+            findSkillDuplicate(skills, name, null)
+          )
+            return [];
           seen.add(normalisedName);
           return [
             {
@@ -80,7 +92,7 @@ export function skillReview({
               source: 'job_description' as const,
               excerpt,
               nearest: nearestSkills(skills, name),
-              proposedAt: now(),
+              proposedAt: at,
             },
           ];
         });

@@ -102,10 +102,12 @@ export function SkillReviewQueue({ view }: { view: ReviewView }) {
         {view.rows.map((row) => (
           <li key={row.id}>
             <Card as="article" level={2} title={row.name} contentClassName="flex flex-col gap-4">
-              <div className="flex flex-col gap-1">
-                <p className="text-label text-text">{t('excerpt')}</p>
-                <blockquote className="text-body text-text-2">{row.excerpt}</blockquote>
-              </div>
+              {row.excerpt && (
+                <div className="flex flex-col gap-1">
+                  <p className="text-label text-text">{t('excerpt')}</p>
+                  <blockquote className="text-body text-text-2">{row.excerpt}</blockquote>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-label text-text">{t('nearest')}</span>
                 {row.nearest.length ? (

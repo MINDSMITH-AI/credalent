@@ -58,7 +58,7 @@ export function SkillRecordForm({
           <aside className="flex flex-col gap-1 rounded-md border border-border p-4">
             <h2 className="text-body font-bold text-text">{ts('proposal.title')}</h2>
             <p className="text-meta text-text-2">{ts('proposal.lead')}</p>
-            <blockquote className="text-body text-text">{seed.excerpt}</blockquote>
+            {seed.excerpt && <blockquote className="text-body text-text">{seed.excerpt}</blockquote>}
           </aside>
         )}
         <FormSection title={ts('sections.skill.title')} lead={ts('sections.skill.lead')}>
@@ -174,6 +174,7 @@ export function SkillRecordForm({
             onRemove={(i) => onChange({ aliases: values.aliases.filter((_, j) => j !== i) })}
             error={aliasesError && <FieldError id="skill-aliases-error">{aliasesError}</FieldError>}
             errorId="skill-aliases-error"
+            columns="sm:grid-cols-[2fr_1fr]"
           >
             {(i) => {
               const message = error(`aliases.${i}`);

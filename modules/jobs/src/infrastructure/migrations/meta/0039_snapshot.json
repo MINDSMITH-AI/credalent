@@ -2559,7 +2559,7 @@
           "name": "excerpt",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "nearest": {
           "name": "nearest",
@@ -2651,7 +2651,7 @@
       "checkConstraints": {
         "skill_proposal_text_check": {
           "name": "skill_proposal_text_check",
-          "value": "btrim(\"jobs\".\"skill_proposal\".\"name\") <> '' and btrim(\"jobs\".\"skill_proposal\".\"normalised_name\") <> '' and btrim(\"jobs\".\"skill_proposal\".\"excerpt\") <> '' and char_length(\"jobs\".\"skill_proposal\".\"excerpt\") <= 400 and char_length(\"jobs\".\"skill_proposal\".\"name\") <= 120"
+          "value": "btrim(\"jobs\".\"skill_proposal\".\"name\") <> '' and btrim(\"jobs\".\"skill_proposal\".\"normalised_name\") <> '' and char_length(\"jobs\".\"skill_proposal\".\"excerpt\") <= 400 and char_length(\"jobs\".\"skill_proposal\".\"name\") <= 120"
         },
         "skill_proposal_source_check": {
           "name": "skill_proposal_source_check",

@@ -31,7 +31,12 @@ export type SkillValues = {
 };
 
 /** Where a skill is opened from the review queue: the proposal it approves, with what the assistant saw. */
-export type SkillProposalSeed = { id: string; name: string; categoryGuess: SkillCategory | null; excerpt: string };
+export type SkillProposalSeed = {
+  id: string;
+  name: string;
+  categoryGuess: SkillCategory | null;
+  excerpt: string | null;
+};
 
 export const newSkillValues = (seed?: SkillProposalSeed): SkillValues => ({
   key: seed ? keyFromName(seed.name) : '',

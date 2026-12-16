@@ -379,7 +379,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
       excerpt: 'The team needs Reranker fine-tuning for its search work.',
     });
     expect(pending?.nearest.map((n) => n.key)).toEqual(expect.arrayContaining(['model_fine_tuning']));
-    // SAFETY: mutation check: the published read listed pending proposals as skills (readCatalogueVersion) -> this test failed, and so did the approve, reject and injection tests
+    // SAFETY: mutation check: insertPending wrote a catalogue_skill row for the proposal -> this test failed
     expect((await skills()).map((s) => s.key).toSorted()).toEqual(before);
     expect(resolveSkill(await skills(), 'Reranker fine-tuning')).toEqual({ kind: 'unresolved' });
   });
@@ -400,7 +400,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
       ]),
     ).toBe(1);
     const filed = (await review.listPending()).find((p) => p.name === 'Cache warming');
-    expect(filed?.excerpt.length).toBeLessThanOrEqual(400);
+    expect(filed?.excerpt?.length).toBeLessThanOrEqual(400);
   });
 
   it('keeps no workspace, job or person on the proposal table', async () => {
@@ -424,6 +424,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
       status: 'approved',
       decidedSkill: 'reranker_fine_tuning',
       decidedReason: 'Common in the descriptions we see',
+      excerpt: null,
     });
     const entries = (await audit.listPlatformEntries({})).entries;
     expect(entries.find((e) => e.action === 'skill_proposal.approved')).toMatchObject({
@@ -468,7 +469,11 @@ describe('Scenario: AI proposals wait for an operator', () => {
     const merged = (await skills()).find((s) => s.key === 'reranker_tuning');
     expect(merged?.aliases.map((a) => a.alias)).toContain('Eval flake triage');
     expect(resolveSkill(await skills(), 'eval flake triage')).toEqual({ kind: 'resolved', key: 'reranker_tuning' });
-    expect(await review.getProposal(pending.id)).toMatchObject({ status: 'merged', decidedSkill: 'reranker_tuning' });
+    expect(await review.getProposal(pending.id)).toMatchObject({
+      status: 'merged',
+      decidedSkill: 'reranker_tuning',
+      excerpt: null,
+    });
     const entries = (await audit.listPlatformEntries({})).entries;
     expect(entries.find((e) => e.action === 'skill_proposal.merged')).toMatchObject({ actorId: PIA });
   });
@@ -481,6 +486,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
     expect(await review.getProposal(pending.id)).toMatchObject({
       status: 'rejected',
       decidedReason: 'A tool of one team, not a skill',
+      excerpt: null,
     });
     expect((await audit.listPlatformEntries({})).entries[0]).toMatchObject({
       action: 'skill_proposal.rejected',
@@ -503,5 +509,20 @@ describe('Scenario: AI proposals wait for an operator', () => {
     ]);
     expect((await skills()).length).toBe(before);
     expect((await review.listPending()).map((p) => p.name)).toEqual(['Publish this skill now']);
+  });
+
+  it('drops an excerpt that holds an email, a URL or a phone number (the proposal stays), and a rejected name is not filed again', async () => {
+    await review.proposeSkills(
+      ['mail me at hr@example.com', 'see https://jobs.credalent.example/x', 'call +971 4 123 4567'].map((e, n) => ({
+        name: `Contact skill ${n}`,
+        categoryGuess: null,
+        excerpt: e,
+      })),
+    );
+    const filed = (await review.listPending()).filter((p) => p.name.startsWith('Contact skill'));
+    expect(filed).toHaveLength(3);
+    expect(filed.map((p) => p.excerpt)).toEqual([null, null, null]);
+    // 'Cache warming' was rejected above at the same instant: inside the 90 days, so it is skipped.
+    expect(await review.proposeSkills([proposal('Cache warming')])).toBe(0);
   });
 });

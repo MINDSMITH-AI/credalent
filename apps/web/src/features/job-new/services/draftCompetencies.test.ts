@@ -35,6 +35,8 @@ vi.mock('@/server/jobs', () => ({
     getPublishedCatalogue: async () => (await import('@/test/catalogue-v1.ts')).CATALOGUE_V1,
   }),
 }));
+// `after` runs its callback at once here; the real one runs it once the response is sent.
+vi.mock('next/server', () => ({ after: (work: () => Promise<void>) => void work() }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');

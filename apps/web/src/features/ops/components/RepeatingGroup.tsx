@@ -8,7 +8,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
  * A list of rows with more than one field (DESIGN.md Forms, repeating rows), the sibling of `RepeatingRows`: each row has
  * Remove as a 44 px icon button, "Add …" is a secondary button under the list that focuses the new row's first field,
  * and Remove focuses the next row, else the previous one, else "Add …". The rows are unordered, so there is no reorder
- * control. Removing changes the form only; Cancel undoes it.
+ * control. Removing changes the form only; Cancel undoes it. Focus follows RepeatingRows' rules.
  */
 export function RepeatingGroup({
   legend,
@@ -20,6 +20,7 @@ export function RepeatingGroup({
   onRemove,
   error,
   errorId,
+  columns = 'sm:grid-cols-[2fr_1fr_1fr]',
   children,
 }: {
   legend: string;
@@ -33,6 +34,8 @@ export function RepeatingGroup({
   /** A message about the group as a whole (a refusal that names the list), under the rows. */
   error?: ReactNode;
   errorId?: string;
+  /** The row's grid columns from `sm` up; the default fits three fields. */
+  columns?: string;
   /** Row `i`'s fields. */
   children: (i: number) => ReactNode;
 }) {
@@ -54,7 +57,7 @@ export function RepeatingGroup({
           {Array.from({ length: count }, (_, i) => (
             // The position is the row's identity: rows have no id, and a remove shifts the rest up under it.
             <li key={i} className="flex items-start gap-2">
-              <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">{children(i)}</div>
+              <div className={`grid min-w-0 flex-1 gap-3 ${columns}`}>{children(i)}</div>
               <IconButton
                 label={removeLabel(i)}
                 icon={<Trash2 aria-hidden="true" className="size-4" />}
