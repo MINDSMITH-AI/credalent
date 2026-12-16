@@ -9,6 +9,7 @@ import {
 } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { offeredJobTypes, offFamily, type CatalogueVersion } from '../domain/catalogue.ts';
+import { seniorityWords, type Seniority } from '../domain/seniority.ts';
 import { JobError, newSuggestions, rebalanceWeights, roundWeightsToFives, type Competency } from '../domain/job.ts';
 
 // "Draft competencies" (AIV-P1-008, ADR-006): the model drafts the competencies the job description states, and
@@ -26,7 +27,13 @@ export type SuggestedCompetency = Omit<Competency, 'origin'> & {
   citations: Citation[];
 };
 
-export type DraftInput = { jobType: string; title: string; description: string };
+export type DraftInput = {
+  jobType: string;
+  title: string;
+  description: string;
+  /** The job's seniority (AIV-P1-556); absent or null drafts as before. */
+  seniority?: Seniority | null;
+};
 
 export type CompetencyDraft = {
   competencies: DraftedCompetency[];
@@ -71,9 +78,15 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       const jobType = offeredJobTypes(catalogue).find((t) => t.key === input.jobType);
       if (!jobType) throw new JobError('job_type');
       // Only this job type's evidence text joins the request (AIV-P1-523), so each "Evidence expected" can name its kinds.
-      const request = draftCompetenciesRequest({ ...input, evidence: jobType.evidence.en }, [
-        { id: 'description', kind: 'job_description', text: input.description },
-      ]);
+      const request = draftCompetenciesRequest(
+        {
+          jobType: input.jobType,
+          title: input.title,
+          evidence: jobType.evidence.en,
+          seniority: input.seniority ? seniorityWords(input.seniority) : null,
+        },
+        [{ id: 'description', kind: 'job_description', text: input.description }],
+      );
       const answer = await ai.generateStructured({
         ...request,
         catalogueVersion: catalogue.version,

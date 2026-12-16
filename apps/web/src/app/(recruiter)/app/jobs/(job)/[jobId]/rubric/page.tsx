@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { applicationsNotice } from '@credalent/jobs';
+import { applicationsNotice, roleLabel } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -9,6 +9,7 @@ import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { reviewLink } from '@/features/rubric/domain/rubric.ts';
 import { loadRubric } from '@/features/rubric/services/loadRubric.ts';
 import { env } from '@/server/env';
+import { getCatalogue } from '@/server/jobs';
 import { pilotMode } from '@/server/flags';
 import { outboundOn } from '@/server/notifications';
 import { loadJob } from '../loadJob.ts';
@@ -23,16 +24,35 @@ export const generateMetadata = jobPageMetadata('rubric');
 // them (AIV-P1-014, ADR-014).
 export default async function RubricPage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/rubric'>) {
   const [{ jobId }, query] = await Promise.all([params, searchParams]);
-  const [loaded, job, t] = await Promise.all([
+  const [loaded, job, t, catalogue] = await Promise.all([
     loadRubric(jobId),
     loadJob(jobId),
     getTranslations(defaultLocale, defaultTimeZone),
+    getCatalogue().getPublishedCatalogue(),
   ]);
   if (!loaded) notFound();
+  const loadedJob = job && 'header' in job ? job : null;
+  const shown = loadedJob?.header?.job;
+  // "AI and LLM engineering · Applied AI engineer · Seniority: Senior (Individual contributor)" (AIV-P1-556). Labels from
+  // the latest version, which keeps archived entries, so an older job keeps its role.
+  const roleLine = shown && (
+    <p className="text-meta text-text-2">
+      {t('seniority.roleLine', {
+        role: roleLabel(catalogue, shown.jobType),
+        seniority: shown.seniority
+          ? t('seniority.value', {
+              level: t(`seniority.levels.${shown.seniority.level}`),
+              track: t(`seniority.tracks.${shown.seniority.track}`),
+            })
+          : t('seniority.notSet'),
+      })}
+    </p>
+  );
   // The text the rubric was drafted from, no longer a stage of its own (AIV-P1-100). Deviation: the Rubric artboard
   // draws no such link.
   const withDescription = (page: ReactNode) => (
     <>
+      {roleLine}
       <p className="text-body">
         <Link
           href={`/app/jobs/${jobId}/description` as Route}
@@ -44,7 +64,6 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       {page}
     </>
   );
-  const loadedJob = job && 'header' in job ? job : null;
   if (!loaded.canEdit && !loaded.approver)
     return withDescription(
       <Rubric

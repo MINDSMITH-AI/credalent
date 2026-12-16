@@ -10,7 +10,10 @@ import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompet
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
 import { useUnsavedJobController } from '@/features/job-new/hooks/useUnsavedJobController.ts';
 
-type Props = Pick<ComponentProps<typeof NewJobForm>, 'labels' | 'jobTypes' | 'hiringOwners' | 'clients'> & {
+type Props = Pick<
+  ComponentProps<typeof NewJobForm>,
+  'labels' | 'jobTypes' | 'seniority' | 'hiringOwners' | 'clients'
+> & {
   defaultJobType: string;
   catalogue: CatalogueContent;
   breadcrumb: ReactNode;

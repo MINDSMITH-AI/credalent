@@ -22,7 +22,7 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     const parsed = parseNewJobForm(form, catalogue);
     if ('state' in parsed)
       return parsed.state.error ? { status: 'failed' } : { status: 'invalid', errors: parsed.state.errors };
-    const { jobType, title, description, location } = parsed.input;
+    const { jobType, title, description, location, seniority } = parsed.input;
     // Authorised in its own short transaction: the model call (up to a minute) must not hold a database connection.
     const allowed = await inActiveWorkspace(async (ctx) => {
       await getWorkspaces().authorize(ctx, 'job.create');
@@ -31,7 +31,7 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     if (!allowed) forbidden();
     if (!description) return { status: 'empty' };
     const [draft, detection] = await Promise.all([
-      getCompetencyDrafting().draftCompetencies(allowed.value, { jobType, title, description }, catalogue),
+      getCompetencyDrafting().draftCompetencies(allowed.value, { jobType, title, description, seniority }, catalogue),
       getDomainDetection()
         .detectDomain(allowed.value, { jobType, title, description, location }, catalogue)
         .catch((error: unknown) => {

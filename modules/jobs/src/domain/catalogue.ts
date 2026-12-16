@@ -56,7 +56,12 @@ export type CatalogueJobType = {
   /** Code anchors per starter competency, by its name; empty for most job types. */
   readonly codeAnchors: Readonly<Record<string, CodeAnchors>>;
   readonly state: EntryState;
+  /** The family this job type is a role in (AIV-P1-556); null for one an operator has not placed yet. */
+  readonly family: string | null;
 };
+
+/** A job family (AIV-P1-556): the job types are its roles ("AI and LLM engineering" holds "Applied AI engineer"). */
+export type CatalogueFamily = { readonly key: string; readonly label: Labels; readonly state: EntryState };
 
 export type CatalogueRegion = { readonly key: string; readonly label: Labels; readonly state: EntryState };
 
@@ -89,13 +94,14 @@ export type CatalogueVersion = {
   readonly publishedAt: Date | null;
   readonly publishedBy: string | null;
   readonly reason: string | null;
+  readonly families: readonly CatalogueFamily[];
   readonly jobTypes: readonly CatalogueJobType[];
   readonly regions: readonly CatalogueRegion[];
   readonly packs: readonly CataloguePack[];
 };
 
 /** A version's entries without who published it and why: what a recruiter's page needs. */
-export type CatalogueContent = Pick<CatalogueVersion, 'version' | 'jobTypes' | 'regions' | 'packs'>;
+export type CatalogueContent = Pick<CatalogueVersion, 'version' | 'families' | 'jobTypes' | 'regions' | 'packs'>;
 
 /** A catalogue key (ADR-013 point 5), as the database's key format check has it. */
 export const CATALOGUE_KEY = /^[a-z][a-z0-9_]{2,47}$/;
@@ -109,6 +115,16 @@ export const offeredJobTypes = (catalogue: CatalogueContent) => catalogue.jobTyp
  */
 export const jobTypeLabel = (catalogue: CatalogueContent, key: string): string =>
   catalogue.jobTypes.find((t) => t.key === key)?.label.en ?? key;
+
+/**
+ * A job type's name with its family's, "AI and LLM engineering · Applied AI engineer" (AIV-P1-556); the role alone when
+ * it has no family. Archived families and roles too, so an old job keeps its label.
+ */
+export const roleLabel = (catalogue: CatalogueContent, key: string): string => {
+  const role = catalogue.jobTypes.find((t) => t.key === key);
+  const family = role?.family ? catalogue.families.find((f) => f.key === role.family) : undefined;
+  return family ? `${family.label.en} · ${jobTypeLabel(catalogue, key)}` : jobTypeLabel(catalogue, key);
+};
 
 /** A competency name compared without case or extra spaces, so the same skill is never listed twice. */
 export const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();

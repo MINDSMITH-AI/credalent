@@ -24,6 +24,8 @@ const view: EditDetailsView = {
     deadlineKind: 'shortlist',
     applicationsOpenOn: '',
     applicationsCloseOn: '',
+    seniorityTrack: '',
+    seniorityLevel: '',
   },
   onChange: vi.fn(),
   titleError: false,

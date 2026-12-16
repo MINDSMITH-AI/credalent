@@ -88,7 +88,7 @@ beforeEach(() => {
 describe('draftCompetencies (server action)', () => {
   it('drafts from the job type, title and description only, with the cited sentence, and saves nothing', async () => {
     const result = await submit({ ...job, team: 'Engineering', location: 'DIFC, Dubai' });
-    expect(draft).toHaveBeenCalledWith('w1', job, expect.objectContaining({ version: 1 }));
+    expect(draft).toHaveBeenCalledWith('w1', { ...job, seniority: null }, expect.objectContaining({ version: 1 }));
     expect(result).toEqual({
       status: 'drafted',
       competencies: [

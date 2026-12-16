@@ -2,7 +2,7 @@
 import type { CatalogueEditorView, CatalogueUse, EvalRunRecord } from '@credalent/jobs';
 import { draftModel, type DraftModel } from './catalogueEditor.ts';
 
-export const MASTER_DATA = ['job-types', 'industry-packs', 'evaluations'] as const;
+export const MASTER_DATA = ['job-types', 'families', 'industry-packs', 'evaluations'] as const;
 export type MasterDataList = (typeof MASTER_DATA)[number];
 
 export type MasterDataSection = { name: 'overview' } | { name: MasterDataList } | { name: 'pack'; key: string };

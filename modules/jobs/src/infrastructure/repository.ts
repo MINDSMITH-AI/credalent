@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql } from 'dri
 import type { JobStore } from '../application/jobs.ts';
 import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
+import type { Seniority } from '../domain/seniority.ts';
 import { competency, job, jobInScope, publicJob, rubricVersion } from './schema.ts';
 
 const toJob = ({
@@ -13,14 +14,23 @@ const toJob = ({
   nextDeadlineOn,
   nextDeadlineKind,
   createRequestId: _createRequestId,
+  seniorityTrack,
+  seniorityLevel,
   ...row
 }: typeof job.$inferSelect): Job => ({
   ...row,
+  // The job_seniority_check constraint keeps the pair one of SENIORITY_LEVELS'.
+  seniority: seniorityTrack && seniorityLevel ? ({ track: seniorityTrack, level: seniorityLevel } as Seniority) : null,
   nextDeadline: nextDeadlineOn && nextDeadlineKind ? { on: nextDeadlineOn, kind: nextDeadlineKind } : null,
   payBand:
     payMinMinor !== null && payMaxMinor !== null && payCurrency !== null
       ? { minMinor: payMinMinor, maxMinor: payMaxMinor, currency: payCurrency }
       : null,
+});
+
+const seniorityColumns = (s: Seniority | null) => ({
+  seniorityTrack: s?.track ?? null,
+  seniorityLevel: s?.level ?? null,
 });
 
 const competencyColumns = {
@@ -49,9 +59,10 @@ export function jobStore(tx: Tx): JobStore {
   };
 
   return {
-    async insertJob({ payBand, nextDeadline, ...values }, createRequestId) {
+    async insertJob({ payBand, nextDeadline, seniority, ...values }, createRequestId) {
       await tx.insert(job).values({
         ...values,
+        ...seniorityColumns(seniority ?? null),
         createRequestId: createRequestId ?? null,
         nextDeadlineOn: nextDeadline?.on ?? null,
         nextDeadlineKind: nextDeadline?.kind ?? null,
@@ -219,11 +230,12 @@ export function jobStore(tx: Tx): JobStore {
         .set({ hiringOwnerUserId })
         .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
     },
-    async setDetails(workspaceId, jobId, { nextDeadline, ...details }) {
+    async setDetails(workspaceId, jobId, { nextDeadline, seniority, ...details }) {
       await tx
         .update(job)
         .set({
           ...details,
+          ...(seniority !== undefined && seniorityColumns(seniority)),
           ...(nextDeadline !== undefined && {
             nextDeadlineOn: nextDeadline?.on ?? null,
             nextDeadlineKind: nextDeadline?.kind ?? null,

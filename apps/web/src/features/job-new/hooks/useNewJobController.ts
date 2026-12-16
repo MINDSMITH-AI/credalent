@@ -57,6 +57,8 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
   const [values, setValues] = useState(shown.values);
   const [jobType, setJobType] = useState(state.values.jobType);
   const [title, setTitle] = useState(state.values.title);
+  // The track drives which levels the second select offers (AIV-P1-556); the level is read from the form.
+  const [seniorityTrack, setSeniorityTrack] = useState(state.values.seniorityTrack);
   const [typeChosen, setTypeChosen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -77,9 +79,17 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       if (guess) setJobType(guess);
     },
     /** The required fields to fix, from the last save or `fromDraft`, each cleared once fixed (AIV-P1-482). */
-    fieldErrors: (fromDraft?: NewJobState['errors']) => liveErrors(fromDraft ?? state.errors, { title, jobType }),
+    fieldErrors: (fromDraft?: NewJobState['errors']) =>
+      liveErrors(fromDraft ?? state.errors, {
+        title,
+        jobType,
+        seniorityTrack,
+        seniorityLevel: seniorityTrack ? values.seniorityLevel : '',
+      }),
+    seniorityTrack,
+    onSeniorityTrackChange: setSeniorityTrack,
     /** The job fields as typed, with the job type the title may have picked, for the kept draft. */
-    values: { ...values, title, jobType },
+    values: { ...values, title, jobType, seniorityTrack },
     detailsOpen,
     onDetailsOpenChange: setDetailsOpen,
     dirty,
@@ -93,6 +103,7 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
       setValues(kept);
       setJobType(kept.jobType);
       setTitle(kept.title);
+      setSeniorityTrack(kept.seniorityTrack ?? '');
       setTypeChosen(true);
       setDirty(true);
     },

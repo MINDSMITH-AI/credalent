@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import type { PublishStore } from '../application/catalogue-publish.ts';
 import { evalStore } from './catalogue-eval.ts';
 import {
+  catalogueFamily,
   catalogueJobType,
   cataloguePack,
   cataloguePackCompetency,
@@ -20,6 +21,7 @@ const DRAFT_ROWS = [
   cataloguePack,
   catalogueRegion,
   catalogueJobType,
+  catalogueFamily,
 ] as const;
 const draftVersion = (version: number) =>
   and(eq(catalogueVersion.version, version), eq(catalogueVersion.status, 'draft'));

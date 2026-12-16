@@ -1,4 +1,6 @@
 import { DEADLINE_KINDS, type DeadlineKind, type NextDeadline } from '@credalent/jobs';
+
+export { SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import { z } from 'zod';
 import { jobDetailsFields } from '@/features/job-new/domain/jobNew.ts';
 
@@ -15,6 +17,9 @@ export const editDetailsSchema = z.object({
   deadlineKind: z.enum(DEADLINE_KINDS).optional(),
   applicationsOpenOn: daySchema,
   applicationsCloseOn: daySchema,
+  // AIV-P1-556: left out keeps the job's; the jobs module checks the level is the track's.
+  seniorityTrack: z.string().optional(),
+  seniorityLevel: z.string().optional(),
 });
 
 /** The fields as the form holds them; an empty location or deadline day is ''. */
@@ -26,7 +31,14 @@ export type DetailsValues = {
   deadlineKind: DeadlineKind;
   applicationsOpenOn: string;
   applicationsCloseOn: string;
+  /** '' is not set (AIV-P1-556). */
+  seniorityTrack: string;
+  seniorityLevel: string;
 };
+
+/** The seniority the form sent: left out keeps the job's, no track clears it (AIV-P1-556). */
+export const seniorityOf = (track: string | undefined, level: string | undefined) =>
+  track === undefined ? undefined : track ? { track, level: level ?? '' } : null;
 
 /** An application day the form sent: left out keeps the job's, '' clears it (AIV-P3-017). */
 export const dayOf = (value: string | undefined): string | null | undefined =>
@@ -43,7 +55,11 @@ export const deadlineOf = ({
       ? null
       : { on: deadlineOn, kind: deadlineKind ?? 'shortlist' };
 
-export type EditDetailsResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' | 'daysOrder' };
+export type EditDetailsResult =
+  | {
+      ok: true;
+    }
+  | { ok: false; error: 'invalid' | 'failed' | 'daysOrder' | 'seniority' };
 
 /** What the edit dialog shows and does; the controller hook builds it and the component renders it. */
 export type EditDetailsView = {
@@ -58,6 +74,6 @@ export type EditDetailsView = {
    * Why the last save failed: refused (`saveForbidden`, the 403 page's digest), a close day before the open day
    * (`daysOrder`), or anything else.
    */
-  failed: 'saveForbidden' | 'daysOrder' | 'failed' | null;
+  failed: 'saveForbidden' | 'daysOrder' | 'seniority' | 'failed' | null;
   onSave: () => Promise<void>;
 };

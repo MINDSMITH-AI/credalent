@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
 import {
+  byFamily,
   defaultJobType,
   descriptionPlaceholder,
   guessJobType,
@@ -32,6 +33,7 @@ describe('parseNewJobForm', () => {
         clientId: null,
         location: null,
         hiringOwnerUserId: null,
+        seniority: null,
       },
     });
   });
@@ -58,6 +60,8 @@ describe('parseNewJobForm', () => {
           clientId: '',
           location: '',
           hiringOwnerUserId: '',
+          seniorityTrack: '',
+          seniorityLevel: '',
         },
       },
     });
@@ -160,6 +164,7 @@ const leader = (key: string) => ({
   starterCompetencies: ['A', 'B', 'C', 'D'],
   codeAnchors: {},
   state: 'published' as const,
+  family: null,
 });
 
 describe('guessJobType (AIV-P1-483): the leadership job types, once the catalogue offers them', () => {
@@ -200,6 +205,50 @@ describe('liveErrors (AIV-P1-482): errors clear once the field is fixed', () => 
     // Not shown before a submit asked for it.
     [{}, { title: '', jobType: '' }, {}],
   ] as const)('%j with %j -> %j', (errors, fields, expected) => {
-    expect(liveErrors(errors, fields)).toEqual(expected);
+    expect(liveErrors(errors, { ...fields, seniorityTrack: '', seniorityLevel: '' })).toEqual(expected);
+  });
+
+  it('keeps the seniority error until a level of the chosen track is picked (AIV-P1-556)', () => {
+    const fields = { title: 'T', jobType: 'sales', seniorityTrack: 'management', seniorityLevel: '' };
+    expect(liveErrors({ seniority: true }, fields)).toEqual({ seniority: true });
+    expect(liveErrors({ seniority: true }, { ...fields, seniorityLevel: 'manager' })).toEqual({});
+    expect(liveErrors({ seniority: true }, { ...fields, seniorityTrack: '' })).toEqual({});
+  });
+});
+
+const parsedJob = (fields: Record<string, string>) =>
+  parseNewJobForm(
+    form({ jobType: 'ai_llm_engineering', title: 'AI Engineer', description: '', ...fields }),
+    CATALOGUE_V1,
+  );
+
+describe('seniority on Add a job (AIV-P1-556)', () => {
+  it('reads no track as not set, and a track with one of its levels as the seniority', () => {
+    expect(parsedJob({ seniorityTrack: '', seniorityLevel: 'senior' })).toMatchObject({ input: { seniority: null } });
+    expect(parsedJob({ seniorityTrack: 'individual', seniorityLevel: 'senior' })).toMatchObject({
+      input: { seniority: { track: 'individual', level: 'senior' } },
+    });
+  });
+
+  it.each([
+    ['individual', ''],
+    ['individual', 'manager'],
+    ['management', 'staff'],
+  ])('refuses %s with level %j', (seniorityTrack, seniorityLevel) => {
+    expect(parsedJob({ seniorityTrack, seniorityLevel })).toMatchObject({ state: { errors: { seniority: true } } });
+  });
+
+  it('groups the roles by family, in catalogue order', () => {
+    const { groups, unplaced } = byFamily(jobTypeOptions(CATALOGUE_V1));
+    expect(groups.map((g) => g.family)).toEqual([
+      'Software engineering',
+      'AI and LLM engineering',
+      'Data and machine learning',
+      'Product',
+      'Sales',
+      'Technical writing and support',
+    ]);
+    expect(groups[1]?.roles.map((r) => r.label)).toEqual(['AI and LLM engineering']);
+    expect(unplaced).toEqual([]);
   });
 });

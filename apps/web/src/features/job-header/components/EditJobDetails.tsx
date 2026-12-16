@@ -6,7 +6,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
 import { DESCRIPTION_MAX, TEXT_MAX } from '@/features/job-new/domain/jobNew.ts';
-import type { EditDetailsView } from '../domain/editDetails.ts';
+import { SENIORITY_LEVELS, SENIORITY_TRACKS, type EditDetailsView } from '../domain/editDetails.ts';
 import { jobPageHref } from '../domain/jobHeader.ts';
 import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
 
@@ -32,6 +32,9 @@ export function EditJobDetails({
   const tCard = useTranslations('jobHeader.owner');
   const ta = useTranslations('access');
   const tDays = useTranslations('applicationDates');
+  const tSeniority = useTranslations('seniority');
+  const tNew = useTranslations('jobNew');
+  const track = SENIORITY_TRACKS.find((value) => value === view.values.seniorityTrack);
   const id = useId();
   return (
     <Dialog
@@ -95,6 +98,48 @@ export function EditJobDetails({
             onChange={(event) => view.onChange('location', event.target.value)}
           />
         </div>
+        {/* AIV-P1-556: the seniority, as Add a job sets it; one track's levels only. */}
+        <div className="flex flex-wrap gap-3">
+          <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+            <Label htmlFor={`${id}-seniority-track`}>
+              {tNew('seniorityTrack')}
+              <span className="ms-1 font-normal text-text-2">{tNew('optional')}</span>
+            </Label>
+            <Select
+              id={`${id}-seniority-track`}
+              value={view.values.seniorityTrack}
+              onChange={(event) => view.onChange('seniorityTrack', event.target.value)}
+            >
+              <option value="">{tNew('seniorityNotSet')}</option>
+              {SENIORITY_TRACKS.map((value) => (
+                <option key={value} value={value}>
+                  {tSeniority(`tracks.${value}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {track && (
+            <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+              <Label htmlFor={`${id}-seniority-level`}>{tNew('seniorityLevel')}</Label>
+              <Select
+                id={`${id}-seniority-level`}
+                value={view.values.seniorityLevel}
+                onChange={(event) => view.onChange('seniorityLevel', event.target.value)}
+                aria-invalid={view.failed === 'seniority' || undefined}
+                aria-describedby={view.failed === 'seniority' ? `${id}-failed` : undefined}
+              >
+                <option value="" disabled>
+                  {tNew('chooseLevel')}
+                </option>
+                {SENIORITY_LEVELS[track].map((value) => (
+                  <option key={value} value={value}>
+                    {tSeniority(`levels.${value}`)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+        </div>
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-body font-bold">{t('deadline')}</legend>
           <p id={`${id}-deadline-help`} className="text-meta text-text-2">
@@ -138,7 +183,9 @@ export function EditJobDetails({
                 ? ta('saveForbidden')
                 : view.failed === 'daysOrder'
                   ? tDays('orderError')
-                  : t('failed')}
+                  : view.failed === 'seniority'
+                    ? tNew('errors.seniority')
+                    : t('failed')}
             </p>
           )}
           <DialogClose asChild>

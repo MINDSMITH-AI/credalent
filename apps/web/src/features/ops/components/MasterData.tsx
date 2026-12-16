@@ -33,6 +33,9 @@ export function MasterDataSectionView({
       return <JobTypesTable draft={draft} view={view} />;
     case 'industry-packs':
       return <PacksTable draft={draft} view={view} />;
+    // Its own page, /ops/master-data/families (AIV-P1-556).
+    case 'families':
+      return null;
     case 'pack': {
       const pack = draft.packs.find((p) => p.key === section.key);
       return pack ? <PackDetail draft={draft} pack={pack} view={view} /> : null;

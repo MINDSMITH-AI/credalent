@@ -381,6 +381,7 @@ describe('toPublicListing (AIV-P1-015)', () => {
     nextDeadline: { on: '2026-11-25', kind: 'shortlist' },
     applicationsOpenOn: '2026-12-14',
     applicationsCloseOn: '2026-12-31',
+    seniority: null,
   };
 
   // SAFETY: mutation check: added `weightPercent` to the competency mapping in toPublicListing -> this test failed

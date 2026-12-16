@@ -18,6 +18,8 @@ const saved = {
   deadlineKind: 'shortlist' as const,
   applicationsOpenOn: '',
   applicationsCloseOn: '',
+  seniorityTrack: '',
+  seniorityLevel: '',
 };
 const open = () => {
   const hook = renderHook(() => useEditDetailsController(JOB, saved, { editJobDetails }));

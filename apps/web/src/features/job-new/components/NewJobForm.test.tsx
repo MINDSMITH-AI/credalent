@@ -57,6 +57,9 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         draftSection={null}
         jobType=""
         onJobTypeChange={vi.fn()}
+        seniorityTrack=""
+        onSeniorityTrackChange={vi.fn()}
+        seniority={[]}
         onInput={vi.fn()}
         restored={false}
         onStartAgain={vi.fn()}

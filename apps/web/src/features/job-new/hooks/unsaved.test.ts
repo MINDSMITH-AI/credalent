@@ -20,6 +20,8 @@ vi.mock('../services/addJob.ts', () => ({ addJob }));
 
 const values = {
   jobType: 'product_management',
+  seniorityTrack: '',
+  seniorityLevel: '',
   title: 'Refresh test',
   description: '',
   team: '',

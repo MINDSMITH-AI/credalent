@@ -31,6 +31,7 @@ import {
   Textarea,
 } from '@credalent/ui';
 import {
+  byFamily,
   DESCRIPTION_MAX,
   descriptionPlaceholder,
   TEXT_MAX,
@@ -39,6 +40,12 @@ import {
 } from '../domain/jobNew.ts';
 
 type NewJobLabels = {
+  /** AIV-P1-556: the seniority's two selects. */
+  seniorityTrack: string;
+  seniorityNotSet: string;
+  seniorityHint: string;
+  seniorityLevel: string;
+  chooseLevel: string;
   steps: string;
   stepDone: string;
   theJob: string;
@@ -83,7 +90,14 @@ type NewJobLabels = {
   leaveBody: string;
   stay: string;
   leave: string;
-  errors: { title: string; jobType: string; failed: string; saveFailed: string; saveForbidden: string };
+  errors: {
+    title: string;
+    jobType: string;
+    seniority: string;
+    failed: string;
+    saveFailed: string;
+    saveForbidden: string;
+  };
   redraft: { title: string; body: string; confirm: string; cancel: string; unnamed: string };
 };
 
@@ -121,6 +135,11 @@ type NewJobFormProps = {
   draftSection: ReactNode;
   jobType: string;
   onJobTypeChange: (jobType: string) => void;
+  /** The chosen seniority track, '' for "not set" (AIV-P1-556); its levels are the only ones offered. */
+  seniorityTrack: string;
+  onSeniorityTrackChange: (track: string) => void;
+  /** The two tracks with their levels, in ladder order, as the page words them. */
+  seniority: readonly (Option & { levels: readonly Option[] })[];
   onInput: (form: HTMLFormElement) => void;
   /** The draft this tab kept was restored after a refresh (AIV-P1-481); "Start again" empties the page. */
   restored: boolean;
@@ -156,9 +175,11 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
 export function NewJobForm(props: NewJobFormProps) {
   const { state, errors, labels, jobType, pending } = props;
   const chosen = props.jobTypes.find((t) => t.value === jobType);
+  const roles = byFamily(props.jobTypes);
+  const track = props.seniority.find((t) => t.value === props.seniorityTrack);
   const optional = <span className="ms-1 font-normal text-text-2">{labels.optional}</span>;
   // A field to fix is never hidden: the fields open again with their error.
-  const collapsed = props.drafted && !props.detailsOpen && !errors.title && !errors.jobType;
+  const collapsed = props.drafted && !props.detailsOpen && !errors.title && !errors.jobType && !errors.seniority;
   return (
     <>
       <Steps label={labels.steps} steps={labels.stepList} current={props.drafted ? 1 : 0} doneLabel={labels.stepDone} />
@@ -247,7 +268,16 @@ export function NewJobForm(props: NewJobFormProps) {
                 <option value="" disabled>
                   {labels.chooseJobType}
                 </option>
-                {props.jobTypes.map(({ value, optionLabel }) => (
+                {roles.groups.map(({ family, roles: inFamily }) => (
+                  <optgroup key={family} label={family}>
+                    {inFamily.map(({ value, optionLabel }) => (
+                      <option key={value} value={value}>
+                        {optionLabel}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+                {roles.unplaced.map(({ value, optionLabel }) => (
                   <option key={value} value={value}>
                     {optionLabel}
                   </option>
@@ -261,6 +291,57 @@ export function NewJobForm(props: NewJobFormProps) {
                 <p id={id('type-error')} role="alert" className="text-meta font-bold text-err-text">
                   {labels.errors.jobType}
                 </p>
+              )}
+
+              <Label htmlFor={id('track')}>
+                {labels.seniorityTrack}
+                {optional}
+              </Label>
+              <Select
+                id={id('track')}
+                name="seniorityTrack"
+                value={props.seniorityTrack}
+                onChange={(e) => props.onSeniorityTrackChange(e.target.value)}
+                aria-describedby={id('track-hint')}
+              >
+                <option value="">{labels.seniorityNotSet}</option>
+                {props.seniority.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+              <p id={id('track-hint')} className="text-meta text-text-2">
+                {labels.seniorityHint}
+              </p>
+              {track && (
+                <>
+                  <Label htmlFor={id('level')}>{labels.seniorityLevel}</Label>
+                  <Select
+                    // A new track starts with no level: a level of the other track is never kept.
+                    key={track.value}
+                    id={id('level')}
+                    name="seniorityLevel"
+                    defaultValue={track.value === state.values.seniorityTrack ? state.values.seniorityLevel : ''}
+                    aria-required="true"
+                    aria-invalid={errors.seniority || undefined}
+                    aria-describedby={errors.seniority ? id('level-error') : undefined}
+                  >
+                    <option value="" disabled>
+                      {labels.chooseLevel}
+                    </option>
+                    {track.levels.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                  {errors.seniority && (
+                    <p id={id('level-error')} role="alert" className="text-meta font-bold text-err-text">
+                      {labels.errors.seniority}
+                    </p>
+                  )}
+                </>
               )}
 
               <Label htmlFor={id('description')}>{labels.description}</Label>

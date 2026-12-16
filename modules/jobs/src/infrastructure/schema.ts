@@ -101,6 +101,9 @@ export const job = jobs
       applicationsCloseOn: date('applications_close_on', { mode: 'string' }),
       // The Add a job page's id for its save (AIV-P1-481): a second save with it returns this job. Null for other jobs.
       createRequestId: uuid('create_request_id'),
+      // The seniority it is for (AIV-P1-556): a track and one of its levels, or neither ("not set", jobs before it).
+      seniorityTrack: text('seniority_track'),
+      seniorityLevel: text('seniority_level'),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),
@@ -108,6 +111,11 @@ export const job = jobs
       index('job_workspace_created_idx').on(t.workspaceId, t.createdAt, t.id),
       check('job_title_check', sql`btrim(${t.title}) <> ''`),
       check('job_type_key_check', isKey(t.jobType)),
+      // Must list exactly SENIORITY_LEVELS (domain/seniority.ts); changing it needs a new migration.
+      check(
+        'job_seniority_check',
+        sql`(${t.seniorityTrack} is null and ${t.seniorityLevel} is null) or (${t.seniorityTrack} = 'individual' and ${t.seniorityLevel} in ('entry', 'junior', 'mid', 'senior', 'staff', 'principal')) or (${t.seniorityTrack} = 'management' and ${t.seniorityLevel} in ('lead', 'manager', 'senior_manager', 'director'))`,
+      ),
       // The stage check must list exactly JOB_STAGES; changing it needs a new migration.
       check(
         'job_stage_check',
@@ -371,6 +379,24 @@ const version = () =>
     .notNull()
     .references(() => catalogueVersion.version);
 
+/** A job family (AIV-P1-556): the job types are its roles. New in 0036, so it has `state` and no `retired` flag. */
+export const catalogueFamily = jobs.table(
+  'catalogue_family',
+  {
+    version: version(),
+    key: text().notNull(),
+    position: integer().notNull(),
+    label: jsonb().$type<Labels>().notNull(),
+    state: text({ enum: ENTRY_STATES }).notNull().default('published'),
+  },
+  (t) => [
+    primaryKey({ name: 'catalogue_family_pkey', columns: [t.version, t.key] }),
+    check('catalogue_family_key_check', isKey(t.key)),
+    check('catalogue_family_label_check', hasEnglish(t.label)),
+    check('catalogue_family_state_check', stateCheck(t.state)),
+  ],
+);
+
 export const catalogueJobType = jobs.table(
   'catalogue_job_type',
   {
@@ -385,9 +411,16 @@ export const catalogueJobType = jobs.table(
     state: text({ enum: ENTRY_STATES }).notNull().default('published'),
     // shortcut: kept in step with `state` (archived) so the previous image still reads the catalogue during a deploy (ADR-004 point 3, expand only); drop it in a later contract migration once no image reads it.
     retired: boolean().notNull().default(false),
+    // Its family (AIV-P1-556); null until an operator places a job type added before families existed.
+    family: text(),
   },
   (t) => [
     primaryKey({ name: 'catalogue_job_type_pkey', columns: [t.version, t.key] }),
+    foreignKey({
+      name: 'catalogue_job_type_family_fk',
+      columns: [t.version, t.family],
+      foreignColumns: [catalogueFamily.version, catalogueFamily.key],
+    }),
     check('catalogue_job_type_key_check', isKey(t.key)),
     check('catalogue_job_type_label_check', sql`${hasEnglish(t.label)} and ${hasEnglish(t.evidence)}`),
     check('catalogue_job_type_starters_check', sql`cardinality(${t.starterCompetencies}) = 4`),
