@@ -31,6 +31,7 @@ import {
   toPublicListing,
   validApplicationDays,
   validPublicDescriptor,
+  PUBLIC_DESCRIPTOR_MAX,
   validDeadline,
   validSeniority,
   validReason,
@@ -165,6 +166,10 @@ export type Ports = {
   audit(ctx: WorkspaceContext, entry: NewEntry): Promise<void>;
   newId(): string;
   now(): Date;
+  /** Approving a rubric lists the job on the candidate site (`autoList`); off where sending is off (the pilot). */
+  autoListing?: boolean;
+  /** The context's workspace name, the auto-listed job's employer. */
+  workspaceName?(ctx: WorkspaceContext): Promise<string | null>;
 };
 
 /** What the new-job form knows. Its server action validates the shape with zod (AGENTS.md 3.7). */
@@ -259,6 +264,63 @@ export async function unlist(
   await publishListingChange(ctx, { listed: false, jobId: job.id, occurredAt: at });
 }
 
+/**
+ * Writes the job's public listing from a rubric version, in the same transaction (AIV-P3-002). The slug's tail is the
+ * last 48 random bits of a fresh UUIDv7 (its head is a timestamp): unique across every workspace's same-titled jobs in
+ * practice, and says nothing about the job's id. Ignored when the job already has a listing.
+ */
+async function writeListing(
+  { storeFor, newId }: Pick<Ports, 'storeFor' | 'newId'>,
+  ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>,
+  job: Job,
+  versionId: string,
+  publicDescriptor: string,
+  postedAt: Date,
+) {
+  const store = storeFor(ctx.tx);
+  const listing = toPublicListing({ ...job, publicDescriptor }, await store.competencies(ctx.workspaceId, versionId));
+  await store.upsertPublicJob({
+    jobId: job.id,
+    workspaceId: ctx.workspaceId,
+    slug: slugFor(job.title, newId().slice(-12)),
+    listing: { ...listing, descriptor: publicDescriptor },
+    postedAt,
+  });
+}
+
+/**
+ * Lists a job with an approved rubric on the candidate site without a manual publish (owner, 17 Dec 2026): only a job
+ * that is not closed and was never published, so a recruiter's "Unpublish" (published_at kept) keeps it off. The
+ * employer reads as the workspace's name. A client's job is left to a recruiter's publish, whose descriptor is checked
+ * against the client's name (AGENTS.md 1.9). Audited `job.published` with `via: auto`; false when nothing was listed.
+ */
+export async function autoList(
+  ports: Pick<Ports, 'storeFor' | 'newId' | 'publishListingChange'>,
+  ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>,
+  job: Job,
+  versionId: string,
+  workspaceName: string,
+  at: Date,
+  audit: (entry: NewEntry) => Promise<void>,
+): Promise<boolean> {
+  const publicDescriptor = workspaceName.trim().slice(0, PUBLIC_DESCRIPTOR_MAX).trim();
+  if (job.published || job.publishedAt || job.stage === 'closed' || job.clientId || !publicDescriptor) return false;
+  // publishJob refuses a close day already past; such a job takes no public applications anyway.
+  if (job.applicationsCloseOn !== null && job.applicationsCloseOn < dayIn(at, APPLICATIONS_TIME_ZONE)) return false;
+  await ports
+    .storeFor(ctx.tx)
+    .setPublication(ctx.workspaceId, job.id, { published: true, publicDescriptor, publishedAt: at });
+  await writeListing(ports, ctx, job, versionId, publicDescriptor, at);
+  await ports.publishListingChange(ctx, { listed: true, jobId: job.id, occurredAt: at });
+  await audit({
+    action: 'job.published',
+    subject: { type: 'job', id: job.id },
+    before: { published: false },
+    after: { published: true, publicDescriptor, via: 'auto' },
+  });
+  return true;
+}
+
 export function jobsUseCases({
   storeFor,
   authorize,
@@ -271,6 +333,8 @@ export function jobsUseCases({
   audit,
   newId,
   now,
+  autoListing = false,
+  workspaceName = async () => null,
 }: Ports) {
   /** The job if the context may see it (row-level security and the repository hide the rest), else `not_found`. */
   async function visibleJob(
@@ -286,31 +350,13 @@ export function jobsUseCases({
   }
 
   /**
-   * Writes the published job's public listing from its approved rubric, in the same transaction (AIV-P3-002).
+   * Writes the published job's public listing from its approved rubric (AIV-P3-002).
    * shortcut: a job published before AIV-P3-002 has no listing until it is published again or its next rubric version
    * is approved (no publish screen existed, so none is expected); a migration cannot backfill, as FORCE RLS hides
    * every workspace's jobs from the migrator.
    */
-  async function writePublicJob(
-    ctx: WorkspaceContext,
-    job: Job,
-    versionId: string,
-    publicDescriptor: string,
-    postedAt: Date,
-  ) {
-    const store = storeFor(ctx.tx);
-    const listing = toPublicListing({ ...job, publicDescriptor }, await store.competencies(ctx.workspaceId, versionId));
-    // The last 48 random bits of a fresh UUIDv7 (its head is a timestamp): unique across every workspace's same-titled
-    // jobs in practice, and says nothing about the job's id. Ignored when the job already has a listing.
-    const slug = slugFor(job.title, newId().slice(-12));
-    await store.upsertPublicJob({
-      jobId: job.id,
-      workspaceId: ctx.workspaceId,
-      slug,
-      listing: { ...listing, descriptor: publicDescriptor },
-      postedAt,
-    });
-  }
+  const writePublicJob = (ctx: WorkspaceContext, job: Job, versionId: string, descriptor: string, postedAt: Date) =>
+    writeListing({ storeFor, newId }, ctx, job, versionId, descriptor, postedAt);
 
   const auditDays = (ctx: WorkspaceContext, job: Job, after: ApplicationDays) =>
     audit(ctx, {
@@ -897,6 +943,10 @@ export function jobsUseCases({
         occurredAt: at,
       });
       await alongside?.();
+      if (autoListing) {
+        const name = (await workspaceName(ctx)) ?? '';
+        await autoList({ storeFor, newId, publishListingChange }, ctx, job, versionId, name, at, (e) => audit(ctx, e));
+      }
       await audit(ctx, {
         action: 'rubric.approved',
         subject: { type: 'rubric_version', id: versionId },

@@ -108,8 +108,7 @@ export function assessmentStore(tx: Tx): AssessmentStore {
         )
         .orderBy(asc(interviewChange.appliedAt), asc(interviewChange.id));
     },
-    // shortcut: uses only the workspace prefix of interview_change_candidate_job_idx; add a (workspace, job) index once a
-    // workspace holds thousands of interview changes.
+    // interview_change_job_idx serves the filter and the order.
     interviewChangesForJob(workspaceId, jobId) {
       return tx
         .select({

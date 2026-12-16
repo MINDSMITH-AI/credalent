@@ -1,7 +1,7 @@
 import { outboxTable } from '@credalent/db/outbox';
 import { candidateAccountPolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { FILE_STATUSES, PURPOSES } from '../domain/files.ts';
 
 export const files = pgSchema('files');
@@ -32,6 +32,8 @@ export const file = files
       createdAt: timestamp('created_at', tz).notNull(),
     },
     (t) => [
+      // Slow-list indexes (owner, 17 Dec 2026): a member's files by status (refusedCounts, My desk).
+      index('file_uploader_idx').on(t.workspaceId, t.uploadedBy, t.status),
       // A workspace file is never also an account's, so the account policy below cannot reach a workspace's row.
       check('file_one_owner_check', sql`num_nonnulls(${t.workspaceId}, ${t.candidateAccountId}) = 1`),
       // Must list exactly PURPOSES and FILE_STATUSES (domain/files.ts); changing them needs a new migration.

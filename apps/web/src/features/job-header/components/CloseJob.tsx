@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
+import { IconButton, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
+import { Archive, ArchiveRestore } from 'lucide-react';
 import { useId } from 'react';
 import type { CloseJobView } from '../domain/closeJob.ts';
 import { REASON_MAX } from '../domain/hiringOwner.ts';
@@ -20,7 +21,13 @@ export function CloseJob({ view, reopen }: { view: CloseJobView; reopen: boolean
   return (
     <PreviewConfirmCard
       title={t('title')}
-      trigger={<Button>{t('open')}</Button>}
+      trigger={
+        <IconButton
+          variant="secondary"
+          label={t('open')}
+          icon={reopen ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+        />
+      }
       open={view.open}
       onOpenChange={view.onOpenChange}
       closeLabel={tCard('close')}

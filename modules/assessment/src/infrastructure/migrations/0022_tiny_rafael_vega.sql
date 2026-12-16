@@ -1,0 +1,1 @@
+CREATE INDEX "interview_change_job_idx" ON "assessment"."interview_change" USING btree ("workspace_id","job_id","applied_at","id");
