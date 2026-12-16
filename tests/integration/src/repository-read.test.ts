@@ -74,7 +74,9 @@ type FixtureRepo = {
   truncated?: boolean;
   pushedAt?: string;
 };
-type FixturePull = { owner: string; name: string; number: number; mergedBy: string };
+type FixturePull = { owner: string; name: string; number: number; mergedBy: string; files?: string[] };
+/** Pull requests whose changed files were asked for, as "owner/name#n" (AIV-P1-192). */
+const filesAsked: string[] = [];
 
 const repos = new Map<string, FixtureRepo>();
 const pulls = new Map<string, FixturePull[]>();
@@ -221,6 +223,12 @@ const github = setupServer(
       merged_at: '2026-10-03T12:00:00Z',
       merged_by: { login: pr.mergedBy },
     });
+  }),
+  http.get(`${API}/repos/:owner/:repo/pulls/:number/files`, ({ params }) => {
+    const key = `${String(params['owner'])}/${String(params['repo'])}#${String(params['number'])}`;
+    filesAsked.push(key);
+    const pr = [...pulls.values()].flat().find((p) => `${p.owner}/${p.name}#${p.number}` === key);
+    return HttpResponse.json((pr?.files ?? []).map((filename) => ({ filename, status: 'modified', changes: 4 })));
   }),
 );
 
@@ -723,14 +731,31 @@ describe("Scenario: Merged pull requests into someone else's repository are thei
     repos.set(`${MAINTAINER}/saga`, { commits: [] });
     forks.add('orbit-credalent-example/saga-fork');
     pulls.set(TAREK, [
-      { owner: MAINTAINER, name: 'saga', number: 41, mergedBy: MAINTAINER },
+      {
+        owner: MAINTAINER,
+        name: 'saga',
+        number: 41,
+        mergedBy: MAINTAINER,
+        files: [
+          'tests/e2e/signup.spec.ts',
+          'tests/e2e/pages/signup.page.ts',
+          'playwright.config.ts',
+          'package-lock.json',
+        ],
+      },
       { owner: MAINTAINER, name: 'saga', number: 57, mergedBy: MAINTAINER },
       { owner: MAINTAINER, name: 'saga', number: 63, mergedBy: MAINTAINER },
       // Neither counts: his own repository, and a fork.
       { owner: TAREK, name: 'saga-examples', number: 2, mergedBy: TAREK },
       { owner: 'orbit-credalent-example', name: 'saga-fork', number: 1, mergedBy: 'orbit-credalent-example' },
     ]);
-    const { view, sourceId } = await read(tarek, TAREK, TAREK, 'saga-examples');
+    const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
+    const { view, sourceId } = await read(tarek, TAREK, TAREK, 'saga-examples').finally(() => {
+      // No log line holds a login, a repository name or a changed path (AGENTS.md 1.2).
+      const lines = JSON.stringify(logged.flatMap((spy) => spy.mock.calls));
+      for (const leak of [TAREK, MAINTAINER, 'saga', 'signup', 'playwright.config']) expect(lines).not.toContain(leak);
+      for (const spy of logged) spy.mockRestore();
+    });
     const items = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, tarek.id, JOB));
     const merged = (n: number) => ({
       repository: `${MAINTAINER}/saga`,
@@ -742,12 +767,18 @@ describe("Scenario: Merged pull requests into someone else's repository are thei
     expect(await mergedPullRequests(tarek.id)).toEqual([merged(41), merged(57), merged(63)]);
     expect(view).toMatchObject({ authoredCommits: 10, totalCommits: 10, share: { numerator: 10, denominator: 10 } });
     expect(items.map((i) => i.excerpt).toSorted()).toEqual([
-      `Pull request #41 to ${MAINTAINER}/saga, merged on 2026-10-03 by ${MAINTAINER}`,
+      `Pull request #41 to ${MAINTAINER}/saga, merged on 2026-10-03 by ${MAINTAINER} · changes Playwright test files (3 files)`,
       `Pull request #57 to ${MAINTAINER}/saga, merged on 2026-10-03 by ${MAINTAINER}`,
       `Pull request #63 to ${MAINTAINER}/saga, merged on 2026-10-03 by ${MAINTAINER}`,
       'authored 10 of 10 commits',
     ]);
     expect(items.every((i) => i.provenance === 'submitted')).toBe(true);
+    // AIV-P1-192: a maintainer's merge says what it shows and what it does not; only paths were read, never contents.
+    expect(items.find((i) => i.excerptSpan === `${MAINTAINER}/saga#41`)?.limit).toBe(
+      'Shows that a maintainer accepted the change and which kinds of files it touched; does not show how closely it was reviewed.',
+    );
+    expect(filesAsked.toSorted()).toEqual([`${MAINTAINER}/saga#41`, `${MAINTAINER}/saga#57`, `${MAINTAINER}/saga#63`]);
+    expect(fetched.get(`${MAINTAINER}/saga`)).toBeUndefined();
     // Each pull request cites the upstream repository it was merged into, not the repository that was read.
     const prSources = items.filter((i) => i.sourceId !== sourceId).map((i) => i.source);
     expect(prSources).toHaveLength(3);
@@ -769,9 +800,14 @@ describe("Scenario: Merged pull requests into someone else's repository are thei
     expect(items.map((i) => i.excerpt)).toEqual(['authored 4 of 4 commits']);
     const all = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, tarek.id, JOB));
     expect(all).toHaveLength(before + 2);
-    expect(all.find((i) => i.excerptSpan === 'ledger-credalent-example/ledger#9')?.excerpt).toBe(
-      'Pull request #9 to ledger-credalent-example/ledger, merged on 2026-10-03 by the candidate (self-merged)',
-    );
+    expect(all.find((i) => i.excerptSpan === 'ledger-credalent-example/ledger#9')).toMatchObject({
+      excerpt:
+        'Pull request #9 to ledger-credalent-example/ledger, merged on 2026-10-03 by the candidate (self-merged)',
+      limit:
+        'Shows that a pull request was merged; does not show what the change contained or how closely it was reviewed.',
+    });
+    // A self-merge judges nothing, so its files are never asked for; the three already recorded are not asked again.
+    expect(filesAsked).toHaveLength(3);
     expect((await mergedPullRequests(tarek.id)).map((r) => [r.number, r.merged_by, r.self_merged])).toEqual([
       [9, TAREK, true],
       [41, MAINTAINER, false],

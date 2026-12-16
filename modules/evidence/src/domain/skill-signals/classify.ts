@@ -334,7 +334,7 @@ const byDepth = (a: string, b: string) => depth(a) - depth(b) || a.localeCompare
  * apart and declaration-level), Dockerfiles, compose files, and the files a tool names by convention (CI workflows,
  * test runner configs and their spec files, k6 scripts), two cited per tool.
  */
-export function pathSignals(paths: readonly string[]): SkillSignal[] {
+export function pathSignals(paths: readonly string[], perSkill = MAX_PATHS_PER_SKILL): SkillSignal[] {
   const groups = new Map<string, { lang: string; weak: boolean; paths: string[] }>();
   const out: SkillSignal[] = [];
   const byTool = new Map<string, { path: string; kind: SignalKind; detail: string }[]>();
@@ -360,16 +360,14 @@ export function pathSignals(paths: readonly string[]): SkillSignal[] {
     groups.set(key, group);
   }
   for (const [skill, files] of byTool)
-    for (const { path, kind, detail } of files
-      .toSorted((a, b) => byDepth(a.path, b.path))
-      .slice(0, MAX_PATHS_PER_SKILL))
+    for (const { path, kind, detail } of files.toSorted((a, b) => byDepth(a.path, b.path)).slice(0, perSkill))
       out.push(signal(skill, path, kind, 'code', detail));
   // With two runners configured a spec's runner cannot be told from its name, so none is credited.
   const runners = [...byTool.keys()].filter((skill) => SPEC_RUNNERS.has(skill));
   const [runner] = runners;
   if (runner && runners.length === 1) {
     const detail = `${specs.length} spec file${specs.length === 1 ? '' : 's'}; ${runner} is the only runner with a config file`;
-    for (const file of specs.toSorted(byDepth).slice(0, MAX_PATHS_PER_SKILL))
+    for (const file of specs.toSorted(byDepth).slice(0, perSkill))
       out.push(signal(runner, file, 'path', 'code', detail));
   }
   for (const { lang, weak, paths: files } of groups.values()) {
@@ -379,10 +377,44 @@ export function pathSignals(paths: readonly string[]): SkillSignal[] {
       .pop();
     const detail = `${files.length} .${ext} file${files.length === 1 ? '' : 's'}${weak ? ' (test or example paths only)' : ''}`;
     // A .d.ts outside test folders is declaration-level too, so it says so itself rather than through the path.
-    for (const file of files.slice(0, weak ? 1 : MAX_PATHS_PER_SKILL))
+    for (const file of files.slice(0, weak ? 1 : perSkill))
       out.push(signal(lang, file, 'path', /\.d\.[cm]?ts$/i.test(file) ? 'declaration' : 'code', detail));
   }
   return out;
+}
+
+const LANGUAGES = new Set(EXTENSION_SKILLS.values());
+const inTestDir = (path: string) =>
+  segments(path)
+    .slice(0, -1)
+    .some((dir) => TEST_DIRS.test(dir));
+
+/** One kind of file a change touched: `skill` null is test files no single test tool claims. */
+export type ChangedFileKind = { skill: string | null; test: boolean; files: number };
+
+/**
+ * The kinds of files a merged pull request changed, from their names only (AIV-P1-192). Each file counts once: under
+ * the tool its name shows; a spec or a source file in a test folder under the one test tool shown (else as plain test
+ * files); any other source file under its language. Ignored, lockfile, example and fixture paths count for nothing.
+ */
+export function changedFileKinds(paths: readonly string[]): ChangedFileKind[] {
+  const signals = pathSignals(paths, Number.POSITIVE_INFINITY).filter((s) => s.weight === 'code');
+  const owner = new Map<string, string | null>();
+  for (const s of signals) if (!LANGUAGES.has(s.skill) && !owner.has(s.path)) owner.set(s.path, s.skill);
+  const tools = new Set([...owner.values()].filter((skill) => skill !== null && TEST_TOOLS.has(skill)));
+  const [tool = null] = tools.size === 1 ? tools : [];
+  for (const path of paths) {
+    const file = basename(path);
+    const source = LANGUAGES.has(EXTENSION_SKILLS.get(file.slice(file.lastIndexOf('.') + 1).toLowerCase()) ?? '');
+    const testFile = inTestDir(path) || (SPEC_FILE.test(file) && !isWeakPath(path));
+    if (!owner.has(path) && !isIgnoredPath(path) && source && testFile) owner.set(path, tool);
+  }
+  for (const s of signals) if (!owner.has(s.path)) owner.set(s.path, s.skill);
+  const counts = new Map<string | null, number>();
+  for (const skill of owner.values()) counts.set(skill, (counts.get(skill) ?? 0) + 1);
+  return [...counts]
+    .map(([skill, files]) => ({ skill, test: skill === null || TEST_TOOLS.has(skill), files }))
+    .toSorted((a, b) => b.files - a.files || (a.skill ?? '').localeCompare(b.skill ?? ''));
 }
 
 /** Known packages per ecosystem; a package not listed is ignored, so manifests stay line-based reads. */

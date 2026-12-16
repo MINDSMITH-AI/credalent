@@ -19,6 +19,7 @@ import {
   isGitHubLogin,
   isSelfMerged,
   itemStrength,
+  MAINTAINER_MERGED_LIMIT,
   MERGED_PULL_REQUEST_LIMIT,
   mergedPullRequestExcerpt,
   NO_LOGIN_LIMIT,
@@ -104,6 +105,8 @@ export type GitHubPort = {
   /** Pull requests `login` authored that were merged, from search (`author:<login> is:pr is:merged`). */
   mergedPullRequests(login: string): Promise<{ owner: string; name: string; number: number }[]>;
   pullRequest(owner: string, name: string, number: number): Promise<{ mergedAt: Date; mergedBy: string | null } | null>;
+  /** The paths a pull request changed, never their contents: the first 100 (AIV-P1-192). */
+  pullRequestFiles(owner: string, name: string, number: number): Promise<string[]>;
   /** The account's type (`User`, `Organization`), or null when GitHub answers 404 (AIV-P1-112). */
   user(login: string): Promise<{ type: string } | null>;
   /** The user's first page of own repositories, newest push first, as GitHub lists them; empty on 404. */
@@ -791,26 +794,21 @@ async function storeSource(
     };
     const items: EvidenceItem[] = [];
     const rows: MergedPullRequestRow[] = [];
-    for (const pr of pulls.filter((p) => p.repository === repository)) {
+    for (const { changedPaths, ...pr } of pulls.filter((p) => p.repository === repository)) {
       const id = newId();
+      const selfMerged = isSelfMerged(pr, who.login ?? '');
       items.push({
         ...base,
         sourceId: prSource.id,
         id,
-        excerpt: mergedPullRequestExcerpt(pr, who.login ?? ''),
+        excerpt: mergedPullRequestExcerpt(pr, who.login ?? '', changedPaths),
         excerptSpan: `${pr.repository}#${pr.number}`,
         provenance: 'submitted',
         // Corroboration by another maintainer's merge is decided in AIV-P1-029, not here.
         strength: 'supporting',
-        limit: MERGED_PULL_REQUEST_LIMIT,
+        limit: selfMerged ? MERGED_PULL_REQUEST_LIMIT : MAINTAINER_MERGED_LIMIT,
       });
-      rows.push({
-        ...pr,
-        workspaceId,
-        itemId: id,
-        candidateId: read.candidateId,
-        selfMerged: isSelfMerged(pr, who.login ?? ''),
-      });
+      rows.push({ ...pr, workspaceId, itemId: id, candidateId: read.candidateId, selfMerged });
     }
     await store.insertItems(prSource, items, rows);
     await publishRecorded(
@@ -968,19 +966,28 @@ async function measure(
   };
 }
 
-// shortcut: reads the first 100 merged pull requests search returns; page further when a pilot candidate has more.
-async function mergedElsewhere(github: GitHubPort, login: string, known: Set<string>): Promise<MergedPullRequest[]> {
+// shortcut: reads the first 100 merged pull requests search returns, and the first 100 files of each; page further when
+// a pilot candidate has more.
+async function mergedElsewhere(
+  github: GitHubPort,
+  login: string,
+  known: Set<string>,
+): Promise<(MergedPullRequest & { changedPaths: string[] })[]> {
   const found = (await github.mergedPullRequests(login)).filter(
     (pr) => pr.owner.toLowerCase() !== login && !known.has(`${pr.owner}/${pr.name}#${pr.number}`),
   );
   const forks = new Map<string, boolean>();
-  const pulls: MergedPullRequest[] = [];
+  const pulls: (MergedPullRequest & { changedPaths: string[] })[] = [];
   for (const pr of found) {
     const repository = `${pr.owner}/${pr.name}`;
     if (!forks.has(repository)) forks.set(repository, (await github.repository(pr.owner, pr.name))?.fork ?? true);
     if (forks.get(repository)) continue;
     const detail = await github.pullRequest(pr.owner, pr.name, pr.number);
-    if (detail) pulls.push({ repository, number: pr.number, ...detail });
+    if (!detail) continue;
+    const merged = { repository, number: pr.number, ...detail };
+    // Only someone else's merge is a judgement of the work, so only then are its files worth a call.
+    const changedPaths = isSelfMerged(merged, login) ? [] : await github.pullRequestFiles(pr.owner, pr.name, pr.number);
+    pulls.push({ ...merged, changedPaths });
   }
   return pulls;
 }

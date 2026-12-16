@@ -105,6 +105,7 @@ describe('corroboratedCompetencies', () => {
   });
 
   // SAFETY: mutation check: let self-merged PRs corroborate (dropped `!pr.selfMerged` and the merger-login check) -> merged-PR rule test failed
+  // SAFETY: mutation check (re-run for AIV-P1-192, 17 Dec 2026): dropped `!pr.selfMerged` and the merger-login check -> 5 tests here failed
   it.each([
     ['maintainer-b', 'queue-org', 'Independently corroborated'],
     ['arjun-menon-example', 'queue-org', 'Candidate-submitted'],
