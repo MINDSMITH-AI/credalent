@@ -9,6 +9,8 @@ import {
   newJobTypeForm,
   newPackForm,
   packFormFor,
+  reasonOrUndefined,
+  stateOfStatus,
   toggleJobType,
   type CatalogueSaveResult,
   type CompetencyForm,
@@ -17,12 +19,14 @@ import {
   type JobTypeForm,
   type PackForm,
   type Refusal,
+  type StateForm,
 } from '../domain/catalogueEditor.ts';
 import {
   retireDraftEntryAction,
   saveDraftCompetencyAction,
   saveDraftJobTypeAction,
   saveDraftPackAction,
+  setEntryStateAction,
 } from '../services/editCatalogue.ts';
 
 /**
@@ -34,6 +38,7 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
   const [packForm, setPackForm] = useState<PackForm | null>(null);
   const [competencyForm, setCompetencyForm] = useState<CompetencyForm | null>(null);
   const [jobTypeForm, setJobTypeForm] = useState<JobTypeForm | null>(null);
+  const [stateForm, setStateForm] = useState<StateForm | null>(null);
   const [error, setError] = useState<Refusal | null>(null);
   const [pending, setPending] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -42,6 +47,7 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
     setPackForm(pack);
     setCompetencyForm(competency);
     setJobTypeForm(jobType);
+    setStateForm(null);
     setError(null);
   };
   const send = async (save: () => Promise<CatalogueSaveResult>) => {
@@ -64,6 +70,7 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
     packForm,
     competencyForm,
     jobTypeForm,
+    stateForm,
     error,
     pending,
     copiedKey,
@@ -84,15 +91,40 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
     onJobTypeChange: (patch) => setJobTypeForm((form) => form && { ...form, ...patch }),
     onRetireJobType: (jobTypeKey) =>
       send(() => retireDraftEntryAction({ version, revision, entry: 'jobType', jobTypeKey })),
+    onChangeState: (target, name, status) => {
+      open(null, null);
+      setStateForm({ target, name, from: stateOfStatus(status), to: '', reason: '' });
+    },
+    onStateChange: (patch) => setStateForm((form) => form && { ...form, ...patch }),
     onSave: () =>
       send(() => {
+        if (stateForm)
+          return setEntryStateAction({
+            version,
+            revision,
+            ...stateForm.target,
+            to: stateForm.to,
+            reason: stateForm.reason,
+          });
         if (jobTypeForm) return saveDraftJobTypeAction(jobTypeInput(draft, jobTypeForm));
         if (packForm) {
-          const { previousKey, key, label } = packForm;
-          return saveDraftPackAction({ version, revision, previousKey, key: key.trim(), label });
+          const { previousKey, key, label, duplicateReason } = packForm;
+          return saveDraftPackAction({
+            version,
+            revision,
+            previousKey,
+            key: key.trim(),
+            label,
+            duplicateReason: reasonOrUndefined(duplicateReason),
+          });
         }
         if (!competencyForm) return Promise.resolve<CatalogueSaveResult>({ ok: false, error: 'failed' });
-        return saveDraftCompetencyAction({ version, revision, ...competencyForm });
+        return saveDraftCompetencyAction({
+          version,
+          revision,
+          ...competencyForm,
+          duplicateReason: reasonOrUndefined(competencyForm.duplicateReason),
+        });
       }),
     onClose: () => open(null, null),
     onReload: () => {

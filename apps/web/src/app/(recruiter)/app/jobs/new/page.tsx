@@ -54,6 +54,7 @@ export default async function NewJobPage() {
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
           chooseJobType: t('jobNew.chooseJobType'),
+          deprecated: t('jobDraft.deprecated'),
           evidence: t('jobNew.evidence'),
           title: t('jobNew.jobTitle'),
           description: t('jobNew.description'),

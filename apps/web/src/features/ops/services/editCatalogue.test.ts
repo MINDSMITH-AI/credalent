@@ -6,6 +6,7 @@ import {
   saveDraftCompetencyAction,
   saveDraftJobTypeAction,
   saveDraftPackAction,
+  setEntryStateAction,
 } from './editCatalogue.ts';
 
 // AIV-P2-045: the catalogue draft's server actions, called directly. Synthetic operators and catalogue text only.
@@ -16,6 +17,7 @@ const saveCatalogueCompetency = vi.fn(async (..._args: unknown[]) => {});
 const saveCataloguePack = vi.fn(async (..._args: unknown[]) => {});
 const requestCatalogueEval = vi.fn(async (..._args: unknown[]) => {});
 const saveCatalogueJobType = vi.fn(async (..._args: unknown[]) => {});
+const setCatalogueEntryState = vi.fn(async (..._args: unknown[]) => {});
 const revalidatePath = vi.fn();
 
 vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
@@ -26,6 +28,7 @@ vi.mock('@/server/operator', () => ({
   saveCatalogueJobType: (...args: unknown[]) => saveCatalogueJobType(...args),
   retireCatalogueEntry: async () => 'retired',
   requestCatalogueEval: (...args: unknown[]) => requestCatalogueEval(...args),
+  setCatalogueEntryState: (...args: unknown[]) => setCatalogueEntryState(...args),
   operatorName: async (id: string) => (id === THEO ? 'Theo Platform' : null),
 }));
 
@@ -41,6 +44,16 @@ const claims = {
   appliesTo: ['software_engineering'],
   core: ['software_engineering'],
   levelNeeded: 3,
+};
+
+const deprecate = {
+  version: 2,
+  revision: 4,
+  entry: 'competency',
+  packKey: 'insurance',
+  position: 0,
+  to: 'deprecated',
+  reason: 'Replaced by a clearer definition',
 };
 
 beforeEach(() => {
@@ -91,6 +104,7 @@ describe('the catalogue draft server actions', () => {
 
   // SAFETY: mutation check: removed `await platformOperator()` from saveDraftCompetencyAction -> this test failed
   // SAFETY: mutation check: removed `await platformOperator()` from runCatalogueEvalAction -> this test failed
+  // SAFETY: mutation check: removed `await platformOperator()` from setEntryStateAction -> this test failed
   it('Scenario: Only operators can edit: a non-operator gets 403 and the draft is unchanged', async () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     for (const action of [
@@ -100,12 +114,54 @@ describe('the catalogue draft server actions', () => {
       () => runCatalogueEvalAction({ version: 2, revision: 0 }),
       () => saveDraftJobTypeAction(security),
       () => retireDraftEntryAction({ version: 2, revision: 0, entry: 'jobType', jobTypeKey: 'sales' }),
+      () => setEntryStateAction(deprecate),
     ])
       await expect(action()).rejects.toThrow('403');
     expect(saveCatalogueCompetency).not.toHaveBeenCalled();
     expect(saveCataloguePack).not.toHaveBeenCalled();
     expect(requestCatalogueEval).not.toHaveBeenCalled();
     expect(saveCatalogueJobType).not.toHaveBeenCalled();
+    expect(setCatalogueEntryState).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P1-555.
+describe('Change state', () => {
+  it('goes to the module with the reason and reloads the page', async () => {
+    expect(await setEntryStateAction(deprecate)).toEqual({ ok: true });
+    expect(setCatalogueEntryState).toHaveBeenCalledWith(deprecate);
+    expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
+  });
+
+  it('a reason under ten characters or an unknown state never reaches the module', async () => {
+    expect(await setEntryStateAction({ ...deprecate, reason: 'short' })).toEqual({
+      ok: false,
+      error: 'invalid',
+      field: 'reason',
+    });
+    expect(await setEntryStateAction({ ...deprecate, to: 'retired' })).toEqual({
+      ok: false,
+      error: 'invalid',
+      field: 'to',
+    });
+    expect(setCatalogueEntryState).not.toHaveBeenCalled();
+  });
+
+  it('a move the lifecycle refuses comes back as a value', async () => {
+    setCatalogueEntryState.mockRejectedValueOnce(new CatalogueError('bad_state'));
+    expect(await setEntryStateAction(deprecate)).toEqual({ ok: false, error: 'bad_state' });
+  });
+
+  it('a duplicate comes back with the name it looks like', async () => {
+    saveCatalogueCompetency.mockRejectedValueOnce(
+      new CatalogueError('duplicate', { field: 'name', duplicateOf: 'Prompt engineering' }),
+    );
+    expect(await saveDraftCompetencyAction({ ...claims, name: 'Prompt Engineering ' })).toEqual({
+      ok: false,
+      error: 'duplicate',
+      field: 'name',
+      duplicateOf: 'Prompt engineering',
+    });
   });
 });
 

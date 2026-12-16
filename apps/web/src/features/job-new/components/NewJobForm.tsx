@@ -46,6 +46,7 @@ type NewJobLabels = {
   jobType: string;
   jobTypeHint: string;
   chooseJobType: string;
+  deprecated: string;
   evidence: string;
   title: string;
   description: string;
@@ -246,9 +247,9 @@ export function NewJobForm(props: NewJobFormProps) {
                 <option value="" disabled>
                   {labels.chooseJobType}
                 </option>
-                {props.jobTypes.map(({ value, label }) => (
+                {props.jobTypes.map(({ value, label, deprecated }) => (
                   <option key={value} value={value}>
-                    {label}
+                    {deprecated ? `${label} (${labels.deprecated})` : label}
                   </option>
                 ))}
               </Select>

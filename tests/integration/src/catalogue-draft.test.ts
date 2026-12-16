@@ -118,7 +118,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     await createCatalogueEditor(app, audit, () => later).saveDraftCompetency(PIA, { ...claims, revision: 1 });
     expect((await editor.getEditor()).draft?.revisedAt).toEqual(later);
     const pack = await draftPack('insurance');
-    expect(pack).toMatchObject({ label: { en: 'Insurance and insurtech' }, retired: false });
+    expect(pack).toMatchObject({ label: { en: 'Insurance and insurtech' }, state: 'published' });
     expect(pack?.competencies).toEqual([
       expect.objectContaining({ name: 'Claims processing systems', type: 'desirable', core: ['software_engineering'] }),
     ]);
@@ -265,7 +265,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
       }),
     ).toBe('retired');
     const retired = (await draftPack('payments_fintech'))?.competencies.find((c) => c.position === ledger?.position);
-    expect(retired).toMatchObject({ name: 'Ledger and double-entry accounting', retired: true });
+    expect(retired).toMatchObject({ name: 'Ledger and double-entry accounting', state: 'archived' });
     expect((await entries())[0]).toMatchObject({ action: 'catalogue.entry_retired', actorId: THEO });
     // A retired entry is neither edited nor retired again (and writes no second audit entry).
     const at = await revision();
@@ -366,7 +366,7 @@ describe('Feature: Edit domain packs and competencies in a catalogue draft', () 
     expect(
       await editor.retireDraftEntry(PIA, { version: 3, revision: await revision(), entry: 'pack', packKey: 'telecom' }),
     ).toBe('retired');
-    expect((await draftPack('telecom'))?.retired).toBe(true);
+    expect((await draftPack('telecom'))?.state).toBe('archived');
     expect(
       await outcome(editor.saveDraftCompetency(PIA, { ...claims, revision: await revision(), packKey: 'telecom' })),
     ).toBe('pack_retired');

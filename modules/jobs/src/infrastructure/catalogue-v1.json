@@ -16,7 +16,7 @@
         "Delivery with a team"
       ],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "qa_test_automation",
@@ -33,7 +33,7 @@
         "Test strategy and risk"
       ],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "ai_llm_engineering",
@@ -50,7 +50,7 @@
         "Cost and reliability"
       ],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "forward_deployed_engineering",
@@ -67,7 +67,7 @@
         "Working with AI systems"
       ],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "data_ml",
@@ -84,7 +84,7 @@
         "Experimentation"
       ],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "devops_sre",
@@ -96,7 +96,7 @@
       },
       "starterCompetencies": ["Infrastructure as code", "Incident response", "Observability", "Automation and tooling"],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "product_management",
@@ -113,7 +113,7 @@
         "Working with engineering and design"
       ],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "product_design",
@@ -125,7 +125,7 @@
       },
       "starterCompetencies": ["Interaction design craft", "Research to decisions", "Design systems", "Prototyping"],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "sales",
@@ -137,7 +137,7 @@
       },
       "starterCompetencies": ["Closing sales", "Prospecting and pipeline", "Client relationships", "Negotiation"],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     },
     {
       "key": "technical_writing_support",
@@ -154,7 +154,7 @@
         "Working from tickets and feedback"
       ],
       "codeAnchors": {},
-      "retired": false
+      "state": "published"
     }
   ],
   "regions": [
@@ -163,21 +163,21 @@
       "label": {
         "en": "UAE"
       },
-      "retired": false
+      "state": "published"
     },
     {
       "key": "ksa",
       "label": {
         "en": "KSA"
       },
-      "retired": false
+      "state": "published"
     },
     {
       "key": "india",
       "label": {
         "en": "India"
       },
-      "retired": false
+      "state": "published"
     }
   ],
   "packs": [
@@ -186,7 +186,7 @@
       "label": {
         "en": "Payments and fintech"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "Idempotent payment APIs and retries",
@@ -201,7 +201,7 @@
           "core": ["software_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Ledger and double-entry accounting",
@@ -216,7 +216,7 @@
           "core": ["software_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Reconciliation and settlement",
@@ -231,7 +231,7 @@
           "core": ["software_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "PCI DSS scope reduction and tokenisation",
@@ -246,7 +246,7 @@
           "core": ["software_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "3-D Secure and SCA flows",
@@ -267,7 +267,7 @@
           "core": [],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Fraud and risk signals",
@@ -282,7 +282,7 @@
           "core": ["data_ml"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Payment gateway and acquirer integration with webhooks",
@@ -297,7 +297,7 @@
           "core": [],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "ISO 8583 and ISO 20022 messaging",
@@ -312,7 +312,7 @@
           "core": [],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Authorisation and conversion rates",
@@ -327,7 +327,7 @@
           "core": ["product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Scheme and regulatory rules",
@@ -342,7 +342,7 @@
           "core": ["product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Payment methods by market",
@@ -357,7 +357,7 @@
           "core": ["product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Disputes and chargebacks",
@@ -372,7 +372,7 @@
           "core": ["product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Payment certification and test cards",
@@ -387,7 +387,7 @@
           "core": ["qa_test_automation"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -408,7 +408,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -428,7 +428,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -448,7 +448,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -468,7 +468,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -488,7 +488,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -508,7 +508,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -528,7 +528,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         },
         {
@@ -548,7 +548,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         },
         {
@@ -568,7 +568,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]
@@ -578,7 +578,7 @@
       "label": {
         "en": "Banking and Islamic finance"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "Core banking integration",
@@ -593,7 +593,7 @@
           "core": ["software_engineering", "qa_test_automation", "forward_deployed_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "AML/CFT transaction monitoring",
@@ -614,7 +614,7 @@
           "core": ["software_engineering", "data_ml", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "KYC, eKYC and sanctions screening",
@@ -636,7 +636,7 @@
           "core": ["software_engineering", "qa_test_automation", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Islamic finance products (murabaha, ijara) in systems",
@@ -651,7 +651,7 @@
           "core": ["software_engineering", "product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Open banking APIs",
@@ -672,7 +672,7 @@
           "core": ["forward_deployed_engineering", "product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Basel and IFRS 9 risk reporting",
@@ -687,7 +687,7 @@
           "core": ["data_ml"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Interest, profit and fee calculation testing",
@@ -702,7 +702,7 @@
           "core": ["qa_test_automation"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Operational resilience and change control",
@@ -717,7 +717,7 @@
           "core": ["devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -739,7 +739,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -760,7 +760,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -781,7 +781,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -802,7 +802,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -823,7 +823,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -844,7 +844,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -866,7 +866,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -887,7 +887,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         },
         {
@@ -908,7 +908,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         },
         {
@@ -929,7 +929,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]
@@ -939,7 +939,7 @@
       "label": {
         "en": "Healthcare"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "HL7 v2 messaging and FHIR R4 APIs",
@@ -960,7 +960,7 @@
           "core": ["software_engineering", "qa_test_automation", "forward_deployed_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Clinical data privacy and consent",
@@ -984,7 +984,7 @@
           "core": ["software_engineering", "data_ml", "ai_llm_engineering", "devops_sre", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Clinical coding (ICD-10, CPT) and claims",
@@ -1006,7 +1006,7 @@
           "core": ["data_ml", "product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Interoperability with EMR systems",
@@ -1026,7 +1026,7 @@
           "core": ["software_engineering", "forward_deployed_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Clinical safety and audit trails",
@@ -1055,7 +1055,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -1077,7 +1077,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1098,7 +1098,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1119,7 +1119,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -1140,7 +1140,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]
@@ -1150,7 +1150,7 @@
       "label": {
         "en": "E-commerce and marketplaces"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "Catalogue and search relevance",
@@ -1171,7 +1171,7 @@
           "core": ["software_engineering", "data_ml", "ai_llm_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Checkout and cart at peak load",
@@ -1186,7 +1186,7 @@
           "core": ["software_engineering", "qa_test_automation", "devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Marketplace seller payouts",
@@ -1207,7 +1207,7 @@
           "core": ["software_engineering", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Cash on delivery reconciliation",
@@ -1222,7 +1222,7 @@
           "core": ["software_engineering", "data_ml"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Order management and returns",
@@ -1243,7 +1243,7 @@
           "core": ["qa_test_automation", "forward_deployed_engineering", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Checkout conversion and experimentation",
@@ -1258,7 +1258,7 @@
           "core": ["product_management", "product_design", "data_ml"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Recommendations and personalisation",
@@ -1273,7 +1273,7 @@
           "core": ["data_ml"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -1295,7 +1295,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1316,7 +1316,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1337,7 +1337,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1358,7 +1358,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -1379,7 +1379,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         },
         {
@@ -1400,7 +1400,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]
@@ -1410,7 +1410,7 @@
       "label": {
         "en": "Logistics and mobility"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "Route and dispatch optimisation",
@@ -1425,7 +1425,7 @@
           "core": ["software_engineering", "data_ml"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Warehouse management systems",
@@ -1446,7 +1446,7 @@
           "core": ["software_engineering", "qa_test_automation", "forward_deployed_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Real-time tracking and ETAs",
@@ -1461,7 +1461,7 @@
           "core": ["software_engineering", "data_ml", "devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Carrier and customs integration",
@@ -1481,7 +1481,7 @@
           "core": ["software_engineering", "qa_test_automation", "forward_deployed_engineering", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Last-mile delivery and proof of delivery",
@@ -1496,7 +1496,7 @@
           "core": ["product_management", "product_design"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Volume forecasting and capacity planning",
@@ -1511,7 +1511,7 @@
           "core": ["product_management", "data_ml"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -1533,7 +1533,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1554,7 +1554,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -1575,7 +1575,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]
@@ -1585,7 +1585,7 @@
       "label": {
         "en": "Government and public sector"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "National digital identity sign-in",
@@ -1600,7 +1600,7 @@
           "core": ["software_engineering", "forward_deployed_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Arabic-first and accessible services",
@@ -1627,7 +1627,7 @@
           ],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Data classification and security frameworks",
@@ -1642,7 +1642,7 @@
           "core": ["software_engineering", "data_ml", "devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Service integration across agencies",
@@ -1663,7 +1663,7 @@
           "core": ["software_engineering", "forward_deployed_engineering"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Public tender and service-level delivery",
@@ -1678,7 +1678,7 @@
           "core": ["product_management", "sales"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Life-event service design",
@@ -1693,7 +1693,7 @@
           "core": ["product_design", "product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -1715,7 +1715,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1737,7 +1737,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1758,7 +1758,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -1780,7 +1780,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -1801,7 +1801,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         },
         {
@@ -1822,7 +1822,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]
@@ -1832,7 +1832,7 @@
       "label": {
         "en": "Telecom"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "OSS/BSS systems",
@@ -1853,7 +1853,7 @@
           "core": ["software_engineering", "qa_test_automation", "forward_deployed_engineering", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "TM Forum Open APIs",
@@ -1868,7 +1868,7 @@
           "core": ["software_engineering", "forward_deployed_engineering"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "5G core and network functions",
@@ -1883,7 +1883,7 @@
           "core": ["software_engineering", "qa_test_automation", "devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Number portability and provisioning",
@@ -1903,7 +1903,7 @@
           "core": ["software_engineering", "qa_test_automation"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Billing mediation and charging",
@@ -1918,7 +1918,7 @@
           "core": ["data_ml", "product_management"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Network automation",
@@ -1933,7 +1933,7 @@
           "core": ["devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Network quality and churn analytics",
@@ -1948,7 +1948,7 @@
           "core": ["data_ml", "product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -1970,7 +1970,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -1991,7 +1991,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -2012,7 +2012,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]
@@ -2022,7 +2022,7 @@
       "label": {
         "en": "Energy and utilities"
       },
-      "retired": false,
+      "state": "published",
       "competencies": [
         {
           "name": "OT and SCADA security (IEC 62443)",
@@ -2037,7 +2037,7 @@
           "core": ["software_engineering", "forward_deployed_engineering", "devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Asset integrity and maintenance data",
@@ -2058,7 +2058,7 @@
           "core": ["software_engineering", "data_ml"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Smart metering and grid data",
@@ -2073,7 +2073,7 @@
           "core": ["software_engineering", "data_ml", "devops_sre"],
           "levelNeeded": 3,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "HSE incident reporting systems",
@@ -2094,7 +2094,7 @@
           "core": ["software_engineering", "product_management", "product_design"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Industrial protocols and historians",
@@ -2115,7 +2115,7 @@
           "core": ["qa_test_automation", "forward_deployed_engineering"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         },
         {
           "name": "Load and renewable generation forecasting",
@@ -2130,7 +2130,7 @@
           "core": ["data_ml", "product_management"],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false
+          "state": "published"
         }
       ],
       "hints": [
@@ -2152,7 +2152,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "uae"
         },
         {
@@ -2173,7 +2173,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -2195,7 +2195,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "ksa"
         },
         {
@@ -2216,7 +2216,7 @@
           ],
           "levelNeeded": 2,
           "type": "desirable",
-          "retired": false,
+          "state": "published",
           "region": "india"
         }
       ]

@@ -76,7 +76,10 @@ describe('parseNewJobForm', () => {
   it('AIV-P2-044: refuses a job type the published catalogue retired, as one it never had', () => {
     const retired = {
       ...CATALOGUE_V1,
-      jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({ ...t, retired: t.key === 'sales' })),
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({
+        ...t,
+        state: t.key === 'sales' ? ('archived' as const) : ('published' as const),
+      })),
     };
     const parsed = parseNewJobForm(form({ jobType: 'sales', title: 'Account Executive' }), retired);
     expect('state' in parsed && parsed.state.errors).toEqual({ jobType: true });
@@ -110,7 +113,10 @@ describe('defaultJobType', () => {
     expect(defaultJobType('several', CATALOGUE_V1)).toBe('');
     const retired = {
       ...CATALOGUE_V1,
-      jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({ ...t, retired: t.key === 'data_ml' })),
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({
+        ...t,
+        state: t.key === 'data_ml' ? ('archived' as const) : ('published' as const),
+      })),
     };
     expect(defaultJobType('data_ml', retired)).toBe('');
   });
@@ -138,7 +144,9 @@ describe('guessJobType (AIV-P1-165): the job type is guessed from the title', ()
   it('never guesses a job type the catalogue has retired', () => {
     const retired = {
       ...CATALOGUE_V1,
-      jobTypes: CATALOGUE_V1.jobTypes.map((t) => (t.key === 'ai_llm_engineering' ? { ...t, retired: true } : t)),
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) =>
+        t.key === 'ai_llm_engineering' ? { ...t, state: 'archived' as const } : t,
+      ),
     };
     // The next match in order is offered instead.
     expect(guessJobType('Senior AI Engineer', retired)).toBe('software_engineering');
@@ -151,7 +159,7 @@ const leader = (key: string) => ({
   evidence: { en: 'References' },
   starterCompetencies: ['A', 'B', 'C', 'D'],
   codeAnchors: {},
-  retired: false,
+  state: 'published' as const,
 });
 
 describe('guessJobType (AIV-P1-483): the leadership job types, once the catalogue offers them', () => {

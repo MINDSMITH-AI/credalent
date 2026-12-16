@@ -2,7 +2,7 @@
 // rubric starts a new version, and the approved one stays in force until the new one is approved.
 import { ForbiddenError } from '@credalent/workspaces';
 import type { ApplicationDays, ApplicationDaysInput } from './applications.ts';
-import { isRegionalHint, nameKey, type CatalogueVersion } from './catalogue.ts';
+import { isOffered, isRegionalHint, nameKey, type CatalogueVersion } from './catalogue.ts';
 
 /** Must list exactly the `job_stage_check` values (infrastructure/schema.ts); changing it needs a new migration. */
 export const JOB_STAGES = ['defining_rubric', 'collecting_evidence', 'round_1', 'decision', 'closed'] as const;
@@ -205,7 +205,7 @@ export function assertValidCompetencies(
       c.packVersion &&
       c.packVersion <= catalogue.version &&
       catalogue.packs.some(
-        (p) => p.key === c.packKey && (!p.retired || kept.some((k) => k.packKey === c.packKey && k.name === c.name)),
+        (p) => p.key === c.packKey && (isOffered(p) || kept.some((k) => k.packKey === c.packKey && k.name === c.name)),
       ),
     );
     if ((c.origin === 'domain_pack') !== packed) throw new JobError('domain_pack');

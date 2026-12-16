@@ -400,7 +400,10 @@ describe('Scenario: Server validation follows the catalogue (AIV-P2-044)', () =>
   // SAFETY: mutation check: removed the offeredJobTypes check in draftCompetencies -> this test failed
   it('refuses a job type the published catalogue does not offer, before any model call', async () => {
     const { drafting, prompts } = setup(answer);
-    const retired = { ...CATALOGUE_V1, jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({ ...t, retired: true })) };
+    const retired = {
+      ...CATALOGUE_V1,
+      jobTypes: CATALOGUE_V1.jobTypes.map((t) => ({ ...t, state: 'archived' as const })),
+    };
     for (const [jobType, catalogue] of [
       ['astrology', CATALOGUE_V1],
       ['ai_llm_engineering', retired],

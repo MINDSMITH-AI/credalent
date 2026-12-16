@@ -10,7 +10,8 @@ import {
   type DataTableColumn,
   type StatusBadgeStatus,
 } from '@credalent/ui';
-import { Archive, Check, Copy, Pencil, Plus } from 'lucide-react';
+import { Archive, ArrowRightLeft, Check, Copy, FilePen, Pencil, Plus, TriangleAlert } from 'lucide-react';
+import { competencyUseKey, type Use } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -24,37 +25,32 @@ import type {
 } from '../domain/catalogueEditor.ts';
 import { MASTER_DATA, masterDataHref, packHref, type MasterDataList } from '../domain/masterData.ts';
 import { CompetencyFormDialog, JobTypeFormDialog, PackFormDialog, RefusalText } from './CatalogueForms.tsx';
+import { CatalogueStateDialog } from './CatalogueStateDialog.tsx';
+import { UsageCell } from './UsageCell.tsx';
 
 /*
  * Master data (AIV-P2-045 to 047, 059, 136; a save is live at once): one table per list, with a pack's competencies as its
  * sub-items. From the console spec's table rules (operator-console.md); there is no artboard for these tables.
  */
 
-const BADGES: Record<Exclude<EntryStatus, 'retired'>, StatusBadgeStatus> = {
+const BADGES: Record<Exclude<EntryStatus, 'draft' | 'deprecated' | 'archived'>, StatusBadgeStatus> = {
   live: 'supported',
   changed: 'needsValidation',
   new: 'informational',
 };
 
-// Retired: an archive box, neutral ink, beside the word.
-const RETIRED_ICON = (
-  <svg
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    aria-hidden="true"
-    className="size-3.5 shrink-0"
-  >
-    <path d="M2.5 3.5h11v3h-11zM3.5 6.5v6h9v-6M6.5 9h3" />
-  </svg>
-);
+// Draft, deprecated and archived: a neutral chip with an icon beside the word, never colour alone.
+const STATE_ICONS = {
+  draft: <FilePen aria-hidden="true" className="size-3.5 shrink-0" />,
+  deprecated: <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />,
+  archived: <Archive aria-hidden="true" className="size-3.5 shrink-0" />,
+};
 
-/** The entry's status with its icon and word, never colour alone (Retired in neutral ink). */
+/** The entry's status with its icon and word, never colour alone. */
 export function EntryStatusBadge({ status }: { status: EntryStatus }) {
   const t = useTranslations('ops.catalogue.editor.status');
-  return status === 'retired' ? (
-    <Chip icon={RETIRED_ICON}>{t('retired')}</Chip>
+  return status === 'draft' || status === 'deprecated' || status === 'archived' ? (
+    <Chip icon={STATE_ICONS[status]}>{t(status)}</Chip>
   ) : (
     <StatusBadge status={BADGES[status]} label={t(status)} />
   );
@@ -87,7 +83,17 @@ const keyText = (value: string) => <span className="font-mono text-meta text-tex
 const strong = (value: string) => <span className="font-bold">{value}</span>;
 
 /** Edit and Delete. Delete is soft (the entry stays, marked "Deleted") and takes a second press. */
-function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+function RowActions({
+  name,
+  onEdit,
+  onState,
+  onDelete,
+}: {
+  name: string;
+  onEdit: () => void;
+  onState: () => void;
+  onDelete: () => void;
+}) {
   const t = useTranslations('ops.catalogue.editor');
   const [confirming, setConfirming] = useState(false);
   return (
@@ -96,6 +102,11 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
         label={t('editNamed', { name })}
         icon={<Pencil aria-hidden="true" className="size-4" />}
         onClick={onEdit}
+      />
+      <IconButton
+        label={t('state.changeNamed', { name })}
+        icon={<ArrowRightLeft aria-hidden="true" className="size-4" />}
+        onClick={onState}
       />
       {/* Not an IconButton: it turns into words while confirming; `title` names the icon until then. */}
       <Button
@@ -125,7 +136,7 @@ const endColumns = <Row extends { status: EntryStatus }>(
           id: 'actions',
           header: t('columns.actions'),
           actions: true,
-          cell: (row: Row) => row.status !== 'retired' && actions(row),
+          cell: (row: Row) => row.status !== 'archived' && actions(row),
         },
       ]
     : []),
@@ -166,6 +177,17 @@ function List<Row>({
   );
 }
 
+/** "Used by" (AIV-P1-555): workspaces and jobs, counted over every workspace, with the basis said in the header. */
+const usageColumn = <Row,>(
+  t: T,
+  of: (row: Row) => { use: Use | undefined; dependents: number },
+): DataTableColumn<Row> => ({
+  id: 'usage',
+  header: t('usage.header'),
+  basis: { kind: 'observed', label: t('usage.observed') },
+  cell: (row) => <UsageCell {...of(row)} />,
+});
+
 const starterList = (row: JobTypeRow) => (
   <ul>
     {row.starters.map((name) => (
@@ -179,10 +201,12 @@ const jobTypeColumns = (t: T, view: EditorViewModel): DataTableColumn<JobTypeRow
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
   { id: 'evidence', header: t('evidence'), cell: (row) => muted(row.evidence) },
   { id: 'starters', header: t('columns.starters'), cell: starterList },
+  usageColumn(t, (row) => ({ use: view.draft.usage.jobTypes[row.key], dependents: row.dependents })),
   ...endColumns<JobTypeRow>(t, (row) => (
     <RowActions
       name={row.label}
       onEdit={() => view.onEditJobType(row)}
+      onState={() => view.onChangeState({ entry: 'jobType', jobTypeKey: row.key }, row.label, row.status)}
       onDelete={() => void view.onRetireJobType(row.key)}
     />
   )),
@@ -202,7 +226,7 @@ export function JobTypesTable({ draft, view }: { draft: DraftModel; view: Editor
   );
 }
 
-const live = (rows: readonly { status: EntryStatus }[]) => rows.filter((r) => r.status !== 'retired').length;
+const live = (rows: readonly { status: EntryStatus }[]) => rows.filter((r) => r.status !== 'archived').length;
 
 const packLink = (row: PackRow) => (
   <Link
@@ -217,8 +241,14 @@ const packColumns = (t: T, view: EditorViewModel): DataTableColumn<PackRow>[] =>
   { id: 'name', header: t('columns.pack'), cell: packLink },
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
   { id: 'competencies', header: t('columns.competencies'), numeric: true, cell: (row) => live(row.competencies) },
+  usageColumn(t, (row) => ({ use: view.draft.usage.packs[row.key], dependents: 0 })),
   ...endColumns<PackRow>(t, (row) => (
-    <RowActions name={row.label} onEdit={() => view.onEditPack(row)} onDelete={() => void view.onRetire(row.key)} />
+    <RowActions
+      name={row.label}
+      onEdit={() => view.onEditPack(row)}
+      onState={() => view.onChangeState({ entry: 'pack', packKey: row.key }, row.label, row.status)}
+      onDelete={() => void view.onRetire(row.key)}
+    />
   )),
 ];
 
@@ -237,7 +267,7 @@ export function PacksTable({ draft, view }: { draft: DraftModel; view: EditorVie
 }
 
 /** A competency's own columns. */
-const entryColumns = (t: T, draft: DraftModel): DataTableColumn<CompetencyRow>[] => {
+const entryColumns = (t: T, draft: DraftModel, pack: string): DataTableColumn<CompetencyRow>[] => {
   const labels = (keys: readonly string[]) =>
     keys.map((key) => draft.jobTypeEntries.find((j) => j.key === key)?.label ?? key).join(', ');
   return [
@@ -280,6 +310,10 @@ const entryColumns = (t: T, draft: DraftModel): DataTableColumn<CompetencyRow>[]
         </div>
       ),
     },
+    usageColumn<CompetencyRow>(t, (row) => ({
+      use: draft.usage.competencies[competencyUseKey(pack, row.name)],
+      dependents: 0,
+    })),
     {
       id: 'level',
       header: t('editor.fields.levelNeeded'),
@@ -297,6 +331,9 @@ const competencyActions = (view: EditorViewModel, pack: string) => (row: Compete
   <RowActions
     name={row.name}
     onEdit={() => view.onEditCompetency(pack, row)}
+    onState={() =>
+      view.onChangeState({ entry: 'competency', packKey: pack, position: row.position }, row.name, row.status)
+    }
     onDelete={() => void view.onRetire(pack, row.position)}
   />
 );
@@ -304,7 +341,7 @@ const competencyActions = (view: EditorViewModel, pack: string) => (row: Compete
 /** One pack's sub-items: its competencies. */
 export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: PackRow; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
-  const editable = pack.status === 'retired' ? undefined : view;
+  const editable = pack.status === 'archived' ? undefined : view;
   return (
     <div className="flex flex-col gap-6">
       {/* The internal key is meta, not a heading: a label, the key and a copy button (D-25). */}
@@ -334,7 +371,7 @@ export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: Pac
           }
         }
         columns={[
-          ...entryColumns(t, draft),
+          ...entryColumns(t, draft, pack.key),
           ...endColumns<CompetencyRow>(t, editable && competencyActions(editable, pack.key)),
         ]}
         rows={pack.competencies}
@@ -360,6 +397,7 @@ export function CatalogueEditor({ view, children }: { view: EditorViewModel; chi
       {children}
       <JobTypeFormDialog view={view} />
       <PackFormDialog view={view} />
+      <CatalogueStateDialog view={view} />
       <CompetencyFormDialog view={view} />
     </div>
   );

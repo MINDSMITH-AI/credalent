@@ -46,6 +46,8 @@ export const jobTypeOptions = (catalogue: CatalogueContent) =>
     label: t.label.en,
     evidence: t.evidence.en,
     starters: t.starterCompetencies,
+    // AIV-P1-555: still valid, but the recruiter is told to choose its replacement.
+    deprecated: t.state === 'deprecated',
   }));
 export type JobTypeOption = ReturnType<typeof jobTypeOptions>[number];
 

@@ -287,6 +287,9 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'entry',
   'packKey',
   'position',
+  // AIV-P1-555: the lifecycle state an entry moved from and to (draft, published, deprecated, archived).
+  'fromState',
+  'toState',
   // AIV-P2-046: a regional hint's region key.
   'region',
   // AIV-P2-047: a job type entry's key.

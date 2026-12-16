@@ -84,7 +84,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
   it('Scenario: Adding a region (a two-letter key is allowed by the database)', async () => {
     expect((await regions()).map((r) => r.label.en)).toEqual(['UAE', 'KSA', 'India']);
     await save(PIA, { previousKey: null, key: 'eu', label: 'EU' });
-    expect((await regions()).at(-1)).toEqual({ key: 'eu', label: { en: 'EU' }, retired: false });
+    expect((await regions()).at(-1)).toEqual({ key: 'eu', label: { en: 'EU' }, state: 'published' });
     expect((await entries())[0]).toMatchObject({
       action: 'catalogue.entry_added',
       actorId: PIA,
@@ -109,7 +109,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
 
   it("Scenario: Editing a region's label keeps its key; the change is audited as an edit", async () => {
     await save(THEO, { previousKey: 'ksa', key: 'ksa', label: 'Saudi Arabia' });
-    expect(await region('ksa')).toEqual({ key: 'ksa', label: { en: 'Saudi Arabia' }, retired: false });
+    expect(await region('ksa')).toEqual({ key: 'ksa', label: { en: 'Saudi Arabia' }, state: 'published' });
     expect((await entries())[0]).toMatchObject({
       action: 'catalogue.entry_edited',
       actorId: THEO,
@@ -150,7 +150,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     const upi = (await hints('payments_fintech', 'india'))[0];
     expect(upi?.name).toBe('UPI and NPCI rules');
     expect(await retire('india')).toBe('retired');
-    expect(await region('india')).toMatchObject({ retired: true });
+    expect(await region('india')).toMatchObject({ state: 'archived' });
     expect((await hints('payments_fintech', 'india'))[0]).toMatchObject({ name: 'UPI and NPCI rules' });
     expect((await entries())[0]).toMatchObject({
       action: 'catalogue.entry_retired',
@@ -180,10 +180,10 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     expect(await revision()).toBe(at);
     // Recruiters read version 2: India and its hints are still offered.
     const published = await createCatalogueReads(app).getPublishedCatalogue();
-    expect(published.regions.find((r) => r.key === 'india')?.retired).toBe(false);
+    expect(published.regions.find((r) => r.key === 'india')?.state).toBe('published');
     expect(
       published.packs.find((p) => p.key === 'payments_fintech')?.hints.find((h) => h.name === 'UPI and NPCI rules'),
-    ).toMatchObject({ region: 'india', retired: false });
+    ).toMatchObject({ region: 'india', state: 'published' });
   });
 
   it('Scenario: Errors leave the draft unchanged: a stale revision is refused and writes no audit entry', async () => {

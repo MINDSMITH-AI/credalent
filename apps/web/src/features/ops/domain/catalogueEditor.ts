@@ -2,11 +2,16 @@
 // what a save answers. Pure (ADR-003). The input schemas and rules are the jobs module's; the server checks them again.
 import {
   catalogueDiff,
+  dependents,
+  ENTRY_STATES,
+  ENTRY_TRANSITIONS,
+  entryStateSchema,
   competencyStatus,
   draftCompetencySchema,
   draftJobTypeSchema,
   draftPackSchema,
   isNewInDraft,
+  isOffered,
   jobTypeStatus,
   packStatus,
   retireEntrySchema,
@@ -16,11 +21,14 @@ import {
   type CatalogueField,
   type DraftCompetencyInput,
   type EditorCompetency,
+  type CatalogueUse,
+  type EntryState,
+  type EntryStateInput,
   type EntryStatus,
 } from '@credalent/jobs';
 import type { ZodError } from 'zod';
 
-export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, retireEntrySchema };
+export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, entryStateSchema, retireEntrySchema };
 export type { EntryStatus } from '@credalent/jobs';
 
 export type CompetencyRow = Pick<
@@ -32,6 +40,8 @@ export type PackRow = {
   label: string;
   status: EntryStatus;
   removable: boolean;
+  /** Competencies and regional hints resting on this kit. */
+  dependents: number;
   competencies: CompetencyRow[];
 };
 /** A job type in the draft, retired ones too (they stay listed, never deleted). */
@@ -41,6 +51,8 @@ export type JobTypeRow = {
   evidence: string;
   starters: string[];
   status: EntryStatus;
+  /** Competencies and regional hints that apply to this job type. */
+  dependents: number;
 };
 
 /** The draft's version and revision name it in every save, so a save on another draft or an older copy is stale. */
@@ -54,6 +66,8 @@ export type DraftModel = {
   packs: PackRow[];
   /** What the draft changes against the published version: the publish preview's diff (AIV-P2-049). */
   changes: CatalogueChange[];
+  /** Where each definition is used, counted over every workspace (AIV-P1-555); empty before the read arrives. */
+  usage: CatalogueUse;
 };
 
 /**
@@ -61,24 +75,29 @@ export type DraftModel = {
  * new in the draft (so it is removed, not retired, and a new pack's key may still change). Null when no draft is open.
  * shortcut: English labels only; pick the viewer's locale when the console ships in Arabic (AIV-P5-009).
  */
-export function draftModel({ published, draft }: CatalogueEditorView): DraftModel | null {
+export function draftModel(
+  { published, draft }: CatalogueEditorView,
+  usage: CatalogueUse = { jobTypes: {}, packs: {}, competencies: {} },
+): DraftModel | null {
   if (!draft) return null;
   return {
     version: draft.version,
     revision: draft.revision,
-    jobTypes: draft.jobTypes.filter((t) => !t.retired).map((t) => ({ key: t.key, label: t.label.en })),
+    jobTypes: draft.jobTypes.filter(isOffered).map((t) => ({ key: t.key, label: t.label.en })),
     jobTypeEntries: draft.jobTypes.map((t) => ({
       key: t.key,
       label: t.label.en,
       evidence: t.evidence.en,
       starters: [...t.starterCompetencies],
       status: jobTypeStatus(published, t),
+      dependents: dependents(draft, { kind: 'jobType', key: t.key }),
     })),
     packs: draft.packs.map((pack) => ({
       key: pack.key,
       label: pack.label.en,
       status: packStatus(published, pack),
       removable: isNewInDraft(published, pack.key),
+      dependents: dependents(draft, { kind: 'pack', key: pack.key }),
       competencies: pack.competencies.map((c) => ({
         position: c.position,
         name: c.name,
@@ -93,6 +112,7 @@ export function draftModel({ published, draft }: CatalogueEditorView): DraftMode
       })),
     })),
     changes: catalogueDiff(published, draft),
+    usage,
   };
 }
 
@@ -102,6 +122,8 @@ export type PackForm = {
   key: string;
   label: string;
   keyEditable: boolean;
+  /** Why to go on although the name looks like another entry; empty until the operator is warned. */
+  duplicateReason?: string;
 };
 export const newPackForm = (): PackForm => ({ previousKey: null, key: '', label: '', keyEditable: true });
 export const packFormFor = (row: PackRow): PackForm => ({
@@ -122,6 +144,7 @@ export type JobTypeForm = {
   evidence: string;
   starters: string[];
   position: number;
+  duplicateReason?: string;
 };
 export const newJobTypeForm = (draft: DraftModel): JobTypeForm => ({
   adding: true,
@@ -146,7 +169,11 @@ export const jobTypeInput = ({ version, revision }: DraftModel, form: JobTypeFor
   ...form,
   key: form.key.trim(),
   position: form.position - 1,
+  duplicateReason: reasonOrUndefined(form.duplicateReason),
 });
+
+/** A reason as the schemas take it: absent when empty, so an empty box is never an invalid reason. */
+export const reasonOrUndefined = (reason: string | undefined) => reason?.trim() || undefined;
 
 /**
  * The competency form: `position` null adds one to `packKey`. Type is always Desirable, so it is not a field.
@@ -191,12 +218,34 @@ export function toggleJobType(form: CompetencyForm, list: 'appliesTo' | 'core', 
 }
 
 /** A form field the error goes under: the refused rule's field, or the first field the schema refused. */
-export type EditorField = CatalogueField | 'label' | 'levels' | 'position' | 'reason';
+export type EditorField = CatalogueField | 'label' | 'levels' | 'position' | 'reason' | 'to';
 
 /** What a save answers. `invalid` names the field the schema refused; `stale` names who saved last (null: unknown). */
 export type CatalogueSaveResult =
   | { ok: true }
-  | { ok: false; error: CatalogueErrorCode | 'invalid' | 'failed'; field?: EditorField; by?: string | null };
+  | {
+      ok: false;
+      error: CatalogueErrorCode | 'invalid' | 'failed';
+      field?: EditorField;
+      by?: string | null;
+      /** For `duplicate`: the name of the entry it looks like. */
+      duplicateOf?: string;
+    };
+
+/** The entry a state change names, with the name it is shown by. */
+type WithoutSave<U> = U extends unknown ? Omit<U, 'version' | 'revision' | 'to' | 'reason'> : never;
+export type StateTarget = WithoutSave<EntryStateInput>;
+
+/** The state change form: where the entry is, where to, and why. `to` is empty until one is chosen. */
+export type StateForm = { target: StateTarget; name: string; from: EntryState; to: EntryState | ''; reason: string };
+
+/** The state an entry is in, from the status word it is listed with (live and changed are published). */
+export const stateOfStatus = (status: EntryStatus): EntryState =>
+  status === 'draft' || status === 'deprecated' || status === 'archived' ? status : 'published';
+
+/** Where an entry may move from `from`, in lifecycle order. */
+export const stateTargets = (from: EntryState): EntryState[] =>
+  ENTRY_STATES.filter((s) => ENTRY_TRANSITIONS[from].includes(s));
 
 const FIELDS: readonly string[] = [
   'key',
@@ -210,6 +259,7 @@ const FIELDS: readonly string[] = [
   'starters',
   'position',
   'reason',
+  'to',
 ];
 
 /** The schema's refusal as a save result, naming the first field it refused. */
@@ -226,12 +276,14 @@ export type EditorViewModel = {
   packForm: PackForm | null;
   competencyForm: CompetencyForm | null;
   jobTypeForm: JobTypeForm | null;
+  /** The open "Change state" form (AIV-P1-555), or null. */
+  stateForm: StateForm | null;
   /** The open form's refusal, or a retire's when no form is open. */
   error: Refusal | null;
   pending: boolean;
   onAddPack: () => void;
   onEditPack: (pack: PackRow) => void;
-  onPackChange: (patch: Partial<Pick<PackForm, 'key' | 'label'>>) => void;
+  onPackChange: (patch: Partial<Pick<PackForm, 'key' | 'label' | 'duplicateReason'>>) => void;
   onAddCompetency: (packKey: string) => void;
   onEditCompetency: (packKey: string, row: CompetencyRow) => void;
   onCompetencyChange: (patch: Partial<CompetencyForm>) => void;
@@ -240,6 +292,8 @@ export type EditorViewModel = {
   onEditJobType: (row: JobTypeRow) => void;
   onJobTypeChange: (patch: Partial<Omit<JobTypeForm, 'adding'>>) => void;
   onRetireJobType: (key: string) => Promise<void>;
+  onChangeState: (target: StateTarget, name: string, status: EntryStatus) => void;
+  onStateChange: (patch: Partial<Pick<StateForm, 'to' | 'reason'>>) => void;
   onSave: () => Promise<void>;
   onClose: () => void;
   /** After a stale save: closes the form and loads the latest draft. */

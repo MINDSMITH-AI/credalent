@@ -23,9 +23,15 @@ const draft: EditorVersion = {
     ...v1.packs.map((p) => ({
       ...p,
       ...(p.key === 'telecom' && { label: { en: 'Telecom and 5G' } }),
-      competencies: p.competencies.map((c) => (c.name === LEDGER ? { ...c, retired: true } : c)),
+      competencies: p.competencies.map((c) => (c.name === LEDGER ? { ...c, state: 'archived' as const } : c)),
     })),
-    { key: 'insurance', label: { en: 'Insurance and insurtech' }, retired: false, competencies: [], hints: [] },
+    {
+      key: 'insurance',
+      label: { en: 'Insurance and insurtech' },
+      state: 'published' as const,
+      competencies: [],
+      hints: [],
+    },
   ],
 };
 
@@ -59,7 +65,7 @@ describe('catalogueDiff', () => {
   it('an edited competency, job type or hint names each changed field; an already retired entry is no change', () => {
     const before: EditorVersion = {
       ...v1,
-      packs: v1.packs.map((p) => (p.key === 'healthcare' ? { ...p, retired: true } : p)),
+      packs: v1.packs.map((p) => (p.key === 'healthcare' ? { ...p, state: 'archived' as const } : p)),
     };
     const after: EditorVersion = {
       ...before,
@@ -106,9 +112,13 @@ describe('catalogueDiff', () => {
       ...v1,
       regions: [
         ...v1.regions.map((r) =>
-          r.key === 'india' ? { ...r, retired: true } : r.key === 'ksa' ? { ...r, label: { en: 'Saudi Arabia' } } : r,
+          r.key === 'india'
+            ? { ...r, state: 'archived' as const }
+            : r.key === 'ksa'
+              ? { ...r, label: { en: 'Saudi Arabia' } }
+              : r,
         ),
-        { key: 'eu', label: { en: 'EU' }, retired: false },
+        { key: 'eu', label: { en: 'EU' }, state: 'published' as const },
       ],
     };
     const changes = catalogueDiff(v1, after);

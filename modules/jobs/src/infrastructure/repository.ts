@@ -1,7 +1,8 @@
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { and, asc, count, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { JobStore } from '../application/jobs.ts';
+import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
 import { competency, job, jobInScope, publicJob, rubricVersion } from './schema.ts';
 
@@ -314,6 +315,45 @@ export async function countJobs(tx: Tx, workspaceId: string): Promise<number> {
   await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
   const [found] = await tx.select({ n: count() }).from(job).where(eq(job.workspaceId, workspaceId));
   return found?.n ?? 0;
+}
+
+/**
+ * What the workspace's jobs use of the catalogue (AIV-P1-555, ADR-012 point 6): jobs per job type, and jobs per pack and
+ * per pack competency (by the name the rubric holds), with the job scope set to all for this transaction only. Counts
+ * keyed by the catalogue's own keys; no title, name or text of the workspace leaves.
+ */
+export async function catalogueUse(tx: Tx, workspaceId: string): Promise<WorkspaceUse> {
+  await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+  const types = await tx
+    .select({ key: job.jobType, n: count() })
+    .from(job)
+    .where(eq(job.workspaceId, workspaceId))
+    .groupBy(job.jobType);
+  const name = sql<string>`regexp_replace(lower(btrim(${competency.name})), '[[:space:]]+', ' ', 'g')`;
+  const jobs = sql<number>`count(distinct ${rubricVersion.jobId})::int`;
+  const fromPacks = tx
+    .select({ pack: competency.packKey, name, n: jobs })
+    .from(competency)
+    .innerJoin(
+      rubricVersion,
+      and(eq(rubricVersion.workspaceId, competency.workspaceId), eq(rubricVersion.id, competency.rubricVersionId)),
+    )
+    .where(and(eq(competency.workspaceId, workspaceId), isNotNull(competency.packKey)));
+  const byCompetency = await fromPacks.groupBy(competency.packKey, name);
+  const byPack = await tx
+    .select({ pack: competency.packKey, n: jobs })
+    .from(competency)
+    .innerJoin(
+      rubricVersion,
+      and(eq(rubricVersion.workspaceId, competency.workspaceId), eq(rubricVersion.id, competency.rubricVersionId)),
+    )
+    .where(and(eq(competency.workspaceId, workspaceId), isNotNull(competency.packKey)))
+    .groupBy(competency.packKey);
+  return {
+    jobTypes: Object.fromEntries(types.map((r) => [r.key, r.n])),
+    packs: Object.fromEntries(byPack.map((r) => [r.pack ?? '', r.n])),
+    competencies: Object.fromEntries(byCompetency.map((r) => [`${r.pack}:${r.name}`, r.n])),
+  };
 }
 
 /**

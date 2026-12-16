@@ -34,7 +34,7 @@ import {
   Textarea,
   type DataTableColumn,
 } from '@credalent/ui';
-import { Check, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import {
   RUBRIC_MAX,
   isSuggestion,
@@ -355,6 +355,9 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
                   >
                     {pack ? pack.label : t('noIndustry')}
                   </Button>
+                  {pack?.deprecated && (
+                    <Chip icon={<TriangleAlert aria-hidden="true" className="size-3.5" />}>{t('deprecated')}</Chip>
+                  )}
                 </li>
               ))}
             </ul>
@@ -536,6 +539,9 @@ function CompetencyCell({ row }: { row: Row }) {
     <div className="flex max-w-xl flex-col items-start gap-1">
       {row.origin === 'suggested_by_aivera' && <Chip>{t('suggestedBy')}</Chip>}
       {row.packLabel && <Chip>{t('fromPack', { industry: row.packLabel })}</Chip>}
+      {row.deprecated && (
+        <Chip icon={<TriangleAlert aria-hidden="true" className="size-3.5" />}>{t('deprecated')}</Chip>
+      )}
       <span className="font-bold text-text">{row.name || t('newCompetency')}</span>
       {nameError}
       {row.evidenceExpected && (

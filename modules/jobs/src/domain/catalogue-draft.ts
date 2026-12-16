@@ -3,6 +3,10 @@
 import { z } from 'zod';
 import {
   CATALOGUE_KEY,
+  ENTRY_STATES,
+  isOffered,
+  nameKey,
+  type EntryState,
   type CatalogueCompetency,
   type CatalogueHint,
   type CatalogueJobType,
@@ -33,10 +37,10 @@ export type CatalogueDraft = EditorVersion & {
 export type CatalogueEditorView = { readonly published: EditorVersion; readonly draft: CatalogueDraft | null };
 
 /** The status word an entry shows in the editor (operator-console.md, catalogue editor layout). */
-export type EntryStatus = 'live' | 'changed' | 'new' | 'retired';
+export type EntryStatus = 'live' | 'changed' | 'new' | 'draft' | 'deprecated' | 'archived';
 
-const status = <T>(draft: T & { retired: boolean }, published: T | undefined): EntryStatus => {
-  if (draft.retired) return 'retired';
+const status = <T>(draft: T & { state: EntryState }, published: T | undefined): EntryStatus => {
+  if (draft.state === 'archived' || draft.state === 'deprecated' || draft.state === 'draft') return draft.state;
   if (!published) return 'new';
   return JSON.stringify(published) === JSON.stringify(draft) ? 'live' : 'changed';
 };
@@ -44,11 +48,11 @@ const status = <T>(draft: T & { retired: boolean }, published: T | undefined): E
 export const packStatus = (published: EditorVersion, pack: EditorPack): EntryStatus => {
   const before = published.packs.find((p) => p.key === pack.key);
   return status(
-    { key: pack.key, label: pack.label, retired: pack.retired },
+    { key: pack.key, label: pack.label, state: pack.state },
     before && {
       key: before.key,
       label: before.label,
-      retired: before.retired,
+      state: before.state,
     },
   );
 };
@@ -92,7 +96,7 @@ export const jobTypeStatus = (published: EditorVersion, jobType: CatalogueJobTyp
  */
 export function placeJobType(jobTypes: readonly CatalogueJobType[], key: string, position: number): string[] {
   const rest = jobTypes.filter((t) => t.key !== key);
-  const before = rest.filter((t) => !t.retired)[position];
+  const before = rest.filter(isOffered)[position];
   const at = before ? rest.indexOf(before) : rest.length;
   return [...rest.slice(0, at).map((t) => t.key), key, ...rest.slice(at).map((t) => t.key)];
 }
@@ -120,10 +124,14 @@ const filled = (max: number) => z.string().trim().min(1).max(max);
 // Every save names the draft (its version) and the revision it read: a save made on a discarded draft, or before
 // another operator's save, is refused as stale.
 const base = { version: z.int().min(2), revision: z.int().min(0) };
+// A new entry may start as a draft (not offered until published); `duplicateReason` lets a save through that looks like
+// an existing entry (AIV-P1-555).
+const added = { draft: z.boolean().optional(), duplicateReason: z.string().trim().min(10).max(500).optional() };
 
 /** Add a pack (`previousKey` null) or edit one: its key (only while it is new in the draft) and English label. */
 export const draftPackSchema = z.strictObject({
   ...base,
+  ...added,
   previousKey: key.nullable(),
   key,
   label: filled(120),
@@ -136,6 +144,7 @@ export type DraftPackInput = z.infer<typeof draftPackSchema>;
  */
 export const draftCompetencySchema = z.strictObject({
   ...base,
+  ...added,
   packKey: key,
   position: z.int().min(0).nullable(),
   name: filled(200),
@@ -154,6 +163,7 @@ export type DraftCompetencyInput = z.infer<typeof draftCompetencySchema>;
  */
 export const draftJobTypeSchema = z.strictObject({
   ...base,
+  ...added,
   adding: z.boolean(),
   key,
   label: filled(120),
@@ -176,6 +186,7 @@ export type DraftHintInput = z.infer<typeof draftHintSchema>;
  */
 export const draftRegionSchema = z.strictObject({
   ...base,
+  ...added,
   previousKey: regionKey.nullable(),
   key: regionKey,
   label: filled(120),
@@ -190,21 +201,43 @@ export type PublishDraftInput = z.infer<typeof publishDraftSchema>;
 export const discardDraftSchema = z.strictObject(base);
 export type DiscardDraftInput = z.infer<typeof discardDraftSchema>;
 
+/** An entry of any kind, by its address, with `extra` fields: the shape of a retire and of a state change. */
+const entryOf = <E extends z.ZodRawShape>(extra: E) =>
+  z.discriminatedUnion('entry', [
+    z.strictObject({ ...base, ...extra, entry: z.literal('pack'), packKey: key }),
+    z.strictObject({ ...base, ...extra, entry: z.literal('competency'), packKey: key, position: z.int().min(0) }),
+    z.strictObject({
+      ...base,
+      ...extra,
+      entry: z.literal('regionalHint'),
+      packKey: key,
+      region: regionKey,
+      position: z.int().min(0),
+    }),
+    z.strictObject({ ...base, ...extra, entry: z.literal('jobType'), jobTypeKey: key }),
+    z.strictObject({ ...base, ...extra, entry: z.literal('region'), region: regionKey }),
+  ]);
+
 /** Retire an entry, or remove it when it is new in the draft. One shape per entry kind. */
-export const retireEntrySchema = z.discriminatedUnion('entry', [
-  z.strictObject({ ...base, entry: z.literal('pack'), packKey: key }),
-  z.strictObject({ ...base, entry: z.literal('competency'), packKey: key, position: z.int().min(0) }),
-  z.strictObject({
-    ...base,
-    entry: z.literal('regionalHint'),
-    packKey: key,
-    region: regionKey,
-    position: z.int().min(0),
-  }),
-  z.strictObject({ ...base, entry: z.literal('jobType'), jobTypeKey: key }),
-  z.strictObject({ ...base, entry: z.literal('region'), region: regionKey }),
-]);
+export const retireEntrySchema = entryOf({});
 export type RetireEntryInput = z.infer<typeof retireEntrySchema>;
+
+/** Move an entry to another lifecycle state with the operator's reason (AIV-P1-555), at least 10 characters. */
+export const entryStateSchema = entryOf({
+  to: z.enum(ENTRY_STATES),
+  reason: z.string().trim().min(10).max(500),
+});
+export type EntryStateInput = z.infer<typeof entryStateSchema>;
+
+/**
+ * Looks for another entry whose name reads the same without case or extra spaces; `self` is the entry being edited.
+ * shortcut: names only; aliases arrive with AIV-P1-558, then match on them here too.
+ */
+export const findDuplicate = (
+  existing: readonly { readonly id: string; readonly name: string }[],
+  name: string,
+  self: string | null,
+): string | undefined => existing.find((e) => e.id !== self && nameKey(e.name) === nameKey(name))?.name;
 
 /** Why a save was refused; `field` is the form field the message goes under. Never the refused text (AGENTS.md 1.2). */
 export const CATALOGUE_ERROR_CODES = [
@@ -216,6 +249,8 @@ export const CATALOGUE_ERROR_CODES = [
   'key_fixed',
   'pack_retired',
   'entry_retired',
+  'bad_state',
+  'duplicate',
   'job_type',
   'job_type_in_use',
   'core_not_applied',
@@ -239,12 +274,18 @@ export class CatalogueError extends Error {
   readonly field: CatalogueField | undefined;
   /** For `stale`: the operator who saved the draft last, by opaque id. */
   readonly by: string | null;
-  constructor(code: CatalogueErrorCode, detail: { field?: CatalogueField; by?: string | null } = {}) {
+  /** For `duplicate`: the existing entry's name (catalogue data, never what was typed). */
+  readonly duplicateOf: string | null;
+  constructor(
+    code: CatalogueErrorCode,
+    detail: { field?: CatalogueField; by?: string | null; duplicateOf?: string } = {},
+  ) {
     super(`Catalogue draft: ${code}`);
     this.name = 'CatalogueError';
     this.code = code;
     this.field = detail.field;
     this.by = detail.by ?? null;
+    this.duplicateOf = detail.duplicateOf ?? null;
   }
 }
 
@@ -370,11 +411,11 @@ export function assertCompetencyFits(
   kept: readonly string[],
 ) {
   // shortcut: the form does not list a retired job type, so it can be kept but not unticked; list it when operators ask.
-  const offered = new Set([...draft.jobTypes.filter((t) => !t.retired).map((t) => t.key), ...kept]);
+  const offered = new Set([...draft.jobTypes.filter(isOffered).map((t) => t.key), ...kept]);
   if (input.appliesTo.some((t) => !offered.has(t))) throw new CatalogueError('job_type', { field: 'appliesTo' });
   if (input.core.some((t) => !input.appliesTo.includes(t)))
     throw new CatalogueError('core_not_applied', { field: 'core' });
-  const others = pack.competencies.filter((c) => !c.retired && c.position !== input.position);
+  const others = pack.competencies.filter((c) => isOffered(c) && c.position !== input.position);
   if (input.core.some((t) => others.filter((c) => c.core.includes(t)).length >= CORE_LIMIT))
     throw new CatalogueError('core_limit', { field: 'core' });
 }

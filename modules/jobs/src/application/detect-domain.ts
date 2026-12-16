@@ -9,7 +9,7 @@ import {
   regionsNotAboutPeople,
   type Source,
 } from '@credalent/ai';
-import type { CatalogueVersion } from '../domain/catalogue.ts';
+import { isOffered, type CatalogueVersion, type EntryState } from '../domain/catalogue.ts';
 
 // "Detect the job's industry" (AIV-P1-063, ADR-006): runs beside "Draft competencies" (AIV-P1-008) under the same
 // citation contract. The industry is the hiring company's, read from the job's own text: never about a candidate.
@@ -32,8 +32,7 @@ export type DomainDetection = {
 
 const NONE: DomainDetection = { domain: 'none', citations: [], regions: [] };
 
-const offered = (entries: readonly { key: string; retired: boolean }[]) =>
-  entries.filter((e) => !e.retired).map((e) => e.key);
+const offered = (entries: readonly { key: string; state: EntryState }[]) => entries.filter(isOffered).map((e) => e.key);
 
 export function domainDetection(ai: Pick<AiClient, 'generateStructured'>) {
   return {

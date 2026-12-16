@@ -2,8 +2,20 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Checkbox, Dialog, DialogFooter, Input, Label, RadioGroup, Textarea } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import type { FormEvent, ReactNode } from 'react';
 import type { EditorField, EditorViewModel, Refusal } from '../domain/catalogueEditor.ts';
+import { packHref } from '../domain/masterData.ts';
+
+/*
+ * Deviations from the DESIGN.md "Forms (owner, 16 Dec 2026)" rule, recorded for AIV-P1-555 (the page-form rebuild of
+ * these three records is a follow-up, see the PR): a pack, a job type and a competency are still dialogs, though a
+ * record with sections is a page form; no fixed footer bar, no "Unsaved changes" note and no "Leave without saving?"
+ * guard; the 4.5 artboard is not in the repository yet (#1612), so nothing is ported from it; fields still use the
+ * local Field, not the shared one. The duplicate notice and the state dialog are new in this ticket and follow the rule
+ * as far as a dialog can (reason required, error replaces the hint, 44 px controls from the shared inputs).
+ */
 
 /** A refusal in words: the rule it broke, never the refused text. */
 export function RefusalText({ error }: { error: Refusal }) {
@@ -35,7 +47,8 @@ function Field({
   error: Refusal | null;
   children: (aria: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode;
 }) {
-  const refused = error?.field === field;
+  // A duplicate has its own notice with the reason box (DuplicateNotice), not a line under the field.
+  const refused = error?.field === field && error.error !== 'duplicate';
   const describedBy = [hint && `${fieldId(field)}-hint`, refused && errorId(field)].filter(Boolean).join(' ');
   return (
     <div className="flex flex-col gap-1">
@@ -55,6 +68,45 @@ function Field({
           <RefusalText error={error} />
         </p>
       )}
+    </div>
+  );
+}
+
+/** "Looks like <existing>" with a link to it, and the reason the operator must give to go on (AIV-P1-555). */
+function DuplicateNotice({
+  view,
+  href,
+  reason,
+  onReason,
+}: {
+  view: EditorViewModel;
+  href: string;
+  reason: string | undefined;
+  onReason: (reason: string) => void;
+}) {
+  const t = useTranslations('ops.catalogue.editor');
+  const { error } = view;
+  if (error?.error !== 'duplicate') return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p role="alert" className="text-body font-bold text-err-text">
+        {t('errors.looksLike')}{' '}
+        <Link href={href as Route} className="underline underline-offset-2">
+          {error.duplicateOf}
+        </Link>
+      </p>
+      <Label htmlFor="catalogue-duplicate-reason">{t('fields.duplicateReason')}</Label>
+      <Textarea
+        id="catalogue-duplicate-reason"
+        rows={2}
+        maxLength={500}
+        aria-describedby="catalogue-duplicate-reason-hint"
+        value={reason ?? ''}
+        onChange={(event) => onReason(event.target.value)}
+      />
+      <p id="catalogue-duplicate-reason-hint" className="text-meta text-text-2">
+        {t('fields.duplicateReasonHint')}
+      </p>
     </div>
   );
 }
@@ -132,6 +184,12 @@ export function PackFormDialog({ view }: { view: EditorViewModel }) {
               />
             )}
           </Field>
+          <DuplicateNotice
+            view={view}
+            href="/ops/master-data/industry-packs"
+            reason={form.duplicateReason}
+            onReason={(duplicateReason) => view.onPackChange({ duplicateReason })}
+          />
           <Actions view={view} shown={FORM_FIELDS} />
         </form>
       )}
@@ -182,6 +240,12 @@ export function JobTypeFormDialog({ view }: { view: EditorViewModel }) {
               />
             )}
           </Field>
+          <DuplicateNotice
+            view={view}
+            href="/ops/master-data/job-types"
+            reason={form.duplicateReason}
+            onReason={(duplicateReason) => view.onJobTypeChange({ duplicateReason })}
+          />
           <Field field="evidence" label={t('fields.evidence')} error={view.error}>
             {(aria) => (
               <Textarea
@@ -293,6 +357,12 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
               />
             )}
           </Field>
+          <DuplicateNotice
+            view={view}
+            href={packHref(form.packKey)}
+            reason={form.duplicateReason}
+            onReason={(duplicateReason) => view.onCompetencyChange({ duplicateReason })}
+          />
           {(['meaning', 'evidence'] as const).map((field) => (
             <Field key={field} field={field} label={t(`fields.${field}`)} error={view.error}>
               {(aria) => (

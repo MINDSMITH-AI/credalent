@@ -1,4 +1,5 @@
 import type { NewPlatformEntry } from '@credalent/audit';
+import { canMoveEntry, isArchived, type EntryState } from '../domain/catalogue.ts';
 import {
   assertCompetencyFits,
   assertFairCompetency,
@@ -11,17 +12,21 @@ import {
   draftJobTypeSchema,
   draftPackSchema,
   draftRegionSchema,
+  entryStateSchema,
+  findDuplicate,
   isHintNewInDraft,
   isNewInDraft,
   isRegionNewInDraft,
   placeJobType,
   retireEntrySchema,
+  type CatalogueDraft,
   type CatalogueEditorView,
   type DraftCompetencyInput,
   type DraftHintInput,
   type DraftJobTypeInput,
   type DraftPackInput,
   type DraftRegionInput,
+  type EntryStateInput,
   type RetireEntryInput,
 } from '../domain/catalogue-draft.ts';
 
@@ -51,8 +56,8 @@ export type DraftStore = {
     input: Pick<DraftJobTypeInput, 'adding' | 'key' | 'label' | 'evidence' | 'starters'>,
     order: readonly string[],
   ): Promise<void>;
-  /** Marks the entry retired. */
-  retire(version: number, entry: DraftEntry): Promise<void>;
+  /** Sets the entry's lifecycle state. */
+  setState(version: number, entry: DraftEntry, state: EntryState): Promise<void>;
   /** Deletes the entry; a pack with its competencies and hints, a region with its hints. */
   remove(version: number, entry: DraftEntry): Promise<void>;
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
@@ -88,6 +93,27 @@ export const begin = async (
   const view = await store.read();
   if (!view.draft) throw new CatalogueError('no_draft');
   return { ...view, draft: view.draft, version: draft.version, next: draft.revision + 1 };
+};
+/** Refuses a new or renamed entry that reads like another unless the operator gave a reason to go on. */
+const assertNotDuplicate = (
+  existing: readonly { id: string; name: string }[],
+  name: string,
+  self: string | null,
+  renamed: boolean,
+  reason: string | undefined,
+  field: 'name' | 'label',
+) => {
+  const duplicateOf = renamed && !reason ? findDuplicate(existing, name, self) : undefined;
+  if (duplicateOf) throw new CatalogueError('duplicate', { field, duplicateOf });
+};
+/** The entry a retire or state change names, in the draft; undefined when it is not there. */
+const findEntry = (draft: CatalogueDraft, entry: DraftEntry): { state: EntryState } | undefined => {
+  if (entry.entry === 'jobType') return draft.jobTypes.find((t) => t.key === entry.jobTypeKey);
+  if (entry.entry === 'region') return draft.regions.find((r) => r.key === entry.region);
+  const pack = draft.packs.find((p) => p.key === entry.packKey);
+  if (entry.entry === 'pack') return pack;
+  if (entry.entry === 'competency') return pack?.competencies.find((c) => c.position === entry.position);
+  return pack?.hints.find((h) => h.region === entry.region && h.position === entry.position);
 };
 const audit = (operatorId: string, action: NewPlatformEntry['action'], after: Record<string, string | number>) => ({
   actorId: operatorId,
@@ -127,15 +153,25 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         const { previousKey, key } = input;
         const before = previousKey === null ? null : draft.packs.find((p) => p.key === previousKey);
         if (before === undefined) throw new CatalogueError('not_found');
-        if (before?.retired) throw new CatalogueError('entry_retired');
+        if (isArchived(before)) throw new CatalogueError('entry_retired');
         if (previousKey !== key) {
           if (previousKey !== null && !isNewInDraft(published, previousKey))
             throw new CatalogueError('key_fixed', { field: 'key' });
           // The draft holds every key ever published (retired, never deleted), so this also refuses reuse.
           if (draft.packs.some((p) => p.key === key)) throw new CatalogueError('key_taken', { field: 'key' });
         }
+        assertNotDuplicate(
+          draft.packs.map((p) => ({ id: p.key, name: p.label.en })),
+          input.label,
+          previousKey,
+          before?.label.en !== input.label,
+          input.duplicateReason,
+          'label',
+        );
         await store.touch(version, operatorId, now());
         await store.putPack(version, previousKey, { key, label: input.label });
+        if (previousKey === null && input.draft)
+          await store.setState(version, { entry: 'pack', packKey: key }, 'draft');
         await store.recordPlatform(
           audit(operatorId, previousKey === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
             catalogueVersion: version,
@@ -150,18 +186,28 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
     /** Adds or edits a pack competency after the fairness check (ADR-013 point 11) and the core limit. */
     saveDraftCompetency: async (operatorId: string, raw: DraftCompetencyInput): Promise<void> => {
       const parsed = draftCompetencySchema.parse(raw);
-      const { revision: _revision, version: _version, ...input } = parsed;
+      const { revision: _revision, version: _version, draft: asDraft, duplicateReason, ...input } = parsed;
       assertFairCompetency(input);
       return inTransaction(async (store) => {
         const { draft, version, next } = await begin(store, parsed);
         const pack = draft.packs.find((p) => p.key === input.packKey);
         const before = pack?.competencies.find((c) => c.position === input.position);
         if (!pack || (input.position !== null && !before)) throw new CatalogueError('not_found');
-        if (pack.retired) throw new CatalogueError('pack_retired');
-        if (before?.retired) throw new CatalogueError('entry_retired');
+        if (isArchived(pack)) throw new CatalogueError('pack_retired');
+        if (isArchived(before)) throw new CatalogueError('entry_retired');
         assertCompetencyFits(draft, pack, parsed, before?.appliesTo ?? []);
+        assertNotDuplicate(
+          draft.packs.flatMap((p) => p.competencies.map((c) => ({ id: `${p.key}:${c.position}`, name: c.name }))),
+          input.name,
+          before ? `${pack.key}:${before.position}` : null,
+          before?.name !== input.name,
+          duplicateReason,
+          'name',
+        );
         await store.touch(version, operatorId, now());
         const position = await store.putCompetency(version, input);
+        if (input.position === null && asDraft)
+          await store.setState(version, { entry: 'competency', packKey: pack.key, position }, 'draft');
         await store.recordPlatform(
           audit(operatorId, input.position === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
             catalogueVersion: version,
@@ -180,21 +226,38 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
      */
     saveDraftHint: async (operatorId: string, raw: DraftHintInput): Promise<void> => {
       const parsed = draftHintSchema.parse(raw);
-      const { revision: _revision, version: _version, ...input } = parsed;
+      const { revision: _revision, version: _version, draft: asDraft, duplicateReason, ...input } = parsed;
       assertFairHint(input);
       return inTransaction(async (store) => {
         const { draft, version, next } = await begin(store, parsed);
         const pack = draft.packs.find((p) => p.key === input.packKey);
         const region = draft.regions.find((r) => r.key === input.region);
         const before = pack?.hints.find((h) => h.region === input.region && h.position === input.position);
-        if (!pack || !region || region.retired || (input.position !== null && !before))
+        if (!pack || !region || isArchived(region) || (input.position !== null && !before))
           throw new CatalogueError('not_found');
-        if (pack.retired) throw new CatalogueError('pack_retired');
-        if (before?.retired) throw new CatalogueError('entry_retired');
+        if (isArchived(pack)) throw new CatalogueError('pack_retired');
+        if (isArchived(before)) throw new CatalogueError('entry_retired');
         // A hint has no core, so this checks its job types only; a retired one it already had stays on it.
         assertCompetencyFits(draft, pack, { ...parsed, core: [] }, before?.appliesTo ?? []);
+        assertNotDuplicate(
+          // A hint's name repeats across packs and regions on purpose: only the same pack and region is a duplicate.
+          pack.hints
+            .filter((h) => h.region === region.key)
+            .map((h) => ({ id: `${pack.key}:${h.region}:${h.position}`, name: h.name })),
+          input.name,
+          before ? `${pack.key}:${before.region}:${before.position}` : null,
+          before?.name !== input.name,
+          duplicateReason,
+          'name',
+        );
         await store.touch(version, operatorId, now());
         const position = await store.putHint(version, input);
+        if (input.position === null && asDraft)
+          await store.setState(
+            version,
+            { entry: 'regionalHint', packKey: pack.key, region: region.key, position },
+            'draft',
+          );
         await store.recordPlatform(
           audit(operatorId, input.position === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
             catalogueVersion: version,
@@ -220,15 +283,25 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         const { previousKey, key } = input;
         const before = previousKey === null ? null : draft.regions.find((r) => r.key === previousKey);
         if (before === undefined) throw new CatalogueError('not_found');
-        if (before?.retired) throw new CatalogueError('entry_retired');
+        if (isArchived(before)) throw new CatalogueError('entry_retired');
         if (previousKey !== key) {
           if (previousKey !== null && !isRegionNewInDraft(published, previousKey))
             throw new CatalogueError('key_fixed', { field: 'key' });
           // The draft holds every region ever published (retired, never deleted), so this also refuses reuse.
           if (draft.regions.some((r) => r.key === key)) throw new CatalogueError('key_taken', { field: 'key' });
         }
+        assertNotDuplicate(
+          draft.regions.map((r) => ({ id: r.key, name: r.label.en })),
+          input.label,
+          previousKey,
+          before?.label.en !== input.label,
+          input.duplicateReason,
+          'label',
+        );
         await store.touch(version, operatorId, now());
         await store.putRegion(version, previousKey, { key, label: input.label });
+        if (previousKey === null && input.draft)
+          await store.setState(version, { entry: 'region', region: key }, 'draft');
         await store.recordPlatform(
           audit(operatorId, previousKey === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
             catalogueVersion: version,
@@ -255,9 +328,19 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           // Every version, not only the draft: a key any version still holds is never reused, retired ones included.
           if (await store.jobTypeKeyUsed(input.key)) throw new CatalogueError('key_taken', { field: 'key' });
         } else if (!before) throw new CatalogueError('not_found');
-        else if (before.retired) throw new CatalogueError('entry_retired');
+        else if (isArchived(before)) throw new CatalogueError('entry_retired');
+        assertNotDuplicate(
+          draft.jobTypes.map((t) => ({ id: t.key, name: t.label.en })),
+          input.label,
+          input.key,
+          input.adding || before?.label.en !== input.label,
+          input.duplicateReason,
+          'label',
+        );
         await store.touch(version, operatorId, now());
         await store.putJobType(version, input, placeJobType(draft.jobTypes, input.key, input.position));
+        if (input.adding && input.draft)
+          await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, 'draft');
         await store.recordPlatform(
           audit(operatorId, input.adding ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
             catalogueVersion: version,
@@ -282,7 +365,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (entry.entry === 'jobType') {
           const target = draft.jobTypes.find((t) => t.key === entry.jobTypeKey);
           if (!target) throw new CatalogueError('not_found');
-          if (target.retired) throw new CatalogueError('entry_retired');
+          if (isArchived(target)) throw new CatalogueError('entry_retired');
           removed = !published.jobTypes.some((t) => t.key === entry.jobTypeKey);
           // A removed key must leave no pack entry pointing at it; a retired one stays readable, so it may.
           const used = draft.packs.some((p) =>
@@ -292,7 +375,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         } else if (entry.entry === 'region') {
           const target = draft.regions.find((r) => r.key === entry.region);
           if (!target) throw new CatalogueError('not_found');
-          if (target.retired) throw new CatalogueError('entry_retired');
+          if (isArchived(target)) throw new CatalogueError('entry_retired');
           // A retired region keeps its row and hints; recruiters keep it until publish (ADR-013 point 16).
           removed = isRegionNewInDraft(published, entry.region);
         } else {
@@ -307,16 +390,16 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           if (!target) throw new CatalogueError('not_found');
           // A retired region's hints stay as they are until publish, like the region (AIV-P2-059).
           const regionRetired =
-            entry.entry === 'regionalHint' && draft.regions.some((r) => r.key === entry.region && r.retired);
-          if (target.retired || regionRetired) throw new CatalogueError('entry_retired');
-          if (entry.entry !== 'pack' && pack?.retired) throw new CatalogueError('pack_retired');
+            entry.entry === 'regionalHint' && draft.regions.some((r) => r.key === entry.region && isArchived(r));
+          if (isArchived(target) || regionRetired) throw new CatalogueError('entry_retired');
+          if (entry.entry !== 'pack' && isArchived(pack)) throw new CatalogueError('pack_retired');
           removed =
             entry.entry === 'regionalHint'
               ? isHintNewInDraft(published, entry.packKey, entry.region, entry.position)
               : isNewInDraft(published, entry.packKey, position);
         }
         await store.touch(version, operatorId, now());
-        await (removed ? store.remove(version, entry) : store.retire(version, entry));
+        await (removed ? store.remove(version, entry) : store.setState(version, entry, 'archived'));
         await store.recordPlatform(
           audit(operatorId, removed ? 'catalogue.entry_removed' : 'catalogue.entry_retired', {
             catalogueVersion: version,
@@ -325,6 +408,34 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           }),
         );
         return removed ? 'removed' : 'retired';
+      });
+    },
+
+    /**
+     * Moves an entry along its lifecycle (AIV-P1-555): draft to published or archived, published to deprecated or
+     * archived, deprecated back to published or on to archived; archived is final (`bad_state` otherwise). The reason
+     * goes in the audit entry. Jobs that use the entry keep it: they hold its name and the version they were seeded from.
+     */
+    setEntryState: async (operatorId: string, raw: EntryStateInput): Promise<void> => {
+      const parsed = entryStateSchema.parse(raw);
+      const { revision: _revision, version: _version, to, reason, ...entry } = parsed;
+      return inTransaction(async (store) => {
+        const { draft, version, next } = await begin(store, parsed);
+        const target = findEntry(draft, entry);
+        if (!target) throw new CatalogueError('not_found');
+        if (!canMoveEntry(target.state, to)) throw new CatalogueError('bad_state');
+        await store.touch(version, operatorId, now());
+        await store.setState(version, entry, to);
+        await store.recordPlatform({
+          ...audit(operatorId, 'catalogue.entry_edited', {
+            catalogueVersion: version,
+            revision: next,
+            fromState: target.state,
+            toState: to,
+            ...entry,
+          }),
+          note: reason,
+        });
       });
     },
   };

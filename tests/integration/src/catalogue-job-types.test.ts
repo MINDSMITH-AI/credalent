@@ -95,7 +95,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
       evidence: { en: 'Threat models, security reviews, fixed vulnerabilities' },
       starterCompetencies: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
       codeAnchors: {},
-      retired: false,
+      state: 'published',
     });
     // Not in any pack until the competency form adds it (AIV-P2-045).
     const { draft } = await editor.getEditor();
@@ -167,7 +167,7 @@ describe('Feature: Edit job types in a catalogue draft', () => {
         jobTypeKey: 'technical_writing_support',
       }),
     ).toBe('retired');
-    expect(await draftJobType('technical_writing_support')).toMatchObject({ retired: true });
+    expect(await draftJobType('technical_writing_support')).toMatchObject({ state: 'archived' });
     expect(await lastEntry()).toMatchObject({
       action: 'catalogue.entry_retired',
       after: { entry: 'jobType', jobTypeKey: 'technical_writing_support' },

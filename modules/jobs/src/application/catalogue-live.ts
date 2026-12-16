@@ -24,6 +24,7 @@ export type LiveEditor = Pick<
   | 'saveDraftRegion'
   | 'saveDraftJobType'
   | 'retireDraftEntry'
+  | 'setEntryState'
 >;
 
 /** The editor's saves, each live at once. `input.version` is the published version the page showed. */
@@ -35,7 +36,7 @@ export function catalogueLive({
   now: () => Date;
 }): LiveEditor {
   const live =
-    <I extends { version: number; revision: number }, R>(
+    <I extends { version: number; revision: number; reason?: string }, R>(
       save: (editor: Editor) => (operatorId: string, input: I) => Promise<R>,
     ) =>
     (operatorId: string, input: I): Promise<R> =>
@@ -67,11 +68,12 @@ export function catalogueLive({
         const changes = catalogueDiff(published, draft);
         // Saved as it already was: no empty version in the history. Throwing rolls the whole transaction back.
         if (changes.length === 0) throw new CatalogueError('no_changes');
-        await store.publish(version, { operatorId, at: now(), reason: LIVE_REASON });
+        const reason = input.reason ?? LIVE_REASON;
+        await store.publish(version, { operatorId, at: now(), reason });
         await store.recordPlatform({
           actorId: operatorId,
           action: 'catalogue.published',
-          note: LIVE_REASON,
+          note: reason,
           after: {
             catalogueVersion: version,
             publishedVersion: published.version,
@@ -88,5 +90,6 @@ export function catalogueLive({
     saveDraftRegion: live((e) => e.saveDraftRegion),
     saveDraftJobType: live((e) => e.saveDraftJobType),
     retireDraftEntry: live((e) => e.retireDraftEntry),
+    setEntryState: live((e) => e.setEntryState),
   };
 }

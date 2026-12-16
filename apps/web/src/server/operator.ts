@@ -19,12 +19,15 @@ import type { Tx } from '@credalent/db';
 import type {
   CatalogueEditor,
   CatalogueEditorView,
+  CatalogueUsageReads,
+  CatalogueUse,
   CatalogueVersionDetail,
   DraftCompetencyInput,
   DraftEval,
   EvalRunRecord,
   DraftJobTypeInput,
   DraftPackInput,
+  EntryStateInput,
   EvalRequestInput,
   FlaggedListing,
   JobCounts,
@@ -33,9 +36,14 @@ import type {
   ModerationDecisionInput,
   RetireEntryInput,
 } from '@credalent/jobs';
-import { SEED_ACTOR } from '@credalent/jobs';
+import { mergeUse, SEED_ACTOR } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { createCatalogueEditor, createJobCounts, createListingModeration } from '@credalent/jobs/composition';
+import {
+  createCatalogueEditor,
+  createCatalogueUsage,
+  createJobCounts,
+  createListingModeration,
+} from '@credalent/jobs/composition';
 import {
   STATUS_CHANGES,
   type AiBudgetConsole,
@@ -471,6 +479,29 @@ export async function saveCatalogueCompetency(input: DraftCompetencyInput): Prom
 export async function saveCatalogueJobType(input: DraftJobTypeInput): Promise<void> {
   const { userId } = await platformOperator();
   await catalogueEditor().live.saveDraftJobType(userId, input);
+}
+
+/** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555). Throws `CatalogueError`. */
+export async function setCatalogueEntryState(input: EntryStateInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await catalogueEditor().live.setEntryState(userId, input);
+}
+
+let usage: CatalogueUsageReads | undefined;
+
+/**
+ * Where each definition is used, added up over every workspace (AIV-P1-555, ADR-012 point 6): each workspace is read in
+ * its own withWorkspace(<it>) as the app role and only counts come back, never a workspace, job or candidate name.
+ * Checks the policy itself too.
+ */
+export async function catalogueUsage(): Promise<CatalogueUse> {
+  await platformOperator();
+  const usageReads = (usage ??= createCatalogueUsage(getDb()));
+  const [perWorkspace, { published }] = await Promise.all([
+    allWorkspaces().then((all) => Promise.all(all.map(({ id }) => usageReads.workspaceUse(id)))),
+    catalogueEditor().getEditor(),
+  ]);
+  return mergeUse(perWorkspace, published);
 }
 
 export async function retireCatalogueEntry(input: RetireEntryInput): Promise<'retired' | 'removed'> {

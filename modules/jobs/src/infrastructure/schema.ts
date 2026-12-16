@@ -29,7 +29,7 @@ import {
   WORK_PATTERNS,
   type PublicListing,
 } from '../domain/job.ts';
-import { CATALOGUE_STATUSES, type CodeAnchors, type Labels } from '../domain/catalogue.ts';
+import { CATALOGUE_STATUSES, ENTRY_STATES, type CodeAnchors, type Labels } from '../domain/catalogue.ts';
 import { EVAL_RUN_STATUSES } from '../domain/catalogue-eval.ts';
 import { MODERATION_DECISIONS } from '../domain/moderation.ts';
 
@@ -328,6 +328,7 @@ const hasEnglish = (column: AnyPgColumn): SQL =>
   // coalesce: a missing `en` makes the test NULL, which a check constraint would pass.
   sql`coalesce(jsonb_typeof(${column}->'en') = 'string' and btrim(${column}->>'en') <> '', false)`;
 const filled = (column: AnyPgColumn): SQL => sql`btrim(${column}) <> ''`;
+const stateCheck = (column: AnyPgColumn): SQL => sql`${column} in ('draft', 'published', 'deprecated', 'archived')`;
 
 export const catalogueVersion = jobs.table(
   'catalogue_version',
@@ -381,13 +382,14 @@ export const catalogueJobType = jobs.table(
     starterCompetencies: text('starter_competencies').array().notNull(),
     // Code anchors per starter competency name (AIV-P1-190); validated at publish (validCodeAnchors).
     codeAnchors: jsonb('code_anchors').$type<Record<string, CodeAnchors>>().notNull().default({}),
-    retired: boolean().notNull().default(false),
+    state: text({ enum: ENTRY_STATES }).notNull().default('published'),
   },
   (t) => [
     primaryKey({ name: 'catalogue_job_type_pkey', columns: [t.version, t.key] }),
     check('catalogue_job_type_key_check', isKey(t.key)),
     check('catalogue_job_type_label_check', sql`${hasEnglish(t.label)} and ${hasEnglish(t.evidence)}`),
     check('catalogue_job_type_starters_check', sql`cardinality(${t.starterCompetencies}) = 4`),
+    check('catalogue_job_type_state_check', stateCheck(t.state)),
   ],
 );
 
@@ -398,7 +400,7 @@ export const catalogueRegion = jobs.table(
     key: text().notNull(),
     position: integer().notNull(),
     label: jsonb().$type<Labels>().notNull(),
-    retired: boolean().notNull().default(false),
+    state: text({ enum: ENTRY_STATES }).notNull().default('published'),
   },
   (t) => [
     primaryKey({ name: 'catalogue_region_pkey', columns: [t.version, t.key] }),
@@ -408,6 +410,7 @@ export const catalogueRegion = jobs.table(
       sql`${t.key} ~ '^[a-z][a-z0-9_]{1,47}$' and ${t.key} not in ('none', 'several', 'other')`,
     ),
     check('catalogue_region_label_check', hasEnglish(t.label)),
+    check('catalogue_region_state_check', stateCheck(t.state)),
   ],
 );
 
@@ -418,12 +421,13 @@ export const cataloguePack = jobs.table(
     key: text().notNull(),
     position: integer().notNull(),
     label: jsonb().$type<Labels>().notNull(),
-    retired: boolean().notNull().default(false),
+    state: text({ enum: ENTRY_STATES }).notNull().default('published'),
   },
   (t) => [
     primaryKey({ name: 'catalogue_pack_pkey', columns: [t.version, t.key] }),
     check('catalogue_pack_key_check', isKey(t.key)),
     check('catalogue_pack_label_check', hasEnglish(t.label)),
+    check('catalogue_pack_state_check', stateCheck(t.state)),
   ],
 );
 
@@ -442,14 +446,15 @@ const skill = () => ({
   appliesTo: text('applies_to').array().notNull(),
   levelNeeded: integer('level_needed').notNull(),
   type: text({ enum: ['desirable'] }).notNull(),
-  retired: boolean().notNull().default(false),
+  state: text({ enum: ENTRY_STATES }).notNull().default('published'),
 });
 
-type SkillColumns = Record<'name' | 'meaning' | 'evidence' | 'levelNeeded' | 'type', AnyPgColumn>;
+type SkillColumns = Record<'name' | 'meaning' | 'evidence' | 'levelNeeded' | 'type' | 'state', AnyPgColumn>;
 const skillChecks = (table: string, t: SkillColumns) => [
   check(`${table}_text_check`, sql`${filled(t.name)} and ${filled(t.meaning)} and ${filled(t.evidence)}`),
   check(`${table}_level_check`, sql`${t.levelNeeded} in (2, 3)`),
   check(`${table}_type_check`, sql`${t.type} = 'desirable'`),
+  check(`${table}_state_check`, stateCheck(t.state)),
 ];
 
 // At most 4 core competencies per job type per pack spans rows: the editor checks it (AIV-P2-045), a test checks v1.

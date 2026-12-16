@@ -14,6 +14,7 @@ import type {
   SaveRubricInput,
 } from '../application/jobs.ts';
 import type { CatalogueVersion, CompetencyCodeAnchors } from '../domain/catalogue.ts';
+import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { DraftEval, EvalRequestInput, EvalRunRecord } from '../domain/catalogue-eval.ts';
 import type {
   CatalogueEditorView,
@@ -23,6 +24,7 @@ import type {
   DraftJobTypeInput,
   DraftPackInput,
   DraftRegionInput,
+  EntryStateInput,
   PublishDraftInput,
   RetireEntryInput,
 } from '../domain/catalogue-draft.ts';
@@ -43,8 +45,15 @@ import type { ApplyCompetency } from '../domain/apply.ts';
 import type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 import type { ListingFlag, ModerationDecisionInput } from '../domain/moderation.ts';
 
+export { competencyUseKey, dependents, mergeUse, NO_USE } from '../domain/catalogue-usage.ts';
+export type { CatalogueUse, Use, WorkspaceUse } from '../domain/catalogue-usage.ts';
 export {
+  canMoveEntry,
   CATALOGUE_KEY,
+  ENTRY_STATES,
+  ENTRY_TRANSITIONS,
+  isArchived,
+  isOffered,
   isRegionalHint,
   jobTypeLabel,
   nameKey,
@@ -62,6 +71,7 @@ export type {
   CatalogueVersion,
   CodeAnchors,
   CompetencyCodeAnchors,
+  EntryState,
   Labels,
   PackForJobType,
 } from '../domain/catalogue.ts';
@@ -82,6 +92,7 @@ export {
   packStatus,
   publishDraftSchema,
   regionStatus,
+  entryStateSchema,
   retireEntrySchema,
 } from '../domain/catalogue-draft.ts';
 export { catalogueDiff } from '../domain/catalogue-diff.ts';
@@ -99,6 +110,7 @@ export type {
   EditorCompetency,
   EditorHint,
   EditorVersion,
+  EntryStateInput,
   EntryStatus,
   PublishDraftInput,
   RetireEntryInput,
@@ -476,6 +488,11 @@ export interface CatalogueEditor {
    */
   retireDraftEntry(operatorId: string, input: RetireEntryInput): Promise<'retired' | 'removed'>;
   /**
+   * Moves an entry along its lifecycle with a reason (AIV-P1-555): draft, published, deprecated, archived (final);
+   * `bad_state` for a move not allowed. Audited with the reason (`catalogue.entry_edited`).
+   */
+  setEntryState(operatorId: string, input: EntryStateInput): Promise<void>;
+  /**
    * "Run the eval" (AIV-P2-048, ADR-013 point 12): starts a run on the draft's current content and queues its worker
    * job (`CatalogueEvalRequested.v1`). `eval_running` while another run on the draft is running.
    * `catalogue.eval_requested`.
@@ -503,6 +520,7 @@ export interface CatalogueEditor {
     | 'saveDraftRegion'
     | 'saveDraftJobType'
     | 'retireDraftEntry'
+    | 'setEntryState'
   >;
   /** The newest eval runs of every draft, newest first (at most 50). */
   listEvalRuns(): Promise<EvalRunRecord[]>;
@@ -577,6 +595,15 @@ export interface ApplyReads {
 export interface JobCounts {
   /** Every job of the workspace, any stage; 0 for an unknown workspace. */
   countJobs(workspaceId: string): Promise<number>;
+}
+
+/**
+ * Which catalogue definitions a workspace's jobs use (AIV-P1-555), for `/ops` only: counts keyed by the catalogue's own
+ * keys, never a job's title or a rubric's words. Runs inside withWorkspace(<that workspace>) as the app role. Callers
+ * check the platformOperator policy first and add the workspaces up with `mergeUse`.
+ */
+export interface CatalogueUsageReads {
+  workspaceUse(workspaceId: string): Promise<WorkspaceUse>;
 }
 
 /** A published listing a rule flagged and no person has decided yet (#530): its public words only, and the owner's id. */

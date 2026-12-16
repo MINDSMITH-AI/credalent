@@ -106,8 +106,8 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         return;
       }
       // A new pack's key changes: the row under the new key first, its entries moved to it, then the old row goes.
-      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, retired)
-        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), retired
+      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, state)
+        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state
         from jobs.catalogue_pack where version = ${version} and key = ${previousKey}`);
       for (const table of children)
         await tx
@@ -135,8 +135,8 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         return;
       }
       // A new region's key changes: the row under the new key first, its hints moved to it, then the old row goes.
-      await tx.execute(sql`insert into jobs.catalogue_region (version, key, position, label, retired)
-        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), retired
+      await tx.execute(sql`insert into jobs.catalogue_region (version, key, position, label, state)
+        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state
         from jobs.catalogue_region where version = ${version} and key = ${previousKey}`);
       await tx.update(catalogueRegionalHint).set({ region: key }).where(regionHints(version, previousKey));
       await tx.delete(catalogueRegion).where(regionRow(version, previousKey));
@@ -230,29 +230,26 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
       return row.position;
     },
 
-    async retire(version, entry) {
+    async setState(version, entry, state) {
+      const set = { state };
       if (entry.entry === 'regionalHint') {
         await tx
           .update(catalogueRegionalHint)
-          .set({ retired: true })
+          .set(set)
           .where(hint(version, entry.packKey, entry.region, entry.position));
-        return;
+      } else if (entry.entry === 'jobType') {
+        await tx.update(catalogueJobType).set(set).where(jobType(version, entry.jobTypeKey));
+      } else if (entry.entry === 'region') {
+        // Its hints are not touched: they read back as archived through their region (ADR-013 point 16).
+        await tx.update(catalogueRegion).set(set).where(regionRow(version, entry.region));
+      } else if (entry.entry === 'pack') {
+        await tx.update(cataloguePack).set(set).where(pack(version, entry.packKey));
+      } else {
+        await tx
+          .update(cataloguePackCompetency)
+          .set(set)
+          .where(competency(version, entry.packKey, entry.position));
       }
-      if (entry.entry === 'jobType') {
-        await tx.update(catalogueJobType).set({ retired: true }).where(jobType(version, entry.jobTypeKey));
-        return;
-      }
-      if (entry.entry === 'region') {
-        // Its hints are not touched: they read back as retired through their region (ADR-013 point 16).
-        await tx.update(catalogueRegion).set({ retired: true }).where(regionRow(version, entry.region));
-        return;
-      }
-      await (entry.entry === 'pack'
-        ? tx.update(cataloguePack).set({ retired: true }).where(pack(version, entry.packKey))
-        : tx
-            .update(cataloguePackCompetency)
-            .set({ retired: true })
-            .where(competency(version, entry.packKey, entry.position)));
     },
 
     async remove(version, entry) {
