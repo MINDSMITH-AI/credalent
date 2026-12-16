@@ -308,9 +308,9 @@ describe('Scenario Outline: Roles that may not create jobs are refused', () => {
 describe('list_job_types', () => {
   it('lists the ten job types the catalogue offers, each with its id', async () => {
     const result = await listJobTypes.call(caller(), {});
-    const { jobTypes } = result.structuredContent as { jobTypes: { id: string; name: string }[] };
+    const { jobTypes } = result.structuredContent as { jobTypes: { id: string; name: string; deprecated: boolean }[] };
     expect(jobTypes).toHaveLength(10);
-    expect(jobTypes[0]).toEqual({ id: 'software_engineering', name: 'Software engineering' });
+    expect(jobTypes[0]).toEqual({ id: 'software_engineering', name: 'Software engineering', deprecated: false });
     expect(text(result)).toContain('Software engineering (software_engineering)');
   });
 });

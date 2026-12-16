@@ -55,7 +55,7 @@ export type FieldControlProps = { id: string; 'aria-describedby'?: string; 'aria
 export type FieldProps = {
   /** Always visible, above the control; a placeholder is only an example. */
   label: ReactNode;
-  /** The format, when it is not obvious (13 px, text-3). */
+  /** The format, when it is not obvious (13 px, text-3). Replaced by `error` while there is one. */
   help?: ReactNode;
   /** What to enter, not what went wrong; shown with an icon and wired to the control as invalid. */
   error?: ReactNode;
@@ -64,10 +64,31 @@ export type FieldProps = {
   children: (control: FieldControlProps) => ReactNode;
 };
 
+/** An error line: alert icon, then a message that says how to fix it. For a control Field cannot wrap (a grid row). */
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="flex items-center gap-1.5 text-meta font-bold text-err-text">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        className="size-4 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <circle cx="8" cy="8" r="6.25" />
+        <path d="M8 4.75v4M8 11v.25" />
+      </svg>
+      {children}
+    </p>
+  );
+}
+
 /** Credalent Design System field: label above, the control, a help line, an error line wired by aria-describedby. */
 export function Field({ label, help, error, className, children }: FieldProps) {
   const id = useId();
-  const describedBy = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ');
+  // The error replaces the help line (DESIGN.md Forms), so only one of them is on the page and described.
+  const describedBy = error ? `${id}-error` : help ? `${id}-help` : '';
   return (
     <div className={cx('flex flex-col gap-1.5', className)}>
       <Label htmlFor={id}>{label}</Label>
@@ -76,27 +97,12 @@ export function Field({ label, help, error, className, children }: FieldProps) {
         ...(describedBy && { 'aria-describedby': describedBy }),
         ...(error && { 'aria-invalid': true as const }),
       })}
-      {help && (
+      {help && !error && (
         <p id={`${id}-help`} className="text-meta text-text-3">
           {help}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="flex items-center gap-1.5 text-meta font-bold text-err-text">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            className="size-4 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          >
-            <circle cx="8" cy="8" r="6.25" />
-            <path d="M8 4.75v4M8 11v.25" />
-          </svg>
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }

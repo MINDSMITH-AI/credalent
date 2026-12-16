@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isRegionalHint,
+  jobTypeChoices,
   packForJobType,
   type CatalogueHint,
   type CataloguePack,
@@ -282,5 +283,21 @@ describe('Retired entries (ADR-013 point 6, AIV-P2-044)', () => {
   it('still count as regional hints, so a retired hint kept in a rubric can never become mandatory', () => {
     const retired = retiring((p) => ({ ...p, hints: p.hints.map((h) => ({ ...h, state: 'archived' as const })) }));
     expect(isRegionalHint(retired, 'cbuae payment and  stored-value rules')).toBe(true);
+  });
+});
+
+// AIV-P1-568: the one list every job type picker (sign-up, hiring focus, marketing, connector) shows.
+describe('jobTypeChoices', () => {
+  it('flags a deprecated job type, keeps a published one plain and leaves an archived one out', () => {
+    const [first, second, third] = CATALOGUE_V1.jobTypes;
+    if (!first || !second || !third) throw new Error('the fixture holds at least three job types');
+    const catalogue = {
+      ...CATALOGUE_V1,
+      jobTypes: [first, { ...second, state: 'deprecated' as const }, { ...third, state: 'archived' as const }],
+    };
+    expect(jobTypeChoices(catalogue)).toEqual([
+      { key: first.key, label: first.label.en, evidence: first.evidence.en, deprecated: false },
+      { key: second.key, label: second.label.en, evidence: second.evidence.en, deprecated: true },
+    ]);
   });
 });

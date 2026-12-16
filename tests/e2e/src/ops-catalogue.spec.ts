@@ -67,19 +67,29 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: 'This area is for Credalent’s platform team.' }),
   ).toBeVisible();
   expect(await response?.text()).not.toMatch(/Payments and fintech|Job types/);
+  // AIV-P1-568: the record forms are refused the same way.
+  for (const path of ['/job-types/new', '/industry-packs/new', '/industry-packs/telecom/competencies/new']) {
+    expect((await page.goto(`/ops/master-data${path}`))?.status()).toBe(403);
+  }
 });
 
 test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
   await openMasterData(page, '/job-types');
-  await page.getByRole('button', { name: 'Add a job type' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a job type' });
-  await dialog.getByLabel('Key').fill('cloud_security');
-  await dialog.getByLabel('English label').fill('Cloud security');
-  await dialog.getByLabel('Evidence that counts').fill('Cloud security reviews and fixed misconfigurations');
+  await page.getByRole('link', { name: 'Add a job type' }).click();
+  await page.getByLabel('Key').fill('cloud_security');
+  await page.getByLabel('English label').fill('Cloud security');
+  await page.getByLabel('Evidence that counts').fill('Cloud security reviews and fixed misconfigurations');
   for (const [i, starter] of ['Cloud IAM', 'Network policy', 'Audit logging', 'Ex-Big Four experience'].entries())
-    await dialog.getByLabel(`Starter competency ${i + 1}`).fill(starter);
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('A competency is something evidence can show, never an employer.');
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByLabel(`Starter competency ${i + 1}`).fill(starter);
+  await page.getByLabel('Reason for this version').fill('A cloud security job type');
+  await page.getByRole('button', { name: 'Publish version' }).click();
+  await expect(page.getByText('A competency is something evidence can show, never an employer.')).toBeVisible();
+  // Nothing was saved, and leaving after typing asks first (AIV-P1-568).
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page
+    .getByRole('dialog', { name: 'Leave without saving?' })
+    .getByRole('button', { name: 'Discard changes' })
+    .click();
+  await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
   await expect(entry(page, 'Cloud security')).toHaveCount(0);
 });

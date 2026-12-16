@@ -17,7 +17,7 @@ import {
 } from '@/features/shell/services/request.ts';
 import { AuthPage, mintMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
-import { offeredJobTypes } from '@credalent/jobs';
+import { jobTypeChoices } from '@credalent/jobs';
 import { CATCH_ALL_FOCUS, companyFromEmail } from '@/features/workspace-signup/domain/signup.ts';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
@@ -65,7 +65,10 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
         <CreateWorkspace
           company={user ? companyFromEmail(user.email) : ''}
           focusOptions={[
-            ...offeredJobTypes(catalogue).map((j) => ({ value: j.key, label: j.label.en })),
+            ...jobTypeChoices(catalogue).map((j) => ({
+              value: j.key,
+              label: j.deprecated ? t('jobNew.deprecatedOption', { label: j.label }) : j.label,
+            })),
             ...CATCH_ALL_FOCUS.map((value) => ({ value, label: t(`signup.focus.${value}`) })),
           ]}
           labels={{

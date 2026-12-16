@@ -2,6 +2,7 @@
 // what a save answers. Pure (ADR-003). The input schemas and rules are the jobs module's; the server checks them again.
 import {
   catalogueDiff,
+  competencyUseKey,
   dependents,
   NO_USE,
   ENTRY_STATES,
@@ -15,12 +16,12 @@ import {
   isOffered,
   jobTypeStatus,
   packStatus,
-  retireEntrySchema,
+  hintStatus,
+  regionStatus,
   type CatalogueChange,
   type CatalogueEditorView,
   type CatalogueErrorCode,
   type CatalogueField,
-  type DraftCompetencyInput,
   type EditorCompetency,
   type CatalogueUse,
   type Use,
@@ -30,7 +31,7 @@ import {
 } from '@credalent/jobs';
 import type { ZodError } from 'zod';
 
-export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, entryStateSchema, retireEntrySchema };
+export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, entryStateSchema };
 export type { EntryStatus } from '@credalent/jobs';
 
 export type CompetencyRow = Pick<
@@ -57,6 +58,19 @@ export type JobTypeRow = {
   dependents: number;
 };
 
+/** A region as the Regions list shows it, with how many regional hints rest on it. */
+export type RegionRow = { key: string; label: string; status: EntryStatus; hints: number };
+/** A regional hint as the Regions list shows it: its kit, its region and its place among them. */
+export type HintRow = {
+  packKey: string;
+  packLabel: string;
+  region: string;
+  regionLabel: string;
+  position: number;
+  name: string;
+  status: EntryStatus;
+};
+
 /** The draft's version and revision name it in every save, so a save on another draft or an older copy is stale. */
 export type DraftModel = {
   version: number;
@@ -66,6 +80,9 @@ export type DraftModel = {
   /** Every job type of the draft in Add a job order, for the job type list (AIV-P2-047). */
   jobTypeEntries: JobTypeRow[];
   packs: PackRow[];
+  /** Every region of the draft, archived ones too (AIV-P1-568: the Regions list changes their state). */
+  regionEntries: RegionRow[];
+  hintEntries: HintRow[];
   /** What the draft changes against the published version: the publish preview's diff (AIV-P2-049). */
   changes: CatalogueChange[];
   /** Where each definition is used, counted over every workspace (AIV-P1-555); empty before the read arrives. */
@@ -113,110 +130,26 @@ export function draftModel(
         removable: isNewInDraft(published, pack.key, c.position),
       })),
     })),
+    regionEntries: draft.regions.map((r) => ({
+      key: r.key,
+      label: r.label.en,
+      status: regionStatus(published, r),
+      hints: draft.packs.reduce((n, p) => n + p.hints.filter((h) => h.region === r.key).length, 0),
+    })),
+    hintEntries: draft.packs.flatMap((p) =>
+      p.hints.map((h) => ({
+        packKey: p.key,
+        packLabel: p.label.en,
+        region: h.region,
+        regionLabel: draft.regions.find((r) => r.key === h.region)?.label.en ?? h.region,
+        position: h.position,
+        name: h.name,
+        status: hintStatus(published, p.key, h),
+      })),
+    ),
     changes: catalogueDiff(published, draft),
     usage,
   };
-}
-
-/** The pack form. `previousKey` null adds one. */
-export type PackForm = {
-  previousKey: string | null;
-  key: string;
-  label: string;
-  keyEditable: boolean;
-  /** Why to go on although the name looks like another entry; empty until the operator is warned. */
-  duplicateReason?: string;
-};
-export const newPackForm = (): PackForm => ({ previousKey: null, key: '', label: '', keyEditable: true });
-export const packFormFor = (row: PackRow): PackForm => ({
-  previousKey: row.key,
-  key: row.key,
-  label: row.label,
-  keyEditable: row.removable,
-});
-
-/**
- * The job type form: `adding` adds one; its key is fixed once saved. `position` counts from 1 in the Add a job list,
- * which leaves out retired job types; the save sends it from 0.
- */
-export type JobTypeForm = {
-  adding: boolean;
-  key: string;
-  label: string;
-  evidence: string;
-  starters: string[];
-  position: number;
-  duplicateReason?: string;
-};
-export const newJobTypeForm = (draft: DraftModel): JobTypeForm => ({
-  adding: true,
-  key: '',
-  label: '',
-  evidence: '',
-  starters: ['', '', '', ''],
-  position: draft.jobTypes.length + 1,
-});
-export const jobTypeFormFor = (draft: DraftModel, row: JobTypeRow): JobTypeForm => ({
-  adding: false,
-  key: row.key,
-  label: row.label,
-  evidence: row.evidence,
-  starters: [...row.starters],
-  position: draft.jobTypes.findIndex((t) => t.key === row.key) + 1,
-});
-/** The job type form as the save action takes it; empty starters are sent, so the schema names the starters field. */
-export const jobTypeInput = ({ version, revision }: DraftModel, form: JobTypeForm) => ({
-  version,
-  revision,
-  ...form,
-  key: form.key.trim(),
-  position: form.position - 1,
-  duplicateReason: reasonOrUndefined(form.duplicateReason),
-});
-
-/** A reason as the schemas take it: absent when empty, so an empty box is never an invalid reason. */
-export const reasonOrUndefined = (reason: string | undefined) => reason?.trim() || undefined;
-
-/**
- * The competency form: `position` null adds one to `packKey`. Type is always Desirable, so it is not a field.
- */
-export type CompetencyForm = Omit<DraftCompetencyInput, 'version' | 'revision' | 'levelNeeded'> & {
-  levelNeeded: 2 | 3;
-};
-export const newCompetencyForm = (packKey: string): CompetencyForm => ({
-  packKey,
-  position: null,
-  name: '',
-  meaning: '',
-  evidence: '',
-  levels: { 1: '', 3: '', 5: '' },
-  appliesTo: [],
-  core: [],
-  levelNeeded: 3,
-});
-export const competencyFormFor = (packKey: string, row: CompetencyRow): CompetencyForm => ({
-  packKey,
-  position: row.position,
-  name: row.name,
-  meaning: row.meaning,
-  evidence: row.evidence,
-  levels: { ...row.levels },
-  appliesTo: [...row.appliesTo],
-  core: [...row.core],
-  levelNeeded: row.levelNeeded === 2 ? 2 : 3,
-});
-
-/** Ticks or unticks a job type; unticking applies-to also drops it from core, so core stays within applies-to. */
-export function toggleJobType(form: CompetencyForm, list: 'appliesTo' | 'core', key: string): CompetencyForm {
-  const on = !form[list].includes(key);
-  const next = on ? [...form[list], key] : form[list].filter((k) => k !== key);
-  if (list === 'core')
-    return {
-      ...form,
-      core: next,
-      appliesTo: on && !form.appliesTo.includes(key) ? [...form.appliesTo, key] : form.appliesTo,
-    };
-  return { ...form, appliesTo: next, core: on ? form.core : form.core.filter((k) => k !== key) };
 }
 
 /** A form field the error goes under: the refused rule's field, or the first field the schema refused. */
@@ -241,7 +174,15 @@ type WithoutSave<U> = U extends unknown ? Omit<U, 'version' | 'revision' | 'to' 
 export type StateTarget = WithoutSave<EntryStateInput>;
 
 /** The state change form: where the entry is, where to, and why. `to` is empty until one is chosen. */
-export type StateForm = { target: StateTarget; name: string; from: EntryState; to: EntryState | ''; reason: string };
+export type StateForm = {
+  target: StateTarget;
+  name: string;
+  from: EntryState;
+  to: EntryState | '';
+  reason: string;
+  /** What uses the entry, for "Used by N jobs"; null when the usage read failed or the entry has none counted. */
+  use: Use | null;
+};
 
 /** The state an entry is in, from the status word it is listed with (live and changed are published). */
 export const stateOfStatus = (status: EntryStatus): EntryState =>
@@ -251,7 +192,7 @@ export const stateOfStatus = (status: EntryStatus): EntryState =>
 export const stateTargets = (from: EntryState): EntryState[] =>
   ENTRY_STATES.filter((s) => ENTRY_TRANSITIONS[from].includes(s));
 
-const FIELDS: readonly string[] = [
+export const FIELDS: readonly string[] = [
   'key',
   'label',
   'name',
@@ -274,35 +215,20 @@ export function invalidResult(error: ZodError): CatalogueSaveResult {
 
 export type Refusal = Extract<CatalogueSaveResult, { ok: false }>;
 
-/** The editor's view model: the draft, the open form (one at a time) and the last refusal. */
+/** The editor's view model: the draft, the open "Change state" form and the last refusal. */
 export type EditorViewModel = {
   draft: DraftModel;
-  packForm: PackForm | null;
-  competencyForm: CompetencyForm | null;
-  jobTypeForm: JobTypeForm | null;
   /** The open "Change state" form (AIV-P1-555), or null. */
   stateForm: StateForm | null;
-  /** The open form's refusal, or a retire's when no form is open. */
   error: Refusal | null;
   pending: boolean;
-  onAddPack: () => void;
-  onEditPack: (pack: PackRow) => void;
-  onPackChange: (patch: Partial<Pick<PackForm, 'key' | 'label' | 'duplicateReason'>>) => void;
-  onAddCompetency: (packKey: string) => void;
-  onEditCompetency: (packKey: string, row: CompetencyRow) => void;
-  onCompetencyChange: (patch: Partial<CompetencyForm>) => void;
-  onToggleJobType: (list: 'appliesTo' | 'core', key: string) => void;
-  onAddJobType: () => void;
-  onEditJobType: (row: JobTypeRow) => void;
-  onJobTypeChange: (patch: Partial<Omit<JobTypeForm, 'adding'>>) => void;
-  onRetireJobType: (key: string) => Promise<void>;
-  onChangeState: (target: StateTarget, name: string, status: EntryStatus) => void;
+  /** Opens the state dialog for an entry; `to` presets the new state (Archive on a form). */
+  onChangeState: (target: StateTarget, name: string, status: EntryStatus, to?: EntryState) => void;
   onStateChange: (patch: Partial<Pick<StateForm, 'to' | 'reason'>>) => void;
   onSave: () => Promise<void>;
   onClose: () => void;
   /** After a stale save: closes the form and loads the latest draft. */
   onReload: () => void;
-  onRetire: (packKey: string, position?: number) => Promise<void>;
   /** Copies an entry's internal key; `copiedKey` is the key just copied, for the button's "Copied" (AIV-P1-390). */
   copiedKey: string | null;
   onCopyKey: (key: string) => void;
@@ -311,3 +237,11 @@ export type EditorViewModel = {
 /** What a definition's use reads as: null when the usage read failed ("not yet available", never a made-up zero). */
 export const usageOf = (draft: DraftModel, list: keyof CatalogueUse, key: string): Use | null =>
   draft.usage === null ? null : (draft.usage[list][key] ?? NO_USE);
+
+/** Where the entry a state change names is used: its jobs, counted over every workspace; null when not known. */
+export function usedBy(draft: DraftModel, target: StateTarget, name: string): Use | null {
+  if (target.entry === 'jobType') return usageOf(draft, 'jobTypes', target.jobTypeKey);
+  if (target.entry === 'pack') return usageOf(draft, 'packs', target.packKey);
+  if (target.entry === 'competency') return usageOf(draft, 'competencies', competencyUseKey(target.packKey, name));
+  return null;
+}

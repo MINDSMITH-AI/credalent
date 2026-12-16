@@ -1,14 +1,13 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogFooter, Label, RadioGroup, Textarea } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, Field, RadioGroup, Textarea } from '@credalent/ui';
 import type { FormEvent } from 'react';
 import { stateTargets, type EditorViewModel } from '../domain/catalogueEditor.ts';
-import { RefusalText } from './CatalogueForms.tsx';
+import { RefusalText } from './CatalogueFormParts.tsx';
 
-// Change a definition's lifecycle state (AIV-P1-555): two fields (the new state and the reason), so a dialog by the
-// Forms rule in DESIGN.md. Deviation: the reason box shows its error as a line above the buttons, not under the box,
-// until the shared Field of #1612 lands.
+// Change a definition's lifecycle state (AIV-P1-555, AIV-P1-568): two fields (the new state and the reason), so a dialog
+// by the Forms rule in DESIGN.md. It is also the second confirmation of Archive on a record form.
 
 /** "Change state": the allowed states for the entry, and the reason the audit log keeps. */
 export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
@@ -19,6 +18,9 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
     void view.onSave();
   };
   const targets = form ? stateTargets(form.from) : [];
+  // A refusal of the reason is under it; the rest is the first line of the footer.
+  const reasonRefused =
+    view.error?.field === 'reason' || (view.error?.error === 'invalid' && view.error.field === 'to');
   return (
     <Dialog
       open={form !== null}
@@ -27,30 +29,33 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
       closeLabel={t('close')}
     >
       {form && (
-        <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
+        <form noValidate className="flex flex-col gap-5" onSubmit={submit}>
+          {form.use && form.use.jobs > 0 && (
+            <p className="text-body text-text">{t('state.usedBy', { jobs: form.use.jobs })}</p>
+          )}
           <RadioGroup
             legend={t('state.to')}
             options={targets.map((state) => ({ value: state, label: t(`state.names.${state}`) }))}
             value={form.to}
             onValueChange={(value) => view.onStateChange({ to: targets.find((s) => s === value) ?? '' })}
           />
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="catalogue-state-reason">{t('state.reason')}</Label>
-            <Textarea
-              id="catalogue-state-reason"
-              rows={3}
-              maxLength={500}
-              aria-invalid={view.error?.field === 'reason' || undefined}
-              aria-describedby="catalogue-state-reason-hint"
-              value={form.reason}
-              onChange={(event) => view.onStateChange({ reason: event.target.value })}
-            />
-            <p id="catalogue-state-reason-hint" className="text-meta text-text-2">
-              {t('state.reasonHint')}
-            </p>
-          </div>
+          <Field
+            label={t('state.reason')}
+            help={t('state.reasonHint')}
+            error={reasonRefused && view.error ? <RefusalText error={view.error} /> : undefined}
+          >
+            {(control) => (
+              <Textarea
+                {...control}
+                rows={3}
+                maxLength={500}
+                value={form.reason}
+                onChange={(event) => view.onStateChange({ reason: event.target.value })}
+              />
+            )}
+          </Field>
           <DialogFooter>
-            {view.error && (
+            {view.error && !reasonRefused && (
               <div role="alert" className="w-full text-body font-bold text-err-text">
                 <RefusalText error={view.error} />
               </div>

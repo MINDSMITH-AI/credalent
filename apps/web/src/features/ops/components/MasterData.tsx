@@ -8,7 +8,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { DraftModel, EditorViewModel } from '../domain/catalogueEditor.ts';
 import { masterDataHref, overviewRows, type EvalRunRow, type MasterDataSection } from '../domain/masterData.ts';
-import { JobTypesTable, PackDetail, PacksTable } from './CatalogueEditor.tsx';
+import { JobTypesTable, PackDetail, PacksTable, RegionsTables } from './CatalogueEditor.tsx';
 import { EvalStatusBadge } from './CatalogueEval.tsx';
 
 /** The page's content for its section. */
@@ -40,6 +40,8 @@ export function MasterDataSectionView({
       const pack = draft.packs.find((p) => p.key === section.key);
       return pack ? <PackDetail draft={draft} pack={pack} view={view} /> : null;
     }
+    case 'regions':
+      return <RegionsTables draft={draft} view={view} />;
     case 'evaluations':
       return (
         <div className="flex flex-col gap-6">

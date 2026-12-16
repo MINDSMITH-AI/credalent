@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeptDraft } from '../domain/draft.ts';
 import type { NewJobValues } from '../domain/jobNew.ts';
 import { clearDraft, readDraft, writeDraft } from '../services/draftStorage.ts';
-import { guardLeaving } from '../services/leaveGuard.ts';
+import { guardLeaving } from '@/features/forms';
 
 type Parts = {
   /** The workspace and user the draft is kept for. */

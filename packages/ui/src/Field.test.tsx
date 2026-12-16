@@ -128,12 +128,22 @@ describe('Field', () => {
     const input = screen.getByRole('textbox', { name: 'Work email' });
     expect(input.getAttribute('aria-invalid')).toBe('true');
     const described = (input.getAttribute('aria-describedby') ?? '').split(' ');
-    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
-      'Use name@company.com',
-      'Enter an address with an @',
-    ]);
-    expect(document.getElementById(described[1] ?? '')?.querySelector('svg')).toBeTruthy();
-    expect(document.getElementById(described[0] ?? '')?.className).toContain('text-text-3');
+    // The error replaces the help line: one description, with an icon.
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual(['Enter an address with an @']);
+    expect(document.getElementById(described[0] ?? '')?.querySelector('svg')).toBeTruthy();
+    expect(screen.queryByText('Use name@company.com')).toBeNull();
+  });
+
+  it('shows the help line, in text-3, until there is an error', () => {
+    render(
+      <Field label="Work email" help="Use name@company.com">
+        {(c) => <Input {...c} />}
+      </Field>,
+    );
+    const input = screen.getByRole('textbox', { name: 'Work email' });
+    const help = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+    expect(help?.textContent).toBe('Use name@company.com');
+    expect(help?.className).toContain('text-text-3');
   });
 
   // SAFETY: mutation check: set aria-invalid without an error -> this test failed
