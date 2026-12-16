@@ -20,10 +20,12 @@ import type {
   CatalogueEditorView,
   DiscardDraftInput,
   DraftCompetencyInput,
+  DraftFamilyInput,
   DraftHintInput,
   DraftJobTypeInput,
   DraftPackInput,
   DraftRegionInput,
+  DraftRoleFamilyInput,
   EntryStateInput,
   PublishDraftInput,
   RetireEntryInput,
@@ -60,10 +62,14 @@ export {
   offeredJobTypes,
   offFamily,
   packForJobType,
+  roleLabel,
 } from '../domain/catalogue.ts';
+export { SENIORITY_LEVELS, SENIORITY_TRACKS, senioritySchema } from '../domain/seniority.ts';
+export type { Seniority, SeniorityLevel, SeniorityTrack } from '../domain/seniority.ts';
 export type {
   CatalogueCompetency,
   CatalogueContent,
+  CatalogueFamily,
   CatalogueHint,
   CatalogueJobType,
   CataloguePack,
@@ -80,10 +86,13 @@ export {
   competencyStatus,
   discardDraftSchema,
   draftCompetencySchema,
+  draftFamilySchema,
   draftHintSchema,
   draftJobTypeSchema,
   draftPackSchema,
   draftRegionSchema,
+  draftRoleFamilySchema,
+  familyStatus,
   hintStatus,
   isHintNewInDraft,
   isNewInDraft,
@@ -103,10 +112,12 @@ export type {
   CatalogueField,
   DiscardDraftInput,
   DraftCompetencyInput,
+  DraftFamilyInput,
   DraftHintInput,
   DraftJobTypeInput,
   DraftPackInput,
   DraftRegionInput,
+  DraftRoleFamilyInput,
   EditorCompetency,
   EditorHint,
   EditorVersion,
@@ -482,6 +493,16 @@ export interface CatalogueEditor {
    */
   saveDraftRegion(operatorId: string, input: DraftRegionInput): Promise<void>;
   /**
+   * Adds (`adding`) or edits a job family's English label (AIV-P1-556). Refused: a key the draft holds (`key_taken`),
+   * an archived family (`entry_retired`). `catalogue.entry_added` / `catalogue.entry_edited`.
+   */
+  saveDraftFamily(operatorId: string, input: DraftFamilyInput): Promise<void>;
+  /**
+   * Places a job type, as a role, in a family (AIV-P1-556). Refused: an unknown role (`not_found`), an archived one
+   * (`entry_retired`), a family that is unknown, a draft or archived (`family`). `catalogue.entry_edited`.
+   */
+  saveDraftRoleFamily(operatorId: string, input: DraftRoleFamilyInput): Promise<void>;
+  /**
    * Retires a pack, competency, job type, region or regional hint a published version holds (`catalogue.entry_retired`), or removes one new in
    * this draft (`catalogue.entry_removed`); a new job type a pack entry applies to is not removed (`job_type_in_use`).
    * Returns which.
@@ -519,6 +540,8 @@ export interface CatalogueEditor {
     | 'saveDraftHint'
     | 'saveDraftRegion'
     | 'saveDraftJobType'
+    | 'saveDraftFamily'
+    | 'saveDraftRoleFamily'
     | 'retireDraftEntry'
     | 'setEntryState'
   >;

@@ -8,6 +8,7 @@ import {
   nameKey,
   type EntryState,
   type CatalogueCompetency,
+  type CatalogueFamily,
   type CatalogueHint,
   type CatalogueJobType,
   type CataloguePack,
@@ -170,6 +171,8 @@ export const draftJobTypeSchema = z.strictObject({
   evidence: filled(1000),
   starters: z.array(filled(200)).length(4),
   position: z.int().min(0).max(500),
+  /** The family it is a role in (AIV-P1-556); left out keeps the one it has (none for a new job type). */
+  family: key.optional(),
 });
 export type DraftJobTypeInput = z.infer<typeof draftJobTypeSchema>;
 
@@ -192,6 +195,21 @@ export const draftRegionSchema = z.strictObject({
   label: filled(120),
 });
 export type DraftRegionInput = z.infer<typeof draftRegionSchema>;
+
+/** Add a job family (`adding`) or edit its English label (AIV-P1-556). Its key never changes (ADR-013 point 5). */
+export const draftFamilySchema = z.strictObject({ ...base, ...added, adding: z.boolean(), key, label: filled(120) });
+export type DraftFamilyInput = z.infer<typeof draftFamilySchema>;
+
+/** Place a job type, as a role, in a family (AIV-P1-556). */
+export const draftRoleFamilySchema = z.strictObject({ ...base, jobTypeKey: key, family: key });
+export type DraftRoleFamilyInput = z.infer<typeof draftRoleFamilySchema>;
+
+/** A family's status: by key, its label compared (AIV-P1-556). */
+export const familyStatus = (published: EditorVersion, family: CatalogueFamily): EntryStatus =>
+  status(
+    family,
+    published.families.find((f) => f.key === family.key),
+  );
 
 /** "Publish version N" (AIV-P2-049): the draft as the page showed it and the operator's reason, at least 10 characters. */
 export const publishDraftSchema = z.strictObject({ ...base, reason: z.string().trim().min(10).max(500) });
@@ -222,11 +240,15 @@ const entryOf = <E extends z.ZodRawShape>(extra: E) =>
 export const retireEntrySchema = entryOf({});
 export type RetireEntryInput = z.infer<typeof retireEntrySchema>;
 
-/** Move an entry to another lifecycle state with the operator's reason (AIV-P1-555), at least 10 characters. */
-export const entryStateSchema = entryOf({
-  to: z.enum(ENTRY_STATES),
-  reason: z.string().trim().min(10).max(500),
-});
+const stateChange = { to: z.enum(ENTRY_STATES), reason: z.string().trim().min(10).max(500) };
+/**
+ * Move an entry to another lifecycle state with the operator's reason (AIV-P1-555), at least 10 characters. A family
+ * (AIV-P1-556) only moves state: it is never retired the old way.
+ */
+export const entryStateSchema = z.discriminatedUnion('entry', [
+  ...entryOf(stateChange).options,
+  z.strictObject({ ...base, ...stateChange, entry: z.literal('family'), family: key }),
+]);
 export type EntryStateInput = z.infer<typeof entryStateSchema>;
 
 /**
@@ -254,6 +276,7 @@ export const CATALOGUE_ERROR_CODES = [
   'duplicate',
   'job_type',
   'job_type_in_use',
+  'family',
   'core_not_applied',
   'core_limit',
   'evidence_required',

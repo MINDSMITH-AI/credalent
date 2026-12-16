@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '../infrastructure/catalogue-v1.fixture.ts';
 import type { EditorVersion } from './catalogue-draft.ts';
 import { catalogueDiff, diffCounts } from './catalogue-diff.ts';
+import { contentHash } from './catalogue-hash.ts';
 
 // AIV-P2-049: the publish preview's diff (ADR-013 point 13). Synthetic catalogue text only.
 
@@ -135,5 +136,24 @@ describe('catalogueDiff', () => {
     ]);
     // A retired region's hints are not retired themselves: no hint change.
     expect(diffCounts(changes)).toEqual({ added: 1, edited: 1, retired: 1 });
+  });
+
+  it('AIV-P1-556: a family added and a role moved into it are changes; the content hash leaves the family out', () => {
+    const after: EditorVersion = {
+      ...v1,
+      families: [...v1.families, { key: 'quality', label: { en: 'Quality' }, state: 'published' as const }],
+      jobTypes: v1.jobTypes.map((t) => (t.key === 'qa_test_automation' ? { ...t, family: 'quality' } : t)),
+    };
+    expect(catalogueDiff(v1, after)).toEqual([
+      { group: 'families', kind: 'added', id: 'quality', name: 'Quality', fields: [] },
+      {
+        group: 'jobTypes',
+        kind: 'edited',
+        id: 'qa_test_automation',
+        name: 'QA and test automation',
+        fields: [{ field: 'family', before: 'engineering', after: 'quality' }],
+      },
+    ]);
+    expect(contentHash(after)).toBe(contentHash(v1));
   });
 });

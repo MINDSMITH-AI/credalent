@@ -23,6 +23,10 @@ import { cited, type Source } from '../citations.ts';
 // @16 and @17 (AIV-P1-523): the job type's "Evidence that counts" now reaches the prompt, and every evidenceExpected
 // names one of those evidence kinds, so a leadership job is not asked for a code repository alone.
 export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@16';
+// @18 and @19 (AIV-P1-556): a job with a seniority sends it, and one sentence sets each level for it; a job without one
+// sends @16 or @17 unchanged, so their recordings stay valid. @19 is @18 with the inline list guidance.
+const SENIORITY_VERSION = 'jobs.draftCompetencies@18';
+const SENIORITY_INLINE_LIST_VERSION = 'jobs.draftCompetencies@19';
 // @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes. @13: @12's. @15: @14's. @17: @16's.
 const INLINE_LIST_VERSION = 'jobs.draftCompetencies@17';
 
@@ -102,8 +106,23 @@ const SYSTEM_BODY = [
   'word for word in the description before you answer.',
 ];
 
+// Never years: seniority is the work's scope, so it sets the bar of each level, not how long someone has worked.
+const SENIORITY_GUIDANCE = [
+  'The prompt states the seniority the job is for. Set each level the job needs for that seniority: a junior or',
+  'entry job needs lower levels than a senior, staff or principal job for the same work, and a management job needs',
+  'its highest levels on leading people. Still judge each competency on its own, never one level for all, and never',
+  'turn seniority into a number of years.',
+];
+
 export const DRAFT_COMPETENCIES_SYSTEM = [...SYSTEM_OPENING, ...SYSTEM_BODY].join(' ');
 const INLINE_LIST_SYSTEM = [...SYSTEM_OPENING, ...INLINE_LIST_GUIDANCE, ...SYSTEM_BODY].join(' ');
+const SENIORITY_SYSTEM = [...SYSTEM_OPENING, ...SYSTEM_BODY, ...SENIORITY_GUIDANCE].join(' ');
+const SENIORITY_INLINE_LIST_SYSTEM = [
+  ...SYSTEM_OPENING,
+  ...INLINE_LIST_GUIDANCE,
+  ...SYSTEM_BODY,
+  ...SENIORITY_GUIDANCE,
+].join(' ');
 // shortcut: inline optional labels in English. Extend when another labelled layout has the same citation error.
 const INLINE_OPTIONAL_LIST =
   /^[ \t]*(?:[-*•][ \t]+)?(?:nice[ -]to[ -]have|bonus|preferred|optional|desirable)[ \t]*:[^,\r\n]+,[^\r\n]+/im;
@@ -137,21 +156,31 @@ export const draftCompetenciesSchema = z.object({
 
 /**
  * The whole request but its workspace, so the jobs module and the eval runner send the same thing. Only the job type,
- * its evidence kinds, the title and the description reach the model: no candidate and nothing else from the workspace.
+ * its evidence kinds, the title, the seniority (AIV-P1-556, words such as "Senior (individual contributor)") and the
+ * description reach the model: no candidate and nothing else from the workspace.
  */
 export const draftCompetenciesRequest = (
-  input: { jobType: string; title: string; evidence: string },
+  input: { jobType: string; title: string; evidence: string; seniority?: string | null | undefined },
   sources: readonly Source[],
 ) => {
   const inlineList = sources.some(
     (source) => source.kind === 'job_description' && INLINE_OPTIONAL_LIST.test(source.text),
   );
+  const [promptVersion, system] = input.seniority
+    ? inlineList
+      ? [SENIORITY_INLINE_LIST_VERSION, SENIORITY_INLINE_LIST_SYSTEM]
+      : [SENIORITY_VERSION, SENIORITY_SYSTEM]
+    : inlineList
+      ? [INLINE_LIST_VERSION, INLINE_LIST_SYSTEM]
+      : [DRAFT_COMPETENCIES_VERSION, DRAFT_COMPETENCIES_SYSTEM];
   return {
     task: 'jobs.draftCompetencies' as const,
-    promptVersion: inlineList ? INLINE_LIST_VERSION : DRAFT_COMPETENCIES_VERSION,
-    system: inlineList ? INLINE_LIST_SYSTEM : DRAFT_COMPETENCIES_SYSTEM,
+    promptVersion,
+    system,
     // The key with spaces: live, a suggestion's "why" quoted the raw key ("qa_test_automation") to the recruiter.
-    prompt: `Job type: ${input.jobType.replaceAll('_', ' ')}\nEvidence that counts: ${input.evidence}\nTitle: ${input.title}`,
+    prompt:
+      `Job type: ${input.jobType.replaceAll('_', ' ')}\nEvidence that counts: ${input.evidence}\nTitle: ${input.title}` +
+      (input.seniority ? `\nSeniority: ${input.seniority}` : ''),
     schema: draftCompetenciesSchema,
     sources,
   };

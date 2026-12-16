@@ -29,7 +29,8 @@ import { identifiersOf, type GoldenCase } from './golden.ts';
 
 const jobInput = z.object({ jobType: z.string().min(1), title: z.string().min(1) });
 // jobs.draftCompetencies also sends the job type's "Evidence that counts" (AIV-P1-523); jobs.detectDomain does not.
-const draftInput = jobInput.extend({ evidence: z.string().min(1) });
+// AIV-P1-556: a case may state the job's seniority, in the words the jobs module sends.
+const draftInput = jobInput.extend({ evidence: z.string().min(1), seniority: z.string().min(1).optional() });
 const questionInput = z.object({ question: z.string().min(1) });
 const firstPassInput = z.object({
   mustHaves: z

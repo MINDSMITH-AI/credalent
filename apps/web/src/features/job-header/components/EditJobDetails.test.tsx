@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EditDetailsView } from '../domain/editDetails.ts';
 import { EditJobDetails } from './EditJobDetails.tsx';
@@ -24,6 +24,8 @@ const view: EditDetailsView = {
     deadlineKind: 'shortlist',
     applicationsOpenOn: '',
     applicationsCloseOn: '',
+    seniorityTrack: '',
+    seniorityLevel: '',
   },
   onChange: vi.fn(),
   titleError: false,
@@ -70,5 +72,25 @@ describe('Edit job details (AIV-P1-207)', () => {
     expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(
       'The closing day cannot be before the opening day.',
     );
+  });
+
+  it('AIV-P1-556: changes the seniority, one track at a time; a missing level says why', () => {
+    const onChange = vi.fn();
+    show(false, {
+      values: { ...view.values, seniorityTrack: 'management', seniorityLevel: '' },
+      failed: 'seniority',
+      onChange,
+    });
+    const level = screen.getByLabelText('Seniority');
+    expect([...level.querySelectorAll('option:not([disabled])')].map((o) => o.textContent)).toEqual([
+      'Lead',
+      'Manager',
+      'Senior manager',
+      'Director',
+    ]);
+    expect(level.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Choose a level for this track, or set the track to Not set.');
+    fireEvent.change(screen.getByLabelText(/Seniority track/), { target: { value: '' } });
+    expect(onChange).toHaveBeenCalledWith('seniorityTrack', '');
   });
 });

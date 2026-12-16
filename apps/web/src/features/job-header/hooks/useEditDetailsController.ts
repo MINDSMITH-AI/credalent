@@ -31,7 +31,9 @@ export function useEditDetailsController(
       setFailed(null);
     },
     values,
-    onChange: (field, value) => setValues((now) => ({ ...now, [field]: value })),
+    // A new track starts with no level: a level of the other track is never kept (AIV-P1-556).
+    onChange: (field, value) =>
+      setValues((now) => ({ ...now, [field]: value, ...(field === 'seniorityTrack' && { seniorityLevel: '' }) })),
     titleError,
     pending,
     failed,
@@ -55,7 +57,8 @@ export function useEditDetailsController(
         busy.current = false;
         setPending(false);
       }
-      if (!result.ok) return setFailed(result.error === 'daysOrder' ? 'daysOrder' : 'failed');
+      if (!result.ok)
+        return setFailed(result.error === 'daysOrder' || result.error === 'seniority' ? result.error : 'failed');
       setOpen(false);
       router.refresh();
     },

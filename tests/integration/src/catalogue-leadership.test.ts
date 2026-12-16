@@ -112,6 +112,9 @@ describe('Feature: Leadership roles have job types of their own', () => {
       expect(offered[index - 1]?.key).toBe(after);
     }
     expect(offered.find((t) => t.key === 'engineering_management')?.evidence.en).toContain('incident reviews you led');
+    // AIV-P1-556: each is a role in its family, saved with it in the same version.
+    expect(offered.find((t) => t.key === 'engineering_management')?.family).toBe('engineering');
+    expect(offered.find((t) => t.key === 'product_owner')?.family).toBe('product');
     expect(offered.find((t) => t.key === 'product_owner')?.evidence.en).toContain('testable acceptance criteria');
     expect(offered.find((t) => t.key === 'product_technology_leadership')?.evidence.en).toContain('strategy documents');
   });

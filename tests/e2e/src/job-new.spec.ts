@@ -24,6 +24,15 @@ test('J1: fill step 1 for Senior AI Engineer from the keyboard', async ({ page }
   const jobType = page.getByLabel('Job type');
   await expect(jobType).toBeFocused();
   await jobType.selectOption({ label: 'AI and LLM engineering' });
+  // AIV-P1-556: the seniority, a track then one of its levels (the option lists are NewJobForm.test.tsx's).
+  await page.keyboard.press('Tab');
+  const track = page.getByLabel('Seniority track');
+  await expect(track).toBeFocused();
+  await track.selectOption({ label: 'Individual contributor' });
+  const level = page.getByLabel('Seniority', { exact: true });
+  await page.keyboard.press('Tab');
+  await expect(level).toBeFocused();
+  await level.selectOption({ label: 'Senior' });
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Job description')).toBeFocused();
   await page.keyboard.type('LLM systems in production for merchant support.');

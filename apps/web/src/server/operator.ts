@@ -26,6 +26,8 @@ import type {
   DraftEval,
   EvalRunRecord,
   DraftJobTypeInput,
+  DraftFamilyInput,
+  DraftRoleFamilyInput,
   DraftPackInput,
   EntryStateInput,
   EvalRequestInput,
@@ -479,6 +481,18 @@ export async function saveCatalogueCompetency(input: DraftCompetencyInput): Prom
 export async function saveCatalogueJobType(input: DraftJobTypeInput): Promise<void> {
   const { userId } = await platformOperator();
   await catalogueEditor().live.saveDraftJobType(userId, input);
+}
+
+/** Adds a job family or edits its label (AIV-P1-556). Throws `CatalogueError`. */
+export async function saveCatalogueFamily(input: DraftFamilyInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await catalogueEditor().live.saveDraftFamily(userId, input);
+}
+
+/** Places a job type, as a role, in a family (AIV-P1-556). Throws `CatalogueError`. */
+export async function saveCatalogueRoleFamily(input: DraftRoleFamilyInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await catalogueEditor().live.saveDraftRoleFamily(userId, input);
 }
 
 /** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555). Throws `CatalogueError`. */

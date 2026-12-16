@@ -11,8 +11,10 @@ import {
   retireCatalogueEntry,
   setCatalogueEntryState,
   saveCatalogueCompetency,
+  saveCatalogueFamily,
   saveCatalogueJobType,
   saveCataloguePack,
+  saveCatalogueRoleFamily,
 } from '@/server/operator';
 import {
   draftCompetencySchema,
@@ -24,6 +26,7 @@ import {
   type CatalogueSaveResult,
 } from '../domain/catalogueEditor.ts';
 import { evalRequestSchema } from '../domain/catalogueEval.ts';
+import { draftFamilySchema, draftRoleFamilySchema } from '../domain/families.ts';
 
 // The master data server actions (AIV-P2-045). Operators only: anyone else gets a 403 and nothing changes.
 // Input is parsed here against the jobs module's schemas (and again by the module); a refusal comes back as a value, so
@@ -71,6 +74,20 @@ export async function saveDraftJobTypeAction(input: unknown): Promise<CatalogueS
   await platformOperator();
   const parsed = draftJobTypeSchema.safeParse(input);
   return parsed.success ? attempt(() => saveCatalogueJobType(parsed.data)) : invalidResult(parsed.error);
+}
+
+/** Adds a job family, or edits its label (AIV-P1-556). */
+export async function saveDraftFamilyAction(input: unknown): Promise<CatalogueSaveResult> {
+  await platformOperator();
+  const parsed = draftFamilySchema.safeParse(input);
+  return parsed.success ? attempt(() => saveCatalogueFamily(parsed.data)) : invalidResult(parsed.error);
+}
+
+/** Places a job type, as a role, in a family (AIV-P1-556). */
+export async function saveDraftRoleFamilyAction(input: unknown): Promise<CatalogueSaveResult> {
+  await platformOperator();
+  const parsed = draftRoleFamilySchema.safeParse(input);
+  return parsed.success ? attempt(() => saveCatalogueRoleFamily(parsed.data)) : invalidResult(parsed.error);
 }
 
 /** Deletes (retires) a pack, competency or job type. Regions and regional hints have no screen (AIV-P2-137). */

@@ -62,6 +62,8 @@ export function JobHeaderNav({
     deadlineKind: view.nextDeadline?.kind ?? 'shortlist',
     applicationsOpenOn: view.applicationsOpenOn ?? '',
     applicationsCloseOn: view.applicationsCloseOn ?? '',
+    seniorityTrack: view.seniority?.track ?? '',
+    seniorityLevel: view.seniority?.level ?? '',
   });
   const current = useCurrentJobPage();
   const onDescription = useOnDescriptionPage();

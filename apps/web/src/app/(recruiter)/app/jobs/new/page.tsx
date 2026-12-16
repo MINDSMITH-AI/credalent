@@ -1,4 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { defaultJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew.ts';
@@ -24,9 +25,9 @@ export default async function NewJobPage() {
   await requireScreen('jobs');
   const { hiringOwners, clients, hiringFocus, earlierJobs, draftScope } = result.value;
   // The published version only (ADR-013 point 15). A failed read throws to ./error.tsx: never a list from code.
-  const { version, jobTypes, regions, packs } = await getCatalogue().getPublishedCatalogue();
+  const { version, families, jobTypes, regions, packs } = await getCatalogue().getPublishedCatalogue();
   // The entries only, not who published them: this goes to the browser.
-  const catalogue = { version, jobTypes, regions, packs };
+  const catalogue = { version, families, jobTypes, regions, packs };
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
@@ -45,6 +46,11 @@ export default async function NewJobPage() {
           ...option,
           optionLabel: option.deprecated ? t('jobNew.deprecatedOption', { label: option.label }) : option.label,
         }))}
+        seniority={SENIORITY_TRACKS.map((track) => ({
+          value: track,
+          label: t(`seniority.tracks.${track}`),
+          levels: SENIORITY_LEVELS[track].map((level) => ({ value: level, label: t(`seniority.levels.${level}`) })),
+        }))}
         hiringOwners={hiringOwners}
         clients={clients}
         earlierJobs={earlierJobs}
@@ -57,6 +63,11 @@ export default async function NewJobPage() {
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
           chooseJobType: t('jobNew.chooseJobType'),
+          seniorityTrack: t('jobNew.seniorityTrack'),
+          seniorityNotSet: t('jobNew.seniorityNotSet'),
+          seniorityHint: t('jobNew.seniorityHint'),
+          seniorityLevel: t('jobNew.seniorityLevel'),
+          chooseLevel: t('jobNew.chooseLevel'),
           evidence: t('jobNew.evidence'),
           title: t('jobNew.jobTitle'),
           description: t('jobNew.description'),
@@ -93,6 +104,7 @@ export default async function NewJobPage() {
           errors: {
             title: t('jobNew.errors.title'),
             jobType: t('jobNew.errors.jobType'),
+            seniority: t('jobNew.errors.seniority'),
             failed: t('jobNew.errors.failed'),
             saveFailed: t('access.saveFailed'),
             saveForbidden: t('access.saveForbidden'),

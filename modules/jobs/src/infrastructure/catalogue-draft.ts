@@ -5,6 +5,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { DraftStore } from '../application/catalogue-editor.ts';
 import { readCatalogueVersion } from './catalogue.ts';
 import {
+  catalogueFamily,
   catalogueJobType,
   cataloguePack,
   cataloguePackCompetency,
@@ -15,7 +16,14 @@ import {
 
 // The tables a draft copies from the published version, parents before children (foreign keys). Every column but
 // `version` is copied, read from the Drizzle schema, so a column a later ticket adds is copied too.
-const COPIED = [catalogueJobType, catalogueRegion, cataloguePack, cataloguePackCompetency, catalogueRegionalHint];
+const COPIED = [
+  catalogueFamily,
+  catalogueJobType,
+  catalogueRegion,
+  cataloguePack,
+  cataloguePackCompetency,
+  catalogueRegionalHint,
+];
 
 // A pack's children: its competencies and regional hints.
 const children = [cataloguePackCompetency, catalogueRegionalHint] as const;
@@ -38,6 +46,8 @@ const hint = (version: number, packKey: string, region: string, position: number
 const pack = (version: number, key: string) => and(eq(cataloguePack.version, version), eq(cataloguePack.key, key));
 const jobType = (version: number, key: string) =>
   and(eq(catalogueJobType.version, version), eq(catalogueJobType.key, key));
+const familyRow = (version: number, key: string) =>
+  and(eq(catalogueFamily.version, version), eq(catalogueFamily.key, key));
 const regionRow = (version: number, key: string) =>
   and(eq(catalogueRegion.version, version), eq(catalogueRegion.key, key));
 const regionHints = (version: number, key: string) =>
@@ -142,6 +152,25 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
       await tx.delete(catalogueRegion).where(regionRow(version, previousKey));
     },
 
+    async putFamily(version, adding, { key, label }) {
+      if (adding)
+        await tx.insert(catalogueFamily).values({
+          version,
+          key,
+          label: { en: label },
+          position: sql`(select coalesce(max(position), -1) + 1 from jobs.catalogue_family where version = ${version})`,
+        });
+      else
+        await tx
+          .update(catalogueFamily)
+          .set({ label: setEnglish(catalogueFamily.label, label) })
+          .where(familyRow(version, key));
+    },
+
+    async setRoleFamily(version, jobTypeKey, family) {
+      await tx.update(catalogueJobType).set({ family }).where(jobType(version, jobTypeKey));
+    },
+
     async putCompetency(version, { packKey, position, levels, ...fields }) {
       const values = { ...fields, level1: levels[1], level3: levels[3], level5: levels[5] };
       if (position !== null) {
@@ -232,7 +261,10 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
 
     async setState(version, entry, state) {
       const set = { state, retired: state === 'archived' };
-      if (entry.entry === 'regionalHint') {
+      if (entry.entry === 'family') {
+        // A family is new in 0036: it has no `retired` flag to keep in step.
+        await tx.update(catalogueFamily).set({ state }).where(familyRow(version, entry.family));
+      } else if (entry.entry === 'regionalHint') {
         await tx
           .update(catalogueRegionalHint)
           .set(set)
@@ -253,6 +285,10 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
     },
 
     async remove(version, entry) {
+      if (entry.entry === 'family') {
+        await tx.delete(catalogueFamily).where(familyRow(version, entry.family));
+        return;
+      }
       if (entry.entry === 'jobType') {
         await tx.delete(catalogueJobType).where(jobType(version, entry.jobTypeKey));
         return;

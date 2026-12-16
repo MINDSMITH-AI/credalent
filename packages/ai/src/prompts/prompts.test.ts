@@ -75,6 +75,35 @@ describe('rubric citations for optional lists (AIV-P1-215)', () => {
   });
 });
 
+const seniorRequest = (description: string, seniority: string | null) =>
+  draftCompetenciesRequest(
+    { jobType: 'ai_llm_engineering', title: 'AI Engineer', evidence: 'Repositories', seniority },
+    [{ id: 'description', kind: 'job_description', text: description }],
+  );
+
+describe('rubric draft with a seniority (AIV-P1-556)', () => {
+  it('sends the seniority and the level rule only when the job has one', () => {
+    const senior = seniorRequest('Build retrieval pipelines.', 'Senior (individual contributor)');
+    expect(senior.promptVersion).toBe('jobs.draftCompetencies@18');
+    expect(senior.prompt).toMatch(/\nSeniority: Senior \(individual contributor\)$/);
+    expect(senior.system).toContain('Set each level the job needs for that seniority');
+    const none = seniorRequest('Build retrieval pipelines.', null);
+    expect(none.promptVersion).toBe('jobs.draftCompetencies@16');
+    expect(none.prompt).not.toContain('Seniority');
+    expect(none.system).toBe(DRAFT_COMPETENCIES_SYSTEM);
+  });
+
+  it('keeps the inline list guidance with a seniority', () => {
+    const inline = seniorRequest(
+      'Build pipelines.\nNice to have: Cypress, contract testing.',
+      'Junior (individual contributor)',
+    );
+    expect(inline.promptVersion).toBe('jobs.draftCompetencies@19');
+    expect(inline.system).toContain('the full list after the label is a valid shared quote');
+    expect(inline.system).toContain('Set each level the job needs for that seniority');
+  });
+});
+
 // AIV-P1-082: a rejected answer's failed rules are logged as `path:code` (citations.ts schemaRules, allowlisted as
 // credalent.ai.schema_rules). That is safe only while every path segment is a declared key or a list position: no
 // prompt schema may let the model choose a key (z.record, z.map, or an object with a catchall).

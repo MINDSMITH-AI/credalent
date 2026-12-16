@@ -27,6 +27,8 @@ const toggles = (page: Page) => needs(page).getByRole('button', { name: /^Show d
 test('Scenario: Approved rubric version 2', async ({ page }) => {
   await signIn(page, { email: AP });
   await openRubric(page);
+  // AIV-P1-556 Scenario: Existing jobs keep working: a job from before seniority reads its role and "not set".
+  await expect(page.getByText('AI and LLM engineering · Seniority: not set')).toBeVisible();
   // The six competencies, each with its weight.
   await expect(toggles(page)).toHaveCount(6);
   await expect(needs(page).getByText(/^\d+%$/)).toHaveText(['25%', '20%', '15%', '15%', '10%', '15%']);

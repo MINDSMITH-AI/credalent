@@ -3,6 +3,7 @@
 import { ForbiddenError } from '@credalent/workspaces';
 import type { ApplicationDays, ApplicationDaysInput } from './applications.ts';
 import { isOffered, isRegionalHint, nameKey, type CatalogueVersion } from './catalogue.ts';
+import { senioritySchema, type Seniority } from './seniority.ts';
 
 /** Must list exactly the `job_stage_check` values (infrastructure/schema.ts); changing it needs a new migration. */
 export const JOB_STAGES = ['defining_rubric', 'collecting_evidence', 'round_1', 'decision', 'closed'] as const;
@@ -74,6 +75,8 @@ export type Job = {
   /** When public applications open and close (AIV-P3-017): calendar days, null for no limit (`applicationsState`). */
   applicationsOpenOn: string | null;
   applicationsCloseOn: string | null;
+  /** The seniority it is for (AIV-P1-556); null is "Seniority: not set". Shapes the draft's levels, never the ranking. */
+  seniority: Seniority | null;
 };
 
 export type Competency = {
@@ -146,6 +149,7 @@ const MESSAGES = {
   application_days_order: 'The closing day cannot be before the opening day.',
   application_close_past: 'Choose a closing day that is today or later.',
   not_in_queue: 'This listing is no longer waiting for a decision. Reload to see the queue.',
+  seniority: 'Choose a seniority level from its own track.',
 } as const;
 
 export type JobErrorCode = keyof typeof MESSAGES;
@@ -363,17 +367,31 @@ export function validApprovalReason(value: string): string {
  */
 export type JobDetails = Pick<Job, 'title' | 'description' | 'location'> & {
   nextDeadline?: NextDeadline | null;
+  /** Left out keeps the job's (AIV-P1-556). */
+  seniority?: Seniority | null;
 } & ApplicationDaysInput;
 
 const same = (a: NextDeadline | null | undefined, b: NextDeadline | null | undefined) =>
   (a ?? null) === (b ?? null) || (!!a && !!b && a.on === b.on && a.kind === b.kind);
 
+/** The seniority as given, or null; throws `JobError('seniority')` for a level of another track (AIV-P1-556). */
+export function validSeniority(value: unknown): Seniority | null {
+  if (value === null) return null;
+  const parsed = senioritySchema.safeParse(value);
+  if (!parsed.success) throw new JobError('seniority');
+  return parsed.data;
+}
+
+const seniorityKey = (s: Seniority | null | undefined) => (s ? `${s.track}/${s.level}` : null);
+
 /** The names of the details that differ, in field order; the audit records these, never the text. */
 export const changedDetails = (job: JobDetails, next: JobDetails) =>
-  (['title', 'description', 'location', 'nextDeadline'] as const).filter((field) =>
+  (['title', 'description', 'location', 'nextDeadline', 'seniority'] as const).filter((field) =>
     field === 'nextDeadline'
       ? next.nextDeadline !== undefined && !same(job.nextDeadline, next.nextDeadline)
-      : job[field] !== next[field],
+      : field === 'seniority'
+        ? next.seniority !== undefined && seniorityKey(job.seniority) !== seniorityKey(next.seniority)
+        : job[field] !== next[field],
   );
 
 /** A real `YYYY-MM-DD` calendar day ("2026-02-30" is not). */

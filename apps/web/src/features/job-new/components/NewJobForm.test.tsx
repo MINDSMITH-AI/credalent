@@ -16,6 +16,13 @@ beforeAll(async () => {
 
 const state = initialNewJobState('ai-llm-engineering');
 const labels = {
+  jobType: 'Job type',
+  chooseJobType: 'Choose a job type',
+  seniorityTrack: 'Seniority track',
+  seniorityNotSet: 'Not set',
+  seniorityHint: 'Shapes the proposed levels only.',
+  seniorityLevel: 'Seniority',
+  chooseLevel: 'Choose a level',
   steps: 'Steps',
   stepList: ['1. Describe', '2. Draft', '3. Review', '4. Approve'],
   submit: 'Draft competencies',
@@ -30,7 +37,7 @@ const labels = {
   stay: 'Stay',
   leave: 'Leave',
   redraft: {},
-  errors: {},
+  errors: { seniority: 'Choose a level for this track.' },
 } as unknown as ComponentProps<typeof NewJobForm>['labels'];
 
 // A form of the right shape; the labels the test does not read are left undefined.
@@ -57,6 +64,9 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         draftSection={null}
         jobType=""
         onJobTypeChange={vi.fn()}
+        seniorityTrack=""
+        onSeniorityTrackChange={vi.fn()}
+        seniority={[]}
         onInput={vi.fn()}
         restored={false}
         onStartAgain={vi.fn()}
@@ -138,5 +148,71 @@ describe('Feature: Save draft (AIV-P1-507)', () => {
   it('is not drawn before anything is typed', () => {
     show();
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
+  });
+});
+
+const role = (value: string, label: string, family: string | null) => ({
+  value,
+  label,
+  optionLabel: label,
+  family,
+  evidence: '',
+  starters: [],
+  deprecated: false,
+});
+const levels = () =>
+  screen
+    .getAllByRole('option')
+    .filter((o) => o.closest('select')?.name === 'seniorityLevel' && !(o as HTMLOptionElement).disabled)
+    .map((o) => o.textContent);
+
+describe('Feature: Job families, roles and seniority (AIV-P1-556)', () => {
+  const seniority = [
+    {
+      value: 'individual',
+      label: 'Individual contributor',
+      levels: ['Entry', 'Junior', 'Mid', 'Senior', 'Staff', 'Principal'].map((l) => ({
+        value: l.toLowerCase(),
+        label: l,
+      })),
+    },
+    {
+      value: 'management',
+      label: 'Management',
+      levels: ['Lead', 'Manager', 'Senior manager', 'Director'].map((l) => ({
+        value: l.toLowerCase().replace(' ', '_'),
+        label: l,
+      })),
+    },
+  ];
+  it('Scenario: A role belongs to a family: the job type list groups each role under its family', () => {
+    show({
+      jobTypes: [
+        role('applied_ai', 'Applied AI engineer', 'AI and LLM engineering'),
+        role('loose', 'Loose role', null),
+      ],
+    });
+    const group = screen.getByRole('group', { name: 'AI and LLM engineering' });
+    expect(group.textContent).toContain('Applied AI engineer');
+    expect(screen.getByRole('option', { name: 'Loose role' }).closest('optgroup')).toBeNull();
+  });
+
+  it.each([
+    ['individual', ['Entry', 'Junior', 'Mid', 'Senior', 'Staff', 'Principal']],
+    ['management', ['Lead', 'Manager', 'Senior manager', 'Director']],
+  ])('Scenario Outline: the %s track offers only its own levels', (track, expected) => {
+    show({ seniority, seniorityTrack: track });
+    expect(levels()).toEqual(expected);
+  });
+
+  it('offers no level until a track is chosen, and says a level is missing', () => {
+    const onTrack = vi.fn();
+    const { unmount } = show({ seniority, onSeniorityTrackChange: onTrack });
+    expect(screen.queryByLabelText('Seniority')).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Seniority track/), { target: { value: 'management' } });
+    expect(onTrack).toHaveBeenCalledWith('management');
+    unmount();
+    show({ seniority, seniorityTrack: 'management', errors: { seniority: true } });
+    expect(screen.getByLabelText('Seniority').getAttribute('aria-invalid')).toBe('true');
   });
 });

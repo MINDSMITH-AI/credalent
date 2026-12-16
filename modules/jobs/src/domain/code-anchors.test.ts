@@ -11,6 +11,7 @@ const qa = (codeAnchors: Record<string, unknown>) =>
     starterCompetencies: ['Test automation design', 'Defect finding and reporting', 'CI and release quality', 'Risk'],
     codeAnchors,
     state: 'published',
+    family: null,
   }) as CatalogueJobType;
 
 describe('The code anchors schema', () => {

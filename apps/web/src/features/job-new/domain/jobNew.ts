@@ -1,10 +1,20 @@
-import { offeredJobTypes, type CatalogueContent } from '@credalent/jobs';
+import { offeredJobTypes, senioritySchema, type CatalogueContent } from '@credalent/jobs';
 import { z } from 'zod';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 
 // Add a job, step 1 (AIV-P1-007, RoleNew "1. The job"). Pure: no React, no I/O (ADR-003).
 
-const FIELDS = ['jobType', 'title', 'description', 'team', 'clientId', 'location', 'hiringOwnerUserId'] as const;
+const FIELDS = [
+  'jobType',
+  'seniorityTrack',
+  'seniorityLevel',
+  'title',
+  'description',
+  'team',
+  'clientId',
+  'location',
+  'hiringOwnerUserId',
+] as const;
 type Field = (typeof FIELDS)[number];
 export type NewJobValues = Record<Field, string>;
 
@@ -28,22 +38,51 @@ export const jobDetailsFields = {
   location: optional(TEXT_MAX),
 };
 
+/**
+ * The seniority's two selects as one value (AIV-P1-556): no track is "not set"; a track needs one of its own levels.
+ * The jobs module checks it again.
+ */
+const seniorityFields = {
+  seniorityTrack: z.string(),
+  seniorityLevel: z.string(),
+};
+const toSeniority = (
+  { seniorityTrack: track, seniorityLevel: level }: { seniorityTrack: string; seniorityLevel: string },
+  ctx: z.RefinementCtx,
+) => {
+  if (!track) return null;
+  const parsed = senioritySchema.safeParse({ track, level });
+  if (parsed.success) return parsed.data;
+  ctx.addIssue({ code: 'custom', message: 'seniority' });
+  return z.NEVER;
+};
+
 /** The form's schema: the job type must be one the published catalogue offers (ADR-013 point 7). */
 const newJobForm = (catalogue: CatalogueContent) =>
-  z.object({
-    jobType: z.string().refine((key) => offeredJobTypes(catalogue).some((t) => t.key === key), { error: 'jobType' }),
-    ...jobDetailsFields,
-    team: optional(TEXT_MAX),
-    clientId: optionalId,
-    hiringOwnerUserId: optionalId,
-  });
+  z
+    .object({
+      jobType: z.string().refine((key) => offeredJobTypes(catalogue).some((t) => t.key === key), { error: 'jobType' }),
+      ...seniorityFields,
+      ...jobDetailsFields,
+      team: optional(TEXT_MAX),
+      clientId: optionalId,
+      hiringOwnerUserId: optionalId,
+    })
+    .transform(({ seniorityTrack, seniorityLevel, ...job }, ctx) => ({
+      ...job,
+      seniority: toSeniority({ seniorityTrack, seniorityLevel }, ctx),
+    }));
 export type NewJobInput = z.infer<ReturnType<typeof newJobForm>>;
 
-/** The job types Add a job offers, in catalogue order, with their label, "Evidence that counts" and starters. */
+/**
+ * The job types Add a job offers, as roles in catalogue order, with their label, family (AIV-P1-556, null when an
+ * operator has not placed it), "Evidence that counts" and starters.
+ */
 export const jobTypeOptions = (catalogue: CatalogueContent) =>
   offeredJobTypes(catalogue).map((t) => ({
     value: t.key,
     label: t.label.en,
+    family: catalogue.families.find((f) => f.key === t.family)?.label.en ?? null,
     evidence: t.evidence.en,
     starters: t.starterCompetencies,
     // AIV-P1-555: still valid, but the recruiter is told to choose its replacement.
@@ -51,13 +90,22 @@ export const jobTypeOptions = (catalogue: CatalogueContent) =>
   }));
 export type JobTypeOption = ReturnType<typeof jobTypeOptions>[number];
 
+/** The roles by family, families in the order their first role comes; roles with no family last, as one ungrouped list. */
+export function byFamily<T extends Pick<JobTypeOption, 'family'>>(options: readonly T[]) {
+  const groups = new Map<string | null, T[]>();
+  for (const option of options) groups.set(option.family, [...(groups.get(option.family) ?? []), option]);
+  const unplaced = groups.get(null) ?? [];
+  groups.delete(null);
+  return { groups: [...groups].map(([family, roles]) => ({ family: family ?? '', roles })), unplaced };
+}
+
 /** The fields as posted, as strings, so a refused submit shows them again. */
 export const formValues = (form: FormData): NewJobValues =>
   Object.fromEntries(FIELDS.map((f) => [f, String(form.get(f) ?? '')])) as NewJobValues;
 
 /** The required fields the recruiter must fix; anything else refused (forged ids, over-long text) is `failed`. */
 export type NewJobState = {
-  errors: { title?: true; jobType?: true };
+  errors: { title?: true; jobType?: true; seniority?: true };
   /** `saveFailed`, `saveForbidden`: the save threw in the browser; the form keeps what was typed (AIV-P2-064). */
   error: 'failed' | SaveFailure | null;
   /** The job and rubric version 1 were saved (AIV-P1-010): the page shows what happens next. */
@@ -85,7 +133,8 @@ export function parseNewJobForm(
   if (parsed.success) return { input: parsed.data };
   const errors: NewJobState['errors'] = {};
   for (const issue of parsed.error.issues)
-    if (issue.message === 'title' || issue.message === 'jobType') errors[issue.message] = true;
+    if (issue.message === 'title' || issue.message === 'jobType' || issue.message === 'seniority')
+      errors[issue.message] = true;
   return { state: { errors, error: Object.keys(errors).length ? null : 'failed', saved: false, values } };
 }
 
@@ -95,10 +144,11 @@ export function parseNewJobForm(
  */
 export const liveErrors = (
   errors: NewJobState['errors'],
-  fields: { title: string; jobType: string },
+  fields: { title: string; jobType: string; seniorityTrack: string; seniorityLevel: string },
 ): NewJobState['errors'] => ({
   ...(errors.title && !fields.title.trim() && { title: true }),
   ...(errors.jobType && !fields.jobType && { jobType: true }),
+  ...(errors.seniority && fields.seniorityTrack && !fields.seniorityLevel && { seniority: true }),
 });
 
 /** "What this person must be able to do:" then the chosen job type's four starter competencies as a list. */

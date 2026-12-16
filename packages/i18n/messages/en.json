@@ -1304,6 +1304,27 @@
       "other": "Something else"
     }
   },
+  "seniority": {
+    "roleLine": "{role} · {seniority}",
+    "notSet": "Seniority: not set",
+    "value": "Seniority: {level} ({track})",
+    "tracks": {
+      "individual": "Individual contributor",
+      "management": "Management"
+    },
+    "levels": {
+      "entry": "Entry",
+      "junior": "Junior",
+      "mid": "Mid",
+      "senior": "Senior",
+      "staff": "Staff",
+      "principal": "Principal",
+      "lead": "Lead",
+      "manager": "Manager",
+      "senior_manager": "Senior manager",
+      "director": "Director"
+    }
+  },
   "jobNew": {
     "title": "Add a job",
     "breadcrumb": "Breadcrumb",
@@ -1317,6 +1338,11 @@
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
     "chooseJobType": "Choose a job type",
+    "seniorityTrack": "Seniority track",
+    "seniorityNotSet": "Not set",
+    "seniorityHint": "The draft proposes the level each skill needs for this seniority. It never filters or ranks candidates.",
+    "seniorityLevel": "Seniority",
+    "chooseLevel": "Choose a level",
     "deprecatedOption": "{label} (Deprecated: choose its replacement)",
     "evidence": "Evidence that counts:",
     "jobTitle": "Job title",
@@ -1363,6 +1389,7 @@
     "errors": {
       "title": "Add a job title.",
       "jobType": "Choose a job type.",
+      "seniority": "Choose a level for this track, or set the track to Not set.",
       "failed": "We could not save the job. Your edits are still here."
     },
     "catalogueError": "We could not load job types. Try again.",
@@ -2184,6 +2211,7 @@
           "failed": "That did not go through.",
           "entry_retired": "This entry is retired, so it cannot change. Reload to see the latest.",
           "job_type_in_use": "A kit competency or regional hint applies to this job type. Take it off there first.",
+          "family": "Choose a family that is published or deprecated.",
           "eval_running": "An eval run is already in progress.",
           "eval_required": "Run the eval before publishing.",
           "no_changes": "Nothing changed.",
@@ -2234,6 +2262,7 @@
           "editedUnnamed": "Edited: {field}, {before} → {after}",
           "retired": "Retired: {name}",
           "groups": {
+            "families": "Job families",
             "jobTypes": "Job types",
             "regions": "Regions",
             "packs": "Kits",
@@ -2242,6 +2271,7 @@
           },
           "fields": {
             "label": "label",
+            "family": "family",
             "evidence": "evidence",
             "starters": "starters",
             "codeAnchors": "code anchors",
@@ -2272,11 +2302,51 @@
         "label": "Master data lists",
         "names": {
           "job-types": "Job types",
+          "families": "Job families",
           "industry-packs": "Industry kits",
           "evaluations": "Evaluations"
         },
         "subItems": "{competencies, plural, one {# competency} other {# competencies}}",
         "none": "— Not recorded"
+      },
+      "families": {
+        "intro": "Each job type belongs to one family. On Add a job, recruiters choose a job type grouped under its family.",
+        "add": "Add a family",
+        "caption": "Job families and their job types",
+        "columns": {
+          "family": "Family",
+          "status": "Status",
+          "roles": "Job types",
+          "actions": "Actions"
+        },
+        "noRoles": "No job types yet",
+        "empty": "No families yet. Add the first one.",
+        "unplaced": "Not in a family yet: {roles}. Move each into a family below.",
+        "renameNamed": "Rename {name}",
+        "stateNamed": "Change state of {name}",
+        "saving": "Saving…",
+        "move": {
+          "title": "Move a job type to a family",
+          "role": "Job type",
+          "chooseRole": "Choose a job type",
+          "family": "Family",
+          "chooseFamily": "Choose a family",
+          "save": "Move job type"
+        },
+        "form": {
+          "addTitle": "Add a family",
+          "renameTitle": "Rename family",
+          "close": "Close",
+          "label": "Name",
+          "key": "Key",
+          "optional": "(optional)",
+          "keyHelp": "Lower case letters, digits and underscores. Left empty, it is made from the name. Fixed once saved.",
+          "keyFixed": "Fixed once saved",
+          "duplicateReason": "This looks like {name}. Say why it is a different family",
+          "cancel": "Cancel",
+          "add": "Add family",
+          "save": "Save name"
+        }
       },
       "runs": {
         "title": "Past eval runs",

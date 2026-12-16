@@ -3,6 +3,7 @@ import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { CatalogueVersion } from '../domain/catalogue.ts';
 import type { CatalogueDraft } from '../domain/catalogue-draft.ts';
 import {
+  catalogueFamily,
   catalogueJobType,
   cataloguePack,
   cataloguePackCompetency,
@@ -37,6 +38,11 @@ export async function readCatalogueVersion(tx: Tx, where: SQL): Promise<Catalogu
     .limit(1);
   if (!header) return null;
   const { version } = header;
+  const families = await tx
+    .select()
+    .from(catalogueFamily)
+    .where(eq(catalogueFamily.version, version))
+    .orderBy(catalogueFamily.position);
   const jobTypes = await tx
     .select()
     .from(catalogueJobType)
@@ -75,13 +81,15 @@ export async function readCatalogueVersion(tx: Tx, where: SQL): Promise<Catalogu
     revision: header.revision,
     revisedBy: header.revisedBy,
     revisedAt: header.revisedAt ?? header.createdAt,
-    jobTypes: jobTypes.map(({ key, label, evidence, starterCompetencies, codeAnchors, state }) => ({
+    families: families.map(({ key, label, state }) => ({ key, label, state })),
+    jobTypes: jobTypes.map(({ key, label, evidence, starterCompetencies, codeAnchors, state, family }) => ({
       key,
       label,
       evidence,
       starterCompetencies,
       codeAnchors,
       state,
+      family,
     })),
     regions: regions.map(({ key, label, state }) => ({ key, label, state })),
     packs: packs.map(({ key, label, state }) => ({

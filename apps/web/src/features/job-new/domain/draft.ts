@@ -425,10 +425,13 @@ const draftRow = z.object({
  * workspace's own job text, never candidate data (AGENTS.md 1.2). Read back through this schema; anything else is no draft.
  */
 export const keptDraftSchema = z.object({
-  values: z.record(
-    z.enum(['jobType', 'title', 'description', 'team', 'clientId', 'location', 'hiringOwnerUserId']),
-    z.string(),
-  ),
+  values: z
+    .record(
+      z.enum(['jobType', 'title', 'description', 'team', 'clientId', 'location', 'hiringOwnerUserId']),
+      z.string(),
+    )
+    // A draft kept before AIV-P1-556 has no seniority: not set.
+    .and(z.object({ seniorityTrack: z.string().default(''), seniorityLevel: z.string().default('') })),
   rows: z.array(draftRow).max(RUBRIC_MAX * 2),
   typed: z.array(z.string()),
   industry: z.string().nullable(),

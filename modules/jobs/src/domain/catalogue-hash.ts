@@ -21,5 +21,6 @@ const canonical = (value: unknown): unknown =>
  */
 export const contentHash = ({ jobTypes, regions, packs }: Pick<CatalogueVersion, 'jobTypes' | 'regions' | 'packs'>) =>
   createHash('sha256')
-    .update(JSON.stringify(canonical({ jobTypes, regions, packs })))
+    // A job type's family (AIV-P1-556) is left out: the eval reads no family, so placing a role never stales a run.
+    .update(JSON.stringify(canonical({ jobTypes: jobTypes.map(({ family: _family, ...t }) => t), regions, packs })))
     .digest('hex');

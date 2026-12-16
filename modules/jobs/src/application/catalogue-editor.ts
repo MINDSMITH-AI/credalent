@@ -1,5 +1,5 @@
 import type { NewPlatformEntry } from '@credalent/audit';
-import { canMoveEntry, isArchived, type EntryState } from '../domain/catalogue.ts';
+import { canMoveEntry, isArchived, isOffered, type EntryState } from '../domain/catalogue.ts';
 import {
   assertCompetencyFits,
   assertFairCompetency,
@@ -8,10 +8,12 @@ import {
   assertFairStarters,
   CatalogueError,
   draftCompetencySchema,
+  draftFamilySchema,
   draftHintSchema,
   draftJobTypeSchema,
   draftPackSchema,
   draftRegionSchema,
+  draftRoleFamilySchema,
   entryStateSchema,
   findDuplicate,
   isHintNewInDraft,
@@ -22,10 +24,12 @@ import {
   type CatalogueDraft,
   type CatalogueEditorView,
   type DraftCompetencyInput,
+  type DraftFamilyInput,
   type DraftHintInput,
   type DraftJobTypeInput,
   type DraftPackInput,
   type DraftRegionInput,
+  type DraftRoleFamilyInput,
   type EntryStateInput,
   type RetireEntryInput,
 } from '../domain/catalogue-draft.ts';
@@ -48,6 +52,10 @@ export type DraftStore = {
   putHint(version: number, input: Omit<DraftHintInput, 'revision' | 'version'>): Promise<number>;
   /** Inserts the region at the end, or updates `previousKey`'s label and key, moving its hints with it. */
   putRegion(version: number, previousKey: string | null, region: { key: string; label: string }): Promise<void>;
+  /** Inserts the family at the end (`adding`) or updates its English label (AIV-P1-556). */
+  putFamily(version: number, adding: boolean, family: { key: string; label: string }): Promise<void>;
+  /** Places the job type in `family`. */
+  setRoleFamily(version: number, jobTypeKey: string, family: string): Promise<void>;
   /** Whether any catalogue version, the draft included, holds this job type key. */
   jobTypeKeyUsed(key: string): Promise<boolean>;
   /** Inserts (`adding`) or updates the job type's English texts and starters, then orders the job types as `order`. */
@@ -69,7 +77,8 @@ export type DraftEntry =
   | { entry: 'competency'; packKey: string; position: number }
   | { entry: 'regionalHint'; packKey: string; region: string; position: number }
   | { entry: 'jobType'; jobTypeKey: string }
-  | { entry: 'region'; region: string };
+  | { entry: 'region'; region: string }
+  | { entry: 'family'; family: string };
 
 export type CatalogueEditorPorts = {
   inTransaction<T>(work: (store: DraftStore) => Promise<T>): Promise<T>;
@@ -116,6 +125,7 @@ const assertNotDuplicate = (
 const findEntry = (draft: CatalogueDraft, entry: DraftEntry): { state: EntryState } | undefined => {
   if (entry.entry === 'jobType') return draft.jobTypes.find((t) => t.key === entry.jobTypeKey);
   if (entry.entry === 'region') return draft.regions.find((r) => r.key === entry.region);
+  if (entry.entry === 'family') return draft.families.find((f) => f.key === entry.family);
   const pack = draft.packs.find((p) => p.key === entry.packKey);
   if (entry.entry === 'pack') return pack;
   if (entry.entry === 'competency') return pack?.competencies.find((c) => c.position === entry.position);
@@ -362,6 +372,8 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           if (await store.jobTypeKeyUsed(input.key)) throw new CatalogueError('key_taken', { field: 'key' });
         } else if (!before) throw new CatalogueError('not_found');
         else if (isArchived(before)) throw new CatalogueError('entry_retired');
+        if (input.family !== undefined && !draft.families.some((f) => f.key === input.family && isOffered(f)))
+          throw new CatalogueError('family');
         assertNotDuplicate(
           draft.jobTypes.map((t) => ({ id: t.key, name: t.label.en })),
           input.label,
@@ -372,6 +384,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         );
         await store.touch(version, operatorId, now());
         await store.putJobType(version, input, placeJobType(draft.jobTypes, input.key, input.position));
+        if (input.family !== undefined) await store.setRoleFamily(version, input.key, input.family);
         if (input.adding && input.draft)
           await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, 'draft');
         await store.recordPlatform(
@@ -386,6 +399,64 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
             },
             input.duplicateReason,
           ),
+        );
+      });
+    },
+
+    /**
+     * Adds a job family, or edits its English label (AIV-P1-556). Its key is never reused: the draft holds every family
+     * ever published (archived, never deleted).
+     */
+    saveDraftFamily: async (operatorId: string, raw: DraftFamilyInput): Promise<void> => {
+      const input = draftFamilySchema.parse(raw);
+      return inTransaction(async (store) => {
+        const { draft, version, next } = await begin(store, input);
+        const before = draft.families.find((f) => f.key === input.key);
+        if (input.adding && before) throw new CatalogueError('key_taken', { field: 'key' });
+        if (!input.adding && !before) throw new CatalogueError('not_found');
+        if (isArchived(before)) throw new CatalogueError('entry_retired');
+        assertNotDuplicate(
+          draft.families.map((f) => ({ id: f.key, name: f.label.en })),
+          input.label,
+          input.key,
+          input.adding || before?.label.en !== input.label,
+          input.duplicateReason,
+          'label',
+        );
+        await store.touch(version, operatorId, now());
+        await store.putFamily(version, input.adding, input);
+        if (input.adding && input.draft) await store.setState(version, { entry: 'family', family: input.key }, 'draft');
+        await store.recordPlatform(
+          audit(
+            operatorId,
+            input.adding ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            { catalogueVersion: version, revision: next, entry: 'family', family: input.key },
+            input.duplicateReason,
+          ),
+        );
+      });
+    },
+
+    /** Places a job type, as a role, in an offered family (AIV-P1-556); jobs keep their job type key, so nothing else moves. */
+    saveDraftRoleFamily: async (operatorId: string, raw: DraftRoleFamilyInput): Promise<void> => {
+      const input = draftRoleFamilySchema.parse(raw);
+      return inTransaction(async (store) => {
+        const { draft, version, next } = await begin(store, input);
+        const role = draft.jobTypes.find((t) => t.key === input.jobTypeKey);
+        if (!role) throw new CatalogueError('not_found');
+        if (isArchived(role)) throw new CatalogueError('entry_retired');
+        const family = draft.families.find((f) => f.key === input.family);
+        if (!family || !isOffered(family)) throw new CatalogueError('family');
+        await store.touch(version, operatorId, now());
+        await store.setRoleFamily(version, role.key, family.key);
+        await store.recordPlatform(
+          audit(operatorId, 'catalogue.entry_edited', {
+            catalogueVersion: version,
+            revision: next,
+            entry: 'jobType',
+            jobTypeKey: role.key,
+            family: family.key,
+          }),
         );
       });
     },

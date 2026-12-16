@@ -48,6 +48,7 @@ const draft = {
       starterCompetencies: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
       codeAnchors: {},
       state: 'published' as const,
+      family: null,
     },
     ...v1.jobTypes.slice(1).map((t) => ({
       ...t,

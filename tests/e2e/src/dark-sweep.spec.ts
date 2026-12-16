@@ -89,6 +89,7 @@ const routes: Entry[] = [
   at('/ops/moderation', 'operator', '/ops/moderation'),
   at('/ops/privacy', 'operator', '/ops/privacy'),
   at('/ops/master-data', 'operator', '/ops/master-data'),
+  at('/ops/master-data/families', 'operator', '/ops/master-data/families'),
   at('/ops/master-data/job-types/new', 'operator', '/ops/master-data/job-types/new'),
   at('/ops/master-data/job-types/[id]', 'operator', (i) => `/ops/master-data/job-types/${i.jobTypeId}`),
   at('/ops/quality', 'operator', '/ops/quality'),

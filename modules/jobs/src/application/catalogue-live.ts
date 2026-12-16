@@ -23,6 +23,8 @@ export type LiveEditor = Pick<
   | 'saveDraftHint'
   | 'saveDraftRegion'
   | 'saveDraftJobType'
+  | 'saveDraftFamily'
+  | 'saveDraftRoleFamily'
   | 'retireDraftEntry'
   | 'setEntryState'
 >;
@@ -89,6 +91,8 @@ export function catalogueLive({
     saveDraftHint: live((e) => e.saveDraftHint),
     saveDraftRegion: live((e) => e.saveDraftRegion),
     saveDraftJobType: live((e) => e.saveDraftJobType),
+    saveDraftFamily: live((e) => e.saveDraftFamily),
+    saveDraftRoleFamily: live((e) => e.saveDraftRoleFamily),
     retireDraftEntry: live((e) => e.retireDraftEntry),
     setEntryState: live((e) => e.setEntryState),
   };

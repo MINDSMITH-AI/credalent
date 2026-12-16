@@ -18,6 +18,8 @@ const saved = {
   deadlineKind: 'shortlist' as const,
   applicationsOpenOn: '',
   applicationsCloseOn: '',
+  seniorityTrack: '',
+  seniorityLevel: '',
 };
 const open = () => {
   const hook = renderHook(() => useEditDetailsController(JOB, saved, { editJobDetails }));
@@ -73,5 +75,16 @@ describe('Edit job details: saving', () => {
     expect([result.current.failed, result.current.open]).toEqual(['daysOrder', true]);
     expect(result.current.values.applicationsCloseOn).toBe('2026-12-14');
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('AIV-P1-556: a new track clears the level, and a refused level says so and keeps the form open', async () => {
+    editJobDetails.mockResolvedValue({ ok: false, error: 'seniority' });
+    const result = open();
+    act(() => result.current.onChange('seniorityTrack', 'individual'));
+    act(() => result.current.onChange('seniorityLevel', 'staff'));
+    act(() => result.current.onChange('seniorityTrack', 'management'));
+    expect(result.current.values.seniorityLevel).toBe('');
+    await act(() => result.current.onSave());
+    expect([result.current.failed, result.current.open]).toEqual(['seniority', true]);
   });
 });

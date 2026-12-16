@@ -3,9 +3,10 @@
 import type { EntryState } from './catalogue.ts';
 import type { EditorCompetency, EditorHint, EditorVersion } from './catalogue-draft.ts';
 
-export type DiffGroup = 'jobTypes' | 'regions' | 'packs' | 'competencies' | 'hints';
+export type DiffGroup = 'families' | 'jobTypes' | 'regions' | 'packs' | 'competencies' | 'hints';
 export type DiffField =
   | 'label'
+  | 'family'
   | 'evidence'
   | 'starters'
   | 'codeAnchors'
@@ -80,6 +81,7 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
     const before = published.jobTypes.find((b) => b.key === t.key);
     const values = (j: typeof t): Values => ({
       label: j.label.en,
+      family: j.family ?? '',
       evidence: j.evidence.en,
       starters: list(j.starterCompetencies),
       // AIV-P1-190: "Test automation design: 1 a; b. 3 c. 5 d." per anchored starter.
@@ -108,6 +110,16 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
             fields: [{ field: 'order', before: orderBefore, after: orderAfter }],
           },
         ];
+
+  const families = draft.families.flatMap((f) => {
+    const before = published.families.find((b) => b.key === f.key);
+    return change(
+      'families',
+      f.key,
+      { state: f.state, name: f.label.en, values: { label: f.label.en } },
+      before && { state: before.state, name: before.label.en, values: { label: before.label.en } },
+    );
+  });
 
   const regions = draft.regions.flatMap((r) => {
     const before = published.regions.find((b) => b.key === r.key);
@@ -155,7 +167,7 @@ export function catalogueDiff(published: EditorVersion, draft: EditorVersion): C
       );
     }
   }
-  return [...jobTypes, ...order, ...regions, ...packs, ...competencies, ...hints];
+  return [...families, ...jobTypes, ...order, ...regions, ...packs, ...competencies, ...hints];
 }
 
 /** How many entries the diff adds, edits and retires: the `catalogue.published` audit entry's counts. */

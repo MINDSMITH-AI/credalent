@@ -1,5 +1,49 @@
 {
   "version": 1,
+  "families": [
+    {
+      "key": "engineering",
+      "label": {
+        "en": "Software engineering"
+      },
+      "state": "published"
+    },
+    {
+      "key": "ai_llm",
+      "label": {
+        "en": "AI and LLM engineering"
+      },
+      "state": "published"
+    },
+    {
+      "key": "data",
+      "label": {
+        "en": "Data and machine learning"
+      },
+      "state": "published"
+    },
+    {
+      "key": "product",
+      "label": {
+        "en": "Product"
+      },
+      "state": "published"
+    },
+    {
+      "key": "sales",
+      "label": {
+        "en": "Sales"
+      },
+      "state": "published"
+    },
+    {
+      "key": "writing_support",
+      "label": {
+        "en": "Technical writing and support"
+      },
+      "state": "published"
+    }
+  ],
   "jobTypes": [
     {
       "key": "software_engineering",
@@ -16,7 +60,8 @@
         "Delivery with a team"
       ],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "engineering"
     },
     {
       "key": "qa_test_automation",
@@ -33,7 +78,8 @@
         "Test strategy and risk"
       ],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "engineering"
     },
     {
       "key": "ai_llm_engineering",
@@ -50,7 +96,8 @@
         "Cost and reliability"
       ],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "ai_llm"
     },
     {
       "key": "forward_deployed_engineering",
@@ -67,7 +114,8 @@
         "Working with AI systems"
       ],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "engineering"
     },
     {
       "key": "data_ml",
@@ -84,7 +132,8 @@
         "Experimentation"
       ],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "data"
     },
     {
       "key": "devops_sre",
@@ -96,7 +145,8 @@
       },
       "starterCompetencies": ["Infrastructure as code", "Incident response", "Observability", "Automation and tooling"],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "engineering"
     },
     {
       "key": "product_management",
@@ -113,7 +163,8 @@
         "Working with engineering and design"
       ],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "product"
     },
     {
       "key": "product_design",
@@ -125,7 +176,8 @@
       },
       "starterCompetencies": ["Interaction design craft", "Research to decisions", "Design systems", "Prototyping"],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "product"
     },
     {
       "key": "sales",
@@ -137,7 +189,8 @@
       },
       "starterCompetencies": ["Closing sales", "Prospecting and pipeline", "Client relationships", "Negotiation"],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "sales"
     },
     {
       "key": "technical_writing_support",
@@ -154,7 +207,8 @@
         "Working from tickets and feedback"
       ],
       "codeAnchors": {},
-      "state": "published"
+      "state": "published",
+      "family": "writing_support"
     }
   ],
   "regions": [

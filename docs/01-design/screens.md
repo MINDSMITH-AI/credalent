@@ -149,6 +149,7 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 | [`APrivacy.dc.html`](artboards/APrivacy.dc.html)           | Privacy requests                    | J0      | `/ops/privacy`                                        |
 | [`ALibrary.dc.html`](artboards/ALibrary.dc.html)           | Competency library                  | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
 | [`AJobTypeNew.dc.html`](artboards/AJobTypeNew.dc.html)     | Add a job type                      | J0      | `/ops/master-data/job-types/new`                      |
+| No artboard yet                                            | Job families (AIV-P1-556)           | J0      | `/ops/master-data/families`                           |
 | [`AJobType.dc.html`](artboards/AJobType.dc.html)           | Job type and its competencies       | J0      | `/ops/master-data/job-types/[id]`                     |
 | [`AQuality.dc.html`](artboards/AQuality.dc.html)           | Scoring quality                     | J0      | `/ops/quality`                                        |
 

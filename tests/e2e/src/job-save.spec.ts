@@ -18,6 +18,9 @@ async function draft(page: Page, title: string) {
   await page.goto('/app/jobs/new');
   await hydrated(page.getByLabel('Job type'));
   await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
+  // AIV-P1-556: the draft proposes each level for this seniority; nothing is saved until the recruiter saves.
+  await page.getByLabel('Seniority track').selectOption({ label: 'Individual contributor' });
+  await page.getByLabel('Seniority', { exact: true }).selectOption({ label: 'Senior' });
   await page.getByLabel('Job title').fill(title);
   await page.getByLabel('Job description').fill(DESCRIPTION);
   await page.getByRole('button', { name: 'Draft competencies' }).click();
@@ -38,6 +41,8 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
   await expect(page.getByText('Weights total 100%')).toBeVisible();
 
   // Scenario: Edit a level and type.
+  // Scenario: The draft uses role and seniority: each drafted competency has a proposed level in the preview.
+  await expect(page.getByText(/Level the job needs/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Edit Cost and reliability' }).focus();
   await page.keyboard.press('Enter');
   await page.getByLabel('Level the job needs, Cost and reliability').selectOption({ label: '3 of 5' });
@@ -52,6 +57,8 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
     page.getByText('Next: approve the scoring guide on this page. Candidates are assessed only after that.'),
   ).toBeVisible();
   await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
+  // Scenario: A role belongs to a family: the job shows "Family · Role" and its seniority.
+  await expect(page.getByText('AI and LLM engineering · Seniority: Senior (Individual contributor)')).toBeVisible();
   // The notice adds no button: approving stays the view's one primary (AIV-P1-165).
   await expect(primaryButtons(page)).toHaveText(['Approve scoring guide']);
   await expectAccessible(page);

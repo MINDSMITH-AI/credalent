@@ -30,6 +30,7 @@ import {
   validApplicationDays,
   validPublicDescriptor,
   validDeadline,
+  validSeniority,
   validReason,
   validApprovalReason,
   validReturnNote,
@@ -163,7 +164,7 @@ export type Ports = {
 
 /** What the new-job form knows. Its server action validates the shape with zod (AGENTS.md 3.7). */
 export type CreateJobInput = Pick<Job, 'title' | 'jobType' | 'description' | 'synthetic'> &
-  Partial<Pick<Job, 'team' | 'clientId' | 'location' | 'hiringOwnerUserId' | 'payBand'>>;
+  Partial<Pick<Job, 'team' | 'clientId' | 'location' | 'hiringOwnerUserId' | 'payBand' | 'seniority'>>;
 
 /** The assistant ("Claude") and MCP tool a change came through (AIV-P1-230, ADR-021 point 5), for its audit entry. */
 export type Connector = { client: string; tool: string };
@@ -394,6 +395,7 @@ export function jobsUseCases({
       nextDeadline: null,
       applicationsOpenOn: null,
       applicationsCloseOn: null,
+      seniority: validSeniority(input.seniority ?? null),
     };
     await storeFor(ctx.tx).insertJob(job, requestId);
     return job;
@@ -607,6 +609,9 @@ export function jobsUseCases({
      * candidates see the change. An unchanged submit writes nothing. Audited with the changed fields' names only.
      */
     async updateJobDetails(ctx: WorkspaceContext, jobId: string, input: JobDetails): Promise<void> {
+      // The role first (AIV-P1-556): a hiring owner or interviewer is refused (403) for any job, also one outside their
+      // grants, which the job-scoped read below would otherwise report as not found.
+      await authorize(ctx, 'job.edit_details');
       const job = await visibleJob(ctx, jobId, 'job.edit_details', true);
       assertJobOpen(job);
       const title = input.title.trim();
@@ -617,6 +622,7 @@ export function jobsUseCases({
         description: input.description.trim(),
         location: input.location?.trim() || null,
         ...(input.nextDeadline !== undefined && { nextDeadline: validDeadline(input.nextDeadline) }),
+        ...(input.seniority !== undefined && { seniority: validSeniority(input.seniority) }),
         ...days,
       };
       const changed = changedDetails(job, next);
