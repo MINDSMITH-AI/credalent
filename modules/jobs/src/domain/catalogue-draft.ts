@@ -124,9 +124,14 @@ const filled = (max: number) => z.string().trim().min(1).max(max);
 // Every save names the draft (its version) and the revision it read: a save made on a discarded draft, or before
 // another operator's save, is refused as stale.
 const base = { version: z.int().min(2), revision: z.int().min(0) };
-// A new entry may start as a draft (not offered until published); `duplicateReason` lets a save through that looks like
-// an existing entry (AIV-P1-555).
-const added = { draft: z.boolean().optional(), duplicateReason: z.string().trim().min(10).max(500).optional() };
+// A new entry may start as a draft (not offered until published); `draft: false` on a draft entry publishes it in the
+// same save. `duplicateReason` lets a save through that looks like an existing entry (AIV-P1-555); `reason` is the
+// version's publish reason (AIV-P1-568), the live save's default when absent.
+const added = {
+  draft: z.boolean().optional(),
+  duplicateReason: z.string().trim().min(10).max(500).optional(),
+  reason: z.string().trim().min(10).max(500).optional(),
+};
 
 /** Add a pack (`previousKey` null) or edit one: its key (only while it is new in the draft) and English label. */
 export const draftPackSchema = z.strictObject({

@@ -4,8 +4,8 @@ import { catalogueEditor, type DraftStore } from './catalogue-editor.ts';
 import type { PublishStore } from './catalogue-publish.ts';
 
 // Save is live (AIV-P2-136, ADR-013 amendment): each master data save copies the published version, applies the one
-// change and publishes it, in one transaction. No eval gates it; the fairness checks of each save still do. A delete is
-// therefore always a retire (the entry is published), so jobs and rubrics that use it keep it.
+// change and publishes it, in one transaction. No eval gates it; the fairness checks of each save still do. Nothing is deleted: an entry
+// leaves by a state change (archived), so jobs and rubrics that use it keep it.
 
 export const LIVE_REASON = 'Saved in master data';
 
@@ -18,13 +18,7 @@ export type LiveStore = DraftStore &
 type Editor = ReturnType<typeof catalogueEditor>;
 export type LiveEditor = Pick<
   Editor,
-  | 'saveDraftPack'
-  | 'saveDraftCompetency'
-  | 'saveDraftHint'
-  | 'saveDraftRegion'
-  | 'saveDraftJobType'
-  | 'retireDraftEntry'
-  | 'setEntryState'
+  'saveDraftPack' | 'saveDraftCompetency' | 'saveDraftHint' | 'saveDraftRegion' | 'saveDraftJobType' | 'setEntryState'
 >;
 
 /** The editor's saves, each live at once. `input.version` is the published version the page showed. */
@@ -36,7 +30,7 @@ export function catalogueLive({
   now: () => Date;
 }): LiveEditor {
   const live =
-    <I extends { version: number; revision: number; reason?: string }, R>(
+    <I extends { version: number; revision: number; reason?: string | undefined }, R>(
       save: (editor: Editor) => (operatorId: string, input: I) => Promise<R>,
     ) =>
     (operatorId: string, input: I): Promise<R> =>
@@ -89,7 +83,6 @@ export function catalogueLive({
     saveDraftHint: live((e) => e.saveDraftHint),
     saveDraftRegion: live((e) => e.saveDraftRegion),
     saveDraftJobType: live((e) => e.saveDraftJobType),
-    retireDraftEntry: live((e) => e.retireDraftEntry),
     setEntryState: live((e) => e.setEntryState),
   };
 }

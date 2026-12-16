@@ -104,6 +104,18 @@ export const CATALOGUE_KEY = /^[a-z][a-z0-9_]{2,47}$/;
 export const offeredJobTypes = (catalogue: CatalogueContent) => catalogue.jobTypes.filter(isOffered);
 
 /**
+ * What every job type picker lists (sign-up, hiring focus, marketing, the connector): the offered job types with their
+ * English label, a deprecated one flagged so the picker says "Deprecated: choose its replacement"; archived ones are left out.
+ */
+export const jobTypeChoices = (catalogue: CatalogueContent) =>
+  offeredJobTypes(catalogue).map((t) => ({
+    key: t.key,
+    label: t.label.en,
+    evidence: t.evidence.en,
+    deprecated: t.state === 'deprecated',
+  }));
+
+/**
  * A job type's name, retired ones too (an old job keeps its label); the key itself only for a key no version has.
  * shortcut: English only; pick the viewer's locale when the recruiter app ships in Arabic (AIV-P5-009).
  */

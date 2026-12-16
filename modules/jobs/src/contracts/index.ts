@@ -57,6 +57,7 @@ export {
   isRegionalHint,
   jobTypeLabel,
   nameKey,
+  jobTypeChoices,
   offeredJobTypes,
   offFamily,
   packForJobType,
@@ -514,13 +515,7 @@ export interface CatalogueEditor {
   // live (AIV-P2-136), nor do the region and hint saves (AIV-P2-137); remove them with their tests once the owner confirms drafts are not coming back.
   live: Pick<
     CatalogueEditor,
-    | 'saveDraftPack'
-    | 'saveDraftCompetency'
-    | 'saveDraftHint'
-    | 'saveDraftRegion'
-    | 'saveDraftJobType'
-    | 'retireDraftEntry'
-    | 'setEntryState'
+    'saveDraftPack' | 'saveDraftCompetency' | 'saveDraftHint' | 'saveDraftRegion' | 'saveDraftJobType' | 'setEntryState'
   >;
   /** The newest eval runs of every draft, newest first (at most 50). */
   listEvalRuns(): Promise<EvalRunRecord[]>;
