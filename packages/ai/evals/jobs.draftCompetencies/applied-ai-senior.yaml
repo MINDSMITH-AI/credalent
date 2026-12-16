@@ -1,0 +1,127 @@
+# AIV-P1-556: the same synthetic Applied AI Engineer description at two seniorities of the individual contributor
+# track; the draft proposes each level for the seniority, never from years. applied-ai-junior's levels are lower or
+# equal to applied-ai-senior's on the same competencies (the ticket's scenario): Junior's judge holds every level at 3
+# or below and Senior's at 3 or above, so Junior <= Senior on each; change the two bands together.
+id: applied-ai-senior
+input:
+  jobType: ai_llm_engineering
+  evidence: 'Eval harnesses, prompt libraries, shipped assistants'
+  title: Applied AI Engineer
+  seniority: 'Senior (individual contributor)'
+sources:
+  - id: S1
+    kind: job_description
+    text: >-
+      You will build retrieval and evaluation pipelines for the assistant our merchants use. You will write production
+      Python services with tests and run them yourself. You will review prompts and model changes against the eval set
+      before they ship. You keep latency and cost per request in check.
+expected:
+  match:
+    competencies[*].name:
+      - Retrieval and evaluation pipelines
+      - Python service engineering
+      - Reviewing prompt and model changes
+      - Cost and latency
+    suggestions[*].name:
+      - "Knowledge of merchants' needs"
+      - 'Prompt engineering'
+  text:
+    # AIV-P1-485: evidence reads as what to look for, never as a past achievement, under the seniority prompt too.
+    - path: competencies[*].evidenceExpected
+      notStart: [led, built, i, developed, managed, created]
+  judge: >-
+    Every competency is level 3 or higher, and at least three are level 4 or 5.
+recorded:
+  promptVersion: jobs.draftCompetencies@18
+  promptHash: 7c432ac72ab1
+  output:
+    competencies:
+      - name: Building retrieval and evaluation pipelines
+        evidenceExpected: Eval harnesses or pipeline code showing retrieval and evaluation for assistants
+        weight: 30
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will build retrieval and evaluation pipelines for the assistant our merchants use.
+            start: 0
+            end: 86
+        claim: false
+      - name: Writing production Python services with tests
+        evidenceExpected: Production Python services with tests the candidate wrote and ran
+        weight: 25
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will write production Python services with tests and run them yourself.
+            start: 87
+            end: 162
+        claim: false
+      - name: Reviewing prompts and model changes against eval sets
+        evidenceExpected: Prompt libraries or review documents showing evaluation of prompts and model changes
+        weight: 20
+        level: 4
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You will review prompts and model changes against the eval set before they ship.
+            start: 163
+            end: 243
+        claim: false
+      - name: Managing latency and cost per request
+        evidenceExpected: Performance reports or service metrics showing latency and cost management
+        weight: 25
+        level: 3
+        type: mandatory
+        citations:
+          - sourceId: S1
+            quote: You keep latency and cost per request in check.
+            start: 244
+            end: 291
+        claim: false
+    refused: false
+    reason: null
+    leftOut: null
+    suggestions:
+      - name: Knowledge of AI assistant user needs
+        evidenceExpected: User research reports or design documents showing understanding of merchant assistant needs
+        weight: 15
+        level: 3
+        type: desirable
+        why:
+          The job involves building assistants for merchants but does not mention understanding user needs explicitly, which
+          is important for applied AI engineering.
+        citations:
+          - sourceId: S1
+            quote: You will build retrieval and evaluation pipelines for the assistant our merchants use.
+            start: 0
+            end: 86
+        claim: false
+      - name: Experience with prompt engineering languages or frameworks
+        evidenceExpected: Prompt libraries or codebases showing use of prompt engineering languages or frameworks
+        weight: 15
+        level: 3
+        type: desirable
+        why:
+          The job requires reviewing prompts but does not specify prompt engineering languages or frameworks, which are often
+          needed for effective prompt management.
+        citations:
+          - sourceId: S1
+            quote: You will review prompts and model changes against the eval set before they ship.
+            start: 163
+            end: 243
+        claim: false
+  judge:
+    pass: true
+    reason: All competencies are level 3 or higher, and at least three are level 4, meeting every rubric requirement.
+  matches:
+    Retrieval and evaluation pipelines: Building retrieval and evaluation pipelines
+    Python service engineering: Writing production Python services with tests
+    Reviewing prompt and model changes: Reviewing prompts and model changes against eval sets
+    Cost and latency: Managing latency and cost per request
+  suggestions:
+    judge: evals.suggestion@3
+    verdicts:
+      Knowledge of AI assistant user needs: null
+      Experience with prompt engineering languages or frameworks: null
