@@ -36,6 +36,10 @@ const PROBLEM_FIELDS = [
   'key',
   'label',
   'name',
+  'category',
+  'description',
+  'aliases',
+  'links',
   'meaning',
   'evidence',
   'levels',
@@ -145,11 +149,14 @@ export function RecordForm({
   form,
   entry,
   onArchive,
+  publishOnly,
   children,
 }: {
   form: RecordFormView<{ reason: string }>;
   entry: EntryState | null;
   onArchive?: (() => void) | undefined;
+  /** No draft button: approving a proposed skill publishes it (nothing proposed is offered before). */
+  publishOnly?: boolean | undefined;
   children: ReactNode;
 }) {
   const t = useTranslations('ops.catalogue.editor');
@@ -187,7 +194,7 @@ export function RecordForm({
         <Button variant="ghost" onClick={form.onCancel}>
           {t('cancel')}
         </Button>
-        {(entry === null || entry === 'draft') && (
+        {!publishOnly && (entry === null || entry === 'draft') && (
           <Button disabled={pending !== null} onClick={() => void form.onSubmit('draft')}>
             {entry === null ? t('addAsDraft') : t('saveDraft')}
           </Button>

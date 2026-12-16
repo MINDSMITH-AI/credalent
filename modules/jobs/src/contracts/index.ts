@@ -26,6 +26,8 @@ import type {
   DraftPackInput,
   DraftRegionInput,
   DraftRoleFamilyInput,
+  DraftSkillInput,
+  AddSkillAliasInput,
   EntryStateInput,
   PublishDraftInput,
   RetireEntryInput,
@@ -43,6 +45,7 @@ import type {
   RubricToApprove,
   RubricVersion,
 } from '../domain/job.ts';
+import type { NewProposalInput, RejectProposalInput, SkillProposal } from '../domain/skill-proposals.ts';
 import type { ApplyCompetency } from '../domain/apply.ts';
 import type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 import type { ListingFlag, ModerationDecisionInput } from '../domain/moderation.ts';
@@ -97,6 +100,9 @@ export {
   draftPackSchema,
   draftRegionSchema,
   draftRoleFamilySchema,
+  draftSkillSchema,
+  addSkillAliasSchema,
+  skillStatus,
   familyStatus,
   hintStatus,
   isHintNewInDraft,
@@ -116,6 +122,32 @@ export {
   proficiencyKey,
 } from '../domain/proficiency.ts';
 export type { ProficiencyLevel, ProficiencyLevelKey } from '../domain/proficiency.ts';
+export {
+  IMPORTANCE_LEVELS,
+  LINK_ROLES,
+  SKILL_CATEGORIES,
+  findSkillDuplicate,
+  linkKey,
+  nearestSkills,
+  normaliseAlias,
+  resolveSkill,
+} from '../domain/skills.ts';
+export type {
+  CatalogueSkill,
+  LinkRole,
+  SkillAlias,
+  SkillCategory,
+  SkillLevels,
+  SkillLink,
+  SkillMatch,
+} from '../domain/skills.ts';
+export { EXCERPT_MAX, ProposalError, newProposalSchema, rejectProposalSchema } from '../domain/skill-proposals.ts';
+export type {
+  NewProposalInput,
+  ProposalStatus,
+  RejectProposalInput,
+  SkillProposal,
+} from '../domain/skill-proposals.ts';
 export { catalogueDiff } from '../domain/catalogue-diff.ts';
 export type { CatalogueChange, DiffField, DiffGroup } from '../domain/catalogue-diff.ts';
 export type {
@@ -130,6 +162,8 @@ export type {
   DraftPackInput,
   DraftRegionInput,
   DraftRoleFamilyInput,
+  DraftSkillInput,
+  AddSkillAliasInput,
   EditorCompetency,
   EditorHint,
   EditorVersion,
@@ -524,6 +558,21 @@ export interface CatalogueEditor {
    */
   saveDraftRoleFamily(operatorId: string, input: DraftRoleFamilyInput): Promise<void>;
   /**
+   * Adds (`adding`) or edits a skill with its aliases and links to competencies (AIV-P1-558). Refused: a key the draft
+   * holds (`key_taken`), an archived skill (`entry_retired`), a repeated alias (`alias_taken`), an alias context that is
+   * not an offered family (`family`), a competency linked twice (`link_twice`), a link to a competency the draft does
+   * not hold (`link_target`), a name that reads like another skill's name or alias without a `duplicateReason`
+   * (`duplicate`), and the fairness rules. With `proposalId` it approves that review-queue proposal in the same save.
+   * `catalogue.entry_added` / `catalogue.entry_edited`, then `skill_proposal.approved`.
+   */
+  saveDraftSkill(operatorId: string, input: DraftSkillInput): Promise<void>;
+  /**
+   * Merges a pending review-queue proposal into a skill: its name becomes an alias (AIV-P1-558). `not_found` for an
+   * unknown skill or a proposal no longer pending; `alias_taken` when the skill already reads that way.
+   * `catalogue.entry_edited`, then `skill_proposal.merged`.
+   */
+  addSkillAlias(operatorId: string, input: AddSkillAliasInput): Promise<void>;
+  /**
    * Retires a pack, competency, job type, region or regional hint a published version holds (`catalogue.entry_retired`), or removes one new in
    * this draft (`catalogue.entry_removed`); a new job type a pack entry applies to is not removed (`job_type_in_use`).
    * Returns which.
@@ -563,6 +612,8 @@ export interface CatalogueEditor {
     | 'saveDraftJobType'
     | 'saveDraftFamily'
     | 'saveDraftRoleFamily'
+    | 'saveDraftSkill'
+    | 'addSkillAlias'
     | 'setEntryState'
   >;
   /** The newest eval runs of every draft, newest first (at most 50). */
@@ -588,6 +639,30 @@ export interface CatalogueEditor {
   listVersions(page: number): Promise<{ total: number; rows: CatalogueVersionSummary[] }>;
   /** Published version `version` with its entries and its diff against the version before; null when none has it. */
   getVersion(version: number): Promise<CatalogueVersionDetail | null>;
+}
+
+/**
+ * The skills review queue (AIV-P1-558). Listing and rejecting are for /ops only (behind `platformOperator()`); approving
+ * is `CatalogueEditor.live.saveDraftSkill` with a `proposalId` and merging is `live.addSkillAlias`, because both change
+ * the catalogue. `proposeSkills` is the intake: the system's, with no operator and no workspace.
+ */
+export interface SkillReview {
+  /** Pending proposals, oldest first. */
+  listPending(): Promise<SkillProposal[]>;
+  /** One proposal, pending or decided; null when there is none. */
+  getProposal(id: string): Promise<SkillProposal | null>;
+  /**
+   * Rejects a pending proposal with the operator's reason (10 to 500 characters). `ProposalError` `not_found` or
+   * `not_pending`. `skill_proposal.rejected`.
+   */
+  rejectProposal(operatorId: string, input: RejectProposalInput): Promise<void>;
+  /**
+   * Files the assistant's proposals as pending (AIV-P1-558): a name that already resolves to an offered skill or
+   * already waits is left out, the rest keep their excerpt (at most `EXCERPT_MAX` characters) and the nearest existing
+   * skills. Nothing proposed is a skill, and nothing here reads or stores a workspace, a job or a person. Returns how
+   * many were filed.
+   */
+  proposeSkills(proposals: readonly NewProposalInput[]): Promise<number>;
 }
 
 /**

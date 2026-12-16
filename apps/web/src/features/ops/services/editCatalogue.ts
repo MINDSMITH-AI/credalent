@@ -1,6 +1,6 @@
 'use server';
 
-import { CatalogueError } from '@credalent/jobs';
+import { addSkillAliasSchema, CatalogueError } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
@@ -14,11 +14,14 @@ import {
   saveCatalogueJobType,
   saveCataloguePack,
   saveCatalogueRoleFamily,
+  saveCatalogueSkill,
+  mergeCatalogueSkillProposal,
 } from '@/server/operator';
 import {
   draftCompetencySchema,
   draftJobTypeSchema,
   draftPackSchema,
+  draftSkillSchema,
   entryStateSchema,
   invalidResult,
   type CatalogueSaveResult,
@@ -79,6 +82,20 @@ export async function saveDraftFamilyAction(input: unknown): Promise<CatalogueSa
   await platformOperator();
   const parsed = draftFamilySchema.safeParse(input);
   return parsed.success ? attempt(() => saveCatalogueFamily(parsed.data)) : invalidResult(parsed.error);
+}
+
+/** Adds or edits a skill with its aliases and links; with a proposal it approves it in the same save (AIV-P1-558). */
+export async function saveDraftSkillAction(input: unknown): Promise<CatalogueSaveResult> {
+  await platformOperator();
+  const parsed = draftSkillSchema.safeParse(input);
+  return parsed.success ? attempt(() => saveCatalogueSkill(parsed.data)) : invalidResult(parsed.error);
+}
+
+/** Merges a review-queue proposal into a skill as an alias (AIV-P1-558). */
+export async function mergeSkillProposalAction(input: unknown): Promise<CatalogueSaveResult> {
+  await platformOperator();
+  const parsed = addSkillAliasSchema.safeParse(input);
+  return parsed.success ? attempt(() => mergeCatalogueSkillProposal(parsed.data)) : invalidResult(parsed.error);
 }
 
 /** Places a job type, as a role, in a family (AIV-P1-556). */

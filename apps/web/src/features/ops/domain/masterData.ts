@@ -2,7 +2,7 @@
 import type { CatalogueEditorView, CatalogueUse, EvalRunRecord } from '@credalent/jobs';
 import { draftModel, type DraftModel } from './catalogueEditor.ts';
 
-export const MASTER_DATA = ['job-types', 'families', 'industry-packs', 'regions', 'evaluations'] as const;
+export const MASTER_DATA = ['job-types', 'families', 'industry-packs', 'skills', 'regions', 'evaluations'] as const;
 export type MasterDataList = (typeof MASTER_DATA)[number];
 
 export type MasterDataSection = { name: 'overview' } | { name: MasterDataList } | { name: 'pack'; key: string };
@@ -15,6 +15,11 @@ export const packHref = (key: string) => `/ops/master-data/industry-packs/${key}
 // The record forms (AIV-P1-568): a page each, never a dialog.
 export const packEditHref = (key: string) => `${packHref(key)}/edit` as const;
 export const jobTypeEditHref = (key: string) => `${masterDataHref('job-types')}/${key}/edit` as const;
+export const skillNewHref = `${masterDataHref('skills')}/new` as const;
+export const skillEditHref = (key: string) => `${masterDataHref('skills')}/${key}/edit` as const;
+/** The review queue of proposed skills (AIV-P1-558), and the Add skill form opened to approve one of them. */
+export const skillReviewHref = `${masterDataHref('skills')}/review` as const;
+export const skillApproveHref = (proposalId: string) => `${skillNewHref}?proposal=${proposalId}` as const;
 export const competencyNewHref = (packKey: string) => `${packHref(packKey)}/competencies/new` as const;
 export const competencyEditHref = (packKey: string, position: number) =>
   `${packHref(packKey)}/competencies/${position}/edit` as const;
@@ -29,7 +34,7 @@ export function tablesModel({ published }: CatalogueEditorView, usage?: Catalogu
 const live = (rows: readonly { status: string }[]) => rows.filter((r) => r.status !== 'archived').length;
 
 /** The overview's rows: entries not archived in each list, and the pack list's sub-items. */
-export function overviewRows({ jobTypeEntries, packs, regionEntries }: DraftModel, evalRuns: number) {
+export function overviewRows({ jobTypeEntries, packs, regionEntries, skillEntries }: DraftModel, evalRuns: number) {
   const livePacks = packs.filter((p) => p.status !== 'archived');
   return [
     { list: 'job-types' as const, entries: live(jobTypeEntries), subItems: null },
@@ -40,6 +45,7 @@ export function overviewRows({ jobTypeEntries, packs, regionEntries }: DraftMode
         competencies: livePacks.reduce((n, p) => n + live(p.competencies), 0),
       },
     },
+    { list: 'skills' as const, entries: live(skillEntries), subItems: null },
     { list: 'regions' as const, entries: live(regionEntries), subItems: null },
     { list: 'evaluations' as const, entries: evalRuns, subItems: null },
   ];

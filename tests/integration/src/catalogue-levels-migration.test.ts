@@ -63,7 +63,8 @@ describe('Migration 0038 (AIV-P1-557)', () => {
     });
 
     const [row] = await migrator.execute<{ reason: string; version: number }>(
-      sql`select reason, version from jobs.catalogue_version where status = 'published' order by version desc limit 1`,
+      // Version 3 is the one migration 0038 publishes; version 4 (migration 0040, AIV-P1-558) copies it.
+      sql`select reason, version from jobs.catalogue_version where status = 'published' and version = 3`,
     );
     expect(row?.reason).toMatch(/\d+ entries still without levels 2 and 4/);
     expect(row?.reason).not.toContain('for every competency');

@@ -18,6 +18,7 @@ import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
 import { jobsUseCases, type Ports } from './application/jobs.ts';
 import { listingModeration } from './application/moderation.ts';
+import { skillReview } from './application/skill-review.ts';
 import {
   CatalogueEvalRequestedV1,
   JobPublishedV1,
@@ -34,12 +35,14 @@ import {
   type JobsContract,
   type ListingModeration,
   type PublicJobsContract,
+  type SkillReview,
 } from './contracts/index.ts';
 import { readPublishedCatalogue } from './infrastructure/catalogue.ts';
 import { draftStore } from './infrastructure/catalogue-draft.ts';
 import { historyStore } from './infrastructure/catalogue-history.ts';
 import { CATALOGUE_EVAL_SCOPE, evalStore, runStore } from './infrastructure/catalogue-eval.ts';
 import { publishStore } from './infrastructure/catalogue-publish.ts';
+import { proposalStore } from './infrastructure/skill-review.ts';
 import { heaviestTwo } from './domain/apply.ts';
 import { APPLICATIONS_TIME_ZONE, applicationsState } from './domain/applications.ts';
 import {
@@ -243,6 +246,22 @@ export function createCatalogueEditor(
     ...cataloguePublish({ inTransaction: (work) => db.transaction((tx) => work(publishStore(tx, audit))), now }),
     ...catalogueHistory({ inSnapshot: (work) => db.transaction((tx) => work(historyStore(tx)), snapshot) }),
   };
+}
+
+/**
+ * The skills review queue (AIV-P1-558) on the app's pool, with no workspace: a platform table. Listing and rejecting are
+ * for /ops only, behind platformOperator(); `proposeSkills` is the intake, which holds no workspace, job or person.
+ */
+export function createSkillReview(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): SkillReview {
+  return skillReview({
+    inTransaction: (work) => db.transaction((tx) => work(proposalStore(tx, audit))),
+    now,
+    newId: uuidv7,
+  });
 }
 
 /** The worker queue the catalogue eval job is consumed from (infra/modules/messaging.bicep). */

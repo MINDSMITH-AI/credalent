@@ -1,5 +1,6 @@
 import {
   stateOfStatus,
+  type SkillRow,
   type CompetencyRow,
   type DraftModel,
   type JobTypeRow,
@@ -22,12 +23,25 @@ import {
   type JobTypeValues,
   type PackValues,
 } from '../domain/catalogueForm.ts';
-import { masterDataHref, packHref } from '../domain/masterData.ts';
-import { saveDraftCompetencyAction, saveDraftJobTypeAction, saveDraftPackAction } from '../services/editCatalogue.ts';
+import { masterDataHref, packHref, skillReviewHref } from '../domain/masterData.ts';
+import {
+  checkSkill,
+  newSkillValues,
+  skillSave,
+  skillValuesFor,
+  type SkillProposalSeed,
+  type SkillValues,
+} from '../domain/skillForm.ts';
+import {
+  saveDraftCompetencyAction,
+  saveDraftJobTypeAction,
+  saveDraftPackAction,
+  saveDraftSkillAction,
+} from '../services/editCatalogue.ts';
 import { useRecordArchive } from './useCatalogueEditorController.ts';
 import { useCatalogueFormController } from './useCatalogueFormController.ts';
 
-// The three master-data record forms (AIV-P1-568): each is its controller plus the state dialog that Archive opens.
+// The master-data record forms (AIV-P1-568): each is its controller plus the state dialog that Archive opens.
 // `row` is absent when adding; `entry` is the entry's state, null while adding.
 
 export function usePackForm(draft: DraftModel, row?: PackRow) {
@@ -67,4 +81,18 @@ export function useCompetencyForm(draft: DraftModel, packKey: string, row?: Comp
     send: (values, mode) => saveDraftCompetencyAction(competencySave(draft, at, entry, values, mode)),
   });
   return { form, archive: useRecordArchive(draft, back), entry };
+}
+
+/** A skill (AIV-P1-558); `seed` is the queue proposal this save approves, which also decides where the form leaves for. */
+export function useSkillForm(draft: DraftModel, row?: SkillRow, seed?: SkillProposalSeed) {
+  const back = seed ? skillReviewHref : masterDataHref('skills');
+  const adding = row === undefined;
+  const entry = row ? stateOfStatus(row.status) : null;
+  const form = useCatalogueFormController<SkillValues>({
+    initial: row ? skillValuesFor(row) : newSkillValues(seed),
+    backHref: back,
+    check: (values, mode) => checkSkill(draft, adding, entry, values, mode, seed?.id),
+    send: (values, mode) => saveDraftSkillAction(skillSave(draft, adding, entry, values, mode, seed?.id)),
+  });
+  return { form, archive: useRecordArchive(draft, masterDataHref('skills')), entry };
 }
