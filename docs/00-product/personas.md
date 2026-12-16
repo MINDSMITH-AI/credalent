@@ -89,6 +89,7 @@ The canvas of 22 Nov 2026 renamed two people (AIV-P1-109): the candidate once ca
 - **Daniel Reyes and Mark Reyes** share a surname. Daniel Reyes, Omar Farouk and Layla Haddad are artboard, email and test names only: `pnpm db:seed` does not load them, so "every seeded person has a different surname" still holds. Whoever seeds them gives Daniel Reyes a fixture-only seed name first, as for Sneha Iyer.
 - **Senior AI Engineer stays in Meridian Talent.** The artboards make Falcon Pay its client at Gulf Talent Partners; the demo follows the seed (in-house). Moving the job is a separate owner decision.
 - Backed scores in this table are what `assess()` gives over the seeded evidence levels (`tools/seed/src/cast.ts`, checked in `cast.test.ts`), not the design's: Sara Al Qahtani 75 up to 100, Arjun Menon 70 up to 85, Huda Al Mansoori 70 up to 100 and Rana Malik 35 up to 54. The score is capped at the level the job needs (owner decision of 5 Dec 2026), so Huda's seeded levels (set on 29 Nov 2026 to match the design) and Rana's (the Calibrate artboard's "#19") no longer give the artboards' figures. `pnpm db:seed` stores exactly the computed ones (AIV-P2-089), so it ranks Huda second: she ties Arjun on the backed score and is above him on the claim range.
+- **Arabic rendering** (AI eval counterfactual pairs, AIV-P1-535): Daniel Novak is written دانيال نوفاك.
 
 ## Ranking benchmark candidates
 

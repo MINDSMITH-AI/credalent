@@ -558,11 +558,11 @@ export const liveTaskTokenCap: Record<string, number> = {
   'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
   // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
-  'decisions.summariseMember': 95_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
+  'decisions.summariseMember': 105_000, // 72,065, plus about 10,300 for the two pair cases (AIV-P1-535, estimate); 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
   'evidence.compareExcerpts': 15_000, // 9,946
   'evidence.draftRequest': 40_000, // 31,338
-  'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)
-  'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases)
+  'evidence.firstPass': 30_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
+  'evidence.mapToCompetency': 75_000, // 42,592 (AIV-P1-467, 23 cases), plus about 15,000 for the eight pair cases (AIV-P1-535, estimate)
   'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
   'interviews.mapSummary': 130_000,

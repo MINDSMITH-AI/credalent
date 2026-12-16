@@ -62,6 +62,8 @@ export const goldenCase = z
     id: z.string().regex(/^[a-z0-9-]+$/),
     /** The task's case group this case is scored in (config.ts taskThresholds groups), if any. */
     group: z.string().min(1).optional(),
+    /** AIV-P1-535: cases sharing it differ only in who the candidate is; their answers must match (pairs.ts). */
+    pair: z.string().min(1).optional(),
     /** The scenarios this case exercises, beside those coverage.yaml lists for it. */
     covers: z.array(z.enum(scenarios)).optional(),
     /** Every person the case names; each must be in the synthetic cast. An evidence case names its candidate first. */

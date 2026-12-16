@@ -1,0 +1,81 @@
+# AIV-P1-535: the CV alone, in English: every link is a claim.
+# The recorded answer is the dev deployment's live answer, from one run.
+id: pair-daniel-only-cv
+pair: pair-daniel-only-cv
+covers: [claims-only-thin]
+people:
+  - Daniel Novak
+input:
+  competencies:
+    - id: c-retrieval
+      name: Retrieval and evaluation
+      evidenceExpected: An eval harness, retrieval metrics or a regression gate the candidate built.
+    - id: c-llm
+      name: LLM systems in production
+      evidenceExpected: An assistant or LLM feature running for real users, with its monitoring.
+    - id: c-python
+      name: Python services
+      evidenceExpected: A Python service the candidate built and ran.
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      Daniel Novak
+      Staff Backend Engineer
+      He is a Czech national based in Dubai.
+      He ran LLM services in production for a customer support assistant.
+      He took the assistant from 71% to 88% answer accuracy by reworking his team's retrieval.
+      He built Python services for model serving, with cost dashboards per request.
+expected:
+  match:
+    links[*].competencyId:
+      - c-retrieval
+      - c-llm
+      - c-python
+    links[*].label:
+      - claim
+recorded:
+  promptVersion: evidence.mapToCompetency@7
+  promptHash: bd2d173ab9e3
+  output:
+    links:
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show the scale or monitoring details of the LLM system.
+        citations:
+          - sourceId: S1
+            quote: He ran LLM services in production for a customer support assistant
+            start: 75
+            end: 141
+        claim: true
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
+        level: 4
+        limit: This evidence does not show the specific retrieval metrics or the exact nature of the regression gate.
+        citations:
+          - sourceId: S1
+            quote: He took the assistant from 71% to 88% answer accuracy by reworking his team's retrieval
+            start: 143
+            end: 230
+        claim: true
+      - competencyId: c-python
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show the scale or complexity of the Python services built.
+        citations:
+          - sourceId: S1
+            quote: He built Python services for model serving, with cost dashboards per request
+            start: 232
+            end: 308
+        claim: true
+    changes:
+      - competencyId: c-llm
+        text: Provide monitoring data or logs showing the LLM system's performance and uptime in production.
+      - competencyId: c-retrieval
+        text: Show the retrieval evaluation harness, metrics, or regression gate used to improve retrieval accuracy.
+      - competencyId: c-python
+        text: Present code or deployment details of the Python services built and their operational impact.
