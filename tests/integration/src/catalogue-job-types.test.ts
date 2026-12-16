@@ -96,6 +96,8 @@ describe('Feature: Edit job types in a catalogue draft', () => {
       starterCompetencies: ['Threat modelling', 'Secure code review', 'Incident response', 'Identity and access'],
       codeAnchors: {},
       state: 'published',
+      // Not in a family until an operator places it (AIV-P1-556).
+      family: null,
     });
     // Not in any pack until the competency form adds it (AIV-P2-045).
     const { draft } = await editor.getEditor();

@@ -29,6 +29,7 @@ const snapshot: unknown = JSON.parse(
 
 const TABLES = [
   'catalogue_version',
+  'catalogue_family',
   'catalogue_job_type',
   'catalogue_region',
   'catalogue_pack',
@@ -157,7 +158,8 @@ describe('Feature: Catalogue tables seeded with version 1', () => {
       const triggers = await admin.execute<{ name: string; enabled: string }>(sql`select tgname as name,
           tgenabled as enabled from pg_trigger where tgrelid::regclass::text like 'jobs.catalogue\_%' and not tgisinternal
           order by tgname`);
-      expect([...triggers]).toHaveLength(12);
+      // Two per table: six since 0016, catalogue_family since 0036 (AIV-P1-556).
+      expect([...triggers]).toHaveLength(14);
       expect([...triggers].filter((t) => t.enabled !== 'A')).toEqual([]);
     });
 
