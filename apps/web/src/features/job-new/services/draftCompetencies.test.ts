@@ -12,6 +12,7 @@ const authorize = vi.fn(async (c: { role: Role }, action: string) => {
 });
 const draft = vi.fn();
 const detect = vi.fn();
+const proposeSkills = vi.fn();
 const createJob = vi.fn();
 
 vi.mock('@/server/workspace', () => ({
@@ -28,6 +29,7 @@ vi.mock('@/server/workspace', () => ({
 vi.mock('@/server/jobs', () => ({
   getCompetencyDrafting: () => ({ draftCompetencies: draft }),
   getDomainDetection: () => ({ detectDomain: detect }),
+  getSkillProposing: () => ({ proposeFromDescription: proposeSkills }),
   getJobs: () => ({ createJob }),
   getCatalogue: () => ({
     getPublishedCatalogue: async () => (await import('@/test/catalogue-v1.ts')).CATALOGUE_V1,
@@ -55,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   role = 'recruiter';
   detect.mockResolvedValue({ domain: 'none', citations: [], regions: [] });
+  proposeSkills.mockResolvedValue({ matched: [], proposed: 0 });
   draft.mockResolvedValue({
     leftOutNonSkill: false,
     leftOut: null,
@@ -120,12 +123,33 @@ describe('draftCompetencies (server action)', () => {
     expect(createJob).not.toHaveBeenCalled();
   });
 
+  // AIV-P1-558: skills the description states that the catalogue lacks go to the operators' review queue.
+  it('proposes skills from the description beside the draft, and the recruiter sees nothing of it', async () => {
+    const result = await submit(job);
+    expect(proposeSkills).toHaveBeenCalledWith(
+      'w1',
+      { jobType: 'ai_llm_engineering', title: 'Senior AI Engineer', description },
+      expect.objectContaining({ version: 1 }),
+    );
+    expect(JSON.stringify(result)).not.toMatch(/proposed|skills/i);
+  });
+
+  it('a proposal that fails, an outage or a bug, never fails the draft', async () => {
+    proposeSkills.mockRejectedValue(new Error('provider down'));
+    expect(await submit(job)).toMatchObject({ status: 'drafted' });
+    proposeSkills.mockImplementation(() => {
+      throw new Error('not configured');
+    });
+    expect(await submit(job)).toMatchObject({ status: 'drafted' });
+  });
+
   // SAFETY: mutation check: removed the authorize(ctx, 'job.create') call -> this test failed (draft ran)
   it.each(['interviewer', 'hiring_owner'] as const)('refuses a %s with 403 and calls no model', async (r) => {
     role = r;
     await expect(submit(job)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     expect(draft).not.toHaveBeenCalled();
     expect(detect).not.toHaveBeenCalled();
+    expect(proposeSkills).not.toHaveBeenCalled();
   });
 
   // Feature: Suggest an industry's competencies (AIV-P1-064): the detected industry and its cited sentence.

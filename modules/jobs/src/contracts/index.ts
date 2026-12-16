@@ -5,6 +5,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 import type { DetectDomainInput, DomainDetection } from '../application/detect-domain.ts';
+import type { ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
   Connector,
@@ -90,6 +91,7 @@ export type {
   PackForJobType,
 } from '../domain/catalogue.ts';
 export {
+  assertFairSkill,
   CatalogueError,
   competencyStatus,
   discardDraftSchema,
@@ -664,6 +666,21 @@ export interface SkillReview {
    */
   proposeSkills(proposals: readonly NewProposalInput[]): Promise<number>;
 }
+
+/**
+ * "Propose skills from a job description" (AIV-P1-558): reads the description against the catalogue's offered skills and
+ * files each skill it states that the catalogue lacks in the operator's review queue. Never changes the catalogue; the
+ * description is the only text sent, and nothing about a workspace, job or person is stored. Returns the keys of the
+ * catalogue skills the description states (for AIV-P1-560) and how many names were filed. A rejected answer finds nothing.
+ */
+export interface SkillProposing {
+  proposeFromDescription(
+    workspaceId: string,
+    input: ProposeSkillsInput,
+    catalogue: Pick<CatalogueVersion, 'version' | 'skills'>,
+  ): Promise<SkillsFound>;
+}
+export type { ProposeSkillsInput, SkillsFound };
 
 /**
  * The candidate site's reads (AIV-P3-002). No workspace and no session: every call runs as the aivera_public database

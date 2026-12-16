@@ -583,7 +583,7 @@ export function assertFairSkill({
   name,
   description,
   aliases,
-}: Pick<DraftSkillInput, 'name' | 'description' | 'aliases'>) {
+}: Pick<DraftSkillInput, 'name' | 'description'> & { aliases: readonly { alias: string }[] }) {
   const texts: [string, 'name' | 'description' | 'aliases'][] = [
     [name, 'name'],
     [description, 'description'],

@@ -2510,7 +2510,7 @@
             "addLink": "Add a competency",
             "linkRow": "Competency of link {n, number}",
             "importanceRow": "Importance of link {n, number}",
-            "roleRow": "Role of link {n, number}",
+            "roleRow": "Fundamental or supporting, link {n, number}",
             "removeLink": "Remove link {n, number}",
             "chooseCompetency": "Choose a competency",
             "gone": "No longer in master data",

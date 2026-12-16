@@ -10,6 +10,7 @@ import type { DraftModel, EditorViewModel } from '../domain/catalogueEditor.ts';
 import { masterDataHref, overviewRows, type EvalRunRow, type MasterDataSection } from '../domain/masterData.ts';
 import { JobTypesTable, PackDetail, PacksTable, RegionsTables } from './CatalogueEditor.tsx';
 import { EvalStatusBadge } from './CatalogueEval.tsx';
+import { SkillsTable } from './Skills.tsx';
 
 /** The page's content for its section. */
 export function MasterDataSectionView({
@@ -18,6 +19,7 @@ export function MasterDataSectionView({
   view,
   evalPanel,
   runs,
+  pendingSkills = 0,
 }: {
   section: MasterDataSection;
   draft: DraftModel;
@@ -25,6 +27,7 @@ export function MasterDataSectionView({
   /** The live version's eval, on the evaluations page. */
   evalPanel?: ReactNode;
   runs?: EvalRunRow[] | undefined;
+  pendingSkills?: number;
 }) {
   switch (section.name) {
     case 'overview':
@@ -33,6 +36,8 @@ export function MasterDataSectionView({
       return <JobTypesTable draft={draft} view={view} />;
     case 'industry-packs':
       return <PacksTable draft={draft} view={view} />;
+    case 'skills':
+      return <SkillsTable draft={draft} view={view} pending={pendingSkills} />;
     // Its own page, /ops/master-data/families (AIV-P1-556).
     case 'families':
       return null;

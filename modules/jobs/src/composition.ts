@@ -18,6 +18,7 @@ import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
 import { jobsUseCases, type Ports } from './application/jobs.ts';
 import { listingModeration } from './application/moderation.ts';
+import { skillProposing } from './application/propose-skills.ts';
 import { skillReview } from './application/skill-review.ts';
 import {
   CatalogueEvalRequestedV1,
@@ -35,6 +36,7 @@ import {
   type JobsContract,
   type ListingModeration,
   type PublicJobsContract,
+  type SkillProposing,
   type SkillReview,
 } from './contracts/index.ts';
 import { readPublishedCatalogue } from './infrastructure/catalogue.ts';
@@ -301,6 +303,12 @@ export function createCatalogueEvalHandler(config: {
 /** "Draft competencies" on the app's AI client (`createAiClient` with the workspaces budget store). */
 export const createCompetencyDrafting = (ai: Pick<AiClient, 'generateStructured'>): CompetencyDrafting =>
   competencyDrafting(ai);
+
+/** "Propose skills from a job description" (AIV-P1-558) on the app's AI client, filing in `review`'s queue. */
+export const createSkillProposing = (
+  ai: Pick<AiClient, 'generateStructured'>,
+  review: Pick<SkillReview, 'proposeSkills'>,
+): SkillProposing => skillProposing(ai, review);
 
 /** "Detect the job's industry" on the app's AI client, as `createCompetencyDrafting`. */
 export const createDomainDetection = (ai: Pick<AiClient, 'generateStructured'>): DomainDetecting => domainDetection(ai);

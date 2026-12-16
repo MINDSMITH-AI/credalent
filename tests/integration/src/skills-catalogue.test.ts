@@ -7,6 +7,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, type Db } from '@credalent/db';
 import {
+  assertFairSkill,
   CatalogueError,
   draftSkillSchema,
   ProposalError,
@@ -114,6 +115,8 @@ describe('Seed: the first skills catalogue loads and validates', () => {
         links: s.links,
       });
       expect(parsed.error, s.key).toBeUndefined();
+      // The fairness rule of a save (ADR-013 point 11): a seeded skill is never an employer or an origin.
+      expect(() => assertFairSkill(s), s.key).not.toThrow();
       expect(s.links.length, s.key).toBeGreaterThan(0);
       for (const l of s.links) expect(starters.has(l.competency.toLowerCase()), `${s.key}: ${l.competency}`).toBe(true);
     }
@@ -214,7 +217,7 @@ describe('Scenario: Aliases are unique per version and resolve to the skill', ()
     ).toBe('family');
   });
 
-  // SAFETY: mutation check: dropped the primary key of catalogue_skill_alias (version, skill_key, normalised) -> the second insert succeeded and this test failed
+  // SAFETY: mutation check: keyed catalogue_skill_alias on the alias text instead of (version, skill_key, normalised) -> the second insert succeeded and this test failed
   it('refuses two rows with one normalised alias on one skill in the database itself', async () => {
     const version = (await published()).version;
     await expect(
@@ -267,7 +270,7 @@ describe('Scenario: One skill under several competencies', () => {
     expect([...(opened?.links ?? [])].toSorted((a, b) => b.importance - a.importance)).toEqual(links);
   });
 
-  // SAFETY: mutation check: removed the repeatedLink refusal from assertSkillFits -> the save raised the database's primary key error instead and this test failed
+  // SAFETY: mutation check: removed the repeatedLink refusal from assertSkillFits -> the save reached the database's primary key instead and this test failed
   it('refuses linking one skill twice to a competency, and a link to a competency the catalogue lacks', async () => {
     const twice = [central, { ...central, importance: 3 }];
     expect(
@@ -376,7 +379,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
       excerpt: 'The team needs Reranker fine-tuning for its search work.',
     });
     expect(pending?.nearest.map((n) => n.key)).toEqual(expect.arrayContaining(['model_fine_tuning']));
-    // SAFETY: mutation check: made proposeSkills insert the proposal as a catalogue skill -> the published list changed and this test failed
+    // SAFETY: mutation check: the published read listed pending proposals as skills (readCatalogueVersion) -> this test failed, and so did the approve, reject and injection tests
     expect((await skills()).map((s) => s.key).toSorted()).toEqual(before);
     expect(resolveSkill(await skills(), 'Reranker fine-tuning')).toEqual({ kind: 'unresolved' });
   });

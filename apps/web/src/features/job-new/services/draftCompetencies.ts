@@ -3,7 +3,7 @@
 import { AiUnavailable, BudgetExceeded, SchemaMismatch } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { getCatalogue, getCompetencyDrafting, getDomainDetection } from '@/server/jobs';
+import { getCatalogue, getCompetencyDrafting, getDomainDetection, getSkillProposing } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { toDetectedIndustry, toDraftCompetency, type DraftResult } from '../domain/draft.ts';
 import { parseNewJobForm } from '../domain/jobNew.ts';
@@ -39,6 +39,15 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
           // An outage or the budget is no industry: the recruiter can still choose one with "Add industry skills".
           log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'detect failed');
           return null;
+        }),
+      // AIV-P1-558: skills the description states that the catalogue lacks go to the operators' review queue. The recruiter
+      // never sees them and nothing here can fail the draft: whatever goes wrong is logged by its name and dropped.
+      Promise.resolve()
+        .then(() =>
+          getSkillProposing().proposeFromDescription(allowed.value, { jobType, title, description }, catalogue),
+        )
+        .catch((error: unknown) => {
+          log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'skills failed');
         }),
     ]);
     return {

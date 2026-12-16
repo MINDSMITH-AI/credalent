@@ -159,7 +159,10 @@ describe('Scenario: A skill has a canonical identity', () => {
       screen.getByRole('combobox', { name: 'Competency of link 1' }),
       screen.getByRole('option', { name: 'AI and LLM engineering · Retrieval and evaluation' }),
     );
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Role of link 1' }), 'fundamental');
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Fundamental or supporting, link 1' }),
+      'fundamental',
+    );
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Importance of link 1' }), '5');
     await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
     await waitFor(() => expect(saveSkill).toHaveBeenCalledTimes(1));
@@ -228,8 +231,12 @@ describe('Scenario: One skill under several competencies', () => {
     expect(second.selectedOptions[0]?.textContent).toBe('AI and LLM engineering · Cost and reliability');
     expect((screen.getByRole('combobox', { name: 'Importance of link 1' }) as HTMLSelectElement).value).toBe('5');
     expect((screen.getByRole('combobox', { name: 'Importance of link 2' }) as HTMLSelectElement).value).toBe('2');
-    expect((screen.getByRole('combobox', { name: 'Role of link 1' }) as HTMLSelectElement).value).toBe('fundamental');
-    expect((screen.getByRole('combobox', { name: 'Role of link 2' }) as HTMLSelectElement).value).toBe('supporting');
+    expect(
+      (screen.getByRole('combobox', { name: 'Fundamental or supporting, link 1' }) as HTMLSelectElement).value,
+    ).toBe('fundamental');
+    expect(
+      (screen.getByRole('combobox', { name: 'Fundamental or supporting, link 2' }) as HTMLSelectElement).value,
+    ).toBe('supporting');
   });
 
   it('Add focuses the new alias row and Remove focuses the next one, else the previous, else Add', async () => {

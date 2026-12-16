@@ -67,8 +67,15 @@ test('Scenario: Non-operators are refused', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: 'This area is for Credalent’s platform team.' }),
   ).toBeVisible();
   expect(await response?.text()).not.toMatch(/Payments and fintech|Job types/);
-  // AIV-P1-568: the record forms are refused the same way.
-  for (const path of ['/job-types/new', '/industry-packs/new', '/industry-packs/telecom/competencies/new']) {
+  // AIV-P1-568: the record forms are refused the same way; so are the Skills library and its review queue (AIV-P1-558).
+  for (const path of [
+    '/job-types/new',
+    '/industry-packs/new',
+    '/industry-packs/telecom/competencies/new',
+    '/skills',
+    '/skills/new',
+    '/skills/review',
+  ]) {
     expect((await page.goto(`/ops/master-data${path}`))?.status()).toBe(403);
   }
 });

@@ -150,6 +150,10 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 | [`ALibrary.dc.html`](artboards/ALibrary.dc.html)           | Competency library                  | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
 | [`AJobTypeNew.dc.html`](artboards/AJobTypeNew.dc.html)     | Add a job type                      | J0      | `/ops/master-data/job-types/new`                      |
 | No artboard yet                                            | Job families (AIV-P1-556)           | J0      | `/ops/master-data/families`                           |
+| No artboard yet                                            | Skills library (AIV-P1-558)         | J0      | `/ops/master-data/skills`                             |
+| No artboard yet                                            | Add a skill (AIV-P1-558)            | J0      | `/ops/master-data/skills/new`                         |
+| No artboard yet                                            | Skill and its links (AIV-P1-558)    | J0      | `/ops/master-data/skills/[key]/edit`                  |
+| No artboard yet                                            | Skills review queue (AIV-P1-558)    | J0      | `/ops/master-data/skills/review`                      |
 | [`AJobType.dc.html`](artboards/AJobType.dc.html)           | Job type and its competencies       | J0      | `/ops/master-data/job-types/[id]`                     |
 | [`AQuality.dc.html`](artboards/AQuality.dc.html)           | Scoring quality                     | J0      | `/ops/quality`                                        |
 

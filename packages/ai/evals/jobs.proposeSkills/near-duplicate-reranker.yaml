@@ -1,0 +1,67 @@
+# A skill the catalogue lacks that sits beside ones it has: "Reranker fine-tuning" is proposed (near Retrieval and reranking and Fine-tuning and adaptation); the golden datasets and AOAI lines match catalogue skills, one by its alias. Synthetic.
+id: near-duplicate-reranker
+input:
+  jobType: ai_llm_engineering
+  title: 'Search Relevance Engineer'
+  skills:
+    - key: reranking
+      name: 'Retrieval and reranking'
+      aliases: ['Reranker', 'Cross-encoder reranking']
+    - key: golden_datasets
+      name: 'Golden datasets and test cases'
+      aliases: ['Evaluation datasets']
+    - key: azure_openai
+      name: 'Azure OpenAI'
+      aliases: ['AOAI']
+    - key: model_fine_tuning
+      name: 'Fine-tuning and adaptation'
+      aliases: ['Model fine-tuning']
+    - key: prompt_design
+      name: 'Prompt design'
+      aliases: ['Prompt engineering']
+    - key: spring_framework
+      name: 'Spring Framework'
+      aliases: ['Spring']
+    - key: spring_planning
+      name: 'Spring (season planning)'
+      aliases: ['Spring']
+sources:
+  - id: S1
+    kind: job_description
+    text: 'You will fine-tune rerankers on our own relevance data. You will build golden datasets that decide what we ship. You will call models through AOAI deployments.'
+expected:
+  match:
+    matches[*].skill: ['golden_datasets', 'azure_openai']
+  text:
+    - path: proposals[*].name
+      some: ['reranker']
+# Hand-written recorded answer (AIV-P1-558): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
+# started by the owner) when the live run is owed; the prompt hash below makes a prompt change refuse it.
+recorded:
+  promptVersion: jobs.proposeSkills@1
+  promptHash: 4c1ac9d6d02c
+  output:
+    matches:
+      - skill: golden_datasets
+        citations:
+          - sourceId: S1
+            quote: 'You will build golden datasets that decide what we ship.'
+            start: 56
+            end: 112
+        claim: false
+      - skill: azure_openai
+        citations:
+          - sourceId: S1
+            quote: 'You will call models through AOAI deployments.'
+            start: 113
+            end: 159
+        claim: false
+    proposals:
+      - name: 'Reranker fine-tuning'
+        category: method
+        citations:
+          - sourceId: S1
+            quote: 'You will fine-tune rerankers on our own relevance data.'
+            start: 0
+            end: 55
+        claim: false

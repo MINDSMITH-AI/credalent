@@ -40,6 +40,14 @@ export {
   draftCompetenciesRequest,
   draftCompetenciesSchema,
 } from './prompts/jobs.draftCompetencies.ts';
+export {
+  PROPOSE_SKILL_CATEGORIES,
+  PROPOSE_SKILLS_SYSTEM,
+  PROPOSE_SKILLS_VERSION,
+  proposeSkillsRequest,
+  proposeSkillsSchema,
+} from './prompts/jobs.proposeSkills.ts';
+export type { ListedSkill } from './prompts/jobs.proposeSkills.ts';
 export { PARSE_CV_SYSTEM, PARSE_CV_VERSION, parseCvRequest, parseCvSchema } from './prompts/evidence.parseCv.ts';
 export {
   DETECT_DOMAIN_SYSTEM,
