@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { offeredJobTypes } from '@credalent/jobs';
+import { jobTypeChoices } from '@credalent/jobs';
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
 import { PLUS_SIGN_UP_FLAG, signUpNext, signUpStep } from '@/features/candidate-account/domain/signup.ts';
@@ -28,9 +28,13 @@ export default async function CandidateSignUpPage({ searchParams }: PageProps<'/
   // Prefilled from the tenant's display name until the candidate chooses one.
   const fullName = account ? (account.fullName ?? (await identityDisplayName(account.id)) ?? '') : '';
   // The work types only for the profile form: the published catalogue's job types (ADR-013 point 15).
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
   const workTypes =
     step === 'profile'
-      ? offeredJobTypes(await getCatalogue().getPublishedCatalogue()).map((j) => ({ value: j.key, label: j.label.en }))
+      ? jobTypeChoices(await getCatalogue().getPublishedCatalogue()).map((j) => ({
+          value: j.key,
+          label: j.deprecated ? t('candidate.signup.deprecatedOption', { label: j.label }) : j.label,
+        }))
       : [];
   return (
     <SignUpView

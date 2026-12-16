@@ -33,7 +33,8 @@ describe('master data', () => {
     expect(screen.getByRole('link', { name: 'Job types' }).getAttribute('href')).toBe('/ops/master-data/job-types');
     expect(screen.getByRole('row', { name: /Industry kits 8 / })).toBeTruthy();
     expect(screen.getByRole('row', { name: /Evaluations 5 / })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Regions' })).toBeNull();
+    // AIV-P1-568: the Regions list changes a region's or a hint's state.
+    expect(screen.getByRole('link', { name: 'Regions' }).getAttribute('href')).toBe('/ops/master-data/regions');
   });
 
   it('shows past eval runs read-only, a discarded draft by name', () => {

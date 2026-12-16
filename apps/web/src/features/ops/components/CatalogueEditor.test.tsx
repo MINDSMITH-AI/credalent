@@ -2,20 +2,13 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import type { EditorVersion } from '@credalent/jobs';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
-import {
-  draftModel,
-  newCompetencyForm,
-  newJobTypeForm,
-  type DraftModel,
-  type EditorViewModel,
-  type Refusal,
-} from '../domain/catalogueEditor.ts';
-import { CatalogueEditor, JobTypesTable, PackDetail, PacksTable } from './CatalogueEditor.tsx';
+import { draftModel, type DraftModel, type EditorViewModel } from '../domain/catalogueEditor.ts';
+import { CatalogueEditor, JobTypesTable, PackDetail, PacksTable, RegionsTables } from './CatalogueEditor.tsx';
 import { competencyUseKey } from '@credalent/jobs';
 
 // AIV-P2-045: the catalogue editor’s states, statuses and refusals. Synthetic catalogue text only.
@@ -97,23 +90,9 @@ const withPacks = (from: DraftModel, ...keys: string[]): DraftModel => ({
 
 const viewModel = (patch: Partial<EditorViewModel> = {}): EditorViewModel => ({
   draft: withPacks(model),
-  packForm: null,
-  competencyForm: null,
-  jobTypeForm: null,
   stateForm: null,
   error: null,
   pending: false,
-  onAddPack: vi.fn(),
-  onEditPack: vi.fn(),
-  onPackChange: vi.fn(),
-  onAddCompetency: vi.fn(),
-  onEditCompetency: vi.fn(),
-  onCompetencyChange: vi.fn(),
-  onToggleJobType: vi.fn(),
-  onAddJobType: vi.fn(),
-  onEditJobType: vi.fn(),
-  onJobTypeChange: vi.fn(),
-  onRetireJobType: vi.fn(async () => {}),
   onChangeState: vi.fn(),
   onStateChange: vi.fn(),
   onSave: vi.fn(async () => {}),
@@ -121,7 +100,6 @@ const viewModel = (patch: Partial<EditorViewModel> = {}): EditorViewModel => ({
   onReload: vi.fn(),
   copiedKey: null,
   onCopyKey: vi.fn(),
-  onRetire: vi.fn(async () => {}),
   ...patch,
 });
 
@@ -135,13 +113,17 @@ const section = (heading: string) =>
   screen.getByRole('heading', { level: 2, name: heading }).closest('section') as HTMLElement;
 
 describe('the draft', () => {
-  it('every pack is listed with edit and delete, and opens its sub-items', async () => {
+  it('every pack is listed with Edit (a page) and Change state, and opens its sub-items', () => {
     show(<PacksTable draft={model} view={viewModel()} />);
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(9);
-    act(() => screen.getByRole('button', { name: 'Edit Telecom' }).focus());
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Edit Telecom');
-    expect(screen.getByRole('button', { name: 'Retire Telecom' }).querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit Telecom' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/telecom/edit',
+    );
+    expect(screen.getByRole('link', { name: 'Add a kit' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/new',
+    );
+    expect(screen.getByRole('button', { name: 'Change state of Telecom' }).querySelector('svg')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Publish|draft/i })).toBeNull();
     expect(screen.getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
       '/ops/master-data/industry-packs/telecom',
@@ -153,34 +135,24 @@ describe('the draft', () => {
     const row = rowOf(payments.competencies[0]?.name ?? '', section('Competencies'));
     expect(within(row).getByText('Archived')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
+    expect(within(row).queryAllByRole('link')).toEqual([]);
   });
 
-  it('Delete takes a second press', async () => {
-    const view = viewModel();
-    show(<PacksTable draft={model} view={view} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Retire Telecom' }));
-    expect(view.onRetire).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm retire Telecom' }));
-    expect(view.onRetire).toHaveBeenCalledExactlyOnceWith('telecom');
+  it('Scenario: Retire is a state change: there is no separate Retire or Delete action', () => {
+    show(<PacksTable draft={model} view={viewModel()} />);
+    expect(screen.queryByRole('button', { name: /Retire|Delete|Remove/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change state of Telecom' })).toBeTruthy();
   });
 
-  it('a fairness refusal shows under the field it names, never the refused text elsewhere', () => {
-    const error: Refusal = { ok: false, error: 'fairness_origin', field: 'name' };
-    show(
-      <CatalogueEditor
-        view={viewModel({
-          competencyForm: { ...newCompetencyForm('insurance'), name: 'UAE nationals preferred' },
-          error,
-        })}
-      />,
+  it('a competency is added and edited on its own page', () => {
+    show(detail(model, 'telecom'));
+    expect(screen.getByRole('link', { name: 'Add a competency to Telecom' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/telecom/competencies/new',
     );
-    const name = screen.getByLabelText('Name');
-    expect(name.getAttribute('aria-invalid')).toBe('true');
-    const message = document.getElementById(name.getAttribute('aria-describedby') ?? '');
-    expect(message?.textContent).toBe(
-      'A competency is something evidence can show, never a nationality or where someone is from.',
+    const first = model.packs.find((p) => p.key === 'telecom')?.competencies[0];
+    expect(screen.getByRole('link', { name: `Edit ${first?.name}` }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/telecom/competencies/0/edit',
     );
-    expect(screen.getByText('Desirable', { selector: 'dd' })).toBeTruthy();
   });
 
   it('Scenario: A stale save: "Theo Platform changed master data. Reload to see the latest."', async () => {
@@ -191,19 +163,6 @@ describe('the draft', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(view.onReload).toHaveBeenCalledOnce();
-  });
-
-  it('the core limit refusal names the rule under the default suggestions', () => {
-    show(
-      <CatalogueEditor
-        view={viewModel({
-          competencyForm: newCompetencyForm('insurance'),
-          error: { ok: false, error: 'core_limit', field: 'core' },
-        })}
-      />,
-    );
-    const group = screen.getByRole('group', { name: 'Default suggestion for' });
-    expect(within(group).getByRole('alert').textContent).toBe('At most 4 default suggestions per job type in a kit.');
   });
 });
 
@@ -216,7 +175,10 @@ describe('job types in the draft (AIV-P2-047)', () => {
     expect(rows[1]?.textContent).toContain('New in draft');
     expect(rows[1]?.textContent).toContain('Secure code review');
     expect(rows[0]?.textContent).toContain('Live');
-    expect(screen.getByRole('button', { name: 'Retire Security engineering' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change state of Security engineering' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit Security engineering' }).getAttribute('href')).toBe(
+      '/ops/master-data/job-types/security_engineering/edit',
+    );
   });
 
   it('Scenario: A deleted job type stays listed: "Archived" and no controls', () => {
@@ -224,29 +186,7 @@ describe('job types in the draft (AIV-P2-047)', () => {
     const row = rowOf('Technical writing and support');
     expect(within(row).getByText('Archived')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Retire Software engineering' })).toBeTruthy();
-  });
-
-  it('Scenario: A job type needs exactly four starters: the refusal shows under the starters', () => {
-    const form = { ...newJobTypeForm(model), starters: ['a', 'b', 'c', ''] };
-    show(
-      <CatalogueEditor
-        view={viewModel({ jobTypeForm: form, error: { ok: false, error: 'invalid', field: 'starters' } })}
-      />,
-    );
-    const group = screen.getByRole('group', { name: 'Starter competencies' });
-    expect(within(group).getByRole('alert').textContent).toBe('Add exactly four starter competencies.');
-    expect(screen.getByLabelText('Starter competency 4').getAttribute('aria-invalid')).toBe('true');
-    expect((screen.getByLabelText('Position in Add a job') as HTMLInputElement).value).toBe('11');
-  });
-
-  it('Scenario: Error: "That did not go through."', () => {
-    show(
-      <CatalogueEditor
-        view={viewModel({ jobTypeForm: newJobTypeForm(model), error: { ok: false, error: 'failed' } })}
-      />,
-    );
-    expect(screen.getByRole('dialog').querySelector('[role="alert"]')?.textContent).toBe('That did not go through.');
+    expect(screen.getByRole('button', { name: 'Change state of Software engineering' })).toBeTruthy();
   });
 });
 
@@ -279,10 +219,13 @@ describe('lifecycle, usage and duplicates (AIV-P1-555)', () => {
         from: 'published',
         to: '',
         reason: '',
+        use: { workspaces: 3, jobs: 12 },
       },
     });
     show(<CatalogueEditor view={view} />);
     const dialog = screen.getByRole('dialog', { name: 'Change state of Sales' });
+    // Scenario: Retire is a state change: it says how many jobs use the entry and that none changes.
+    expect(within(dialog).getByText('Used by 12 jobs. Changing its state changes none of them.')).toBeTruthy();
     expect(
       within(dialog)
         .getAllByRole('radio')
@@ -317,34 +260,33 @@ describe('lifecycle, usage and duplicates (AIV-P1-555)', () => {
     expect(screen.getByText('2 workspaces · 5 jobs')).toBeTruthy();
   });
 
-  it('a duplicate looks like the existing entry, with a link, and asks for a reason to go on', async () => {
-    const view = viewModel({
-      packForm: { previousKey: null, key: 'telecom_two', label: 'Telecom ', keyEditable: true },
-      error: { ok: false, error: 'duplicate', field: 'label', duplicateOf: 'Telecom' },
-    });
-    show(<CatalogueEditor view={view} />);
-    const alert = screen.getByText(/Looks like/).closest('p') as HTMLElement;
-    expect(within(alert).getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
-      '/ops/master-data/industry-packs',
-    );
-    await userEvent.type(screen.getByRole('textbox', { name: 'Why add it anyway' }), 'x');
-    expect(view.onPackChange).toHaveBeenCalledWith({ duplicateReason: 'x' });
-  });
-
   it('says "Not yet available" when the usage read failed, never a made-up zero', () => {
     const shown = { ...model, usage: null };
     show(<JobTypesTable draft={shown} view={viewModel({ draft: shown })} />);
     expect(within(rowOf('Sales')).getByText('Not yet available')).toBeTruthy();
   });
+});
 
-  it('a competency duplicate links to the kit that holds it, not the kit being edited', () => {
-    const view = viewModel({
-      competencyForm: newCompetencyForm('telecom'),
-      error: { ok: false, error: 'duplicate', field: 'name', duplicateOf: 'Ledger', duplicateIn: 'payments_fintech' },
-    });
-    show(<CatalogueEditor view={view} />);
-    expect(screen.getByRole('link', { name: 'Ledger' }).getAttribute('href')).toBe(
-      '/ops/master-data/industry-packs/payments_fintech',
+describe('regions and regional hints (AIV-P1-568)', () => {
+  it('Scenario: Change state of a region or regional hint: each row offers it, and nothing else', async () => {
+    const view = viewModel();
+    show(<RegionsTables draft={model} view={view} />);
+    const region = model.regionEntries[0];
+    if (!region) throw new Error('no region');
+    await userEvent.click(screen.getByRole('button', { name: `Change state of ${region.label}` }));
+    expect(view.onChangeState).toHaveBeenCalledWith(
+      { entry: 'region', region: region.key },
+      region.label,
+      region.status,
     );
+    const hint = model.hintEntries[0];
+    if (!hint) throw new Error('no hint');
+    await userEvent.click(screen.getAllByRole('button', { name: `Change state of ${hint.name}` })[0] as HTMLElement);
+    expect(view.onChangeState).toHaveBeenCalledWith(
+      { entry: 'regionalHint', packKey: hint.packKey, region: hint.region, position: hint.position },
+      hint.name,
+      hint.status,
+    );
+    expect(screen.queryByRole('link', { name: /Edit|Add/ })).toBeNull();
   });
 });

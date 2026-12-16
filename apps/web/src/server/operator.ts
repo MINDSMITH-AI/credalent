@@ -34,7 +34,6 @@ import type {
   ListingFlag,
   ListingModeration,
   ModerationDecisionInput,
-  RetireEntryInput,
 } from '@credalent/jobs';
 import { mergeUse, SEED_ACTOR } from '@credalent/jobs';
 import { log } from '@credalent/observability';
@@ -509,11 +508,6 @@ export async function catalogueUsage(): Promise<CatalogueUse> {
     catalogueEditor().getEditor(),
   ]);
   return mergeUse(perWorkspace, published);
-}
-
-export async function retireCatalogueEntry(input: RetireEntryInput): Promise<'retired' | 'removed'> {
-  const { userId } = await platformOperator();
-  return catalogueEditor().live.retireDraftEntry(userId, input);
 }
 
 /** The live version's eval state (AIV-P2-048, 136). Checks the policy itself too. */

@@ -1,7 +1,6 @@
 import { CatalogueError } from '@credalent/jobs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  retireDraftEntryAction,
   runCatalogueEvalAction,
   saveDraftCompetencyAction,
   saveDraftJobTypeAction,
@@ -26,7 +25,6 @@ vi.mock('@/server/operator', () => ({
   saveCataloguePack: (...args: unknown[]) => saveCataloguePack(...args),
   saveCatalogueCompetency: (...args: unknown[]) => saveCatalogueCompetency(...args),
   saveCatalogueJobType: (...args: unknown[]) => saveCatalogueJobType(...args),
-  retireCatalogueEntry: async () => 'retired',
   requestCatalogueEval: (...args: unknown[]) => requestCatalogueEval(...args),
   setCatalogueEntryState: (...args: unknown[]) => setCatalogueEntryState(...args),
   operatorName: async (id: string) => (id === THEO ? 'Theo Platform' : null),
@@ -110,10 +108,8 @@ describe('the catalogue draft server actions', () => {
     for (const action of [
       () => saveDraftCompetencyAction(claims),
       () => saveDraftPackAction({ version: 2, revision: 0, previousKey: null, key: 'insurance', label: 'Insurance' }),
-      () => retireDraftEntryAction({ version: 2, revision: 0, entry: 'pack', packKey: 'insurance' }),
       () => runCatalogueEvalAction({ version: 2, revision: 0 }),
       () => saveDraftJobTypeAction(security),
-      () => retireDraftEntryAction({ version: 2, revision: 0, entry: 'jobType', jobTypeKey: 'sales' }),
       () => setEntryStateAction(deprecate),
     ])
       await expect(action()).rejects.toThrow('403');
@@ -228,24 +224,6 @@ describe('the job type save action', () => {
   it('Scenario: Error: a failed save says nothing changed, without the refused text', async () => {
     saveCatalogueJobType.mockRejectedValueOnce(new Error('insert failed: Security engineering'));
     expect(await saveDraftJobTypeAction(security)).toEqual({ ok: false, error: 'failed' });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-});
-
-// AIV-P2-046: the save-hint server action.
-
-// AIV-P2-137: regions and regional hints have no screen, so no action changes them.
-describe('regions and regional hints', () => {
-  // SAFETY: mutation check: removed the region and regionalHint refusal from retireDraftEntryAction -> this test failed
-  it('a delete for one is refused before the module', async () => {
-    for (const entry of [
-      { entry: 'region', region: 'uae' },
-      { entry: 'regionalHint', packKey: 'telecom', region: 'uae', position: 0 },
-    ])
-      expect(await retireDraftEntryAction({ version: 2, revision: 4, ...entry })).toEqual({
-        ok: false,
-        error: 'failed',
-      });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

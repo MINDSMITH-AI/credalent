@@ -1,4 +1,4 @@
-import { offeredJobTypes } from '@credalent/jobs';
+import { jobTypeChoices } from '@credalent/jobs';
 import { PublicFooter } from '@credalent/ui';
 import { log } from '@credalent/observability';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
@@ -71,12 +71,12 @@ export default async function WebsitePage() {
     'technical_writing_support',
   ] as const;
   const rows = catalogue
-    ? offeredJobTypes(catalogue).map((j) => {
+    ? jobTypeChoices(catalogue).map((j) => {
         const key = questions.find((k) => k === j.key);
         return {
           key: j.key,
-          family: j.label.en,
-          evidence: j.evidence.en,
+          family: j.deprecated ? t('jobNew.deprecatedOption', { label: j.label }) : j.label,
+          evidence: j.evidence,
           question: key ? t(`home.roleFamilies.questions.${key}`) : t('home.roleFamilies.fallback'),
         };
       })

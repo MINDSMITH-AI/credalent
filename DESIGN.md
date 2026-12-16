@@ -195,7 +195,7 @@ One rule for every form in the recruiter app and the operator console. Build wit
 
 Artboard: "4.5 Competency editor (Forms rule)" on the Platform admin page of the design canvas; the Credalent Blue design system artifact carries the same rule on its Field component. Neither is copied into the repository yet (`docs/01-design/artboards/`, `docs/01-design/credalent-blue/components/Field/`): #1612 (AIV-P1-565) re-copies them.
 
-Adoption: the rule binds new and rebuilt forms from 16 Dec 2026. The master-data forms adopt it in #1602 (AIV-P1-555); any other existing form adopts it when its next ticket touches it, and is not flagged as a deviation before then. In a form, the "Columns line up" rule means columns share one grid and a short control sits at its column's start.
+Adoption: the rule binds new and rebuilt forms from 16 Dec 2026. The master-data forms adopt it in #1602 (AIV-P1-555) and #1617 (AIV-P1-568, page forms for the industry kit, job type and competency); any other existing form adopts it when its next ticket touches it, and is not flagged as a deviation before then. In a form, the "Columns line up" rule means columns share one grid and a short control sits at its column's start.
 
 ## Voice
 

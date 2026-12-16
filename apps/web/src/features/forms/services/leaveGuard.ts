@@ -1,8 +1,9 @@
-// "Leave without saving?" on Add a job (AIV-P1-481): the browser's own prompt for a reload, a closed tab or an address
+// "Leave without saving?" on Add a job (AIV-P1-481) and every form that guards unsaved changes (AIV-P1-568): the browser's own prompt for a reload, a closed tab or an address
 // typed, and `onLink` for a click on a link to another page of the app (the sidebar, the breadcrumb), which never
 // unloads the page. Returns the cleanup.
 // shortcut: the browser's Back within the app is not intercepted (the App Router offers no way to); the draft is kept in
-// this tab (draftStorage.ts), so coming back restores it. Intercept Back if Next.js adds a navigation guard.
+// this tab (draftStorage.ts), so coming back restores it; a master-data form has no kept draft, so Back leaves it. Intercept Back if
+// Next.js adds a navigation guard.
 const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 
 export function guardLeaving(onLink: (href: string) => void): () => void {
