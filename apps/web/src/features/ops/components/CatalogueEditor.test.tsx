@@ -330,4 +330,10 @@ describe('lifecycle, usage and duplicates (AIV-P1-555)', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Why add it anyway' }), 'x');
     expect(view.onPackChange).toHaveBeenCalledWith({ duplicateReason: 'x' });
   });
+
+  it('says "Not yet available" when the usage read failed, never a made-up zero', () => {
+    const shown = { ...model, usage: null };
+    show(<JobTypesTable draft={shown} view={viewModel({ draft: shown })} />);
+    expect(within(rowOf('Sales')).getByText('Not yet available')).toBeTruthy();
+  });
 });

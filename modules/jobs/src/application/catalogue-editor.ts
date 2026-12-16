@@ -115,10 +115,17 @@ const findEntry = (draft: CatalogueDraft, entry: DraftEntry): { state: EntryStat
   if (entry.entry === 'competency') return pack?.competencies.find((c) => c.position === entry.position);
   return pack?.hints.find((h) => h.region === entry.region && h.position === entry.position);
 };
-const audit = (operatorId: string, action: NewPlatformEntry['action'], after: Record<string, string | number>) => ({
+const audit = (
+  operatorId: string,
+  action: NewPlatformEntry['action'],
+  after: Record<string, string | number>,
+  note?: string,
+) => ({
   actorId: operatorId,
   action,
   after,
+  // The reason an operator gave to add something that looks like another entry (AIV-P1-555).
+  ...(note && { note }),
 });
 
 /**
@@ -173,12 +180,17 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (previousKey === null && input.draft)
           await store.setState(version, { entry: 'pack', packKey: key }, 'draft');
         await store.recordPlatform(
-          audit(operatorId, previousKey === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
-            catalogueVersion: version,
-            revision: next,
-            entry: 'pack',
-            packKey: key,
-          }),
+          audit(
+            operatorId,
+            previousKey === null ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            {
+              catalogueVersion: version,
+              revision: next,
+              entry: 'pack',
+              packKey: key,
+            },
+            input.duplicateReason,
+          ),
         );
       });
     },
@@ -209,13 +221,18 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (input.position === null && asDraft)
           await store.setState(version, { entry: 'competency', packKey: pack.key, position }, 'draft');
         await store.recordPlatform(
-          audit(operatorId, input.position === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
-            catalogueVersion: version,
-            revision: next,
-            entry: 'competency',
-            packKey: pack.key,
-            position,
-          }),
+          audit(
+            operatorId,
+            input.position === null ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            {
+              catalogueVersion: version,
+              revision: next,
+              entry: 'competency',
+              packKey: pack.key,
+              position,
+            },
+            duplicateReason,
+          ),
         );
       });
     },
@@ -259,14 +276,19 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
             'draft',
           );
         await store.recordPlatform(
-          audit(operatorId, input.position === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
-            catalogueVersion: version,
-            revision: next,
-            entry: 'regionalHint',
-            packKey: pack.key,
-            region: region.key,
-            position,
-          }),
+          audit(
+            operatorId,
+            input.position === null ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            {
+              catalogueVersion: version,
+              revision: next,
+              entry: 'regionalHint',
+              packKey: pack.key,
+              region: region.key,
+              position,
+            },
+            duplicateReason,
+          ),
         );
       });
     },
@@ -303,12 +325,17 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (previousKey === null && input.draft)
           await store.setState(version, { entry: 'region', region: key }, 'draft');
         await store.recordPlatform(
-          audit(operatorId, previousKey === null ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
-            catalogueVersion: version,
-            revision: next,
-            entry: 'region',
-            region: key,
-          }),
+          audit(
+            operatorId,
+            previousKey === null ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            {
+              catalogueVersion: version,
+              revision: next,
+              entry: 'region',
+              region: key,
+            },
+            input.duplicateReason,
+          ),
         );
       });
     },
@@ -342,12 +369,17 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         if (input.adding && input.draft)
           await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, 'draft');
         await store.recordPlatform(
-          audit(operatorId, input.adding ? 'catalogue.entry_added' : 'catalogue.entry_edited', {
-            catalogueVersion: version,
-            revision: next,
-            entry: 'jobType',
-            jobTypeKey: input.key,
-          }),
+          audit(
+            operatorId,
+            input.adding ? 'catalogue.entry_added' : 'catalogue.entry_edited',
+            {
+              catalogueVersion: version,
+              revision: next,
+              entry: 'jobType',
+              jobTypeKey: input.key,
+            },
+            input.duplicateReason,
+          ),
         );
       });
     },
@@ -424,6 +456,11 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         const target = findEntry(draft, entry);
         if (!target) throw new CatalogueError('not_found');
         if (!canMoveEntry(target.state, to)) throw new CatalogueError('bad_state');
+        // As retire: nothing moves under an archived kit, and a hint under an archived region stays as it is.
+        const pack = 'packKey' in entry ? draft.packs.find((p) => p.key === entry.packKey) : undefined;
+        if (entry.entry !== 'pack' && isArchived(pack)) throw new CatalogueError('pack_retired');
+        if (entry.entry === 'regionalHint' && draft.regions.some((r) => r.key === entry.region && isArchived(r)))
+          throw new CatalogueError('entry_retired');
         await store.touch(version, operatorId, now());
         await store.setState(version, entry, to);
         await store.recordPlatform({

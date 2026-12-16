@@ -106,8 +106,8 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         return;
       }
       // A new pack's key changes: the row under the new key first, its entries moved to it, then the old row goes.
-      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, state)
-        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state
+      await tx.execute(sql`insert into jobs.catalogue_pack (version, key, position, label, state, retired)
+        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state, retired
         from jobs.catalogue_pack where version = ${version} and key = ${previousKey}`);
       for (const table of children)
         await tx
@@ -135,8 +135,8 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         return;
       }
       // A new region's key changes: the row under the new key first, its hints moved to it, then the old row goes.
-      await tx.execute(sql`insert into jobs.catalogue_region (version, key, position, label, state)
-        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state
+      await tx.execute(sql`insert into jobs.catalogue_region (version, key, position, label, state, retired)
+        select version, ${key}, position, jsonb_set(label, '{en}', to_jsonb(${label}::text)), state, retired
         from jobs.catalogue_region where version = ${version} and key = ${previousKey}`);
       await tx.update(catalogueRegionalHint).set({ region: key }).where(regionHints(version, previousKey));
       await tx.delete(catalogueRegion).where(regionRow(version, previousKey));
@@ -231,7 +231,7 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
     },
 
     async setState(version, entry, state) {
-      const set = { state };
+      const set = { state, retired: state === 'archived' };
       if (entry.entry === 'regionalHint') {
         await tx
           .update(catalogueRegionalHint)

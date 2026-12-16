@@ -2262,6 +2262,7 @@
       "usage": {
         "header": "Used by",
         "observed": "Observed",
+        "notAvailable": "Not yet available",
         "counts": "{workspaces, number} {workspaces, plural, one {workspace} other {workspaces}} · {jobs, number} {jobs, plural, one {job} other {jobs}}",
         "dependents": "{count, number} {count, plural, one {definition rests} other {definitions rest}} on it"
       },

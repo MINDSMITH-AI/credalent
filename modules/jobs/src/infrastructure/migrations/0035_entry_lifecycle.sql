@@ -1,5 +1,6 @@
--- AIV-P1-555: a definition's lifecycle (draft, published, deprecated, archived) replaces the "retired" flag; retired
--- entries become archived. Published versions never change (ADR-013 point 4), so the backfill lifts the frozen-row
+-- AIV-P1-555: a definition's lifecycle (draft, published, deprecated, archived) next to the "retired" flag; retired
+-- entries become archived. Expand only (ADR-004 point 3): `retired` stays, kept in step by the app, until a later
+-- contract migration drops it. Published versions never change (ADR-013 point 4), so the backfill lifts the frozen-row
 -- trigger for its own UPDATE only and turns it back on (ENABLE ALWAYS) in the same migration.
 ALTER TABLE "jobs"."catalogue_job_type" ADD COLUMN "state" text DEFAULT 'published' NOT NULL;--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_pack" ADD COLUMN "state" text DEFAULT 'published' NOT NULL;--> statement-breakpoint
@@ -21,11 +22,6 @@ ALTER TABLE "jobs"."catalogue_region" ENABLE ALWAYS TRIGGER "catalogue_region_fr
 ALTER TABLE "jobs"."catalogue_regional_hint" DISABLE TRIGGER "catalogue_regional_hint_frozen_check";--> statement-breakpoint
 UPDATE "jobs"."catalogue_regional_hint" SET "state" = 'archived' WHERE "retired";--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_regional_hint" ENABLE ALWAYS TRIGGER "catalogue_regional_hint_frozen_check";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_job_type" DROP COLUMN "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_pack" DROP COLUMN "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_pack_competency" DROP COLUMN "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_region" DROP COLUMN "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_regional_hint" DROP COLUMN "retired";--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_job_type" ADD CONSTRAINT "catalogue_job_type_state_check" CHECK ("jobs"."catalogue_job_type"."state" in ('draft', 'published', 'deprecated', 'archived'));--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_pack" ADD CONSTRAINT "catalogue_pack_state_check" CHECK ("jobs"."catalogue_pack"."state" in ('draft', 'published', 'deprecated', 'archived'));--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_pack_competency" ADD CONSTRAINT "catalogue_pack_competency_state_check" CHECK ("jobs"."catalogue_pack_competency"."state" in ('draft', 'published', 'deprecated', 'archived'));--> statement-breakpoint

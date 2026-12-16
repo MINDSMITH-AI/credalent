@@ -23,7 +23,8 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
     getTranslations(defaultLocale, defaultTimeZone),
     catalogueEditorView(),
     catalogueDraftEval(),
-    catalogueUsage(),
+    // A failed usage read leaves the editor working; the column then shows no counts rather than a wrong zero.
+    catalogueUsage().catch(() => undefined),
     section.name === 'evaluations' || section.name === 'overview' ? catalogueEvalRuns() : undefined,
   ]);
   const model = tablesModel(view, usage);

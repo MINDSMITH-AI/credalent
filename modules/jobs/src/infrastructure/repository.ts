@@ -329,7 +329,7 @@ export async function catalogueUse(tx: Tx, workspaceId: string): Promise<Workspa
     .from(job)
     .where(eq(job.workspaceId, workspaceId))
     .groupBy(job.jobType);
-  const name = sql<string>`regexp_replace(lower(btrim(${competency.name})), '[[:space:]]+', ' ', 'g')`;
+  const name = sql<string>`btrim(regexp_replace(lower(${competency.name}), '[[:space:]]+', ' ', 'g'))`;
   const jobs = sql<number>`count(distinct ${rubricVersion.jobId})::int`;
   const fromPacks = tx
     .select({ pack: competency.packKey, name, n: jobs })

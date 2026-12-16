@@ -3,6 +3,7 @@
 import {
   catalogueDiff,
   dependents,
+  NO_USE,
   ENTRY_STATES,
   ENTRY_TRANSITIONS,
   entryStateSchema,
@@ -22,6 +23,7 @@ import {
   type DraftCompetencyInput,
   type EditorCompetency,
   type CatalogueUse,
+  type Use,
   type EntryState,
   type EntryStateInput,
   type EntryStatus,
@@ -67,7 +69,7 @@ export type DraftModel = {
   /** What the draft changes against the published version: the publish preview's diff (AIV-P2-049). */
   changes: CatalogueChange[];
   /** Where each definition is used, counted over every workspace (AIV-P1-555); empty before the read arrives. */
-  usage: CatalogueUse;
+  usage: CatalogueUse | null;
 };
 
 /**
@@ -77,7 +79,7 @@ export type DraftModel = {
  */
 export function draftModel(
   { published, draft }: CatalogueEditorView,
-  usage: CatalogueUse = { jobTypes: {}, packs: {}, competencies: {} },
+  usage: CatalogueUse | null = null,
 ): DraftModel | null {
   if (!draft) return null;
   return {
@@ -303,3 +305,7 @@ export type EditorViewModel = {
   copiedKey: string | null;
   onCopyKey: (key: string) => void;
 };
+
+/** What a definition's use reads as: null when the usage read failed ("not yet available", never a made-up zero). */
+export const usageOf = (draft: DraftModel, list: keyof CatalogueUse, key: string): Use | null =>
+  draft.usage === null ? null : (draft.usage[list][key] ?? NO_USE);

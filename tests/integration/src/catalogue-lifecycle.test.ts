@@ -177,6 +177,10 @@ describe('Scenario: Duplicate warning', () => {
     expect((await published()).version).toBe(version);
     await duplicate({ duplicateReason: 'A separate skill for hiring assistants' });
     expect((await published()).version).toBe(version + 1);
+    expect((await entries())[1]).toMatchObject({
+      action: 'catalogue.entry_added',
+      note: 'A separate skill for hiring assistants',
+    });
   });
 
   it('does not warn when an entry is saved under its own name', async () => {

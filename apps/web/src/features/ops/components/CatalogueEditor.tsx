@@ -23,6 +23,7 @@ import type {
   JobTypeRow,
   PackRow,
 } from '../domain/catalogueEditor.ts';
+import { usageOf } from '../domain/catalogueEditor.ts';
 import { MASTER_DATA, masterDataHref, packHref, type MasterDataList } from '../domain/masterData.ts';
 import { CompetencyFormDialog, JobTypeFormDialog, PackFormDialog, RefusalText } from './CatalogueForms.tsx';
 import { CatalogueStateDialog } from './CatalogueStateDialog.tsx';
@@ -178,10 +179,7 @@ function List<Row>({
 }
 
 /** "Used by" (AIV-P1-555): workspaces and jobs, counted over every workspace, with the basis said in the header. */
-const usageColumn = <Row,>(
-  t: T,
-  of: (row: Row) => { use: Use | undefined; dependents: number },
-): DataTableColumn<Row> => ({
+const usageColumn = <Row,>(t: T, of: (row: Row) => { use: Use | null; dependents: number }): DataTableColumn<Row> => ({
   id: 'usage',
   header: t('usage.header'),
   basis: { kind: 'observed', label: t('usage.observed') },
@@ -201,7 +199,7 @@ const jobTypeColumns = (t: T, view: EditorViewModel): DataTableColumn<JobTypeRow
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
   { id: 'evidence', header: t('evidence'), cell: (row) => muted(row.evidence) },
   { id: 'starters', header: t('columns.starters'), cell: starterList },
-  usageColumn(t, (row) => ({ use: view.draft.usage.jobTypes[row.key], dependents: row.dependents })),
+  usageColumn(t, (row) => ({ use: usageOf(view.draft, 'jobTypes', row.key), dependents: row.dependents })),
   ...endColumns<JobTypeRow>(t, (row) => (
     <RowActions
       name={row.label}
@@ -241,7 +239,7 @@ const packColumns = (t: T, view: EditorViewModel): DataTableColumn<PackRow>[] =>
   { id: 'name', header: t('columns.pack'), cell: packLink },
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
   { id: 'competencies', header: t('columns.competencies'), numeric: true, cell: (row) => live(row.competencies) },
-  usageColumn(t, (row) => ({ use: view.draft.usage.packs[row.key], dependents: 0 })),
+  usageColumn(t, (row) => ({ use: usageOf(view.draft, 'packs', row.key), dependents: 0 })),
   ...endColumns<PackRow>(t, (row) => (
     <RowActions
       name={row.label}
@@ -311,7 +309,7 @@ const entryColumns = (t: T, draft: DraftModel, pack: string): DataTableColumn<Co
       ),
     },
     usageColumn<CompetencyRow>(t, (row) => ({
-      use: draft.usage.competencies[competencyUseKey(pack, row.name)],
+      use: usageOf(draft, 'competencies', competencyUseKey(pack, row.name)),
       dependents: 0,
     })),
     {

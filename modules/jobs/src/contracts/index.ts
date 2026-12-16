@@ -599,7 +599,7 @@ export interface JobCounts {
 
 /**
  * Which catalogue definitions a workspace's jobs use (AIV-P1-555), for `/ops` only: counts keyed by the catalogue's own
- * keys, never a job's title or a rubric's words. Runs inside withWorkspace(<that workspace>) as the app role. Callers
+ * keys, never a job's title; the workspace's rubric names stay on the server and only catalogue names come out of `mergeUse`. Runs inside withWorkspace(<that workspace>) as the app role. Callers
  * check the platformOperator policy first and add the workspaces up with `mergeUse`.
  */
 export interface CatalogueUsageReads {

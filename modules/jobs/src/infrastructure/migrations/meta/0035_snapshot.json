@@ -1,5 +1,5 @@
 {
-  "id": "b2b3ff18-3c89-4d4b-b1bb-a5af7c5091c6",
+  "id": "abf8a387-8755-4a25-8cf9-a2679ce35c85",
   "prevId": "d9a8fb89-de78-4361-ac10-dd6f45688171",
   "version": "7",
   "dialect": "postgresql",
@@ -205,6 +205,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'published'"
+        },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -289,6 +296,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'published'"
+        },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -418,6 +432,13 @@
           "notNull": true,
           "default": "'published'"
         },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "core": {
           "name": "core",
           "type": "text[]",
@@ -528,6 +549,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'published'"
+        },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -656,6 +684,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'published'"
+        },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "region": {
           "name": "region",

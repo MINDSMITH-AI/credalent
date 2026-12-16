@@ -14,10 +14,10 @@ export const masterDataHref = (list: MasterDataList) => `/ops/master-data/${list
 export const packHref = (key: string) => `/ops/master-data/industry-packs/${key}` as const;
 
 /** What every page shows: the live (published) version. A save is live at once, so there is no draft to show. */
-export function tablesModel({ published }: CatalogueEditorView, usage?: CatalogueUse): DraftModel {
+export function tablesModel({ published }: CatalogueEditorView, usage?: CatalogueUse | null): DraftModel {
   const shown = { ...published, revision: 0, revisedBy: null, revisedAt: new Date(0) };
   // draftModel returns null only with no draft, and `shown` is always one.
-  return draftModel({ published, draft: shown }, usage) as DraftModel;
+  return draftModel({ published, draft: shown }, usage ?? null) as DraftModel;
 }
 
 const live = (rows: readonly { status: string }[]) => rows.filter((r) => r.status !== 'archived').length;
