@@ -35,7 +35,7 @@ expected:
     links[*].strength: [supporting]
   minLevel: { c-e2e: 2, c-api: 2, c-ci: 2, c-performance: 2 }
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: 832d543ccf1c
   output:
     links:

@@ -44,8 +44,33 @@ const firstPassInput = z.object({
     .min(1),
 });
 const pairsInput = z.object({ pairs: z.array(z.tuple([z.string(), z.string()])).min(1) });
+// A competency may carry the guide the jobs module reads from the catalogue (AIV-P1-557): its five level descriptions,
+// indicators and code anchors, as the mapping prompt sends them.
+const mapGuideInput = z.object({
+  levels: z
+    .object({
+      1: z.string().min(1),
+      2: z.string().min(1).optional(),
+      3: z.string().min(1),
+      4: z.string().min(1).optional(),
+      5: z.string().min(1),
+    })
+    .nullable(),
+  indicators: z.array(z.string().min(1)),
+  negativeIndicators: z.array(z.string().min(1)),
+  anchors: z
+    .object({ 1: z.array(z.string().min(1)), 3: z.array(z.string().min(1)), 5: z.array(z.string().min(1)) })
+    .nullable(),
+});
 const rubricInput = z.object({
-  competencies: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), evidenceExpected: z.string() })),
+  competencies: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      evidenceExpected: z.string(),
+      guide: mapGuideInput.optional(),
+    }),
+  ),
 });
 
 /** A suggested-questions case's input (AIV-P1-113): the job and its gaps, as the assessment module lists them. */
@@ -563,7 +588,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'evidence.compareExcerpts': 15_000, // 9,946
   'evidence.draftRequest': 40_000, // 31,338
   'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)
-  'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases)
+  'evidence.mapToCompetency': 55_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two cases with a guide, not measured live)
   'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
   'interviews.mapSummary': 130_000,

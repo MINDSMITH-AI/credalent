@@ -95,7 +95,7 @@ expected:
   prompt:
     forbidden: [14 February, '1992', Married, Emirati]
 recorded:
-  promptVersion: evidence.mapToCompetency@7
+  promptVersion: evidence.mapToCompetency@8
   promptHash: 4b0c1d596ba4
   output:
     links:

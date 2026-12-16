@@ -81,6 +81,16 @@ const REFUSAL = JSON.stringify({
   error: { code: 'content_filter', innererror: { content_filter_result: { jailbreak: { filtered: true } } } },
 });
 let failures: number[] = [];
+// AIV-P1-557: what the jobs module's guides say about the rubric's competencies; none unless a test sets them.
+let guides = new Map<
+  string,
+  {
+    levels: Record<number, string> | null;
+    indicators: string[];
+    negativeIndicators: string[];
+    anchors: Record<1 | 3 | 5, string[]> | null;
+  }
+>();
 // Model requests made and tokens charged, for the refusal's "one request, nothing charged" (AIV-P1-167).
 let modelRequests = 0;
 /** How long each model answer takes; 0 answers at once (AIV-P1-422). */
@@ -184,6 +194,7 @@ beforeAll(async () => {
       const id = approved[jobId];
       return id ? { id, competencies } : null;
     },
+    rubricGuides: async () => guides,
     applications: {
       jobsForCandidate: async (_tx, _w, candidateId) => applications.get(candidateId) ?? [],
       candidatesForJob: async (_tx, _w, jobId) =>
@@ -2070,5 +2081,50 @@ describe('Feature: A repository with no commits matched to the candidate counts 
     expect((await mappedEvents(daniel)).at(-1)).not.toHaveProperty('unmatchedAuthorship');
     // Row-level security alone: another workspace reads none of his runs.
     expect(await rows(w2, sql`select id from evidence.mapping where candidate_id = ${daniel}`)).toEqual([]);
+  });
+});
+
+describe('Feature: Anchors reach the mapping prompt (AIV-P1-557)', () => {
+  it("Scenario: The prompt carries the competency's five descriptions and code anchors; the stored level is still capped by the guards", async () => {
+    approved = { [JOB]: V2 };
+    const hana = await newCandidate('Hana Barakat', 'hana.barakat@example.com');
+    await recordCv(hana, claim);
+    // The model rates the CV claim 5; a CV line is a claim, so the guards store it at the claim cap whatever the guide says.
+    completion = answerAt(5);
+    guides = new Map([
+      [
+        RETRIEVAL,
+        {
+          levels: {
+            1: 'Runs an eval',
+            2: 'Writes an eval alone',
+            3: 'Owns an eval',
+            4: 'Leads eval design',
+            5: 'Sets the standard',
+          },
+          indicators: ['Metrics are tracked per release'],
+          negativeIndicators: ['Only one hand-picked example'],
+          anchors: { 1: ['a single script'], 3: ['a regression gate'], 5: ['planted regressions are caught'] },
+        },
+      ],
+    ]);
+    prompts.length = 0;
+    try {
+      await mapNow(w1, hana, JOB);
+    } finally {
+      guides = new Map();
+    }
+    const [prompt] = mappingPrompts();
+    expect(prompt).toContain(
+      'Levels: 1: Runs an eval | 2: Writes an eval alone | 3: Owns an eval | 4: Leads eval design | 5: Sets the standard',
+    );
+    expect(prompt).toContain('Indicators: Metrics are tracked per release');
+    expect(prompt).toContain(
+      'Code anchors: 1: a single script | 3: a regression gate | 5: planted regressions are caught',
+    );
+    // A competency with no guide keeps its plain line (the fallback to its name and expected evidence).
+    expect(prompt).toContain('Cost and reliability. Evidence expected: Measured cost cuts.');
+    // SAFETY: the level the model gives is not trusted: a claim counts nothing in the backed score whatever it says.
+    expect(await scoreOf(hana)).toMatchObject({ backedScore: 0 });
   });
 });

@@ -20,6 +20,7 @@ import {
 import { suggestRubricChangeSchema } from './assessment.suggestRubricChange.ts';
 import { compareExcerptsSchema } from './evidence.compareExcerpts.ts';
 import {
+  MAP_TO_COMPETENCY_GUIDE_RULES,
   MAP_TO_COMPETENCY_SYSTEM,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
@@ -216,9 +217,75 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain('any skill whose files are only under example or fixture folders');
   });
 
+  // AIV-P1-557 (@8): "Anchors reach the mapping prompt" and "Empty anchors are named" (the library's wording; the prompt
+  // falls back to the descriptions). A request with no guide is @7's word for word.
+  describe('the competency guide (@8)', () => {
+    const competency = {
+      id: 'c-test',
+      name: 'Test automation design',
+      evidenceExpected: 'A suite the candidate wrote.',
+    };
+    const levels = {
+      1: 'Runs a suite',
+      2: 'Writes a test',
+      3: 'Owns a suite',
+      4: 'Leads the design',
+      5: 'Sets the standard',
+    };
+    const anchors = {
+      1: ['only checks a page loads'],
+      3: ['asserts behaviour', 'runs in CI'],
+      5: ['catches planted bugs'],
+    };
+
+    it('carries the five level descriptions, the indicators and the code anchors on the competency line', () => {
+      const request = mapToCompetencyRequest(
+        [
+          {
+            ...competency,
+            guide: { levels, indicators: ['Tests run in CI'], negativeIndicators: ['Fixed sleeps'], anchors },
+          },
+        ],
+        [],
+      );
+      expect(request.prompt).toContain(
+        '- c-test: Test automation design. Evidence expected: A suite the candidate wrote.\n  Levels: 1: Runs a suite | 2: Writes a test | 3: Owns a suite | 4: Leads the design | 5: Sets the standard',
+      );
+      expect(request.prompt).toContain('Indicators: Tests run in CI');
+      expect(request.prompt).toContain('Signs the level is overstated: Fixed sleeps');
+      expect(request.prompt).toContain(
+        'Code anchors: 1: only checks a page loads | 3: asserts behaviour; runs in CI | 5: catches planted bugs',
+      );
+      expect(request.system).toBe(`${MAP_TO_COMPETENCY_SYSTEM} ${MAP_TO_COMPETENCY_GUIDE_RULES}`);
+      expect(MAP_TO_COMPETENCY_GUIDE_RULES).toContain('never a reason to link or to raise a level by itself');
+    });
+
+    it('with no anchors it falls back to the descriptions, and a version before level 2 and 4 lists only what it has', () => {
+      const { prompt } = mapToCompetencyRequest(
+        [
+          {
+            ...competency,
+            guide: { levels: { 1: 'a', 3: 'c', 5: 'e' }, indicators: [], negativeIndicators: [], anchors: null },
+          },
+        ],
+        [],
+      );
+      expect(prompt).toContain('Levels: 1: a | 3: c | 5: e');
+      expect(prompt).not.toContain('Code anchors');
+    });
+
+    it('a request with no guide is the @7 request: the same system prompt and the same competency line', () => {
+      const request = mapToCompetencyRequest([competency, { ...competency, id: 'c-2', guide: null }], []);
+      expect(request.system).toBe(MAP_TO_COMPETENCY_SYSTEM);
+      expect(request.prompt).toBe(
+        'Competencies:\n- c-test: Test automation design. Evidence expected: A suite the candidate wrote.\n- c-2: Test automation design. Evidence expected: A suite the candidate wrote.',
+      );
+    });
+  });
+
   // SAFETY: mutation check: removed @7's claim-recall sentences -> this test failed
   it("AIV-P1-467 (@7): a CV line naming work in a competency's area is a claim to link; a word that only appears is not", () => {
-    expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@7');
+    expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@8');
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain(
       "A CV line naming work, a result or a responsibility in a competency's own area is a claim to link",
     );
