@@ -2310,28 +2310,28 @@
         "none": "— Not recorded"
       },
       "families": {
-        "intro": "Each job type is a role in one family. Recruiters choose a role, grouped by its family, on Add a job.",
+        "intro": "Each job type belongs to one family. On Add a job, recruiters choose a job type grouped under its family.",
         "add": "Add a family",
-        "caption": "Job families and their roles",
+        "caption": "Job families and their job types",
         "columns": {
           "family": "Family",
           "status": "Status",
-          "roles": "Roles",
+          "roles": "Job types",
           "actions": "Actions"
         },
-        "noRoles": "No roles yet",
+        "noRoles": "No job types yet",
         "empty": "No families yet. Add the first one.",
         "unplaced": "Not in a family yet: {roles}. Move each into a family below.",
         "renameNamed": "Rename {name}",
         "stateNamed": "Change state of {name}",
         "saving": "Saving…",
         "move": {
-          "title": "Move a role to a family",
-          "role": "Role",
-          "chooseRole": "Choose a role",
+          "title": "Move a job type to a family",
+          "role": "Job type",
+          "chooseRole": "Choose a job type",
           "family": "Family",
           "chooseFamily": "Choose a family",
-          "save": "Move role"
+          "save": "Move job type"
         },
         "form": {
           "addTitle": "Add a family",

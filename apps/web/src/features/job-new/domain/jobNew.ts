@@ -42,7 +42,7 @@ export const jobDetailsFields = {
  * The seniority's two selects as one value (AIV-P1-556): no track is "not set"; a track needs one of its own levels.
  * The jobs module checks it again.
  */
-export const seniorityFields = {
+const seniorityFields = {
   seniorityTrack: z.string(),
   seniorityLevel: z.string(),
 };

@@ -10,6 +10,7 @@ import { SENIORITY_LEVELS, SENIORITY_TRACKS, type EditDetailsView } from '../dom
 import { jobPageHref } from '../domain/jobHeader.ts';
 import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
 
+// AIV-P1-556 deviation: the seniority's track and level selects, as on Add a job; no artboard draws them yet.
 /**
  * "Edit job details" in the job header's menu (AIV-P1-207): the job's title, description, location and next deadline
  * (AIV-P2-018, what "Jobs by pace" on My desk measures it against), prefilled, with

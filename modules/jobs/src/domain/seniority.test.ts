@@ -59,8 +59,12 @@ describe('roleLabel: an existing job type reads as a role in its family', () => 
   it('keeps an archived family on an older job', () => {
     const archived = {
       ...CATALOGUE_V1,
-      families: CATALOGUE_V1.families.map((f) => (f.key === 'data' ? { ...f, state: 'archived' as const } : f)),
+      families: CATALOGUE_V1.families.map((f) => (f.key === 'engineering' ? { ...f, state: 'archived' as const } : f)),
     };
-    expect(roleLabel(archived, 'data_ml')).toBe('Data and machine learning · Data and machine learning');
+    expect(roleLabel(archived, 'devops_sre')).toBe('Software engineering · DevOps and SRE');
+  });
+
+  it('names a role once when it shares its family’s name', () => {
+    expect(roleLabel(CATALOGUE_V1, 'data_ml')).toBe('Data and machine learning');
   });
 });

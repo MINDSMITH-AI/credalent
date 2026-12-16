@@ -30,7 +30,7 @@
       "state": "published"
     },
     {
-      "key": "sales_family",
+      "key": "sales",
       "label": {
         "en": "Sales"
       },
@@ -190,7 +190,7 @@
       "starterCompetencies": ["Closing sales", "Prospecting and pipeline", "Client relationships", "Negotiation"],
       "codeAnchors": {},
       "state": "published",
-      "family": "sales_family"
+      "family": "sales"
     },
     {
       "key": "technical_writing_support",

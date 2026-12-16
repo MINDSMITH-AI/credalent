@@ -58,9 +58,7 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
   ).toBeVisible();
   await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
   // Scenario: A role belongs to a family: the job shows "Family · Role" and its seniority.
-  await expect(
-    page.getByText('AI and LLM engineering · AI and LLM engineering · Seniority: Senior (Individual contributor)'),
-  ).toBeVisible();
+  await expect(page.getByText('AI and LLM engineering · Seniority: Senior (Individual contributor)')).toBeVisible();
   // The notice adds no button: approving stays the view's one primary (AIV-P1-165).
   await expect(primaryButtons(page)).toHaveText(['Approve scoring guide']);
   await expectAccessible(page);

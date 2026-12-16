@@ -33,7 +33,8 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
   if (!loaded) notFound();
   const loadedJob = job && 'header' in job ? job : null;
   const shown = loadedJob?.header?.job;
-  // "AI and LLM engineering · Applied AI engineer · Seniority: Senior (Individual contributor)" (AIV-P1-556). Labels from
+  // "AI and LLM engineering · Applied AI engineer · Seniority: Senior (Individual contributor)" (AIV-P1-556). Deviation:
+  // the Rubric artboard draws no such line; the ticket asks the job to show its role and seniority. Labels from
   // the latest version, which keeps archived entries, so an older job keeps its role.
   const roleLine = shown && (
     <p className="text-meta text-text-2">

@@ -41,7 +41,7 @@ BEGIN
     ('ai_llm', 1, 'AI and LLM engineering'),
     ('data', 2, 'Data and machine learning'),
     ('product', 3, 'Product'),
-    ('sales_family', 4, 'Sales'),
+    ('sales', 4, 'Sales'),
     ('writing_support', 5, 'Technical writing and support')
   ) AS f("key", "position", "label");
   ALTER TABLE "jobs"."catalogue_job_type" DISABLE TRIGGER "catalogue_job_type_frozen_check";
@@ -58,7 +58,7 @@ BEGIN
     ('product_design', 'product'),
     ('product_owner', 'product'),
     ('product_technology_leadership', 'product'),
-    ('sales', 'sales_family'),
+    ('sales', 'sales'),
     ('technical_writing_support', 'writing_support')
   ) AS m("job_type", "family")
   WHERE t."key" = m."job_type";

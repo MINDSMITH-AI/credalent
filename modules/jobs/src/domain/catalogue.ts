@@ -118,12 +118,13 @@ export const jobTypeLabel = (catalogue: CatalogueContent, key: string): string =
 
 /**
  * A job type's name with its family's, "AI and LLM engineering · Applied AI engineer" (AIV-P1-556); the role alone when
- * it has no family. Archived families and roles too, so an old job keeps its label.
+ * it has no family or shares its family's name ("Sales"). Archived families and roles too, so an old job keeps its label.
  */
 export const roleLabel = (catalogue: CatalogueContent, key: string): string => {
   const role = catalogue.jobTypes.find((t) => t.key === key);
   const family = role?.family ? catalogue.families.find((f) => f.key === role.family) : undefined;
-  return family ? `${family.label.en} · ${jobTypeLabel(catalogue, key)}` : jobTypeLabel(catalogue, key);
+  const name = jobTypeLabel(catalogue, key);
+  return family && nameKey(family.label.en) !== nameKey(name) ? `${family.label.en} · ${name}` : name;
 };
 
 /** A competency name compared without case or extra spaces, so the same skill is never listed twice. */

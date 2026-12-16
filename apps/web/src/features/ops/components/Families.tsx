@@ -167,7 +167,7 @@ export function Families({ view, editor }: { view: FamiliesView; editor: EditorV
               {(control) => (
                 <Input
                   {...control}
-                  className="max-w-[192px] font-mono"
+                  className="max-w-48 font-mono"
                   maxLength={48}
                   readOnly={!view.form?.adding}
                   value={view.form?.key ?? ''}

@@ -24,25 +24,12 @@ test('J1: fill step 1 for Senior AI Engineer from the keyboard', async ({ page }
   const jobType = page.getByLabel('Job type');
   await expect(jobType).toBeFocused();
   await jobType.selectOption({ label: 'AI and LLM engineering' });
-  // AIV-P1-556: the role sits in its family's group; the seniority is a track, then one of its own levels.
-  await expect(jobType.locator('optgroup[label="AI and LLM engineering"] option')).toHaveText([
-    'AI and LLM engineering',
-  ]);
+  // AIV-P1-556: the seniority, a track then one of its levels (the option lists are NewJobForm.test.tsx's).
   await page.keyboard.press('Tab');
   const track = page.getByLabel('Seniority track');
   await expect(track).toBeFocused();
-  await track.selectOption({ label: 'Management' });
-  const level = page.getByLabel('Seniority', { exact: true });
-  await expect(level.locator('option:not([disabled])')).toHaveText(['Lead', 'Manager', 'Senior manager', 'Director']);
   await track.selectOption({ label: 'Individual contributor' });
-  await expect(level.locator('option:not([disabled])')).toHaveText([
-    'Entry',
-    'Junior',
-    'Mid',
-    'Senior',
-    'Staff',
-    'Principal',
-  ]);
+  const level = page.getByLabel('Seniority', { exact: true });
   await page.keyboard.press('Tab');
   await expect(level).toBeFocused();
   await level.selectOption({ label: 'Senior' });

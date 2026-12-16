@@ -1,8 +1,8 @@
 import { DEADLINE_KINDS, type DeadlineKind, type NextDeadline } from '@credalent/jobs';
-
-export { SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import { z } from 'zod';
 import { jobDetailsFields } from '@/features/job-new/domain/jobNew.ts';
+
+export { SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 
 /**
  * Editing a job's title, description and location (AIV-P1-207): the add-a-job rules; the server action uses it too.
@@ -55,11 +55,7 @@ export const deadlineOf = ({
       ? null
       : { on: deadlineOn, kind: deadlineKind ?? 'shortlist' };
 
-export type EditDetailsResult =
-  | {
-      ok: true;
-    }
-  | { ok: false; error: 'invalid' | 'failed' | 'daysOrder' | 'seniority' };
+export type EditDetailsResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' | 'daysOrder' | 'seniority' };
 
 /** What the edit dialog shows and does; the controller hook builds it and the component renders it. */
 export type EditDetailsView = {

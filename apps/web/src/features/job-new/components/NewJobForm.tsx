@@ -16,6 +16,8 @@
 //   it is drawn once something was typed, and a plain line says where it is kept.
 // - "We restored what you typed." with "Start again", and "Leave without saving?", are not on the artboard: they keep a
 //   half-made job through a refresh or a click away (AIV-P1-481).
+// - AIV-P1-556: the job type list groups each job type (a role) under its family, and "Seniority track" then
+//   "Seniority" follow it; no artboard draws them yet (ArchIntelligence board 8 names them only).
 import type { ReactNode } from 'react';
 import {
   Button,

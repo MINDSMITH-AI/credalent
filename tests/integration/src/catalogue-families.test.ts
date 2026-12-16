@@ -116,7 +116,7 @@ describe('Scenario: A role belongs to a family', () => {
       expect(
         await outcome(editor.live.saveDraftRoleFamily(PIA, { ...(await base()), jobTypeKey: 'sales', family })),
       ).toBe('family');
-    expect((await reads.getPublishedCatalogue()).jobTypes.find((t) => t.key === 'sales')?.family).toBe('sales_family');
+    expect((await reads.getPublishedCatalogue()).jobTypes.find((t) => t.key === 'sales')?.family).toBe('sales');
   });
 
   it('a pinned catalogue version keeps the family its roles were published with', async () => {

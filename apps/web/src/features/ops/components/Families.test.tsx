@@ -66,10 +66,10 @@ describe('Families (AIV-P1-556)', () => {
     expect(editor.onChangeState).toHaveBeenCalledWith({ entry: 'family', family: 'product' }, 'Product', 'live');
   });
 
-  it('moves a role to a family the operator chooses', async () => {
+  it('moves a job type to a family the operator chooses', async () => {
     const v = view({ move: { jobTypeKey: 'sales', family: 'product' } });
     show(v);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Move role' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Move job type' }));
     expect(v.onMove).toHaveBeenCalled();
   });
 
