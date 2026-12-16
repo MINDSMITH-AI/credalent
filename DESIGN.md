@@ -139,6 +139,64 @@ Text selection uses the highlight. The marketing site's, the candidate home's an
 
 **Page system (AIV-P1-530).** A recruiter page is `PageLayout` (or `PageHeader`), then the `Agent` bar, then a `Toolbar`, then content, one 24 px gap apart; no page builds its own header or filter row. In the `Toolbar`, the left says which records (`FilterTabs bare`), the right holds search (`ToolbarSearch`), selects (`ToolbarSelect`, the label inside) and the view switch, in that order.
 
+## Forms (owner, 16 Dec 2026)
+
+One rule for every form in the recruiter app and the operator console. Build with the shared Field and the shared footer; never a local copy.
+
+**Where a form lives.** A short form (about six fields, no sections) is a dialog. A record with sections, a repeating list or a reason is a page form, never a dialog. Master-data records (competency, job type, industry pack) are page forms.
+
+**Columns.**
+
+- 1 column is the default and the only layout in a dialog (550 px, see the Dialog row).
+- A page form has a max width of 800 px, start-aligned. It never stretches with the window.
+- 2 columns only on a page form, for two short, related fields that pair naturally: name + key, start + end, price + period.
+- 3 columns only for very short values: numbers, dates, codes.
+- Anything a person writes a sentence in (textarea, long help text) spans the full row.
+- Fields read top to bottom, then left to right, so the order in the markup is the reading and tab order. Gap 20 px between fields and between columns.
+- Under 640 px every form is 1 column, in the same order.
+
+**Fields.**
+
+- The label sits above the control: 14 px bold, always visible, never replaced by a placeholder.
+- Required is the default. Mark the exception: an optional field ends its label with "(optional)" in regular weight. No asterisks.
+- Help text sits directly under the control, 13 px `--text-3`, linked with `aria-describedby`.
+- An error replaces the help line under the control: alert icon, then a message that says how to fix it, in bold `--err-text`. The control has `aria-invalid="true"` and `aria-describedby` pointing at the message. Never colour alone.
+- Validate on blur and on submit, never on each keystroke. Keep what was typed. After a failed submit, focus moves to the first invalid field.
+- Controls are 44 px with the `--field-border` edge. Width matches the input: names and titles fill the column, a number, date or code is 128 to 192 px, a select is at least 12 characters wide. Textareas are full width, 3 rows or more, and resize vertically only.
+- A value fixed after saving (a key) is a read-only field with the help "Fixed once saved", not a disabled one.
+
+**Sections.**
+
+- A long record splits into sections stacked on one page, not tabs. Each section is a card: a heading (20 px), one line saying what it covers, then its fields. Five to seven fields at most per section.
+- Order: identity, content, relations and repeating lists, then Publish (the reason).
+- Use tabs only when the parts are independent: each has its own save and says so.
+
+**Repeating rows** (aliases, linked skills).
+
+- A list of one-field rows. Each row has Move up, Move down and Remove as 44 px icon buttons whose names include the row's value. Reorder buttons appear only where order matters.
+- "Add a …" is a secondary button under the list, start-aligned. Adding focuses the new row. Removing changes the draft only and is undone by Cancel.
+- A set whose size is fixed (levels 1 to 5) is not a list. It is a fixed grid of five rows, a label column (110 px) and a textarea each, with no add or remove. An error sits under the row it belongs to.
+- A list of short single values (aliases) may add through a one-field dialog.
+
+**Buttons.**
+
+- Page form: a footer bar fixed to the bottom of the window, as wide as the form, `--surface` with a top border. The save error is the first line of the bar, above the buttons. Buttons are right-aligned: Cancel (ghost), then any secondary action (Save draft), then the one primary last.
+- Dialog: `DialogFooter` as the Dialog row says: right-aligned, Cancel first, main action last, the failed save's message above them.
+- A destructive action (Archive, Delete) sits apart at the far left of the bar, as a secondary button in `--err-text` with an icon and a word. It is never the primary and asks for a second confirmation.
+- One primary per view. The label is a verb and its object: "Publish version", "Add alias". Never OK, Submit or Yes. While saving the label becomes "Publishing…" and the button is disabled. An invalid form is not disabled: let the person submit and show the errors.
+- Unsaved changes: once the form differs from the saved record the bar shows a neutral note with a dot icon and the words "Unsaved changes". Leaving by link, Back, Cancel or closing a dialog asks "Leave without saving?" with Keep editing (primary) and Discard changes; that dialog is its own view, so its primary does not compete with the page's. A form with no changes leaves silently.
+
+**Master data.**
+
+- The header holds the name, then the status chip, then "Version N" and "Used by N jobs in M workspaces". Status is Draft, Published, Deprecated or Archived, each with its icon and word.
+- A published version is read-only. Edit opens a new draft (version N+1) beside the live one.
+- Publish needs a reason (required, in the last section, written to the audit log).
+- Deprecating or archiving an entry that jobs use states how many, and changes none of them.
+
+Artboard: "4.5 Competency editor (Forms rule)" on the Platform admin page of the design canvas; the Credalent Blue design system artifact carries the same rule on its Field component. Neither is copied into the repository yet (`docs/01-design/artboards/`, `docs/01-design/credalent-blue/components/Field/`): #1612 (AIV-P1-565) re-copies them.
+
+Adoption: the rule binds new and rebuilt forms from 16 Dec 2026. The master-data forms adopt it in #1602 (AIV-P1-555); any other existing form adopts it when its next ticket touches it, and is not flagged as a deviation before then. In a form, the "Columns line up" rule means columns share one grid and a short control sits at its column's start.
+
 ## Voice
 
 Plain, specific, honest about uncertainty. Say what a number rests on ("7 of 9", "4 decisions"). Never "verified" without a second source. Never "rejected"; say "not taken forward". Use the real counts the screen has.
