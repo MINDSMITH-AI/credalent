@@ -600,9 +600,10 @@ function WeightCell({ row }: { row: Row }) {
 
 function LevelCell({ row }: { row: Row }) {
   const t = useTranslations('jobDraft');
+  const tp = useTranslations('proficiency');
   const label = useFieldLabel(row);
   if (row.removed) return null;
-  if (!row.editing) return t('level', { level: row.levelNeeded });
+  if (!row.editing) return tp('level', { level: row.levelNeeded });
   return (
     <Select
       {...label(t('fields.level'))}
@@ -611,7 +612,7 @@ function LevelCell({ row }: { row: Row }) {
     >
       {LEVELS.map((level) => (
         <option key={level} value={level}>
-          {t('level', { level })}
+          {tp('level', { level })}
         </option>
       ))}
     </Select>

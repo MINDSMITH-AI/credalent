@@ -423,7 +423,11 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
                 needed: s.levelNeeded,
               })
             : s.proven < s.levelNeeded
-              ? t('compare.simple.belowNeed', { name: s.name, proven: s.proven, needed: s.levelNeeded })
+              ? t('compare.simple.belowNeed', {
+                  name: s.name,
+                  proven: t('proficiency.level', { level: s.proven }),
+                  needed: t('proficiency.level', { level: s.levelNeeded }),
+                })
               : t('ranking.simple.panel.bar', { name: s.name, proven: s.proven, needed: s.levelNeeded })
         }
         unavailableLabel={t('score.unavailable')}

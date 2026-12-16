@@ -130,7 +130,7 @@ export function getRankingResult(
       // The ranking row's own reason line; a claim says it counts 0 (AGENTS.md 1.6).
       text: `${t(score.reason.claim ? 'ranking.reason.claim' : 'ranking.reason.backed')} ${score.reason.competency}${t(
         score.reason.claim ? 'ranking.reason.claimLevel' : 'ranking.reason.backedLevel',
-        { level: score.reason.level },
+        { level: t('proficiency.level', { level: score.reason.level }) },
       )}`,
       claim: score.reason.claim,
       citation: cited && citationOf(t, origin, jobId, cited),

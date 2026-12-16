@@ -1,5 +1,5 @@
 // The read-only catalogue view (AIV-P5-015): the published catalogue's job types and domain packs. Pure (ADR-003).
-import { packForJobType, type CatalogueVersion } from '@credalent/jobs';
+import { codeAnchorsOf, packForJobType, type CatalogueVersion } from '@credalent/jobs';
 
 /**
  * Every job type, and every pack split by the job types it covers (a job type with no competency is left
@@ -14,6 +14,8 @@ export function catalogueView(catalogue: CatalogueVersion) {
         label: t.label.en,
         evidence: t.evidence.en,
         starterCompetencies: t.starterCompetencies,
+        /** The starters that have code anchors; the rest read "No code anchors yet". */
+        anchored: t.starterCompetencies.filter((name) => codeAnchorsOf(t, name)),
       })),
     },
     domainPacks: {

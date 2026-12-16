@@ -49,7 +49,7 @@ const rubric: RubricView = {
   review: null,
   approvable: draft,
   approvedCompetencies: 0,
-  codeAnchors: {},
+  guides: {},
 };
 
 const show = () =>

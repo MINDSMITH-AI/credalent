@@ -54,7 +54,7 @@ describe('JobDetail (AIV-P3-005)', () => {
     const row = within(needs.getAllByRole('listitem')[0] as HTMLElement);
     expect(row.getByRole('heading', { level: 3, name: 'LLM systems in production' })).toBeDefined();
     expect(row.getByText(/An assistant or RAG system you shipped/)).toBeDefined();
-    expect(row.getByText('4 of 5')).toBeDefined();
+    expect(row.getByText('Advanced (4 of 5)')).toBeDefined();
   });
 
   // AIV-P1-374: the evidence line speaks to the candidate; with no candidate text it is worded from the name.

@@ -137,7 +137,11 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
   it('names a level below the need in words and gives it no ★', () => {
     show(ready(TRIO));
     const priyaCell = within(cells('Risk-based testing')[0] as HTMLElement);
-    expect(priyaCell.getByRole('img', { name: 'Risk-based testing: 2 of 5, below the need of 3' })).toBeTruthy();
+    expect(
+      priyaCell.getByRole('img', {
+        name: 'Risk-based testing: Developing (2 of 5), below the need of Proficient (3 of 5)',
+      }),
+    ).toBeTruthy();
     expect(priyaCell.queryByRole('img', { name: 'Strongest' })).toBeNull();
   });
 

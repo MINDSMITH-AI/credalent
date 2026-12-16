@@ -389,7 +389,6 @@
       "needsTitle": "What this job needs",
       "needsIntro": "You see this before you apply, so you know what will be judged.",
       "evidence": "Evidence expected:",
-      "level": "{level} of 5",
       "levelLabel": "Level needed:",
       "judgedTitle": "How you will be judged",
       "judgedWork": "On work you can show. There is no test.",
@@ -531,7 +530,7 @@
           "caption": "Review your examples before applying. Keep private work confidential and explain what you can discuss in an interview."
         }
       },
-      "required": "Required level · {level} of 5",
+      "required": "Required level · {level}",
       "exampleQuestion": "How did you test whether the assistant found the right information for a customer’s question?",
       "exampleTitle": "A work sample",
       "example": "“I built an evaluation set from common refund questions. It caught cases where the assistant returned the policy for the wrong market.”",
@@ -1416,7 +1415,6 @@
       "actions": "Actions"
     },
     "weight": "{weight}%",
-    "level": "{level} of 5",
     "types": {
       "mandatory": "Mandatory",
       "desirable": "Desirable"
@@ -2077,8 +2075,11 @@
       "core": "Default suggestions",
       "more": "More from this kit",
       "desirable": "Desirable",
-      "levelNeeded": "Level {level, number} needed",
-      "level": "Level {level, number}",
+      "levelNeeded": "Needs {level}",
+      "noCodeAnchors": "No code anchors yet",
+      "indicators": "Indicators",
+      "negativeIndicators": "Negative indicators",
+      "guidance": "Guidance for reviewers. It never changes a score.",
       "loading": "Loading master data…",
       "error": "We could not load master data. Try again.",
       "retry": "Try again",
@@ -2170,7 +2171,6 @@
           "starter": "Starter competency {n, number}",
           "position": "Position in Add a job",
           "positionHint": "1 is first. Add a job offers {count, plural, one {# job type} other {# job types}} now.",
-          "level": "Level {level, number}",
           "appliesTo": "Applies to job types",
           "core": "Default suggestion for",
           "coreHint": "At most 4 default suggestions per job type in a kit.",
@@ -2182,7 +2182,18 @@
           "desirable": "Desirable",
           "reason": "Reason for this version",
           "reasonHint": "At least 10 characters. Required to publish a version.",
-          "levels": "Levels"
+          "levels": "Levels",
+          "indicators": "Indicators",
+          "indicatorsHint": "What a reviewer sees in work at the level this competency needs.",
+          "negativeIndicators": "Negative indicators",
+          "negativeIndicatorsHint": "What a reviewer does not see, or what suggests the level is overstated.",
+          "indicatorRow": "Indicator {n, number}",
+          "negativeIndicatorRow": "Negative indicator {n, number}",
+          "addIndicator": "Add an indicator",
+          "addNegativeIndicator": "Add a negative indicator",
+          "moveUp": "Move up, {value}",
+          "moveDown": "Move down, {value}",
+          "remove": "Remove {value}"
         },
         "appliesTo": "Applies to {jobTypes}",
         "coreFor": "Default suggestion for {jobTypes}",
@@ -2284,8 +2295,12 @@
             "name": "name",
             "meaning": "meaning",
             "level1": "level 1",
+            "level2": "level 2",
             "level3": "level 3",
+            "level4": "level 4",
             "level5": "level 5",
+            "indicators": "indicators",
+            "negativeIndicators": "negative indicators",
             "appliesTo": "job types",
             "core": "default suggestion for",
             "levelNeeded": "level needed",
@@ -2324,6 +2339,10 @@
           "relations": {
             "title": "Where it applies",
             "lead": "The job types it applies to, and which of them it is a default suggestion for."
+          },
+          "indicators": {
+            "title": "Indicators",
+            "lead": "Guidance a reviewer reads beside the levels. No indicator changes a score."
           }
         },
         "publish": {
@@ -2337,6 +2356,8 @@
           "meaning": "Say what this competency means.",
           "evidence": "Say what evidence shows it.",
           "levels": "Describe what this level looks like.",
+          "indicators": "Write each indicator in a few words, or remove the empty row.",
+          "negativeIndicators": "Write each negative indicator in a few words, or remove the empty row.",
           "appliesTo": "Choose at least one job type.",
           "core": "Choose job types this competency applies to.",
           "starters": "Add exactly four starter competencies.",
@@ -3576,8 +3597,8 @@
     "rank": "#{rank}",
     "score": "· {score} of 100 backed by evidence",
     "reason": {
-      "backed": "Largest part of the score: {competency}, backed at {level} of 5.",
-      "claim": "Largest claim: {competency}, claimed at {level} of 5. A claim counts 0."
+      "backed": "Largest part of the score: {competency}, backed at {level}.",
+      "claim": "Largest claim: {competency}, claimed at {level}. A claim counts 0."
     },
     "group": "Your view of {name}",
     "views": {
@@ -3786,6 +3807,9 @@
       "basis": "Applications received, not page visits. An application that arrived by two sources shows under both, so the sources can add up to more than the total. The source is never used in scoring or ranking."
     }
   },
+  "proficiency": {
+    "level": "{level, select, 1 {Foundation} 2 {Developing} 3 {Proficient} 4 {Advanced} other {Expert}} ({level} of 5)"
+  },
   "rubric": {
     "tableCaption": "Competencies, levels and weights",
     "columns": {
@@ -3796,8 +3820,6 @@
       "actions": "Actions"
     },
     "weight": "{weight}%",
-    "level": "{level} of 5",
-    "levelOf": "Level {level} of 5",
     "levelMeaning": {
       "1": "Has used it with guidance.",
       "2": "Does routine tasks alone.",
@@ -3816,8 +3838,12 @@
     "successEmpty": "Not written yet.",
     "scoring": "Scoring definitions",
     "showScoring": "Show scoring definitions",
+    "levelGuide": "Level guide",
+    "indicators": "Indicators",
+    "negativeIndicators": "Negative indicators",
+    "guideNote": "Guidance for reviewers. It never changes a score.",
     "codeAnchors": "What each level looks like in code",
-    "codeAnchorLevel": "Level {level}",
+    "noCodeAnchors": "No code anchors yet",
     "strengthMeaning": {
       "strong": "Real work, authorship clear, checked by a second source.",
       "medium": "Real work, but authorship or scale is unclear.",
@@ -4057,7 +4083,6 @@
       "weight": "Weight",
       "level": "Level needed",
       "weightValue": "{weight}%",
-      "levelValue": "{level} of 5",
       "changedSince": "What changed since version {version}",
       "changed": "Changed",
       "callout": "Nothing is assessed until you approve.",
@@ -5386,10 +5411,10 @@
     },
     "reason": {
       "backed": "Largest part of the score:",
-      "backedLevel": ", backed at {level} of 5.",
+      "backedLevel": ", backed at {level}.",
       "claim": "No work inspected yet. Largest claim:",
       "claimShort": "Largest claim:",
-      "claimLevel": ", claimed at {level} of 5. A claim counts 0."
+      "claimLevel": ", claimed at {level}. A claim counts 0."
     },
     "missingCount": "{count, plural, one {# competency} other {# competencies}}",
     "columnsLegend": "Columns to show",
@@ -6907,7 +6932,7 @@
       "rowMeta": "weight {weight}% · needs {needed}",
       "strongest": "Strongest",
       "won": "Strongest on {count, plural, one {# competency} other {# competencies}}",
-      "belowNeed": "{name}: {proven} of 5, below the need of {needed}",
+      "belowNeed": "{name}: {proven}, below the need of {needed}",
       "verified": "{percent}% verified",
       "key": {
         "backed": "Backed by evidence",

@@ -83,10 +83,10 @@ describe('CandidateHome (AIV-P3-003)', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(rows).toEqual([
-      'LLM systems in production4 of 5',
-      'Retrieval and evaluation4 of 5',
-      'Python service engineering3 of 5',
-      'Product judgement3 of 5',
+      'LLM systems in productionAdvanced (4 of 5)',
+      'Retrieval and evaluationAdvanced (4 of 5)',
+      'Python service engineeringProficient (3 of 5)',
+      'Product judgementProficient (3 of 5)',
     ]);
     expect(within(dialog).getByText('You see this before you apply, so you know what will be judged.')).toBeDefined();
   });

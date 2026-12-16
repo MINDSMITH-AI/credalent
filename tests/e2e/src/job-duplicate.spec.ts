@@ -19,6 +19,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-482: each earlier job is told apart by its client and the day it was added (the workspace's zone, Gulf time).
 const SOURCE = `Staff Backend Engineer · Dune Logistics · ${formatDate(new Date(), defaultLocale, defaultTimeZone)}`;
+const WORDS = ['Foundation', 'Developing', 'Proficient', 'Advanced', 'Expert'];
 const competency = (
   name: string,
   weightPercent: number,
@@ -109,7 +110,7 @@ test('Scenario: An agency can start from an earlier job or rubric, from the keyb
     const cells = rows.nth(i + 1).getByRole('cell');
     await expect(cells.nth(0)).toContainText(c.name);
     await expect(cells.nth(1)).toHaveText(`${c.weightPercent}%`);
-    await expect(cells.nth(2)).toHaveText(`${c.levelNeeded} of 5`);
+    await expect(cells.nth(2)).toHaveText(`${WORDS[c.levelNeeded - 1]} (${c.levelNeeded} of 5)`);
     await expect(cells.nth(3)).toHaveText(c.type === 'mandatory' ? 'Mandatory' : 'Desirable');
   }
   await expect(rows).toHaveCount(RUBRIC.length + 1);

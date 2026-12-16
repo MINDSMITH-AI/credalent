@@ -236,7 +236,7 @@ describe('get_ranking', () => {
         text: '90 of 100 backed by evidence · up to 95 if claims hold',
       },
       reason: {
-        text: 'Largest part of the score: LLM systems, backed at 4 of 5.',
+        text: 'Largest part of the score: LLM systems, backed at Advanced (4 of 5).',
         claim: false,
         citation: {
           kind: 'Repository',
@@ -288,7 +288,7 @@ describe('get_ranking', () => {
     expect(last?.score.text).toBe('0 of 100 backed by evidence · up to 60 if claims hold');
     expect(last?.reason).toMatchObject({
       claim: true,
-      text: 'No work inspected yet. Largest claim: Evaluation design, claimed at 3 of 5. A claim counts 0.',
+      text: 'No work inspected yet. Largest claim: Evaluation design, claimed at Proficient (3 of 5). A claim counts 0.',
     });
   });
 

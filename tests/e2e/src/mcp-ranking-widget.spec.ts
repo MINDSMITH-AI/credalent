@@ -46,7 +46,7 @@ const candidate = (rank: number) => {
           }
         : // A claim's reason still cites its item, as get_ranking sends it (explain.ts gives a claim lead an item).
           {
-            text: 'No work inspected yet. Largest claim: Retrieval and evaluation, claimed at 4 of 5. A claim counts 0.',
+            text: 'No work inspected yet. Largest claim: Retrieval and evaluation, claimed at Advanced (4 of 5). A claim counts 0.',
             claim: true,
             citation: { kind: 'CV', label: 'CV', date: '2026-11-10', link: `${ORIGIN}/x#c` },
           },

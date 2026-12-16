@@ -160,7 +160,7 @@ export function JobDetail(props: JobDetailProps) {
                     </div>
                     <p className="shrink-0">
                       <span className="sr-only">{t('candidate.job.levelLabel')} </span>
-                      <LevelMeter level={c.levelNeeded} label={t('candidate.job.level', { level: c.levelNeeded })} />
+                      <LevelMeter level={c.levelNeeded} label={t('proficiency.level', { level: c.levelNeeded })} />
                     </p>
                   </li>
                 ))}

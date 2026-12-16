@@ -20,21 +20,23 @@ export async function loadRubric(jobId: string): Promise<{
   if (!z.uuid().safeParse(jobId).success) return null;
   const result = await inActiveWorkspace(async (ctx) => {
     const versions = await getJobs().listRubricVersions(ctx, jobId);
-    // Only a superseded version is never shown, so its anchors are not read.
+    // Only a superseded version is never shown, so its guides are not read.
     // shortcut: one read per shown version (at most the approved and the open one); batch it if that grows.
-    const codeAnchors = Object.fromEntries(
+    const guides = Object.fromEntries(
       await Promise.all(
         (versions ?? [])
           .filter((v) => v.status !== 'superseded')
           .map(async (v) => [
             v.version,
-            Object.fromEntries((await getJobs().codeAnchorsFor(ctx, v.id)).map(({ name, anchors }) => [name, anchors])),
+            Object.fromEntries(
+              (await getJobs().competencyGuidesFor(ctx, v.id)).map(({ name, guide }) => [name, guide]),
+            ),
           ]),
       ),
     );
     return {
       versions,
-      codeAnchors,
+      guides,
       // Who sees edit mode; saving checks rubric.edit again in the jobs module.
       canEdit: ctx.role === 'admin' || ctx.role === 'recruiter',
       job: await getJobs().getJob(ctx, jobId),
@@ -54,6 +56,6 @@ export async function loadRubric(jobId: string): Promise<{
       }),
     ),
   );
-  const { canEdit, role, userId, codeAnchors } = result.value;
-  return { rubric: rubricView(versions, names, codeAnchors), canEdit, approver: approvesAs(role, userId, job) };
+  const { canEdit, role, userId, guides } = result.value;
+  return { rubric: rubricView(versions, names, guides), canEdit, approver: approvesAs(role, userId, job) };
 }
