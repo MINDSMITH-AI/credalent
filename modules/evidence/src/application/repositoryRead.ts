@@ -19,9 +19,8 @@ import {
   isGitHubLogin,
   isSelfMerged,
   itemStrength,
-  MAINTAINER_MERGED_LIMIT,
-  MERGED_PULL_REQUEST_LIMIT,
   mergedPullRequestExcerpt,
+  mergedPullRequestLimit,
   NO_LOGIN_LIMIT,
   normaliseLogin,
   parseRepositoryUrl,
@@ -806,7 +805,7 @@ async function storeSource(
         provenance: 'submitted',
         // Corroboration by another maintainer's merge is decided in AIV-P1-029, not here.
         strength: 'supporting',
-        limit: selfMerged ? MERGED_PULL_REQUEST_LIMIT : MAINTAINER_MERGED_LIMIT,
+        limit: mergedPullRequestLimit(pr, who.login ?? '', changedPaths),
       });
       rows.push({ ...pr, workspaceId, itemId: id, candidateId: read.candidateId, selfMerged });
     }

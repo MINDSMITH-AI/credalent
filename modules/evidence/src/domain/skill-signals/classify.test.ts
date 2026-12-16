@@ -241,10 +241,13 @@ describe('changedFileKinds', () => {
     ]);
   });
 
-  it('example, vendored and generated paths count for nothing; other code counts under its language or tool', () => {
+  it('example, fixture, vendored, generated and extensionless paths count for nothing; other code counts under its language or tool', () => {
     expect(
       changedFileKinds([
         'examples/demo.spec.ts',
+        'examples/app/tests/helper.ts',
+        'tests/fixtures/data.ts',
+        'tests/ts',
         'node_modules/x/test/a.spec.js',
         'yarn.lock',
         'src/api.py',

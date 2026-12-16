@@ -751,7 +751,9 @@ describe("Scenario: Merged pull requests into someone else's repository are thei
     ]);
     const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
     const { view, sourceId } = await read(tarek, TAREK, TAREK, 'saga-examples').finally(() => {
-      // No log line holds a login, a repository name or a changed path (AGENTS.md 1.2).
+      // No log line holds a login, a repository name or a changed path (AGENTS.md 1.2); the evidence module emits no
+      // spans of its own.
+      // SAFETY: mutation check: logged the changed paths in mergedElsewhere -> this test failed on 'signup'
       const lines = JSON.stringify(logged.flatMap((spy) => spy.mock.calls));
       for (const leak of [TAREK, MAINTAINER, 'saga', 'signup', 'playwright.config']) expect(lines).not.toContain(leak);
       for (const spy of logged) spy.mockRestore();

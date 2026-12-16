@@ -384,13 +384,10 @@ export function pathSignals(paths: readonly string[], perSkill = MAX_PATHS_PER_S
 }
 
 const LANGUAGES = new Set(EXTENSION_SKILLS.values());
-const inTestDir = (path: string) =>
-  segments(path)
-    .slice(0, -1)
-    .some((dir) => TEST_DIRS.test(dir));
+const folders = (path: string) => segments(path).slice(0, -1);
 
 /** One kind of file a change touched: `skill` null is test files no single test tool claims. */
-export type ChangedFileKind = { skill: string | null; test: boolean; files: number };
+type ChangedFileKind = { skill: string | null; test: boolean; files: number };
 
 /**
  * The kinds of files a merged pull request changed, from their names only (AIV-P1-192). Each file counts once: under
@@ -405,8 +402,11 @@ export function changedFileKinds(paths: readonly string[]): ChangedFileKind[] {
   const [tool = null] = tools.size === 1 ? tools : [];
   for (const path of paths) {
     const file = basename(path);
-    const source = LANGUAGES.has(EXTENSION_SKILLS.get(file.slice(file.lastIndexOf('.') + 1).toLowerCase()) ?? '');
-    const testFile = inTestDir(path) || (SPEC_FILE.test(file) && !isWeakPath(path));
+    const dot = file.lastIndexOf('.');
+    const source = dot > 0 && LANGUAGES.has(EXTENSION_SKILLS.get(file.slice(dot + 1).toLowerCase()) ?? '');
+    // A test folder inside an example or fixture folder is still someone's example, not the change's tests.
+    const otherWeak = folders(path).some((dir) => WEAK_DIRS.test(dir) && !TEST_DIRS.test(dir));
+    const testFile = !otherWeak && (folders(path).some((dir) => TEST_DIRS.test(dir)) || SPEC_FILE.test(file));
     if (!owner.has(path) && !isIgnoredPath(path) && source && testFile) owner.set(path, tool);
   }
   for (const s of signals) if (!owner.has(s.path)) owner.set(s.path, s.skill);

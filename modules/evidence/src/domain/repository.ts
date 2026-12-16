@@ -270,9 +270,15 @@ export function mergedPullRequestExcerpt(pr: MergedPullRequest, login: string, c
 
 export const MERGED_PULL_REQUEST_LIMIT =
   'Shows that a pull request was merged; does not show what the change contained or how closely it was reviewed.';
-/** A pull request someone else merged, whose changed files were counted (AIV-P1-192). */
+/** A pull request a named maintainer merged, whose changed files were counted (AIV-P1-192). */
 export const MAINTAINER_MERGED_LIMIT =
   'Shows that a maintainer accepted the change and which kinds of files it touched; does not show how closely it was reviewed.';
+
+/** The maintainer limit only when a named someone else merged it and some file kind was counted; else the plain one. */
+export const mergedPullRequestLimit = (pr: MergedPullRequest, login: string, changedPaths: readonly string[]) =>
+  pr.mergedBy !== null && !isSelfMerged(pr, login) && changedFileKinds(changedPaths).length > 0
+    ? MAINTAINER_MERGED_LIMIT
+    : MERGED_PULL_REQUEST_LIMIT;
 
 // Adapted from MIT-licensed code, © 2026 Santiago Fernández de Valderrama. Licence text: THIRD_PARTY_NOTICES.md.
 const STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;

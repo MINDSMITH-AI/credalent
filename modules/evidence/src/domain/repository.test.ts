@@ -22,7 +22,9 @@ import {
   type Commit,
   chooseProfileRepositories,
   MAINTAINER_MERGED_LIMIT,
+  MERGED_PULL_REQUEST_LIMIT,
   mergedPullRequestExcerpt,
+  mergedPullRequestLimit,
   type OwnedRepository,
 } from './repository.ts';
 
@@ -430,6 +432,14 @@ describe('mergedPullRequestExcerpt', () => {
     expect(mergedPullRequestExcerpt(pr, 'hessa-credalent-example', ['package-lock.json', 'dist/app.js'])).toBe(
       'Pull request #212 to acme-ui-credalent-example/forms, merged on 2026-10-03 by forms-maintainer-credalent-example',
     );
+  });
+
+  it('the maintainer limit only for a named maintainer with counted files', () => {
+    const login = 'hessa-credalent-example';
+    expect(mergedPullRequestLimit(pr, login, changed)).toBe(MAINTAINER_MERGED_LIMIT);
+    expect(mergedPullRequestLimit(pr, login, ['package-lock.json'])).toBe(MERGED_PULL_REQUEST_LIMIT);
+    expect(mergedPullRequestLimit({ ...pr, mergedBy: null }, login, changed)).toBe(MERGED_PULL_REQUEST_LIMIT);
+    expect(mergedPullRequestLimit({ ...pr, mergedBy: login }, login, changed)).toBe(MERGED_PULL_REQUEST_LIMIT);
   });
 
   it('the maintainer limit says what a merge shows and does not', () => {
