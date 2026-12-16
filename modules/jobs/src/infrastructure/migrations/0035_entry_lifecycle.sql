@@ -7,21 +7,25 @@ ALTER TABLE "jobs"."catalogue_pack" ADD COLUMN "state" text DEFAULT 'published' 
 ALTER TABLE "jobs"."catalogue_pack_competency" ADD COLUMN "state" text DEFAULT 'published' NOT NULL;--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_region" ADD COLUMN "state" text DEFAULT 'published' NOT NULL;--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_regional_hint" ADD COLUMN "state" text DEFAULT 'published' NOT NULL;--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_job_type" DISABLE TRIGGER "catalogue_job_type_frozen_check";--> statement-breakpoint
-UPDATE "jobs"."catalogue_job_type" SET "state" = 'archived' WHERE "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_job_type" ENABLE ALWAYS TRIGGER "catalogue_job_type_frozen_check";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_pack" DISABLE TRIGGER "catalogue_pack_frozen_check";--> statement-breakpoint
-UPDATE "jobs"."catalogue_pack" SET "state" = 'archived' WHERE "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_pack" ENABLE ALWAYS TRIGGER "catalogue_pack_frozen_check";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_pack_competency" DISABLE TRIGGER "catalogue_pack_competency_frozen_check";--> statement-breakpoint
-UPDATE "jobs"."catalogue_pack_competency" SET "state" = 'archived' WHERE "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_pack_competency" ENABLE ALWAYS TRIGGER "catalogue_pack_competency_frozen_check";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_region" DISABLE TRIGGER "catalogue_region_frozen_check";--> statement-breakpoint
-UPDATE "jobs"."catalogue_region" SET "state" = 'archived' WHERE "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_region" ENABLE ALWAYS TRIGGER "catalogue_region_frozen_check";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_regional_hint" DISABLE TRIGGER "catalogue_regional_hint_frozen_check";--> statement-breakpoint
-UPDATE "jobs"."catalogue_regional_hint" SET "state" = 'archived' WHERE "retired";--> statement-breakpoint
-ALTER TABLE "jobs"."catalogue_regional_hint" ENABLE ALWAYS TRIGGER "catalogue_regional_hint_frozen_check";--> statement-breakpoint
+-- In a DO block: the catalogue tables have no tenant policy, so the UPDATEs see every row (migrations lint, AIV-P2-061).
+DO $$
+BEGIN
+  ALTER TABLE "jobs"."catalogue_job_type" DISABLE TRIGGER "catalogue_job_type_frozen_check";
+  UPDATE "jobs"."catalogue_job_type" SET "state" = 'archived' WHERE "retired";
+  ALTER TABLE "jobs"."catalogue_job_type" ENABLE ALWAYS TRIGGER "catalogue_job_type_frozen_check";
+  ALTER TABLE "jobs"."catalogue_pack" DISABLE TRIGGER "catalogue_pack_frozen_check";
+  UPDATE "jobs"."catalogue_pack" SET "state" = 'archived' WHERE "retired";
+  ALTER TABLE "jobs"."catalogue_pack" ENABLE ALWAYS TRIGGER "catalogue_pack_frozen_check";
+  ALTER TABLE "jobs"."catalogue_pack_competency" DISABLE TRIGGER "catalogue_pack_competency_frozen_check";
+  UPDATE "jobs"."catalogue_pack_competency" SET "state" = 'archived' WHERE "retired";
+  ALTER TABLE "jobs"."catalogue_pack_competency" ENABLE ALWAYS TRIGGER "catalogue_pack_competency_frozen_check";
+  ALTER TABLE "jobs"."catalogue_region" DISABLE TRIGGER "catalogue_region_frozen_check";
+  UPDATE "jobs"."catalogue_region" SET "state" = 'archived' WHERE "retired";
+  ALTER TABLE "jobs"."catalogue_region" ENABLE ALWAYS TRIGGER "catalogue_region_frozen_check";
+  ALTER TABLE "jobs"."catalogue_regional_hint" DISABLE TRIGGER "catalogue_regional_hint_frozen_check";
+  UPDATE "jobs"."catalogue_regional_hint" SET "state" = 'archived' WHERE "retired";
+  ALTER TABLE "jobs"."catalogue_regional_hint" ENABLE ALWAYS TRIGGER "catalogue_regional_hint_frozen_check";
+END $$;--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_job_type" ADD CONSTRAINT "catalogue_job_type_state_check" CHECK ("jobs"."catalogue_job_type"."state" in ('draft', 'published', 'deprecated', 'archived'));--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_pack" ADD CONSTRAINT "catalogue_pack_state_check" CHECK ("jobs"."catalogue_pack"."state" in ('draft', 'published', 'deprecated', 'archived'));--> statement-breakpoint
 ALTER TABLE "jobs"."catalogue_pack_competency" ADD CONSTRAINT "catalogue_pack_competency_state_check" CHECK ("jobs"."catalogue_pack_competency"."state" in ('draft', 'published', 'deprecated', 'archived'));--> statement-breakpoint
