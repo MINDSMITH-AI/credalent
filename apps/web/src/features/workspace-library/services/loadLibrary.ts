@@ -5,7 +5,7 @@ import { getLibrary } from '@/server/jobs';
 
 // The library pages' reads (AIV-P1-559). Each runs in the member's workspace transaction and the jobs module authorises
 // it: `library.read` for the overview (admins and recruiters), and `library.manage` before a form opens, since only an
-// admin changes the library. Anyone else, a hiring owner included, gets the 403 page (`inActiveWorkspace`).
+// admin changes the library. The pages sit behind `requireScreen('settings')`, so a hiring owner or interviewer gets the not-found page before any read; called directly, the read refuses them (403).
 
 /** The overview: the library read and whether this member may change it. Null with no active workspace. */
 export async function loadLibrary(): Promise<{ library: Library; canManage: boolean } | null> {

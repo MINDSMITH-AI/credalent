@@ -402,7 +402,50 @@ describe('Scenario: An override cannot weaken a safety rule', () => {
   });
 });
 
+/** Saves the workspace's own wording for a platform competency of the test pack. */
+const save = (name: string, mode: 'overrides' | 'extends') =>
+  asNora((ctx) =>
+    library.saveDefinition(
+      ctx,
+      competencyOverride({ key: nameKey(name), name, mode, description: 'Northwind wording B.' }),
+    ),
+  );
+
 describe('Scenario: Role template starts a job', () => {
+  it('a platform competency in a template carries the workspace wording, and A + B when it extends', async () => {
+    const pack = (await editor.getEditor()).published.packs.find((p) => p.key === PACK);
+    const [overridden, extended] = [pack?.competencies.at(-1)?.name ?? '', pack?.competencies.at(-2)?.name ?? ''];
+    let n = 0;
+    const draftOf = async (name: string) => {
+      const template = await asNora((ctx) =>
+        library.saveTemplate(ctx, {
+          name: `Wording ${++n}`,
+          seniority: null,
+          competencies: [
+            {
+              source: 'platform',
+              packKey: PACK,
+              key: nameKey(name),
+              levelNeeded: 3,
+              weightPercent: 100,
+              type: 'mandatory',
+            },
+          ],
+          skills: [],
+        }),
+      );
+      return (await as(RANA, northwind, (ctx) => library.templateDraft(ctx, template.id)))?.competencies[0]
+        ?.evidenceExpected;
+    };
+    const platformText = await draftOf(extended);
+    await save(overridden, 'overrides');
+    await save(extended, 'extends');
+    expect(await draftOf(overridden)).toBe('Northwind wording B.');
+    const joined = await draftOf(extended);
+    expect(joined).toContain('Northwind wording B.');
+    expect(joined).not.toBe(platformText);
+  });
+
   it('a template with six competencies becomes six draft rows, and nothing is approved', async () => {
     const pack = (await editor.getEditor()).published.packs.find((p) => p.key === PACK);
     const six = (pack?.competencies ?? []).slice(0, 6);

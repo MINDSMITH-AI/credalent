@@ -192,6 +192,7 @@ export function DefinitionForm({
             rowLabel={(n) => t(`fields.${name}Row`, { n })}
             removeLabel={(value) => t('remove', { value })}
             addLabel={t(`fields.add.${name}`)}
+            maxLength={field === 'aliases' ? 120 : 300}
             error={() => undefined}
             onChange={(next) => onChange({ [field]: next })}
             onBlur={() => undefined}

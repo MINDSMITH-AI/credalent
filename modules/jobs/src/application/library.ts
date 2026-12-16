@@ -247,6 +247,7 @@ export function libraryUseCases(ports: LibraryPorts) {
         catalogue.skills.some((s) => s.key === merged.key)
       )
         throw new LibraryError('key_taken');
+      // shortcut: concurrent creates with one key fall to the unique index (`library_definition_ref_key`) and surface as a failed save, not `key_taken`; map that unique violation to `key_taken` if admins hit it.
       if (!existing && (await store.definitionByRef(ctx.workspaceId, merged))) throw new LibraryError('key_taken');
       const fields = toFields(merged);
       if (platform) assertSafeOverride(platform.definition, fields);
@@ -352,7 +353,7 @@ export function libraryUseCases(ports: LibraryPorts) {
 
     /**
      * Admins and recruiters (`library.read`): the template's competencies as the rows of Add a job's draft, resolved
-     * against the catalogue and the library now. Saves and approves nothing: the recruiter reviews the draft and saves
+     * against the catalogue and the library now: a platform competency carries the workspace's own wording where it overrides or extends it. Saves and approves nothing: the recruiter reviews the draft and saves
      * it as the job's first, unapproved rubric. `skipped` counts competencies no longer offered. Null for no such template.
      * Skills are kept on the template; they reach a rubric with AIV-P1-560.
      */
@@ -370,13 +371,24 @@ export function libraryUseCases(ports: LibraryPorts) {
         .flatMap((pack) => pack.competencies.filter(isOffered).map((c) => ({ packKey: pack.key, c })));
       const competencies: TemplateDraftCompetency[] = [];
       for (const t of template.competencies) {
-        const platform = found.find((f) => f.packKey === t.packKey && nameKey(f.c.name) === t.key)?.c;
-        const own =
-          t.source === 'workspace'
-            ? await store.definitionByRef(ctx.workspaceId, { kind: 'competency', packKey: '', key: t.key })
-            : null;
-        const name = t.source === 'platform' ? platform?.name : own?.name;
-        const evidenceExpected = t.source === 'platform' ? platform?.evidence : own?.description;
+        let name: string | undefined;
+        let evidenceExpected: string | undefined;
+        if (t.source === 'platform') {
+          const platform = found.find((f) => f.packKey === t.packKey && nameKey(f.c.name) === t.key)?.c;
+          const ref = { kind: 'competency', packKey: t.packKey, key: t.key } as const;
+          const entry = platformFor(catalogue, ref);
+          const mine = await store.definitionByRef(ctx.workspaceId, ref);
+          name = platform?.name;
+          // The workspace's own wording wins, through the resolver the library read uses; with none, the platform's evidence text.
+          evidenceExpected =
+            entry && mine && mine.mode !== 'new'
+              ? resolveDefinition(entry.definition, mine).description
+              : platform?.evidence;
+        } else {
+          const own = await store.definitionByRef(ctx.workspaceId, { kind: 'competency', packKey: '', key: t.key });
+          name = own?.name;
+          evidenceExpected = own?.description ?? undefined;
+        }
         if (name && evidenceExpected)
           competencies.push({
             name,

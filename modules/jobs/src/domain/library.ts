@@ -270,6 +270,8 @@ export const repeatedTemplateEntry = (input: Pick<ParsedTemplateInput, 'competen
 
 // ---- Evidence policy ---------------------------------------------------------------------------------------------
 
+// shortcut: nothing reads the evidence policy yet; evidence requests honour it from AIV-P1-561.
+
 /**
  * The evidence kinds a workspace may ask for or refuse: the evidence module's source kinds (`SOURCE_KINDS`, kept equal
  * by tests/integration/src/workspace-library.test.ts), since a taxonomy of its own would drift from them.

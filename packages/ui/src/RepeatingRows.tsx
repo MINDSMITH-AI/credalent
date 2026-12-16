@@ -4,23 +4,7 @@ import { useId, useRef } from 'react';
 import { Button } from './Button.tsx';
 import { FieldError, Input } from './Field.tsx';
 import { IconButton } from './IconButton.tsx';
-
-function TrashIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
-    </svg>
-  );
-}
+import { TrashIcon } from './TrashIcon.tsx';
 
 /**
  * A list of one-field rows (DESIGN.md Forms, repeating rows): each row has Remove as a 44 px icon button whose name
@@ -38,6 +22,7 @@ export function RepeatingRows({
   error,
   onChange,
   onBlur,
+  maxLength = 200,
 }: {
   legend: string;
   hint: string;
@@ -51,6 +36,8 @@ export function RepeatingRows({
   error: (i: number) => string | undefined;
   onChange: (next: string[]) => void;
   onBlur: (i: number) => void;
+  /** The most characters a row takes: the form schema's limit. */
+  maxLength?: number;
 }) {
   const id = useId();
   // The row to focus once it is on the page: set when "Add" is pressed, taken by the new row's ref.
@@ -86,7 +73,7 @@ export function RepeatingRows({
                     aria-label={rowLabel(i + 1)}
                     aria-invalid={message ? true : undefined}
                     aria-describedby={message ? `${id}-${i}-error` : undefined}
-                    maxLength={200}
+                    maxLength={maxLength}
                     value={value}
                     onChange={(event) => onChange(values.map((v, j) => (j === i ? event.target.value : v)))}
                     onBlur={() => onBlur(i)}
