@@ -114,7 +114,8 @@ export const job = jobs
       // Must list exactly SENIORITY_LEVELS (domain/seniority.ts); changing it needs a new migration.
       check(
         'job_seniority_check',
-        sql`(${t.seniorityTrack} is null and ${t.seniorityLevel} is null) or (${t.seniorityTrack} = 'individual' and ${t.seniorityLevel} in ('entry', 'junior', 'mid', 'senior', 'staff', 'principal')) or (${t.seniorityTrack} = 'management' and ${t.seniorityLevel} in ('lead', 'manager', 'senior_manager', 'director'))`,
+        // coalesce: half a pair makes the test NULL, which a check constraint would pass.
+        sql`coalesce((${t.seniorityTrack} is null and ${t.seniorityLevel} is null) or (${t.seniorityTrack} = 'individual' and ${t.seniorityLevel} in ('entry', 'junior', 'mid', 'senior', 'staff', 'principal')) or (${t.seniorityTrack} = 'management' and ${t.seniorityLevel} in ('lead', 'manager', 'senior_manager', 'director')), false)`,
       ),
       // The stage check must list exactly JOB_STAGES; changing it needs a new migration.
       check(

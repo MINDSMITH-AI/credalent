@@ -294,6 +294,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'region',
   // AIV-P2-047: a job type entry's key.
   'jobTypeKey',
+  // AIV-P1-556: a job family's key (a family entry, or the family a role was placed in).
+  'family',
   // AIV-P2-049: how many entries a published catalogue version adds, edits and retires.
   'added',
   'edited',

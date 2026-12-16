@@ -1516,6 +1516,83 @@ const newJob = async (workspaceId: string) =>
   (await as(ALEX, workspaceId, (ctx) => jobs.createJob(ctx, job('Senior QA Automation Engineer (E2E run 6 Dec)')))).id;
 // AIV-P1-297 (owner decision (a)): accepting a one-job hiring-owner invitation makes the invitee that job's hiring owner,
 // in the acceptance's transaction, audited with the inviter as actor; the acceptance's own entry stays last.
+const seniorityOf = async (jobId: string) =>
+  (
+    await rows<{ track: string | null; level: string | null }>(
+      ALEX,
+      demo,
+      sql`select seniority_track as track, seniority_level as level from jobs.job where id = ${jobId}`,
+    )
+  )[0];
+describe('Feature: Job families, roles and seniority (AIV-P1-556)', () => {
+  let jobA: string;
+  let jobB: string;
+
+  beforeAll(async () => {
+    jobA = (
+      await as(RANA, demo, (ctx) =>
+        jobs.createJob(ctx, job('Applied AI Engineer', { seniority: { track: 'individual', level: 'senior' } })),
+      )
+    ).id;
+    jobB = (await as(RANA, demo, (ctx) => jobs.createJob(ctx, job('ML Platform Engineer')))).id;
+    // HEAD is a hiring owner granted job A only.
+    await as(ALEX, demo, (ctx) => jobs.changeHiringOwner(ctx, jobA, HEAD));
+  });
+
+  it('stores the seniority chosen on Add a job, and "not set" for a job without one', async () => {
+    expect(await seniorityOf(jobA)).toEqual({ track: 'individual', level: 'senior' });
+    expect(await seniorityOf(jobB)).toEqual({ track: null, level: null });
+    expect((await as(RANA, demo, (ctx) => jobs.getJob(ctx, jobB)))?.seniority).toBeNull();
+  });
+
+  // SAFETY: mutation check: removed `await authorize(ctx, 'job.edit_details')` before the job read in updateJobDetails -> this test failed (refused as not_found, not 403)
+  it('Scenario: Hiring owners see only their jobs: changing the seniority of job B is refused with 403', async () => {
+    const b = { title: 'ML Platform Engineer', description: 'Synthetic description.', location: null };
+    await expect(
+      as(HEAD, demo, (ctx) =>
+        jobs.updateJobDetails(ctx, jobB, { ...b, seniority: { track: 'management', level: 'manager' } }),
+      ),
+    ).rejects.toThrow(ForbiddenError);
+    expect(await seniorityOf(jobB)).toEqual({ track: null, level: null });
+  });
+
+  it('a recruiter changes the seniority; a level of the other track is refused and nothing changes', async () => {
+    const saved = await as(RANA, demo, (ctx) => jobs.getJob(ctx, jobB));
+    const b = { title: saved?.title ?? '', description: saved?.description ?? '', location: saved?.location ?? null };
+    await expect(
+      as(RANA, demo, (ctx) =>
+        jobs.updateJobDetails(ctx, jobB, { ...b, seniority: { track: 'individual', level: 'manager' } as never }),
+      ),
+    ).rejects.toThrow(new JobError('seniority'));
+    await as(RANA, demo, (ctx) =>
+      jobs.updateJobDetails(ctx, jobB, { ...b, seniority: { track: 'management', level: 'manager' } }),
+    );
+    expect(await seniorityOf(jobB)).toEqual({ track: 'management', level: 'manager' });
+    const changed = (await audit.listFor(demo, { type: 'job', id: jobB })).find(
+      (e) => e.action === 'job.details_updated',
+    );
+    // The field's name only, never its value.
+    expect(changed?.after).toEqual({ changed: 'seniority' });
+  });
+
+  it('the database refuses a level of the other track or half a seniority (job_seniority_check)', async () => {
+    for (const [track, level] of [
+      ['individual', 'director'],
+      ['management', null],
+      [null, 'senior'],
+    ])
+      expect(
+        await pgError(
+          rows(
+            ALEX,
+            demo,
+            sql`update jobs.job set seniority_track = ${track}, seniority_level = ${level} where id = ${jobB} returning id`,
+          ),
+        ),
+      ).toEqual({ code: '23514', constraint: 'job_seniority_check' });
+  });
+});
+
 describe('AIV-P1-297: the invited hiring owner becomes the job owner on accepting', () => {
   const AYESHA = '0190d4a2-0000-7000-8000-000000002970'; // recruiter
   const HUDA = '0190d4a2-0000-7000-8000-000000002971';

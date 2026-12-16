@@ -609,6 +609,9 @@ export function jobsUseCases({
      * candidates see the change. An unchanged submit writes nothing. Audited with the changed fields' names only.
      */
     async updateJobDetails(ctx: WorkspaceContext, jobId: string, input: JobDetails): Promise<void> {
+      // The role first (AIV-P1-556): a hiring owner or interviewer is refused (403) for any job, also one outside their
+      // grants, which the job-scoped read below would otherwise report as not found.
+      await authorize(ctx, 'job.edit_details');
       const job = await visibleJob(ctx, jobId, 'job.edit_details', true);
       assertJobOpen(job);
       const title = input.title.trim();

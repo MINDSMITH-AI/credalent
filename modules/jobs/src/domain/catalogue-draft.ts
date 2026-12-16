@@ -171,6 +171,8 @@ export const draftJobTypeSchema = z.strictObject({
   evidence: filled(1000),
   starters: z.array(filled(200)).length(4),
   position: z.int().min(0).max(500),
+  /** The family it is a role in (AIV-P1-556); left out keeps the one it has (none for a new job type). */
+  family: key.optional(),
 });
 export type DraftJobTypeInput = z.infer<typeof draftJobTypeSchema>;
 

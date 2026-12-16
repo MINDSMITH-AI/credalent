@@ -6,6 +6,8 @@ import type { CatalogueEditor, CatalogueReads, DraftJobTypeInput } from '@credal
 type LeadershipJobType = Pick<DraftJobTypeInput, 'key' | 'label' | 'evidence' | 'starters'> & {
   /** Placed after this job type in the Add a job list. */
   after: string;
+  /** Its family (AIV-P1-556), one migration 0036 added; saved with the job type, in the same version. */
+  family: string;
 };
 
 export const LEADERSHIP_JOB_TYPES: readonly LeadershipJobType[] = [
@@ -21,6 +23,7 @@ export const LEADERSHIP_JOB_TYPES: readonly LeadershipJobType[] = [
       'Partner with product',
     ],
     after: 'devops_sre',
+    family: 'engineering',
   },
   {
     key: 'product_owner',
@@ -33,6 +36,7 @@ export const LEADERSHIP_JOB_TYPES: readonly LeadershipJobType[] = [
       'Plan releases with stakeholders',
     ],
     after: 'product_management',
+    family: 'product',
   },
   {
     key: 'product_technology_leadership',
@@ -46,6 +50,7 @@ export const LEADERSHIP_JOB_TYPES: readonly LeadershipJobType[] = [
       'Set and track OKRs with the business',
     ],
     after: 'product_owner',
+    family: 'product',
   },
 ];
 

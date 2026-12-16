@@ -372,6 +372,8 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           if (await store.jobTypeKeyUsed(input.key)) throw new CatalogueError('key_taken', { field: 'key' });
         } else if (!before) throw new CatalogueError('not_found');
         else if (isArchived(before)) throw new CatalogueError('entry_retired');
+        if (input.family !== undefined && !draft.families.some((f) => f.key === input.family && isOffered(f)))
+          throw new CatalogueError('family');
         assertNotDuplicate(
           draft.jobTypes.map((t) => ({ id: t.key, name: t.label.en })),
           input.label,
@@ -382,6 +384,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         );
         await store.touch(version, operatorId, now());
         await store.putJobType(version, input, placeJobType(draft.jobTypes, input.key, input.position));
+        if (input.family !== undefined) await store.setRoleFamily(version, input.key, input.family);
         if (input.adding && input.draft)
           await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, 'draft');
         await store.recordPlatform(
