@@ -77,6 +77,8 @@ export type Job = {
   applicationsCloseOn: string | null;
   /** The seniority it is for (AIV-P1-556); null is "Seniority: not set". Shapes the draft's levels, never the ranking. */
   seniority: Seniority | null;
+  /** The workspace library revision the job was created under (AIV-P1-559); null when there was none (or before it). */
+  libraryRevision?: number | null;
 };
 
 export type Competency = {

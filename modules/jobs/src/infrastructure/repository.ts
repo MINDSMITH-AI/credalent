@@ -7,7 +7,7 @@ import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
 import type { Seniority } from '../domain/seniority.ts';
 import { readPublishedCatalogue } from './catalogue.ts';
-import { competency, job, jobInScope, publicJob, rubricVersion } from './schema.ts';
+import { competency, job, jobInScope, publicJob, rubricVersion, workspaceLibrary } from './schema.ts';
 
 const toJob = ({
   payMinMinor,
@@ -66,6 +66,8 @@ export function jobStore(tx: Tx): JobStore {
         ...values,
         ...seniorityColumns(seniority ?? null),
         createRequestId: createRequestId ?? null,
+        // Pins the library the job starts under (AIV-P1-559); null while the workspace has none. RLS and the filter scope it.
+        libraryRevision: sql`(select ${workspaceLibrary.revision} from ${workspaceLibrary} where ${workspaceLibrary.workspaceId} = ${values.workspaceId})`,
         nextDeadlineOn: nextDeadline?.on ?? null,
         nextDeadlineKind: nextDeadline?.kind ?? null,
         payMinMinor: payBand?.minMinor ?? null,

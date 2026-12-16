@@ -34,6 +34,7 @@ import { EVAL_RUN_STATUSES } from '../domain/catalogue-eval.ts';
 import { MODERATION_DECISIONS } from '../domain/moderation.ts';
 import { LINK_ROLES, SKILL_CATEGORIES } from '../domain/skills.ts';
 import { PROPOSAL_SOURCES, PROPOSAL_STATUSES } from '../domain/skill-proposals.ts';
+import { DEFINITION_KINDS, DEFINITION_MODES, type TemplateCompetency, type TemplateSkill } from '../domain/library.ts';
 
 export const jobs = pgSchema('jobs');
 
@@ -106,6 +107,8 @@ export const job = jobs
       // The seniority it is for (AIV-P1-556): a track and one of its levels, or neither ("not set", jobs before it).
       seniorityTrack: text('seniority_track'),
       seniorityLevel: text('seniority_level'),
+      // The workspace library revision the job was created under (AIV-P1-559); null when the workspace had no library.
+      libraryRevision: integer('library_revision'),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),
@@ -727,6 +730,128 @@ export const catalogueEvalRun = jobs.table(
     ),
   ],
 );
+
+/**
+ * A workspace's library (AIV-P1-559, ADR-013 amendment): one row per workspace, made by its first save. `revision` counts
+ * every save of a definition, template or the policy, and a job pins it when it is created (`job.library_revision`).
+ * The evidence policy sits here: the kinds it asks for by default, and the kinds it never asks for, which always
+ * include proprietary code and confidential material (AIV-P1-561).
+ */
+export const workspaceLibrary = jobs
+  .table(
+    'workspace_library',
+    {
+      workspaceId: uuid('workspace_id').primaryKey(),
+      revision: integer().notNull(),
+      askByDefault: text('ask_by_default')
+        .array()
+        .notNull()
+        .default(sql`'{}'::text[]`),
+      neverAsk: text('never_ask').array().notNull(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+      updatedBy: uuid('updated_by').notNull(),
+    },
+    (t) => [
+      check('workspace_library_revision_check', sql`${t.revision} >= 1`),
+      // Must list exactly POLICY_KINDS (domain/library.ts); changing it needs a new migration.
+      check(
+        'workspace_library_ask_check',
+        sql`${t.askByDefault} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note']`,
+      ),
+      check(
+        'workspace_library_never_check',
+        sql`${t.neverAsk} @> array['proprietary_code', 'confidential_material'] and ${t.neverAsk} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'proprietary_code', 'confidential_material'] and not (${t.askByDefault} && ${t.neverAsk})`,
+      ),
+      tenantPolicy('workspace_library_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A workspace's own definition of a competency or a skill (AIV-P1-559). `new` is private to the workspace; `extends` and
+ * `overrides` name a platform entry: a skill by its key, a competency by its pack key and the key of its name
+ * (`nameKey`, as skill links do). A null field is "not set" (`resolveDefinition`). The platform tables are never written.
+ */
+export const libraryDefinition = jobs
+  .table(
+    'library_definition',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      kind: text({ enum: DEFINITION_KINDS }).notNull(),
+      mode: text({ enum: DEFINITION_MODES }).notNull(),
+      packKey: text('pack_key').notNull(),
+      key: text().notNull(),
+      name: text().notNull(),
+      category: text({ enum: SKILL_CATEGORIES }),
+      description: text(),
+      level1: text('level_1'),
+      level2: text('level_2'),
+      level3: text('level_3'),
+      level4: text('level_4'),
+      level5: text('level_5'),
+      indicators: text().array(),
+      negativeIndicators: text('negative_indicators').array(),
+      aliases: text().array(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+      updatedBy: uuid('updated_by').notNull(),
+    },
+    (t) => [
+      unique('library_definition_ref_key').on(t.workspaceId, t.kind, t.packKey, t.key),
+      check('library_definition_kind_check', sql`${t.kind} in ('competency', 'skill')`),
+      check('library_definition_mode_check', sql`${t.mode} in ('extends', 'overrides', 'new')`),
+      check('library_definition_text_check', sql`${filled(t.key)} and ${filled(t.name)}`),
+      // A private definition has its own key, all it needs and no platform entry.
+      check(
+        'library_definition_new_check',
+        sql`${t.mode} <> 'new' or (${isKey(t.key)} and ${t.packKey} = '' and ${filled(t.description)} and ${t.level1} is not null and ${t.level2} is not null and ${t.level3} is not null and ${t.level4} is not null and ${t.level5} is not null)`,
+      ),
+      check(
+        'library_definition_category_check',
+        sql`(${t.kind} = 'skill' and ${t.mode} = 'new') = (${t.category} is not null)`,
+      ),
+      // Aliases are a skill's, indicators a competency's.
+      check(
+        'library_definition_lists_check',
+        sql`(${t.kind} = 'skill' and ${t.indicators} is null and ${t.negativeIndicators} is null) or (${t.kind} = 'competency' and ${t.aliases} is null)`,
+      ),
+      index('library_definition_workspace_idx').on(t.workspaceId, t.kind),
+      tenantPolicy('library_definition_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/** A role template (AIV-P1-559): competencies and skills with levels and weights, and a seniority, a job starts from. */
+export const roleTemplate = jobs
+  .table(
+    'role_template',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      name: text().notNull(),
+      seniorityTrack: text('seniority_track'),
+      seniorityLevel: text('seniority_level'),
+      competencies: jsonb().$type<TemplateCompetency[]>().notNull(),
+      skills: jsonb().$type<TemplateSkill[]>().notNull(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+      updatedBy: uuid('updated_by').notNull(),
+    },
+    (t) => [
+      unique('role_template_name_key').on(t.workspaceId, t.name),
+      check('role_template_name_check', sql`${filled(t.name)}`),
+      // As job_seniority_check; must list exactly SENIORITY_LEVELS.
+      check(
+        'role_template_seniority_check',
+        sql`coalesce((${t.seniorityTrack} is null and ${t.seniorityLevel} is null) or (${t.seniorityTrack} = 'individual' and ${t.seniorityLevel} in ('entry', 'junior', 'mid', 'senior', 'staff', 'principal')) or (${t.seniorityTrack} = 'management' and ${t.seniorityLevel} in ('lead', 'manager', 'senior_manager', 'director')), false)`,
+      ),
+      check(
+        'role_template_lists_check',
+        sql`jsonb_typeof(${t.competencies}) = 'array' and jsonb_typeof(${t.skills}) = 'array'`,
+      ),
+      tenantPolicy('role_template_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
 
 // Handled worker messages (AIV-P0-015), so a redelivered catalogue eval message is skipped (AIV-P2-048).
 export const inbox = inboxTable(jobs);

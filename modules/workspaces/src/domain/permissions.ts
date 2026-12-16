@@ -100,6 +100,11 @@ export const PERMISSIONS = {
   // Reading one's own name, role and workspace from a connected assistant (AIV-P1-226, the MCP tool `whoami`), and
   // listing and disconnecting one's own connected apps (AIV-P1-228). Disconnect writes (a revocation and its audit
   // entry) yet stays open while the workspace is paused on purpose: it only takes access away.
+  // The workspace library (AIV-P1-559): its own competencies, skills, role templates and evidence policy. It spans every
+  // job, so never the job-scoped roles (ADR-005 point 6): a hiring owner granted one job cannot read it. Recruiters read
+  // it and start jobs from its templates; only an admin changes it (which also needs a second factor, AIV-P1-396).
+  'library.read': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter'] },
+  'library.manage': { scope: 'workspace', roles: ['admin'] },
   'member.self': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter', 'hiring_owner', 'interviewer'] },
 } as const satisfies Record<string, { scope: 'workspace' | 'job'; roles: readonly Role[]; reads?: true }>;
 

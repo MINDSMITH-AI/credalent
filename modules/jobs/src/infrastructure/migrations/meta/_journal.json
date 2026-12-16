@@ -288,6 +288,13 @@
       "when": 1797456033947,
       "tag": "0040_skills_seed_ai_llm",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797460499446,
+      "tag": "0041_workspace_library",
+      "breakpoints": true
     }
   ]
 }

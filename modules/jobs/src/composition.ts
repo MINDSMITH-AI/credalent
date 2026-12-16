@@ -17,6 +17,7 @@ import { catalogueEval, runDraftEval, type EvalKeys, type EvalOutcome } from './
 import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
 import { autoList, jobsUseCases, type Ports } from './application/jobs.ts';
+import { libraryUseCases } from './application/library.ts';
 import { listingModeration } from './application/moderation.ts';
 import { skillProposing } from './application/propose-skills.ts';
 import { skillReview } from './application/skill-review.ts';
@@ -38,8 +39,10 @@ import {
   type PublicJobsContract,
   type SkillProposing,
   type SkillReview,
+  type WorkspaceLibrary,
 } from './contracts/index.ts';
 import { readPublishedCatalogue } from './infrastructure/catalogue.ts';
+import { libraryStore } from './infrastructure/library.ts';
 import { draftStore } from './infrastructure/catalogue-draft.ts';
 import { historyStore } from './infrastructure/catalogue-history.ts';
 import { CATALOGUE_EVAL_SCOPE, evalStore, runStore } from './infrastructure/catalogue-eval.ts';
@@ -105,6 +108,23 @@ export function createJobs(
         occurredAt,
       }),
     publishListingChange,
+    audit: (ctx, entry) =>
+      audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
+    newId: () => uuidv7(),
+    now,
+  });
+}
+
+/** The workspace library (AIV-P1-559): every call in the request's `withWorkspace` transaction, so no pool is needed. */
+export function createLibrary(
+  workspaces: Pick<WorkspacesContract, 'authorize'>,
+  audit: Pick<AuditContract, 'record'>,
+  now: () => Date = () => new Date(),
+): WorkspaceLibrary {
+  return libraryUseCases({
+    storeFor: libraryStore,
+    authorize: (ctx, action) => workspaces.authorize(ctx, action),
+    publishedCatalogue: (ctx) => readPublishedCatalogue(ctx.tx),
     audit: (ctx, entry) =>
       audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
     newId: () => uuidv7(),
