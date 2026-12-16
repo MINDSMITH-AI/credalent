@@ -173,7 +173,12 @@ describe('Scenario: Duplicate warning', () => {
       editor.live.saveDraftCompetency(PIA, competencyInput(version, 'Prompt Engineering ', extra));
     const refused = await duplicate().catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(CatalogueError);
-    expect(refused).toMatchObject({ code: 'duplicate', field: 'name', duplicateOf: 'Prompt engineering' });
+    expect(refused).toMatchObject({
+      code: 'duplicate',
+      field: 'name',
+      duplicateOf: 'Prompt engineering',
+      duplicateIn: PACK,
+    });
     expect((await published()).version).toBe(version);
     await duplicate({ duplicateReason: 'A separate skill for hiring assistants' });
     expect((await published()).version).toBe(version + 1);

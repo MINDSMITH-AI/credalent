@@ -120,6 +120,21 @@ describe('Domain pack competencies (AIV-P1-064)', () => {
     );
   });
 
+  // AIV-P1-555, "A deprecated definition keeps working on existing jobs": a rubric that holds a pack competency still
+  // validates when its pack is deprecated (offered, with a warning) and when it is archived and the competency is kept.
+  it('a kept pack competency stays valid when its pack is deprecated or archived', () => {
+    for (const state of ['deprecated', 'archived'] as const) {
+      const moved = { ...CATALOGUE_V1, packs: CATALOGUE_V1.packs.map((p) => ({ ...p, state })) };
+      expect(() => assertValidCompetencies(one(pack), moved, one(pack))).not.toThrow();
+    }
+    const deprecated = {
+      ...CATALOGUE_V1,
+      packs: CATALOGUE_V1.packs.map((p) => ({ ...p, state: 'deprecated' as const })),
+    };
+    // Deprecated is still offered on a new job, so it needs no kept copy.
+    expect(() => assertValidCompetencies(one(pack), deprecated)).not.toThrow();
+  });
+
   // SAFETY: mutation check: removed the isRegionalHint check in assertValidCompetencies -> this test failed
   it('a regional hint is never mandatory, whatever its origin', () => {
     const hint = { name: 'Aani instant payments', type: 'mandatory' } as const;

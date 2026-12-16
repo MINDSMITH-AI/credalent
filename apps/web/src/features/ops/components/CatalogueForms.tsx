@@ -359,7 +359,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
           </Field>
           <DuplicateNotice
             view={view}
-            href={packHref(form.packKey)}
+            href={packHref(view.error?.duplicateIn ?? form.packKey)}
             reason={form.duplicateReason}
             onReason={(duplicateReason) => view.onCompetencyChange({ duplicateReason })}
           />

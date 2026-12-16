@@ -232,6 +232,8 @@ export type CatalogueSaveResult =
       by?: string | null;
       /** For `duplicate`: the name of the entry it looks like. */
       duplicateOf?: string;
+      /** For a competency: the kit that holds the match. */
+      duplicateIn?: string;
     };
 
 /** The entry a state change names, with the name it is shown by. */

@@ -483,8 +483,8 @@ describe('Scenario: Duplicate warning (AIV-P1-555)', () => {
   ];
 
   it('matches a name without case or extra spaces, and names the entry it looks like', () => {
-    expect(findDuplicate(existing, 'Prompt Engineering ', null)).toBe('Prompt engineering');
-    expect(findDuplicate(existing, ' network   PLANNING', null)).toBe('Network planning');
+    expect(findDuplicate(existing, 'Prompt Engineering ', null)).toEqual(existing[0]);
+    expect(findDuplicate(existing, ' network   PLANNING', null)).toEqual(existing[1]);
     expect(findDuplicate(existing, 'Prompt design', null)).toBeUndefined();
   });
 

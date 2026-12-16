@@ -41,7 +41,10 @@ export default async function NewJobPage() {
         title={t('jobNew.title')}
         catalogue={catalogue}
         defaultJobType={defaultJobType(hiringFocus, catalogue)}
-        jobTypes={jobTypeOptions(catalogue)}
+        jobTypes={jobTypeOptions(catalogue).map((option) => ({
+          ...option,
+          optionLabel: option.deprecated ? t('jobNew.deprecatedOption', { label: option.label }) : option.label,
+        }))}
         hiringOwners={hiringOwners}
         clients={clients}
         earlierJobs={earlierJobs}
@@ -54,7 +57,6 @@ export default async function NewJobPage() {
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
           chooseJobType: t('jobNew.chooseJobType'),
-          deprecated: t('jobDraft.deprecated'),
           evidence: t('jobNew.evidence'),
           title: t('jobNew.jobTitle'),
           description: t('jobNew.description'),

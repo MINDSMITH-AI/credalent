@@ -237,7 +237,8 @@ export const findDuplicate = (
   existing: readonly { readonly id: string; readonly name: string }[],
   name: string,
   self: string | null,
-): string | undefined => existing.find((e) => e.id !== self && nameKey(e.name) === nameKey(name))?.name;
+): { readonly id: string; readonly name: string } | undefined =>
+  existing.find((e) => e.id !== self && nameKey(e.name) === nameKey(name));
 
 /** Why a save was refused; `field` is the form field the message goes under. Never the refused text (AGENTS.md 1.2). */
 export const CATALOGUE_ERROR_CODES = [
@@ -276,9 +277,11 @@ export class CatalogueError extends Error {
   readonly by: string | null;
   /** For `duplicate`: the existing entry's name (catalogue data, never what was typed). */
   readonly duplicateOf: string | null;
+  /** For `duplicate` of a pack competency: the key of the kit it is in (an id has no colon, so the id's head is the kit). */
+  readonly duplicateIn: string | null;
   constructor(
     code: CatalogueErrorCode,
-    detail: { field?: CatalogueField; by?: string | null; duplicateOf?: string } = {},
+    detail: { field?: CatalogueField; by?: string | null; duplicateOf?: string; duplicateIn?: string } = {},
   ) {
     super(`Catalogue draft: ${code}`);
     this.name = 'CatalogueError';
@@ -286,6 +289,7 @@ export class CatalogueError extends Error {
     this.field = detail.field;
     this.by = detail.by ?? null;
     this.duplicateOf = detail.duplicateOf ?? null;
+    this.duplicateIn = detail.duplicateIn ?? null;
   }
 }
 

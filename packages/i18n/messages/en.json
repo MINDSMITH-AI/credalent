@@ -1317,6 +1317,7 @@
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
     "chooseJobType": "Choose a job type",
+    "deprecatedOption": "{label} (Deprecated: choose its replacement)",
     "evidence": "Evidence that counts:",
     "jobTitle": "Job title",
     "description": "Job description",

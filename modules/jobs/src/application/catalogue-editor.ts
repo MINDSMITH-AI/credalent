@@ -103,8 +103,14 @@ const assertNotDuplicate = (
   reason: string | undefined,
   field: 'name' | 'label',
 ) => {
-  const duplicateOf = renamed && !reason ? findDuplicate(existing, name, self) : undefined;
-  if (duplicateOf) throw new CatalogueError('duplicate', { field, duplicateOf });
+  const found = renamed && !reason ? findDuplicate(existing, name, self) : undefined;
+  // A competency's id is `<kit>:<position>`, so its head says which kit holds the match.
+  if (found)
+    throw new CatalogueError('duplicate', {
+      field,
+      duplicateOf: found.name,
+      ...(found.id.includes(':') && { duplicateIn: found.id.split(':')[0] ?? '' }),
+    });
 };
 /** The entry a retire or state change names, in the draft; undefined when it is not there. */
 const findEntry = (draft: CatalogueDraft, entry: DraftEntry): { state: EntryState } | undefined => {

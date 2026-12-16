@@ -336,4 +336,15 @@ describe('lifecycle, usage and duplicates (AIV-P1-555)', () => {
     show(<JobTypesTable draft={shown} view={viewModel({ draft: shown })} />);
     expect(within(rowOf('Sales')).getByText('Not yet available')).toBeTruthy();
   });
+
+  it('a competency duplicate links to the kit that holds it, not the kit being edited', () => {
+    const view = viewModel({
+      competencyForm: newCompetencyForm('telecom'),
+      error: { ok: false, error: 'duplicate', field: 'name', duplicateOf: 'Ledger', duplicateIn: 'payments_fintech' },
+    });
+    show(<CatalogueEditor view={view} />);
+    expect(screen.getByRole('link', { name: 'Ledger' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/payments_fintech',
+    );
+  });
 });

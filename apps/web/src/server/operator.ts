@@ -498,7 +498,14 @@ export async function catalogueUsage(): Promise<CatalogueUse> {
   await platformOperator();
   const usageReads = (usage ??= createCatalogueUsage(getDb()));
   const [perWorkspace, { published }] = await Promise.all([
-    allWorkspaces().then((all) => Promise.all(all.map(({ id }) => usageReads.workspaceUse(id)))),
+    // shortcut: one scoped read per workspace on every master data page, 4 at a time so a long list never holds the
+    // pool (dev ran out of connections, 10 Dec 2026); cache or aggregate in SQL once there are a few hundred workspaces.
+    allWorkspaces().then(async (all) => {
+      const counts: Awaited<ReturnType<CatalogueUsageReads['workspaceUse']>>[] = [];
+      for (let i = 0; i < all.length; i += 4)
+        counts.push(...(await Promise.all(all.slice(i, i + 4).map(({ id }) => usageReads.workspaceUse(id)))));
+      return counts;
+    }),
     catalogueEditor().getEditor(),
   ]);
   return mergeUse(perWorkspace, published);

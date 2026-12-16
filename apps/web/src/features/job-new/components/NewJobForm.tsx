@@ -46,7 +46,6 @@ type NewJobLabels = {
   jobType: string;
   jobTypeHint: string;
   chooseJobType: string;
-  deprecated: string;
   evidence: string;
   title: string;
   description: string;
@@ -140,7 +139,8 @@ type NewJobFormProps = {
   onDiscardOpenChange: (open: boolean) => void;
   onDiscard: () => void;
   /** The job types the published catalogue offers, each with its label, "evidence that counts" line and starters. */
-  jobTypes: readonly JobTypeOption[];
+  /** `optionLabel`: the label as the select shows it (a deprecated type says so, in one message). */
+  jobTypes: readonly (JobTypeOption & { optionLabel: string })[];
   hiringOwners: readonly Option[];
   /** An agency's clients; null for an in-house team, which names a team instead. */
   clients: readonly Option[] | null;
@@ -247,9 +247,9 @@ export function NewJobForm(props: NewJobFormProps) {
                 <option value="" disabled>
                   {labels.chooseJobType}
                 </option>
-                {props.jobTypes.map(({ value, label, deprecated }) => (
+                {props.jobTypes.map(({ value, optionLabel }) => (
                   <option key={value} value={value}>
-                    {deprecated ? `${label} (${labels.deprecated})` : label}
+                    {optionLabel}
                   </option>
                 ))}
               </Select>

@@ -40,6 +40,7 @@ async function attempt(write: () => Promise<unknown>): Promise<CatalogueSaveResu
         error: error.code,
         ...(error.field && { field: error.field }),
         ...(error.duplicateOf && { duplicateOf: error.duplicateOf }),
+        ...(error.duplicateIn && { duplicateIn: error.duplicateIn }),
         ...(error.code === 'stale' && { by: error.by && (await operatorName(error.by)) }),
       };
     // The name only: a database error can quote the refused text (AGENTS.md 1.2).

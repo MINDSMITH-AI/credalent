@@ -61,6 +61,8 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   if (!(await row(page, IDEMPOTENT).textContent())?.includes('Deprecated')) {
     await page.getByRole('button', { name: `Change state of ${IDEMPOTENT}` }).click();
     const state = page.getByRole('dialog', { name: `Change state of ${IDEMPOTENT}` });
+    // The open dialog is the new state of the page: axe on it.
+    await expectAccessible(page);
     await state.getByRole('radio', { name: /Deprecated/ }).check();
     await state.getByLabel('Reason').fill('Replaced by a clearer definition');
     await state.getByRole('button', { name: 'Change state' }).click();
