@@ -10,7 +10,14 @@ import { createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { z } from 'zod';
 import { systemConsumer } from './serviceBus.ts';
 
-const env = z.object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }) }).parse(process.env);
+const env = z
+  .object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }), OUTBOUND: z.enum(['on', 'off']).default('off') })
+  .parse(process.env);
+// Where nothing may leave the app (the pilot), no job is listed: the web app's auto-listing follows the same switch.
+if (env.OUTBOUND !== 'on') {
+  log.error({}, 'listing approved jobs refused: OUTBOUND is not on');
+  process.exit(1);
+}
 const db = createDb(env.DATABASE_URL, { max: 1 });
 const directory = createWorkspaceDirectory(db);
 const backfill = createListingBackfill(db, createAudit(db));

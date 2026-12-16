@@ -607,6 +607,24 @@ describe('Auto-listing approved jobs (AIV-P1-571)', () => {
     expect(await listed()).not.toContain('Pilot QA Engineer');
   });
 
+  // SAFETY: mutation check: dropped `job.stage === 'closed' ||` from autoList -> this test failed
+  it('Scenario: A closed job is not listed by the backfill, and a long workspace name is cut to 80 characters', async () => {
+    const closed = (await make('Closed QA Engineer')).id;
+    await approveWith(jobs, closed);
+    await as((ctx) => auto.closeJob(ctx, closed, 'Synthetic: role filled.'));
+    const open = (await make('Long Name QA Engineer')).id;
+    await approveWith(jobs, open);
+    await createListingBackfill(
+      app,
+      createAudit(app, () => NOW),
+      () => NOW,
+    )([{ id: demo, name: 'x'.repeat(90) }]);
+    expect(await listed()).not.toContain('Closed QA Engineer');
+    expect((await publicJobs.listPublicJobs()).find((j) => j.title === 'Long Name QA Engineer')?.descriptor).toBe(
+      'x'.repeat(80),
+    );
+  });
+
   // SAFETY: mutation check: dropped `job.publishedAt ||` from autoList -> this test failed
   it('Scenario: The backfill lists approved jobs once and leaves an unpublished one off', async () => {
     const later = (await make('Backfilled QA Engineer')).id;
