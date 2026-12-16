@@ -75,7 +75,7 @@ export default async function WebsitePage() {
         const key = questions.find((k) => k === j.key);
         return {
           key: j.key,
-          family: j.deprecated ? t('jobNew.deprecatedOption', { label: j.label }) : j.label,
+          family: j.label,
           evidence: j.evidence,
           question: key ? t(`home.roleFamilies.questions.${key}`) : t('home.roleFamilies.fallback'),
         };

@@ -55,8 +55,6 @@ export type FieldControlProps = { id: string; 'aria-describedby'?: string; 'aria
 export type FieldProps = {
   /** Always visible, above the control; a placeholder is only an example. */
   label: ReactNode;
-  /** Set on an optional field: the label ends with it ("(optional)") in regular weight; required is the default. */
-  optional?: ReactNode;
   /** The format, when it is not obvious (13 px, text-3). Replaced by `error` while there is one. */
   help?: ReactNode;
   /** What to enter, not what went wrong; shown with an icon and wired to the control as invalid. */
@@ -87,21 +85,13 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
 }
 
 /** Credalent Design System field: label above, the control, a help line, an error line wired by aria-describedby. */
-export function Field({ label, optional, help, error, className, children }: FieldProps) {
+export function Field({ label, help, error, className, children }: FieldProps) {
   const id = useId();
   // The error replaces the help line (DESIGN.md Forms), so only one of them is on the page and described.
   const describedBy = error ? `${id}-error` : help ? `${id}-help` : '';
   return (
     <div className={cx('flex flex-col gap-1.5', className)}>
-      <Label htmlFor={id}>
-        {label}
-        {optional && (
-          <>
-            {' '}
-            <span className="font-normal">{optional}</span>
-          </>
-        )}
-      </Label>
+      <Label htmlFor={id}>{label}</Label>
       {children({
         id,
         ...(describedBy && { 'aria-describedby': describedBy }),

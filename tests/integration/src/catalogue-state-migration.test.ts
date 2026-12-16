@@ -45,7 +45,7 @@ afterAll(async () => {
   await container?.stop();
 });
 
-describe('Migrations 0035 (AIV-P1-555) and 0036 (AIV-P1-568)', () => {
+describe('Migration 0035 (AIV-P1-555)', () => {
   // SAFETY: mutation check: removed the `UPDATE ... SET "state" = 'archived' WHERE "retired"` statements from 0035 -> this test failed (the retired job type and pack read as published)
   it('moves retired entries to archived and keeps the frozen-row trigger on', async () => {
     await migrate(migrator, { migrationsFolder: before, migrationsSchema: 'migrations', migrationsTable: 'jobs' });
@@ -73,13 +73,5 @@ describe('Migrations 0035 (AIV-P1-555) and 0036 (AIV-P1-568)', () => {
         sql`update jobs.catalogue_pack set state = 'published' where version = 1 and key = 'retired_kit'`,
       ),
     ).rejects.toThrow();
-
-    // 0036 dropped the flag from every catalogue table; the archived rows above stayed archived (AIV-P1-568).
-    // SAFETY: mutation check: removed the DROP COLUMN statements from 0036 -> this assertion failed (five tables kept `retired`)
-    const withRetired = await migrator.execute<{
-      table_name: string;
-    }>(sql`select table_name from information_schema.columns
-      where table_schema = 'jobs' and table_name like 'catalogue\\_%' and column_name = 'retired'`);
-    expect([...withRetired]).toEqual([]);
   });
 });

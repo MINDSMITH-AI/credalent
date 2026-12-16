@@ -146,15 +146,6 @@ describe('Field', () => {
     expect(help?.className).toContain('text-text-3');
   });
 
-  it('ends the label of an optional field with the word, in the same label', () => {
-    render(
-      <Field label="Evidence" optional="(optional)">
-        {(c) => <Input {...c} />}
-      </Field>,
-    );
-    expect(screen.getByRole('textbox', { name: 'Evidence (optional)' })).toBeTruthy();
-  });
-
   // SAFETY: mutation check: set aria-invalid without an error -> this test failed
   it('without an error or help the control is neither invalid nor described', () => {
     render(<Field label="Notes">{(c) => <Textarea {...c} />}</Field>);

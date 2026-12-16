@@ -219,6 +219,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         version: _version,
         draft: asDraft,
         duplicateReason,
+        // The version's publish reason, read by catalogueLive: kept out of putCompetency/putHint and the fairness checks.
         reason: _reason,
         ...input
       } = parsed;
@@ -272,6 +273,7 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         version: _version,
         draft: asDraft,
         duplicateReason,
+        // The version's publish reason, read by catalogueLive: kept out of putCompetency/putHint and the fairness checks.
         reason: _reason,
         ...input
       } = parsed;

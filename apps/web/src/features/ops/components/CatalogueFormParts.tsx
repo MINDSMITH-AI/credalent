@@ -81,27 +81,30 @@ export function DuplicateNotice({
   const t = useTranslations('ops.catalogue.editor');
   const { refusal } = form;
   if (refusal?.error !== 'duplicate') return null;
+  // The notice is the field's error: it replaces the help, is announced with the field and sets it invalid.
   return (
-    <div className="flex flex-col gap-2">
-      <p role="alert" className="text-body font-bold text-err-text">
-        {t('errors.looksLike')}{' '}
-        <Link href={href as Route} className="underline underline-offset-2">
-          {refusal.duplicateOf}
-        </Link>
-      </p>
-      <Field label={t('fields.duplicateReason')} help={t('fields.duplicateReasonHint')}>
-        {(control) => (
-          <Textarea
-            {...control}
-            aria-invalid
-            rows={2}
-            maxLength={500}
-            value={form.values.duplicateReason}
-            onChange={(event) => form.onChange({ duplicateReason: event.target.value })}
-          />
-        )}
-      </Field>
-    </div>
+    <Field
+      label={t('fields.duplicateReason')}
+      error={
+        <>
+          {t('errors.looksLike')}{' '}
+          <Link href={href as Route} className="underline underline-offset-2">
+            {refusal.duplicateOf}
+          </Link>
+          {`. ${t('fields.duplicateReasonHint')}`}
+        </>
+      }
+    >
+      {(control) => (
+        <Textarea
+          {...control}
+          rows={2}
+          maxLength={500}
+          value={form.values.duplicateReason}
+          onChange={(event) => form.onChange({ duplicateReason: event.target.value })}
+        />
+      )}
+    </Field>
   );
 }
 
