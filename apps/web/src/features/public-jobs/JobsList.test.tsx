@@ -5,7 +5,9 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { JobsList, JobsListFailed, JobsListLoading, type JobsListProps } from './JobsList.tsx';
+import { JobsList, JobsListFailed, JobsListLoading, type JobsListProps } from './components/JobsList.tsx';
+
+import { useBrowseController } from './hooks/useBrowseController.ts';
 
 afterEach(cleanup); // Vitest globals are off, so Testing Library cannot register its own cleanup.
 
@@ -13,6 +15,11 @@ let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
+
+function Board(props: JobsListProps) {
+  const browse = useBrowseController(props.jobs);
+  return <JobsList {...props} browse={browse} />;
+}
 
 const props: JobsListProps = {
   q: '',
@@ -46,7 +53,7 @@ const props: JobsListProps = {
   onFilterChange: () => {},
 };
 const withIntl = (ui: ReactNode) => render(<IntlProvider {...intl}>{ui}</IntlProvider>);
-const renderList = (more: Partial<JobsListProps> = {}) => withIntl(<JobsList {...props} {...more} />);
+const renderList = (more: Partial<JobsListProps> = {}) => withIntl(<Board {...props} {...more} />);
 
 describe('JobsList (AIV-P3-004)', () => {
   it('shows the intro, two separate filter groups with counts and each card', () => {
@@ -83,6 +90,7 @@ describe('JobsList (AIV-P3-004)', () => {
 
   it('no open jobs at all: the message and a way to sign up', () => {
     renderList({ jobs: [] });
+    expect(screen.queryByRole('radiogroup')).toBeNull();
     expect(screen.getByText('No open jobs right now')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Create a free account to be ready' })).toHaveProperty(
       'pathname',
@@ -125,4 +133,27 @@ describe('JobsList (AIV-P3-004)', () => {
     renderList({ pending: true });
     expect(screen.getByRole('list').getAttribute('aria-busy')).toBe('true');
   });
+});
+
+it('previews another listing and limits the current page to bookmarked jobs', async () => {
+  const first = props.jobs[0];
+  if (!first) throw new Error('Missing job');
+  renderList({
+    jobs: [
+      first,
+      {
+        ...first,
+        title: 'QA Automation Engineer',
+        slug: 'qa',
+        preview: { description: 'Test delivery software.', competencies: [] },
+      },
+    ],
+  });
+  await userEvent.click(screen.getByRole('button', { name: 'Preview QA Automation Engineer' }));
+  expect(screen.getByText('Test delivery software.')).toBeDefined();
+  await userEvent.click(screen.getByRole('button', { name: 'Save QA Automation Engineer' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Saved here (1)' }));
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Unsave QA Automation Engineer' }));
+  expect(screen.getByText(/Bookmark a job/)).toBeDefined();
 });

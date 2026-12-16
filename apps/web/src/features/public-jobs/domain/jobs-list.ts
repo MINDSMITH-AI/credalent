@@ -129,6 +129,7 @@ export function jobsHref({ q, family, city, page }: Partial<JobsQuery>): `/jobs`
 
 /** What a job card shows: the public listing's headline facts, with the posted age and pay already worked out. */
 export type JobCardData = {
+  preview?: Pick<PublicJob, 'description' | 'competencies'>;
   slug: string;
   title: string;
   descriptor: string;

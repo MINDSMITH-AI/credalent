@@ -1,0 +1,211 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jobs for candidates · Credalent</title><style>body{margin:0;background:#0b1226}body:has(#cj[style*="scheme: light"]){background:#f4f7fc}button,select{cursor:pointer}</style><body><style>
+#cj{container-type:inline-size;color-scheme:dark;--bg:light-dark(#f4f7fc,#0b1226);--panel:light-dark(white,#141d36);--ink:light-dark(#142343,#f2f5fb);--mut:light-dark(#51607a,#b0bed6);--line:light-dark(#dbe2ef,#2a395b);--soft:light-dark(#edf3ff,#1a2b55);--link:light-dark(#2146bd,#a5c1ff);--blue:light-dark(#315aeb,#7296ff);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--bg);color:var(--ink);border-radius:14px;overflow:hidden}
+#cj *{box-sizing:border-box}
+#cj [hidden]{display:none!important}
+#cj :is(h1,h2,h3,p){margin:0;color:inherit;font-family:inherit}
+#cj :is(h1,h2,h3){line-height:1.2;letter-spacing:-.035em;font-weight:680}
+#cj h1{font-size:clamp(26px,4cqw,40px);letter-spacing:-.055em}
+#cj h2{font-size:23px}
+#cj h3{font-size:16px}
+#cj :is(button,input,select){font:inherit;color:inherit;min-height:44px;background:none;border:0;min-width:0;max-width:100%;padding:0;border-radius:8px}
+#cj :is(button,select){font-size:13px;font-weight:600}
+#cj button,#cj .flex{display:flex;align-items:center;gap:8px}
+#cj .flex{flex-wrap:wrap}
+#cj button{justify-content:center;padding:0 12px}
+#cj button:hover{background:var(--soft)}
+#cj .outline{border:1px solid var(--line)}
+#cj .go{background:#315aeb;color:white;padding:0 20px}
+#cj .go:hover{background:#2349cb}
+#cj svg{flex:none}
+#cj .end{margin-inline-start:auto}
+#cj .mut,#cj small{font-size:12px;color:var(--mut);font-weight:450}
+#cj header{background:var(--panel);border-bottom:1px solid var(--line)}
+#cj .wrap{max-width:1220px;margin:auto;padding-inline:4%}
+#cj header .wrap{padding-block:10px}
+#cj .brand{font-size:20px;letter-spacing:-.9px;font-weight:730}
+#cj .brand small{border-inline-start:1px solid var(--line);padding-inline-start:12px;margin-inline-start:4px;letter-spacing:0}
+#cj .hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(112deg,var(--bg) 30%,var(--soft));border-bottom:1px solid var(--line)}
+#cj .sky{position:absolute;inset-inline-end:0;top:0;height:100%;width:54%;z-index:-1;pointer-events:none;color:var(--blue)}
+#cj .hero .wrap{padding-block:28px 24px}
+#cj .hero p{color:var(--mut);margin:7px 0 20px}
+#cj .tools{display:flex;align-items:center;gap:10px}
+#cj .tools label{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px 13px}
+#cj .tools label:first-child{flex:1}
+#cj .tools svg{color:var(--mut)}
+#cj input{flex:1;width:100%}
+#cj input::placeholder{color:var(--mut)}
+#cj select{background-color:var(--panel)}
+#cj .controls{padding:14px 0;gap:14px}
+#cj .controls button{border-radius:0;padding:0 3px;color:var(--mut)}
+#cj .controls button[aria-pressed=true]{box-shadow:inset 0 -3px var(--blue);color:var(--ink)}
+#cj .controls select{background:var(--bg);color:var(--mut);font-size:12px}
+#cj .grid{display:grid;grid-template-columns:36% minmax(0,1fr);align-items:start;gap:18px}
+#cj .listing,#cj article,#cj .empty{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+#cj .listing{display:flex;align-items:start;padding:13px 9px 13px 14px;gap:5px;margin-bottom:10px}
+#cj .listing.on{border-color:var(--blue);background:var(--soft);box-shadow:0 0 0 1px var(--blue)}
+#cj .listing .job{flex:1;text-align:start;justify-content:start;align-items:start;padding:0;gap:11px}
+#cj .job:hover{background:transparent;color:var(--link)}
+#cj .tile{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;flex:none}
+#cj .desc{display:grid;gap:4px;line-height:1.4}
+#cj .desc b{font-size:14px;font-weight:650;letter-spacing:-.25px}
+#cj .desc small:last-child{margin-top:3px}
+#cj .save{width:38px;padding:0;color:var(--mut);flex:none}
+#cj .save[aria-pressed=true]{color:var(--link)}
+#cj .save[aria-pressed=true] svg{fill:currentColor}
+#cj article{padding:23px 25px}
+#cj .company{font-size:13px;color:var(--mut);margin-bottom:12px}
+#cj .company .tile{width:32px;height:32px}
+#cj .pay{font-weight:600;font-size:14px;margin-top:5px}
+#cj .intro{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#cj .intro>div{flex:1;min-width:min(100%,220px)}
+#cj .intro p{font-size:13px;color:var(--mut);margin-top:6px}
+#cj .about{border-top:1px solid var(--line);margin:19px 0;padding-top:18px}
+#cj .about p,#cj .empty p,#cj dialog p{color:var(--mut);margin:7px 0 12px;font-size:14px;line-height:1.6}
+#cj .skills{margin-top:12px}
+#cj .skills button{width:100%;justify-content:start;text-align:start;padding:8px 0;min-height:47px;border-top:1px solid var(--line);border-radius:0;gap:10px}
+#cj .level{display:flex;gap:3px}
+#cj .level i{width:11px;height:7px;background:var(--line);border-radius:2px}
+#cj .level i.full{background:var(--blue)}
+#cj .skills button[aria-expanded=true] svg{transform:rotate(180deg)}
+#cj .example{margin-bottom:12px;background:var(--soft);border-radius:8px;padding:11px 14px;font-size:13px;color:var(--ink)}
+#cj .example b{display:block;margin-bottom:3px;color:var(--link)}
+#cj .explain{border-top:1px solid var(--line);padding-top:14px;margin-top:5px}
+#cj .empty{padding:42px 6%;text-align:center}
+#cj .empty button,#cj .empty .tile{margin:12px auto}
+#cj footer{padding:20px 0;color:var(--mut);font-size:12px}
+#cj footer select{border:1px solid var(--line);padding:0 9px}
+#cj dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(440px,94%);margin:auto}
+#cj dialog::backdrop{background:#060b1bb8}
+#cj .back{display:none}
+@container(max-width:850px){
+#cj .listing .tile{display:none}
+#cj .wrap{padding-inline:3%}
+#cj article{padding:18px}
+#cj .tools{flex-wrap:wrap}
+#cj .sky{opacity:.5}
+#cj .grid{gap:12px}
+}
+@container(max-width:690px){
+#cj .brand small,#cj .desktop,#cj .level{display:none}
+#cj .brand{font-size:17px}
+#cj .hero p{max-width:74%;font-size:13px}
+#cj .sky{width:48%;height:50%;opacity:.32}
+#cj .tools label:first-child{flex:1 1 100%}
+#cj .tools label:not(:first-child){flex:1;padding-inline:7px;min-width:0;gap:3px}
+#cj .tools select{width:100%;font-size:12px}
+#cj input{font-size:16px}
+#cj .listing .tile{display:grid}
+#cj .grid{display:block}
+#cj .grid:not(.detail) article,#cj .detail aside{display:none}
+#cj .back{display:flex;padding:0;color:var(--link);margin-bottom:10px}
+#cj .controls{gap:10px}
+#cj .controls button{font-size:12px}
+#cj .intro .go{width:100%}
+#cj .company{gap:4px}
+#cj header .wrap{gap:4px}
+#cj header button{padding:0 7px;font-size:12px}
+#cj .skills button small{white-space:nowrap}
+}
+@container(max-width:390px){#cj .listing .tile,#cj .tools label:not(:first-child) svg{display:none}#cj .brand svg{width:23px}#cj .brand{gap:5px}#cj .controls select{max-width:104px}}
+</style>
+<div id="cj" aria-label="Credalent candidate jobs">
+<header><div class="wrap flex"><div class="brand flex"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#315AEB" rx="12"/><path d="M25 10a11.3 11.3 0 1 0 3.4 17.8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="m16 19 4.6 4.6L32 12" fill="none" stroke="#8EF1DF" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>Credalent<small>for candidates</small></div><button class="end" id="theme" aria-label="Switch theme"></button><button id="signin" class="desktop">Sign in</button><button class="outline" data-account>Create account</button></div></header>
+<div class="hero">
+<svg class="sky" viewBox="0 0 520 220" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<defs><linearGradient id="cityfade" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient><pattern id="windows" width="6" height="7" patternUnits="userSpaceOnUse"><rect width="2" height="3" fill="currentColor" opacity=".45"/></pattern></defs>
+<g stroke="currentColor" fill="none" opacity=".28"><circle cx="340" cy="180" r="146"/><circle cx="340" cy="180" r="122"/><circle cx="340" cy="180" r="100"/><path d="M0 174Q204 23 522 75" stroke-dasharray="3 6"/></g>
+<path id="buildings" d="M35 190h50v-45h14v-24h18v50h13v-38h22v-30l20-16v85h10v-53h17v-14h8v41h14V90l8-17 8 17v55h15v-37h21v37h8v-33h8V80h5V61h4V42h3V16h2v35h4v21h5v29h5v23h7v32h12V97h15v-9h12v52h8v-27h16v45h10V93l22-19v76h16v-34h24v41h12v-54h23v56h28v62H35Z" fill="url(#cityfade)" stroke="currentColor" stroke-opacity=".6"/>
+<use href="#buildings" fill="url(#windows)" opacity=".45"/>
+<path d="M155 168Q157 126 171 98M227 90v60m69-85v75m10-60v80m101-70v59M85 155h32M86 161h31" fill="none" stroke="currentColor" opacity=".6"/>
+<g fill="currentColor"><path d="M186 52l3 10 10 3-10 3-3 10-3-10-10-3 10-3zM392 28l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/><circle cx="119" cy="90" r="3"/><circle cx="449" cy="63" r="3"/></g></svg>
+<div class="wrap"><h1>Find your next role</h1><p>See what employers need and which examples of your work to share.</p>
+<div class="tools"><label><span id="glass"></span><input type="search" aria-label="Search title or skill" placeholder="Search job titles or skills"></label><label><span id="pin"></span><select id="place" aria-label="Location"><option>All locations</option><option>Dubai</option><option>Riyadh</option></select></label><label><select id="field" aria-label="Job category"><option>All categories</option><option>Engineering</option><option>Product</option><option>Sales</option></select></label></div></div>
+</div>
+<main class="wrap">
+<div class="flex controls"><button id="all"></button><button id="saved"></button><select class="end" id="order" aria-label="Sort jobs"><option>Default order</option><option>Newest first</option><option>Highest pay</option></select></div>
+<div class="grid"><aside aria-label="Job listings"></aside><article aria-live="polite"></article></div>
+<section class="empty" hidden aria-live="polite"></section>
+<footer class="flex">Sample listings · Design preview<label class="end">Preview　<select id="state"><option>Open roles</option><option>No openings</option></select></label></footer>
+</main>
+<dialog aria-labelledby="modalTitle"><h2 id="modalTitle"></h2><p id="modalBody"></p><button class="outline" id="close">Back to jobs</button></dialog>
+</div>
+<script>
+(()=>{
+const r=document.getElementById('cj'),q=s=>r.querySelector(s)
+const paths={search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',pin:'M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',save:'M5 3h14v18l-7-5-7 5z',down:'M6 9l6 6 6-6',layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',cube:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',pay:'M2 5h20v14H2zM2 10h20M6 15h4',home:'M2 11L12 2l10 9M5 9v12h14V9M10 21v-7h4v7',bank:'M2 8l10-6 10 6zM5 11v7m7-7v7m7-7v7M2 21h20',code:'M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18'}
+const icon=(key,n=18)=>`<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`
+q('#theme').innerHTML=icon('sun');q('#glass').innerHTML=icon('search');q('#pin').innerHTML=icon('pin')
+q('#theme').onclick=()=>r.style.colorScheme=getComputedStyle(r).colorScheme==='dark'?'light':'dark'
+const jobs=[
+['Senior AI Engineer','BNPL fintech','DIFC, Dubai','Engineering',6,'AED 35,000–48,000',35000,'layers','#b7cfff','Build a bilingual assistant for customers and merchants. You’ll improve the answers it retrieves, measure quality and run the Python services behind it.',[
+['LLM systems in production',4,'Show an assistant you shipped. Explain who used it, what you built and how you handled a failure.'],
+['Retrieval and evaluation',4,'Share a small evaluation set and a change you made after reviewing the results.'],
+['Python services',3,'Walk through a service you wrote, including its tests and deployment.'],
+['Cost and reliability',2,'Compare response times or cost per request before and after a change.'],
+['Arabic and English NLP',2,'Show how you tested a model on bilingual text.'],
+['Product judgement',3,'Describe a trade-off you agreed with the product team and what happened next.']]],
+['QA Automation Engineer','Logistics platform','Dubai · Hybrid','Engineering',9,'',0,'cube','#92e6d1','Design automated tests for a delivery platform. Work with developers to catch defects before each release.',[
+['Test automation design',4,'Show a test suite you built and the failure cases it covers.'],['Defect reporting',4,'Share a redacted bug report and how you confirmed the fix.'],['CI and release quality',3,'Explain a release check that caught a regression.'],['API testing',3,'Show a test for an unexpected API response.'],['Performance testing',2,'Describe a load test and what you learned.'],['Collaboration',3,'Explain how you agreed on release criteria with developers.']]],
+['Senior Product Manager, Payments','Payments scale-up','Dubai Internet City','Product',9,'AED 38,000–50,000',38000,'pay','#ffcf93','Own merchant payouts and checkout across the UAE and KSA. Turn customer research into product decisions and track the results.',[
+['Product discovery',4,'Show how merchant feedback changed a checkout decision.'],['Measuring outcomes',4,'Compare a metric before and after launch.'],['Prioritisation',3,'Explain which feature you delayed and why.'],['Payments',3,'Describe a payout issue you helped resolve.'],['Engineering collaboration',3,'Share a trade-off you made with engineering.'],['Communication',3,'Walk through a launch update for business teams.']]],
+['Real Estate Sales Consultant','Property brokerage','Dubai','Sales',2,'',0,'home','#ffb9ad','Help buyers compare Dubai neighbourhoods and properties. Build your own pipeline and guide each sale through to transfer.',[
+['Closing sales',4,'Describe a completed transaction and the part you played. Leave client details out.'],['Prospecting',4,'Explain how you found new leads and measured conversion.'],['Client relationships',3,'Explain how you helped a buyer narrow their options.'],['Negotiation',3,'Describe a difficult negotiation and the outcome.'],['Market knowledge',3,'Compare two communities for a sample buyer.'],['Sales operations',2,'Show a redacted pipeline report.']]],
+['Senior Software Engineer, Banking','Retail bank','Dubai','Engineering',14,'',0,'bank','#b8dafa','Design and operate retail banking services. Your team owns each change from code review to production support.',[
+['System design',4,'Draw a production service and explain its trade-offs.'],['Code and testing',4,'Explain the tests you wrote for a critical change.'],['Reliability',3,'Share a redacted incident review.'],['Change control',3,'Describe a release and its rollback plan.'],['Data integrity',3,'Explain how you prevented duplicate transactions.'],['Teamwork',3,'Describe an improvement you helped a team adopt.']]],
+['Staff Backend Engineer','Dune Logistics','Riyadh · Hybrid','Engineering',5,'',0,'code','#a5e7d2','Design services that keep delivery updates consistent across warehouses and customer apps. Help teams plan reliable releases.',[
+['Distributed systems',4,'Share a diagram of a service that processes events.'],['API design',4,'Explain how you rolled out an API change.'],['Databases',3,'Describe a database migration and its safeguards.'],['Observability',3,'Show how you diagnosed a delay.'],['Deployment',3,'Explain a staged rollout.'],['Mentoring',3,'Describe how you helped another engineer make a design decision.']]]
+].map(([title,org,loc,field,days,salary,pay,logo,color,summary,skills],id)=>({id,title,org,loc,field,days,salary,pay,logo,color,summary,skills}))
+const saved=new Set(),input=q('input'),field=q('#field'),place=q('#place'),order=q('#order'),grid=q('.grid'),state=q('#state')
+let only=false,active=0,open=0
+const tile=j=>`<span class="tile" style="background:${j.color};color:#142343">${icon(j.logo,21)}</span>`
+const save=j=>`<button class="save" data-save="${j.id}" aria-label="Save ${j.title}" aria-pressed="${saved.has(j.id)}">${icon('save',19)}</button>`
+const pay=j=>j.salary?j.salary+' / month':'Pay not disclosed'
+function details(j){
+q('article').innerHTML=`<button class="back">← Back to jobs</button><div class="company flex">${tile(j)}${j.org}<small class="end">Posted ${j.days} days ago</small>${save(j)}</div><div class="intro"><div><h2>${j.title}</h2><p class="flex">${icon('pin',15)}${j.loc}</p><div class="pay">${pay(j)}</div></div><button class="go" id="apply">Apply　→</button></div>
+<div class="about"><h3>What you’ll do</h3><p>${j.summary}</p></div>
+<h3>What the recruiter will look for</h3><small>Open a skill to see an example. Levels show the job’s requirements.</small>
+<div class="skills">${j.skills.map(([name,n,example],i)=>`<button data-skill="${i}" aria-expanded="${open===i}">${name}<span class="end level" aria-hidden="true">${[1,2,3,4,5].map(k=>'<i class="'+(k<=n?'full':'')+'"></i>').join('')}</span><small>Level ${n}/5</small>${icon('down',15)}</button><div class="example" ${open===i?'':'hidden'}><b>What you could share</b>${example}</div>`).join('')}</div>
+<div class="explain mut">A recruiter reviews your application. You can apply with gaps, and you may be asked for more evidence. No one is rejected automatically.</div>`
+q('.back').onclick=()=>{grid.classList.remove('detail');q('.on .job').focus()}
+q('#apply').onclick=()=>modal('Apply for '+j.title,'Prepare your CV and choose an example of your work. '+j.skills[0][2]+' Remove private details first. This preview does not collect files or submit applications.')
+}
+function draw(){
+const empty=state.selectedIndex===1
+const matches=empty?[]:jobs.filter(j=>(!place.selectedIndex||j.loc.includes(place.value))&&(!field.selectedIndex||field.value===j.field)&&[j.title,j.org,j.loc,j.summary,...j.skills.map(s=>s[0])].join(' ').toLowerCase().includes(input.value.trim().toLowerCase()))
+const rows=matches.filter(j=>!only||saved.has(j.id)).sort((a,b)=>order.selectedIndex===1?a.days-b.days:order.selectedIndex===2?b.pay-a.pay:a.id-b.id)
+q('#all').textContent='All jobs · '+matches.length
+q('#saved').textContent='Saved · '+matches.filter(j=>saved.has(j.id)).length
+q('#saved').setAttribute('aria-pressed',String(only));q('#all').setAttribute('aria-pressed',String(!only))
+q('.controls').hidden=q('.tools').hidden=empty
+q('.hero h1').textContent=empty?'Jobs':'Find your next role'
+q('.hero p').textContent=empty?'Explore roles based on the work you can show.':'See what employers need and which examples of your work to share.'
+q('.empty').hidden=!!rows.length;grid.hidden=!rows.length
+if(!rows.length){
+grid.classList.remove('detail')
+const [title,msg,button]=empty?['No open jobs right now','You can prepare your profile while you wait. Start with a project, your contribution and the result.','Create a free account']:only&&!saved.size?['Your saved list is empty','Use the bookmark beside any role to keep it here for this session.','Browse all jobs']:['No matching jobs','Try a broader job title, another location or fewer filters.','Clear filters']
+q('.empty').innerHTML=`<span class="tile" style="background:var(--soft);color:var(--link)">${icon(empty?'layers':only?'save':'search',22)}</span><h2>${title}</h2><p>${msg}</p><button class="go">${button}</button>`
+q('.empty button').onclick=empty?account:()=>{input.value='';field.selectedIndex=place.selectedIndex=0;only=false;draw()}
+return}
+if(!rows.some(j=>j.id===active)){active=rows[0].id;open=0}
+q('aside').innerHTML=rows.map(j=>`<div class="listing ${j.id===active?'on':''}"><button class="job" data-job="${j.id}" aria-pressed="${j.id===active}">${tile(j)}<span class="desc"><b>${j.title}</b><small>${j.org}</small><small>${j.loc}</small><small>${pay(j)}</small></span></button>${save(j)}</div>`).join('')
+details(jobs[active])
+}
+function modal(title,body){q('#modalTitle').textContent=title;q('#modalBody').textContent=body;q('dialog').showModal()}
+function account(){modal('Create a free account','Your account would keep your profile and applications together. Account creation is unavailable in this design preview.')}
+q('[data-account]').onclick=account
+q('#signin').onclick=()=>modal('Sign in','This preview uses sample jobs. No account or password is needed.')
+q('#close').onclick=()=>q('dialog').close()
+grid.onclick=e=>{
+const b=e.target.closest('button');if(!b)return
+if(b.dataset.job){active=+b.dataset.job;open=0;grid.classList.add('detail');draw();(q('.back').offsetWidth?q('.back'):q('.on .job')).focus({preventScroll:true})}
+if(b.dataset.save){const id=+b.dataset.save,scope=b.closest('article')?'article':'aside';if(saved.has(id))saved.delete(id);else saved.add(id);draw();if(grid.hidden)q('.empty button').focus();else (q(scope+' [data-save="'+id+'"]')||q('.on .job')).focus({preventScroll:true})}
+if(b.dataset.skill){const i=+b.dataset.skill;open=open===i?-1:i;details(jobs[active]);q('[data-skill="'+i+'"]').focus({preventScroll:true})}
+}
+function refresh(){grid.classList.remove('detail');draw()}
+input.oninput=place.onchange=field.onchange=order.onchange=state.onchange=refresh
+q('#all').onclick=()=>{only=false;refresh()}
+q('#saved').onclick=()=>{only=true;refresh()}
+draw()
+})()
+</script>
+</body></html>
