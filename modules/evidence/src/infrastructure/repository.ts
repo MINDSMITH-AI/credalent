@@ -16,6 +16,7 @@ import {
   mapping,
   mergedPullRequest,
   profileExpansion,
+  referenceDetail,
   repositoryRead,
   repositorySkillGrade,
   repositorySkillSignal,
@@ -30,6 +31,30 @@ import {
  */
 export function evidenceStore(tx: Tx): EvidenceStore {
   return {
+    async insertReference(workspaceId, sourceId, { calledOn: _day, ...reference }) {
+      await tx.insert(referenceDetail).values({ workspaceId, sourceId, ...reference });
+    },
+    async references(workspaceId, candidateId, jobId) {
+      const rows = await tx
+        .select({ detail: referenceDetail, day: source.capturedAt })
+        .from(referenceDetail)
+        .innerJoin(
+          source,
+          and(eq(source.workspaceId, referenceDetail.workspaceId), eq(source.id, referenceDetail.sourceId)),
+        )
+        .where(
+          and(
+            eq(referenceDetail.workspaceId, workspaceId),
+            eq(referenceDetail.candidateId, candidateId),
+            eq(referenceDetail.jobId, jobId),
+          ),
+        )
+        .orderBy(desc(source.capturedAt), desc(source.id));
+      return rows.map(({ detail: { workspaceId: _workspace, ...detail }, day }) => ({
+        ...detail,
+        calledOn: day.toISOString().slice(0, 10),
+      }));
+    },
     async insert(src, items, links) {
       await tx.insert(source).values(src);
       if (items.length) await tx.insert(item).values(items);
@@ -100,6 +125,12 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             itemId === undefined ? undefined : eq(item.id, itemId),
             itemIds === undefined ? undefined : inArray(item.id, [...itemIds]),
             unmapped ? isNull(item.mappingId) : undefined,
+            // A structured reference belongs only to its job and never needs a model to identify its claims.
+            unmapped || jobId !== null
+              ? sql`not exists (select 1 from ${referenceDetail} ref
+              where ref.workspace_id = ${workspaceId} and ref.source_id = ${source.id}
+              ${unmapped ? sql`` : sql`and ref.job_id <> ${jobId}`})`
+              : undefined,
             jobId === null ? undefined : or(isNull(item.mappingId), sql`${item.mappingId} = (${newestRun(jobId)})`),
           ),
         )

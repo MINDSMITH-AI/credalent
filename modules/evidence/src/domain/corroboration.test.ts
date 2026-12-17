@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  corroboratedCompetencies,
+  corroboratedItems,
   isIndependent,
   pairKey,
   comparablePairs,
@@ -50,19 +50,21 @@ const link = (sourceId: string, provenance: RuleLink['provenance'] = 'submitted'
   competencyId: DISTRIBUTED,
   sourceId,
   provenance,
+  excerpt: sourceId,
+});
+const confirmation = (sourceId: string, excerpt = sourceId) => ({
+  sourceId: 'reference',
+  origin: 'nominated' as const,
+  claims: [{ answer: 'confirmed' as const, sourceId, excerpt, competencies: [DISTRIBUTED] }],
 });
 const evaluate = (sources: OriginSource[], originGroups: string[][] = []) =>
-  corroboratedCompetencies({ links: sources.map((s) => link(s.id)), sources, originGroups, logins: LOGINS }).has(
-    DISTRIBUTED,
-  )
+  corroboratedItems({ links: sources.map((s) => link(s.id)), sources, originGroups, logins: LOGINS }).size
     ? 'Independently corroborated'
     : 'Candidate-submitted';
 
 /** The recruiter's provenance copy for the competency's links (AIV-P1-183). */
 const shown = (sources: OriginSource[], logins: readonly string[] = []) =>
-  corroboratedCompetencies({ links: sources.map((s) => link(s.id)), sources, originGroups: [], logins }).has(
-    DISTRIBUTED,
-  )
+  corroboratedItems({ links: sources.map((s) => link(s.id)), sources, originGroups: [], logins }).size
     ? 'Confirmed by a second source'
     : 'Sent by the candidate';
 
@@ -98,16 +100,16 @@ it('only a proven login makes another owner’s repository independent', () => {
   expect(isIndependent(other, LOGINS)).toBe(true);
 });
 
-describe('corroboratedCompetencies', () => {
+describe('corroboratedItems', () => {
   // SAFETY: mutation check: let two candidate-authored origins corroborate (dropped the independent-origin condition) -> "CV line + personal blog post" row failed
   it.each([
-    ['candidate write-up', 'reference call', 'Independently corroborated'],
+    ['candidate write-up', 'reference call', 'Candidate-submitted'],
     ['candidate write-up', 'commit history', 'Independently corroborated'],
     ['candidate write-up', 'pull request merged by another maintainer', 'Independently corroborated'],
     ['candidate write-up', 'self-merged pull request', 'Candidate-submitted'],
     ['candidate write-up', "pull request into the candidate's own repository", 'Candidate-submitted'],
     ['CV line', 'personal blog post', 'Candidate-submitted'],
-    ['reference call', 'commit history', 'Independently corroborated'],
+    ['reference call', 'commit history', 'Candidate-submitted'],
   ])('a "%s" and a "%s" source: %s', (first, second, provenance) => {
     expect(evaluate([SOURCES[first] as OriginSource, SOURCES[second] as OriginSource])).toBe(provenance);
   });
@@ -158,7 +160,6 @@ describe('corroboratedCompetencies', () => {
     });
 
     it.each([
-      ['a reference call', source('reference', { kind: 'reference_call' })],
       [
         'an upstream repository whose every merged pull request another maintainer merged',
         source('upstream', {
@@ -214,22 +215,30 @@ describe('corroboratedCompetencies', () => {
     const portal = source('portal', { kind: 'portal_submission' });
     const copiedReference = source('reference', { kind: 'reference_call' });
     // The assertion that bites: a copied reference would corroborate if grouping were ignored.
-    expect(evaluate([document, copiedReference], [['doc', 'reference']])).toBe('Candidate-submitted');
-    expect(evaluate([document, copiedReference], [['doc'], ['reference']])).toBe('Independently corroborated');
+    const decide = (originGroups: string[][]) =>
+      corroboratedItems({
+        links: [link('doc')],
+        sources: [document, copiedReference],
+        originGroups,
+        logins: [],
+        references: [confirmation('doc')],
+      }).size;
+    expect(decide([['doc', 'reference']])).toBe(0);
+    expect(decide([['doc'], ['reference']])).toBe(1);
     expect(evaluate([document, portal], [['doc', 'portal']])).toBe('Candidate-submitted');
   });
 
   it('a single independent source, claims and other competencies do not corroborate', () => {
     expect(evaluate([source('reference', { kind: 'reference_call' })])).toBe('Candidate-submitted');
     const sources = [source('write-up'), source('reference', { kind: 'reference_call' })];
-    const asClaim = corroboratedCompetencies({
+    const asClaim = corroboratedItems({
       links: [link('write-up', 'claim'), link('reference')],
       sources,
       originGroups: [],
       logins: LOGINS,
     });
     expect(asClaim.size).toBe(0);
-    const split = corroboratedCompetencies({
+    const split = corroboratedItems({
       links: [link('write-up'), { ...link('reference'), competencyId: 'other' }],
       sources,
       originGroups: [],
@@ -238,13 +247,57 @@ describe('corroboratedCompetencies', () => {
     expect(split.size).toBe(0);
   });
 
-  // SAFETY: mutation check: ignored `withheld` in corroboratedCompetencies -> this test failed
+  // SAFETY: mutation check: ignored `withheld` in corroboratedItems -> this test failed
   it('a source in an open contradiction vouches for nothing', () => {
     const sources = [source('write-up'), source('write-up-2'), source('reference', { kind: 'reference_call' })];
     const links = [link('write-up'), link('write-up-2'), link('reference')];
-    expect(corroboratedCompetencies({ links, sources, originGroups: [], logins: LOGINS }).size).toBe(1);
+    expect(
+      corroboratedItems({ references: [confirmation('write-up')], links, sources, originGroups: [], logins: LOGINS })
+        .size,
+    ).toBe(1);
     const withheld = new Set(['write-up', 'reference']);
-    expect(corroboratedCompetencies({ links, sources, originGroups: [], logins: LOGINS, withheld }).size).toBe(0);
+    expect(
+      corroboratedItems({
+        references: [confirmation('write-up')],
+        links,
+        sources,
+        originGroups: [],
+        logins: LOGINS,
+        withheld,
+      }).size,
+    ).toBe(0);
+  });
+
+  it.each([
+    ['confirmed', 'nominated', 1],
+    ['could_not_say', 'nominated', 0],
+    ['did_not_confirm', 'nominated', 0],
+    ['confirmed', 'back_channel', 0],
+  ] as const)('only the confirmed item counts: %s from %s', (answer, origin, count) => {
+    const target = excerptLink('doc', 'cut inference cost by 40%');
+    const ref = confirmation('doc', target.excerpt);
+    const links = [target, excerptLink('doc', 'moved scoring to spot'), excerptLink('other', target.excerpt)];
+    const result = corroboratedItems({
+      links,
+      sources: [source('doc'), source('other')],
+      originGroups: [],
+      logins: [],
+      references: [{ ...ref, origin, claims: ref.claims.map((c) => ({ ...c, answer })) }],
+    });
+    expect([...result]).toEqual(count ? [target] : []);
+  });
+  it('a confirmed CV line and an ambiguous repeated quote stay unverified', () => {
+    const cv = link('cv', 'claim');
+    const doc = link('doc');
+    expect(
+      corroboratedItems({
+        links: [cv, doc, { ...doc }],
+        sources: [source('cv', { kind: 'cv' }), source('doc')],
+        originGroups: [],
+        logins: [],
+        references: [confirmation('cv'), confirmation('doc')],
+      }).size,
+    ).toBe(0);
   });
 
   it('an unread repository and an interview note are not independent', () => {

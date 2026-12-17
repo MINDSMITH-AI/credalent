@@ -160,6 +160,7 @@ const publishRecorded: Ports['publishRecorded'] = (
   itemIds,
   dedupeKey = `source:${source.id}`,
   classifierVersion,
+  githubProven,
 ) =>
   enqueue(tx, outbox, EvidenceRecordedV1, {
     workspaceId: source.workspaceId,
@@ -168,6 +169,7 @@ const publishRecorded: Ports['publishRecorded'] = (
       sourceId: source.id,
       itemIds,
       ...(classifierVersion && { classifierVersion }),
+      ...(githubProven && { githubProven: true as const }),
     },
     dedupeKey,
     occurredAt: source.createdAt,
@@ -977,10 +979,22 @@ export function createEvidenceMappingHandlers(config: {
 }): Handler<unknown>[] {
   const now = config.now ?? (() => new Date());
   const running = new Set<string>();
-  const requestMapping = (tx: Tx, envelope: Envelope, candidateId: string, jobId: string, classifierVersion?: number) =>
+  const requestMapping = (
+    tx: Tx,
+    envelope: Envelope,
+    candidateId: string,
+    jobId: string,
+    classifierVersion?: number,
+    githubProven?: true,
+  ) =>
     enqueue(tx, outbox, EvidenceMappingRequestedV1, {
       workspaceId: envelope.workspaceId,
-      payload: { candidateId, jobId, ...(classifierVersion && { classifierVersion }) },
+      payload: {
+        candidateId,
+        jobId,
+        ...(classifierVersion && { classifierVersion }),
+        ...(githubProven && { githubProven: true as const }),
+      },
       dedupeKey: `mapping:${envelope.id}:${candidateId}:${jobId}`,
       occurredAt: now(),
     });
@@ -988,6 +1002,7 @@ export function createEvidenceMappingHandlers(config: {
   const portsFor = (
     { identifiers, named }: Awaited<ReturnType<typeof candidateOf>>,
     classifierVersion: number | undefined,
+    githubProven?: true,
   ): MappingPorts => ({
     storeFor: evidenceStore,
     readStoreFor: repositoryReadStore,
@@ -1032,7 +1047,7 @@ export function createEvidenceMappingHandlers(config: {
     promptVersion: MAP_TO_COMPETENCY_VERSION,
     model: modelOf('evidence.mapToCompetency'),
     hash: hashToken,
-    publishMapped: (tx, run, dropsUnmatched) =>
+    publishMapped: (tx, run, dropsUnmatched, narrowedReferences) =>
       enqueue(tx, outbox, EvidenceMappedV1, {
         workspaceId: run.workspaceId,
         payload: {
@@ -1041,7 +1056,9 @@ export function createEvidenceMappingHandlers(config: {
           rubricVersionId: run.rubricVersionId,
           mappingId: run.id,
           ...(classifierVersion && { classifierVersion }),
+          ...(githubProven && { githubProven: true as const }),
           ...(dropsUnmatched && { unmatchedAuthorship: true as const }),
+          ...(narrowedReferences && { narrowedReferences: true as const }),
         },
         // A run that changed nothing publishes the newest run again (AIV-P1-260), so the key names this attempt too.
         dedupeKey: `mapped:${run.id}:${uuidv7()}`,
@@ -1074,15 +1091,16 @@ export function createEvidenceMappingHandlers(config: {
       event: EvidenceRecordedV1,
       inbox,
       consumer: 'evidence.mapping.recorded',
-      async handle(tx, { candidateId, classifierVersion }, envelope) {
+      async handle(tx, { candidateId, classifierVersion, githubProven }, envelope) {
         for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
-          await requestMapping(tx, envelope, candidateId, jobId, classifierVersion);
+          await requestMapping(tx, envelope, candidateId, jobId, classifierVersion, githubProven);
       },
     } satisfies Handler<{
       candidateId: string;
       sourceId: string;
       itemIds: string[];
       classifierVersion?: number | undefined;
+      githubProven?: true | undefined;
     }>,
     {
       event: RubricApprovedV1,
@@ -1098,14 +1116,14 @@ export function createEvidenceMappingHandlers(config: {
       inbox,
       consumer: 'evidence.mapping',
       async run(steps, payload, envelope, delivery) {
-        const { candidateId, jobId, classifierVersion } = payload;
+        const { candidateId, jobId, classifierVersion, githubProven } = payload;
         // AIV-P1-184: a run that started after this request already mapped what it asked for: no model call. A request
         // for a classifier re-read always runs, so its score change is audited with why (AIV-P1-182).
         const { newest, candidate } = await steps.read(async (tx) => ({
           newest: await mappingStore(tx).newest(envelope.workspaceId, candidateId, jobId),
           candidate: identifiersOfPerson(await config.readPerson(tx, envelope.workspaceId, candidateId)),
         }));
-        if (!classifierVersion && servedBy(new Date(envelope.occurredAt), newest?.createdAt ?? null)) {
+        if (!classifierVersion && !githubProven && servedBy(new Date(envelope.occurredAt), newest?.createdAt ?? null)) {
           log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping coalesced into a newer run');
           return;
         }
@@ -1119,7 +1137,7 @@ export function createEvidenceMappingHandlers(config: {
           running.add(key);
           try {
             run = await mapEvidence(
-              portsFor(candidate, classifierVersion),
+              portsFor(candidate, classifierVersion, githubProven),
               steps,
               envelope.workspaceId,
               candidateId,
@@ -1171,7 +1189,12 @@ export function createEvidenceMappingHandlers(config: {
         }
         if (!run) log.info({ 'outbox.event_id': envelope.id }, 'evidence not mapped: the job has no approved rubric');
       },
-    } satisfies Handler<{ candidateId: string; jobId: string; classifierVersion?: number | undefined }>,
+    } satisfies Handler<{
+      candidateId: string;
+      jobId: string;
+      classifierVersion?: number | undefined;
+      githubProven?: true | undefined;
+    }>,
   ];
 }
 
@@ -1188,7 +1211,13 @@ export function createEvidenceSearchHandler(config: {
   ai: Pick<AiClient, 'embed'>;
   readPerson: ReadPerson;
   now?: () => Date;
-}): Handler<{ candidateId: string; sourceId: string; itemIds: string[]; classifierVersion?: number | undefined }> {
+}): Handler<{
+  candidateId: string;
+  sourceId: string;
+  itemIds: string[];
+  classifierVersion?: number | undefined;
+  githubProven?: true | undefined;
+}> {
   const index = createSearchIndex({ db: config.db, ai: config.ai, now: config.now ?? (() => new Date()) });
   const ports = {
     storeFor: evidenceStore,

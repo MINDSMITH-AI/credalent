@@ -890,11 +890,26 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
       // The manager's reference call, recorded before any answer: an independent source on the same competency, mapped
       // on its own (the CV is reused, AIV-P1-260).
       await as(w1, (ctx) =>
-        evidence.recordReferenceCall(ctx, {
+        evidence.recordEvidence(ctx, {
           candidateId: personId,
-          calledOn: '2026-11-11',
-          calledRole: 'manager',
-          notes: LUKAS_REFERENCE,
+          source: {
+            kind: 'reference_call',
+            label: 'Reference call',
+            capturedAt: NOW,
+            checkedAt: NOW,
+            checkMethod: 'Reference call (manager)',
+            url: null,
+            blobFileId: null,
+          },
+          items: [
+            {
+              excerpt: LUKAS_REFERENCE,
+              excerptSpan: null,
+              provenance: 'submitted',
+              strength: 'supporting',
+              limit: 'Historical notes.',
+            },
+          ],
           synthetic: true,
         }),
       );

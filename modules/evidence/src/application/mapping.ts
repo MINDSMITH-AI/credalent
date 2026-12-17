@@ -4,7 +4,7 @@ import type { Steps } from '@credalent/db/consumer';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import {
   comparablePairs,
-  corroboratedCompetencies,
+  corroboratedItems,
   pairKey,
   setAside,
   type Comparison,
@@ -40,6 +40,7 @@ import {
 } from '../domain/mapping.ts';
 import { classifyAuthorship, parseRepositoryUrl, provenLogin } from '../domain/repository.ts';
 import { isTestPlan } from '../domain/skill-signals/classify.ts';
+import { referenceTargets } from './references.ts';
 import type { EvidenceItemView, Ports } from './evidence.ts';
 import { type ApprovedRubricPort, authorshipOf, gradeSources, type RepositoryReadStore } from './repositoryRead.ts';
 
@@ -193,7 +194,7 @@ export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
    * Writes `EvidenceMapped.v1` to the outbox in `tx`; `dropsUnmatched` when the run no longer counts links the newest run
    * stored from a repository with no commit matched to the candidate (AIV-P1-459).
    */
-  publishMapped(tx: Tx, run: MappingRun, dropsUnmatched?: boolean): Promise<void>;
+  publishMapped(tx: Tx, run: MappingRun, dropsUnmatched?: boolean, narrowedReferences?: boolean): Promise<void>;
   /** Counts only, never text (AGENTS.md 1.2): guard failures and uncited checks show up in telemetry. */
   logMapped(fields: {
     mappingId: string;
@@ -349,17 +350,23 @@ export async function mapEvidence(
         })
         .map(([id]) => id),
     );
+    const references = await referenceTargets(ports.storeFor(tx), workspaceId, candidateId, jobId);
+    const legacyReference = unmapped.some((i) => i.source.kind === 'reference_call');
+    const previousItems =
+      legacyReference || unmatched.size ? await ports.storeFor(tx).list(workspaceId, { candidateId }, jobId) : [];
+    const narrowedReferences =
+      legacyReference &&
+      previousItems.some((i) => i.source.kind === 'reference_call' && i.provenance === 'corroborated');
     const dropsUnmatched =
-      unmatched.size > 0 &&
-      (await ports.storeFor(tx).list(workspaceId, { candidateId }, jobId)).some(
-        (i) => unmatched.has(i.sourceId) && i.competencies.length > 0,
-      );
+      unmatched.size > 0 && previousItems.some((i) => unmatched.has(i.sourceId) && i.competencies.length > 0);
     return {
       rubric,
       guides: (await ports.rubricGuides?.(tx, workspaceId, jobId)) ?? new Map<string, CompetencyGuideInput>(),
       unmapped,
       unmatched,
       dropsUnmatched,
+      references,
+      narrowedReferences,
       grades: await reads.listGrades(workspaceId, candidateId, rubric.id),
       readOf,
       origins: await reads.pullRequestOrigins(workspaceId, candidateId),
@@ -527,8 +534,8 @@ export async function mapEvidence(
     return [held];
   });
   const withheld = new Set(open.flat());
-  const rules = { links: guarded.links, sources: originSources, originGroups, logins };
-  const corroborated = corroboratedCompetencies({ ...rules, withheld });
+  const rules = { references: snapshot.references, links: guarded.links, sources: originSources, originGroups, logins };
+  const corroborated = corroboratedItems({ ...rules, withheld });
   // A withheld link shows "Contradictory" while its contradiction is open, then its stored provenance, with no re-map
   // after a resolution: so it is stored as it settles once its own contradictions are resolved, every other open one
   // still withheld (never as the claim its withholding made it, never vouched for by a source still in dispute).
@@ -540,7 +547,7 @@ export async function mapEvidence(
     if (disputed.has(l.sourceId)) return settleProvenance([l], mapSources, new Set())[0] ?? l;
     if (!withheld.has(l.sourceId)) return settleProvenance([l], mapSources, corroborated)[0] ?? l;
     const stillHeld = new Set(open.filter((p) => !p.includes(l.sourceId)).flat());
-    return settleProvenance([l], mapSources, corroboratedCompetencies({ ...rules, withheld: stillHeld }))[0] ?? l;
+    return settleProvenance([l], mapSources, corroboratedItems({ ...rules, withheld: stillHeld }))[0] ?? l;
   });
   // "I cannot share this" (AIV-P1-042): the claims on those competencies wait for the interview, still counting zero.
   const links = awaitDefence(settled, portal.deferred);
@@ -684,7 +691,7 @@ export async function mapEvidence(
       runSources,
       digest,
     );
-    await ports.publishMapped(tx, run, snapshot.dropsUnmatched);
+    await ports.publishMapped(tx, run, snapshot.dropsUnmatched, snapshot.narrowedReferences);
     // A run that maps ends an earlier failure (AIV-P1-165). Last: a throw after this delete that is not a database error
     // (one of those aborts the transaction, freeing its locks) would hold the row the handler's own transaction records.
     await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);

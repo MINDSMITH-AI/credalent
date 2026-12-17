@@ -1,6 +1,7 @@
 // When evidence is "Independently corroborated" and when it is "Contradictory" (AIV-P1-029). Pure and deterministic.
 // Nothing is called verified unless a second, independent origin supports the same competency; a contradiction is
 // never averaged away: the items are withheld from the backed score until a person resolves it (AGENTS.md 1.5, 1.6).
+import type { ReferenceClaim, StructuredReference } from './reference.ts';
 import type { Provenance, SourceKind } from './evidence.ts';
 import { precheckNumbers } from './numericCheck.ts';
 import type { RepositoryVia } from './repository.ts';
@@ -32,7 +33,7 @@ const mergedByAnotherMaintainer = (pr: OriginSource['pullRequests'][number], log
   !logins.includes(pr.repository.split('/')[0]?.toLowerCase() ?? '');
 
 /**
- * Whether the source is an origin the candidate does not control: a reference call, a measured commit history in a
+ * Whether the source is an origin the candidate does not control: a measured commit history in a
  * repository someone else owns, or an upstream repository every one of whose pull requests another maintainer merged
  * (one self-merge there means the candidate can merge their own work into it). CVs, documents, write-ups and portal
  * submissions are the candidate's own account, and so is a repository the CV's GitHub profile led to or one under a
@@ -43,7 +44,6 @@ const mergedByAnotherMaintainer = (pr: OriginSource['pullRequests'][number], log
 // organisation the candidate controls is not known (only her supplied logins and the CV's profile), so its
 // repositories count as others'; treat them as hers once the candidate confirms her logins and organisations (AIV-P1-187).
 export function isIndependent(source: OriginSource, logins: readonly string[]): boolean {
-  if (source.kind === 'reference_call') return true;
   if (source.kind !== 'repository' || !source.loginProven) return false;
   // SAFETY: her own GitHub account never confirms itself (AGENTS.md 1.6).
   if (source.via === 'cv_profile') return false;
@@ -53,7 +53,7 @@ export function isIndependent(source: OriginSource, logins: readonly string[]): 
 }
 
 /** A link the rules read: the competency, the source it cites and the provenance the mapping guards gave it. */
-export type RuleLink = { competencyId: string; sourceId: string; provenance: Provenance };
+export type RuleLink = { competencyId: string; sourceId: string; provenance: Provenance; excerpt: string };
 
 /** The origin of each source: its near-duplicate group (AIV-P1-071), or itself when it is in none. */
 const originOf = (groups: readonly (readonly string[])[]) => (sourceId: string) => {
@@ -61,37 +61,46 @@ const originOf = (groups: readonly (readonly string[])[]) => (sourceId: string) 
   return group >= 0 ? `group:${group}` : `own:${sourceId}`;
 };
 
-/**
- * The competencies "Independently corroborated": their Candidate-submitted links come from at least two origins and at
- * least one of those is independent. Near-duplicate sources are one origin, so a re-uploaded write-up never confirms
- * itself; two candidate-authored origins never corroborate each other; claims, interview notes and `withheld` sources
- * (in an open contradiction) count toward neither.
- */
-// shortcut: decided per competency, so every Candidate-submitted link on it becomes corroborated, not only the ones the
-// independent source speaks to; narrow it to the claim once the AI comparison (AIV-P1-078) can match claims.
-export function corroboratedCompetencies(input: {
-  links: readonly RuleLink[];
+type ReferenceTarget = {
+  origin: StructuredReference['origin'];
+  sourceId: string;
+  claims: readonly (Pick<ReferenceClaim, 'answer'> & { sourceId: string; competencies: string[]; excerpt: string })[];
+};
+
+/** A reference confirms just the identified item. A CV or any other claim always stays a claim. */
+// shortcut: independent repository histories and upstream merges still corroborate per competency; narrow them when claim matching supports code.
+export function corroboratedItems<L extends RuleLink>(input: {
+  links: readonly L[];
   sources: readonly OriginSource[];
   originGroups: readonly (readonly string[])[];
   logins: readonly string[];
+  references?: readonly ReferenceTarget[];
   withheld?: ReadonlySet<string>;
-}): Set<string> {
+}): Set<L> {
   const origin = originOf(input.originGroups);
   const independent = new Set(input.sources.filter((s) => isIndependent(s, input.logins)).map((s) => s.id));
-  // SAFETY: the interviewer's word is no second origin: other evidence is never corroborated on it (AGENTS.md 1.6). A
-  // backstop: the mapping run already keeps linked interview notes out, so only an unlinked note's links reach here.
-  const notes = new Set(input.sources.filter((s) => s.kind === 'interview_note').map((s) => s.id));
-  const result = new Set<string>();
-  for (const competencyId of new Set(input.links.map((l) => l.competencyId))) {
-    const own = input.links.filter(
-      (l) =>
-        l.competencyId === competencyId &&
-        l.provenance === 'submitted' &&
-        !notes.has(l.sourceId) &&
-        !input.withheld?.has(l.sourceId),
-    );
-    const origins = new Set(own.map((l) => origin(l.sourceId)));
-    if (origins.size >= 2 && own.some((l) => independent.has(l.sourceId))) result.add(competencyId);
+  const excluded = new Set(
+    input.sources.filter((s) => s.kind === 'interview_note' || s.kind === 'reference_call').map((s) => s.id),
+  );
+  const result = new Set<L>();
+  const eligible = input.links.filter(
+    (l) => l.provenance === 'submitted' && !excluded.has(l.sourceId) && !input.withheld?.has(l.sourceId),
+  );
+  for (const own of Map.groupBy(eligible, (l) => l.competencyId).values()) {
+    if (new Set(own.map((l) => origin(l.sourceId))).size >= 2 && own.some((l) => independent.has(l.sourceId))) {
+      for (const l of own) result.add(l);
+    }
+  }
+  for (const ref of input.references ?? []) {
+    if (ref.origin !== 'nominated' || input.withheld?.has(ref.sourceId)) continue;
+    for (const claim of ref.claims) {
+      if (claim.answer !== 'confirmed' || origin(ref.sourceId) === origin(claim.sourceId)) continue;
+      const matches = eligible.filter(
+        (l) =>
+          l.sourceId === claim.sourceId && l.excerpt === claim.excerpt && claim.competencies.includes(l.competencyId),
+      );
+      if (matches.length === 1 && matches[0]) result.add(matches[0]);
+    }
   }
   return result;
 }

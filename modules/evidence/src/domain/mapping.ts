@@ -22,7 +22,7 @@ export const SECOND_SOURCE_CHANGE =
  * `cap`, the strongest it can back: nobody else can inspect how a document, a submission or a page the candidate
  * published was made, and a reference call or an interview note is an indirect signal (the Rubric page's Supporting);
  * `ownAccount`, written by the candidate, so alone it is a claim. Neither these nor an interview note is independent
- * of the candidate; only a reference call is (`isIndependent` in corroboration.ts). A CV is a claim by the claim rule.
+ * of the candidate; only nominated references confirm specific claims. A CV is a claim by the claim rule.
  */
 const KINDS: Record<Exclude<SourceKind, 'repository' | 'cv'>, { cap: Strength; ownAccount: boolean }> = {
   document: { cap: 'medium', ownAccount: true },
@@ -338,15 +338,14 @@ export function guardLinks(input: {
 }
 
 /**
- * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a Candidate-submitted link on a
- * corroborated competency becomes "Independently corroborated"; otherwise one from the candidate's own account is a
+ * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a corroborated Candidate-submitted link becomes "Independently corroborated"; otherwise one from the candidate's own account is a
  * claim, at most Supporting, so it counts zero in the backed score and only widens "up to N if claims hold" (AGENTS.md
  * 1.6). Then Strong is kept only by a corroborated link (AIV-P1-273, owner decision of 5 Dec 2026): the Rubric page's
  * Strong is "checked by a second source".
  */
 export function settleProvenance<
   L extends Pick<MappedLink, 'competencyId' | 'sourceId' | 'provenance' | 'strength' | 'limit' | 'level' | 'ceiling'>,
->(links: readonly L[], sources: readonly Pick<MapSource, 'id' | 'kind'>[], corroborated: ReadonlySet<string>): L[] {
+>(links: readonly L[], sources: readonly Pick<MapSource, 'id' | 'kind'>[], corroborated: ReadonlySet<L>): L[] {
   const kinds = new Map(sources.map((s) => [s.id, s.kind]));
   const settle = (l: L): L => {
     if (l.provenance !== 'submitted') return l;
@@ -354,7 +353,7 @@ export function settleProvenance<
     // SAFETY: an interviewer's note or summary is one person's word about the candidate: other sources on the
     // competency never make it "Independently corroborated" (AGENTS.md 1.6, AIV-P1-115). A backstop: the mapping run
     // already keeps linked interview notes out.
-    if (corroborated.has(l.competencyId) && kind !== 'interview_note') return { ...l, provenance: 'corroborated' };
+    if (corroborated.has(l) && kind !== 'interview_note') return { ...l, provenance: 'corroborated' };
     if (!kind || kind === 'repository' || kind === 'cv' || !KINDS[kind].ownAccount) return l;
     return { ...l, provenance: 'claim', strength: lowest(l.strength, 'supporting'), limit: OWN_ACCOUNT_LIMIT };
   };

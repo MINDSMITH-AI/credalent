@@ -20,6 +20,7 @@ import {
   RepositoryReadRequestedV1,
   type EvidenceContract,
   type SourceKind,
+  type StructuredReference,
 } from '@credalent/evidence';
 import {
   createEvidence,
@@ -107,6 +108,7 @@ const rows = (workspaceId: string, query: ReturnType<typeof sql>) =>
 /** Comparisons as the workspace sees them under row-level security alone: no workspace filter in the query. */
 const count = (workspaceId: string) => rows(workspaceId, sql`select count(*)::int as n from evidence.comparison`);
 
+const readReferences = (id: string) => rows(id, sql`select source_id from evidence.reference_detail`);
 const mapNow = (candidateId: string) => {
   const handler = handlers.find((h) => h.event.type === EvidenceMappingRequestedV1.type);
   if (!handler) throw new Error('no mapping handler');
@@ -153,16 +155,21 @@ const record = (candidateId: string, kind: SourceKind, label: string, excerpt: s
     }),
   );
 
+// Historical references had only notes. They may still disagree, but cannot corroborate anything.
 const reference = (candidateId: string, notes: string) =>
-  as(ALEX, w1, (ctx) =>
-    evidence.recordReferenceCall(ctx, {
-      candidateId,
-      calledOn: '2026-11-11',
-      calledRole: 'manager',
-      notes,
-      synthetic: true,
-    }),
-  );
+  record(candidateId, 'reference_call', 'Reference call', notes, notes);
+const details = (candidateId: string, itemId: string): StructuredReference => ({
+  candidateId,
+  jobId: JOB,
+  calledOn: '2026-11-11',
+  calledRole: 'manager',
+  seniority: 'more_senior',
+  origin: 'nominated',
+  overlapFrom: '2023-03',
+  overlapTo: '2025-06',
+  claims: [{ itemId, answer: 'confirmed', notes: 'Observed the release.' }],
+});
+const save = (input: StructuredReference) => as(ALEX, w1, (ctx) => evidence.recordReferenceCall(ctx, input));
 
 /** The newest run's items for the job linked to `competencyId`, as [source id, provenance]. */
 const linked = async (candidateId: string, competencyId: string) =>
@@ -279,19 +286,13 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
   // SAFETY: mutation check: removed the authorize call from recordReferenceCall -> this test failed
   it('Scenario: Only recruiters can record reference calls', async () => {
     const sara = await person('Sara Al Qahtani', 'sara.al.qahtani@example.com');
-    await expect(reference(sara, 'She led retrieval.').then(() => 'stored')).resolves.toBe('stored');
+    await record(sara, 'document', 'Assistant', 'Led retrieval');
+    completion = answer(LLM, [[1, 'Led retrieval']]);
+    await mapNow(sara);
+    const input = details(sara, (await linked(sara, LLM))[0]?.id ?? '');
+    await expect(save(input)).resolves.toHaveProperty('sourceId');
     const before = await rows(w1, sql`select count(*)::int as n from evidence.source where kind = 'reference_call'`);
-    await expect(
-      as(LINA, w1, (ctx) =>
-        evidence.recordReferenceCall(ctx, {
-          candidateId: sara,
-          calledOn: '2026-11-11',
-          calledRole: 'peer',
-          notes: 'Confirmed the retrieval work.',
-          synthetic: true,
-        }),
-      ),
-    ).rejects.toThrow(ForbiddenError);
+    await expect(as(LINA, w1, (ctx) => evidence.recordReferenceCall(ctx, input))).rejects.toThrow(ForbiddenError);
     expect(await rows(w1, sql`select count(*)::int as n from evidence.source where kind = 'reference_call'`)).toEqual(
       before,
     );
@@ -300,40 +301,100 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
   it('refuses a call date that is not a real day or is in the future, storing nothing', async () => {
     const sara = await person('Sara Al Qahtani', 'sara.dates@example.com');
     for (const calledOn of ['2026-02-31', '2026-11-21', '11 Nov'])
-      await expect(
-        as(ALEX, w1, (ctx) =>
-          evidence.recordReferenceCall(ctx, {
-            candidateId: sara,
-            calledOn,
-            calledRole: 'peer',
-            notes: 'n',
-            synthetic: true,
-          }),
-        ),
-      ).rejects.toThrow('Give the date of the call');
+      await expect(save({ ...details(sara, LLM), calledOn })).rejects.toThrow('Give the date of the call');
     expect(await rows(w1, sql`select id from evidence.source where candidate_id = ${sara}`)).toEqual([]);
   });
 
-  it('Scenario: A reference call corroborates a shipped product, citing both sources', async () => {
+  it('corroborates only the nominated, confirmed item across remaps and never upgrades a CV claim', async () => {
     const sara = await person('Sara Al Qahtani', 'sara.corroborated@example.com');
-    const writeUp = await record(sara, 'shipped_product', 'Merchant help assistant', WRITE_UP, WRITE_UP);
-    const call = await reference(sara, 'Her manager confirmed she led retrieval and the refusal path.');
-    const [source] = await rows(w1, sql`select label, check_method from evidence.source where id = ${call.sourceId}`);
-    expect(source).toEqual({ label: 'Reference call, 11 Nov', check_method: 'Reference call (manager)' });
-
+    const first = await record(sara, 'shipped_product', 'Release', 'Cut inference cost by 40%. Moved scoring to spot.');
+    await record(sara, 'cv', 'CV', 'Gulf Arabic eval set');
     completion = answer(LLM, [
-      [1, 'designed the refusal path'],
-      [2, 'led retrieval and the refusal path'],
+      [1, 'Cut inference cost by 40%'],
+      [1, 'Moved scoring to spot'],
+      [2, 'Gulf Arabic eval set'],
     ]);
     await mapNow(sara);
-    const items = await linked(sara, LLM);
-    expect(items.map((i) => [i.sourceId, i.provenance])).toEqual(
-      expect.arrayContaining([
-        [writeUp.sourceId, 'corroborated'],
-        [call.sourceId, 'corroborated'],
-      ]),
+    const original = await linked(sara, LLM);
+    expect(original).toHaveLength(3);
+    const input = details(sara, original[0]?.id ?? '');
+    input.claims.push(
+      { itemId: original[1]?.id ?? '', answer: 'could_not_say', notes: 'Did not see the change.' },
+      { itemId: original[2]?.id ?? '', answer: 'confirmed', notes: 'Helped with the eval set.' },
     );
-    expect(items).toHaveLength(2);
+    await expect(
+      save({ ...input, candidateId: await person('Omar Al Suwaidi', 'omar.claims@example.com') }),
+    ).rejects.toMatchObject({ code: 'reference_claim' });
+    await expect(save({ ...input, jobId: V1 })).rejects.toMatchObject({ code: 'reference_claim' });
+    await save({ ...input, origin: 'back_channel' });
+    await mapNow(sara);
+    expect(await backed(sara)).toBe(0);
+    const call = await save(input);
+    const [source] = await rows(w1, sql`select label, check_method from evidence.source where id = ${call.sourceId}`);
+    expect(source).toEqual({ label: 'Reference call, 11 Nov', check_method: 'Reference call (manager)' });
+    const entries = await audit.listFor(w1, { type: 'evidence_source', id: call.sourceId });
+    expect(entries).toMatchObject([
+      {
+        actor: { type: 'user', id: ALEX },
+        action: 'reference.recorded',
+        after: { candidateId: sara, jobId: JOB, calledRole: 'manager', origin: 'nominated', confirmedCount: 2 },
+      },
+    ]);
+    expect(JSON.stringify(entries)).not.toContain('Observed the release.');
+    await mapNow(sara);
+    const now = await linked(sara, LLM);
+    expect(now.map((i) => i.provenance)).toEqual(['corroborated', 'claim', 'claim']);
+    expect(now[0]?.sourceId).toBe(first.sourceId);
+    expect(now[0]?.id).not.toBe(original[0]?.id);
+    expect((await assessed(sara)).competencies[0]?.proven.itemIds).toEqual([now[0]?.id]);
+    const views = await as(ALEX, w1, (ctx) => evidence.listReferences(ctx, sara, JOB));
+    expect(views).toHaveLength(2);
+    expect(views[0]).toMatchObject({
+      sourceId: call.sourceId,
+      calledRole: 'manager',
+      overlapFrom: '2023-03',
+      overlapTo: '2025-06',
+      origin: 'nominated',
+      claims: now.map((i, j) => ({ itemId: i.id, answer: input.claims[j]?.answer })),
+    });
+    expect(JSON.stringify(views)).not.toContain('Observed the release.');
+    await save({
+      ...details(sara, now[1]?.id ?? ''),
+      claims: [{ itemId: now[1]?.id ?? '', answer: 'did_not_confirm', notes: 'No involvement.' }],
+    });
+    await mapNow(sara);
+    expect((await linked(sara, LLM)).map((i) => i.provenance)).toEqual(['corroborated', 'claim', 'claim']);
+  });
+
+  it('reference_detail is tenant isolated without the repository filter', async () => {
+    expect((await readReferences(w1)).length).toBeGreaterThan(0);
+    expect(await readReferences(w2)).toEqual([]);
+  });
+
+  it('a legacy call remains Supporting and a former blanket confirmation is audited on reassessment', async () => {
+    const sara = await person('Sara Al Qahtani', 'sara.legacy@example.com');
+    await record(sara, 'document', 'Write-up', 'Designed the release');
+    await reference(sara, 'Her manager saw the release.');
+    completion = answer(LLM, [
+      [1, 'Designed the release'],
+      [2, 'saw the release'],
+    ]);
+    await mapNow(sara);
+    expect((await linked(sara, LLM)).map((i) => i.provenance)).toEqual(['claim', 'submitted']);
+    // Reproduce a pre-#988 mapping from before the narrower guard existed.
+    await admin.execute(
+      sql`update evidence.item set provenance='corroborated' where workspace_id=${w1} and candidate_id=${sara} and mapping_id is not null`,
+    );
+    await admin.execute(sql`update evidence.mapping set digest=null where workspace_id=${w1} and candidate_id=${sara}`);
+    expect(await backed(sara)).toBeGreaterThan(0);
+    await mapNow(sara);
+    expect(await backed(sara)).toBe(0);
+    expect(
+      await rows(
+        w1,
+        sql`select id from evidence.outbox where type='EvidenceMapped.v1' and payload->>'candidateId'=${sara} and payload->>'narrowedReferences'='true'`,
+      ),
+    ).toHaveLength(1);
   });
 
   // AIV-P1-275: what she sends in answer to a request never takes away what she had.
@@ -355,13 +416,15 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       [3, 'I led retrieval for a team of 5 engineers'],
     ]);
     await mapNow(sara);
+    await save(details(sara, (await linked(sara, LLM))[0]?.id ?? ''));
+    await mapNow(sara);
     const items = await linked(sara, LLM);
     const of = (sourceId: string) => items.find((i) => i.sourceId === sourceId)?.provenance;
     // The answer disputes the reference: it is a claim that counts zero while the contradiction is open.
     expect(of(answered.sourceId)).toBe('claim');
     // The reference call still corroborates her shipped product, as it did before she answered.
     expect(of(writeUp.sourceId)).toBe('corroborated');
-    expect(of(call.sourceId)).toBe('corroborated');
+    expect(of(call.sourceId)).toBe('submitted');
     expect(
       await rows(
         w1,
@@ -398,6 +461,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
 
     // Reference notes copied from the write-up are the same origin too, so they confirm nothing. The two unchanged
     // sources keep their links (AIV-P1-260): only the reference call is sent, as S1.
+    const target = (await linked(omar, LLM))[0]?.id ?? '';
+    await save({ ...details(omar, target), claims: [{ itemId: target, answer: 'confirmed', notes: COPIED }] });
     await reference(omar, COPIED);
     completion = answer(LLM, [[1, 'designed the refusal path']]);
     await mapNow(omar);
@@ -471,6 +536,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
         [1, 'Raised 71% → 88% answer accuracy.', 4],
         [2, 'answer accuracy was 80%', 4],
       ]);
+      await mapNow(daniel);
+      await save(details(daniel, (await linked(daniel, ACCURACY))[0]?.id ?? ''));
       // Events by type: rows share one occurred_at, so their order is not meaningful.
       const outbox = async () =>
         Object.fromEntries(
@@ -547,7 +614,7 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       const items = await linked(daniel, ACCURACY);
       expect(items.map((i) => [i.provenance, i.limit])).toEqual([
         ['corroborated', 'The user count comes from her own write-up; the reference confirmed the scale only roughly.'],
-        ['corroborated', 'The user count comes from her own write-up; the reference confirmed the scale only roughly.'],
+        ['submitted', 'The user count comes from her own write-up; the reference confirmed the scale only roughly.'],
       ]);
     });
 
@@ -560,7 +627,7 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
         resolvedBy: ALEX,
         resolutionNote: 'Reference confirmed scale only roughly',
       });
-      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance)).toEqual(['corroborated', 'corroborated']);
+      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance)).toEqual(['corroborated', 'submitted']);
     });
 
     it('refuses an empty note and an unknown id', async () => {
@@ -629,7 +696,7 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
       );
       expect(await remaps()).toBe((remapsBefore as number) + 2);
       await mapNow(daniel);
-      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance)).toEqual(['corroborated', 'corroborated']);
+      expect((await linked(daniel, ACCURACY)).map((i) => i.provenance)).toEqual(['corroborated', 'submitted']);
     });
 
     // SAFETY: mutation check: set the evidence.comparison tenant policy to USING (true) -> this test failed
@@ -672,6 +739,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
         [2, 'A few hundred merchants used it', 4],
       ]);
       comparison = flag('About 9,000 merchants', 'A few hundred merchants');
+      await mapNow(sara);
+      await save(details(sara, (await linked(sara, LLM))[0]?.id ?? ''));
       const events = async () => (await rows(w1, sql`select count(*)::int as n from evidence.outbox`))[0]?.['n'];
       const before = await events();
       await mapNow(sara);
@@ -1081,7 +1150,9 @@ describe("Feature: The candidate's own repositories never corroborate each other
       [2, 'she wrote the form parser test suite'],
     ]);
     await mapNow(huda);
-    expect((await linked(huda, DISTRIBUTED)).map((i) => i.provenance)).toEqual(['corroborated', 'corroborated']);
+    await save(details(huda, (await linked(huda, DISTRIBUTED))[0]?.id ?? ''));
+    await mapNow(huda);
+    expect((await linked(huda, DISTRIBUTED)).map((i) => i.provenance)).toEqual(['corroborated', 'submitted']);
   });
 
   // SAFETY: mutation check: dropped the cv_profile owners from pullRequestOrigins' logins -> this test failed (both corroborated)

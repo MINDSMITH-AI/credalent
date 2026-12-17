@@ -11,8 +11,10 @@ import type {
   RecordEvidenceInput,
   RecordEvidenceResult,
   RecordInterviewSummaryInput,
-  RecordReferenceCallInput,
 } from '../application/evidence.ts';
+import type { StructuredReference, ReferenceView } from '../domain/reference.ts';
+export { referenceSchema, REFERENCE_ANSWERS, REFERENCE_ORIGINS, REFERENCE_SENIORITIES } from '../domain/reference.ts';
+export type { ReferenceClaim, StructuredReference, ReferenceView } from '../domain/reference.ts';
 import type { Comparison } from '../domain/corroboration.ts';
 import type { EvidenceMappingView } from '../application/mapping.ts';
 import type { EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
@@ -62,7 +64,6 @@ export type {
   RecordEvidenceInput,
   RecordEvidenceResult,
   RecordInterviewSummaryInput,
-  RecordReferenceCallInput,
 } from '../application/evidence.ts';
 export type { Comparison, ComparisonOutcome } from '../domain/corroboration.ts';
 export type { EvidenceSearchHit, EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
@@ -171,12 +172,14 @@ export const EvidenceRecordedV1 = {
     candidateId: z.uuid(),
     sourceId: z.uuid(),
     itemIds: z.array(z.uuid()),
+    githubProven: z.literal(true).optional(),
     classifierVersion: z.int().positive().optional(),
   }),
 } satisfies EventDefinition<{
   candidateId: string;
   sourceId: string;
   itemIds: string[];
+  githubProven?: true | undefined;
   classifierVersion?: number | undefined;
 }>;
 
@@ -217,8 +220,18 @@ export const RepositoryRefreshRequestedV1 = {
  */
 export const EvidenceMappingRequestedV1 = {
   type: 'EvidenceMappingRequested.v1',
-  payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid(), classifierVersion: z.int().positive().optional() }),
-} satisfies EventDefinition<{ candidateId: string; jobId: string; classifierVersion?: number | undefined }>;
+  payload: z.strictObject({
+    candidateId: z.uuid(),
+    jobId: z.uuid(),
+    githubProven: z.literal(true).optional(),
+    classifierVersion: z.int().positive().optional(),
+  }),
+} satisfies EventDefinition<{
+  candidateId: string;
+  jobId: string;
+  githubProven?: true | undefined;
+  classifierVersion?: number | undefined;
+}>;
 
 /**
  * The ticket's "evidence.mapped": written to `evidence.outbox` with a stored mapping run and sent to the `assessment`
@@ -234,16 +247,20 @@ export const EvidenceMappedV1 = {
     jobId: z.uuid(),
     rubricVersionId: z.uuid(),
     mappingId: z.uuid(),
+    githubProven: z.literal(true).optional(),
     classifierVersion: z.int().positive().optional(),
     unmatchedAuthorship: z.literal(true).optional(),
+    narrowedReferences: z.literal(true).optional(),
   }),
 } satisfies EventDefinition<{
   candidateId: string;
   jobId: string;
   rubricVersionId: string;
   mappingId: string;
+  githubProven?: true | undefined;
   classifierVersion?: number | undefined;
   unmatchedAuthorship?: true | undefined;
+  narrowedReferences?: true | undefined;
 }>;
 
 /**
@@ -311,7 +328,8 @@ export interface EvidenceContract {
    * anyone else gets `ForbiddenError` and nothing is stored. Throws `EvidenceError` (`reference_role`, `called_on`,
    * `excerpt`) and writes nothing.
    */
-  recordReferenceCall(ctx: WorkspaceContext, input: RecordReferenceCallInput): Promise<RecordEvidenceResult>;
+  recordReferenceCall(ctx: WorkspaceContext, input: StructuredReference): Promise<RecordEvidenceResult>;
+  listReferences(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<ReferenceView[]>;
   /**
    * Stores what a person confirmed from an interviewer's meeting summary (AIV-P1-115) as an `interview_note` source
    * ("Interviewer's summary, 24 Nov") with one item per changed competency, each citing its excerpt and linked to that
