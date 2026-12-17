@@ -1447,7 +1447,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     expect(lines.map((item) => item.lastElementChild?.textContent)).toEqual([
       'Reading the CV…',
       'This CV could not be read.',
-      'We could not read this CV. Try again.Try again',
+      'We could not read this CV. Try again.',
       'Waiting for tomorrow’s AI allowance',
       'Assessing the evidence…',
     ]);
