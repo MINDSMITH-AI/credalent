@@ -761,6 +761,12 @@ describe('Feature: The candidate proves control of a GitHub account (AIV-P2-111)
     try {
       expect(await signInAs('maria-credalent-example')).toBe('proven');
       expect((await portal().openPortal(token))?.login).toBe('maria-credalent-example');
+      // Each sign-in asks for its own re-score: the second is not swallowed by the first one's key.
+      const asked = await withWorkspace(app, w1, (tx) =>
+        tx.execute(sql`select id from evidence.outbox where dedupe_key like ${`proof:${requestId}%`}
+          and occurred_at = ${clock.toISOString()}`),
+      );
+      expect(asked).toHaveLength(1);
       expect(await portal().saveAnswers(token, [], true)).toBe('sent');
     } finally {
       clock = NOW;

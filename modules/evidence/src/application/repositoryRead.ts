@@ -767,10 +767,14 @@ async function storeSource(
   const checkedAt = now();
   const base = { workspaceId, candidateId: read.candidateId, synthetic: source.synthetic, createdAt: checkedAt };
   const status = measured ? 'read' : meta && !meta.private ? 'fork' : 'not_accessible';
+  // A login taken from a proof counts only while that proof exists: it may be deleted while GitHub answers.
+  const fromProof = !read.githubLogin && login;
+  const gone = fromProof && !(await store.proofs(workspaceId, [read.candidateId])).some((p) => p.login === login);
   const finished = await store.finish(
     {
       ...read,
       ...(measured?.read ?? { filesInspected: null, coverageGap: 'unreadable' }),
+      ...(measured && gone && { loginMatched: false }),
       status,
       skillSignalsVersion: SKILL_SIGNALS_VERSION,
     },
@@ -778,7 +782,7 @@ async function storeSource(
     measured ? CHECK_METHOD : null,
     read.status,
     measured?.signals ?? [],
-    measured?.read.loginMatched && !read.githubLogin ? (login ?? undefined) : undefined,
+    measured?.read.loginMatched && fromProof && !gone ? login : undefined,
   );
   if (!finished) return { retryAt: null };
   // Stored before authors were recorded and skipped as known since: the same search names them now (AIV-P2-112).

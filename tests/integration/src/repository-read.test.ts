@@ -781,6 +781,29 @@ describe('Feature: A read takes the proven account only once its commits match (
     ).toEqual([{ login_from_proof: true }]);
   });
 
+  // SAFETY: mutation check: removed the proof recheck before store.finish -> this test failed
+  it('a proof deleted while GitHub is being read leaves no login on the read', async () => {
+    const who = await person('Kristine Dela Cruz Two');
+    const login = 'kristine-two-credalent-example';
+    repos.set('kristine-org-credalent-example/late', { commits: commits(6, { login }) });
+    const { sourceId } = await read(who, null, 'kristine-org-credalent-example', 'late');
+    await prove(who.id, sourceId, login, NOW);
+    github.use(
+      // Answers nothing, so the fixture's own handler serves the commits once the proof is gone.
+      http.get(
+        `${API}/repos/:owner/:repo/commits`,
+        async () => {
+          await admin.execute(sql`delete from evidence.github_proof_state where request_id in
+            (select request_id from evidence.github_proof where candidate_id = ${who.id})`);
+          return undefined;
+        },
+        { once: true },
+      ),
+    );
+    await reread(who.id, sourceId);
+    expect(await stored(sourceId)).toEqual({ github_login: null, login_matched: false });
+  });
+
   it.each([
     ['a measured repository', 'own-work', false],
     ['a fork', 'forked-work', true],

@@ -540,7 +540,7 @@ export function createEvidencePortal(config: {
       await enqueue(tx, outbox, EvidenceRecordedV1, {
         workspaceId,
         payload: { candidateId, sourceId, itemIds: [], githubProven: true },
-        dedupeKey: `proof:${requestId}`,
+        dedupeKey: `proof:${requestId}:${at.toISOString()}`,
         occurredAt: at,
       });
       await config.audit.record(
