@@ -30,12 +30,12 @@ module.exports = {
       assertMatrix: [
         ...Object.entries(scriptBudgetKb).map(([path, kb]) => ({
           matchingUrlPattern: `^${origin}${path}$`,
-          aggregationMethod: 'median-run',
+          aggregationMethod: 'median',
           assertions: budgets(kb),
         })),
         {
           matchingUrlPattern: '.*',
-          aggregationMethod: 'median-run',
+          aggregationMethod: 'median',
           assertions: budgets(Math.max(...Object.values(scriptBudgetKb))),
         },
       ],

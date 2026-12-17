@@ -35,7 +35,10 @@ async function open(context: BrowserContext, paths: string[]) {
       for (let path = queue.shift(); path; path = queue.shift()) {
         // One page can hang under load (AIV-P1-573); a second load finds it compiled.
         const load = () => page.goto(path, { timeout: 120_000 });
-        await load().catch(load);
+        await load().catch(() => {
+          console.warn(`warm.ts: ${path} did not load; trying once more`);
+          return load();
+        });
       }
       await page.close();
     }),
