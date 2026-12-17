@@ -94,8 +94,8 @@ import {
   type ExpansionQueuePorts,
 } from './application/profileExpansion.ts';
 import { evidenceStore } from './infrastructure/repository.ts';
-import { proofsFor } from './infrastructure/githubProofStore.ts';
-import { repositoryReadStore } from './infrastructure/repositoryReadStore.ts';
+import { proofStore, proofsFor } from './infrastructure/githubProofStore.ts';
+import { repositoryReadStore, onGitHubProof } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
 import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
 
@@ -497,6 +497,7 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
  * candidate and the files module come from the app's composition root, as the system.
  */
 export function createEvidencePortal(config: {
+  exchangeGitHubCode?: PortalPorts['exchange'];
   db: Db;
   readPerson: ReadPerson;
   readJobTitle: (tx: Tx, workspaceId: string, jobId: string) => Promise<string | null>;
@@ -518,6 +519,32 @@ export function createEvidencePortal(config: {
   return portalUseCases({
     ...outcomePorts(now),
     hash: hashToken,
+    proofStore,
+    newState: () => randomBytes(32).toString('base64url'),
+    exchange: config.exchangeGitHubCode ?? (async () => null),
+    async provenLogin(tx, request) {
+      if (!request.confirmedLogin || !request.loginSourceId) return null;
+      const proofs = await proofsFor(tx, request.workspaceId, request.candidateId);
+      return proofs.some((proof) => proof.login === request.confirmedLogin) ? request.confirmedLogin : null;
+    },
+    async publishProof({ tx, workspaceId, request }, sourceId, login, at) {
+      const { candidateId, id: requestId, jobId } = request;
+      await onGitHubProof(tx, workspaceId, candidateId, login, at);
+      await enqueue(tx, outbox, EvidenceRecordedV1, {
+        workspaceId,
+        payload: { candidateId, sourceId, itemIds: [], githubProven: true },
+        dedupeKey: `proof:${requestId}`,
+        occurredAt: at,
+      });
+      await config.audit.record(
+        { tx, workspaceId, actor: { type: 'system' } },
+        {
+          action: 'github_login.proven',
+          subject: { type: 'evidence_request', id: requestId },
+          after: { candidateId, jobId, requestId },
+        },
+      );
+    },
     findToken: (hash) =>
       db.transaction(async (tx) => {
         await tx.execute(sql`set local role aivera_public`);
