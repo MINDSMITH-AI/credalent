@@ -41,6 +41,7 @@ const searchSchema = z.object({
   items: z.array(z.object({ number: z.number().int().positive(), repository_url: z.url() })),
 });
 const pullSchema = z.object({ merged_at: z.iso.datetime().nullable(), merged_by: login.nullable() });
+const pullFilesSchema = z.array(z.object({ filename: z.string() })).max(PAGE);
 const tokenSchema = z.object({ token: z.string().min(1), expires_at: z.iso.datetime() });
 const resetSchema = z.coerce.number().int().positive();
 
@@ -198,6 +199,10 @@ export function createGitHub(config: GitHubConfig): GitHubPort {
     async pullRequest(owner, name, number) {
       const pr = await get(`${repo(owner, name)}/pulls/${number}`, pullSchema);
       return pr?.merged_at ? { mergedAt: new Date(pr.merged_at), mergedBy: pr.merged_by?.login ?? null } : null;
+    },
+    async pullRequestFiles(owner, name, number) {
+      const files = await get(`${repo(owner, name)}/pulls/${number}/files?per_page=${PAGE}`, pullFilesSchema);
+      return (files ?? []).map((file) => file.filename);
     },
   };
 }

@@ -3,7 +3,9 @@
 import type { UnusualContent } from '@credalent/ai';
 import { maskNotes } from './document.ts';
 import type { Strength } from './evidence.ts';
-import { SKILL_SIGNALS_VERSION } from './skill-signals/classify.ts';
+import { changedFileKinds, SKILL_SIGNALS_VERSION } from './skill-signals/classify.ts';
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** pending until read; `not_accessible` for a private or missing repository; `fork` when GitHub reports a fork. */
 export const REPOSITORY_READ_STATUSES = ['pending', 'read', 'not_accessible', 'fork'] as const;
@@ -253,13 +255,30 @@ export type MergedPullRequest = { repository: string; number: number; mergedAt: 
 
 export const isSelfMerged = (pr: MergedPullRequest, login: string) => pr.mergedBy?.toLowerCase() === login;
 
-export function mergedPullRequestExcerpt(pr: MergedPullRequest, login: string): string {
+/**
+ * "Pull request #212 to acme-ui/forms, merged on 2026-10-03 by forms-maintainer · changes Playwright test files (3
+ * files)": measured facts only (AIV-P1-192), never the pull request's title or description.
+ */
+export function mergedPullRequestExcerpt(pr: MergedPullRequest, login: string, changedPaths: readonly string[] = []) {
   const by = isSelfMerged(pr, login) ? 'the candidate (self-merged)' : (pr.mergedBy ?? 'an unknown account');
-  return `Pull request #${pr.number} to ${pr.repository}, merged on ${pr.mergedAt.toISOString().slice(0, 10)} by ${by}`;
+  const changes = changedFileKinds(changedPaths)
+    .map((k) => `${[k.skill, k.test ? 'test files' : 'files'].filter(Boolean).join(' ')} (${plural(k.files, 'file')})`)
+    .join(', ');
+  const base = `Pull request #${pr.number} to ${pr.repository}, merged on ${pr.mergedAt.toISOString().slice(0, 10)} by ${by}`;
+  return changes ? `${base} · changes ${changes}` : base;
 }
 
 export const MERGED_PULL_REQUEST_LIMIT =
   'Shows that a pull request was merged; does not show what the change contained or how closely it was reviewed.';
+/** A pull request a named maintainer merged, whose changed files were counted (AIV-P1-192). */
+export const MAINTAINER_MERGED_LIMIT =
+  'Shows that a maintainer accepted the change and which kinds of files it touched; does not show how closely it was reviewed.';
+
+/** The maintainer limit only when a named someone else merged it and some file kind was counted; else the plain one. */
+export const mergedPullRequestLimit = (pr: MergedPullRequest, login: string, changedPaths: readonly string[]) =>
+  pr.mergedBy !== null && !isSelfMerged(pr, login) && changedFileKinds(changedPaths).length > 0
+    ? MAINTAINER_MERGED_LIMIT
+    : MERGED_PULL_REQUEST_LIMIT;
 
 // Adapted from MIT-licensed code, © 2026 Santiago Fernández de Valderrama. Licence text: THIRD_PARTY_NOTICES.md.
 const STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
