@@ -48,6 +48,15 @@ export const person = candidates
     (t) => [
       unique('person_workspace_id_key').on(t.workspaceId, t.id),
       index('person_workspace_created_idx').on(t.workspaceId, t.createdAt, t.id),
+      // "All people" (searchPeople) counts and pages the people who are neither merged away nor archived; the count reads
+      // this index alone.
+      index('person_live_idx')
+        .on(t.workspaceId, t.createdAt, t.id)
+        .where(sql`${t.mergedIntoId} is null and ${t.archivedAt} is null`),
+      // Its search also looks in the records merged into a person, which are few.
+      index('person_merged_into_idx')
+        .on(t.workspaceId, t.mergedIntoId)
+        .where(sql`${t.mergedIntoId} is not null`),
       // Archived means a time, a member and a reason of 1 to 500 characters, together (ARCHIVE_REASON_MAX).
       check(
         'person_archived_check',

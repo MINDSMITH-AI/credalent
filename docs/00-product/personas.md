@@ -95,3 +95,7 @@ The canvas of 22 Nov 2026 renamed two people (AIV-P1-109): the candidate once ca
 Used only by [`tests/ranking-benchmark/`](../../tests/ranking-benchmark/README.md); `pnpm db:seed` does not load them. Listed by name, with no notes, so a recruiter can rank them blind.
 
 Abdullah Bahr, Adel Haroun, Ahmed Fawzi, Aisha Bello, Amira Zahran, Benedict Osei, Bianca Popescu, Bilal Sheikh, Carmen Ortega, Chidi Okafor, Claire Dubois, Dalia Kassem, Devika Sundaram, Emre Yildiz, Farhan Mirza, Faris Jaber, Grace Mwangi, Hamza Qasim, Ingrid Solberg, Jasmine Fernando, Jonas Weber, Julien Moreau, Kabir Malhotra, Liza Villanueva, Mariam Suleiman, Marwan Atallah (مروان عطالله), Meera Krishnan, Nikhil Bhatt, Nisreen Obeid, Pavel Sokolov, Rasha Idris, Reem Shaheen, Ruslan Bekov, Salim Darwish, Shreya Kapoor, Sofia Lindqvist, Tamer Shalaby, Victor Almeida, Wei Ling Tan, Yasmin Tawfik.
+
+## Numbered people in the volume seed
+
+[`tests/integration/fixtures/list-query-plans.sql`](../../tests/integration/fixtures/list-query-plans.sql) fills a test database with 20,000 applicants named by number ("Candidate 12", `candidate12@example.com`), with "Member 3", "Client 4" and "Agency 1" beside them. They exist only in that test; `pnpm db:seed` does not load them.
