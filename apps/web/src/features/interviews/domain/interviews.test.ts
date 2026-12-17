@@ -153,6 +153,21 @@ describe('scorecardDue (AIV-P1-489: one rule for the sidebar, Interviews and My 
       false,
     );
   });
+  // A panel guest has an interview of their own on the round (AIV-P1-281), so the one rule counts theirs for them only.
+  it('counts a panel guest’s own scorecard for the guest once, not for the primary interviewer, and not after it is in (AIV-P1-527)', () => {
+    const round = [
+      { interviewerUserId: 'u-primary', status: 'scorecard_due' as const, scheduledAt: at },
+      { interviewerUserId: 'u-guest', status: 'scorecard_due' as const, scheduledAt: at },
+    ];
+    expect(round.filter((i) => scorecardDue(i, 'u-guest'))).toHaveLength(1);
+    expect(round.filter((i) => scorecardDue(i, 'u-primary'))).toHaveLength(1);
+    expect(round.filter((i) => scorecardDue(i, 'u-guest'))[0]).toBe(round[1]);
+    const submitted = [
+      round[0] as (typeof round)[number],
+      { ...(round[1] as (typeof round)[number]), status: 'completed' as const },
+    ];
+    expect(submitted.filter((i) => scorecardDue(i, 'u-guest'))).toHaveLength(0);
+  });
   it('is not due while the interview is running at its time ("Up next", not "Waiting on you")', () => {
     expect(scorecardDue({ ...mine, status: 'in_progress', scheduledAt: at }, 'u-me')).toBe(false);
   });

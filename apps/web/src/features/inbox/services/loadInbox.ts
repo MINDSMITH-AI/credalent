@@ -3,6 +3,7 @@ import { worthYourTime } from '@credalent/assessment';
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
+import { loadLiveJobCounts } from '@/features/ranking/server.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
@@ -51,9 +52,10 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
         ...(rubric && { competencyNames: new Map(rubric.competencies.map((c) => [c.id, c.name])) }),
       });
     }
-    return loaded;
+    // The page's "In N jobs"; the sidebar's count reads rows only, so it skips the extra reads.
+    return { loaded, live: needsLook ? await loadLiveJobCounts(ctx) : {} };
   });
-  return result && toInbox(result.value, worthYourTime);
+  return result && toInbox(result.value.loaded, worthYourTime, result.value.live);
 }
 
 /**

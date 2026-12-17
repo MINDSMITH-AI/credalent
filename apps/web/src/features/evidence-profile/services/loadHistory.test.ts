@@ -43,6 +43,7 @@ describe('loadRoles', () => {
   it('lists the visible jobs the person applied to, each with its fit, and counts every visible job', async () => {
     expect(await loadRoles(SARA)).toEqual({
       total: 3,
+      applied: 2,
       jobs: [
         {
           jobId: 'j-ai',

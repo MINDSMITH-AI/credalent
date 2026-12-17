@@ -11,6 +11,10 @@ const HUDA = '0190d4a2-0000-7000-8000-0000000000a2';
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const ctx = {};
 const evidence = vi.hoisted(() => ({ runFirstPass: vi.fn() }));
+const assessment = vi.hoisted(() => ({
+  listFirstPasses: vi.fn(async (): Promise<unknown> => ({ status: 'ready', firstPasses: [] })),
+}));
+vi.mock('@/server/assessment', () => ({ getAssessment: () => assessment }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
@@ -25,7 +29,10 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  assessment.listFirstPasses.mockResolvedValue({ status: 'ready', firstPasses: [] });
+});
 
 const targets = [
   { candidateId: OMAR, jobId: JOB },
@@ -42,6 +49,27 @@ describe('the Inbox "Run first pass on N" action', () => {
     } finally {
       info.mockRestore();
     }
+  });
+
+  // AIV-P1-496: confirming twice, or confirming after the first pass was stored, queues and audits nothing again.
+  // SAFETY: mutation check: queued every target, stored first passes included -> this test failed (evidence ran twice)
+  it('leaves out a person whose first pass is stored since the preview, and runs nothing when none is left', async () => {
+    assessment.listFirstPasses.mockResolvedValue({ status: 'ready', firstPasses: [{ candidateId: OMAR }] });
+    expect(await runFirstPass({ targets })).toEqual({ ok: true });
+    expect(evidence.runFirstPass).toHaveBeenCalledExactlyOnceWith(ctx, [{ candidateId: HUDA, jobId: JOB }]);
+    evidence.runFirstPass.mockClear();
+    assessment.listFirstPasses.mockResolvedValue({
+      status: 'ready',
+      firstPasses: [{ candidateId: OMAR }, { candidateId: HUDA }],
+    });
+    expect(await runFirstPass({ targets })).toEqual({ ok: true });
+    expect(evidence.runFirstPass).not.toHaveBeenCalled();
+  });
+
+  it('a hiring owner without the job is refused by the first-pass read, so nothing runs', async () => {
+    assessment.listFirstPasses.mockRejectedValueOnce(new ForbiddenError());
+    await expect(runFirstPass({ targets })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(evidence.runFirstPass).not.toHaveBeenCalled();
   });
 
   it.each([

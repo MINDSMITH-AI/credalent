@@ -79,7 +79,7 @@ describe('People', () => {
   });
 
   it('shows the empty state with "Add a job" and no tabs', () => {
-    show(view({ jobs: [], people: [] }));
+    show(view({ jobs: [], live: {}, people: [] }));
     expect(screen.getByText('No one in a live process yet')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add a job' }).getAttribute('href')).toBe('/app/jobs/new');
     expect(screen.queryByRole('radiogroup')).toBeNull();

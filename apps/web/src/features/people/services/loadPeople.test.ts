@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => ({
   ranking: vi.fn(),
   packs: vi.fn(async (_ctx: unknown, _jobId: string): Promise<unknown[]> => []),
 }));
+vi.mock('@/features/ranking/server.ts', () => ({ loadLiveJobCounts: async () => ({ 'p-sara': 3 }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: fake.workspace,
   workspaceTimeZone: async () => 'Asia/Dubai',
@@ -75,6 +76,8 @@ describe('loadPeople', () => {
     expect(data?.people).toHaveLength(1);
     expect(data?.people[0]?.job).toMatchObject({ jobTitle: 'Senior AI Engineer', row: { inPack: true } });
     expect(data?.people[0]?.others.map((j) => j.jobTitle)).toEqual(['Staff Backend Engineer']);
+    // AIV-P1-527: "In N jobs" counts live applications in every job, not only the assessed ones listed.
+    expect(data?.people[0]?.liveJobs).toBe(3);
   });
 
   // SAFETY: mutation check: dropped .filter(inLiveView) in loadPeople -> this test failed (Sara listed)

@@ -1,3 +1,4 @@
+import { assertJobOpen } from '@credalent/jobs';
 import {
   BudgetExceeded,
   ContentFiltered,
@@ -205,6 +206,8 @@ export function cvParseUseCases(
       // them for it (AGENTS.md 1.3). retryMapping needs no such check: a failure is only recorded for an application.
       if (!job) throw new EvidenceError('not_found');
       await authorize(ctx, 'candidate.create', job);
+      // A closed job takes no first pass (AIV-P1-478): it adds a score nobody asked for. A re-assess of a scored row stays.
+      if (reason === 'first-pass') assertJobOpen(job);
     }
     const queued: { candidateId: string; jobId: string; failed: boolean }[] = [];
     const store = mappingStoreFor(ctx.tx);

@@ -30,6 +30,17 @@ test('Scenario: The seeded workspace draws a card per active job', async ({ page
   await expectAccessible(page);
 });
 
+// AIV-P1-527: the header line counts jobs, and its "Needs your action" is the cards that say so.
+test('Scenario: The jobs list says how much needs me, in jobs', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/jobs');
+  const needs = await page.getByRole('article').filter({ hasText: 'Needs your action' }).count();
+  await expect(page.getByText('All 5', { exact: true })).toBeVisible();
+  await expect(page.getByText(`Needs your action ${needs}`, { exact: true })).toBeVisible();
+  if (needs > 0) await expect(page.getByText(new RegExp(`^\\d+ things? to do across ${needs} jobs?$`))).toBeVisible();
+  await expectAccessible(page);
+});
+
 // AIV-P1-489 "Next actions are links on the jobs list": each card's next step goes where the desk's does.
 test("Scenario: A job card's next action is a link", async ({ page }) => {
   await signIn(page, { email: AP });

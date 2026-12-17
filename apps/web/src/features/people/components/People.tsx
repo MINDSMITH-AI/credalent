@@ -234,11 +234,11 @@ function JobCell({ row }: { row: PersonRow }) {
   return (
     <>
       <span className="font-bold">{row.job.jobTitle}</span>
-      {row.others.length > 0 && (
+      {row.liveJobs > 1 && (
         <details className="text-meta text-text-2">
           <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">
             <Chip tone="info" icon={<PeopleIcon />}>
-              {t('people.inJobs', { count: row.others.length + 1 })}
+              {t('people.inJobs', { count: row.liveJobs })}
             </Chip>
           </summary>
           <ul className="mt-1 flex flex-col gap-1">

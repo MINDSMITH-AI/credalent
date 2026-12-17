@@ -17,6 +17,7 @@ import { needingEvidence } from '@/features/ranking/domain/simple.ts';
 import { useChooseController } from '@/features/ranking/hooks/useChooseController.ts';
 import { useDuplicatesController } from '@/features/ranking/hooks/useDuplicatesController.ts';
 import { usePackController } from '@/features/ranking/hooks/usePackController.ts';
+import { useRunFirstPassController } from '@/features/ranking/hooks/useRunFirstPassController.ts';
 import { useRankingController } from '@/features/ranking/hooks/useRankingController.ts';
 import { dropInviteFromUrl } from '@/features/ranking/services/selectionUrl.ts';
 import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
@@ -44,6 +45,7 @@ export function Ranking({
   );
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
+  const firstPass = useRunFirstPassController();
   // Removed applications (AIV-P1-465) leave the summary and its counts; the table's Stage filter shows them.
   const live = liveRows(data.rows);
   const target = (row: (typeof data.rows)[number]) => ({
@@ -145,6 +147,21 @@ export function Ranking({
         }
         // A row offers "Try again" only where the server put a retry on its CV (admins and recruiters).
         retry={retry}
+        firstPass={
+          data.rows.some((row) => row.firstPass)
+            ? {
+                ...firstPass,
+                onOpen: (person) => {
+                  // One preview at a time: one Confirm button in the view (AGENTS.md 4).
+                  choose.onCancel();
+                  pack.onCancel();
+                  request.onCancel();
+                  removal.onCancel();
+                  firstPass.onOpen(person);
+                },
+              }
+            : undefined
+        }
         remove={
           data.canRemove
             ? {

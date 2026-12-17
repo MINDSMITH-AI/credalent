@@ -18,6 +18,7 @@ const fake = vi.hoisted(() => ({
   detect: vi.fn(async (): Promise<unknown[]> => []),
   preview: vi.fn(),
   jobs: vi.fn(),
+  job: vi.fn(async (): Promise<{ title: string; stage?: string }> => ({ title: 'Senior AI Engineer' })),
   packs: vi.fn(async (): Promise<unknown[]> => []),
   statuses: vi.fn(async (_ctx: unknown, _jobId: string, _ids: string[]): Promise<unknown[]> => []),
   fileNames: vi.fn(async (_ctx: unknown, _ids: string[]) => new Map<string, string>()),
@@ -40,7 +41,7 @@ vi.mock('@/server/files', () => ({ getFiles: () => ({ files: { fileNames: fake.f
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: fake.interviews }) }));
 vi.mock('@/server/jobs', () => ({
   getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
-  getJobs: () => ({ listJobs: fake.jobs, getJob: async () => ({ title: 'Senior AI Engineer' }) }),
+  getJobs: () => ({ listJobs: fake.jobs, getJob: fake.job }),
 }));
 vi.mock('@/server/people', () => ({
   getCandidates: () => ({ detectDuplicates: fake.detect, previewMerge: fake.preview }),
@@ -73,6 +74,23 @@ const unnamed = (n: number) => ({
   displayName: 'Unnamed applicant',
 });
 const cv = (status: string, fileId: string | null = null) => ({ sourceId: `s-${status}`, fileId, status });
+
+// AIV-P1-496: a CV read (p2), one still being read (p3) and a removed application (p4).
+const arrangeFirstPass = () => {
+  fake.list.mockResolvedValue([sara, unnamed(2), unnamed(3), { ...unnamed(4), stage: 'removed' }]);
+  fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [ranked] });
+  fake.rubric.mockResolvedValue(rubric(VERSION));
+  fake.statuses.mockResolvedValue([
+    { candidateId: 'p2', cv: cv('parsed'), mappingFailed: null },
+    { candidateId: 'p3', cv: cv('pending', '0190d4a2-0000-7000-8000-0000000000f2'), mappingFailed: null },
+    { candidateId: 'p4', cv: cv('parsed'), mappingFailed: null },
+  ]);
+};
+const firstPassTargets = async () => {
+  const data = await loadRanking(JOB);
+  if (!data || data === 'notFound') throw new Error('no ranking');
+  return data.rows.flatMap((row) => row.firstPass ?? []);
+};
 
 describe('loadRanking: each row says its own status while CVs are read (AIV-P1-165 §7)', () => {
   const FILE = '0190d4a2-0000-7000-8000-0000000000f1';
@@ -161,6 +179,28 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     expect(data.rows.filter((row) => row.reassess).map((row) => row.reassess)).toEqual([
       { kind: 'reassess', candidateId: 'p1', jobId: JOB },
     ]);
+  });
+
+  // AIV-P1-496: "Run first pass" is the CV read and not assessed yet, on an open job, for who may act.
+  describe('Run first pass', () => {
+    it('is offered for a CV read with no first pass: not for a scored row, a CV still being read or a removed one', async () => {
+      arrangeFirstPass();
+      expect(await firstPassTargets()).toEqual([{ candidateId: 'p2', jobId: JOB }]);
+    });
+
+    // SAFETY: mutation check: dropped `open &&` from the firstPass condition -> this test failed (a closed job offered it)
+    it('is not offered on a closed job', async () => {
+      arrangeFirstPass();
+      fake.job.mockResolvedValueOnce({ title: 'Senior AI Engineer', stage: 'closed' });
+      expect(await firstPassTargets()).toEqual([]);
+    });
+
+    // SAFETY: mutation check: dropped `mayReassess &&` from the firstPass condition -> this test failed
+    it.each(['hiring_owner', 'interviewer'])('is not offered to a %s', async (role) => {
+      arrangeFirstPass();
+      ctx.role = role;
+      expect(await firstPassTargets()).toEqual([]);
+    });
   });
 
   it('before the scoring guide is approved a read CV waits for approval, and nothing is "assessing"', async () => {

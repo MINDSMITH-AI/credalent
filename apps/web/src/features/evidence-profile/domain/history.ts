@@ -154,6 +154,8 @@ export type RoleFit =
 export type RolesView = {
   /** How many jobs the member may see: "They applied to 2 of your 5." */
   total: number;
+  /** The jobs they have a live application on (AIV-P1-527): a removed or withdrawn one is listed but not counted. */
+  applied: number;
   jobs: { jobId: string; title: string; href: string; fit: RoleFit; best: boolean }[];
 };
 
@@ -165,6 +167,7 @@ export function rolesView(
   candidateId: string,
   total: number,
   jobs: readonly { jobId: string; title: string; fit: RoleFit }[],
+  applied: number = jobs.length,
 ): RolesView {
   const scored = jobs.filter((j) => j.fit.status === 'scored');
   const best = scored.length < 2 ? null : scored.reduce((a, b) => (backed(b) > backed(a) ? b : a));
@@ -172,6 +175,7 @@ export function rolesView(
   const top = best && backed(best) > 0 ? best : null;
   return {
     total,
+    applied,
     jobs: jobs.map((j) => ({ ...j, href: profileHref(candidateId, j.jobId), best: j === top })),
   };
 }

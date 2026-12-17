@@ -8,7 +8,7 @@ import { suggestion, type Suggestion } from './simple.ts';
 import type { BulkActionId } from './selection.ts';
 
 /** Removed from the job by a person (AIV-P1-465) or withdrawn by the candidate (AIV-P3-014): off the job's ranking. */
-const offJob = (stage: Stage) => stage === 'removed' || stage === 'withdrawn';
+export const offJob = (stage: Stage) => stage === 'removed' || stage === 'withdrawn';
 
 /**
  * An assessed candidate's figures, with the missing critical competencies and the competencies a Round 1 interview
@@ -71,6 +71,11 @@ export type CandidateRow = {
   interview?: RowInterview;
   /** Not yet scored: where the CV is, so the row says why (AIV-P1-165 §7). */
   cv?: CvView;
+  /**
+   * Not scored, its CV read and the job open, for an admin or recruiter: what "Run first pass" runs (AIV-P1-496; the
+   * server decides who gets it, AGENTS.md 1.3).
+   */
+  firstPass?: { candidateId: string; jobId: string };
   /** Scored, for an admin or recruiter: what "Re-assess" re-runs (the server decides who gets it, AGENTS.md 1.3). */
   reassess?: RetryTarget;
   /**
@@ -273,6 +278,16 @@ export function onJobRanking<R extends { candidateId: string; rank: number }>(
  */
 export const listedCount = (applicants: readonly { stage: Stage }[]) =>
   applicants.filter((a) => !offJob(a.stage)).length;
+
+/**
+ * "In N jobs" (AIV-P1-527): each person's live applications, across the jobs the caller read. Candidates, the Inbox and
+ * the profile's "Across your jobs" all count this way; a removed or withdrawn application is not in the figure.
+ */
+export const liveJobCounts = (applications: readonly { personId: string; stage: Stage }[]) => {
+  const counts: Record<string, number> = {};
+  for (const { personId, stage } of applications) if (!offJob(stage)) counts[personId] = (counts[personId] ?? 0) + 1;
+  return counts;
+};
 
 /**
  * Each claims-only band's first and last positions in the job's ranking, by the band's `from` (AIV-P1-244,

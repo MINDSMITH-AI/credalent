@@ -12,6 +12,8 @@ const fake = vi.hoisted(() => ({
   requests: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
   rubric: vi.fn(async (..._args: unknown[]) => ({ competencies: [{ id: 'c1', name: 'Test automation design' }] })),
 }));
+// The live-application counts have their own test (features/ranking/services/liveJobCounts.test.ts).
+vi.mock('@/features/ranking/server.ts', () => ({ loadLiveJobCounts: async () => ({ 'p-fatima': 3 }) }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ listJobs: fake.jobs }),
@@ -79,6 +81,9 @@ describe('loadInbox', () => {
     const data = await loadInbox({ needsLook: true });
     expect(fake.cvs.mock.calls.map(([, jobId, ids]) => [jobId, ids])).toEqual([['j-qa', ['p-fatima']]]);
     expect(data?.rows[0]?.needsLook).toBe(true);
+    // AIV-P1-527: the page's "In N jobs" is the person's live applications everywhere; the sidebar's count skips the read.
+    expect(data?.rows[0]?.jobs).toBe(3);
+    expect((await loadInbox())?.rows[0]?.jobs).toBe(1);
   });
 
   it('names the must-haves from the approved scoring guide; the sidebar count reads no guide', async () => {

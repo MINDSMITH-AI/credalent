@@ -5,6 +5,7 @@ import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { currentInterviewsOf } from '@/features/application-state';
+import { loadLiveJobCounts } from '@/features/ranking/server.ts';
 import { toCandidateRows, withInterview } from '@/features/ranking/domain/ranking.ts';
 import { inLiveView, toPeople, type PeopleData } from '../domain/people.ts';
 
@@ -36,7 +37,7 @@ export async function loadPeople(): Promise<PeopleData | null> {
         .filter(inLiveView);
       lists.push({ id: job.id, title: job.title, rows });
     }
-    return lists;
+    return { lists, live: await loadLiveJobCounts(ctx) };
   });
-  return result && toPeople(result.value);
+  return result && toPeople(result.value.lists, result.value.live);
 }

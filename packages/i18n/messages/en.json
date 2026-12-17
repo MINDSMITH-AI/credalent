@@ -1811,6 +1811,11 @@
     "city": "{city} time"
   },
   "jobsList": {
+    "action": {
+      "all": "All {count}",
+      "needs": "Needs your action {count}",
+      "things": "{things, plural, one {# thing} other {# things}} to do across {jobs, plural, one {# job} other {# jobs}}"
+    },
     "add": "Add a job",
     "import": "Add CVs",
     "caption": "Jobs",
@@ -5815,6 +5820,17 @@
     },
     "archived": "Archived",
     "emptyNotAssessed": "No one is assessed for this job yet.",
+    "firstPass": {
+      "run": "Run first pass",
+      "runFor": "Run first pass for {name}",
+      "title": "Run the first pass on {name}",
+      "body": "Credalent reads their CV against the job’s scoring guide and scores only what it can cite. No one is moved, rejected or contacted.",
+      "confirm": "Run first pass",
+      "pending": "Starting…",
+      "cancel": "Cancel",
+      "failed": "The first pass could not start.",
+      "queued": "First pass started. The row updates when it is done."
+    },
     "notAssessed": {
       "count": "{count, number} not assessed yet",
       "label": "Not assessed yet"

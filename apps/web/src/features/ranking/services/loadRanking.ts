@@ -17,7 +17,7 @@ import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { cvView, IN_PROGRESS, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
-import { toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
+import { offJob, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
 
 /**
@@ -166,6 +166,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         interviews,
         cvs,
         mayReassess: mayAct(ctx),
+        open,
         jobTitle,
       };
       if (ranking.status === 'awaiting_rubric') return { ...base, names: new Map<string, string>() };
@@ -187,8 +188,19 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       return { ...base, ranking, names, packs, competencies };
     });
     if (!result) return null;
-    const { applicants, ranking, names, duplicates, bulkActions, interviews, cvs, mayReassess, jobTitle, removers } =
-      result.value;
+    const {
+      applicants,
+      ranking,
+      names,
+      duplicates,
+      bulkActions,
+      interviews,
+      cvs,
+      mayReassess,
+      open,
+      jobTitle,
+      removers,
+    } = result.value;
     const packs = 'packs' in result.value ? result.value.packs : [];
     const competencies = 'competencies' in result.value ? result.value.competencies : undefined;
     const inPack = new Set(packs.flatMap((p) => p.candidateIds));
@@ -212,9 +224,21 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const cv = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
         const reassess =
           row.score && mayReassess ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } } : {};
+        // "Run first pass" for a CV read and not assessed yet, on an open job, for those who may act (AIV-P1-496).
+        const firstPass =
+          open && mayReassess && cv?.cv.state === 'assessing' && !offJob(row.stage)
+            ? { firstPass: { candidateId: row.personId, jobId } }
+            : {};
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
         return withInterview(
-          { ...row, ...(inPack.has(row.personId) && { inPack: true as const }), ...cv, ...reassess, ...removal },
+          {
+            ...row,
+            ...(inPack.has(row.personId) && { inPack: true as const }),
+            ...cv,
+            ...reassess,
+            ...firstPass,
+            ...removal,
+          },
           interviews,
         );
       }),
