@@ -4,7 +4,7 @@ import { forbidden, notFound } from 'next/navigation';
 import { ChooseJob } from '@/features/evidence-profile/components/ChooseJob.tsx';
 import { interviewAction, neighbours, offers } from '@/features/evidence-profile/domain/actions.ts';
 import { weakestTwo } from '@/features/evidence-profile/domain/simple.ts';
-import { loadHistory } from '@/features/evidence-profile/services/loadHistory.ts';
+import { loadHistory, loadRoles } from '@/features/evidence-profile/services/loadHistory.ts';
 import { loadNotes } from '@/features/evidence-profile/services/loadNotes.ts';
 import { loadProfile } from '@/features/evidence-profile/services/loadProfile.ts';
 import { loadProbes, loadQuestions } from '@/features/evidence-profile/services/loadQuestions.ts';
@@ -17,7 +17,6 @@ import { outboundOn } from '@/server/notifications';
 import { cache, Suspense } from 'react';
 import { z } from 'zod';
 import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
-import { loadRolesOnce } from './loadRolesOnce.ts';
 import { ProfileAnswers } from './ProfileAnswers.tsx';
 import { ProfileEmails } from './ProfileEmails.tsx';
 import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
@@ -25,6 +24,7 @@ import { ProfileNotes } from './ProfileNotes.tsx';
 import { ProfileQuestions } from './ProfileQuestions.tsx';
 
 const profileOnce = cache(loadProfile);
+const rolesOnce = cache(loadRoles);
 
 // The title names the page, never the person: it reaches the browser's history (AGENTS.md 1.2). A 404 is decided here
 // too, from the same cached reads as the page: Next keeps this title over the not-found page's own otherwise.
@@ -36,8 +36,7 @@ export const generateMetadata = async ({
   const { job } = await searchParams;
   if (typeof job === 'string') {
     if ((await profileOnce(candidateId, job)) === 'notFound') notFound();
-  } else if (!z.uuid().safeParse(candidateId).success || (await loadRolesOnce(candidateId))?.jobs.length === 0)
-    notFound();
+  } else if (!z.uuid().safeParse(candidateId).success || (await rolesOnce(candidateId))?.jobs.length === 0) notFound();
   return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidateProfile.title') };
 };
 
@@ -54,7 +53,7 @@ export default async function CandidateProfilePage({
   // AIV-P1-495: no job in the address asks which one; loadRoles lists only the jobs the member may see, none is a 404.
   if (typeof job !== 'string') {
     if (!z.uuid().safeParse(candidateId).success) notFound();
-    const [roles, t] = await Promise.all([loadRolesOnce(candidateId), getTranslations(defaultLocale, defaultTimeZone)]);
+    const [roles, t] = await Promise.all([rolesOnce(candidateId), getTranslations(defaultLocale, defaultTimeZone)]);
     if (!roles) return null;
     if (roles.jobs.length === 0) notFound();
     return (
@@ -108,7 +107,7 @@ export default async function CandidateProfilePage({
       next={next}
       // Read only after the profile's own checks passed (AIV-P1-046); each read authorises its jobs again.
       history={await loadHistory(candidateId, profile.jobId)}
-      roles={await loadRolesOnce(candidateId)}
+      roles={await rolesOnce(candidateId)}
       openRequest={request === 'open'}
       // "Answers to your request" (AIV-P1-276): streamed in, so the profile never waits on it.
       answers={

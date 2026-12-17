@@ -110,7 +110,7 @@ test('Scenario: Interviewers do not see other candidates evidence', async ({ pag
   // The page streams behind its loading state, so the refusal is the 403 page's content, not the response status.
   const response = await page.goto(`/app/jobs/${jobId}/evidence`);
   // SAFETY: mutation check: `evidence.matrix` replaced by `candidate.view` in assessment's evidenceByCompetency -> this test failed (the matrix rendered)
-  await expect(page.getByText('You do not have access to this')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Evidence by candidate, biggest gap first' })).toHaveCount(0);
   expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Omar Al Suwaidi/);
   // The job itself stays open to them: only the other candidates' evidence is refused.

@@ -20,7 +20,7 @@ import { syntheticUser } from './workspaces.ts';
 test.describe.configure({ mode: 'serial' });
 
 const LINE = 'See a filled job in the demo workspace Meridian Talent';
-const FORBIDDEN = 'You do not have access to this';
+const FORBIDDEN = 'Ask your workspace admin.';
 const stamp = Date.now();
 const salma = `salma.pilot+${stamp}@example.com`;
 const basil = `basil.pilot+${stamp}@example.com`;
@@ -151,10 +151,10 @@ test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   expect(response.headers()['x-action-redirect']).toBe('/no-access;push');
   await expect(page).toHaveURL(/\/no-access$/);
   await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
-  await expect(page.getByText(FORBIDDEN)).toBeVisible();
+  await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
   // The page it landed on answers 403, and the address bar and browser storage name neither workspace.
   expect((await page.reload())?.status()).toBe(403);
-  await expect(page.getByText(FORBIDDEN)).toBeVisible();
+  await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
   expect(page.url()).not.toMatch(/Meridian|Pilot|[0-9a-f]{8}-[0-9a-f]{4}-/i);
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toMatch(/Meridian|Pilot Hiring|[0-9a-f]{8}-[0-9a-f]{4}-/i);

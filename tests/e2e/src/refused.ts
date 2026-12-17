@@ -57,7 +57,7 @@ export async function expectRefused(page: Page, email: string, query: SQL, act: 
     await act();
     const { 'x-action-redirect': redirect } = await (await action).allHeaders();
     expect(await stored(query)).toEqual(before);
-    await expect(page.getByText('You do not have access to this')).toBeVisible();
+    await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
     expect(redirect).toBe('/no-access;push');
     expect(page.url()).toBe(new URL('/no-access', page.url()).href);

@@ -660,7 +660,7 @@ test('Scenario: An interviewer not on the job sees nothing: 403, and no reposito
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'noor.panel@example.com' });
   const response = await page.goto(maria.pathname + maria.search);
-  await expect(page.getByText('You do not have access to this')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   // The suffix's words ship in every page's message catalogue, so the chip is checked by its path and its list.
   expect(await response?.text()).not.toMatch(
     /rag-notebook|vector-cache|maria-credalent-example|github\.com\/…|Maria Santos/,
@@ -730,7 +730,7 @@ test('a hiring owner not granted the job gets the 403 page, not the profile', as
   // Hana is a hiring owner in "Demo" with no grant on Senior AI Engineer (seed.ts).
   await signIn(page, { email: 'hana.owner@example.com' });
   await page.goto(sara);
-  await expect(page.getByText('You do not have access to this')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
   // AIV-P1-257 "Readers outside the job see nothing": no competency and no needed-level row.
   await expect(page.getByRole('article')).toHaveCount(0);

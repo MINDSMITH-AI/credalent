@@ -205,7 +205,7 @@ test('Scenario: A member without the job is refused on the server, on Compare an
   for (const path of [address.pathname + address.search, `/app/jobs/${jobId}/calibrate`]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(403);
-    await expect(page.getByText('You do not have access to this')).toBeVisible({
+    await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
     expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Arjun Menon|Huda Al Mansoori/);

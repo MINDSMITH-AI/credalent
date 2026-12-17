@@ -22,7 +22,7 @@ const openMenu = (page: Page, current: string) =>
     await expect(menu(page)).toBeVisible({ timeout: 500 });
   }).toPass();
 
-const FORBIDDEN = 'You do not have access to this';
+const FORBIDDEN = 'Ask your workspace admin.';
 const onDb = async <T>(fn: (db: ReturnType<typeof createDb>) => Promise<T>) => {
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -119,10 +119,10 @@ test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
     expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
     await expect(page).toHaveURL(/\/no-access$/);
     await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
-    await expect(page.getByText(FORBIDDEN)).toBeVisible();
+    await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
     // The page it landed on answers 403; no workspace id or name in the address bar or browser storage.
     expect((await page.reload())?.status()).toBe(403);
-    await expect(page.getByText(FORBIDDEN)).toBeVisible();
+    await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
     expect(page.url()).not.toMatch(/Cedar|Yara|[0-9a-f]{8}-[0-9a-f]{4}-/i);
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     expect(stored).not.toMatch(/Cedar|Yara|[0-9a-f]{8}-[0-9a-f]{4}-/i);
