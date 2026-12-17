@@ -244,6 +244,8 @@ test('Scenario: "Use another account" signs in as another account and returns to
     if (sent.isNavigationRequest()) urls.push(decodeURIComponent(sent.url()));
   });
   const nadia = `nadia+consent-new-${Date.now()}@example.com`;
+  // Its own caller address: past 10 email checks a minute a new address is sent to the tenant with it as the hint.
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.201' });
   await page.goto(authorizeUrl(baseURL ?? ''));
   await signIn(page, { email: nadia });
   await expect(page.getByRole('heading', { level: 1, name: CONSENT_HEADING })).toBeVisible();
