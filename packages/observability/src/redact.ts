@@ -131,8 +131,13 @@ const ALLOWED = [
   'credalent.error.route',
   'credalent.error.surface',
   'credalent.error.build',
-  // A failed query's PostgreSQL error code (SQLSTATE), pattern-checked by `sqlState` in this package; never the message.
-  'credalent.db.sqlstate',
+  // A database error's SQLSTATE and the names of what it concerns (AIV-P1-552), pattern-checked by `dbFields` in this
+  // package; never its message, detail, hint, where or parameters, which can repeat a row's values.
+  'db.code',
+  'db.constraint',
+  'db.table',
+  'db.schema',
+  'db.routine',
   // The HMAC of an email's recipient (AIV-P0-017): the only form of an address that may be logged.
   'notifications.recipient_hash',
   // The HMAC of a website visitor's address on a team-inbox email (AIV-P5-014), the only form of it that may be logged.

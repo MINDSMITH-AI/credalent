@@ -74,7 +74,7 @@ export async function acknowledgeUnhandled(delivery: Delivery): Promise<void> {
   await delivery.complete();
 }
 
-/** Messages one receiver handles at once. */
+/** Messages one receiver handles at once. More are in flight than the worker has connections: `slots` in main.ts. */
 export const MAX_CONCURRENT_CALLS = 4;
 
 /**
@@ -83,13 +83,6 @@ export const MAX_CONCURRENT_CALLS = 4;
  * message whose lock lapses is redelivered while its first copy still runs.
  */
 export const MAX_LOCK_RENEWAL_MS = 15 * 60_000;
-
-/**
- * The consumer pool's size: one connection for each message in flight (a handler holds one at a time, in short
- * transactions), and two spare for a worker pass that needs one beside them. The AI token budget and the readiness
- * probe have pools of their own.
- */
-export const poolSize = (receivers: number) => receivers * MAX_CONCURRENT_CALLS + 2;
 
 /** A receiver on `queue` that renews each message's lock for `MAX_LOCK_RENEWAL_MS`. */
 export const openReceiver = (bus: Pick<ServiceBusClient, 'createReceiver'>, queue: string) =>

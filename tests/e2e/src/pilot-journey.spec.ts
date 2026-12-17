@@ -258,6 +258,7 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
     ).toBeVisible({ timeout: 2000 }),
   );
   const clearly = page.getByRole('radio', { name: t('scorecard.ratings.clearly_shown') }).first();
+  await hydrated(clearly);
   await expect(async () => {
     await clearly.focus();
     await page.keyboard.press('Space');
@@ -318,6 +319,7 @@ test('The whole pilot path, with axe clean, and nothing is sent', async ({ page 
         name: t(`decisionPack.record.options.${option}`, { round: t('interviews.roundNumber', { n: 2 }) }),
       });
     await expect(radio).toBeEnabled();
+    await hydrated(radio);
     await expect(async () => {
       await radio.focus();
       await page.keyboard.press('Space');

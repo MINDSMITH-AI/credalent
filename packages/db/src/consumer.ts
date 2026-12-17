@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { log, meter } from '@credalent/observability';
+import { dbFields, log, meter } from '@credalent/observability';
 import { propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import { and, eq } from 'drizzle-orm';
-import type { Db, Tx } from './client.ts';
+import { PoolTimeoutError, type Db, type Tx } from './client.ts';
 import { envelopeSchema, type Envelope, type EventDefinition, type InboxTable } from './outbox.ts';
 import { backoffMs } from './relay.ts';
 import { withWorkspace } from './withWorkspace.ts';
@@ -79,6 +79,11 @@ export type Handler<P> = {
   inbox: InboxTable;
   /** Unique per handler; with the message id, the inbox key. */
   consumer: string;
+  /**
+   * The handler still calls a model, GitHub, a web page or Blob storage while it holds its transaction, so it takes one
+   * of the worker's `slots` first (AIV-P1-552). Not needed once it makes its calls between `steps`.
+   */
+  holdsWhileCalling?: true;
 } & (
   | {
       /**
@@ -128,6 +133,32 @@ export class PermanentFailure extends Error {
   }
 }
 
+/**
+ * Runs at most `max` pieces of work at once; the rest wait their turn, first come first served, holding nothing. The
+ * worker gives the handlers marked `holdsWhileCalling` fewer slots than its pool has connections, so a slow model never
+ * keeps the last one from the work that calls nothing outside (AIV-P1-552). Once `signal` aborts, the work still waiting
+ * is refused, so its messages are abandoned instead of started while the worker stops.
+ */
+export function limiter(max: number, signal?: AbortSignal) {
+  let free = max;
+  const waiting: { turn: () => void; refuse: (reason: unknown) => void }[] = [];
+  signal?.addEventListener('abort', () => waiting.splice(0).forEach(({ refuse }) => refuse(signal.reason)));
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (free > 0) free--;
+    else {
+      signal?.throwIfAborted();
+      await new Promise<void>((turn, refuse) => waiting.push({ turn, refuse }));
+    }
+    try {
+      return await work();
+    } finally {
+      const next = waiting.shift();
+      if (next) next.turn();
+      else free++;
+    }
+  };
+}
+
 type Outcome = 'handled' | 'failed' | { invalid: string };
 type Settlement =
   { action: 'complete' } | { action: 'abandon'; delayMs: number } | { action: 'deadLetter'; reason: string };
@@ -157,8 +188,12 @@ export function createConsumer(opts: {
   handlers: Handler<unknown>[];
   now(): Date;
   signal?: AbortSignal | undefined;
+  /** Shared by every consumer on `db`; required when a handler is marked `holdsWhileCalling`. */
+  slots?: ReturnType<typeof limiter>;
 }) {
-  const { db, queue, now, signal } = opts;
+  const { db, queue, now, signal, slots } = opts;
+  const unlimited = opts.handlers.find((h) => h.holdsWhileCalling && !slots);
+  if (unlimited) throw new Error(`${unlimited.consumer} holds a connection while it calls outside: pass \`slots\``);
   // Every handler of a type runs, each once per message id (AIV-P2-024: intake's stage job and the insights read model
   // both consume DecisionsRecorded.v1). The handlers of one type share one EventDefinition: the first one's parses.
   const handlers = Map.groupBy(opts.handlers, (h) => h.event.type);
@@ -244,15 +279,18 @@ export function createConsumer(opts: {
           // A transient failure wins over a permanent one: a handler that may yet succeed is retried, not dead-lettered.
           let failed = false;
           let failure: unknown;
+          let starved = false;
           for (const each of forType) {
-            await handleOne(each, payload.data, message, delivery.deliveryCount >= MAX_DELIVERIES).catch(
-              (error: unknown) => {
-                if (error instanceof AlreadyHandled)
-                  return log.info({ 'outbox.event_id': message.id }, 'duplicate delivery skipped');
-                if (!failed || failure instanceof PermanentFailure) failure = error;
-                failed = true;
-              },
-            );
+            const work = () => handleOne(each, payload.data, message, delivery.deliveryCount >= MAX_DELIVERIES);
+            await (each.holdsWhileCalling && slots ? slots(work) : work()).catch((error: unknown) => {
+              if (error instanceof AlreadyHandled)
+                return log.info({ 'outbox.event_id': message.id }, 'duplicate delivery skipped');
+              if (!failed || failure instanceof PermanentFailure) failure = error;
+              failed = true;
+              starved = error instanceof PoolTimeoutError;
+            });
+            // The next handler would wait as long on the same full pool; the redelivery runs it (AIV-P1-552).
+            if (starved) break;
           }
           if (failed) throw failure;
           return 'handled';
@@ -262,7 +300,7 @@ export function createConsumer(opts: {
             log.warn({ 'error.type': error.reason, 'outbox.event_id': message.id }, 'message handler rejected');
             return { invalid: error.reason };
           }
-          log.warn({ err: error, 'outbox.event_id': message.id }, 'message handler failed');
+          log.warn({ err: error, ...dbFields(error), 'outbox.event_id': message.id }, 'message handler failed');
           return 'failed';
         } finally {
           span.end();

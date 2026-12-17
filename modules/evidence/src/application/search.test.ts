@@ -134,16 +134,28 @@ describe('Scenario Outline: Jobs and candidates still show when evidence search 
 });
 
 describe('indexEvidence', () => {
-  it("indexes each item's source label and excerpt under its own candidate's identifiers, and skips one with no person", async () => {
+  // SAFETY: mutation check: indexed inside the `read` callback -> this test failed (a connection held while it embeds, AIV-P1-552)
+  it("indexes each item's source label and excerpt under its own candidate's identifiers with no transaction open, and skips one with no person", async () => {
     const sent: unknown[] = [];
+    let open = false;
     const identifiers = { names: ['Sara Al Qahtani'], emails: ['sara.alqahtani@example.com'], phones: [] };
     const indexed = await indexEvidence(
       {
         storeFor: () => store,
         identifiers: async (_tx, _w, candidateId) => (candidateId === 'p-sara' ? identifiers : undefined),
-        indexDocument: async (...args) => void sent.push(args),
+        indexDocument: async (...args) => {
+          expect(open).toBe(false);
+          sent.push(args);
+        },
       },
-      {} as Tx,
+      async (work) => {
+        open = true;
+        try {
+          return await work({} as Tx);
+        } finally {
+          open = false;
+        }
+      },
       'w1',
       ['i-sara', 'i-stranger'],
     );

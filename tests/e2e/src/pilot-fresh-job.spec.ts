@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 import { auditNote } from './demo.ts';
 
@@ -365,6 +365,7 @@ test('Scenario: A decision can be recorded on the pilot path, by keyboard, and n
     .getByRole('radiogroup', { name: 'Your decision for Daniel Novak' })
     .getByRole('radio', { name: 'Advance to the next stage' });
   await expect(advance).toBeEnabled();
+  await hydrated(advance);
   await expect(async () => {
     await advance.focus();
     await page.keyboard.press('Space');

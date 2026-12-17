@@ -335,6 +335,7 @@ export const createSheetImportHandler = (config: {
     event: SheetImportRequestedV1,
     inbox,
     consumer: 'intake.sheet-import',
+    holdsWhileCalling: true,
     handle: (tx, payload, envelope) => advanceSheetImport(ports, tx, envelope.workspaceId, payload.sheetImportId),
   };
 };

@@ -314,6 +314,7 @@ export function createCatalogueEvalHandler(config: {
     event: CatalogueEvalRequestedV1,
     inbox,
     consumer: 'jobs.catalogue.eval',
+    holdsWhileCalling: true,
     async handle(tx, { runId }) {
       const end = await runDraftEval(runStore(tx), runId, config);
       if (end)

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import {
@@ -7,6 +8,7 @@ import {
   isReachable,
   migrateModules,
   MODULES,
+  POOLS,
   PoolTimeoutError,
   withWorkspace,
   type Db,
@@ -55,6 +57,9 @@ async function hold(db: Db, count: number) {
     await Promise.all(held);
   };
 }
+
+/** A file of the web app, loaded by path: its own tsconfig and `@/` alias type it, not this package's. */
+const web = (path: string) => import(/* @vite-ignore */ join(import.meta.dirname, '../../../apps/web', path));
 
 /** `promise`'s value, or 'still waiting' when it has not settled within `ms`. */
 const within = <T>(promise: Promise<T>, ms: number) =>
@@ -152,5 +157,48 @@ describe('Scenario: Idle transactions are cut', () => {
     expect(await withWorkspace(db, DEMO, async (tx) => (await tx.execute(sql`select 1 as one`))[0])).toEqual({
       one: 1,
     });
+  });
+});
+
+// Auth.js deletes the session cookie when its jwt callback throws, and the callback reads the database on every request.
+describe('Scenario: A busy main pool signs nobody out (AIV-P1-552)', () => {
+  // SAFETY: mutation check: read sessionsValidAfter on getDb() -> this test failed (it waited on the main pool)
+  // SAFETY: mutation check: read the workspace's session limits on getDb() -> this test failed (the same)
+  it("the proxy's session check answers on its own connection while every main connection is held", async () => {
+    const secret = 'e2e-only-not-a-secret-e2e-only-not-a-secret';
+    Object.assign(process.env, {
+      APP_ENV: 'local',
+      DATABASE_URL: urlFor('aivera_app'),
+      AUTH_SECRET: secret,
+      AUTH_ENTRA_ISSUER: 'https://tenant.credalent.example/v2.0',
+      AUTH_ENTRA_CLIENT_ID: 'credalent-test',
+      AUTH_ENTRA_CLIENT_SECRET: 'test-only',
+    });
+    const { getDb, getSideDb, getProbeDb } = (await web('src/server/db.ts')) as Record<string, () => Db>;
+    const { RECRUITER, sessionProxy } = await web('src/server/auth.ts');
+    const { encode } = await web('node_modules/next-auth/jwt.js');
+    const { NextRequest } = await web('node_modules/next/server.js');
+    if (!getDb || !getSideDb || !getProbeDb) throw new Error('a web pool is missing');
+    pools.push(getDb(), getSideDb(), getProbeDb());
+    // Signed in two hours ago, so the workspace's session limits are due to be read as well.
+    const at = Math.floor(Date.now() / 1000);
+    const token = { sub: ALEX, signedInAt: at - 7200, checkedAt: at - 7200, lastSeen: at - 60 };
+    const value = await encode({ token, secret, salt: RECRUITER.cookie, maxAge: 3600 });
+    const open = (): Promise<Response> =>
+      sessionProxy(
+        new NextRequest('https://app.credalent.example/app', { headers: { cookie: `${RECRUITER.cookie}=${value}` } }),
+        {},
+      );
+    await open(); // loads the modules, so the time below is the check's own
+    const release = await hold(getDb(), POOLS.web.main);
+    try {
+      const response = await within(open(), 5_000);
+      if (response === 'still waiting') throw new Error('the session check waited on the main pool');
+      expect(response.headers.get('location')).toBeNull();
+      const cookie = response.headers.getSetCookie().find((c) => c.startsWith(`${RECRUITER.cookie}=`));
+      expect(cookie).toMatch(/=ey/);
+    } finally {
+      await release();
+    }
   });
 });

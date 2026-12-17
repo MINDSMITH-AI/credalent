@@ -15,7 +15,7 @@ import {
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, newEnvelope, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import {
   ContradictionResolvedV1,
   EvidenceMappedV1,
@@ -239,6 +239,7 @@ beforeAll(async () => {
   evidence = createEvidence(workspaces, audit, () => NOW);
   assessment = createAssessment(workspaces, audit, jobs, () => NOW);
   consumer = createConsumer({
+    slots: limiter(3),
     db: app,
     queue: 'assessment',
     handlers: createAssessmentHandlers({
@@ -706,6 +707,7 @@ describe('Concurrent runs for one candidate and job', () => {
     let tick = 0;
     const later = () => new Date(NOW.getTime() + ++tick);
     const gated = createConsumer({
+      slots: limiter(3),
       db: app,
       queue: 'assessment',
       handlers: createAssessmentHandlers({

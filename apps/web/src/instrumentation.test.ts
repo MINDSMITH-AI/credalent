@@ -88,7 +88,7 @@ describe('an uncaught request error (onRequestError)', () => {
       {},
       { routerKind: 'App Router', routePath: '/app/inbox', routeType: 'render' },
     );
-    expect(logError.mock.calls[0]?.[0]).toMatchObject({ 'credalent.db.sqlstate': '53300' });
+    expect(logError.mock.calls[0]?.[0]).toMatchObject({ 'db.code': '53300' });
     expect(JSON.stringify(logError.mock.calls[0])).not.toMatch(/hunter2/);
   });
 });

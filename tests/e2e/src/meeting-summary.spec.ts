@@ -4,7 +4,7 @@ import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb } from '@credalent/db/client';
-import { createConsumer } from '@credalent/db/consumer';
+import { createConsumer, limiter } from '@credalent/db/consumer';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { createEvidence } from '@credalent/evidence/composition';
 import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
@@ -195,6 +195,7 @@ async function analyse() {
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const consumer = createConsumer({
+      slots: limiter(3),
       db,
       queue: SUMMARY_QUEUE,
       handlers: createSummaryHandlers({

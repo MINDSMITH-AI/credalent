@@ -16,7 +16,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb, DbQueryError, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions, createPackSummaryHandlers, PACK_SUMMARY_QUEUE } from '@credalent/decisions/composition';
 import { readSubmittedRecommendationsAsSystem } from '@credalent/interviews/composition';
@@ -1075,6 +1075,7 @@ describe('Scenario: Pack summaries are written once per member, cited, by the wo
   const schedule = vi.fn(async (_queue: string, _envelope: Envelope, _at: Date) => '1');
   const consumer = () =>
     createConsumer({
+      slots: limiter(3),
       db: app,
       queue: PACK_SUMMARY_QUEUE,
       // As apps/backend/worker wires it.

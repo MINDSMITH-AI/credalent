@@ -9,7 +9,7 @@ import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import { GitHubProfileExpandRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import { createEvidence, createProfileExpansionHandler, EVIDENCE_QUEUE } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
@@ -161,6 +161,7 @@ async function expand(candidateId: string, expansionId: string) {
   const github = { appId: '1000001', installationId: '2000002', privateKey: privateKeyPem, apiUrl: API };
   const scheduler = { schedule: async () => '1', cancel: async () => undefined };
   const consumer = createConsumer({
+    slots: limiter(3),
     db: app,
     queue: EVIDENCE_QUEUE,
     handlers: [createProfileExpansionHandler({ github, scheduler, now: () => NOW })],
