@@ -197,6 +197,7 @@ test(`Scenario: A likely duplicate needs a person: "Merge?" previews by keyboard
   await expect(page.getByText(/^Possible duplicate of/)).toHaveCount(1);
 
   const merge = omar.getByRole('button', { name: 'Merge?' });
+  await hydrated(merge);
   await merge.focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('dialog', { name: 'Preview: merge Omar Alsuwaidi into Omar Al Suwaidi' });
@@ -225,6 +226,7 @@ test(`Scenario: Undo a merge: an admin previews "Undo merge" by keyboard, nothin
   await expect(sneha).toContainText('1 duplicate merged');
 
   const undo = sneha.getByRole('button', { name: 'Undo merge' });
+  await hydrated(undo);
   await undo.focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('dialog', { name: 'Preview: undo the merge of Sneha Iyer' });
@@ -248,7 +250,9 @@ test(`Scenario: The summary names possible matches in the workspace; the results
   await expect(page).toHaveTitle('Add CVs · Senior QA Automation Engineer · Credalent');
   await expect(page.getByText('4 people · 1 merged in this batch · 3 possible duplicates to check')).toBeVisible();
   // By keyboard: the link is a real link to the job's results.
-  await page.getByRole('link', { name: '3 possible duplicates to check' }).focus();
+  const toCheck = page.getByRole('link', { name: '3 possible duplicates to check' });
+  await hydrated(toCheck);
+  await toCheck.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveTitle('Ranking · Senior QA Automation Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
@@ -256,7 +260,9 @@ test(`Scenario: The summary names possible matches in the workspace; the results
   await expect(lukas).toContainText('Possible duplicate of Lukas Schmidt from “QA Automation Engineer”: same name.');
   await expect(page.getByText(/^Possible duplicate of/)).toHaveCount(3);
   // Scenario: Nothing merges without a person.
-  await lukas.getByRole('button', { name: 'Merge?' }).click();
+  const merge = lukas.getByRole('button', { name: 'Merge?' });
+  await hydrated(merge);
+  await merge.click();
   const card = page.getByRole('dialog', { name: 'Preview: merge Lukas Schmidt into Lukas Schmidt' });
   await expect(card.getByRole('button', { name: 'Merge', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');
@@ -275,6 +281,7 @@ test(`Scenario: Same email and phone on another job: the flag says why, the prev
   const rana = row(page.getByRole('table', { name: 'Ranked candidates' }), 'Rana Khoury');
   await expect(rana).toContainText('Possible duplicate of Rana Khoury from “VP of Product”: same email and phone.');
   const merge = rana.getByRole('button', { name: 'Merge?' });
+  await hydrated(merge);
   await merge.focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('dialog', { name: 'Preview: merge Rana Khoury into Rana Khoury' });
