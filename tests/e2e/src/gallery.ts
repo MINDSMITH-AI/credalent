@@ -76,7 +76,7 @@ const waiting = new WeakSet<Page>();
 /**
  * Makes every later `goto` and `reload` of the page return only once React has hydrated its controls, as `hydrated` does
  * for one. A click, key press or text before that is lost or, on a checkbox, radio or field, kept by the browser alone,
- * and the test then fails at random on a loaded runner. After 10 s the test goes on and judges the page itself.
+ * and the test then fails at random on a loaded runner. After 10 s it warns and the test goes on.
  */
 export function loadHydrated(page: Page) {
   if (waiting.has(page)) return;
@@ -91,7 +91,7 @@ export function loadHydrated(page: Page) {
         undefined,
         { timeout: 10_000 },
       )
-      .catch(() => undefined);
+      .catch(() => console.warn('loadHydrated: a page was not hydrated after 10 s, the test goes on'));
   const { goto, reload } = page;
   page.goto = async (...args) => {
     const response = await goto.apply(page, args);
