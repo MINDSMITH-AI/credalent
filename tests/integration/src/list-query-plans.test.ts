@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createDb, migrateModules, MODULES, type Db, type Tx } from '@credalent/db';
+import { log } from '@credalent/observability';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -143,7 +144,7 @@ beforeAll(async () => {
   });
   web.db = app;
   const [viewer] = await admin.execute<{ user_id: string }>(
-    sql`select user_id from workspaces.active_workspace limit 1`,
+    sql`select user_id from workspaces.active_workspace join workspaces.workspace w on w.id = workspace_id order by w.name limit 1`,
   );
   web.userId = viewer?.user_id ?? '';
   const sized = await admin.execute<{ name: string }>(
@@ -154,9 +155,12 @@ beforeAll(async () => {
     sql`select relname as name from pg_index join pg_class on oid = indexrelid where indisunique and indnkeyatts = 1`,
   );
   oneRow = new Set(unique.map((i) => i.name));
+  // The seed's dates are fixed, so the pages' clock is too: which interviews are past decides how many rows a plan expects.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-17T08:00:00.000Z') });
 });
 
 afterAll(async () => {
+  vi.useRealTimers();
   await app?.$client.end();
   await admin?.$client.end();
   await container?.stop();
@@ -168,10 +172,16 @@ describe("Scenario Outline: Each page's queries use an index", () => {
   // SAFETY: mutation check: dropped evidence.cv_parse_candidate_idx -> Inbox, My desk and Jobs failed
   // SAFETY: mutation check: dropped candidates.person_live_idx -> Candidates failed; person_merged_into_idx -> the same
   // SAFETY: mutation check: removed "is not null" from searchPeople's merged records -> Candidates failed
+  // SAFETY: mutation check: ordered searchPeople by id alone and dropped person_workspace_id_key, so a page walked the whole
+  // primary key -> Candidates failed
+  // SAFETY: mutation check: dropped insights.hire, so My desk's hires card failed and was only logged -> My desk and Jobs failed
   it.each(PAGES)(
     '$name: an index serves the workspace filter of every read of a large table, and none is scanned',
     async ({ open, tables }) => {
+      const logged = vi.spyOn(log, 'error').mockClear();
       const plans = await plansOf(open);
+      // My desk logs a failed "interviews per hire" read and renders without it: its queries would be missing here.
+      expect(logged).not.toHaveBeenCalled();
       const read = plans.filter((p) => p.nodes.some((n) => large.has(table(n))));
       // The page did read what the ticket names, and row-level security is in the plan of each of those reads.
       expect([...new Set(read.flatMap((p) => p.nodes.map(table)))]).toEqual(expect.arrayContaining(tables));
@@ -181,10 +191,16 @@ describe("Scenario Outline: Each page's queries use an index", () => {
         p.nodes.filter((n) => n['Node Type'] === 'Seq Scan' && large.has(table(n))).map((n) => [table(n), p.query]),
       );
       expect(scanned).toEqual([]);
-      // Every index read is bounded by the workspace, or finds one row by a unique column (a primary key).
+      // Every index read is bounded by the workspace, or finds one row by a unique column (a primary key). One with no
+      // condition walks the whole index, every workspace's rows with it.
       const unbounded = read.flatMap((p) =>
         p.nodes
-          .filter((n) => n['Index Name'] && !oneRow.has(n['Index Name']) && !/workspace_id/.test(n['Index Cond'] ?? ''))
+          .filter(
+            (n) =>
+              n['Index Name'] &&
+              !(n['Index Cond'] && oneRow.has(n['Index Name'])) &&
+              !/workspace_id/.test(n['Index Cond'] ?? ''),
+          )
           .map((n) => [n['Index Name'], p.query]),
       );
       expect(unbounded).toEqual([]);
