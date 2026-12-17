@@ -85,7 +85,7 @@ test("Scenario: The pack's core competencies are suggested, and I decide what st
 
   await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText(SAVED)).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeFocused();
 });
 
 test('Scenario: Wrong industry', async ({ page }) => {

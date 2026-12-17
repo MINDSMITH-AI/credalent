@@ -30,7 +30,7 @@ test('Scenario: Invite right after saving, from the keyboard', async ({ page }) 
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
-  await expect(page.getByText(/^Job saved\./)).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeFocused();
 
   // The job header of its scoring guide offers the invitation.
   const open = page.getByRole('button', { name: 'Invite someone new' });

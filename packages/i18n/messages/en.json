@@ -5515,7 +5515,7 @@
   "ranking": {
     "quote": {
       "title": "Strongest evidence",
-      "source": "{source} · checked {date, date, medium}"
+      "source": "{source} · checked {date, date, dayMonth}"
     },
     "duplicates": {
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
