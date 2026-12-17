@@ -1,3 +1,4 @@
+import { proofMessage } from '@/features/evidence-portal/services/loadPortal.ts';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { offersLink } from '@/features/candidate-applications/services/offersLink.ts';
 import { PortalGone } from '@/features/evidence-portal/components/PortalPage.tsx';
@@ -19,5 +20,13 @@ export default async function PortalRoute({ params }: PageProps<'/r/[token]'>) {
   }
   if (loaded.page.answered) return <Sent token={token} page={loaded.page} branding={loaded.branding} />;
   // A signed-in candidate may link the answer to their account (AIV-P3-013); the page is otherwise the guest's.
-  return <Portal token={token} page={loaded.page} branding={loaded.branding} offersLink={await offersLink(token)} />;
+  return (
+    <Portal
+      proofMessage={await proofMessage()}
+      token={token}
+      page={loaded.page}
+      branding={loaded.branding}
+      offersLink={await offersLink(token)}
+    />
+  );
 }

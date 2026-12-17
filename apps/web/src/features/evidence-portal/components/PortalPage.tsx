@@ -73,9 +73,7 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 // - a GitHub profile the CV lists that Credalent could not read is its own item (AIV-P1-210), in the artboard's item
 //   layout: its title, the profile as "What you told us:", a note in place of the guidance, the link field and the
 //   interview choice. It has no file upload: the ticket asks for a repository link;
-// - "Your GitHub login" (AIV-P1-187), which the artboard does not draw, is the last item in the same layout when the
-//   authorship cap holds a CV-profile repository down: one 44 px field with its label and the refusal line. What she
-//   confirms is her own claim: it lifts no cap;
+// - the extra GitHub item (AIV-P2-111) uses sign-in to prove account control, or shows the returned login;
 // - "A short note on how you did it (optional)" (AIV-P1-286), which the artboard does not draw (its guidance promises
 //   one), sits between the link field and the upload, with its limit and that it is read as her own account; the
 //   listed-profile item has none: it asks for a repository;
@@ -288,7 +286,7 @@ export function PortalPage({
 export function PortalSent({ page, model, branding }: { page: Page; model: SentModel; branding: BrandingView | null }) {
   const t = useTranslations('portal');
   const { phase } = model;
-  const deleted = phase === 'deleted' || page.answers.length === 0;
+  const deleted = phase === 'deleted' || (page.answers.length === 0 && !page.login);
   const problem = phase === 'failed' || phase === 'limited' || phase === 'gone';
   return (
     <PortalFrame header={t('header', { jobTitle: page.jobTitle })} branding={branding}>
@@ -469,7 +467,6 @@ function Item({
   );
 }
 
-/** "Your GitHub login" (AIV-P1-187): the login her CV's GitHub profile belongs to, as she confirms it. */
 function LoginItem({ n, model }: { n: number; model: PortalModel }) {
   const t = useTranslations('portal.login');
   const id = useId();
@@ -478,29 +475,31 @@ function LoginItem({ n, model }: { n: number; model: PortalModel }) {
       <h2 id={`${id}-title`} className="font-display text-section text-text">
         {t('title', { n })}
       </h2>
-      <p className="text-text-2">{t('note')}</p>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-login`}>{t('label')}</Label>
-        <Input
-          id={`${id}-login`}
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={100}
-          className="min-h-11"
-          disabled={model.preview}
-          value={model.login}
-          aria-invalid={model.loginError || undefined}
-          aria-describedby={model.loginError ? `${id}-error` : undefined}
-          onChange={(event) => model.onLogin(event.target.value)}
-        />
-        {model.loginError && (
-          <span id={`${id}-error`} className="flex items-start gap-1.5 text-meta text-err-text">
-            <InfoIcon />
-            {t('invalid')}
-          </span>
-        )}
-      </div>
+      {model.login ? (
+        <output className="flex items-center gap-2">
+          <ShieldCheck aria-hidden="true" />
+          {t('proven', { login: model.login })}
+        </output>
+      ) : (
+        <>
+          <p className="text-text-2">{t('note')}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            className="self-start"
+            disabled={
+              model.preview ||
+              model.phase === 'saving' ||
+              model.phase === 'sending' ||
+              Object.values(model.items).some((i) => i.upload.phase === 'uploading' || i.upload.phase === 'checking')
+            }
+            onClick={model.onProve}
+          >
+            {t('signIn')}
+          </Button>
+          {model.proofMessage && <output className="block">{t(model.proofMessage)}</output>}
+        </>
+      )}
     </Card>
   );
 }

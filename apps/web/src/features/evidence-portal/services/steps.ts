@@ -14,16 +14,16 @@ import { portalAllowed } from './limit.ts';
 export const failed = (area: string, error: unknown) =>
   log.warn({ area: 'evidence-portal', 'error.type': error instanceof Error ? error.name : 'unknown' }, area);
 
-type Answers = { answers: PortalAnswer[]; send: boolean; login?: string | null | undefined };
+type Answers = { answers: PortalAnswer[]; send: boolean };
 
 /** `onSent` runs in the transaction that records the send, so it commits with it or not at all. */
 export async function saveAnswers(
   key: PortalKey,
-  { answers, send, login = null }: Answers,
+  { answers, send }: Answers,
   onSent?: (scope: PortalScope) => Promise<void>,
 ): Promise<SaveResult> {
   try {
-    return (await getPortal().saveAnswers(key, answers, send, login, onSent)) ?? 'gone';
+    return (await getPortal().saveAnswers(key, answers, send, onSent)) ?? 'gone';
   } catch (error) {
     unstable_rethrow(error);
     failed('portal answers not saved', error);

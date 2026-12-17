@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTE_MAX as MODULE_NOTE_MAX } from '@credalent/evidence';
-import { answersOf, initialItems, isGitHubLogin, NOTE_MAX, portalToken, saveInput } from './portal.ts';
+import { answersOf, initialItems, NOTE_MAX, portalToken, saveInput } from './portal.ts';
 
 // AIV-P1-041: the portal's fields and the input its actions accept. Synthetic values only.
 const C1 = '0190d4a2-0000-7000-8000-0000000c0e01';
@@ -103,14 +103,6 @@ describe('the portal fields', () => {
   });
 });
 
-describe('isGitHubLogin (AIV-P1-187)', () => {
-  it.each(['maria-credalent-example', 'Maria-Credalent-Example', 'a'.repeat(39)])('accepts %j', (login) => {
-    expect(isGitHubLogin(login)).toBe(true);
-  });
-  it.each(['-maria', 'maria-', 'maria--santos', 'https://github.com/maria-credalent-example', 'a'.repeat(40), ''])(
-    'refuses %j',
-    (login) => {
-      expect(isGitHubLogin(login)).toBe(false);
-    },
-  );
+it.each(['maria-credalent-example', '-maria', '', null])('never accepts a login as a portal answer (%j)', (login) => {
+  expect(saveInput.safeParse({ token, answers: [], send: true, login }).success).toBe(false);
 });

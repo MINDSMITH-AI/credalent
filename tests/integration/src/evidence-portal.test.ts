@@ -72,9 +72,15 @@ const claim = (candidateId: string, excerpt: string, competencyId: string): Reco
 });
 
 /** The portal as the web app builds it, with the job, candidate and rubric reads stubbed: only the portal is under test. */
-const portal = (): EvidencePortal =>
+const portal = (
+  exchangeGitHubCode = async (_code: string, _verifier: string) => ({
+    accountId: 4242,
+    login: 'Maria-Credalent-Example',
+  }),
+): EvidencePortal =>
   createEvidencePortal({
     db: app,
+    exchangeGitHubCode,
     readPerson: async () => ({ displayName: 'Sara Al Qahtani', unnamed: false, emails: [], phones: [] }),
     readJobTitle: async () => 'Senior AI Engineer',
     readCompetencies: async () => [
@@ -173,7 +179,13 @@ beforeAll(async () => {
   app = createDb(urlFor('aivera_app'), { max: 4 });
   const audit = createAudit(app);
   workspaces = createWorkspaces(app, audit);
-  evidence = createEvidence(workspaces, audit, () => NOW);
+  evidence = createEvidence(
+    workspaces,
+    audit,
+    () => NOW,
+    async (_ctx, candidateId, jobId) =>
+      candidateId === MARIA && jobId === JOB ? { jobId: JOB, clientId: null } : null,
+  );
   const sharedKey = new StorageSharedKeyCredential(azurite.getAccountName(), azurite.getAccountKey());
   const storage = new BlobServiceClient(azurite.getBlobEndpoint(), sharedKey);
   for (const name of ['uploads-quarantine', 'cvs', 'evidence']) await storage.createContainer(name);
@@ -458,7 +470,7 @@ const stored = async (workspaceId = w1) => [
 ];
 
 // The scenarios run in order on one request: drafted, sent, answered, then deleted and closed.
-describe('Feature: Ask the candidate to confirm her GitHub login (AIV-P1-187; the authorship cap stays)', () => {
+describe('Feature: The candidate proves control of a GitHub account (AIV-P2-111)', () => {
   let sourceId = '';
   let requestId = '';
   let token = '';
@@ -502,30 +514,73 @@ describe('Feature: Ask the candidate to confirm her GitHub login (AIV-P1-187; th
     expect((await portal().openPortal(token))?.confirmLogin).toBe(true);
   });
 
-  // SAFETY: mutation check: dropped `confirmed === null ||` from saveAnswers' login check (storing the login as typed) -> this test failed
-  it.each(['-maria', 'maria--santos', 'https://github.com/maria-credalent-example'])(
-    'Scenario Outline: the page refuses %j, as GitHub would, and stores nothing',
-    async (login) => {
-      expect(await portal().saveAnswers(token, [], false, login)).toBe('invalid');
-      expect(await stored()).toEqual([{ login: null, source: sourceId }]);
-    },
-  );
-
-  it('Scenario: A login is needed to send; the one she confirms is kept lower-cased, and the cap stays', async () => {
+  const begin = async () => (await portal().startGitHubProof(token)) ?? '';
+  const finish = (state: string, code: string | null = 'synthetic') =>
+    portal().finishGitHubProof(token, state, code, 'verifier');
+  it('rejects unknown, replaced and expired states without recording a login', async () => {
+    expect(await finish('x'.repeat(43))).toBe('expired');
+    const old = await begin();
+    const current = await begin();
+    expect(current).toMatch(/^[a-zA-Z0-9_-]{43}$/);
+    expect(await finish(old)).toBe('expired');
+    const before = clock;
+    try {
+      clock = new Date(before.getTime() + 660000);
+      expect(await finish(current)).toBe('expired');
+    } finally {
+      clock = before;
+    }
     expect(await portal().saveAnswers(token, [], true)).toBe('incomplete');
-    expect(await portal().saveAnswers(token, [], true, 'Maria-Credalent-Example')).toBe('sent');
-    expect(await stored()).toEqual([{ login: 'maria-credalent-example', source: sourceId }]);
-    // Her own claim (owner decision, 4 Dec 2026): the read keeps no supplied login and stays capped at Medium.
-    const read = await as(w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId));
-    expect(read).toMatchObject({ authorship: 'clear', strengthCap: 'medium' });
-    const [row] = await admin.execute<{ login: string | null }>(
-      sql`select github_login as login from evidence.repository_read where source_id = ${sourceId}`,
-    );
-    expect(row?.login).toBeNull();
-    expect(await as(w1, (ctx) => evidence.getOpenRequest(ctx, MARIA, JOB))).toMatchObject({
-      status: 'answered',
-      confirmedLogin: 'maria-credalent-example',
+  });
+  it('cancelling consumes the state and leaves the item open', async () => {
+    const state = await begin();
+    expect(await finish(state, null)).toBe('cancelled');
+    expect(await finish(state)).toBe('expired');
+    expect(await stored()).toEqual([{ login: null, source: sourceId }]);
+  });
+  it('rechecks closure after exchange and refuses an already closed link', async () => {
+    const state = await begin();
+    const call = portal(async () => {
+      await admin.execute(sql`update evidence.request set status='closed' where id=${requestId}`);
+      return { accountId: 4242, login: 'maria-credalent-example' };
     });
+    try {
+      expect(await call.finishGitHubProof(token, state, 'synthetic', 'verifier')).toBe('expired');
+      expect(await finish(state)).toBe('expired');
+      expect(await stored()).toEqual([{ login: null, source: sourceId }]);
+    } finally {
+      await admin.execute(sql`update evidence.request set status='opened' where id=${requestId}`);
+    }
+  });
+  it('records one GitHub proof under concurrent callbacks, audits only IDs and sends through the normal path', async () => {
+    const state = await begin();
+    expect((await Promise.all([finish(state), finish(state)])).toSorted()).toEqual(['expired', 'proven']);
+    const entries = await createAudit(app).listFor(w1, { type: 'evidence_request', id: requestId });
+    expect(entries.filter((e) => e.action === 'github_login.proven')).toMatchObject([
+      { actor: { type: 'system' }, after: { candidateId: MARIA, requestId } },
+    ]);
+    expect(JSON.stringify(entries)).not.toContain('maria-credalent-example');
+    expect(await as(w1, (ctx) => evidence.getGitHubProofs(ctx, MARIA, JOB))).toMatchObject([
+      { login: 'maria-credalent-example', accountId: 4242, requestId },
+    ]);
+    expect(await as(w1, (ctx) => evidence.getGitHubProofs(ctx, MARIA, LLM))).toEqual([]);
+    expect((await portal().openPortal(token))?.login).toBe('maria-credalent-example');
+    expect(await portal().saveAnswers(token, [], true)).toBe('sent');
+    expect(await stored()).toEqual([{ login: 'maria-credalent-example', source: sourceId }]);
+  });
+  it('isolates proof and state without a repository filter and forbids direct proof changes', async () => {
+    const unfiltered = (workspaceId: string) =>
+      withWorkspace(app, workspaceId, (tx) =>
+        tx.execute(
+          sql`select request_id from evidence.github_proof union all select request_id from evidence.github_proof_state`,
+        ),
+      );
+    expect(await unfiltered(w1)).toHaveLength(2);
+    expect(await unfiltered(w2)).toHaveLength(0);
+    await expect(
+      withWorkspace(app, w1, (tx) => tx.execute(sql`update evidence.github_proof set login='other-credalent-example'`)),
+    ).rejects.toThrow();
+    await expect(withWorkspace(app, w1, (tx) => tx.execute(sql`delete from evidence.github_proof`))).rejects.toThrow();
   });
 
   // AIV-P1-459: had no commit been matched to her, her confirmed login (above) would not make the read count either.
@@ -570,6 +625,7 @@ describe('Feature: Ask the candidate to confirm her GitHub login (AIV-P1-187; th
   // SAFETY: mutation check: removed the setConfirmedLogin(…, null) call from deleteSubmission -> this test failed (the login stayed)
   it('"Delete what I sent" deletes the login she confirmed, even when it is all she sent', async () => {
     expect(await portal().deleteSubmission(token)).toBe('deleted');
+    expect(await as(w1, (ctx) => evidence.getGitHubProofs(ctx, MARIA, JOB))).toEqual([]);
     expect(await stored()).toEqual([{ login: null, source: sourceId }]);
   });
 

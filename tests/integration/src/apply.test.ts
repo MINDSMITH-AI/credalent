@@ -1169,7 +1169,6 @@ describe('Feature: Evidence requests in My applications', () => {
       token,
       await ratherInInterview(token),
       true,
-      null,
       linkFor(OMAR, 'Omar.AlSuwaidi@example.com', outcome),
     );
     expect(outcome.value).toBe('linked');
@@ -1210,7 +1209,7 @@ describe('Feature: Evidence requests in My applications', () => {
     const before = await Promise.all(tables.map(count));
     const answers = await ratherInInterview(token);
     await expect(
-      portal().saveAnswers(token, answers, true, null, () => Promise.reject(new Error('link failed'))),
+      portal().saveAnswers(token, answers, true, () => Promise.reject(new Error('link failed'))),
     ).rejects.toThrow('link failed');
     expect(await statusOfRequest(requestId)).toBe('opened');
 
@@ -1238,7 +1237,7 @@ describe('Feature: Evidence requests in My applications', () => {
       candidates.mergePeople(ctx, other.personId, layla.personId, 'Synthetic: same person.'),
     );
     const answers = await ratherInInterview(layla.token);
-    await portal().saveAnswers(layla.token, answers, true, null, (scope) => {
+    await portal().saveAnswers(layla.token, answers, true, (scope) => {
       expect(scope.request.candidateId).toBe(other.personId);
       return linkFor(account, 'layla.nasser@example.com')(scope);
     });
@@ -1274,7 +1273,7 @@ describe('Feature: Evidence requests in My applications', () => {
     await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
     const answers = await ratherInInterview(token);
     await expect(
-      portal().saveAnswers(token, answers, true, null, linkFor(account, 'dana.saleh@example.com')),
+      portal().saveAnswers(token, answers, true, linkFor(account, 'dana.saleh@example.com')),
     ).rejects.toThrow('request not linkable');
     expect([await statusOfRequest(requestId), await listOf(account)]).toEqual(['opened', []]);
     expect(await portal().saveAnswers(token, answers, true)).toBe('sent');
@@ -1315,7 +1314,6 @@ describe('Feature: Evidence requests in My applications', () => {
       token,
       await ratherInInterview(token),
       true,
-      null,
       linkFor(maria, 'rana.malik+maria@example.com', outcome),
     );
     // The answer still goes through the portal token; nothing is linked.
@@ -1360,13 +1358,7 @@ describe('Feature: Evidence requests in My applications', () => {
   it('AIV-P1-409: five wrong codes spend the code, the right one included; another account cannot use it', async () => {
     const [maria, rami] = ['0190d4a2-0000-7000-8000-00000000c812', '0190d4a2-0000-7000-8000-00000000c813'];
     const { token } = await recruiterAdded('Hessa Al Mazrouei', 'hessa.almazrouei@example.com');
-    await portal().saveAnswers(
-      token,
-      await ratherInInterview(token),
-      true,
-      null,
-      linkFor(maria, 'maria.santos@example.com'),
-    );
+    await portal().saveAnswers(token, await ratherInInterview(token), true, linkFor(maria, 'maria.santos@example.com'));
     const typed = emailedCodes.at(-1) ?? '';
     // Salted with the account: the right digits from another account find no code of theirs.
     expect(await confirmAs(rami, typed)).toBe('expired');
@@ -1380,7 +1372,7 @@ describe('Feature: Evidence requests in My applications', () => {
   it('never links on "Save and finish later"', async () => {
     const { token } = await recruiterAdded('Tariq Haddad', 'tariq.haddad@example.com');
     const onSent = vi.fn(async () => undefined);
-    expect(await portal().saveAnswers(token, await ratherInInterview(token), false, null, onSent)).toBe('saved');
+    expect(await portal().saveAnswers(token, await ratherInInterview(token), false, onSent)).toBe('saved');
     expect(onSent).not.toHaveBeenCalled();
   });
 

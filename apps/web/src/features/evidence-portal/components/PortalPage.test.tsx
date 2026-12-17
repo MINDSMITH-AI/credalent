@@ -58,9 +58,9 @@ const model = (over: Partial<PortalModel> = {}): PortalModel => ({
   onFile: vi.fn(),
   onSave: vi.fn(),
   onSend: vi.fn(),
-  login: '',
-  loginError: false,
-  onLogin: vi.fn(),
+  login: null,
+  proofMessage: null,
+  onProve: vi.fn(),
   ...over,
 });
 const show = (m: PortalModel, p = page) =>
@@ -208,24 +208,23 @@ describe('Scenario: Deletion on request (AIV-P1-042): a link already answered', 
   });
 });
 
-// AIV-P1-187: the GitHub login her CV lists, confirmed on the page; a login GitHub would refuse says so.
-describe('Your GitHub login', () => {
-  it('is the last item: one labelled field; a refused login shows the rule, tied to the field', () => {
-    const onLogin = vi.fn();
-    show(model({ login: '-maria', loginError: true, onLogin }), { ...page, confirmLogin: true });
-    expect(screen.getByRole('heading', { level: 2, name: '2. Your GitHub login' })).toBeTruthy();
-    const field = screen.getByRole('textbox', { name: 'GitHub login' });
-    expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('Enter a GitHub login: letters, numbers and single hyphens, up to 39 characters.').id).toBe(
-      field.getAttribute('aria-describedby'),
-    );
-    fireEvent.change(field, { target: { value: 'maria-credalent-example' } });
-    expect(onLogin).toHaveBeenCalledWith('maria-credalent-example');
+describe('GitHub proof', () => {
+  it('offers sign-in and no editable login, and lets a candidate retry after cancelling', () => {
+    const onProve = vi.fn();
+    show(model({ onProve, proofMessage: 'cancelled' }), { ...page, confirmLogin: true });
+    expect(screen.queryByRole('textbox', { name: /GitHub/ })).toBeNull();
+    expect(screen.getByText('GitHub sign-in was cancelled. Nothing was recorded.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }));
+    expect(onProve).toHaveBeenCalledOnce();
   });
-
-  it('is not shown on a request that does not ask for it', () => {
+  it('shows the proven login and no action', () => {
+    show(model({ login: 'maria-credalent-example' }), { ...page, confirmLogin: true });
+    expect(screen.getByText('GitHub account confirmed: maria-credalent-example')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull();
+  });
+  it('offers nothing on other requests', () => {
     show(model());
-    expect(screen.queryByRole('textbox', { name: 'GitHub login' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull();
   });
 });
 

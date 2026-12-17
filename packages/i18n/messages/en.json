@@ -7290,10 +7290,14 @@
     "deleting": "Deleting…",
     "deleted": "What you sent has been deleted.",
     "login": {
-      "title": "{n}. Your GitHub login",
-      "note": "Your CV lists a GitHub profile. Confirm the login it belongs to, so the hiring team can match your commits to you.",
-      "label": "GitHub login",
-      "invalid": "Enter a GitHub login: letters, numbers and single hyphens, up to 39 characters."
+      "title": "{n}. Prove your GitHub account",
+      "note": "We save your answers before you leave. GitHub shares your public account ID and login. We don’t request access to your repositories.",
+      "signIn": "Sign in with GitHub",
+      "proven": "GitHub account confirmed: {login}",
+      "expired": "This sign-in link has expired. Start again from your upload page.",
+      "cancelled": "GitHub sign-in was cancelled. Nothing was recorded.",
+      "failed": "GitHub sign-in could not be completed. Try again.",
+      "unavailable": "GitHub sign-in is unavailable. Your answers are saved. Contact the hiring team for help."
     },
     "linkConsent": "I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.",
     "savedAccount": "Saved. Open it again from My applications to finish.",

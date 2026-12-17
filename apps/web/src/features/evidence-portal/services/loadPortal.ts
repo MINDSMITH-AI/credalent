@@ -1,4 +1,9 @@
 import 'server-only';
+import { cookies } from 'next/headers';
+export async function proofMessage() {
+  const result = (await cookies()).get('proof-result')?.value;
+  return result === 'cancelled' || result === 'failed' ? result : null;
+}
 import { portalPath, type PortalView } from '@credalent/evidence';
 import { brandForeground } from '@credalent/workspaces';
 import { z } from 'zod';

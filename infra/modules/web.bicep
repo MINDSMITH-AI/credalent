@@ -22,6 +22,9 @@ param entraRecruiterClientId string
 param entraCandidateClientId string = ''
 @description('Google OAuth client id for recruiter "Continue with Google" (AIV-P0-928, docs/runbooks/recruiter-sign-in.md). Empty until the owner creates it and writes google-client-secret to the vault: the Google button stays hidden.')
 param googleClientId string = ''
+
+@description('Enable only after the proof OAuth client id and secret are in Key Vault.')
+param githubProofEnabled bool = false
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the acr value the tenant sets after a second factor, when its ID token does not list mfa in amr (docs/runbooks/apply-auth-hardening.md). Empty leaves the setting out: only amr counts.')
 param entraMfaAcr string = ''
 @description('The uploads storage account\'s blob endpoint (modules/storage.bicep, AIV-P0-016).')
@@ -70,6 +73,15 @@ var candidateEnv = empty(entraCandidateClientId)
 // AIV-P1-396: the tenant's second-factor acr, only when the owner found the ID token needs it.
 var mfaAcrEnv = empty(entraMfaAcr) ? [] : [{ name: 'AUTH_ENTRA_MFA_ACR', value: entraMfaAcr }]
 // Google sign-in (AIV-P0-928): added only once the client exists, for the same reason.
+var proofSecrets = githubProofEnabled ? [
+  { name: 'github-proof-id', keyVaultUrl: '${keyVaultUri}secrets/github-proof-id', identity: appIdentityId }
+  { name: 'github-proof-secret', keyVaultUrl: '${keyVaultUri}secrets/github-proof-secret', identity: appIdentityId }
+] : []
+var proofEnv = githubProofEnabled ? [
+  { name: 'GITHUB_PROOF_CLIENT_ID', secretRef: 'github-proof-id' }
+  { name: 'GITHUB_PROOF_CLIENT_SECRET', secretRef: 'github-proof-secret' }
+] : []
+
 var googleSecrets = empty(googleClientId)
   ? []
   : [{ name: 'google-client-secret', keyVaultUrl: '${keyVaultUri}secrets/google-client-secret', identity: appIdentityId }]
@@ -135,7 +147,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         // The delete-data links' own versioned keys (AIV-P1-408). Must exist in the vault before an apply; the pilot and
         // production refuse to start without them.
         { name: 'delete-link-keys', keyVaultUrl: '${keyVaultUri}secrets/delete-link-keys', identity: appIdentityId }
-      ], candidateSecrets, googleSecrets)
+      ], candidateSecrets, googleSecrets, proofSecrets)
     }
     template: {
       containers: [
@@ -178,7 +190,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
             // Email, invitations and public listings (AIV-P1-165); on needs NOTIFICATIONS_ENCRYPTION_KEY and AUTH_URL, set above.
             { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, mfaAcrEnv, aiServiceEnv)
+          ], candidateEnv, googleEnv, proofEnv, mfaAcrEnv, aiServiceEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }

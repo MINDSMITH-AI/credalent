@@ -6,6 +6,7 @@ import { createEvidencePortal } from '@credalent/evidence/composition';
 import { createPortalUploads } from '@credalent/files/composition';
 import { createApprovedRubricReads, readJobTitleAsSystem } from '@credalent/jobs/composition';
 import { workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { exchangeGitHubCode } from './githubProof';
 import { getDb } from './db';
 import { env } from './env';
 import { blobStore } from './files';
@@ -26,6 +27,7 @@ export function getPortalUploads(): ReturnType<typeof createPortalUploads> | nul
 /** The candidate upload portal (AIV-P1-041): no session; the link's token is the only credential. */
 export const getPortal = (): EvidencePortal =>
   (portal ??= createEvidencePortal({
+    exchangeGitHubCode,
     db: getDb(),
     readPerson: readPersonAsSystem,
     readJobTitle: readJobTitleAsSystem,
