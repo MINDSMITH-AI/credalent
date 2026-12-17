@@ -1,7 +1,7 @@
 'use client';
 // AIV-P1-518: "Strongest evidence" on a ranked row (R-Ranking 5.1): the words the row's reason cites under the
-// highlight, with their mono source line, linked to the item on the profile. A row whose reason is a claim keeps the
-// reason line (ReasonLine.tsx): a claim is never highlighted.
+// highlight, with their mono source line, linked to the item on the profile, under the reason line (ReasonLine.tsx).
+// A row whose reason is a claim has no quote: a claim is never highlighted.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { EvidenceHighlight } from '@credalent/ui';

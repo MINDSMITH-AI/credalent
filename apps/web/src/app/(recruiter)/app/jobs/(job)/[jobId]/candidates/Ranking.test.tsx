@@ -292,7 +292,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     expect(screen.getByRole('link', { name: /llm-eval-harness/ }).getAttribute('href')).toBe(
       `/app/candidates/p1?job=${JOB}#evidence-item-7`,
     );
-    expect(bodyRows()[0]?.textContent).not.toContain('Largest part of the score');
+    expect(bodyRows()[0]?.textContent).toContain('Largest part of the score');
   });
 
   // SAFETY: mutation check: the claim tag and the claim wording removed from ReasonLine -> this test failed.

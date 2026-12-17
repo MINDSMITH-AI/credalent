@@ -51,13 +51,12 @@ export function ScoreCell({
   return (
     <span className="flex min-w-44 flex-col">
       <Score compact score={scoreOf(row.score)} />
-      {jobId && row.score.reason && row.score.quote ? (
+      {jobId && row.score.reason && (
+        <ReasonLine reason={row.score.reason} glance={row.score.glance} personId={row.personId} jobId={jobId} />
+      )}
+      {/* AIV-P1-518: the cited words under the reason, which keeps naming the competency they back. */}
+      {jobId && row.score.reason && row.score.quote && (
         <QuoteLine quote={row.score.quote} itemId={row.score.reason.itemId} personId={row.personId} jobId={jobId} />
-      ) : (
-        jobId &&
-        row.score.reason && (
-          <ReasonLine reason={row.score.reason} glance={row.score.glance} personId={row.personId} jobId={jobId} />
-        )
       )}
     </span>
   );

@@ -448,7 +448,8 @@ async function openKristine(page: Page) {
         expect(await status.textContent()).not.toMatch(VERDICT);
         await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
       }
-      await expect(table(page).locator('mark')).toHaveCount(0);
+      // AIV-P1-518: the highlight marks a row's cited words, never a status.
+      for (const status of await statuses.all()) await expect(status.locator('mark')).toHaveCount(0);
       if (count === 6) await nextPage(page);
     }
     await expect(row(page, 'Lukas Schmidt').getByText(MORE, { exact: true })).toBeVisible();
