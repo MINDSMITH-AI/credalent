@@ -16,6 +16,7 @@ import {
   type EvidenceSource,
   type ReferenceRole,
   type SourceDescription,
+  isCandidatesWord,
 } from '../domain/evidence.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
 import type { LinkVia } from '../domain/link.ts';
@@ -40,6 +41,15 @@ export type EvidenceItemView = EvidenceItem & {
   competencies: CompetencyLink[];
   /** A contradiction on the item no person has resolved yet: "Contradiction: check" (AIV-P1-275). Absent reads false. */
   openContradiction?: boolean;
+};
+
+/** One cited item as a ranked row quotes it (AIV-P1-518): the words, where they are and when last checked. */
+export type CitedExcerpt = {
+  itemId: string;
+  candidateId: string;
+  excerpt: string;
+  excerptSpan: string | null;
+  source: Pick<EvidenceSource, 'kind' | 'label' | 'url' | 'checkedAt'>;
 };
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
@@ -501,6 +511,28 @@ export function evidenceUseCases({
     async listEvidenceForCandidate(ctx: WorkspaceContext, candidateId: string, jobId: string) {
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
       return storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId);
+    },
+
+    async citedExcerpts(
+      ctx: WorkspaceContext,
+      jobId: string,
+      refs: readonly { itemId: string; candidateId: string }[],
+    ): Promise<CitedExcerpt[]> {
+      const first = refs[0];
+      if (!first) return [];
+      // The job alone decides the answer, so it is asked once: a job-scoped member without it is refused.
+      await authorize(ctx, 'candidate.view', (await candidateJob(ctx, first.candidateId, jobId)) ?? undefined);
+      const items = await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: refs.map((ref) => ref.itemId) }, jobId);
+      // SAFETY: only items linked to this job, and never the candidate's own word: a claim is never quoted.
+      return items
+        .filter((i) => i.competencies.length > 0 && !i.openContradiction && !isCandidatesWord(i))
+        .map(({ id, candidateId, excerpt, excerptSpan, source }) => ({
+          itemId: id,
+          candidateId,
+          excerpt,
+          excerptSpan,
+          source: { kind: source.kind, label: source.label, url: source.url, checkedAt: source.checkedAt },
+        }));
     },
 
     async getEvidenceItem(ctx: WorkspaceContext, itemId: string): Promise<EvidenceItemView | null> {

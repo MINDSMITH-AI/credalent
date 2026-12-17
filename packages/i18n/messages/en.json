@@ -5514,6 +5514,10 @@
     }
   },
   "ranking": {
+    "quote": {
+      "title": "Strongest evidence",
+      "source": "{source} · checked {date, date, medium}"
+    },
     "duplicates": {
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
       "possible": "Possible duplicate of {name}: {basis}.",

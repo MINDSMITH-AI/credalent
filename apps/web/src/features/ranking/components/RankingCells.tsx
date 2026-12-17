@@ -3,7 +3,7 @@
 // are listed on RankingTable.tsx; the ones that are a cell's own:
 // - the candidate cell leads with the shared Avatar (first and last initials, decorative; the name says who),
 //   inside the name link so a phone card's cover link stays the name; an unread CV shows "?";
-// - "Best at" moved from under the name into the row's details; the cited reason line sits under the score, in the wide
+// - "Best at" moved from under the name into the row's details; the cited words (AIV-P1-518) or reason line sits under the score, in the wide
 //   column, so the name column holds a name and a stage and never wraps (AIV-P1-551, ReasonLine.tsx);
 // - the details toggle sits under the name (DataTable draws no full-width expansion row): see CandidateDetails.tsx;
 // - "Main evidence gap" is the heaviest competency proven below the job's need (`gap`), "None" when none is, and
