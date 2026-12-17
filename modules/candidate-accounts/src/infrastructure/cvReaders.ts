@@ -11,9 +11,7 @@ export class CvUnreadable extends Error {
   override name = 'CvUnreadable';
 }
 
-// shortcut: these caps bound the checks' own work, but pdf.js still inflates a page's stream in full on the request's
-// thread, so a hostile PDF can stall or exhaust one replica; move the read to a worker thread with a memory and time
-// limit before the candidate site opens to the public (pilot mode keeps the route closed until then).
+// These caps bound an ordinary large file's cost; cvThread.ts bounds a hostile one's time and memory.
 const MAX_PAGES = 10;
 // The column check grows with the square of the boxes; a real CV page has a few hundred.
 const MAX_ITEMS_PER_PAGE = 2_000;
