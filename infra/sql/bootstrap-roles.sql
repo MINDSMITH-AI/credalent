@@ -39,9 +39,9 @@ WHERE NOT EXISTS (
 )
 \gexec
 
--- Per-login ceilings, so one environment cannot take every connection from the other (ADR-017 point 5). The app's pools
--- are 10 per web replica and about 40 in the worker (receivers x 4 + 2, plus the budget, search, probe and CV-fetch pools; AIV-P1-422, over this limit until AIV-P1-423) (apps/web/src/server/db.ts, apps/backend/worker/src/main.ts), opened on
--- demand; two environments at app_limit + 2 + 2 fit the server's max_connections (bootstrap-db.sh reads it).
+-- Per-login ceilings, so one environment cannot take every connection from the other (ADR-017 point 5). bootstrap-db.sh
+-- passes app_limit and checks that the app's pools fit it, with an old and a new revision side by side during a deploy
+-- (POOLS in packages/db/src/client.ts); two environments at app_limit + 2 + 2 fit the server's max_connections.
 SELECT format('ALTER ROLE %I CONNECTION LIMIT %s', :'db' || '_' || l, n)
 FROM (VALUES ('app', :app_limit), ('relay', 2), ('migrator', 2)) AS v (l, n)
 WHERE (SELECT rolconnlimit FROM pg_roles WHERE rolname = :'db' || '_' || l) <> n

@@ -1,13 +1,14 @@
 import { isReachable, type Db } from '@credalent/db';
 
-/** A stalled event loop or an exhausted consumer pool fails liveness, so the container restarts (AIV-P1-422). */
+/** A stalled event loop or a wedged consumer pool fails liveness, so the container restarts (AIV-P1-422). */
 export const MAX_LOOP_LAG_MS = 30_000;
-const POOL_WAIT_MS = 10_000;
+export const MAX_POOL_STALL_MS = 5 * 60_000;
 
 /**
  * `beat` runs on a timer, so a loop that was blocked shows as a stale beat as soon as the probe is served again.
- * `select 1` on the consumers' own pool queues behind every connection in use, so it times out when that pool is
- * exhausted. Readiness keeps a pool of its own (apps/backend/worker/src/main.ts).
+ * Each probe queues a `select 1` on the consumers' own pool behind the deliveries waiting there, and it counts whenever it
+ * gets its turn: the pool is smaller than the messages in flight, so a full one is ordinary back-pressure, and only one
+ * that answered nothing for `MAX_POOL_STALL_MS` is stuck (AIV-P1-552). Readiness uses the side pool (main.ts).
  */
 export function createLiveness(opts: {
   now(): number;
@@ -17,13 +18,15 @@ export function createLiveness(opts: {
 }) {
   const reachable = opts.reachable ?? isReachable;
   let lastBeat = opts.now();
+  let answeredAt = opts.now();
   return {
     beat: () => void (lastBeat = opts.now()),
     /** The names of what is failing; empty when alive. */
-    async failing(): Promise<string[]> {
+    failing(): string[] {
       const failing: string[] = [];
       if (opts.now() - lastBeat > MAX_LOOP_LAG_MS) failing.push('event-loop');
-      if (!(await reachable(opts.pool, POOL_WAIT_MS))) failing.push('consumer-pool');
+      void reachable(opts.pool, MAX_POOL_STALL_MS).then((ok) => ok && (answeredAt = opts.now()));
+      if (opts.now() - answeredAt > MAX_POOL_STALL_MS) failing.push('consumer-pool');
       return failing;
     },
   };

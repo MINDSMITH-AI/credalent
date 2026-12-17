@@ -1,9 +1,9 @@
 import 'server-only';
-import { createDb, type Db } from '@credalent/db/client';
+import { createDb, POOLS, type Db } from '@credalent/db/client';
 import { env } from './env';
 
 let db: Db | undefined;
-let budgetDb: Db | undefined;
+let sideDb: Db | undefined;
 let probeDb: Db | undefined;
 
 /**
@@ -12,10 +12,19 @@ let probeDb: Db | undefined;
  * ingress timeout, so its request is already gone) is ended by PostgreSQL (AIV-P1-421).
  */
 export const getDb = (): Db =>
-  (db ??= createDb(env().DATABASE_URL, { acquireTimeoutMs: 10_000, idleInTransactionMs: 240_000 }));
+  (db ??= createDb(env().DATABASE_URL, {
+    max: POOLS.web.main,
+    acquireTimeoutMs: 10_000,
+    idleInTransactionMs: 240_000,
+    side: getSideDb(),
+  }));
 
-/** The AI token budget's own small pool: charging the budget never waits on a request's connection (AIV-P1-421). */
-export const getBudgetDb = (): Db => (budgetDb ??= createDb(env().DATABASE_URL, { max: 2, acquireTimeoutMs: 10_000 }));
+/**
+ * Short work that must never wait on a request's connection: charging the AI token budget (AIV-P1-421), and any
+ * transaction opened inside one of the main pool's (AIV-P1-552).
+ */
+export const getSideDb = (): Db =>
+  (sideDb ??= createDb(env().DATABASE_URL, { max: POOLS.web.side, acquireTimeoutMs: 10_000 }));
 
 /** The readiness probe's own connection, so a busy main pool does not take the app out of rotation (AIV-P1-421). */
-export const getProbeDb = (): Db => (probeDb ??= createDb(env().DATABASE_URL, { max: 1 }));
+export const getProbeDb = (): Db => (probeDb ??= createDb(env().DATABASE_URL, { max: POOLS.web.probe }));

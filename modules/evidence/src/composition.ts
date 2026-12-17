@@ -1176,10 +1176,10 @@ export function createEvidenceSearchHandler(config: {
     event: EvidenceRecordedV1,
     inbox,
     consumer: 'evidence.search.index',
-    async handle(tx, { itemIds }, envelope) {
+    async run(steps, { itemIds }, envelope) {
       let indexed: number;
       try {
-        indexed = await indexEvidence(ports, tx, envelope.workspaceId, itemIds);
+        indexed = await indexEvidence(ports, steps.read, envelope.workspaceId, itemIds);
       } catch (error) {
         if (!(error instanceof BudgetExceeded)) throw error;
         return log.info({ 'outbox.event_id': envelope.id }, 'evidence not indexed for search: AI budget spent');

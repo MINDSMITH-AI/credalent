@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { log, meter } from '@credalent/observability';
+import { dbFields, log, meter } from '@credalent/observability';
 import { propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from './client.ts';
@@ -262,7 +262,7 @@ export function createConsumer(opts: {
             log.warn({ 'error.type': error.reason, 'outbox.event_id': message.id }, 'message handler rejected');
             return { invalid: error.reason };
           }
-          log.warn({ err: error, 'outbox.event_id': message.id }, 'message handler failed');
+          log.warn({ err: error, ...dbFields(error), 'outbox.event_id': message.id }, 'message handler failed');
           return 'failed';
         } finally {
           span.end();

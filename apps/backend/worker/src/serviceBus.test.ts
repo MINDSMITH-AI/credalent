@@ -1,4 +1,4 @@
-import { newEnvelope } from '@credalent/db';
+import { newEnvelope, POOLS } from '@credalent/db';
 import type { ServiceBusReceivedMessage, ServiceBusReceiver, ServiceBusSender } from '@azure/service-bus';
 import Long from 'long';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,10 +6,9 @@ import { z } from 'zod';
 import {
   acknowledgeUnhandled,
   createScheduler,
-  MAX_CONCURRENT_CALLS,
   MAX_LOCK_RENEWAL_MS,
   openReceiver,
-  poolSize,
+  subscribe,
   toDelivery,
 } from './serviceBus.ts';
 
@@ -124,7 +123,14 @@ describe('Scenario: The candidates queue is consumed', () => {
   });
 });
 
-describe('AIV-P1-422: lock renewal and the pool', () => {
+/** How many messages the subscription on `entityPath` handles at once. */
+function calls(entityPath: string) {
+  const receiver = { entityPath, subscribe: vi.fn() };
+  subscribe(receiver as unknown as ServiceBusReceiver, async () => {});
+  return receiver.subscribe.mock.calls[0]?.[1].maxConcurrentCalls as number;
+}
+
+describe('AIV-P1-422: lock renewal and concurrency', () => {
   // SAFETY: mutation check: removed maxAutoLockRenewalDurationInMs from openReceiver -> this test failed
   it('opens each receiver with an explicit lock renewal time, longer than the SDK default of 5 minutes', () => {
     const createReceiver = vi.fn();
@@ -133,8 +139,10 @@ describe('AIV-P1-422: lock renewal and the pool', () => {
     expect(MAX_LOCK_RENEWAL_MS).toBeGreaterThan(8 * 60_000);
   });
 
-  it('sizes the pool from the receivers and their concurrency: 3 receivers of 4 give 14', () => {
-    expect(MAX_CONCURRENT_CALLS).toBe(4);
-    expect(poolSize(3)).toBe(14);
+  // SAFETY: mutation check: subscribed every queue with 4 again -> this test failed
+  it('only the evidence queue may fill the main pool: every other queue leaves connections free (AIV-P1-552)', () => {
+    expect(calls('evidence')).toBe(4);
+    expect(calls('assessment')).toBe(2);
+    expect(calls('assessment')).toBeLessThan(POOLS.worker.main);
   });
 });

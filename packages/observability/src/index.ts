@@ -15,14 +15,27 @@ import { redact } from './redact.ts';
 export { LISTED, registerPersonalDataKeys, type ListedValue } from './redact.ts';
 
 /**
- * The SQLSTATE-shaped code (five characters such as `53300` or `42501`) of a failed query, else undefined. A Node errno
- * such as `EPIPE` has the same shape and is kept too: it names a kind of failure and carries no value.
- * Log it as `credalent.db.sqlstate`: a code names the kind of failure and never carries a value, while the error's own
- * name is minified in the production bundle and its message is redacted.
+ * What a failure log may say of a database error (AIV-P1-552): its SQLSTATE (`53300`, `42501`) and the names of the
+ * constraint, table, schema and server routine, which are ours or PostgreSQL's. Spread it beside `err`. Never the error's
+ * message, detail, hint, where or parameters: they can repeat a row's values. Empty without a SQLSTATE-shaped code; a
+ * Node errno such as `EPIPE` has that shape and is kept, as it carries no value either. Reads the driver's error
+ * (`table_name`) and packages/db's `DbQueryError` (`table`).
  */
-export function sqlState(error: unknown): string | undefined {
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+export function dbFields(error: unknown): Record<string, string> {
+  const e = (error ?? {}) as Record<string, unknown>;
+  if (typeof e['code'] !== 'string' || !/^[0-9A-Z]{5}$/.test(e['code'])) return {};
+  const names = {
+    'db.constraint': e['constraint_name'] ?? e['constraint'],
+    'db.table': e['table_name'] ?? e['table'],
+    'db.schema': e['schema_name'] ?? e['schema'],
+    'db.routine': e['routine'],
+  };
+  return {
+    'db.code': e['code'],
+    ...Object.fromEntries(
+      Object.entries(names).filter((f): f is [string, string] => typeof f[1] === 'string' && /^\w{1,63}$/.test(f[1])),
+    ),
+  };
 }
 
 /**

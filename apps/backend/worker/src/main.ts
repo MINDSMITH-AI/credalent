@@ -155,20 +155,12 @@ const {
   readFilePurposeAsSystem,
   SCAN_RESULTS_QUEUE,
 } = await import('@credalent/files/composition');
-const { createDb, isReachable } = await import('@credalent/db');
+const { createDb, isReachable, POOLS } = await import('@credalent/db');
 const { createConsumer, decide } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
-const { log, sqlState } = await import('@credalent/observability');
-const {
-  acknowledgeUnhandled,
-  createScheduler,
-  openReceiver,
-  poolSize,
-  subscribe,
-  systemConsumer,
-  toMessage,
-  UNHANDLED_QUEUE,
-} = await import('./serviceBus.ts');
+const { dbFields, log } = await import('@credalent/observability');
+const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, toMessage, UNHANDLED_QUEUE } =
+  await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
 
@@ -288,33 +280,19 @@ const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
 const now = () => new Date();
 
-// Every receiver: one for each queue consumed, the events nothing handles yet, and Defender's scan results.
-// A handler holds one connection at a time (AIV-P1-422), so the consumers' pool is receivers x concurrency + 2; the AI
-// token budget and the readiness probe have pools of their own and never wait behind a message in flight.
-const scanning = env.MALWARE_SCANNING === 'on' && env.AZURE_STORAGE_BLOB_URL;
-const RECEIVER_QUEUES = new Set([
-  NOTIFICATIONS_QUEUE,
-  ASSESSMENT_QUEUE,
-  SUMMARY_QUEUE,
-  PACK_SUMMARY_QUEUE,
-  INSIGHTS_QUEUE,
-  EVIDENCE_QUEUE,
-  ...(catalogueEval ? [CATALOGUE_EVAL_QUEUE] : []),
-]);
+// Two pools on the app login, which the web app and a second revision during a deploy share (POOLS in packages/db):
+// fewer connections than messages in flight, so a delivery waits its turn. Whatever a delivery needs while it holds one
+// (the AI budget, a member's name, a fetched CV's row) and the readiness probe use `sideDb`, never `appDb`, so deliveries
+// cannot wait for each other for ever (AIV-P1-552).
+const sideDb = createDb(env.DATABASE_URL, { max: POOLS.worker.side, acquireTimeoutMs: 10_000 });
 const appDb = createDb(env.DATABASE_URL, {
-  max: poolSize(RECEIVER_QUEUES.size + 1 + (scanning ? 1 : 0)),
+  max: POOLS.worker.main,
   // A transaction that waits this long for a connection fails and retries, rather than queueing for ever (AIV-P1-421).
+  // Ten such deliveries and their back-off take 7.5 minutes, so a stuck queue dead-letters, and alerts, within 10.
   acquireTimeoutMs: 30_000,
+  side: sideDb,
 });
-// shortcut: this pool can exceed the app login's connection limit shared with the web (infra/sql/bootstrap-roles.sql);
-// derive it from the role limit (AIV-P1-423) before the pilot deploy.
-const budgetDb = createDb(env.DATABASE_URL, { max: 2, acquireTimeoutMs: 10_000 });
-// The evidence search index opens transactions of its own inside its delivery (packages/ai search), so it has a pool too.
-const searchDb = createDb(env.DATABASE_URL, { max: 2 });
-const probeDb = createDb(env.DATABASE_URL, { max: 1 });
-// The sheet import's CV fetches commit their own rows while the delivery holds an appDb connection, up to 8 at once per
-// delivery (AIV-P1-103): their own two connections keep them from draining the receivers' pool. Connects only when used.
-const cvFetchDb = createDb(env.DATABASE_URL, { max: 2 });
+const scanning = env.MALWARE_SCANNING === 'on' && env.AZURE_STORAGE_BLOB_URL;
 // Two connections: the readiness probe must not wait behind a relay pass held up by a Service Bus timeout.
 const relayDb = createDb(env.RELAY_DATABASE_URL, {
   max: 2,
@@ -372,7 +350,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     evidenceForJob: readEvidenceForJobAsSystem,
     applications: createApplicationReads(),
     ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(budgetDb) })
+      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
       : undefined,
     identifiersOf,
     now,
@@ -403,7 +381,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 (CONSUMERS[SUMMARY_QUEUE] ??= []).push(
   ...createSummaryHandlers({
     ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(budgetDb) })
+      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
       : undefined,
     ...createApprovedRubricReads(),
     identifiersOf,
@@ -420,7 +398,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
       ai: model
         ? createAiClient({
             provider: providerFromEnv(process.env, appCredential),
-            budget: createAiTokenBudget(budgetDb),
+            budget: createAiTokenBudget(sideDb),
           })
         : undefined,
       ...createApprovedRubricReads(),
@@ -438,7 +416,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
   ...createPackSummaryHandlers({
     ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(budgetDb) })
+      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
       : undefined,
     ...createApprovedRubricReads(),
     snapshot: readAssessmentAsSystem,
@@ -492,7 +470,7 @@ if (env.AZURE_STORAGE_BLOB_URL) {
   (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
     createSheetImportHandler({
       readCleanFile: createCleanFileReader(blobs),
-      fetchCv: createCvLinkFetcher({ db: cvFetchDb, blobs, malwareScanning: env.MALWARE_SCANNING === 'on', now }),
+      fetchCv: createCvLinkFetcher({ db: appDb, blobs, malwareScanning: env.MALWARE_SCANNING === 'on', now }),
     }),
   );
 }
@@ -501,7 +479,7 @@ if (mapping)
     ...createEvidenceMappingHandlers({
       ai: createAiClient({
         provider: providerFromEnv(process.env, appCredential),
-        budget: createAiTokenBudget(budgetDb),
+        budget: createAiTokenBudget(sideDb),
       }),
       ...createApprovedRubricReads(),
       applications: createApplicationReads(),
@@ -519,10 +497,10 @@ else
 if (model)
   (mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(
     createEvidenceSearchHandler({
-      db: searchDb,
+      db: appDb,
       ai: createAiClient({
         provider: providerFromEnv(process.env, appCredential),
-        budget: createAiTokenBudget(budgetDb),
+        budget: createAiTokenBudget(sideDb),
       }),
       readPerson: readPersonAsSystem,
       now,
@@ -557,7 +535,7 @@ else log.warn('GitHub App not configured: repository reads are not consumed');
 if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE_BLOB_URL) {
   const ai = createAiClient({
     provider: providerFromEnv(process.env, appCredential),
-    budget: createAiTokenBudget(budgetDb),
+    budget: createAiTokenBudget(sideDb),
   });
   const blobs = createBlobStore({ url: env.AZURE_STORAGE_BLOB_URL, credential: appCredential });
   evidenceHandlers.push(
@@ -633,7 +611,7 @@ const scanResults =
                 await delivery.complete();
               } catch (error) {
                 if (error instanceof z.ZodError) return delivery.deadLetter('invalid payload');
-                log.warn({ err: error, area: 'files' }, 'scan result failed');
+                log.warn({ err: error, ...dbFields(error), area: 'files' }, 'scan result failed');
                 // The consumers' retry table: back off under the lock, then dead-letter after 10 deliveries (AIV-P0-015).
                 const settlement = decide('failed', delivery.deliveryCount);
                 if (settlement.action === 'deadLetter') return delivery.deadLetter(settlement.reason);
@@ -661,32 +639,26 @@ const unhandled = {
   ),
 };
 
-// Fail at start, not under load: a queue added to CONSUMERS without RECEIVER_QUEUES would run on a pool sized too small.
-for (const queue of Object.keys(CONSUMERS))
-  if (!RECEIVER_QUEUES.has(queue))
-    throw new Error(`Add the queue ${queue} to RECEIVER_QUEUES (the consumers' pool size)`);
 const consumers = Object.entries(CONSUMERS).map(([queue, handlers]) => {
   const consumer = createConsumer({ db: appDb, queue, handlers, now, signal: stop.signal });
   const receiver = openReceiver(appBus, queue);
   return { consumer, receiver, subscription: subscribe(receiver, consumer.handle) };
 });
 
-// Liveness: the event loop still ticks and the consumers' pool still answers; either failing restarts the container.
+// Liveness: the event loop still ticks and the consumers' pool still answers within minutes; either failing restarts the container.
 const liveness = createLiveness({ now: Date.now, pool: appDb });
 setInterval(liveness.beat, 1000).unref();
 
 // Internal port only (no ingress): Container Apps probes.
 const health = createServer((request, response) => {
-  if (request.url === '/health')
-    return void liveness
-      .failing()
-      .then((failing) =>
-        response
-          .writeHead(failing.length ? 503 : 200, { 'content-type': 'application/json' })
-          .end(JSON.stringify(failing.length ? { status: 'unavailable', failing } : { status: 'ok' })),
-      );
+  if (request.url === '/health') {
+    const failing = liveness.failing();
+    return response
+      .writeHead(failing.length ? 503 : 200, { 'content-type': 'application/json' })
+      .end(JSON.stringify(failing.length ? { status: 'unavailable', failing } : { status: 'ok' }));
+  }
   if (request.url !== '/ready') return response.writeHead(404).end();
-  void Promise.all([isReachable(probeDb, 2000), isReachable(relayDb, 2000)]).then(([app, relay]) => {
+  void Promise.all([isReachable(sideDb, 2000), isReachable(relayDb, 2000)]).then(([app, relay]) => {
     const failing = [...(app ? [] : ['postgres']), ...(relay ? [] : ['postgres-relay'])];
     response
       .writeHead(failing.length ? 503 : 200, { 'content-type': 'application/json' })
@@ -758,7 +730,7 @@ while (!stop.signal.aborted) {
   try {
     await relayOnce();
   } catch (error) {
-    log.error({ err: error, 'credalent.db.sqlstate': sqlState(error) }, 'outbox relay pass failed');
+    log.error({ err: error, ...dbFields(error) }, 'outbox relay pass failed');
   }
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.
   if (now().getTime() - purgedAt >= PURGE_EVERY_MS) {
@@ -798,13 +770,6 @@ await Promise.all(receiving.map(({ receiver }) => receiver.close()));
 // The relay pass in progress finished above, so every claimed row is marked sent or scheduled for retry.
 await Promise.all([...senders.values()].map((sender) => sender.close()));
 await Promise.all([relayBus.close(), appBus.close()]);
-await Promise.all([
-  appDb.$client.end(),
-  budgetDb.$client.end(),
-  searchDb.$client.end(),
-  probeDb.$client.end(),
-  cvFetchDb.$client.end(),
-  relayDb.$client.end(),
-]);
+await Promise.all([appDb.$client.end(), sideDb.$client.end(), relayDb.$client.end()]);
 health.close();
 log.info('worker stopped');
