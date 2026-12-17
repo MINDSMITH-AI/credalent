@@ -250,7 +250,9 @@ test(`Scenario: The summary names possible matches in the workspace; the results
   await expect(page).toHaveTitle('Add CVs · Senior QA Automation Engineer · Credalent');
   await expect(page.getByText('4 people · 1 merged in this batch · 3 possible duplicates to check')).toBeVisible();
   // By keyboard: the link is a real link to the job's results.
-  await page.getByRole('link', { name: '3 possible duplicates to check' }).focus();
+  const toCheck = page.getByRole('link', { name: '3 possible duplicates to check' });
+  await hydrated(toCheck);
+  await toCheck.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveTitle('Ranking · Senior QA Automation Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
@@ -258,7 +260,9 @@ test(`Scenario: The summary names possible matches in the workspace; the results
   await expect(lukas).toContainText('Possible duplicate of Lukas Schmidt from “QA Automation Engineer”: same name.');
   await expect(page.getByText(/^Possible duplicate of/)).toHaveCount(3);
   // Scenario: Nothing merges without a person.
-  await lukas.getByRole('button', { name: 'Merge?' }).click();
+  const merge = lukas.getByRole('button', { name: 'Merge?' });
+  await hydrated(merge);
+  await merge.click();
   const card = page.getByRole('dialog', { name: 'Preview: merge Lukas Schmidt into Lukas Schmidt' });
   await expect(card.getByRole('button', { name: 'Merge', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');

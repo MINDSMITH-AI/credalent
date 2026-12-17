@@ -7,8 +7,11 @@ import { expectAccessible, hydrated } from './gallery.ts';
 
 async function openRubric(page: Page) {
   await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Applied AI Engineer' }).click();
-  await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
+  for (const name of ['Applied AI Engineer', /^1\. Scoring guide/]) {
+    const link = page.getByRole('link', { name });
+    await hydrated(link);
+    await link.click();
+  }
   await expect(page).toHaveTitle('Scoring guide · Applied AI Engineer · Credalent');
 }
 
