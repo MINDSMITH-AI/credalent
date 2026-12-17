@@ -21,6 +21,8 @@ export function mappingStore(tx: Tx): MappingStore {
         .select({ id: item.id })
         .from(item)
         .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, itemIds)))
+        // By id, as the deletion locks them (portalSubmissionStore `deleteSources`), so the two never deadlock.
+        .orderBy(asc(item.id))
         .for('key share');
       return held.length === itemIds.length;
     },

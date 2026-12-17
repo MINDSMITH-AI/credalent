@@ -1,6 +1,6 @@
 import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
 import { SEARCH_OWNER } from '../application/search.ts';
@@ -122,11 +122,12 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       ).map((r) => r.sourceId);
       const made = sourceIds.filter((id) => !kept.includes(id));
       // SAFETY: waits for a mapping run that holds these items (mapping store `holdItems`), so its links are seen below; one
-      // that has not stored yet finds them gone and runs again.
+      // that has not stored yet finds them gone and runs again. By id, as `holdItems` locks them, so the two never deadlock.
       await tx
         .select({ id: item.id })
         .from(item)
         .where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)))
+        .orderBy(asc(item.id))
         .for('update');
       const items = (
         await tx
@@ -165,6 +166,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       await tx.delete(documentRead).where(and(inWorkspace(documentRead), inArray(documentRead.sourceId, sourceIds)));
       await tx.delete(linkRead).where(and(inWorkspace(linkRead), inArray(linkRead.sourceId, made)));
       // Same transaction as the item delete: a failure rolls both back, so no embedding of deleted text stays.
+      // shortcut: the search index job embeds outside these locks, so a vector being made during the deletion can be
+      // written after it; #1646 (AIV-P1-575) closes that.
       await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
       await tx.delete(item).where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)));
       // Its portal_submission rows cascade.
