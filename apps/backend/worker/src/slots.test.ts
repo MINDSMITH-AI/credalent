@@ -96,7 +96,7 @@ it('these open short transactions and call outside between them', () => {
     'candidates.erasure.interviews',
     'candidates.erasure.notifications',
     'evidence.cv.parse',
-    'evidence.file_clean',
+    'evidence.file_clean.cvs',
     'evidence.mapping',
     'evidence.repository.read',
     'evidence.search.index',

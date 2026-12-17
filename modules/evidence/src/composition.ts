@@ -1363,18 +1363,19 @@ export function createFileReadHandlers(config: {
   // FileClean.v1 has two jobs, as a CV parse holds no connection while it calls outside and a document read does
   // (AIV-P1-552). Each read stores its own result as it ends; the consumer claims the message when the job returns, so a
   // failure partway redelivers it and the reads still pending run again.
+  // Neither keeps the old single job's name, `evidence.file_clean`: a worker from before the split would take its claim
+  // for both jobs and complete the message with the document unread. A message that job finished may run here once more,
+  // which reads only what is still pending or failed.
   const cleanCvs: Handler<{ fileId: string }> = {
     event: FileCleanV1,
     inbox,
-    consumer: 'evidence.file_clean',
+    consumer: 'evidence.file_clean.cvs',
     async run(steps, payload, { workspaceId }, delivery) {
       const each = { read: steps.read, write: steps.read };
       for (const sourceId of await steps.read((tx) => cvParseStore(tx).pendingForFile(workspaceId, payload.fileId)))
         await parse(each, workspaceId, sourceId, delivery?.last);
     },
   };
-  // A message `evidence.file_clean` finished before this job had its own name may run here once more: only a read still
-  // pending or failed is read, never a finished one.
   const cleanDocuments: Handler<{ fileId: string }> = {
     event: FileCleanV1,
     inbox,

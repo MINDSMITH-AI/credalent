@@ -484,14 +484,17 @@ describe('Scenario: Every ingested text is handed to fingerprinting', () => {
     expect(await flags()).toHaveLength(1);
   });
 
-  // AIV-P1-552: the scan's event had one job, `evidence.file_clean`, before document reads got their own. Such a message
-  // redelivered after the deploy has no inbox row under the new name.
-  it('a FileClean message finished before document reads had their own job reads nothing again', async () => {
+  // AIV-P1-552: the scan's event had one job, `evidence.file_clean`, before CV parses and document reads each got their
+  // own. Such a message redelivered after the deploy has no inbox row under either new name. CVs: cv-parse.test.ts.
+  it('a FileClean message finished under the old single job reads no document again', async () => {
     const doc = await ingest({ name: 'Hala Saleh', label: 'Requirements document', pages: REQUIREMENTS });
     const fileClean = lastSent.filter((e) => e.type === FileCleanV1.type);
     expect(fileClean).toHaveLength(1);
     await admin.execute(
       sql`delete from evidence.inbox where message_id = ${fileClean[0]?.id} and consumer = 'evidence.file_clean.documents'`,
+    );
+    await admin.execute(
+      sql`update evidence.inbox set consumer = 'evidence.file_clean' where message_id = ${fileClean[0]?.id} and consumer = 'evidence.file_clean.cvs'`,
     );
     analyzeCalls = 0;
     expect(await consume(fileClean, 2)).toEqual(['complete']);
