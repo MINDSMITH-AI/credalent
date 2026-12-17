@@ -302,6 +302,13 @@
       "when": 1797485576290,
       "tag": "0042_rubric_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797491875348,
+      "tag": "0043_forget_catalogue_retired",
+      "breakpoints": true
     }
   ]
 }
