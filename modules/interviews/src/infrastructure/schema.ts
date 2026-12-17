@@ -465,6 +465,8 @@ export const timeOffers = interviews
     (t) => [
       unique('time_offers_id_key').on(t.id),
       unique('time_offers_token_hash_key').on(t.tokenHash),
+      // My desk lists the workspace's offers.
+      index('time_offers_workspace_idx').on(t.workspaceId),
       foreignKey({
         name: 'time_offers_interview_fk',
         columns: [t.workspaceId, t.interviewId],
