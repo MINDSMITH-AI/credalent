@@ -4,7 +4,7 @@
 // competency names as the job's skills, recommendations left out. See THIRD_PARTY_NOTICES.md.
 // SAFETY: for the candidate's own screen only; never stored, and no recruiter-side module may import it (AGENTS.md 1.8).
 import { EMAIL, hasPhone } from './checks.ts';
-import { extractKeywords, keywordInText, missingKeywords } from './keywords.ts';
+import { extractKeywords, inLowered, keywordInText, missingKeywords } from './keywords.ts';
 import { outline, type CvOutline } from './outline.ts';
 import type { CvExtraction, CvJob, CvJobMatch } from './types.ts';
 import { checkWriting } from './writing.ts';
@@ -19,8 +19,12 @@ export function weighted(parts: Record<Part, number | null>): number {
   return Math.round(scored.reduce((sum, part) => sum + (parts[part] as number) * WEIGHTS[part], 0) / total);
 }
 
-const share = (words: readonly string[], text: string) =>
-  words.length ? (words.filter((word) => keywordInText(word, text)).length / words.length) * 100 : null;
+const share = (words: readonly string[], has: (word: string) => boolean) =>
+  words.length ? (words.filter(has).length / words.length) * 100 : null;
+
+// NFKC can turn one character into eighteen, after the reader's own cap: cut again, so matching stays bounded.
+const MAX_CHARACTERS = 100_000;
+const normalised = (text: string) => text.normalize('NFKC').slice(0, MAX_CHARACTERS);
 
 const TITLE_STOP = new Set(['a', 'an', 'and', 'the', 'of', 'for', 'in', 'to', 'at']);
 const tokens = (text: string) =>
@@ -64,8 +68,12 @@ const isEnglish = (text: string) =>
   (text.match(/\p{Script=Latin}/gu)?.length ?? 0) >= 0.9 * (text.match(/\p{L}/gu)?.length ?? 0);
 
 export function matchJob(doc: CvExtraction, job: CvJob): CvJobMatch {
-  const text = [doc.text, doc.textBoxText, doc.marginText].join('\n').normalize('NFKC');
-  const cv = outline(doc.text);
+  const body = normalised(doc.text);
+  const text = normalised([body, doc.textBoxText, doc.marginText].join('\n'));
+  const cv = outline(body);
+  const haystack = text.toLowerCase();
+  const found = new Map<string, boolean>();
+  const has = (word: string) => found.get(word) ?? found.set(word, inLowered(word, haystack)).get(word) === true;
   const keywords = extractKeywords(
     [job.title, job.description, ...job.competencies.flatMap((c) => [c.name, c.candidateEvidence])]
       .filter(Boolean)
@@ -74,14 +82,14 @@ export function matchJob(doc: CvExtraction, job: CvJob): CvJobMatch {
   const contact = EMAIL.test(text) || hasPhone(text);
   const sections = (['summary', 'experience', 'education', 'skills'] as const).filter((s) => cv.found.has(s)).length;
   return {
-    missing: missingKeywords(keywords, text),
-    writing: isEnglish(doc.text) && cv.entries.length ? checkWriting(cv.entries) : null,
+    missing: missingKeywords(keywords, has),
+    writing: isEnglish(body) && cv.entries.length ? checkWriting(cv.entries) : null,
     aid: weighted({
-      keywords: share(keywords, text),
+      keywords: share(keywords, has),
       // shortcut: a competency counts only when the CV writes its name whole, as the source's skills do.
       skills: share(
         job.competencies.map((c) => c.name),
-        text,
+        has,
       ),
       title: titleMatch(job.title, cv),
       sections: ((sections + Number(contact)) / 5) * 100,

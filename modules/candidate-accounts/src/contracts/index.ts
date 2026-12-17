@@ -44,8 +44,6 @@ export type {
   CvJobMatch,
   CvRow,
   CvRowId,
-  WritingFinding,
-  WritingRule,
 } from '../domain/cv-check/types.ts';
 export type { CandidateStage } from '../domain/stage.ts';
 

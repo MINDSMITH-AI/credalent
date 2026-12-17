@@ -60,15 +60,17 @@ export function extractKeywords(text: string): string[] {
   return [...keywords];
 }
 
-/** Whether a keyword appears in text: a CJK substring, or a whole term otherwise. */
-export function keywordInText(keyword: string, text: string): boolean {
+/** `keywordInText` over text already lower-cased, so a long CV is lower-cased once and not once a keyword. */
+export function inLowered(keyword: string, haystack: string): boolean {
   const term = keyword.trim().toLowerCase();
   if (!term) return false;
-  const haystack = text.toLowerCase();
   if (CJK_RE.test(term)) return haystack.includes(term);
   return new RegExp(`${TERM_START}${escapeRegExp(term)}${TERM_END}`, 'u').test(haystack);
 }
 
-/** The keywords the CV lacks, in the job's order, at most ten (services/ats.py). */
-export const missingKeywords = (keywords: readonly string[], cv: string): string[] =>
-  keywords.filter((keyword) => !keywordInText(keyword, cv)).slice(0, MAX_MISSING);
+/** Whether a keyword appears in text: a CJK substring, or a whole term otherwise. */
+export const keywordInText = (keyword: string, text: string): boolean => inLowered(keyword, text.toLowerCase());
+
+/** The keywords the CV lacks, in the job's order, at most ten (services/ats.py). `has` says which it holds. */
+export const missingKeywords = (keywords: readonly string[], has: (keyword: string) => boolean): string[] =>
+  keywords.filter((keyword) => !has(keyword)).slice(0, MAX_MISSING);

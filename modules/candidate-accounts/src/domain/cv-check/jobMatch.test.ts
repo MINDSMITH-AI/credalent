@@ -78,7 +78,9 @@ describe('whole-term keywords (AIV-P3-011)', () => {
 
   it('lists at most ten missing words, in the order the job states them', () => {
     const words = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima'.split(' ');
-    expect(missingKeywords(words, 'Bravo')).toEqual(words.filter((w) => w !== 'bravo').slice(0, 10));
+    expect(missingKeywords(words, (w) => keywordInText(w, 'Bravo'))).toEqual(
+      words.filter((w) => w !== 'bravo').slice(0, 10),
+    );
   });
 });
 
@@ -100,6 +102,10 @@ describe('writing findings (AIV-P3-011)', () => {
     ]);
     expect(rules(['Built 1 queue', 'Built 2 caches'])).toEqual([]);
     expect(checkWriting([['Built 1 queue', 'Built 2 caches'], ['Built 3 dashboards']])).toEqual([]);
+  });
+
+  it('takes "Built." and "Built" as one opener', () => {
+    expect(rules(['Built. 1 queue', 'Built 2 caches', 'Built 3 dashboards'])).toHaveLength(2);
   });
 
   it('stops at thirty findings', () => {
@@ -169,6 +175,13 @@ describe('the match aid (AIV-P3-011)', () => {
     expect(match.aid).toBeGreaterThan(40);
     expect(match.aid).toBeLessThanOrEqual(100);
     expect(match.writing?.map((f) => f.rule)).toContain('weak_opener');
+  });
+
+  // SAFETY: mutation check: removed the cut after NFKC -> this test failed
+  it('matches no more than the cap, however far NFKC expands the text', () => {
+    // U+FDFA is one character that normalises to eighteen.
+    const match = matchJob(doc(['\uFDFA'.repeat(6_000), 'kubernetes']), { ...job, description: 'Kubernetes' });
+    expect(match.missing).toContain('kubernetes');
   });
 
   it('gives no writing notes for a CV that is not mostly Latin letters, or with no line of work', () => {

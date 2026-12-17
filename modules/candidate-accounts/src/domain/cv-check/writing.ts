@@ -10,6 +10,9 @@ const REPEATED_LIMIT = 3;
 const EXCERPT = 120;
 export const MAX_FINDINGS = 30;
 
+// "Built." and "Built" open a line the same way.
+const opener = (bullet: string) => WORD.exec(bullet)?.[0].replace(/[./&-]+$/, '');
+
 const excerpt = (text: string) => {
   const line = text.split(/\s+/).join(' ').trim();
   return line.length <= EXCERPT ? line : `${line.slice(0, EXCERPT - 1).trimEnd()}…`;
@@ -23,12 +26,15 @@ export function checkWriting(entries: readonly (readonly string[])[]): WritingFi
     for (const bullet of bullets) {
       if (WEAK_OPENER.test(bullet)) findings.push({ rule: 'weak_opener', excerpt: excerpt(bullet) });
       if (!/\d/.test(bullet)) findings.push({ rule: 'no_outcome', excerpt: excerpt(bullet) });
-      const word = WORD.exec(bullet)?.[0];
-      if (word) openers.set(word.toLowerCase(), [...(openers.get(word.toLowerCase()) ?? []), bullet]);
+      const word = opener(bullet)?.toLowerCase();
+      if (!word) continue;
+      const same = openers.get(word);
+      if (same) same.push(bullet);
+      else openers.set(word, [bullet]);
     }
     for (const same of openers.values()) {
       if (same.length < REPEATED_LIMIT) continue;
-      const word = WORD.exec(same[0] as string)?.[0] as string;
+      const word = opener(same[0] as string) as string;
       for (const bullet of same.slice(1))
         findings.push({ rule: 'repeated_opener', excerpt: excerpt(bullet), word, count: same.length });
     }
