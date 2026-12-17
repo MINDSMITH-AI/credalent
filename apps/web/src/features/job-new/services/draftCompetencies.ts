@@ -51,14 +51,18 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     if (!allowed) forbidden();
     if (!description) return { status: 'empty' };
     const { workspaceId, skills: librarySkills } = allowed.value;
-    const library = librarySkills.map((s) => ({
-      key: s.key,
-      name: s.name,
-      source: s.origin === 'new' ? ('workspace' as const) : ('platform' as const),
-      aliases: s.definition.aliases,
-    }));
+    const library = librarySkills
+      .filter((s) => !s.orphan)
+      .map((s) => ({
+        key: s.key,
+        name: s.name,
+        source: s.origin === 'new' ? ('workspace' as const) : ('platform' as const),
+        aliases: s.definition.aliases,
+      }));
     // AIV-P1-558, AIV-P1-560: the skills the description states. Best effort: a failure (BudgetExceeded included) is logged
     // by name and swallowed, and the draft returns without suggestions. Out-of-catalogue names go to the review queue.
+    // shortcut: a skill search outliving the 5 s grace keeps running after the response and still files out-of-catalogue
+    // names to the review queue, but the recruiter does not see "needs platform review"; stream the suggestions if recruiters miss them.
     const skillsFound = (async () =>
       getSkillProposing().proposeFromDescription(
         workspaceId,

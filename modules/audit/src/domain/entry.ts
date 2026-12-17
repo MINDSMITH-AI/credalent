@@ -203,6 +203,7 @@ export const ACTIONS = [
   'library.template_edited',
   'library.template_deleted',
   'library.policy_changed',
+  'rubric.skills_upgraded',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

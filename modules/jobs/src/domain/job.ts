@@ -163,6 +163,8 @@ const MESSAGES = {
   skill_weights_total: 'Skill weights must total 100',
   skill_upgrade: 'There is nothing to upgrade to.',
   skill_upgrade_open: 'Approve or discard the open version before upgrading.',
+  skill_upgrade_stale: 'The catalogue has a newer version than the one you reviewed. Review the new preview.',
+  skill_limit: 'A scoring guide can require up to 50 skills.',
 } as const;
 
 export type JobErrorCode = keyof typeof MESSAGES;

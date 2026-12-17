@@ -76,6 +76,10 @@ describe('skill requirements', () => {
     expect(check([req({ skillKey: 'nope' })])).toBe('skill_unknown');
     expect(check([req({ source: 'workspace' })])).toBe('skill_unknown');
   });
+  it('refuses more than 50 skills with its own code', () => {
+    const many = Array.from({ length: 51 }, (_, i) => req({ skillKey: `s${i}` }));
+    expect(check(many)).toBe('skill_limit');
+  });
   it('keeps a retired skill only where the version already held it', () => {
     expect(check([req({ skillKey: 'old_one' })])).toBe('skill_unknown');
     expect(check([req({ skillKey: 'old_one' })], [req({ skillKey: 'old_one' })])).toBeNull();

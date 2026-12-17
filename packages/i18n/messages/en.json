@@ -4040,6 +4040,7 @@
         "close": "Close",
         "upgraded": "A new draft version was made. Approve it to pin the new catalogue version.",
         "openFirst": "Approve or discard the open version before upgrading.",
+        "stale": "The catalogue has a newer version than the one you reviewed. Close this and review the new preview.",
         "failed": "That did not go through. Nothing was changed."
       }
     },
@@ -4090,6 +4091,7 @@
       "returned": "Version {version} was returned with your note. {inForce, select, yes {The previously approved version still applies.} other {Nothing is assessed until a version is approved.}}",
       "sent": "Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.",
       "stale": "This version changed since you opened it. Reload to see the latest.",
+      "skillUnknown": "A required skill is no longer in the library. The recruiter must remove or replace it before this can be approved.",
       "failed": "That did not go through.",
       "newer": "A newer version is waiting for you",
       "newerBody": "The link you opened was for an earlier copy of this scoring guide. Review version {version} below instead. Nothing from the earlier copy was approved.",

@@ -431,9 +431,10 @@ export interface JobsContract {
    * The person's confirmed upgrade: a new draft version with the approved one's competencies and skills on the newest
    * catalogue version, needing its own approval; the approved one stays in force. `reason` 1 to 500 characters
    * (`JobError('reason')`). `JobError('skill_upgrade')` with nothing to upgrade to, `skill_upgrade_open` while a version
-   * is open. Audited `rubric.saved` with the reason as its note.
+   * is open. `toVersion` is the catalogue version the person previewed: `skill_upgrade_stale` when a newer one is
+   * published since, and nothing is written. Audited `rubric.skills_upgraded` with the reason as its note.
    */
-  confirmSkillUpgrade(ctx: WorkspaceContext, jobId: string, reason: string): Promise<RubricVersion>;
+  confirmSkillUpgrade(ctx: WorkspaceContext, jobId: string, toVersion: number, reason: string): Promise<RubricVersion>;
   /** What assessment reads: the approved version and its competencies, or null when none is approved. */
   getApprovedRubric(ctx: WorkspaceContext, jobId: string): Promise<Rubric | null>;
   /**

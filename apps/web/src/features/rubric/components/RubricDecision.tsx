@@ -34,7 +34,7 @@ export function RubricDecision({ review, decision, outdatedLink, canReturn, with
   const { status } = decision;
   const done = status === 'approved' || status === 'returned' ? status : null;
   const problem =
-    status === 'stale' || status === 'failed'
+    status === 'stale' || status === 'skillUnknown' || status === 'failed'
       ? t(status)
       : status === 'saveFailed' || status === 'saveForbidden'
         ? ta(status)

@@ -116,7 +116,7 @@ export function assertValidSkillRequirements(
   skills: readonly Pick<ResolvedSkill, 'key' | 'source' | 'offered'>[],
   kept: readonly SkillRequirement[] = [],
 ): void {
-  if (requirements.length > SKILL_REQUIREMENTS_MAX) throw new JobError('skill_unknown');
+  if (requirements.length > SKILL_REQUIREMENTS_MAX) throw new JobError('skill_limit');
   const names = new Set(competencyNames.map(nameKey));
   const seen = new Set<string>();
   for (const r of requirements) {

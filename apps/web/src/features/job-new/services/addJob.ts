@@ -44,6 +44,7 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
     skillKey: s.key,
     source: s.source,
     competencies: [competencies.find((c) => nameKey(c.name) === nameKey(s.competency))?.name ?? first],
+    // shortcut: every ticked suggestion starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
     levelNeeded: 3,
     type: 'desirable' as const,
     weightPercent: null,

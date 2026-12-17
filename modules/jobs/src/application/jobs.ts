@@ -1073,9 +1073,14 @@ export function jobsUseCases({
      * Confirms the upgrade with the person's reason (AIV-P1-560): a new draft version holding the approved one's
      * competencies and skills on the newest catalogue version, which needs its own approval; the approved version stays
      * in force. `JobError('skill_upgrade')` when there is nothing to upgrade to or a version is already open
-     * (`skill_upgrade_open`). Audited `rubric.saved` with the reason, last.
+     * (`skill_upgrade_open`). Audited `rubric.skills_upgraded` with the reason, last.
      */
-    async confirmSkillUpgrade(ctx: WorkspaceContext, jobId: string, reason: string): Promise<RubricVersion> {
+    async confirmSkillUpgrade(
+      ctx: WorkspaceContext,
+      jobId: string,
+      toVersion: number,
+      reason: string,
+    ): Promise<RubricVersion> {
       const job = await visibleJob(ctx, jobId, 'rubric.edit', true);
       assertJobOpen(job);
       const note = validReason(reason);
@@ -1085,6 +1090,8 @@ export function jobsUseCases({
       if (!approved) throw new JobError('skill_upgrade');
       if (latestVersion && editsInPlace(latestVersion)) throw new JobError('skill_upgrade_open');
       const catalogue = await publishedCatalogue(ctx);
+      // The person confirms the preview they read (AGENTS.md 1.5): a newer catalogue version since is a new preview.
+      if (catalogue.version !== toVersion) throw new JobError('skill_upgrade_stale');
       const competencies = await store.competencies(ctx.workspaceId, approved.id);
       const preview = await skillUpgradePreview(
         ctx,
@@ -1120,7 +1127,7 @@ export function jobsUseCases({
         (await store.skills(ctx.workspaceId, approved.id)).map(withoutSnapshot),
       );
       await audit(ctx, {
-        action: 'rubric.saved',
+        action: 'rubric.skills_upgraded',
         subject: { type: 'rubric_version', id: version.id },
         note,
         before: { status: null, revision: null },

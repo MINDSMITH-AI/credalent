@@ -18,10 +18,10 @@ import type { SkillReview } from '../contracts/index.ts';
 
 export type ProposeSkillsInput = { jobType: string; title: string; description: string };
 
-/** What one description gave: the keys of catalogue skills it states, and how many new names were filed for review. */
 /** A skill the description may be matched to: a catalogue key, its name and the other names it is known by. */
 export type ListedLibrarySkill = { key: string; name: string; aliases: readonly string[] };
 
+/** What one description gave: the keys of catalogue skills it states, and how many new names were filed for review. */
 export type SkillsFound = { matched: readonly string[]; proposed: number };
 
 const NOTHING: SkillsFound = { matched: [], proposed: 0 };

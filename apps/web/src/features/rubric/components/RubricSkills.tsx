@@ -117,8 +117,8 @@ function SkillUpgrade({ upgrade }: { upgrade: SkillUpgradeView }) {
         : c.kind === 'deprecated'
           ? t('changeDeprecated', { name: c.name })
           : t('changeLevelText', { name: c.name, level: c.level });
-  const message = { upgraded: t('upgraded'), open: t('openFirst'), failed: t('failed') }[
-    upgrade.status as 'upgraded' | 'open' | 'failed'
+  const message = { upgraded: t('upgraded'), open: t('openFirst'), stale: t('stale'), failed: t('failed') }[
+    upgrade.status as 'upgraded' | 'open' | 'stale' | 'failed'
   ];
   return (
     <div className="flex flex-col items-start gap-2">
@@ -132,7 +132,9 @@ function SkillUpgrade({ upgrade }: { upgrade: SkillUpgradeView }) {
         confirmLabel={t('confirm')}
         pendingLabel={t('pending')}
         cancelLabel={t('cancel')}
-        errorMessage={upgrade.status === 'open' ? t('openFirst') : t('failed')}
+        errorMessage={
+          upgrade.status === 'open' ? t('openFirst') : upgrade.status === 'stale' ? t('stale') : t('failed')
+        }
         confirmDisabled={!upgrade.reason.trim()}
         onConfirm={upgrade.onConfirm}
         onCancel={() => {}}

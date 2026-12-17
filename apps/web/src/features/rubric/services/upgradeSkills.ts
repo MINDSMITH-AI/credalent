@@ -9,7 +9,11 @@ import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import type { UpgradeResult } from '../domain/rubric.ts';
 
-const input = z.object({ jobId: z.uuid(), reason: z.string().trim().min(1).max(REASON_MAX) });
+const input = z.object({
+  jobId: z.uuid(),
+  toVersion: z.int().positive(),
+  reason: z.string().trim().min(1).max(REASON_MAX),
+});
 
 /**
  * "Upgrade to version N", confirmed with a reason (AIV-P1-560): a new draft version on the newest catalogue version,
@@ -18,13 +22,14 @@ const input = z.object({ jobId: z.uuid(), reason: z.string().trim().min(1).max(R
 export async function upgradeSkills(raw: z.input<typeof input>): Promise<UpgradeResult> {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return { error: 'failed' };
-  const { jobId, reason } = parsed.data;
+  const { jobId, toVersion, reason } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => getJobs().confirmSkillUpgrade(ctx, jobId, reason));
+    result = await inActiveWorkspace((ctx) => getJobs().confirmSkillUpgrade(ctx, jobId, toVersion, reason));
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof JobError && error.code === 'skill_upgrade_open') return { error: 'open' };
+    if (error instanceof JobError && error.code === 'skill_upgrade_stale') return { error: 'stale' };
     // The name and code only: an error's detail can repeat the reason typed (AGENTS.md 1.2).
     log.error(
       {

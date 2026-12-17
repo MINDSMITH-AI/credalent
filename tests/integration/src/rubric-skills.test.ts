@@ -421,11 +421,39 @@ describe('Scenario: Master data changes do not move an approved rubric', () => {
     });
   });
 
+  // SAFETY: mutation check: dropped the `catalogue.version !== toVersion` comparison in confirmSkillUpgrade -> this test failed (the stale confirm made a draft)
+  it('a confirm of an older preview is refused when a newer catalogue version was published since; nothing is written', async () => {
+    const previewed = (await asRana((ctx) => jobs.previewSkillUpgrade(ctx, job)))?.toVersion ?? 0;
+    const current = (await published()).skills.find((s) => s.key === 'vector_search');
+    if (!current) throw new Error('vector_search is not seeded');
+    await editor.live.saveDraftSkill(PIA, {
+      version: previewed,
+      revision: 0,
+      adding: false,
+      key: 'vector_search',
+      name: current.name,
+      category: current.category,
+      description: `${current.description} (revised)`,
+      levels: current.levels,
+      aliases: current.aliases.map((a) => ({ alias: a.alias, context: a.context })),
+      links: current.links.map((l) => ({ ...l })),
+    });
+    expect((await published()).version).toBe(previewed + 1);
+    const versionsBefore = (await asRana((ctx) => jobs.listRubricVersions(ctx, job)))?.length;
+    expect(await code(asRana((ctx) => jobs.confirmSkillUpgrade(ctx, job, previewed, 'Synthetic: old preview.')))).toBe(
+      'skill_upgrade_stale',
+    );
+    expect((await asRana((ctx) => jobs.listRubricVersions(ctx, job)))?.length).toBe(versionsBefore);
+  });
+
   it('nothing changes until confirmed with a reason; confirming makes a new draft on the new version, audited', async () => {
+    const latest = (await published()).version;
     const versionsBefore = await asRana((ctx) => jobs.listRubricVersions(ctx, job));
-    expect(await code(asRana((ctx) => jobs.confirmSkillUpgrade(ctx, job, '   ')))).toBe('reason');
+    expect(await code(asRana((ctx) => jobs.confirmSkillUpgrade(ctx, job, latest, '   ')))).toBe('reason');
     expect((await asRana((ctx) => jobs.listRubricVersions(ctx, job)))?.length).toBe(versionsBefore?.length);
-    const draft = await asRana((ctx) => jobs.confirmSkillUpgrade(ctx, job, 'Synthetic: use the newer catalogue.'));
+    const draft = await asRana((ctx) =>
+      jobs.confirmSkillUpgrade(ctx, job, latest, 'Synthetic: use the newer catalogue.'),
+    );
     expect(draft).toMatchObject({ version: 2, status: 'draft', catalogueVersion: (await published()).version });
     // The approved version stays in force, on its own pin; the draft shows the new name until it is approved.
     expect((await skillsOf(job, 1))?.skills[0]?.name).toBe('Vector search');
@@ -433,11 +461,11 @@ describe('Scenario: Master data changes do not move an approved rubric', () => {
     expect((await asRana((ctx) => jobs.getApprovedRubric(ctx, job)))?.version).toBe(1);
     const entry = (await audit.listFor(northwind, { type: 'rubric_version', id: draft.id })).at(-1);
     expect(entry).toMatchObject({
-      action: 'rubric.saved',
+      action: 'rubric.skills_upgraded',
       note: 'Synthetic: use the newer catalogue.',
-      after: { skillUpgradeTo: (await published()).version },
+      after: { skillUpgradeFrom: expect.any(Number), skillUpgradeTo: (await published()).version },
     });
-    expect(await code(asRana((ctx) => jobs.confirmSkillUpgrade(ctx, job, 'Synthetic: again.')))).toBe(
+    expect(await code(asRana((ctx) => jobs.confirmSkillUpgrade(ctx, job, latest, 'Synthetic: again.')))).toBe(
       'skill_upgrade_open',
     );
     // Approved, it pins the new name and version.
@@ -462,7 +490,7 @@ describe('Scenario: Interviewers cannot edit', () => {
     expect(await code(change(HEAD))).toBe('403');
     expect(await code(as(RAMI, northwind, (ctx) => jobs.previewSkillUpgrade(ctx, appliedAi)))).toBe('403');
     expect(
-      await code(as(RAMI, northwind, (ctx) => jobs.confirmSkillUpgrade(ctx, appliedAi, 'Synthetic reason.'))),
+      await code(as(RAMI, northwind, (ctx) => jobs.confirmSkillUpgrade(ctx, appliedAi, 1, 'Synthetic reason.'))),
     ).toBe('403');
   });
 

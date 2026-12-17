@@ -44,6 +44,7 @@ export async function decideRubric(raw: z.input<typeof input>): Promise<Decision
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof JobError && error.code === 'stale') return { error: 'stale' };
+    if (error instanceof JobError && error.code === 'skill_unknown') return { error: 'skillUnknown' };
     // The name and code only: an error's detail can repeat the note typed (AGENTS.md 1.2).
     log.error(
       {

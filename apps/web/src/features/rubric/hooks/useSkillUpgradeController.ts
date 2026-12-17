@@ -30,7 +30,7 @@ export function useSkillUpgradeController(jobId: string, preview: RubricView['up
       setPending(true);
       let result;
       try {
-        result = await upgradeSkills({ jobId, reason });
+        result = await upgradeSkills({ jobId, toVersion: preview.toVersion, reason });
       } catch (error) {
         // A refused or dropped call keeps the preview open with the reason typed.
         setStatus(saveFailure(error));

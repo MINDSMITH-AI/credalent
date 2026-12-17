@@ -111,7 +111,7 @@ export type RubricDecisionView = {
   returning: boolean;
   note: string;
   pending: boolean;
-  status: 'idle' | 'approved' | 'returned' | 'sent' | 'stale' | 'failed' | SaveFailure;
+  status: 'idle' | 'approved' | 'returned' | 'sent' | 'stale' | 'skillUnknown' | 'failed' | SaveFailure;
   /** The version the last decision was about, and whether an approved one stays in force, for its message after the
    * page reloads without it. */
   decided: { version: number; inForce: boolean } | null;
@@ -132,7 +132,7 @@ export type RubricDecisionView = {
 };
 
 /** What "Upgrade to version N" returns: `open`, a version is already open and must be decided first. */
-export type UpgradeResult = { ok: true } | { error: 'open' | 'failed' };
+export type UpgradeResult = { ok: true } | { error: 'open' | 'stale' | 'failed' };
 
 /** The upgrade preview as the rubric component shows it: the controller's view model and handlers (AIV-P1-560). */
 export type SkillUpgradeView = {
@@ -140,7 +140,7 @@ export type SkillUpgradeView = {
   open: boolean;
   reason: string;
   pending: boolean;
-  status: 'idle' | 'upgraded' | 'open' | 'failed' | SaveFailure;
+  status: 'idle' | 'upgraded' | 'open' | 'stale' | 'failed' | SaveFailure;
   onOpenChange: (open: boolean) => void;
   onReason: (value: string) => void;
   /** Confirm: the only path that creates the new version. Rejects when it was not made, so the card says so. */
@@ -148,7 +148,7 @@ export type SkillUpgradeView = {
 };
 
 /** What a decision returns to the page. */
-export type DecisionResult = { ok: true } | { error: 'stale' | 'failed' };
+export type DecisionResult = { ok: true } | { error: 'stale' | 'skillUnknown' | 'failed' };
 
 /**
  * The approver reads the version awaiting approval, the one they decide on, in place of the approved one (AIV-P1-014).
