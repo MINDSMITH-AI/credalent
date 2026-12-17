@@ -18,13 +18,19 @@ export function usePageTaskController(token: string) {
     const ask = async () => {
       // A failed poll is tried again on the next tick.
       const outcome = await pollPageTask({ token }).catch(() => null);
+      // A link that is not open stays closed: no more asks.
+      if (outcome?.status === 'gone') stopped = true;
       if (stopped || outcome?.status !== 'open' || !idle.current) return;
       idle.current = false;
       setShown((current) => ({ page: outcome.page, key: (current?.key ?? 0) + 1 }));
     };
     void ask();
-    const timer = setInterval(() => void ask(), POLL_MS);
+    const timer = setInterval(() => !stopped && void ask(), POLL_MS);
+    // A page in a background tab has its timers slowed: ask again the moment it is back, so the page counts as open.
+    const back = () => !document.hidden && !stopped && void ask();
+    document.addEventListener('visibilitychange', back);
     return () => {
+      document.removeEventListener('visibilitychange', back);
       stopped = true;
       clearInterval(timer);
     };

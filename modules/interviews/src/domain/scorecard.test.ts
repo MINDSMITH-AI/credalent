@@ -5,6 +5,7 @@ import {
   MARKS,
   notAssessed,
   nothingAssessed,
+  noteExcerpt,
   rebuildDraft,
   scorecardCompetencyIds,
   scorecardDraftSchema,
@@ -98,6 +99,18 @@ const attempt = (over: Partial<LiveTaskAttempt>): LiveTaskAttempt => ({
   options: null,
   ...over,
 });
+describe('Scenario: The extra time a candidate agreed to is not in the evidence text (AIV-P2-102)', () => {
+  // SAFETY: mutation check: wrote the extra minutes back into noteExcerpt -> this test failed
+  it('names no extra time, however much was given', () => {
+    const [payload] = toInterviewNoteEvidence({
+      ...scorecard(competency({ competencyId: RETRIEVAL, rating: 'partly_shown', note: NOTE })),
+      attempts: [attempt({ extraMinutes: 5 })],
+    });
+    expect(payload?.liveTask?.extraMinutes).toBe(5);
+    expect(noteExcerpt({ note: NOTE, liveTask: payload?.liveTask })).not.toMatch(/extra time|minutes of extra/i);
+  });
+});
+
 describe('Scenario: A multiple-choice warm-up is never evidence (AIV-P2-102)', () => {
   // SAFETY: mutation check: dropped the `!isWarmUp(a)` filter in toInterviewNoteEvidence -> this test failed
   it('skips a warm-up answer, and keeps the written task beside it', () => {

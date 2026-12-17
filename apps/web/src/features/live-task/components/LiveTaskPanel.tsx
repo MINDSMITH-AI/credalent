@@ -15,7 +15,10 @@
 //   shows the original and the variant side by side (two columns from the medium breakpoint, stacked below it), the
 //   variant with its quote of the original and the evidence it probes, "Use this variant" as the one primary button and
 //   "Make another" and "Use the original" (back to the original's preview) as secondary ones;
-// - AIV-P2-102: on the live page (mode `send`) the card is "Live challenges": "Send to candidate" is the preview card's
+// - AIV-P2-102: on the live page the intro is the artboard's "Optional. <name> asked for extra time: challenges run 50%
+//   longer." without the name (the page names nobody), and a candidate who did not agree to live tasks, or has not
+//   answered, gets "The candidate did not agree to live tasks." in place of the controls (a task goes to the page only on a
+//   yes). On the live page (mode `send`) the card is "Live challenges": "Send to candidate" is the preview card's
 //   one primary button and nothing is copied; the preview also takes the options of a multiple-choice warm-up, one per
 //   line, and a warm-up's answer reads "Warm-up · not counted";
 // - an AI-allowed task shows "AI use allowed for this task. Using it is not a mark against the candidate." and the AI
@@ -46,6 +49,9 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const guideTasks = model.competencies.filter((c) => c.guideTask);
   const { preview } = model;
   const send = model.mode === 'send';
+  // A task goes to the candidate's page only on a yes to live tasks (AIV-P2-102).
+  const declined = send && !model.consent?.challenges;
+  const warmUp = parseOptions(model.optionsText) !== undefined;
   return (
     <Card>
       <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -54,8 +60,12 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             {t(send ? 'send.title' : 'title')}
           </h2>
           <p className="max-w-[72ch] text-body text-text-2">{t(send ? 'send.intro' : 'intro')}</p>
+          {send && model.consent?.challenges && model.consent.extraTime && (
+            <p className="max-w-[72ch] text-body text-text-2">{t('send.extraTime')}</p>
+          )}
+          {declined && <p className="text-body font-bold">{t('errors.no_task_consent')}</p>}
         </div>
-        {!preview && model.canReveal && (
+        {!preview && model.canReveal && !declined && (
           <ul className="flex flex-col gap-2">
             {guideTasks.map(({ competencyId, name }) => (
               <li key={competencyId} className="flex flex-wrap items-center justify-between gap-2">
@@ -180,12 +190,15 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               ) : (
                 <p className="max-w-[72ch] whitespace-pre-line">{preview.scenario}</p>
               )}
-              <SegmentedControl
-                legend={t('policyLegend')}
-                options={AI_POLICIES.map((value) => ({ value, label: policy(value) }))}
-                value={preview.aiPolicy}
-                onValueChange={(value) => model.onChange({ aiPolicy: value as AiPolicy })}
-              />
+              {/* A warm-up never has the AI helper: no policy to choose. */}
+              {!warmUp && (
+                <SegmentedControl
+                  legend={t('policyLegend')}
+                  options={AI_POLICIES.map((value) => ({ value, label: policy(value) }))}
+                  value={preview.aiPolicy}
+                  onValueChange={(value) => model.onChange({ aiPolicy: value as AiPolicy })}
+                />
+              )}
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={minutesId}>{t('minutesLabel')}</Label>
                 <Input

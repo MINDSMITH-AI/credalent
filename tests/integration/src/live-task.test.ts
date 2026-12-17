@@ -1050,6 +1050,10 @@ const pageLink = async (interviewId: string) => {
     (id, workspace_id, interview_id, application_id, round, token_hash, created_at, expires_at)
     select gen_random_uuid(), workspace_id, id, application_id, round, ${sha256(token)}, ${NOW.toISOString()}::timestamptz,
       ${min(24 * 60).toISOString()}::timestamptz from interviews.interview where id = ${interviewId}`);
+  // A task goes to the page only on a yes to live tasks; a test that needs another answer inserts a newer one.
+  await admin.execute(sql`insert into interviews.candidate_consents
+    (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+    values (gen_random_uuid(), ${w1}, ${interviewId}, true, true, false, 'interview-consent@1', now() - interval '1 hour')`);
   return token;
 };
 const send = (interviewId: string, userId = LINA, over: Record<string, unknown> = {}) =>
@@ -1089,6 +1093,7 @@ describe('Scenario: Send a task after a preview (AIV-P2-102)', () => {
     await expect(send(interviewId)).rejects.toMatchObject({ code: 'page_not_open' });
     await pages.pollTask(token);
     at = min(0, 31);
+    // SAFETY: mutation check: removed the 30-second test from create (any stamp counted) -> this test failed
     await expect(send(interviewId)).rejects.toMatchObject({ code: 'page_not_open' });
     expect(await attempts()).toHaveLength(0);
   });
@@ -1127,8 +1132,57 @@ describe('Scenario: Send a task after a preview (AIV-P2-102)', () => {
     expect((await pages.pollTask(await pageLink(other)))?.page).toBeNull();
     expect(await pages.pollTask('x'.repeat(43))).toBeNull();
     expect(await pages.pollTask('short')).toBeNull();
-    // The interview's own task link is not an interview link.
     expect(await pages.pollTask(token.replace(/.$/, 'z'))).toBeNull();
+  });
+
+  it('a task link and a page link open only their own side, and another round of the same application sees nothing', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await pages.pollTask(token);
+    const revealed = await reveal(interviewId);
+    await as(LINA, w1, (ctx) => interviews.closeLiveTask(ctx, revealed.attemptId));
+    await send(interviewId);
+    // SAFETY: mutation check: sentForRound matched on the application only, not its round -> the round case failed
+    const [{ application_id: applicationId } = { application_id: '' }] = await admin.execute<{
+      application_id: string;
+    }>(sql`select application_id from interviews.interview where id = ${interviewId}`);
+    const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
+      interviews.createInterview(ctx, {
+        applicationId: applicationId ?? '',
+        round: 2,
+        interviewerUserId: LINA,
+        competencyIds: [competencyId],
+      }),
+    );
+    await as(AYESHA, w1, (ctx) => interviews.startInterview(ctx, second));
+    const secondToken = await pageLink(second);
+    expect((await pages.pollTask(secondToken))?.page).toBeNull();
+    expect((await pages.pollTask(token))?.page).not.toBeNull();
+    // The two token kinds are not interchangeable.
+    expect(await pages.openTask(revealed.token)).toBeNull();
+    expect(await links.openTask(token)).toBeNull();
+  });
+
+  it('an expired or revoked page link takes and shows nothing', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await pages.pollTask(token);
+    await send(interviewId);
+    // SAFETY: mutation check: removed the revoked/expired test from the page path -> this test failed
+    await admin.execute(
+      sql`update interviews.candidate_links set revoked_at = now() where token_hash = ${sha256(token)}`,
+    );
+    expect(await pages.pollTask(token)).toBeNull();
+    expect(await pages.startTask(token)).toBeNull();
+  });
+
+  it('no answer to live tasks is not a yes: nothing goes to the page', async () => {
+    const interviewId = await newInterview();
+    const token = await pageLink(interviewId);
+    await admin.execute(sql`delete from interviews.candidate_consents where interview_id = ${interviewId}`);
+    await pages.pollTask(token);
+    await expect(send(interviewId)).rejects.toMatchObject({ code: 'no_task_consent' });
+    expect(await attempts()).toHaveLength(0);
   });
 });
 

@@ -118,6 +118,8 @@ export type LiveTaskPanelData = {
   canReveal: boolean;
   /** `send`: the live page (AIV-P2-102), a task goes to the candidate's interview page; `link`: the scorecard, a link to paste. */
   mode: 'link' | 'send';
+  /** What the candidate agreed to (AIV-P1-200); null: no answer. On the live page a task goes only to a yes. */
+  consent: { challenges: boolean; extraTime: boolean } | null;
   /** Only an interview in progress takes a reveal; the server says so to anyone who tries before. */
   competencies: { competencyId: string; name: string; guideTask: (Preview & { scenario: string }) | null }[];
   tasks: LiveTaskView[];
@@ -140,6 +142,7 @@ export type PanelError =
 export type LiveTaskModel = {
   canReveal: boolean;
   mode: LiveTaskPanelData['mode'];
+  consent: LiveTaskPanelData['consent'];
   /** "Sent to the candidate" after a send, until the next action. */
   sentNote: boolean;
   competencies: LiveTaskPanelData['competencies'];

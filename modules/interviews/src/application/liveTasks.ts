@@ -286,6 +286,8 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       const seen = await ports.linksFor(ctx.tx).seenAt(ctx.workspaceId, interviewId, at);
       if (!seen || at.getTime() - seen.getTime() > PAGE_OPEN_MS) throw new InterviewError('page_not_open');
     }
+    // SAFETY: the page takes a task only from a candidate who said yes to live tasks: no answer is not a yes here.
+    if (toPage && !consent?.challenges) throw new InterviewError('no_task_consent');
     // SAFETY: a warm-up is never a competency's only task: a written one was sent on it first.
     if (input.options && !earlier.some((a) => a.competencyId === picked.competencyId && !isWarmUp(a)))
       throw new InterviewError('warm_up_only');

@@ -81,9 +81,9 @@ export type TaskOrigin = z.infer<typeof originSchema>;
 /** A task's scenario, as the guide's own range (domain/guide.ts). */
 export const SCENARIO_MAX = 2_000;
 
-export const OPTION_MAX = 200;
-export const OPTIONS_MIN = 2;
-export const OPTIONS_MAX = 6;
+const OPTION_MAX = 200;
+const OPTIONS_MIN = 2;
+const OPTIONS_MAX = 6;
 
 export const revealInputSchema = z.strictObject({
   source: z.discriminatedUnion('kind', [

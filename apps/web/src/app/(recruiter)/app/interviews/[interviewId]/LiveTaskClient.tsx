@@ -27,6 +27,7 @@ export function LiveTaskClient({
     interviewId: data.interviewId,
     canReveal: data.canEdit,
     mode,
+    consent: data.consent ? { challenges: data.consent.challenges, extraTime: data.consent.extraTime } : null,
     competencies: data.competencies.map(({ competencyId, name, liveTask }) => ({
       competencyId,
       name,

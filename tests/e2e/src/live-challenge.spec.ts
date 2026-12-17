@@ -74,6 +74,11 @@ test.beforeAll(async () => {
         join interviews.interview i on i.rubric_version_id = v.id where i.id = ${id(name)} and c.name = 'Debugging')
       update interviews.interview set status = 'in_progress', scheduled_at = now() - interval '5 minutes', competency_ids = array[(select id from debugging)]
       where id = ${id(name)}`);
+  // A task goes to the page only on a yes to live tasks; a spec that needs another answer inserts a newer one.
+  for (const name of NAMES)
+    await rows(sql`insert into interviews.candidate_consents
+      (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+      values (gen_random_uuid(), ${workspaceId}, ${id(name)}, true, true, false, 'interview-consent@1', now() - interval '1 hour')`);
   for (const name of NAMES)
     await rows(sql`insert into interviews.guides (interview_id, workspace_id, status, gaps, prompt_version, created_at)
       select i.id, i.workspace_id, 'ready', jsonb_build_array(jsonb_build_object(

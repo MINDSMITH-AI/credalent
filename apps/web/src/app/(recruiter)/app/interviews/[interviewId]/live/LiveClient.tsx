@@ -25,6 +25,7 @@ export function LiveClient({
   const scorecard = useScorecardController(data);
   const effect = useScoreEffectController(data, scorecard.draft);
   const [current, setCurrent] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
   // Null for members who may not ask: no assistant strip then.
   const canAsk = useAskAssistant() !== null;
   const [first] = data.competencies;
@@ -35,7 +36,10 @@ export function LiveClient({
       current={current}
       onCurrent={setCurrent}
       canAsk={canAsk}
-      challenges={liveTasks && <LiveTaskClient data={data} tasks={liveTasks} mode="send" onPreviewOpen={() => {}} />}
+      challenges={
+        liveTasks && <LiveTaskClient data={data} tasks={liveTasks} mode="send" onPreviewOpen={setPreviewOpen} />
+      }
+      quietEnd={previewOpen}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} live />}
     />
   );
