@@ -18,6 +18,8 @@ export { Field, FieldError, Input, Label, Select, Textarea } from './Field.tsx';
 export { FormFooter } from './FormFooter.tsx';
 export type { FormFooterProps } from './FormFooter.tsx';
 export type { FieldControlProps, FieldProps, InputProps, LabelProps, SelectProps, TextareaProps } from './Field.tsx';
+export { RepeatingGroup } from './RepeatingGroup.tsx';
+export { RepeatingRows } from './RepeatingRows.tsx';
 export { IconRadioGroup, RadioGroup, SegmentedControl } from './RadioGroup.tsx';
 export type { ChoiceOption, RadioGroupProps } from './RadioGroup.tsx';
 export { Toast, ToastProvider } from './Toast.tsx';

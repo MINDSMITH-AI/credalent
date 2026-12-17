@@ -26,6 +26,7 @@ import {
 } from '../domain/draft.ts';
 import { draftCompetencies } from '../services/draftCompetencies.ts';
 import { duplicateRubric } from '../services/duplicateRubric.ts';
+import { startFromTemplate } from '../services/startFromTemplate.ts';
 
 const withId = (c: DraftCompetency): DraftRow => ({ ...c, id: crypto.randomUUID(), removed: false });
 /** A drafted or pack row as the draft first shows it: a suggestion starts unticked, out of the rubric (AIV-P1-289). */
@@ -69,7 +70,9 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
   // "Balance the others": the proposed weights, until the recruiter confirms or keeps hers (AIV-P1-482).
   const [balancing, setBalancing] = useState<ReturnType<typeof balanceProposal> | null>(null);
   // "Copy competencies from an earlier job" over rows already on the page asks first (AIV-P1-482).
-  const [copying, setCopying] = useState<{ jobId: string; from: string; title: string } | null>(null);
+  const [copying, setCopying] = useState<{ jobId: string; from: string; title: string; template: boolean } | null>(
+    null,
+  );
   // The form read by "Draft competencies" while the preview asks before replacing the rows on the page.
   const [redraft, setRedraft] = useState<FormData | null>(null);
   // "This draft has 9 competencies (was 10)": what a redraft changed, until the next edit (AIV-P1-485).
@@ -105,21 +108,28 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
         setRefusedId(null);
       }
     });
-  const runCopy = (jobId: string, from: string) =>
+  // `template`: a role template's competencies (AIV-P1-559) instead of an earlier job's; the rows are a draft either way.
+  const runCopy = (jobId: string, from: string, template = false) =>
     startDrafting(async () => {
-      let copied: DraftCompetency[] | null;
+      let copied: { rows: DraftCompetency[]; skipped: number } | null;
       try {
-        copied = await duplicateRubric(jobId);
+        if (template) {
+          const found = await startFromTemplate(jobId);
+          copied = found && { rows: found.competencies, skipped: found.skipped };
+        } else {
+          const earlier = await duplicateRubric(jobId);
+          copied = earlier && { rows: earlier, skipped: 0 };
+        }
       } catch (error) {
         const failure = saveFailure(error);
         return setResult({ status: failure === 'saveForbidden' ? failure : 'copyFailed' });
       }
       if (!copied) return setResult({ status: 'copyFailed' });
       setTyped([]);
-      setRows(() => copied.map(withId), []);
+      setRows(() => copied.rows.map(withId), []);
       setIndustry(null);
       setEditingId(null);
-      setResult({ status: 'copied', from });
+      setResult({ status: 'copied', from, ...(template && { template: true as const, skipped: copied.skipped }) });
     });
   const total = weightsTotal(rows);
   return {
@@ -188,13 +198,18 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
      * own from here on. Over rows already on the page it asks first (AIV-P1-482). `from` is the job as listed.
      */
     onDuplicate: (jobId: string, from: string, title: string) => {
-      if (rows.some((row) => !row.removed)) setCopying({ jobId, from, title });
+      if (rows.some((row) => !row.removed)) setCopying({ jobId, from, title, template: false });
       else runCopy(jobId, from);
+    },
+    /** "Start from a template" (AIV-P1-559): as `onDuplicate`, with a role template's competencies. */
+    onTemplate: (templateId: string, name: string) => {
+      if (rows.some((row) => !row.removed)) setCopying({ jobId: templateId, from: name, title: name, template: true });
+      else runCopy(templateId, name, true);
     },
     /** The copy waiting for "Replace", with the competencies it would replace; null when none waits. */
     copying: copying && { title: copying.title, count: rows.filter((row) => !row.removed).length },
     onConfirmCopy: () => {
-      if (copying) runCopy(copying.jobId, copying.from);
+      if (copying) runCopy(copying.jobId, copying.from, copying.template);
       setCopying(null);
     },
     onCancelCopy: () => setCopying(null),

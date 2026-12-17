@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Field, FieldError, Input, Label, Select, Textarea } from '@credalent/ui';
+import { Field, FieldError, Input, Label, RepeatingGroup, Select, Textarea } from '@credalent/ui';
 import { LEVELS } from '../domain/catalogueForm.ts';
 import type { SkillRow } from '../domain/catalogueEditor.ts';
 import type { RecordFormProps } from '../domain/catalogueForm.ts';
@@ -16,7 +16,6 @@ import {
 } from '../domain/skillForm.ts';
 import { CatalogueStateDialog } from './CatalogueStateDialog.tsx';
 import { DuplicateNotice, FormSection, ReasonSection, RecordForm, useFieldError } from './CatalogueFormParts.tsx';
-import { RepeatingGroup } from './RepeatingGroup.tsx';
 
 // A skill's page form (AIV-P1-558, DESIGN.md Forms): identity, content (category, description and the five level
 // descriptions), relations (aliases and links to competencies as repeating rows) and the publish reason. No artboard
@@ -206,6 +205,7 @@ export function SkillRecordForm({
           </RepeatingGroup>
           <RepeatingGroup
             legend={ts('fields.links')}
+            columns="sm:grid-cols-[2fr_1fr_1fr]"
             hint={ts('fields.linksHint')}
             count={values.links.length}
             addLabel={ts('fields.addLink')}

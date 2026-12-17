@@ -1,9 +1,10 @@
 'use client';
 
-import { useTranslations } from '@credalent/i18n/react';
-import { Button, FieldError, IconButton, Input } from '@credalent/ui';
-import { Trash2 } from 'lucide-react';
 import { useId, useRef } from 'react';
+import { Button } from './Button.tsx';
+import { FieldError, Input } from './Field.tsx';
+import { IconButton } from './IconButton.tsx';
+import { TrashIcon } from './TrashIcon.tsx';
 
 /**
  * A list of one-field rows (DESIGN.md Forms, repeating rows): each row has Remove as a 44 px icon button whose name
@@ -16,23 +17,28 @@ export function RepeatingRows({
   hint,
   values,
   rowLabel,
+  removeLabel,
   addLabel,
   error,
   onChange,
   onBlur,
+  maxLength = 200,
 }: {
   legend: string;
   hint: string;
   values: readonly string[];
   /** The accessible name of the row's field: "Indicator 2". */
   rowLabel: (n: number) => string;
+  /** The accessible name of a row's Remove button, which includes the row's value: "Remove Prompt design". */
+  removeLabel: (value: string) => string;
   addLabel: string;
   /** The message under row `i`, if any. */
   error: (i: number) => string | undefined;
   onChange: (next: string[]) => void;
   onBlur: (i: number) => void;
+  /** The most characters a row takes: the form schema's limit. */
+  maxLength?: number;
 }) {
-  const t = useTranslations('ops.catalogue.editor.fields');
   const id = useId();
   // The row to focus once it is on the page: set when "Add" is pressed, taken by the new row's ref.
   const focusAt = useRef<number | null>(null);
@@ -67,16 +73,12 @@ export function RepeatingRows({
                     aria-label={rowLabel(i + 1)}
                     aria-invalid={message ? true : undefined}
                     aria-describedby={message ? `${id}-${i}-error` : undefined}
-                    maxLength={200}
+                    maxLength={maxLength}
                     value={value}
                     onChange={(event) => onChange(values.map((v, j) => (j === i ? event.target.value : v)))}
                     onBlur={() => onBlur(i)}
                   />
-                  <IconButton
-                    label={t('remove', { value: label })}
-                    icon={<Trash2 aria-hidden="true" className="size-4" />}
-                    onClick={() => remove(i)}
-                  />
+                  <IconButton label={removeLabel(label)} icon={<TrashIcon />} onClick={() => remove(i)} />
                 </div>
                 {message && <FieldError id={`${id}-${i}-error`}>{message}</FieldError>}
               </li>

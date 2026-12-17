@@ -195,6 +195,14 @@ export const ACTIONS = [
   'candidate.erased',
   // AIV-P3-014: every participant has erased the person; the request id only.
   'candidate.erasure_completed',
+  // AIV-P1-559: a workspace's own definitions, role templates and evidence policy; ids and enum values only.
+  'library.definition_created',
+  'library.definition_edited',
+  'library.definition_deleted',
+  'library.template_created',
+  'library.template_edited',
+  'library.template_deleted',
+  'library.policy_changed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

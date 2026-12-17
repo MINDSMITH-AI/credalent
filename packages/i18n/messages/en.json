@@ -1499,11 +1499,15 @@
     "duplicate": "Copy competencies from an earlier job",
     "duplicateChoose": "Choose a job",
     "duplicateAction": "Copy its competencies",
+    "template": "Start from a job template",
+    "templateChoose": "Choose a template",
+    "templateAction": "Use its competencies",
     "replaceTitle": "Replace {count, plural, one {the competency} other {the # competencies}} with those from {job}?",
     "replace": "Replace",
     "keepMine": "Keep mine",
     "copied": "Competencies copied from {job}. No candidate, note or decision was copied.",
     "copyFailed": "That scoring guide was not copied. Choose another job, or draft the competencies.",
+    "templateCopied": "Competencies filled in from the template {name}.{skipped, plural, =0 {} one { # competency is no longer in the catalogue and was left out.} other { # competencies are no longer in the catalogue and were left out.}} Review them: nothing is approved until a person approves it.",
     "draftChip": "Draft · {total}%",
     "draftedLead": "Drafted from the title and job type.",
     "draftedNote": "Review the weights with the hiring owner before you approve."
@@ -3358,6 +3362,10 @@
       "rounds": {
         "label": "Interview rounds",
         "edit": "Edit rounds"
+      },
+      "library": {
+        "label": "Workspace library",
+        "open": "Open the library"
       },
       "noRejection": {
         "label": "No automatic rejection"
@@ -8113,6 +8121,263 @@
     "from": "From {job}",
     "profile": "Profile",
     "profileFor": "Open the profile of {name}"
+  },
+  "workspaceLibrary": {
+    "pageTitle": "Workspace library",
+    "pageDescription": "Your own skills, competencies, job templates and evidence policy, on top of the platform catalogue.",
+    "breadcrumb": "Breadcrumb",
+    "basis": "Platform catalogue version {catalogue}. Library revision {revision, plural, =0 {not yet saved} other {#}}. A job keeps the revision it was started under.",
+    "readOnly": "Only an admin can change the library. You can read it and start jobs from its templates.",
+    "close": { "label": "Close" },
+    "categories": {
+      "technical": "Technical",
+      "tool": "Tool",
+      "framework": "Framework",
+      "method": "Method",
+      "domain": "Domain",
+      "behavioural": "Behavioural",
+      "leadership": "Leadership"
+    },
+    "skills": {
+      "title": "Skills",
+      "lead": "Platform skills are read-only here: you can override or extend one for this workspace. Your own skills are private to it.",
+      "add": "Add a private skill"
+    },
+    "competencies": {
+      "title": "Competencies",
+      "lead": "Platform competencies are read-only here: you can override or extend one for this workspace. Your own competencies are private to it.",
+      "add": "Add a private competency"
+    },
+    "templates": {
+      "title": "Job templates",
+      "lead": "A saved set of competencies, skills and levels a job starts from. A recruiter reviews the draft it fills in. Nothing is approved until a person approves it.",
+      "add": "Add a job template",
+      "empty": "No job templates yet.",
+      "counts": "{competencies, plural, one {# competency} other {# competencies}}, {skills, plural, =0 {no skills} one {# skill} other {# skills}}",
+      "chip": "Job template",
+      "edit": "Edit {name}"
+    },
+    "list": {
+      "origin": {
+        "platform": "Platform",
+        "new": "Private to this workspace",
+        "extends": "Extended by this workspace",
+        "overrides": "Overridden by this workspace",
+        "orphan": "No longer in the platform catalogue"
+      },
+      "editLabel": "Edit",
+      "removeLabel": "Remove",
+      "overridesLabel": "Override",
+      "extendsLabel": "Extend",
+      "edit": "Edit {name}",
+      "remove": "Remove {name}",
+      "overrides": "Override {name}",
+      "extends": "Extend {name}"
+    },
+    "remove": {
+      "title": "Remove {name}?",
+      "definitionLead": "The platform definition is not changed. Jobs already started keep what they pinned.",
+      "templateLead": "Jobs already started from it are not changed.",
+      "cancel": "Cancel",
+      "confirm": "Remove",
+      "removing": "Removing…",
+      "errors": {
+        "in_use": "A job template still uses it. Remove it from the template first.",
+        "not_found": "It is already gone. Reload the page.",
+        "failed": "Nothing was removed. Check your connection and try again.",
+        "invalid": "Nothing was removed. Reload the page and try again.",
+        "platform_not_found": "Nothing was removed. Reload the page and try again.",
+        "key_taken": "Nothing was removed. Reload the page and try again.",
+        "template_ref": "Nothing was removed. Reload the page and try again.",
+        "duplicate_name": "Nothing was removed. Reload the page and try again.",
+        "negative_indicators": "Nothing was removed. Reload the page and try again."
+      }
+    },
+    "policy": {
+      "title": "Evidence policy",
+      "lead": "The kinds of evidence this workspace would like to ask for by default, and the kinds it wants left out. Evidence requests will follow this setting. Proprietary code and confidential material are always left out.",
+      "asked": "Ask for by default",
+      "refused": "Never ask for",
+      "none": "None",
+      "edit": "Edit evidence policy",
+      "dialogTitle": "Evidence policy",
+      "dialogLead": "A kind can be asked for or left out, not both.",
+      "cancel": "Cancel",
+      "save": "Save evidence policy",
+      "saving": "Saving…",
+      "kinds": {
+        "cv": "CV",
+        "repository": "Code repository",
+        "document": "Document",
+        "shipped_product": "Shipped product",
+        "reference_call": "Reference call",
+        "portal_submission": "Candidate submission",
+        "interview_note": "Interview note",
+        "proprietary_code": "Proprietary code",
+        "confidential_material": "Confidential material"
+      },
+      "errors": {
+        "failed": "Nothing was saved. Check your connection and try again.",
+        "invalid": "Nothing was saved. A kind cannot be both asked for and refused.",
+        "not_found": "Nothing was saved. Reload the page and try again.",
+        "platform_not_found": "Nothing was saved. Reload the page and try again.",
+        "key_taken": "Nothing was saved. Reload the page and try again.",
+        "template_ref": "Nothing was saved. Reload the page and try again.",
+        "duplicate_name": "Nothing was saved. Reload the page and try again.",
+        "in_use": "Nothing was saved. Reload the page and try again.",
+        "negative_indicators": "Nothing was saved. Reload the page and try again."
+      }
+    },
+    "seniority": {
+      "individual": {
+        "entry": "Individual contributor, entry",
+        "junior": "Individual contributor, junior",
+        "mid": "Individual contributor, mid",
+        "senior": "Individual contributor, senior",
+        "staff": "Individual contributor, staff",
+        "principal": "Individual contributor, principal"
+      },
+      "management": {
+        "lead": "Management, lead",
+        "manager": "Management, manager",
+        "senior_manager": "Management, senior manager",
+        "director": "Management, director"
+      }
+    },
+    "form": {
+      "pageTitle": "Library definition",
+      "newTitle": {
+        "skill": "Add a private skill",
+        "competency": "Add a private competency"
+      },
+      "pageDescription": {
+        "new": "Only this workspace sees it, and it is never added to the platform catalogue.",
+        "overrides": "Your wording replaces the platform’s for this workspace. The platform definition does not change.",
+        "extends": "What you write is added after the platform’s text for this workspace. The platform definition does not change."
+      },
+      "optional": "{label} (optional)",
+      "unsaved": "Unsaved changes",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "remove": "Remove {value}",
+      "save": {
+        "new": "Save definition",
+        "overrides": "Save override",
+        "extends": "Save extension"
+      },
+      "identity": {
+        "title": "Identity",
+        "lead": {
+          "new": "What it is called. Its key is fixed once saved.",
+          "overrides": "The platform entry you override. Its name and key come from the platform.",
+          "extends": "The platform entry you extend. Its name and key come from the platform."
+        }
+      },
+      "content": {
+        "title": "Content",
+        "lead": {
+          "new": "What it means and what each of the five levels looks like.",
+          "overrides": "Change only what you need: a field you leave as it is stays the platform’s.",
+          "extends": "Write only what you add: it is shown after the platform’s text."
+        }
+      },
+      "lists": {
+        "title": "Related lists",
+        "lead": {
+          "skill": "Other names people use for this skill.",
+          "competency": "What a reviewer sees, and what suggests a claim is overstated. Guidance only: it never changes a score."
+        }
+      },
+      "fields": {
+        "name": "Name",
+        "nameFromPlatform": "From the platform catalogue.",
+        "key": "Key",
+        "keyHelp": "Lower case letters, digits and underscores, 3 to 48 characters.",
+        "keyFixed": "Fixed once saved.",
+        "category": "Category",
+        "categoryChoose": "Choose a category",
+        "categoryFixed": "Fixed once saved.",
+        "description": "Description",
+        "addedAfter": "Shown after the platform’s description.",
+        "levels": "What each level looks like",
+        "aliases": "Aliases",
+        "aliasesHint": "Other ways to write the skill. The order does not matter.",
+        "aliasRow": "Alias {n}",
+        "indicators": "Indicators",
+        "indicatorsHint": "What you see at the level. The order does not matter.",
+        "indicatorRow": "Indicator {n}",
+        "negativeIndicators": "Negative indicators",
+        "negativeIndicatorsHint": "What suggests a claim is overstated. You can add to the platform’s, never remove one.",
+        "negativeIndicatorRow": "Negative indicator {n}",
+        "add": {
+          "alias": "Add an alias",
+          "indicator": "Add an indicator",
+          "negativeIndicator": "Add a negative indicator"
+        }
+      },
+      "problems": {
+        "name": "Write a name.",
+        "key": "Use lower case letters, digits and underscores, 3 to 48 characters, starting with a letter.",
+        "category": "Choose a category.",
+        "description": "Write what it means.",
+        "levels": "Describe all five levels."
+      },
+      "errors": {
+        "negative_indicators": "Negative indicators cannot be removed",
+        "key_taken": "This key is already used in the catalogue or in your library. Choose another.",
+        "platform_not_found": "The platform no longer offers this entry. Go back to the library.",
+        "not_found": "This definition is gone. Go back to the library and reload it.",
+        "invalid": "Nothing was saved. Check the fields and try again.",
+        "template_ref": "Nothing was saved. Reload the page and try again.",
+        "duplicate_name": "Nothing was saved. Reload the page and try again.",
+        "in_use": "Nothing was saved. Reload the page and try again.",
+        "failed": "Nothing was saved. Check your connection and try again."
+      }
+    },
+    "template": {
+      "pageTitle": "Job template",
+      "newTitle": "Add a job template",
+      "pageDescription": "The competencies, skills and levels a job starts from. A recruiter reviews the draft it fills in.",
+      "choose": "Choose…",
+      "seniorityNone": "Not set",
+      "save": "Save job template",
+      "identity": {
+        "title": "Identity",
+        "lead": "What the template is called, and the seniority it is for."
+      },
+      "lists": {
+        "title": "Competencies and skills",
+        "lead": "Weights do not need to total 100: a job rebalances them proportionally. Skills are kept with the template and reach a scoring guide in a later release."
+      },
+      "types": {
+        "mandatory": "Mandatory",
+        "desirable": "Desirable"
+      },
+      "fields": {
+        "name": "Template name",
+        "seniority": "Seniority",
+        "seniorityHint": "Shapes the draft’s levels. It never changes a ranking.",
+        "competencies": "Competencies",
+        "competenciesHint": "Each with the level a job needs, its type and its weight in percent.",
+        "addCompetency": "Add a competency",
+        "removeCompetency": "Remove competency {n}",
+        "competencyRow": "Competency {n}",
+        "levelRow": "Level needed for competency {n}",
+        "typeRow": "Type of competency {n}",
+        "weightRow": "Weight of competency {n} in percent",
+        "skills": "Skills",
+        "skillsHint": "Each with the level a job needs.",
+        "addSkill": "Add a skill",
+        "removeSkill": "Remove skill {n}",
+        "skillRow": "Skill {n}",
+        "skillLevelRow": "Level needed for skill {n}"
+      },
+      "problems": {
+        "name": "Write a name.",
+        "competencies": "Add one to thirty competencies, each chosen from the list, with a weight from 1 to 100.",
+        "skills": "Choose a skill on every row."
+      }
+    }
   },
   "forms": {
     "leave": {

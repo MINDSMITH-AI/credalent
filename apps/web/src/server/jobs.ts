@@ -7,6 +7,7 @@ import type {
   DomainDetecting,
   JobsContract,
   SkillProposing,
+  WorkspaceLibrary,
 } from '@credalent/jobs';
 import {
   createApprovedRubricReads,
@@ -14,6 +15,7 @@ import {
   createCompetencyDrafting,
   createDomainDetection,
   createJobs,
+  createLibrary,
   createSkillProposing,
   createSkillReview,
 } from '@credalent/jobs/composition';
@@ -30,6 +32,10 @@ export const getJobs = (): JobsContract =>
   (jobs ??= createJobs(getWorkspaces(), createAudit(getDb()), undefined, {
     autoListing: outboundOn() && env().AUTO_LIST_JOBS === 'on',
   }));
+
+let library: WorkspaceLibrary | undefined;
+/** The workspace library (AIV-P1-559); every call takes the request context from `inActiveWorkspace` or `workspaceAction`. */
+export const getLibrary = (): WorkspaceLibrary => (library ??= createLibrary(getWorkspaces(), createAudit(getDb())));
 
 let drafting: CompetencyDrafting | undefined;
 /** "Draft competencies" (AIV-P1-008) on the app's AI client. */

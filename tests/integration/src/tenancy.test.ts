@@ -17,8 +17,8 @@ import { createInterviews } from '@credalent/interviews/composition';
 import { receiveConfirmed } from './confirmedBatch.ts';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, createEvidenceRecords } from '@credalent/evidence/composition';
-import type { JobsContract } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import type { JobsContract, WorkspaceLibrary } from '@credalent/jobs';
+import { createApprovedRubricReads, createJobs, createLibrary } from '@credalent/jobs/composition';
 import { createFiles, type BlobStore } from '@credalent/files/composition';
 import { createNotifications } from '@credalent/notifications/composition';
 import { createDb, DbQueryError, withCandidateAccount, withWorkspace, type Db, type Tx } from '@credalent/db';
@@ -330,6 +330,7 @@ type Modules = {
   evidence: EvidenceContract;
   assessment: AssessmentContract;
   jobs: JobsContract;
+  library: WorkspaceLibrary;
   intake: IntakeContract;
   interviews: InterviewsContract;
   decisions: DecisionsContract;
@@ -353,6 +354,7 @@ const modulesOn = (db: Db): Modules => {
     assessment,
     decisions: createDecisions(workspaces, jobs, assessment, audit, () => NOW),
     jobs,
+    library: createLibrary(workspaces, audit, () => NOW),
     intake: createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW),
     interviews: createInterviews(
       workspaces,
@@ -372,6 +374,7 @@ type Seeded = {
   jobId: string;
   rubricId: string;
   requestId: string;
+  definitionId: string;
 };
 let w1: Seeded;
 let w2: Seeded;
@@ -384,7 +387,7 @@ const urlFor = (role: string) =>
  * through the contracts. A new tenant table needs a line here (the per-table check says so).
  */
 async function seed(
-  { workspaces, candidates, evidence, assessment, jobs, intake, interviews, decisions }: Modules,
+  { workspaces, candidates, evidence, assessment, jobs, library, intake, interviews, decisions }: Modules,
   name: string,
   creator: string,
   person: string,
@@ -418,6 +421,35 @@ async function seed(
       jobType: 'ai_llm_engineering',
       description: 'Senior AI Engineer, synthetic demo job.',
       synthetic: true,
+    });
+    // The workspace library (jobs.library_definition, .role_template and .workspace_library, AIV-P1-559).
+    const definition = await library.saveDefinition(ctx, {
+      kind: 'skill',
+      mode: 'new',
+      packKey: '',
+      key: 'private_skill',
+      name: `${name} private skill`,
+      category: 'method',
+      description: 'Synthetic.',
+      levels: ['One.', 'Two.', 'Three.', 'Four.', 'Five.'],
+      indicators: null,
+      negativeIndicators: null,
+      aliases: null,
+    });
+    await library.saveTemplate(ctx, {
+      name: `${name} template`,
+      seniority: null,
+      competencies: [
+        {
+          source: 'platform',
+          packKey: 'payments_fintech',
+          key: 'idempotent payment apis and retries',
+          levelNeeded: 3,
+          weightPercent: 100,
+          type: 'mandatory',
+        },
+      ],
+      skills: [{ source: 'workspace', key: 'private_skill', levelNeeded: 3 }],
     });
     const rubric = await jobs.saveRubric(ctx, job.id, {
       successStatement: 'Ships reliable work.',
@@ -888,6 +920,7 @@ async function seed(
       jobId: job.id,
       rubricId: rubric.id,
       requestId: draft.id,
+      definitionId: definition.id,
     };
   });
 }
@@ -1114,6 +1147,10 @@ const listedInW1 = async (m: Modules) => ({
     grants: (await m.workspaces.listJobGrants(ctx)).map((r) => r.id),
     people: (await m.candidates.listPeople(ctx)).map((r) => r.id),
     jobs: (await m.jobs.listJobs(ctx)).map((r) => r.id),
+    privateSkills: (await m.library.getLibrary(ctx)).skills
+      .filter((s) => s.origin === 'new')
+      .map((s) => s.definitionId),
+    w2Definition: await m.library.getDefinition(ctx, { id: w2.definitionId }),
     w2Assessment: await m.assessment.getLatestAssessment(ctx, w2.personId, w2.jobId),
     w2Request: await m.evidence.getRequest(ctx, w2.requestId),
   }))),
@@ -1126,6 +1163,8 @@ const onlyW1 = () => ({
   grants: [w1.grantId],
   people: [w1.personId],
   jobs: [w1.jobId],
+  privateSkills: [w1.definitionId],
+  w2Definition: null,
   ownAudit: new Set([w1.workspaceId]),
   w2Audit: [],
   w2Assessment: null,

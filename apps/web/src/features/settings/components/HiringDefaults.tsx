@@ -1,6 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Chip, Label, Select } from '@credalent/ui';
 import { Lock } from 'lucide-react';
+import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -108,6 +109,12 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
           </Link>
         </Row>
       )}
+      {/* The workspace library (AIV-P1-559): admins and recruiters read it, and only an admin changes it. */}
+      <Row title={<span className="font-bold text-text">{t('library.label')}</span>}>
+        <Link href={'/app/settings/library' as Route} className={buttonClassName('secondary', 'compact')}>
+          {t('library.open')}
+        </Link>
+      </Row>
       <Locked name="noRejection" />
       <Locked name="humanDecision" />
       <FoldedTimings title={t('links.title')} keys={LINK_KEYS} view={view} canEdit={canEdit} />

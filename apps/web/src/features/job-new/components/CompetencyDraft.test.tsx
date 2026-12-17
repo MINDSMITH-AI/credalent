@@ -2,6 +2,7 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DraftResult } from '../domain/draft.ts';
@@ -46,6 +47,8 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
         onToggleIndustries={vi.fn()}
         earlierJobs={[]}
         onDuplicate={vi.fn()}
+        templates={[]}
+        onTemplate={vi.fn()}
         copying={null}
         onConfirmCopy={vi.fn()}
         onCancelCopy={vi.fn()}
@@ -148,5 +151,32 @@ describe('Feature: A redraft says what changed (AIV-P1-485)', () => {
     expect(screen.getByText('Added: Roadmap.')).toBeTruthy();
     expect(screen.getByText('Removed: SLOs.')).toBeTruthy();
     expect(screen.getByText('Renamed “A” to “B”.')).toBeTruthy();
+  });
+});
+
+// AIV-P1-559: "Role template starts a job": the draft is filled in, and the page says nothing is approved yet.
+describe('Scenario: A job template starts the draft (AIV-P1-559)', () => {
+  const templates = [{ value: '0190d4a2-0000-7000-8000-00000000f559', label: 'Applied AI engineer, Senior' }];
+
+  it('offers no template choice for a workspace with none', () => {
+    show({ status: 'idle' });
+    expect(screen.queryByLabelText('Start from a job template')).toBeNull();
+  });
+
+  it('picks a template and asks for its competencies, with the template as the source', async () => {
+    const onTemplate = vi.fn();
+    show({ status: 'idle' }, { templates, onTemplate });
+    await userEvent.selectOptions(screen.getByLabelText('Start from a job template'), templates[0]?.value ?? '');
+    await userEvent.click(screen.getByRole('button', { name: 'Use its competencies' }));
+    expect(onTemplate).toHaveBeenCalledWith(templates[0]?.value, 'Applied AI engineer, Senior');
+  });
+
+  it('says what was filled in, what was left out, and that a person approves', () => {
+    show({ status: 'copied', from: 'Applied AI engineer, Senior', template: true, skipped: 1 });
+    expect(
+      screen.getByText(
+        'Competencies filled in from the template Applied AI engineer, Senior. 1 competency is no longer in the catalogue and was left out. Review them: nothing is approved until a person approves it.',
+      ),
+    ).toBeTruthy();
   });
 });

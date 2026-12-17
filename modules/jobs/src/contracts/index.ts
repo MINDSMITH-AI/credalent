@@ -5,6 +5,15 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 import type { DetectDomainInput, DomainDetection } from '../application/detect-domain.ts';
+import type { DefinitionTarget, DefinitionView, Library, TemplateDraftCompetency } from '../application/library.ts';
+import type {
+  DefinitionInput,
+  EvidencePolicy,
+  EvidencePolicyInput,
+  LibraryDefinition,
+  RoleTemplate,
+  TemplateInput,
+} from '../domain/library.ts';
 import type { ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
@@ -143,6 +152,45 @@ export type {
   SkillLink,
   SkillMatch,
 } from '../domain/skills.ts';
+export {
+  DEFINITION_KINDS,
+  DEFINITION_MODES,
+  LibraryError,
+  NEVER_ASKED,
+  POLICY_KINDS,
+  TEMPLATE_COMPETENCIES_MAX,
+  TEMPLATE_SKILLS_MAX,
+  DEFAULT_POLICY,
+  definitionInputSchema,
+  evidencePolicySchema,
+  resolveDefinition,
+  templateInputSchema,
+} from '../domain/library.ts';
+export type {
+  DefinitionField,
+  DefinitionInput,
+  EvidencePolicyInput,
+  TemplateInput,
+  DefinitionKind,
+  DefinitionMode,
+  DefinitionRef,
+  EvidencePolicy,
+  LibraryErrorCode,
+  FieldSource,
+  Levels,
+  LibraryDefinition,
+  ResolvedDefinition,
+  RoleTemplate,
+  TemplateCompetency,
+  TemplateSkill,
+} from '../domain/library.ts';
+export type {
+  DefinitionTarget,
+  DefinitionView,
+  Library,
+  LibraryEntry,
+  TemplateDraftCompetency,
+} from '../application/library.ts';
 export { EXCERPT_MAX, ProposalError, newProposalSchema, rejectProposalSchema } from '../domain/skill-proposals.ts';
 export type {
   NewProposalInput,
@@ -665,6 +713,45 @@ export interface SkillReview {
    * many were filed.
    */
   proposeSkills(proposals: readonly NewProposalInput[]): Promise<number>;
+}
+
+/**
+ * The workspace library (AIV-P1-559, ADR-013 amendment): a workspace's own competencies, skills, role templates and
+ * evidence policy on top of the platform catalogue. Every call takes the request context from
+ * `WorkspacesContract.withWorkspace` and runs in its scoped transaction, so the workspace id never comes from client
+ * input and another workspace's rows are never visible (ADR-005). Reads are for admins and recruiters
+ * (`library.read`); a hiring owner or interviewer, even granted a job, is refused (`ForbiddenError`). Writes are
+ * the admin's (`library.manage`; a recruiter gets `ForbiddenError`), audited and counted in the library revision,
+ * which a job pins when it is created. Refusals by rule throw `LibraryError`. Nothing here writes the platform catalogue.
+ */
+export interface WorkspaceLibrary {
+  /**
+   * The platform's offered skills and competencies resolved with the workspace's definitions (each field with where it
+   * came from), the workspace's private ones, its role templates and evidence policy. What a job picks a private skill from.
+   */
+  getLibrary(ctx: WorkspaceContext): Promise<Library>;
+  /** The role templates' ids and names, for "Start from a template" in Add a job. */
+  listTemplates(ctx: WorkspaceContext): Promise<{ id: string; name: string }[]>;
+  /** One definition by its id, or by the platform entry it names, beside that entry; null (404) when the workspace holds none and the platform has none. */
+  getDefinition(ctx: WorkspaceContext, target: DefinitionTarget): Promise<DefinitionView | null>;
+  /**
+   * Makes a definition (`extends`, `overrides` or `new`) or changes the one `input.id` names, whose kind, mode and key
+   * stay as stored. `LibraryError`: `invalid`, `key_taken`, `platform_not_found`, `not_found` and
+   * `negative_indicators` ("Negative indicators cannot be removed") for an override that drops one.
+   */
+  saveDefinition(ctx: WorkspaceContext, input: DefinitionInput): Promise<LibraryDefinition>;
+  /** Removes a definition; `LibraryError('in_use')` while a template names a private one. */
+  deleteDefinition(ctx: WorkspaceContext, id: string): Promise<void>;
+  getTemplate(ctx: WorkspaceContext, id: string): Promise<RoleTemplate | null>;
+  /** Makes or changes a role template; every competency and skill it names must be offered or be a private one (`template_ref`). */
+  saveTemplate(ctx: WorkspaceContext, input: TemplateInput): Promise<RoleTemplate>;
+  deleteTemplate(ctx: WorkspaceContext, id: string): Promise<void>;
+  /** A template's competencies as Add a job's draft rows; nothing is saved or approved. Null when there is no such template. */
+  templateDraft(
+    ctx: WorkspaceContext,
+    id: string,
+  ): Promise<{ name: string; competencies: TemplateDraftCompetency[]; skipped: number } | null>;
+  savePolicy(ctx: WorkspaceContext, input: EvidencePolicyInput): Promise<EvidencePolicy>;
 }
 
 /**
