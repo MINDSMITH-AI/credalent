@@ -1194,6 +1194,7 @@
   "access": {
     "forbiddenTitle": "You do not have access to this",
     "forbidden": "You do not have access to this. Ask your workspace admin.",
+    "forbiddenBody": "Ask your workspace admin.",
     "forbiddenGuest": "Sign in with an account that has access.",
     "unauthorizedTitle": "Sign in to continue",
     "unauthorizedBody": "You need to be signed in to open this page.",
@@ -7100,7 +7101,6 @@
     "awaitingRubric": "{job}. Jobs without an approved scoring guide are not assessed, so there is nothing to compare yet.",
     "changeSelection": "Change candidates",
     "tooFew": "Choose {min} to {max} candidates to compare",
-    "loading": "Loading the comparison…",
     "error": "We could not load this comparison. Try again.",
     "tradeoffs": {
       "title": "How they differ",

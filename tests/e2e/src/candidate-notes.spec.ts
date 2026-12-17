@@ -144,6 +144,6 @@ test("Hassan, granted Senior AI Engineer, reads the recruiter's note and has no 
   await expect(notes(page).getByRole('button', { name: 'Delete' })).toHaveCount(0);
   // Scenario Outline: the job he is not granted is the 403 page.
   await page.goto(`/app/candidates/${sara}?job=${qaId}`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.locator('#content')).not.toContainText(SEEDED);
 });

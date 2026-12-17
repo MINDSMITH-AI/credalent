@@ -107,7 +107,7 @@ export default async function CandidateProfilePage({
       next={next}
       // Read only after the profile's own checks passed (AIV-P1-046); each read authorises its jobs again.
       history={await loadHistory(candidateId, profile.jobId)}
-      roles={await loadRoles(candidateId)}
+      roles={await rolesOnce(candidateId)}
       openRequest={request === 'open'}
       // "Answers to your request" (AIV-P1-276): streamed in, so the profile never waits on it.
       answers={

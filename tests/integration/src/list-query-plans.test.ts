@@ -72,7 +72,7 @@ const PAGES = [
     name: 'Candidates',
     // Both views: the open jobs' candidates, then "All people" as it opens and as a search runs.
     open: async () => {
-      await page('candidates', { searchParams: Promise.resolve({}) });
+      await page('candidates/(list)', { searchParams: Promise.resolve({}) });
       await everyone('');
       await everyone('candidate 12');
     },
