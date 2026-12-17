@@ -99,7 +99,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
   return {
     canReveal: data.canReveal,
     mode: data.mode,
-    consent: data.consent,
+    sendTo: data.sendTo,
     sentNote,
     optionsText,
     onOptions: setOptionsText,

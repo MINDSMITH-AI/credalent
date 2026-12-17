@@ -5,7 +5,7 @@ import { useAskAssistant } from '@/features/assistant';
 import type { LiveTaskView } from '@/features/live-task/domain/liveTask.ts';
 import { LiveInterview } from '@/features/scorecard/components/LiveInterview.tsx';
 import { ScoreEffect } from '@/features/scorecard/components/ScoreEffect.tsx';
-import type { ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
+import { sendState, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 import { useScoreEffectController } from '@/features/scorecard/hooks/useScoreEffectController.ts';
 import { useScorecardController } from '@/features/scorecard/hooks/useScorecardController.ts';
 import { LiveTaskClient } from '../LiveTaskClient.tsx';
@@ -37,7 +37,15 @@ export function LiveClient({
       onCurrent={setCurrent}
       canAsk={canAsk}
       challenges={
-        liveTasks && <LiveTaskClient data={data} tasks={liveTasks} mode="send" onPreviewOpen={setPreviewOpen} />
+        liveTasks && (
+          <LiveTaskClient
+            data={data}
+            tasks={liveTasks}
+            mode="send"
+            sendTo={sendState(data.consent)}
+            onPreviewOpen={setPreviewOpen}
+          />
+        )
       }
       quietEnd={previewOpen}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} live />}

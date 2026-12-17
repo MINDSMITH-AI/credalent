@@ -15,19 +15,22 @@ export function LiveTaskClient({
   data,
   tasks,
   mode = 'link',
+  sendTo = { agreed: false, longer: false },
   onPreviewOpen,
 }: {
   data: ScorecardData;
   tasks: LiveTaskView[];
   /** `send` on the live page (AIV-P2-102): a task goes to the candidate's interview page; `link`: a link to paste. */
   mode?: 'link' | 'send';
+  /** What the live page may do for this candidate (`sendState`). */
+  sendTo?: { agreed: boolean; longer: boolean };
   onPreviewOpen: (open: boolean) => void;
 }) {
   const model = useLiveTaskController({
     interviewId: data.interviewId,
     canReveal: data.canEdit,
     mode,
-    consent: data.consent ? { challenges: data.consent.challenges, extraTime: data.consent.extraTime } : null,
+    sendTo,
     competencies: data.competencies.map(({ competencyId, name, liveTask }) => ({
       competencyId,
       name,

@@ -72,7 +72,7 @@ describe('Scenario Outline: The cost cap stops model calls (the page)', () => {
 const panel = (error: LiveTaskModel['error'], over: Partial<LiveTaskModel> = {}): LiveTaskModel => ({
   canReveal: true,
   mode: 'link',
-  consent: { challenges: true, extraTime: false },
+  sendTo: { agreed: true, longer: false },
   sentNote: false,
   optionsText: '',
   onOptions: noop,
@@ -151,13 +151,13 @@ describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
 
   it('says the extra time the candidate asked for, and for a candidate who did not agree offers no controls', () => {
     wrap(
-      <LiveTaskPanel
-        model={panel(null, { mode: 'send', preview: null, consent: { challenges: true, extraTime: true } })}
-      />,
+      <LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sendTo: { agreed: true, longer: true } })} />,
     );
     expect(screen.getByText('The candidate asked for extra time: challenges run 50% longer.')).toBeTruthy();
     cleanup();
-    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview: null, consent: null })} />);
+    wrap(
+      <LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sendTo: { agreed: false, longer: false } })} />,
+    );
     expect(screen.getByText('The candidate did not agree to live tasks.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Preview task/ })).toBeNull();
   });

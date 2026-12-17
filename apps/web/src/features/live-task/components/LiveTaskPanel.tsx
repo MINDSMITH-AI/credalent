@@ -50,7 +50,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const { preview } = model;
   const send = model.mode === 'send';
   // A task goes to the candidate's page only on a yes to live tasks (AIV-P2-102).
-  const declined = send && !model.consent?.challenges;
+  const declined = send && !model.sendTo.agreed;
   const warmUp = parseOptions(model.optionsText) !== undefined;
   return (
     <Card>
@@ -60,8 +60,8 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             {t(send ? 'send.title' : 'title')}
           </h2>
           <p className="max-w-[72ch] text-body text-text-2">{t(send ? 'send.intro' : 'intro')}</p>
-          {send && model.consent?.challenges && model.consent.extraTime && (
-            <p className="max-w-[72ch] text-body text-text-2">{t('send.extraTime')}</p>
+          {send && model.sendTo.agreed && model.sendTo.longer && (
+            <p className="max-w-[72ch] text-body text-text-2">{t('send.longer')}</p>
           )}
           {declined && <p className="text-body font-bold">{t('errors.no_task_consent')}</p>}
         </div>
