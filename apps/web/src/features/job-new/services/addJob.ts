@@ -6,7 +6,8 @@ import { forbidden, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getCatalogue, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { parseRubric } from '../domain/draft.ts';
+import { nameKey } from '@credalent/jobs';
+import { parseRubric, parseSkills } from '../domain/draft.ts';
 import { formValues, parseNewJobForm, type NewJobState } from '../domain/jobNew.ts';
 import { newJobOptions } from './newJobOptions.ts';
 
@@ -35,7 +36,19 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   const competencies = parseRubric(form.get('rubric'));
   // The page's id for this save (AIV-P1-481): a double submit or a retry returns the job it already created.
   const requestId = z.uuid().safeParse(form.get('requestId'));
-  if (!competencies || !requestId.success) return failed;
+  const kept = parseSkills(form.get('skills'));
+  if (!competencies || !requestId.success || !kept) return failed;
+  // The skills the recruiter ticked (AIV-P1-560), each under its competency, or the first when she renamed or removed it.
+  const first = competencies[0]?.name ?? '';
+  const skills = kept.map((s) => ({
+    skillKey: s.key,
+    source: s.source,
+    competencies: [competencies.find((c) => nameKey(c.name) === nameKey(s.competency))?.name ?? first],
+    // shortcut: every ticked suggestion starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
+    levelNeeded: 3,
+    type: 'desirable' as const,
+    weightPercent: null,
+  }));
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
@@ -46,6 +59,7 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
         ...input,
         synthetic: options.synthetic,
         competencies,
+        skills,
         requestId: requestId.data,
       });
     });

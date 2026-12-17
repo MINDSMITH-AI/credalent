@@ -87,6 +87,56 @@ test('Scenario: A solo recruiter approves their own draft rubric, from the keybo
   ).toHaveAccessibleName('2. Add CVs Now');
 });
 
+// AIV-P1-560: skill requirements on the scoring guide. A solo recruiter adds a job with no skills ("Skill score: Not
+// assessed, no skill requirements set"), adds two skills, sees the weights refused until they total 100, saves, and
+// approves: the approval preview lists the skills it pins, and the approved page shows them under their competency with
+// the pin. The snapshot and the upgrade, which need a second catalogue version, are tests/integration rubric-skills.test.ts.
+test('Scenario: Skill requirements are added, weighted and pinned on approval, axe clean', async ({ page }) => {
+  const solo = `solo.skills.${Date.now()}@example.com`;
+  await approvedWorkspace(solo, `Solo skills ${Date.now()}`);
+  await signIn(page, { email: solo });
+  await page.waitForURL(/\/app/);
+  await page.goto(await addJob(page, `Skills AI Engineer ${Date.now()}`));
+  await expect(page.getByText('Skill score: Not assessed, no skill requirements set')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit scoring guide' }).click();
+  const picker = page.getByLabel('Add a skill');
+  await picker.selectOption({ label: 'Vector search' });
+  await picker.selectOption({ label: 'Prompt design' });
+  const vector = page.getByRole('group', { name: 'Vector search' });
+  await vector.getByLabel('Level the job needs').selectOption({ label: 'Advanced (4 of 5)' });
+  await vector.getByLabel('Type').selectOption({ label: 'Mandatory' });
+  // Skill weights are their own scale: 60 and 30 are refused, and never change a competency weight.
+  await vector.getByLabel('Skill weight (optional)').fill('60');
+  await page.getByRole('group', { name: 'Prompt design' }).getByLabel('Skill weight (optional)').fill('30');
+  await expect(page.getByText('Skill weights must total 100')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await page.getByRole('group', { name: 'Prompt design' }).getByLabel('Skill weight (optional)').fill('40');
+  await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
+  // Leaving edit mode brings the approval back: one primary button per view.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // Approved: the preview lists what is pinned, and nothing is approved until Confirm.
+  await page.getByRole('button', { name: 'Approve scoring guide' }).click();
+  const card = page.getByRole('dialog', { name: /^Preview: approve scoring guide version/ });
+  await expect(card.getByText('Skills pinned as they are today')).toBeVisible();
+  await expect(card.getByText('Vector search')).toBeVisible();
+  await card.getByRole('button', { name: 'Confirm approval' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /^Version \d is approved\./ })).toBeVisible();
+
+  // The approved page: the skill under its competency, with its level word, and what it is pinned to.
+  const first = page.getByRole('list', { name: 'What the job needs' }).getByRole('listitem').first();
+  await first.getByRole('button', { name: /^Show details for/ }).click();
+  const skill = first.getByRole('listitem').filter({ hasText: 'Vector search' });
+  await expect(skill).toContainText('Advanced (4 of 5)');
+  await expect(skill).toContainText('Mandatory');
+  await expect(page.getByText('2 skills required')).toBeVisible();
+  await expect(page.getByText(/^Pinned to catalogue version \d+/)).toBeVisible();
+  await expectAccessible(page);
+});
+
 // Scenario: the hiring owner is contacted only when the recruiter chooses. Tariq (admin of "Approvals Co", whose hiring
 // owner is the Head of Engineering) sends a draft from its scoring guide page; the email itself is rubricEmails.test.ts.
 test('Scenario: The recruiter chooses to send a draft to the hiring owner', async ({ page }) => {

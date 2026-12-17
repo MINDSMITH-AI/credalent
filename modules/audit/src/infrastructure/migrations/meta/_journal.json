@@ -617,6 +617,13 @@
       "when": 1797460498005,
       "tag": "0087_library_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797487800695,
+      "tag": "0088_skills_upgraded_action",
+      "breakpoints": true
     }
   ]
 }

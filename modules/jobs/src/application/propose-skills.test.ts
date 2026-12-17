@@ -102,6 +102,29 @@ describe('Scenario: AI proposals wait for an operator', () => {
     expect(proposeSkills).not.toHaveBeenCalled();
   });
 
+  it("matches against the caller's library when given: a private skill can match, the catalogue's own list is not sent", async () => {
+    const own = [{ key: 'acme_ranking', name: 'Acme ranking', aliases: ['ARK'] }];
+    const { proposing, prompts } = setup({
+      matches: [{ skill: 'acme_ranking', citations: [{ sourceId: 'S1', quote: sentence }] }],
+      proposals: [],
+    });
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, own)).toEqual({
+      matched: ['acme_ranking'],
+      proposed: 0,
+    });
+    expect(prompts.join('')).toContain('acme_ranking: Acme ranking (also: ARK)');
+    expect(prompts.join('')).not.toContain('azure_openai');
+  });
+
+  it("files nothing for a key outside the library it was given, the catalogue's included", async () => {
+    const { proposing, proposeSkills } = setup(answer);
+    expect(await proposing.proposeFromDescription(workspaceId, input, catalogue, [])).toEqual({
+      matched: [],
+      proposed: 0,
+    });
+    expect(proposeSkills).not.toHaveBeenCalled();
+  });
+
   it('works against a catalogue with no skills yet: only proposals', async () => {
     const { proposing } = setup({ matches: [], proposals: answer.proposals });
     expect(await proposing.proposeFromDescription(workspaceId, input, { version: 3, skills: [] })).toEqual({

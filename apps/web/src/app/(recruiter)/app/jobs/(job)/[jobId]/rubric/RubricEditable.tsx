@@ -13,6 +13,7 @@ import { RubricPublish } from '@/features/rubric/components/RubricPublish.tsx';
 import { approverView, decisionPanel, type PublicationView, type RubricView } from '@/features/rubric/domain/rubric.ts';
 import { useRubricDecisionController } from '@/features/rubric/hooks/useRubricDecisionController.ts';
 import { useRubricEditController } from '@/features/rubric/hooks/useRubricEditController.ts';
+import { useSkillUpgradeController } from '@/features/rubric/hooks/useSkillUpgradeController.ts';
 import { useRubricPublishController } from '@/features/rubric/hooks/useRubricPublishController.ts';
 
 type Props = {
@@ -52,7 +53,8 @@ export function RubricEditable({
   saved,
 }: Props) {
   const justSaved = useJobSavedNotice(saved);
-  const editor = useRubricEditController(jobId, rubric.edit);
+  const editor = useRubricEditController(jobId, rubric.edit, rubric.skillOptions);
+  const skillUpgrade = useSkillUpgradeController(jobId, rubric.upgrade);
   const panel = decisionPanel(rubric, approver, canEdit, hiringOwner !== null);
   const { review, canReturn, withOwner } = panel;
   const canSend = panel.canSend && outbound;
@@ -80,6 +82,7 @@ export function RubricEditable({
         // An editor keeps reading the version in force, as edit mode does (AIV-P1-013); the hiring owner reads what was sent.
         state={{ status: 'ready', rubric: approver && !canEdit ? view.rubric : rubric }}
         editor={canEdit ? (outbound ? editor : { ...editor, onSend: undefined }) : undefined}
+        skillUpgrade={canEdit ? skillUpgrade : null}
         hiringOwner={hiringOwner}
         invitedOwner={invitedOwner}
         // One primary button per view: the decision's buttons step aside while the admin edits the rubric.

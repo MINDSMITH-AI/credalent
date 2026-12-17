@@ -100,8 +100,49 @@ describe('addJob (server action)', () => {
       // Scenario: Kept suggestions are marked (AIV-P1-009): the origin reaches the jobs module as posted.
       competencies: [{ ...competency, packKey: null, packVersion: null }],
       // AIV-P1-481: the page's id for this save, so a double submit creates one job.
+      skills: [],
       requestId,
     });
+  });
+
+  // AIV-P1-560: the ticked skills go with the job, each under a competency of the saved rubric (the first when the one
+  // it was suggested under was renamed or removed), desirable at level 3, with no weight.
+  it('saves the ticked skills under a competency of the rubric', async () => {
+    const skills = JSON.stringify([
+      { key: 'rag_evaluation', source: 'platform', competency: competency.name.toUpperCase() },
+      { key: 'acme_ranking', source: 'workspace', competency: 'A competency that was removed' },
+    ]);
+    await submit({ ...job, skills });
+    expect(createJobWithDraftRubric).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        skills: [
+          {
+            skillKey: 'rag_evaluation',
+            source: 'platform',
+            competencies: [competency.name],
+            levelNeeded: 3,
+            type: 'desirable',
+            weightPercent: null,
+          },
+          {
+            skillKey: 'acme_ranking',
+            source: 'workspace',
+            competencies: [competency.name],
+            levelNeeded: 3,
+            type: 'desirable',
+            weightPercent: null,
+          },
+        ],
+      }),
+    );
+  });
+
+  it('refuses skills that are not valid and stores nothing', async () => {
+    await expect(submit({ ...job, skills: '[{"key":"X","source":"other","competency":"a"}]' })).resolves.toMatchObject({
+      error: 'failed',
+    });
+    expect(createJobWithDraftRubric).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: dropped the requestId check in addJob -> this test failed (job created with no request id)

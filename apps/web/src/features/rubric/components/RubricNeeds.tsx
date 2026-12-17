@@ -2,7 +2,8 @@ import { PROFICIENCY_LEVELS, type CompetencyGuide, type Competency } from '@cred
 import { useTranslations } from '@credalent/i18n/react';
 import { Accordion, Button, Card, Chip, Empty, LevelMeter, Note, Rank, Skeleton, Tile } from '@credalent/ui';
 import { History, ListChecks, UserRound } from 'lucide-react';
-import { anchorLine, weightsTotal } from '../domain/rubric.ts';
+import { anchorLine, weightsTotal, type SkillsView } from '../domain/rubric.ts';
+import { CompetencySkills } from './RubricSkills.tsx';
 
 const ANCHOR_LEVELS = [1, 3, 5] as const;
 const LEVELS = [1, 2, 3, 4, 5] as const;
@@ -79,10 +80,13 @@ export function NeedsList({
   state,
   competencies,
   guides,
+  skills = [],
 }: {
   state: ListState;
   competencies: readonly Competency[];
   guides: Record<string, CompetencyGuide>;
+  /** What the shown version requires (AIV-P1-560), listed under the competency each sits under. */
+  skills?: SkillsView['rows'];
 }) {
   const t = useTranslations('rubric');
   if (state.status === 'loading')
@@ -110,7 +114,7 @@ export function NeedsList({
     <ul aria-label={t('needs')}>
       {competencies.map((c, i) => (
         <li key={c.name}>
-          <CompetencyNeed rank={i + 1} competency={c} guide={guides[c.name] ?? null} />
+          <CompetencyNeed rank={i + 1} competency={c} guide={guides[c.name] ?? null} skills={skills} />
         </li>
       ))}
     </ul>
@@ -125,10 +129,12 @@ function CompetencyNeed({
   rank,
   competency: c,
   guide,
+  skills,
 }: {
   rank: number;
   competency: Competency;
   guide: CompetencyGuide | null;
+  skills: SkillsView['rows'];
 }) {
   const t = useTranslations('rubric');
   const tp = useTranslations('proficiency');
@@ -162,6 +168,7 @@ function CompetencyNeed({
           <span className="text-meta text-text-2">{t('notCountedList')}</span>
         </div>
       </div>
+      <CompetencySkills skills={skills} competency={c} />
       {guide && <GuideDisclosure guide={guide} />}
     </Accordion>
   );

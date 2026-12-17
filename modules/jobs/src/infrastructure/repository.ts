@@ -7,7 +7,8 @@ import type { WorkspaceUse } from '../domain/catalogue-usage.ts';
 import type { Competency, Job, RubricStatus } from '../domain/job.ts';
 import type { Seniority } from '../domain/seniority.ts';
 import { readPublishedCatalogue } from './catalogue.ts';
-import { competency, job, jobInScope, publicJob, rubricVersion, workspaceLibrary } from './schema.ts';
+import type { SkillRequirement, SkillSnapshot, StoredSkillRequirement } from '../domain/rubric-skills.ts';
+import { competency, job, jobInScope, publicJob, rubricSkill, rubricVersion, workspaceLibrary } from './schema.ts';
 
 const toJob = ({
   payMinMinor,
@@ -167,6 +168,55 @@ export function jobStore(tx: Tx): JobStore {
         .where(and(eq(competency.workspaceId, workspaceId), eq(competency.rubricVersionId, versionId)))
         .orderBy(asc(competency.position));
     },
+    async skills(workspaceId, versionId) {
+      const rows = await tx
+        .select()
+        .from(rubricSkill)
+        .where(and(eq(rubricSkill.workspaceId, workspaceId), eq(rubricSkill.rubricVersionId, versionId)))
+        .orderBy(asc(rubricSkill.position));
+      return rows.map((r): StoredSkillRequirement => ({
+        skillKey: r.skillKey,
+        source: r.source,
+        competencies: r.competencies,
+        levelNeeded: r.levelNeeded,
+        type: r.type,
+        weightPercent: r.weightPercent,
+        snapshot: r.snapshot,
+      }));
+    },
+    async replaceSkills(workspaceId, versionId, list: readonly SkillRequirement[]) {
+      await tx
+        .delete(rubricSkill)
+        .where(and(eq(rubricSkill.workspaceId, workspaceId), eq(rubricSkill.rubricVersionId, versionId)));
+      if (list.length > 0)
+        await tx.insert(rubricSkill).values(
+          list.map((r, position) => ({
+            id: uuidv7(),
+            workspaceId,
+            rubricVersionId: versionId,
+            position,
+            skillKey: r.skillKey,
+            source: r.source,
+            competencies: r.competencies,
+            levelNeeded: r.levelNeeded,
+            type: r.type,
+            weightPercent: r.weightPercent,
+          })),
+        );
+    },
+    async setSkillSnapshots(workspaceId, versionId, snapshots: ReadonlyMap<string, SkillSnapshot>) {
+      for (const [skillKey, snapshot] of snapshots)
+        await tx
+          .update(rubricSkill)
+          .set({ snapshot })
+          .where(
+            and(
+              eq(rubricSkill.workspaceId, workspaceId),
+              eq(rubricSkill.rubricVersionId, versionId),
+              eq(rubricSkill.skillKey, skillKey),
+            ),
+          );
+    },
     async insertVersion(version, list) {
       await tx.insert(rubricVersion).values(version);
       await insertCompetencies(version.workspaceId, version.id, list);
@@ -320,6 +370,7 @@ export function jobStore(tx: Tx): JobStore {
         .limit(1);
       if (real) return false;
       await tx.delete(publicJob).where(eq(publicJob.workspaceId, workspaceId));
+      await tx.delete(rubricSkill).where(eq(rubricSkill.workspaceId, workspaceId));
       await tx.delete(competency).where(eq(competency.workspaceId, workspaceId));
       await tx.delete(rubricVersion).where(eq(rubricVersion.workspaceId, workspaceId));
       await tx.delete(job).where(eq(job.workspaceId, workspaceId));
