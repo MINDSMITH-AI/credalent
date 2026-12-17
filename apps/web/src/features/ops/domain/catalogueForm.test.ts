@@ -35,6 +35,8 @@ const draft: DraftModel = {
   packs: [],
   regionEntries: [],
   hintEntries: [],
+  skillEntries: [],
+  familyOptions: [],
   changes: [],
   usage: { jobTypes: {}, packs: {}, competencies: {} },
 };

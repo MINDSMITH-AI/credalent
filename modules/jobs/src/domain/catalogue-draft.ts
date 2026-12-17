@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   CATALOGUE_KEY,
   ENTRY_STATES,
+  isArchived,
   isOffered,
   nameKey,
   type EntryState,
@@ -15,6 +16,14 @@ import {
   type CatalogueRegion,
   type CatalogueVersion,
 } from './catalogue.ts';
+import {
+  IMPORTANCE_LEVELS,
+  LINK_ROLES,
+  SKILL_CATEGORIES,
+  repeatedAlias,
+  repeatedLink,
+  type CatalogueSkill,
+} from './skills.ts';
 
 /**
  * A pack competency as the editor sees it: its position in the pack, which a draft copies, so it names the entry.
@@ -214,6 +223,54 @@ export type DraftFamilyInput = z.infer<typeof draftFamilySchema>;
 export const draftRoleFamilySchema = z.strictObject({ ...base, jobTypeKey: key, family: key });
 export type DraftRoleFamilyInput = z.infer<typeof draftRoleFamilySchema>;
 
+/**
+ * Add a skill (`adding`) or edit one, with its aliases and its links to competencies in the same save (AIV-P1-558). Its
+ * key never changes (ADR-013 point 5). `proposalId` marks the review-queue proposal this save approves.
+ */
+export const draftSkillSchema = z
+  .strictObject({
+    ...base,
+    ...added,
+    adding: z.boolean(),
+    key,
+    name: filled(120),
+    category: z.enum(SKILL_CATEGORIES),
+    description: filled(1000),
+    levels: z.strictObject({ 1: filled(500), 2: filled(500), 3: filled(500), 4: filled(500), 5: filled(500) }),
+    aliases: z.array(z.strictObject({ alias: filled(120), context: key.nullable() })).max(30),
+    links: z
+      .array(
+        z.strictObject({
+          packKey: key.nullable(),
+          competency: filled(200),
+          importance: z.int().min(IMPORTANCE_LEVELS[0]).max(IMPORTANCE_LEVELS[4]),
+          role: z.enum(LINK_ROLES),
+        }),
+      )
+      .max(30),
+    proposalId: z.uuid().optional(),
+  })
+  // Approving a proposal publishes the skill (nothing proposed is offered before) and needs the operator's reason.
+  .refine((v) => !v.proposalId || v.draft !== true, { path: ['draft'] })
+  .refine((v) => !v.proposalId || v.reason !== undefined, { path: ['reason'] });
+export type DraftSkillInput = z.infer<typeof draftSkillSchema>;
+
+/** Merge a review-queue proposal into a skill: the proposed name becomes the skill's alias (AIV-P1-558). */
+export const addSkillAliasSchema = z.strictObject({
+  ...base,
+  reason: z.string().trim().min(10).max(500),
+  skillKey: key,
+  proposalId: z.uuid(),
+});
+export type AddSkillAliasInput = z.infer<typeof addSkillAliasSchema>;
+
+/** A skill's status: by key, compared whole with its aliases and links (AIV-P1-558). */
+export const skillStatus = (published: EditorVersion, skill: CatalogueSkill): EntryStatus =>
+  status(
+    skill,
+    published.skills.find((s) => s.key === skill.key),
+  );
+
 /** A family's status: by key, its label compared (AIV-P1-556). */
 export const familyStatus = (published: EditorVersion, family: CatalogueFamily): EntryStatus =>
   status(
@@ -253,24 +310,30 @@ export type RetireEntryInput = z.infer<typeof retireEntrySchema>;
 const stateChange = { to: z.enum(ENTRY_STATES), reason: z.string().trim().min(10).max(500) };
 /**
  * Move an entry to another lifecycle state with the operator's reason (AIV-P1-555), at least 10 characters. A family
- * (AIV-P1-556) only moves state: it is never retired the old way.
+ * (AIV-P1-556) and a skill (AIV-P1-558) only move state: they are never retired the old way.
  */
 export const entryStateSchema = z.discriminatedUnion('entry', [
   ...entryOf(stateChange).options,
   z.strictObject({ ...base, ...stateChange, entry: z.literal('family'), family: key }),
+  z.strictObject({ ...base, ...stateChange, entry: z.literal('skill'), skill: key }),
 ]);
 export type EntryStateInput = z.infer<typeof entryStateSchema>;
 
 /**
- * Looks for another entry whose name reads the same without case or extra spaces; `self` is the entry being edited.
- * shortcut: names only; aliases arrive with AIV-P1-558, then match on them here too.
+ * Looks for another entry whose name reads the same without case or extra spaces; `self` is the entry being edited. An
+ * entry with aliases (a skill, AIV-P1-558) matches on those too, compared by `same` (the skill's `normaliseAlias`).
  */
-export const findDuplicate = (
-  existing: readonly { readonly id: string; readonly name: string }[],
+export const findDuplicate = <
+  E extends { readonly id: string; readonly name: string; readonly aliases?: readonly string[] },
+>(
+  existing: readonly E[],
   name: string,
   self: string | null,
-): { readonly id: string; readonly name: string } | undefined =>
-  existing.find((e) => e.id !== self && nameKey(e.name) === nameKey(name));
+  same: (text: string) => string = nameKey,
+): E | undefined =>
+  existing.find(
+    (e) => e.id !== self && [e.name, ...(e.aliases ?? [])].some((candidate) => same(candidate) === same(name)),
+  );
 
 /** Why a save was refused; `field` is the form field the message goes under. Never the refused text (AGENTS.md 1.2). */
 export const CATALOGUE_ERROR_CODES = [
@@ -287,6 +350,9 @@ export const CATALOGUE_ERROR_CODES = [
   'job_type',
   'job_type_in_use',
   'family',
+  'alias_taken',
+  'link_twice',
+  'link_target',
   'core_not_applied',
   'core_limit',
   'evidence_required',
@@ -300,7 +366,18 @@ export const CATALOGUE_ERROR_CODES = [
   'fairness_region',
 ] as const;
 export type CatalogueErrorCode = (typeof CATALOGUE_ERROR_CODES)[number];
-export type CatalogueField = 'key' | 'label' | 'name' | 'meaning' | 'evidence' | 'appliesTo' | 'core' | 'starters';
+export type CatalogueField =
+  | 'key'
+  | 'label'
+  | 'name'
+  | 'meaning'
+  | 'evidence'
+  | 'appliesTo'
+  | 'core'
+  | 'starters'
+  | 'description'
+  | 'aliases'
+  | 'links';
 
 /** A refusal of a draft save. The message names the code only, never what was typed. */
 export class CatalogueError extends Error {
@@ -496,4 +573,53 @@ const unfairRegion = (text: string) => residencyRule(text) || fairnessRule(text)
 export function assertFairRegion(input: Pick<DraftRegionInput, 'key' | 'label'>) {
   if (unfairRegion(input.label)) throw new CatalogueError('fairness_region', { field: 'label' });
   if (unfairRegion(input.key.replaceAll('_', ' '))) throw new CatalogueError('fairness_region', { field: 'key' });
+}
+
+/**
+ * A skill is a skill, never an employer or an origin (ADR-013 point 11, AIV-P1-558): its name and description go through
+ * the competency rules, and its aliases through the name rules.
+ */
+export function assertFairSkill({
+  name,
+  description,
+  aliases,
+}: Pick<DraftSkillInput, 'name' | 'description'> & { aliases: readonly { alias: string }[] }) {
+  const texts: [string, 'name' | 'description' | 'aliases'][] = [
+    [name, 'name'],
+    [description, 'description'],
+    ...aliases.map((a): [string, 'aliases'] => [a.alias, 'aliases']),
+  ];
+  for (const [text, field] of texts) {
+    const rule = fairnessRule(text);
+    if (rule) throw new CatalogueError(rule === 'employer' ? 'fairness_employer' : 'fairness_origin', { field });
+  }
+}
+
+/**
+ * The checks a skill save makes against the draft: the aliases are not repeated, their contexts are offered families,
+ * no competency is linked twice, and every link names a competency of the draft (a pack competency, or a starter of a
+ * job type) that is not archived.
+ */
+export function assertSkillFits(draft: EditorVersion, input: Pick<DraftSkillInput, 'name' | 'aliases' | 'links'>) {
+  if (repeatedAlias(input.name, input.aliases)) throw new CatalogueError('alias_taken', { field: 'aliases' });
+  const families = new Set(draft.families.filter(isOffered).map((f) => f.key));
+  if (input.aliases.some((a) => a.context !== null && !families.has(a.context)))
+    throw new CatalogueError('family', { field: 'aliases' });
+  if (repeatedLink(input.links)) throw new CatalogueError('link_twice', { field: 'links' });
+  const starters = new Set(
+    draft.jobTypes.filter((t) => !isArchived(t)).flatMap((t) => t.starterCompetencies.map(nameKey)),
+  );
+  const inPack = (packKey: string, name: string) =>
+    draft.packs.some(
+      (p) =>
+        p.key === packKey &&
+        !isArchived(p) &&
+        p.competencies.some((c) => !isArchived(c) && nameKey(c.name) === nameKey(name)),
+    );
+  if (
+    input.links.some((l) =>
+      l.packKey === null ? !starters.has(nameKey(l.competency)) : !inPack(l.packKey, l.competency),
+    )
+  )
+    throw new CatalogueError('link_target', { field: 'links' });
 }

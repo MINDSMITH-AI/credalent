@@ -28,6 +28,11 @@ import type {
   DraftJobTypeInput,
   DraftFamilyInput,
   DraftRoleFamilyInput,
+  DraftSkillInput,
+  AddSkillAliasInput,
+  RejectProposalInput,
+  SkillProposal,
+  SkillReview,
   DraftPackInput,
   EntryStateInput,
   EvalRequestInput,
@@ -44,6 +49,7 @@ import {
   createCatalogueUsage,
   createJobCounts,
   createListingModeration,
+  createSkillReview,
 } from '@credalent/jobs/composition';
 import {
   STATUS_CHANGES,
@@ -492,6 +498,40 @@ export async function saveCatalogueFamily(input: DraftFamilyInput): Promise<void
 export async function saveCatalogueRoleFamily(input: DraftRoleFamilyInput): Promise<void> {
   const { userId } = await platformOperator();
   await catalogueEditor().live.saveDraftRoleFamily(userId, input);
+}
+
+/** Adds or edits a skill with its aliases and links; with `proposalId` it approves that queue proposal (AIV-P1-558). */
+export async function saveCatalogueSkill(input: DraftSkillInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await catalogueEditor().live.saveDraftSkill(userId, input);
+}
+
+/** Merges a queue proposal into a skill as an alias (AIV-P1-558). Throws `CatalogueError`. */
+export async function mergeCatalogueSkillProposal(input: AddSkillAliasInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await catalogueEditor().live.addSkillAlias(userId, input);
+}
+
+let review: SkillReview | undefined;
+// The skills review queue (AIV-P1-558): listing and rejecting are only for /ops, so they are called from this file.
+const skillReview = () => (review ??= createSkillReview(getDb(), getAudit()));
+
+/** The proposals waiting for an operator, oldest first (AIV-P1-558). Checks the policy itself too. */
+export async function pendingSkillProposals(): Promise<SkillProposal[]> {
+  await platformOperator();
+  return skillReview().listPending();
+}
+
+/** One proposal, pending or decided; null when there is none. Checks the policy itself too. */
+export async function skillProposalById(id: string): Promise<SkillProposal | null> {
+  await platformOperator();
+  return skillReview().getProposal(id);
+}
+
+/** Rejects a proposal with the operator's reason (AIV-P1-558). Throws `ProposalError`. */
+export async function rejectSkillProposal(input: RejectProposalInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await skillReview().rejectProposal(userId, input);
 }
 
 /** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555). Throws `CatalogueError`. */

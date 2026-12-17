@@ -100,7 +100,11 @@ afterAll(async () => {
 describe('Feature: Proficiency framework and competency anchors', () => {
   it('Scenario: Five levels with words: the published version describes all five for every competency and hint', async () => {
     const latest = await published();
-    expect(latest.reason).toContain('Five proficiency levels');
+    // Version 3 (migration 0038) published the five levels; versions after it, the skills catalogue (AIV-P1-558) among them, copy them.
+    const [five] = await admin.execute<{ reason: string }>(
+      sql`select reason from jobs.catalogue_version where version = 3`,
+    );
+    expect(five?.reason).toContain('Five proficiency levels');
     const entries = latest.packs.flatMap((p) => [...p.competencies, ...p.hints]);
     expect(entries.length).toBeGreaterThan(90);
     for (const entry of entries) {
@@ -122,7 +126,8 @@ describe('Feature: Proficiency framework and competency anchors', () => {
 
   it('Scenario: A published version is immutable: an older version reads unchanged after the next is published', async () => {
     const before = await published();
-    const older = before.version - 1;
+    // Version 2 was published before the five levels (version 3, migration 0038), and never changes.
+    const older = 2;
     const olderBefore = await readVersion(older);
     // The older version, published before the five levels, has no level 2 or 4.
     expect(olderBefore.every((row) => row['level_2' as never] === undefined || row['level_2' as never] === null)).toBe(

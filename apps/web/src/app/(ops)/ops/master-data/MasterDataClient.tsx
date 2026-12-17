@@ -14,6 +14,8 @@ type Props = {
   draft: DraftModel;
   evalView: EvalView;
   runs?: EvalRunRow[] | undefined;
+  /** Proposed skills waiting in the review queue, on the Skills page. */
+  pendingSkills?: number | undefined;
 };
 
 function LiveEval({ draft, evalView }: Pick<Props, 'draft' | 'evalView'>) {
@@ -21,7 +23,7 @@ function LiveEval({ draft, evalView }: Pick<Props, 'draft' | 'evalView'>) {
 }
 
 /** One master data page: the live version, each save applied at once. */
-export function MasterDataClient({ section, draft, evalView, runs }: Props) {
+export function MasterDataClient({ section, draft, evalView, runs, pendingSkills }: Props) {
   const editor = useCatalogueEditorController(draft);
   return (
     <CatalogueEditor view={editor}>
@@ -30,6 +32,7 @@ export function MasterDataClient({ section, draft, evalView, runs }: Props) {
         draft={draft}
         view={editor}
         runs={runs}
+        pendingSkills={pendingSkills ?? 0}
         evalPanel={section.name === 'evaluations' && <LiveEval draft={draft} evalView={evalView} />}
       />
     </CatalogueEditor>

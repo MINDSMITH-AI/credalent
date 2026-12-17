@@ -138,12 +138,16 @@ afterAll(async () => {
 
 describe('Feature: Anchored code levels for a competency', () => {
   it('Background: the published version holds "Test automation design" with code anchors', async () => {
-    const [latest] = await admin.execute<{ version: number; reason: string }>(
-      sql`select version, reason from jobs.catalogue_version where status = 'published' order by version desc limit 1`,
+    const [latest] = await admin.execute<{ version: number }>(
+      sql`select version from jobs.catalogue_version where status = 'published' order by version desc limit 1`,
     );
-    // Version 2 (migration 0029) gave "Test automation design" its anchors; version 3 (0038, AIV-P1-557) kept them.
-    expect(latest?.version).toBe(3);
-    expect(latest?.reason).toContain('code anchors for the QA starters');
+    // Version 2 (migration 0029) gave "Test automation design" its anchors; version 3 (0038, AIV-P1-557) kept them and
+    // added the other QA starters'; version 4 (0040, AIV-P1-558) is a copy with the first skills.
+    expect(latest?.version).toBe(4);
+    const [anchored] = await admin.execute<{ reason: string }>(
+      sql`select reason from jobs.catalogue_version where version = 3`,
+    );
+    expect(anchored?.reason).toContain('code anchors for the QA starters');
   });
 
   it('Scenario: The rubric shows the anchors; a competency the recruiter wrote has none', async () => {

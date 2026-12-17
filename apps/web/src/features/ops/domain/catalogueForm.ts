@@ -24,7 +24,7 @@ export const LEVELS = PROFICIENCY_LEVELS;
 /** The fields with an error: a field's id, or `levels.<n>` and `indicators.<n>` for the row of a level or an indicator. */
 export type Problems = Partial<Record<string, true>>;
 
-const ROWS = ['levels', 'indicators', 'negativeIndicators'];
+const ROWS = ['levels', 'indicators', 'negativeIndicators', 'aliases', 'links'];
 
 /** Each issue of a failed parse, by the field it names (and the level row). */
 export function problemsOf(error: ZodError | undefined): Problems {

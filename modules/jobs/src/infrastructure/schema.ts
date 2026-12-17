@@ -32,6 +32,8 @@ import {
 import { CATALOGUE_STATUSES, ENTRY_STATES, type CodeAnchors, type Labels } from '../domain/catalogue.ts';
 import { EVAL_RUN_STATUSES } from '../domain/catalogue-eval.ts';
 import { MODERATION_DECISIONS } from '../domain/moderation.ts';
+import { LINK_ROLES, SKILL_CATEGORIES } from '../domain/skills.ts';
+import { PROPOSAL_SOURCES, PROPOSAL_STATUSES } from '../domain/skill-proposals.ts';
 
 export const jobs = pgSchema('jobs');
 
@@ -543,6 +545,150 @@ export const catalogueRegionalHint = jobs.table(
       foreignColumns: [catalogueRegion.version, catalogueRegion.key],
     }),
     ...skillChecks('catalogue_regional_hint', t),
+  ],
+);
+
+/**
+ * A skill (AIV-P1-558, ADR-013 amendment): versioned like a pack, so a published version's skills never change. New in
+ * 0039, so it has `state` and no `retired` flag. Five level descriptions on the proficiency framework (AIV-P1-557).
+ */
+export const catalogueSkill = jobs.table(
+  'catalogue_skill',
+  {
+    version: version(),
+    key: text().notNull(),
+    position: integer().notNull(),
+    name: text().notNull(),
+    category: text({ enum: SKILL_CATEGORIES }).notNull(),
+    description: text().notNull(),
+    level1: text('level_1').notNull(),
+    level2: text('level_2').notNull(),
+    level3: text('level_3').notNull(),
+    level4: text('level_4').notNull(),
+    level5: text('level_5').notNull(),
+    state: text({ enum: ENTRY_STATES }).notNull().default('published'),
+  },
+  (t) => [
+    primaryKey({ name: 'catalogue_skill_pkey', columns: [t.version, t.key] }),
+    check('catalogue_skill_key_check', isKey(t.key)),
+    check(
+      'catalogue_skill_text_check',
+      sql`${filled(t.name)} and ${filled(t.description)} and ${filled(t.level1)} and ${filled(t.level2)} and ${filled(t.level3)} and ${filled(t.level4)} and ${filled(t.level5)}`,
+    ),
+    check(
+      'catalogue_skill_category_check',
+      sql`${t.category} in ('technical', 'tool', 'framework', 'method', 'domain', 'behavioural', 'leadership')`,
+    ),
+    check('catalogue_skill_state_check', stateCheck(t.state)),
+  ],
+);
+
+/**
+ * A skill's alias, kept as written and normalised (`normaliseAlias`, domain/skills.ts). Unique per version and skill, so
+ * the same normalised alias may sit on two skills: that is what "ambiguous" means. `context` is a job family key.
+ */
+export const catalogueSkillAlias = jobs.table(
+  'catalogue_skill_alias',
+  {
+    version: version(),
+    skillKey: text('skill_key').notNull(),
+    normalised: text().notNull(),
+    alias: text().notNull(),
+    context: text(),
+  },
+  (t) => [
+    primaryKey({ name: 'catalogue_skill_alias_pkey', columns: [t.version, t.skillKey, t.normalised] }),
+    foreignKey({
+      name: 'catalogue_skill_alias_skill_fk',
+      columns: [t.version, t.skillKey],
+      foreignColumns: [catalogueSkill.version, catalogueSkill.key],
+    }),
+    foreignKey({
+      name: 'catalogue_skill_alias_context_fk',
+      columns: [t.version, t.context],
+      foreignColumns: [catalogueFamily.version, catalogueFamily.key],
+    }),
+    index('catalogue_skill_alias_lookup_idx').on(t.version, t.normalised),
+    check('catalogue_skill_alias_text_check', sql`${filled(t.alias)} and ${filled(t.normalised)}`),
+  ],
+);
+
+/**
+ * A skill's link to a competency of the same version (many to many): `pack_key` is '' for a job type's starter
+ * competency, and `competency_key` is the competency's name without case or extra spaces. A skill cannot link twice to
+ * one competency (the primary key). See `SkillLink` for the rule when a skill sits under several.
+ */
+export const catalogueSkillLink = jobs.table(
+  'catalogue_skill_link',
+  {
+    version: version(),
+    skillKey: text('skill_key').notNull(),
+    packKey: text('pack_key').notNull().default(''),
+    competencyKey: text('competency_key').notNull(),
+    competency: text().notNull(),
+    importance: integer().notNull(),
+    role: text({ enum: LINK_ROLES }).notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'catalogue_skill_link_pkey',
+      columns: [t.version, t.skillKey, t.packKey, t.competencyKey],
+    }),
+    foreignKey({
+      name: 'catalogue_skill_link_skill_fk',
+      columns: [t.version, t.skillKey],
+      foreignColumns: [catalogueSkill.version, catalogueSkill.key],
+    }),
+    check('catalogue_skill_link_text_check', sql`${filled(t.competency)} and ${filled(t.competencyKey)}`),
+    // Must match IMPORTANCE_LEVELS (domain/skills.ts); changing it needs a new migration.
+    check('catalogue_skill_link_importance_check', sql`${t.importance} between 1 and 5`),
+    check('catalogue_skill_link_role_check', sql`${t.role} in ('fundamental', 'supporting')`),
+  ],
+);
+
+/**
+ * The skills review queue (AIV-P1-558): a skill the assistant proposed from a job description, waiting for an operator.
+ * A platform table: it holds the proposed name, a bounded excerpt of the description and the nearest existing skills,
+ * never a workspace, a job, a person or a candidate's text. Nothing in it is a skill until it is approved.
+ */
+export const skillProposal = jobs.table(
+  'skill_proposal',
+  {
+    id: uuid().primaryKey(),
+    name: text().notNull(),
+    normalisedName: text('normalised_name').notNull(),
+    categoryGuess: text('category_guess', { enum: SKILL_CATEGORIES }),
+    source: text({ enum: PROPOSAL_SOURCES }).notNull(),
+    excerpt: text(),
+    nearest: jsonb().$type<{ key: string; name: string }[]>().notNull(),
+    status: text({ enum: PROPOSAL_STATUSES }).notNull().default('pending'),
+    proposedAt: timestamp('proposed_at', { withTimezone: true }).notNull(),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedReason: text('decided_reason'),
+    // The skill the proposal became (approved) or joined as an alias (merged).
+    decidedSkill: text('decided_skill'),
+  },
+  (t) => [
+    // The assistant proposing the same name twice leaves one pending row.
+    uniqueIndex('skill_proposal_pending_name_idx')
+      .on(t.normalisedName)
+      .where(sql`${t.status} = 'pending'`),
+    index('skill_proposal_status_idx').on(t.status, t.proposedAt),
+    check(
+      'skill_proposal_text_check',
+      sql`${filled(t.name)} and ${filled(t.normalisedName)} and char_length(${t.excerpt}) <= 400 and char_length(${t.name}) <= 120`,
+    ),
+    check('skill_proposal_source_check', sql`${t.source} = 'job_description'`),
+    check('skill_proposal_status_check', sql`${t.status} in ('pending', 'approved', 'merged', 'rejected')`),
+    check(
+      'skill_proposal_decided_check',
+      sql`(${t.status} = 'pending') = (${t.decidedBy} is null and ${t.decidedAt} is null and ${t.decidedReason} is null) and (${t.status} in ('approved', 'merged')) = (${t.decidedSkill} is not null)`,
+    ),
+    check(
+      'skill_proposal_reason_check',
+      sql`${t.decidedReason} is null or char_length(btrim(${t.decidedReason})) >= 10`,
+    ),
   ],
 );
 

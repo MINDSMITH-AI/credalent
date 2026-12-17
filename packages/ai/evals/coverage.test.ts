@@ -85,7 +85,7 @@ describe('eval coverage grid (AIV-P1-536)', () => {
         `filled ${cells.length - count('GAP') - count('n/a') - count('EMPTY')}, GAP ${count('GAP')}, n/a ${count('n/a')}`,
       ].join('\n')}\n`,
     );
-    expect(grid).toHaveLength(18);
+    expect(grid).toHaveLength(19);
     expect(scenarios).toHaveLength(13);
     expect(problems).toEqual([]);
   });

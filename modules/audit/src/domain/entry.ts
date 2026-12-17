@@ -269,6 +269,10 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-028: an operator started a workspace subscription (by its id), or gave a candidate account Plus (by the account id).
   'subscription.created',
   'subscription.complimentary_granted',
+  // AIV-P1-558: an operator's decision on a skill the assistant proposed, by the proposal's id.
+  'skill_proposal.approved',
+  'skill_proposal.merged',
+  'skill_proposal.rejected',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -296,6 +300,9 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'jobTypeKey',
   // AIV-P1-556: a job family's key (a family entry, or the family a role was placed in).
   'family',
+  // AIV-P1-558: a skill's key (a skill entry, or the skill a proposal became or joined); `skill` names it in a state change.
+  'skillKey',
+  'skill',
   // AIV-P2-049: how many entries a published catalogue version adds, edits and retires.
   'added',
   'edited',

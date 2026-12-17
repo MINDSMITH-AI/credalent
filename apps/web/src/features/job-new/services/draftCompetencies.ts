@@ -3,7 +3,8 @@
 import { AiUnavailable, BudgetExceeded, SchemaMismatch } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { getCatalogue, getCompetencyDrafting, getDomainDetection } from '@/server/jobs';
+import { after } from 'next/server';
+import { getCatalogue, getCompetencyDrafting, getDomainDetection, getSkillProposing } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { toDetectedIndustry, toDraftCompetency, type DraftResult } from '../domain/draft.ts';
 import { parseNewJobForm } from '../domain/jobNew.ts';
@@ -41,6 +42,17 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
           return null;
         }),
     ]);
+    // AIV-P1-558: skills the description states that the catalogue lacks go to the operators' review queue, after the
+    // response so the recruiter does not wait. It spends the workspace's token budget; BudgetExceeded (any failure) is
+    // logged by name and swallowed on purpose.
+    const workspaceId = allowed.value;
+    after(async () => {
+      try {
+        await getSkillProposing().proposeFromDescription(workspaceId, { jobType, title, description }, catalogue);
+      } catch (error) {
+        log.warn({ area: 'job-new', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'skills failed');
+      }
+    });
     return {
       status: 'drafted',
       competencies: [...draft.competencies, ...draft.suggestions].map((c) => toDraftCompetency(description, c)),

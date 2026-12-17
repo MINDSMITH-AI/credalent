@@ -12,16 +12,19 @@ import {
   draftCompetencySchema,
   draftJobTypeSchema,
   draftPackSchema,
+  draftSkillSchema,
   isNewInDraft,
   isOffered,
   jobTypeStatus,
   packStatus,
   hintStatus,
   regionStatus,
+  skillStatus,
   type CatalogueChange,
   type CatalogueEditorView,
   type CatalogueErrorCode,
   type CatalogueField,
+  type CatalogueSkill,
   type EditorCompetency,
   type CatalogueUse,
   type Use,
@@ -31,7 +34,7 @@ import {
 } from '@credalent/jobs';
 import type { ZodError } from 'zod';
 
-export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, entryStateSchema };
+export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, draftSkillSchema, entryStateSchema };
 export type { EntryStatus } from '@credalent/jobs';
 
 export type CompetencyRow = Pick<
@@ -67,6 +70,9 @@ export type JobTypeRow = {
   dependents: number;
 };
 
+/** A skill as the Skills list and its form show it (AIV-P1-558), with its aliases and its links to competencies. */
+export type SkillRow = Omit<CatalogueSkill, 'state'> & { status: EntryStatus };
+
 /** A region as the Regions list shows it, with how many regional hints rest on it. */
 export type RegionRow = { key: string; label: string; status: EntryStatus; hints: number };
 /** A regional hint as the Regions list shows it: its kit, its region and its place among them. */
@@ -92,6 +98,10 @@ export type DraftModel = {
   /** Every region of the draft, archived ones too (AIV-P1-568: the Regions list changes their state). */
   regionEntries: RegionRow[];
   hintEntries: HintRow[];
+  /** Every skill of the draft, archived ones too (AIV-P1-558). */
+  skillEntries: SkillRow[];
+  /** The families an alias may name as its context: published or deprecated. */
+  familyOptions: { key: string; label: string }[];
   /** What the draft changes against the published version: the publish preview's diff (AIV-P2-049). */
   changes: CatalogueChange[];
   /** Where each definition is used, counted over every workspace (AIV-P1-555); empty before the read arrives. */
@@ -158,6 +168,11 @@ export function draftModel(
         status: hintStatus(published, p.key, h),
       })),
     ),
+    skillEntries: draft.skills.map((k) => {
+      const { state: _state, ...rest } = k;
+      return { ...rest, status: skillStatus(published, k) };
+    }),
+    familyOptions: draft.families.filter(isOffered).map((f) => ({ key: f.key, label: f.label.en })),
     changes: catalogueDiff(published, draft),
     usage,
   };
@@ -207,6 +222,10 @@ export const FIELDS: readonly string[] = [
   'key',
   'label',
   'name',
+  'category',
+  'description',
+  'aliases',
+  'links',
   'meaning',
   'evidence',
   'levels',
