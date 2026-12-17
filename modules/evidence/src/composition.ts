@@ -527,6 +527,7 @@ export function createEvidencePortal(config: {
     hash: hashToken,
     proofStore,
     newState: () => randomBytes(32).toString('base64url'),
+    canProve: !!config.exchangeGitHubCode,
     exchange: config.exchangeGitHubCode ?? (async () => null),
     async provenLogin(tx, request) {
       if (!request.confirmedLogin || !request.loginSourceId) return null;

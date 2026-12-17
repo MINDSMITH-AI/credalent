@@ -94,3 +94,11 @@ it('uses the shared leave dialog to protect unsaved notes', async () => {
   expect(await screen.findByRole('dialog')).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
 });
+
+it('leaves an untouched form without asking', async () => {
+  const user = userEvent.setup();
+  draw();
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(router.push).toHaveBeenCalled();
+});

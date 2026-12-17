@@ -146,6 +146,10 @@ export default defineConfig({
         // apps keep the fallback, as dev does until its secret is set.
         DELETE_LINK_KEYS: `1:${Buffer.from('e2e-only-delete-link-key-32byte!').toString('base64')}`,
         AUTH_URL: mainOrigin,
+        // AIV-P2-111: GitHub sign-in on the upload page, played by the mocked provider (mock-oidc.ts).
+        GITHUB_PROOF_CLIENT_ID: 'credalent-e2e-github',
+        GITHUB_PROOF_CLIENT_SECRET: 'e2e-only',
+        GITHUB_PROOF_MOCK_PORT: String(oidcPort),
         // AIV-P1-214: uploads land in Azurite and settle clean at once (no scan outside Azure, env.ts). The main app
         // only: the unconfigured and pilot-mode apps keep no storage, so "no upload offered" stays covered.
         AZURE_STORAGE_EMULATOR: 'on',

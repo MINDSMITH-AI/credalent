@@ -8,7 +8,8 @@ import type { IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
 import type { FetchPage, FetchFailure } from '../application/linkRead.ts';
-import { checkLinkUrl, isRefusedAddress, LINK_LIMITS, ROBOTS_AGENT, robotsAllows } from '../domain/link.ts';
+import { checkLinkUrl, LINK_LIMITS, ROBOTS_AGENT, robotsAllows } from '../domain/link.ts';
+import { isRefusedAddress } from '../domain/linkAddress.ts';
 
 /** Every address the host resolves to; the default asks the system resolver once. */
 export type Resolve = (host: string) => Promise<{ address: string; family: number }[]>;

@@ -23,7 +23,18 @@ export function useReferenceController({ candidateId, jobId, today }: ReferenceF
     resolver: zodResolver<DraftReference, unknown, StructuredReference>(referenceSchema(today)),
     mode: 'onBlur',
     reValidateMode: 'onBlur',
-    defaultValues: { candidateId, jobId, calledOn: today, claims: [{ itemId: '', notes: '', answer: '' }] },
+    // Every control has its empty value here, or an untouched select already counts as a change to lose.
+    defaultValues: {
+      candidateId,
+      jobId,
+      calledOn: today,
+      calledRole: '',
+      relativeLevel: '',
+      origin: '',
+      overlapFrom: '',
+      overlapTo: '',
+      claims: [{ itemId: '', notes: '', answer: '' }],
+    },
   });
   const { isDirty, isSubmitting, errors } = form.formState;
   const guard = useLeaveGuard(isDirty);

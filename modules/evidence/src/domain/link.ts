@@ -1,7 +1,6 @@
 // Shipped-product and write-up links as evidence (AIV-P1-077): a product page, a published write-up, a case study or a
 // design share link counts as real work, supplied by the candidate, like a document (AIV-P1-028). The rules here are
-// pure: which URLs and addresses may be fetched at all (the SSRF guard), robots.txt, and the page's title and text.
-import { BlockList, isIP } from 'node:net';
+// pure: which URLs may be fetched at all (addresses: linkAddress.ts), robots.txt, and the page's title and text.
 import type { UnusualContent } from '@credalent/ai';
 import { documentLimit, maskNotes, type DocumentItem } from './document.ts';
 
@@ -54,49 +53,6 @@ export function checkLinkUrl(url: string): URL | null {
   const parsed = URL.parse(url);
   if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
   return parsed;
-}
-
-// Every address that is not a public unicast one. BlockList matches IPv4-mapped IPv6 (::ffff:10.0.0.1) against the
-// IPv4 rules too.
-const refused = new BlockList();
-for (const [net, prefix] of [
-  ['0.0.0.0', 8], // unspecified, "this network"
-  ['10.0.0.0', 8], // private
-  ['100.64.0.0', 10], // CGNAT
-  ['127.0.0.0', 8], // loopback
-  ['169.254.0.0', 16], // link-local, incl. the cloud metadata address 169.254.169.254
-  ['172.16.0.0', 12], // private
-  ['168.63.129.16', 32], // Azure platform endpoint (wire server, DNS): public, but internal to the platform
-  ['192.0.0.0', 24], // IETF protocol assignments
-  ['192.0.2.0', 24], // documentation
-  ['198.51.100.0', 24], // documentation
-  ['203.0.113.0', 24], // documentation
-  ['192.168.0.0', 16], // private
-  ['198.18.0.0', 15], // benchmarking
-  ['224.0.0.0', 4], // multicast
-  ['240.0.0.0', 4], // reserved, incl. broadcast
-] as const)
-  refused.addSubnet(net, prefix, 'ipv4');
-for (const [net, prefix] of [
-  ['::', 96], // unspecified, loopback (::1) and IPv4-compatible forms
-  ['::ffff:0:0:0', 96], // SIIT IPv4-translated: embeds an IPv4 address of any kind
-  ['64:ff9b::', 96], // NAT64: would reach an IPv4 address of any kind
-  ['64:ff9b:1::', 48], // local-use NAT64
-  ['100::', 64], // discard-only
-  ['2001::', 32], // Teredo: embeds an IPv4 address
-  ['2001:db8::', 32], // documentation
-  ['2002::', 16], // 6to4: embeds an IPv4 address of any kind
-  ['fc00::', 7], // unique local (private)
-  ['fe80::', 10], // link-local
-  ['ff00::', 8], // multicast
-] as const)
-  refused.addSubnet(net, prefix, 'ipv6');
-
-/** True unless `address` is a public unicast IP address; anything that is not an IP address is refused too. */
-export function isRefusedAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 0) return true;
-  return refused.check(address, family === 4 ? 'ipv4' : 'ipv6');
 }
 
 /**

@@ -92,6 +92,8 @@ export type PortalPorts = OutcomePorts & {
   provenLogin(tx: Tx, request: EvidenceRequestView): Promise<string | null>;
   newState(): string;
   publishProof(scope: PortalScope, sourceId: string, login: string, at: Date): Promise<void>;
+  /** False where no GitHub app is registered: sign-in cannot be completed, so sending must not wait for it. */
+  canProve: boolean;
   exchange(code: string, verifier: string): Promise<Account | null>;
   /** SHA-256 hex of a token, as `sendRequest` stored it. */
   hash(token: string): string;
@@ -382,7 +384,8 @@ export function portalUseCases(p: PortalPorts) {
         const listed = scope.request.listedProfile;
         const items = [...scope.request.items, ...(listed ? [{ competencyId: listed.expansionId }] : [])];
         if (send && !answeredAll(items, [...kept, ...(profile ? [profile] : [])])) return 'incomplete';
-        if (send && scope.request.loginSourceId && !(await p.provenLogin(scope.tx, scope.request))) return 'incomplete';
+        const needsProof = p.canProve && !!scope.request.loginSourceId;
+        if (send && needsProof && !(await p.provenLogin(scope.tx, scope.request))) return 'incomplete';
         const store = p.answerStoreFor(scope.tx);
         await store.replace(scope.workspaceId, scope.request.id, kept, p.now());
         await store.setListedProfileAnswer(scope.workspaceId, scope.request.id, profile, p.now());

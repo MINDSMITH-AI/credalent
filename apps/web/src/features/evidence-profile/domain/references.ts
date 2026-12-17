@@ -3,7 +3,8 @@ import type { UseFormRegister, FieldErrors } from 'react-hook-form';
 
 export { referenceSchema } from '@credalent/evidence';
 
-export type DraftReference = Omit<StructuredReference, 'claims'> & {
+/** The form's values before validation: every control holds a string. */
+export type DraftReference = Record<Exclude<keyof StructuredReference, 'claims'>, string> & {
   claims: { itemId: string; answer: string; notes: string }[];
 };
 export type ReferenceFormView = {

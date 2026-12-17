@@ -72,15 +72,12 @@ const claim = (candidateId: string, excerpt: string, competencyId: string): Reco
 });
 
 /** The portal as the web app builds it, with the job, candidate and rubric reads stubbed: only the portal is under test. */
-const portal = (
-  exchangeGitHubCode = async (_code: string, _verifier: string) => ({
-    accountId: 4242,
-    login: 'Maria-Credalent-Example',
-  }),
-): EvidencePortal =>
+const synthetic = async (_code: string, _verifier: string) => ({ accountId: 4242, login: 'Maria-Credalent-Example' });
+/** `null` for an app with no GitHub sign-in set up. */
+const portal = (exchangeGitHubCode: typeof synthetic | null = synthetic): EvidencePortal =>
   createEvidencePortal({
     db: app,
-    exchangeGitHubCode,
+    ...(exchangeGitHubCode && { exchangeGitHubCode }),
     readPerson: async () => ({ displayName: 'Sara Al Qahtani', unnamed: false, emails: [], phones: [] }),
     readJobTitle: async () => 'Senior AI Engineer',
     readCompetencies: async () => [
@@ -532,6 +529,13 @@ describe('Feature: The candidate proves control of a GitHub account (AIV-P2-111)
     }
     expect(await portal().saveAnswers(token, [], true)).toBe('incomplete');
   });
+  // SAFETY: mutation check: dropped `p.canProve &&` from saveAnswers' proof check -> this test failed ('incomplete')
+  it('where GitHub sign-in is not set up, she can still send, and no login is recorded', async () => {
+    expect(await portal(null).saveAnswers(token, [], true)).toBe('sent');
+    expect(await stored()).toEqual([{ login: null, source: sourceId }]);
+    await admin.execute(sql`update evidence.request set status='opened' where id=${requestId}`);
+  });
+  // SAFETY: mutation check: dropped isNull(state.usedAt) from proofStore.consume -> this test and the concurrent one failed
   it('cancelling consumes the state and leaves the item open', async () => {
     const state = await begin();
     expect(await finish(state, null)).toBe('cancelled');
@@ -565,6 +569,13 @@ describe('Feature: The candidate proves control of a GitHub account (AIV-P2-111)
     ]);
     expect(await as(w1, (ctx) => evidence.getGitHubProofs(ctx, MARIA, LLM))).toEqual([]);
     expect((await portal().openPortal(token))?.login).toBe('maria-credalent-example');
+    // The proof asks for her evidence to be read and mapped again, marked so the score change says why (AIV-P2-112).
+    expect(
+      await withWorkspace(app, w1, (tx) =>
+        tx.execute(sql`select 1 from evidence.outbox
+          where type = 'EvidenceRecorded.v1' and payload->>'githubProven' = 'true'`),
+      ),
+    ).toHaveLength(1);
     expect(await portal().saveAnswers(token, [], true)).toBe('sent');
     expect(await stored()).toEqual([{ login: 'maria-credalent-example', source: sourceId }]);
   });

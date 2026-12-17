@@ -268,6 +268,8 @@ describe('corroboratedItems', () => {
     ).toBe(0);
   });
 
+  // SAFETY: mutation check: a confirmation corroborated every item on the competency -> 'confirmed from nominated' failed
+  // SAFETY: mutation check: let 'could_not_say' corroborate -> 'could_not_say from nominated' failed
   it.each([
     ['confirmed', 'nominated', 1],
     ['could_not_say', 'nominated', 0],

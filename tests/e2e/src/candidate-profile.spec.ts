@@ -474,7 +474,7 @@ test(`Scenarios: A repository read from the profile says where it came from, The
     'github.com/…/vector-cache · from the GitHub profile in the CV (opens in a new tab)',
     'Commit history, checked 12 November 2026',
   ]);
-  await expect(retrieval.getByText(/^Limit: Authorship unclear: no GitHub login supplied\. /)).toBeVisible();
+  await expect(retrieval.getByText(/^Limit: Authorship unclear: GitHub account not proven\. /)).toBeVisible();
   // The chip changes no score, strength or tag: the seeded fit, Medium at most, the read's own provenance.
   await expect(page.getByText(await mariaFit())).toBeVisible();
   await expect(retrieval.getByText('Medium', { exact: true })).toBeVisible();
@@ -514,7 +514,7 @@ test(`Scenario: An unreadable profile appears as a claim, and the recruiter reac
   const card = page.getByRole('region', { name: 'Preview: evidence request to Maria Santos' });
   await expect(card).toBeVisible();
   const items = card.getByRole('region', { name: 'What it asks for' });
-  // AIV-P1-187: her two repositories are held at Medium for want of a login (seed.ts), so she is asked to confirm it.
+  // AIV-P2-111: her two repositories are held at Medium until her account is proven (seed.ts), so she is asked to sign in.
   // One ask per competency (their order, mandatory first then heaviest, is unit-tested), then the profile and the login.
   await expect(items.getByRole('listitem')).toHaveCount(7);
   const listed = await items.getByRole('listitem').allTextContents();
@@ -532,8 +532,8 @@ test(`Scenario: An unreadable profile appears as a claim, and the recruiter reac
       'Python service engineering',
     ].map((name) => `Nothing is on file for ${name}`),
   );
-  expect(listed.slice(5)).toEqual(['A public repository of your own work', 'Confirm the GitHub login on your CV']);
-  // Beside the asks the listed profile may be left out; the login has no checkbox.
+  expect(listed.slice(5)).toEqual(['A public repository of your own work', 'Prove your GitHub account']);
+  // Beside the asks the listed profile may be left out; the account proof has no checkbox.
   await expect(items.getByRole('checkbox')).toHaveCount(1);
   await expect(page.getByText('Nothing rests on a claim for this job, so there is nothing to request.')).toHaveCount(0);
   await expect(card).toContainText('Asks for work on the 5 competencies with nothing on file.');
@@ -563,7 +563,7 @@ test(`Scenario: The candidate gives a repository link in the listed-profile slot
   await expect(slot).toContainText('GitHub profile github.com/maria-santos-credalent-example');
   await expect(slot).toContainText('Your CV lists a GitHub profile we could not open.');
   await expectAccessible(page);
-  // Keyboard path through the slot: its link field, then the interview choice, then her GitHub login (AIV-P1-187), then Send.
+  // Keyboard path through the slot: its link field, then the interview choice, then GitHub sign-in (AIV-P2-111), then Send.
   await slot.getByRole('textbox', { name: 'Link to the work' }).focus();
   await page.keyboard.type('https://github.com/maria-santos-credalent-example/rag-eval-harness');
   await page.keyboard.press('Tab');
@@ -571,10 +571,14 @@ test(`Scenario: The candidate gives a repository link in the listed-profile slot
     slot.getByRole('checkbox', { name: 'I cannot share this. I would rather walk through it in the interview.' }),
   ).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('textbox', { name: 'GitHub login' })).toBeFocused();
-  // A request that asks for her login cannot be sent without one (AIV-P1-187).
-  await page.keyboard.type('maria-credalent-example');
-  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeFocused();
+  // A request that asks for proof cannot be sent without it. A different account than the CV's is recorded as what it
+  // is, and leaves her CV's repositories asking still, so the other specs on this database read the same.
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Login' }).fill('other-credalent-example');
+  await page.getByRole('button', { name: 'Authorize' }).press('Enter');
+  await expect(page.getByText('GitHub account confirmed: other-credalent-example')).toBeVisible();
+  await page.getByRole('button', { name: 'Send to the hiring team' }).focus();
   await expect(page.getByRole('button', { name: 'Send to the hiring team' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(

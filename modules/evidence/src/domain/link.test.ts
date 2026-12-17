@@ -1,15 +1,8 @@
 import { detectUnusualContent } from '@credalent/ai';
 import { LISTED } from '@credalent/observability';
 import { describe, expect, it } from 'vitest';
-import {
-  checkLinkUrl,
-  extractPage,
-  isRefusedAddress,
-  LINK_FAILURES,
-  LINK_LIMITS,
-  linkItem,
-  robotsAllows,
-} from './link.ts';
+import { checkLinkUrl, extractPage, LINK_FAILURES, LINK_LIMITS, linkItem, robotsAllows } from './link.ts';
+import { isRefusedAddress } from './linkAddress.ts';
 
 // AIV-P1-077 unit tests: the SSRF guard's pure rules, robots.txt, extraction and the link's item. Synthetic pages only.
 
