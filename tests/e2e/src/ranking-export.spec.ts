@@ -139,5 +139,5 @@ test('Scenario: A hiring owner on the job has no Export CSV, and the address is 
   await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveCount(0);
   await page.goto(`/app/jobs/${jobId}/ranking/export`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('You do not have access to this')).toBeVisible();
 });

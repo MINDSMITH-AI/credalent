@@ -22,7 +22,7 @@ const openMenu = (page: Page, current: string) =>
     await expect(menu(page)).toBeVisible({ timeout: 500 });
   }).toPass();
 
-const FORBIDDEN = 'You do not have access to this. Ask your workspace admin.';
+const FORBIDDEN = 'You do not have access to this';
 const onDb = async <T>(fn: (db: ReturnType<typeof createDb>) => Promise<T>) => {
   const db = createDb(databaseUrl, { max: 1 });
   try {

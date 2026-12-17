@@ -17,7 +17,8 @@ export const generateMetadata = async (props: PageProps<'/app/jobs/[jobId]/compa
 // The comparison of a job's candidates (AIV-P1-047), at /app/jobs/[jobId]/compare?ids=[person ids]. Inside the (job)
 // group, so the job header and stage tabs frame it (AIV-P1-495); the job header holds the breadcrumb and the one h1. No requireScreen:
 // a job's granted hiring owners open it too, and loadCompare decides through the member's job scope (403 for an
-// ungranted job, 404 for a job the workspace does not have).
+// ungranted job, 404 for a job the workspace does not have). No loading.tsx: it would stream this page behind an
+// already-sent 200, and a layout cannot read `?ids=`, so an unknown selection could not answer 404 or a refused one 403.
 export default async function ComparePage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/compare'>) {
   const { jobId } = await params;
   const compare = await compareOnce(jobId, (await searchParams)['ids']);

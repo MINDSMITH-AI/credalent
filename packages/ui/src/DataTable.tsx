@@ -114,7 +114,7 @@ export function DataTable<Row>({
   // keyboard, the box then takes focus and is named, as a region (axe scrollable-region-focusable); otherwise no tab stop.
   const focusWhenScrolling = useCallback(
     (box: HTMLDivElement | null) => {
-      if (!box || typeof ResizeObserver === 'undefined') return;
+      if (!box) return;
       const update = () => {
         const scrolls =
           (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight) &&
@@ -127,10 +127,19 @@ export function DataTable<Row>({
           if (scrolls) box.setAttribute(name, value);
           else box.removeAttribute(name);
       };
-      const observer = new ResizeObserver(update);
-      observer.observe(box);
-      if (box.firstElementChild) observer.observe(box.firstElementChild);
-      return () => observer.disconnect();
+      // Applied at once: the ref runs before paint, so the first frame is already reachable by keyboard.
+      update();
+      if (typeof ResizeObserver === 'undefined') return;
+      const resize = new ResizeObserver(update);
+      resize.observe(box);
+      if (box.firstElementChild) resize.observe(box.firstElementChild);
+      // A row gaining or losing a link or button changes whether the box needs a tab stop without resizing anything.
+      const mutation = new MutationObserver(update);
+      mutation.observe(box, { childList: true, subtree: true });
+      return () => {
+        resize.disconnect();
+        mutation.disconnect();
+      };
     },
     [caption],
   );

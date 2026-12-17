@@ -25,6 +25,10 @@ const columns: DataTableColumn<Application>[] = [
   { id: 'backed', header: 'Backed score', cell: (r) => r.backed, sortable: true, numeric: true },
 ];
 
+const nameColumn = (link: boolean): DataTableColumn<Application>[] => [
+  { id: 'name', header: 'Candidate', cell: (r) => (link ? <a href={`#${r.id}`}>{r.name}</a> : r.name) },
+];
+
 type Preview = { title: string; ids: readonly string[] };
 
 const filters = {
@@ -394,6 +398,42 @@ describe('Scenario: A table wider than its box can be scrolled by keyboard', () 
     expect(screen.getByRole('region', { name: 'Applications' }).tabIndex).toBe(0);
     width = 600;
     act(() => resized.forEach((update) => update()));
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  // mutation check: removed the direct `update()` in the ref callback -> this test failed (no region before any observer fires)
+  it('is focusable at once, before any resize callback has run', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <DataTable caption="Applications" columns={columns} rows={inbox} getRowId={(r) => r.id} emptyMessage="None" />,
+    );
+    expect(screen.getByRole('region', { name: 'Applications' }).tabIndex).toBe(0);
+  });
+
+  it('becomes focusable when a table that fitted grows wider than its box', () => {
+    width = 600;
+    render(
+      <DataTable caption="Applications" columns={columns} rows={inbox} getRowId={(r) => r.id} emptyMessage="None" />,
+    );
+    expect(screen.queryByRole('region')).toBeNull();
+    width = 1200;
+    act(() => resized.forEach((update) => update()));
+    expect(screen.getByRole('region', { name: 'Applications' }).tabIndex).toBe(0);
+  });
+
+  // mutation check: removed the MutationObserver -> this test failed (the region stayed beside the new link)
+  it('drops the tab stop when rows gain a link, though nothing resized', async () => {
+    const props = { caption: 'Applications', rows: inbox, getRowId: (r: Application) => r.id, emptyMessage: 'None' };
+    const { rerender } = render(<DataTable {...props} columns={nameColumn(false)} />);
+    expect(screen.getByRole('region', { name: 'Applications' })).toBeTruthy();
+    rerender(<DataTable {...props} columns={nameColumn(true)} />);
+    await act(async () => {});
     expect(screen.queryByRole('region')).toBeNull();
   });
 

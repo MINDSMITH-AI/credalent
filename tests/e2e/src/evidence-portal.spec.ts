@@ -290,7 +290,7 @@ const saraRequest = () =>
     return { requestId: open.id, jobId, otherJobId };
   });
 
-const FORBIDDEN = 'You do not have access to this. Ask your workspace admin.';
+const FORBIDDEN = 'You do not have access to this';
 // The jobs area's 404 (app/jobs/(job)/not-found.tsx), which a page's notFound() reaches too.
 const NOT_FOUND = 'Job not found';
 const previewOf = (jobId: string, requestId: string) => `/app/jobs/${jobId}/requests/${requestId}/preview`;

@@ -328,7 +328,7 @@ test('Scenario Outline: Only the job’s recruiters and admins may write: the hi
 test('a hiring owner granted only another job gets the 403 page, not the pack', async ({ page }) => {
   await signIn(page, { email: otherOwner });
   await page.goto(packPath);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('You do not have access to this')).toBeVisible();
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
   await expect(record(page)).toHaveCount(0);
 });

@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { parseView } from '@/features/people/domain/viewParam.ts';
 import { loadPeople } from '@/features/people/services/loadPeople.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
-import { screenMetadata } from '../Placeholder.tsx';
+import { screenMetadata } from '../../Placeholder.tsx';
 import { AllPeopleClient } from './AllPeopleClient.tsx';
 import { PeopleClient } from './PeopleClient.tsx';
 import { ViewSwitchClient } from './ViewSwitchClient.tsx';

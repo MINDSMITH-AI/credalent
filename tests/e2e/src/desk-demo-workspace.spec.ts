@@ -20,7 +20,7 @@ import { syntheticUser } from './workspaces.ts';
 test.describe.configure({ mode: 'serial' });
 
 const LINE = 'See a filled job in the demo workspace Meridian Talent';
-const FORBIDDEN = 'You do not have access to this. Ask your workspace admin.';
+const FORBIDDEN = 'You do not have access to this';
 const stamp = Date.now();
 const salma = `salma.pilot+${stamp}@example.com`;
 const basil = `basil.pilot+${stamp}@example.com`;

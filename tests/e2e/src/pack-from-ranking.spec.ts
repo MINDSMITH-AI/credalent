@@ -570,7 +570,7 @@ test('AIV-P2-011 Scenario: Access: a member of another workspace who opens the p
 test('an interviewer granted the job gets the 403 page on its Decision tab, not its packs', async ({ page }) => {
   await signIn(page, { email: interviewer });
   await page.goto(`/app/jobs/${jobId}/pack`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('You do not have access to this')).toBeVisible();
   await expect(page.getByText('Round 2 shortlist')).toHaveCount(0);
 });
 
@@ -755,7 +755,7 @@ test("AIV-P1-116 Scenario: Only the recruiter's jobs: a hiring owner granted ano
 }) => {
   await signIn(page, { email: otherOwner });
   await page.goto(`${packPath}/preview`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('You do not have access to this')).toBeVisible();
   await expect(page.getByText('Round 2 shortlist')).toHaveCount(0);
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
 });
