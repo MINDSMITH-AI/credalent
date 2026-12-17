@@ -7,6 +7,7 @@ import type { ListedProfile, WorkLinkRead } from '../application/profileExpansio
 import type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
 import type { LinkReadView, RequestLinkReadInput } from '../application/linkRead.ts';
 import type {
+  CitedExcerpt,
   EvidenceItemView,
   RecordEvidenceInput,
   RecordEvidenceResult,
@@ -58,6 +59,7 @@ export type {
   Strength,
 } from '../domain/evidence.ts';
 export type {
+  CitedExcerpt,
   EvidenceItemView,
   RecordEvidenceInput,
   RecordEvidenceResult,
@@ -364,6 +366,17 @@ export interface EvidenceContract {
    * stage.
    */
   searchEvidence(ctx: WorkspaceContext, input: EvidenceSearchInput): Promise<EvidenceSearchResult>;
+  /**
+   * The quotes of one job's ranking (AIV-P1-518), in one read: for each of `refs` (the item each row's reason cites),
+   * its excerpt and source. Left out: another workspace's item, one not linked to this job, one under an open
+   * contradiction, and the candidate's own word (a claim is never quoted). Every role with a grant on the job;
+   * `ForbiddenError` otherwise. Reads only, and logs nothing: an excerpt is candidate data.
+   */
+  citedExcerpts(
+    ctx: WorkspaceContext,
+    jobId: string,
+    refs: readonly { itemId: string; candidateId: string }[],
+  ): Promise<CitedExcerpt[]>;
   /** The item with its source and every competency link, or null when the workspace has none. Admins and recruiters. */
   getEvidenceItem(ctx: WorkspaceContext, itemId: string): Promise<EvidenceItemView | null>;
   /**

@@ -6,6 +6,7 @@ import { CvStatusLine } from '@/features/evidence-profile';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 import { scoreOf } from '../domain/score.ts';
+import { QuoteLine } from './QuoteLine.tsx';
 import { ReasonLine } from './ReasonLine.tsx';
 import { Score } from './Score.tsx';
 
@@ -50,8 +51,13 @@ export function ScoreCell({
   return (
     <span className="flex min-w-44 flex-col">
       <Score compact score={scoreOf(row.score)} />
-      {jobId && row.score.reason && (
-        <ReasonLine reason={row.score.reason} glance={row.score.glance} personId={row.personId} jobId={jobId} />
+      {jobId && row.score.reason && row.score.quote ? (
+        <QuoteLine quote={row.score.quote} itemId={row.score.reason.itemId} personId={row.personId} jobId={jobId} />
+      ) : (
+        jobId &&
+        row.score.reason && (
+          <ReasonLine reason={row.score.reason} glance={row.score.glance} personId={row.personId} jobId={jobId} />
+        )
       )}
     </span>
   );

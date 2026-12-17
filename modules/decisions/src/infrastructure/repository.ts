@@ -75,6 +75,22 @@ export function packStore(tx: Tx): PackStore {
     async insertDecisions(decisions) {
       await tx.insert(decision).values(decisions);
     },
+    async replaceHold({ workspaceId, packId, candidateId, decision: value, decidedBy, decidedAt, note }) {
+      // The `hold` condition makes two concurrent changes one: the second re-reads the row and matches nothing.
+      const changed = await tx
+        .update(decision)
+        .set({ decision: value, decidedBy, decidedAt, note })
+        .where(
+          and(
+            eq(decision.workspaceId, workspaceId),
+            eq(decision.packId, packId),
+            eq(decision.candidateId, candidateId),
+            eq(decision.decision, 'hold'),
+          ),
+        )
+        .returning({ candidateId: decision.candidateId });
+      return changed.length === 1;
+    },
     async listForJob(workspaceId, jobId) {
       const packs = await tx
         .select({ id: pack.id, name: pack.name, status: pack.status, preparedAt: pack.preparedAt })

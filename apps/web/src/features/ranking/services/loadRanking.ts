@@ -15,6 +15,7 @@ import { getCandidates } from '@/server/people';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
+import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { cvView, IN_PROGRESS, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
 import { toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
@@ -184,13 +185,29 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         : [];
       // The same version guard as the names: a newer guide's competencies are never listed against this ranking.
       const competencies = rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => c.name) : undefined;
-      return { ...base, ranking, names, packs, competencies };
+      // AIV-P1-518: every row's quote in one read, only for a reason that rests on backed work.
+      const refs = ranking.rows.flatMap(({ candidateId, cited: lead, notYetScored }) =>
+        lead && !lead.claim && !notYetScored ? [{ candidateId, itemId: lead.itemId }] : [],
+      );
+      const quotes = new Map(
+        (refs.length ? await getEvidence().citedExcerpts(ctx, jobId, refs) : []).map((e) => [
+          e.candidateId,
+          {
+            itemId: e.itemId,
+            text: e.excerpt,
+            source: citation(e.source, e.excerptSpan),
+            checkedAt: e.source.checkedAt,
+          },
+        ]),
+      );
+      return { ...base, ranking, names, packs, competencies, quotes };
     });
     if (!result) return null;
     const { applicants, ranking, names, duplicates, bulkActions, interviews, cvs, mayReassess, jobTitle, removers } =
       result.value;
     const packs = 'packs' in result.value ? result.value.packs : [];
     const competencies = 'competencies' in result.value ? result.value.competencies : undefined;
+    const quotes = 'quotes' in result.value ? result.value.quotes : undefined;
     const inPack = new Set(packs.flatMap((p) => p.candidateIds));
     const ranked = ranking.status === 'ranked' ? ranking.rows : [];
     log.info(
@@ -205,7 +222,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
     return {
       jobId,
       awaitingRubric: ranking.status === 'awaiting_rubric',
-      rows: toCandidateRows(applicants, ranked, (id) => names.get(id), duplicates).map((row) => {
+      rows: toCandidateRows(applicants, ranked, (id) => names.get(id), duplicates, quotes).map((row) => {
         // A row with no evidence is assessed: its CV state says why only when the CV gave nothing (AIV-P1-468), never
         // that it is still being read or assessed.
         const found = row.score ? undefined : cvs.get(row.personId);

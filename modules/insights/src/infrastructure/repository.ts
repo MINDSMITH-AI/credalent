@@ -136,7 +136,16 @@ export function readModelWriter(tx: Tx) {
         });
     },
     async shortlistDecided(rows: (typeof shortlistDecision.$inferInsert)[]) {
-      if (rows.length > 0) await tx.insert(shortlistDecision).values(rows).onConflictDoNothing();
+      // A held member's final decision replaces `accepted` and `held` (AIV-P1-515); `decided_at` stays the first one,
+      // which time to decision counts.
+      if (rows.length > 0)
+        await tx
+          .insert(shortlistDecision)
+          .values(rows)
+          .onConflictDoUpdate({
+            target: [shortlistDecision.workspaceId, shortlistDecision.packId, shortlistDecision.candidateId],
+            set: { accepted: sql`excluded.accepted`, held: sql`excluded.held` },
+          });
     },
     /** One row per application: a redelivered `HireCompleted.v1` counts one hire. */
     async hireCompleted(row: typeof hire.$inferInsert) {

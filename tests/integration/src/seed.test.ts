@@ -1112,7 +1112,7 @@ describe('Scenario: Seeding a fresh database', () => {
         sql`delete from decisions.pack_member`,
         sql`update decisions.pack_member set backed_score = 100`,
         sql`delete from decisions.decision`,
-        sql`update decisions.decision set note = 'changed'`,
+        sql`update decisions.decision set pack_id = pack_id`,
       ])
         await expect(asApp(ws, query)).rejects.toThrow(/42501/); // insufficient_privilege
       expect(await count(sql`select count(*) as n from decisions.pack_member where workspace_id = ${ws}`)).toBe(12);

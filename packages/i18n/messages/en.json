@@ -5340,6 +5340,20 @@
       "responded": "Responded {date, date, fullDate}",
       "revokedOn": "Revoked {date, date, fullDate}"
     },
+    "holds": {
+      "title": "Decide the holds",
+      "open": "Decide",
+      "openLabel": "Decide the hold for {name}",
+      "preview": {
+        "title": "Preview: change {name} from Hold",
+        "consequence": "The new decision replaces the hold, and both stay in the audit trail. No stage changes and nobody is contacted.",
+        "confirm": "Record decision",
+        "pending": "Recording…",
+        "cancel": "Cancel",
+        "notHeld": "This candidate is no longer on hold. Reload the page.",
+        "failed": "That did not go through."
+      }
+    },
     "hire": {
       "title": "Record the hire",
       "open": "Record hire",
@@ -5499,6 +5513,10 @@
     }
   },
   "ranking": {
+    "quote": {
+      "title": "Strongest evidence",
+      "source": "{source} · checked {date, date, medium}"
+    },
     "duplicates": {
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
       "possible": "Possible duplicate of {name}: {basis}.",
