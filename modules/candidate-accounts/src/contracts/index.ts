@@ -35,7 +35,18 @@ export type {
 } from '../application/accounts.ts';
 export type { LinkMethod } from '../domain/linkCode.ts';
 export { inProgress } from '../domain/stage.ts';
-export type { CheckId, CheckStatus, CvCheck, CvCheckResult, CvRow, CvRowId } from '../domain/cv-check/types.ts';
+export type {
+  CheckId,
+  CheckStatus,
+  CvCheck,
+  CvCheckResult,
+  CvJob,
+  CvJobMatch,
+  CvRow,
+  CvRowId,
+  WritingFinding,
+  WritingRule,
+} from '../domain/cv-check/types.ts';
 export type { CandidateStage } from '../domain/stage.ts';
 
 /**

@@ -1,7 +1,7 @@
 import type { CvCheckResult } from '@credalent/candidate-accounts';
 import { UPLOAD_LIMITS } from '@credalent/files';
 
-// The free CV check (AIV-P3-010): the file goes to our own route once and is kept nowhere.
+// The free CV check (AIV-P3-010, AIV-P3-011): the file goes to our own route once and is kept nowhere.
 
 export const CV_CHECK_URL = '/candidates/cv-check/run';
 export const CV_MAX_BYTES = UPLOAD_LIMITS.cv.maxBytes;
@@ -15,7 +15,14 @@ export type CvCheckState =
   | { phase: 'done'; result: CvCheckResult }
   | { phase: 'error'; error: CvCheckError };
 
+/** A published job to check against: its public address and name. */
+export type JobOption = { slug: string; title: string };
+
 export type CvCheckModel = {
+  jobs: JobOption[];
+  /** The chosen job's slug; null when no job is published. */
+  job: string | null;
+  onJob: (slug: string) => void;
   file: File | null;
   state: CvCheckState;
   onFile: (file: File | null) => void;

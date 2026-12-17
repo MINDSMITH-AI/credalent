@@ -128,7 +128,7 @@ describe('JobDetail (AIV-P3-005)', () => {
     renderDetail();
     expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Apply for this job', '/jobs/senior-ai-engineer-3f9a1c0b2d4e/apply'],
-      ['Check my CV is readable, free', '/candidates/cv-check'],
+      ['Check my CV against this job, free', '/candidates/cv-check?job=senior-ai-engineer-3f9a1c0b2d4e'],
     ]);
   });
 

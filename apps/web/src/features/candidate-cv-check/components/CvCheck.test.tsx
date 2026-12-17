@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import type { CheckId, CvCheckResult } from '@credalent/candidate-accounts';
+import type { CheckId, CvCheckResult, CvJobMatch } from '@credalent/candidate-accounts';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { CvCheckModel } from '../domain/cvCheck.ts';
+import type { CvCheckModel, CvCheckState } from '../domain/cvCheck.ts';
 import { CvCheck } from './CvCheck.tsx';
 
 afterEach(cleanup); // Vitest globals are off, so Testing Library cannot register its own cleanup.
@@ -18,7 +18,16 @@ beforeAll(async () => {
 const show = (patch: Partial<CvCheckModel> = {}) =>
   render(
     <IntlProvider {...intl}>
-      <CvCheck file={null} state={{ phase: 'idle' }} onFile={vi.fn()} onRun={vi.fn()} {...patch} />
+      <CvCheck
+        jobs={[]}
+        job={null}
+        onJob={vi.fn()}
+        file={null}
+        state={{ phase: 'idle' }}
+        onFile={vi.fn()}
+        onRun={vi.fn()}
+        {...patch}
+      />
     </IntlProvider>,
   );
 const file = new File(['x'], 'sara-cv.pdf');
@@ -79,6 +88,66 @@ describe('the free CV check (AIV-P3-010)', () => {
     const columns = within(panel.getByText('Two columns').closest('li') as HTMLElement);
     expect(columns.getByText('Fail')).toBeDefined();
     expect(columns.getByText('On page 1. Use a single column so software reads each section in order.')).toBeDefined();
+  });
+
+  const jobs = [
+    { slug: 'senior-ai-engineer-1', title: 'Senior AI Engineer' },
+    { slug: 'qa-automation-engineer-2', title: 'QA Automation Engineer' },
+  ];
+  const match: CvJobMatch = {
+    missing: ['kubernetes', 'payments'],
+    writing: [
+      { rule: 'weak_opener', excerpt: 'Responsible for the payments API' },
+      { rule: 'no_outcome', excerpt: 'Improved checkout reliability' },
+      { rule: 'repeated_opener', excerpt: 'Built the cache', word: 'Built', count: 3 },
+    ],
+    aid: 72,
+  };
+
+  it('offers each job under "Check against" and says which was chosen', async () => {
+    const onJob = vi.fn();
+    show({ jobs, job: 'senior-ai-engineer-1', onJob });
+    expect(screen.getByText(/Free for one job at a time\./)).toBeDefined();
+    const choice = screen.getByRole('combobox', { name: 'Check against' });
+    expect(choice).toHaveProperty('value', 'senior-ai-engineer-1');
+    await userEvent.selectOptions(choice, 'QA Automation Engineer');
+    expect(onJob).toHaveBeenCalledWith('qa-automation-engineer-2');
+  });
+
+  it('shows the match aid with its basis, the missing words and each writing note with its fix', () => {
+    show({ jobs, job: 'senior-ai-engineer-1', file, state: { phase: 'done', result: { ...result, match } } });
+    const panel = within(screen.getByRole('region', { name: 'Your CV and Senior AI Engineer' }));
+    for (const words of [
+      'Match aid: 72 of 100',
+      'Observed',
+      'Observed from your CV text. A reading aid, not an assessment. Recruiters never see it.',
+      'Words the job uses that your CV does not',
+      'kubernetes',
+      'Add one only if it is true for you.',
+      'Starts with what you were near, not what you did',
+      'No outcome: add a number if you have one',
+      'Three bullets start with “Built”',
+      'Responsible for the payments API',
+      'Say what changed: a count, a time, a percentage or money.',
+    ])
+      expect(panel.getByText(words)).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/ATS score/i);
+  });
+
+  it.each([
+    [[], 'No writing notes.'],
+    [null, 'We found no lines of work to read. Writing notes need English bullet points under Experience or Projects.'],
+  ])('with writing %j and nothing missing says so', (writing, words) => {
+    const state: CvCheckState = { phase: 'done', result: { ...result, match: { missing: [], writing, aid: 90 } } };
+    show({ jobs, job: 'senior-ai-engineer-1', file, state });
+    expect(screen.getByText(words)).toBeDefined();
+    expect(screen.getByText('Your CV uses every word we took from this job.')).toBeDefined();
+  });
+
+  it('says when the chosen job could not be checked', () => {
+    show({ jobs, job: 'senior-ai-engineer-1', file, state: { phase: 'done', result } });
+    expect(screen.getByText(/The check against this job is not available/)).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Can software read it?' })).toBeDefined();
   });
 
   it('has words for every status a check can fail with', () => {
