@@ -831,8 +831,8 @@ describe('AIV-P1-574: the pages read in batches', () => {
       await signInAs(MEMBERS.hiring_owner);
       await expect(load(() => page('inbox'))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
       await signInAs(MEMBERS.recruiter);
-      // In-house, because a paused agency's Jobs page is a 403 today: listing its clients is not a read (AIV-P1-577, #1655).
-      // Drop the type here when that is fixed.
+      // In-house, because a paused agency's Jobs page is a 403 already: listing its clients is not a read. #293 will lock
+      // a paused workspace's members out completely, and replaces this scenario.
       await half.admin.execute(sql`update workspaces.workspace set status = 'suspended', type = 'in_house'`);
       const rows = (await load(jobsPage))['rows'] as { needsYou: number }[];
       expect(rows.length).toBeGreaterThan(0);
