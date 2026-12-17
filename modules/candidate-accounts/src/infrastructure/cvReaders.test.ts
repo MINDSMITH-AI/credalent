@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkCvFile, CvUnreadable } from '../composition.ts';
+import { checkCvFile } from '../composition.ts';
 import type { CvCheckResult, CheckId } from '../contracts/index.ts';
 import { contactLines, docx, experienceLines, oneColumnCv, paragraph, pdf, twoColumnCv } from './cvFixtures.ts';
+import { CvUnreadable } from './cvReaders.ts';
 
 const status = (result: CvCheckResult, id: CheckId) => result.checks.find((c) => c.id === id)?.status;
 const failing = (result: CvCheckResult) => result.rows.filter((r) => r.fix).map((r) => [r.id, r.fix?.id]);
@@ -72,10 +73,18 @@ describe('the free CV check over real files (AIV-P3-010)', () => {
     expect(status(await checkCvFile(pdf([page, page, page])), 'page_count')).toBe('warn');
   });
 
+  // SAFETY: mutation check: raised MAX_ITEMS_PER_PAGE to 20_000 -> this test failed
+  it('reads at most 2,000 runs of a page and 100,000 characters, and says the file was cut', async () => {
+    const lines = Array.from({ length: 2_001 }, (_, i): [number, number, string] => [60, 800 - (i % 700), 'word']);
+    expect(status(await checkCvFile(pdf([{ lines }])), 'page_count')).toBe('warn');
+    const long = await checkCvFile(docx(paragraph(':'.repeat(200_000))));
+    expect(long.checks.find((c) => c.id === 'text_layer')?.params.count).toBe(100_000);
+  });
+
   // SAFETY: mutation check: removed the unzipped-size cap -> this test failed
   // SAFETY: mutation check: rethrew the parser's error in readCv -> this test failed
   it('refuses a zip bomb and what is neither PDF nor DOCX', async () => {
-    await expect(checkCvFile(docx(paragraph('a'.repeat(21 * 1024 * 1024))))).rejects.toThrow(CvUnreadable);
+    await expect(checkCvFile(docx(paragraph('a'.repeat(6 * 1024 * 1024))))).rejects.toThrow(CvUnreadable);
     await expect(checkCvFile(new TextEncoder().encode('Sara Al Qahtani'))).rejects.toThrow(CvUnreadable);
     await expect(checkCvFile(new TextEncoder().encode('%PDF-1.4 not really'))).rejects.toThrow(CvUnreadable);
   });

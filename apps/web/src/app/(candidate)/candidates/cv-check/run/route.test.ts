@@ -40,6 +40,18 @@ describe('POST /candidates/cv-check/run (AIV-P3-010)', () => {
     expect(checkCvFile).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: removed `reading >= MAX_AT_ONCE` -> this test failed
+  it('reads two files at once at most', async () => {
+    const { promise: held, resolve: release } = Promise.withResolvers<unknown>();
+    checkCvFile.mockReturnValue(held);
+    const first = post('x', '203.0.113.5');
+    const second = post('x', '203.0.113.6');
+    await vi.waitFor(() => expect(checkCvFile).toHaveBeenCalledTimes(2));
+    expect((await post('x', '203.0.113.7')).status).toBe(429);
+    release({ checks: [], rows: [], passed: 0 });
+    expect([(await first).status, (await second).status]).toEqual([200, 200]);
+  });
+
   // SAFETY: mutation check: removed the rate limit -> this test failed
   it('allows each address ten checks a minute', async () => {
     checkCvFile.mockResolvedValue({ checks: [], rows: [], passed: 0 });

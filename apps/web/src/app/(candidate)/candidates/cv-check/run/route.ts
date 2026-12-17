@@ -10,6 +10,9 @@ import { windowLimiter } from '@/server/rateLimit';
 
 // shortcut: the last X-Forwarded-For entry, per replica, as candidate-apply/services/limit.ts; see its note.
 const allow = windowLimiter(10, 60_000);
+// Whoever asks, a replica reads two files at once at most: each can take much memory.
+const MAX_AT_ONCE = 2;
+let reading = 0;
 
 /** The body, or null once it passes the limit: never read further than that. */
 async function capped(request: Request): Promise<Uint8Array | null> {
@@ -32,7 +35,8 @@ export const POST = publicEntry(
     // Closed while the recruiter pilot runs, before the body is read (AIV-P2-094).
     candidateSite();
     const address = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown';
-    if (!allow(address, Date.now())) return refuse('limited', 429);
+    if (!allow(address, Date.now()) || reading >= MAX_AT_ONCE) return refuse('limited', 429);
+    reading += 1;
     try {
       const bytes = await capped(request);
       return bytes ? Response.json(await checkCvFile(bytes)) : refuse('tooLarge', 413);
@@ -40,6 +44,8 @@ export const POST = publicEntry(
       // The type only: a message could quote the file.
       log.warn({ area: 'cv-check', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'cv check failed');
       return refuse('unreadable', 422);
+    } finally {
+      reading -= 1;
     }
   },
 );

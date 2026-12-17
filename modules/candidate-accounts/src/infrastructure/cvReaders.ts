@@ -11,11 +11,14 @@ export class CvUnreadable extends Error {
   override name = 'CvUnreadable';
 }
 
-// shortcut: these caps bound one file, but pdf.js runs on the request's own thread; move the read to a worker thread
-// with a memory and time limit if a hostile file is ever seen to stall the app.
+// shortcut: these caps bound the checks' own work, but pdf.js still inflates a page's stream in full on the request's
+// thread, so a hostile PDF can stall or exhaust one replica; move the read to a worker thread with a memory and time
+// limit before the candidate site opens to the public (pilot mode keeps the route closed until then).
 const MAX_PAGES = 10;
-const MAX_ITEMS_PER_PAGE = 20_000;
-const MAX_UNZIPPED_BYTES = 20 * 1024 * 1024;
+// The column check grows with the square of the boxes; a real CV page has a few hundred.
+const MAX_ITEMS_PER_PAGE = 2_000;
+const MAX_UNZIPPED_BYTES = 5 * 1024 * 1024;
+const MAX_TEXT_CHARACTERS = 100_000;
 
 type Item = { str: string; transform: number[]; width: number; height: number };
 
@@ -166,12 +169,24 @@ function readDocx(bytes: Uint8Array): CvExtraction {
   };
 }
 
+/** No check reads more text than any CV holds; what is cut warns as truncated. */
+function bounded(doc: CvExtraction): CvExtraction {
+  const cut = (text: string) => text.slice(0, MAX_TEXT_CHARACTERS);
+  return {
+    ...doc,
+    text: cut(doc.text),
+    textBoxText: cut(doc.textBoxText),
+    marginText: cut(doc.marginText),
+    truncated: doc.truncated || doc.text.length > MAX_TEXT_CHARACTERS,
+  };
+}
+
 /** The kind comes from the file's first bytes, never from a name or a type the browser sends. */
 export async function readCv(bytes: Uint8Array): Promise<CvExtraction> {
   const head = strFromU8(bytes.subarray(0, 1024), true);
   try {
-    if (head.includes('%PDF-')) return await readPdf(bytes);
-    if (head.startsWith('PK\x03\x04')) return readDocx(bytes);
+    if (head.includes('%PDF-')) return bounded(await readPdf(bytes));
+    if (head.startsWith('PK\x03\x04')) return bounded(readDocx(bytes));
   } catch {
     // A parser's message can quote the file: nothing of it leaves here.
   }

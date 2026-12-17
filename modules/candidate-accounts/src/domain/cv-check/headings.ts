@@ -54,9 +54,10 @@ export function isHeading(line: string, names: readonly string[]): boolean {
 
 /** The text's short lines, as heading candidates. */
 export const headingLine = (line: string): string | null => {
-  const trimmed = line.replace(/^[ :•|]+|[ :•|]+$/g, '');
+  // Length first: the trim's regex is quadratic on a long run of ":" or "|".
+  if (line.length > 60) return null;
   const words = line.split(' ').filter(Boolean).length;
-  return words > 0 && words <= 6 && line.length <= 60 ? trimmed : null;
+  return words > 0 && words <= 6 ? line.replace(/^[ :•|]+|[ :•|]+$/g, '') : null;
 };
 
 export function findSections(text: string): (typeof REQUIRED_SECTIONS)[number][] {

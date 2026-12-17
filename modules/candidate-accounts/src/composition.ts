@@ -23,7 +23,6 @@ export {
   type MyApplicationsPorts,
 } from './application/myApplications.ts';
 export { deleteMyAccount, type DeleteAccountPorts } from './application/deleteAccount.ts';
-export { CvUnreadable } from './infrastructure/cvReaders.ts';
 import { ConsentWithdrawnV1, type CandidateAccountsContract, type CvCheckResult } from './contracts/index.ts';
 import { checkExtraction } from './domain/cv-check/rows.ts';
 import { readCv } from './infrastructure/cvReaders.ts';

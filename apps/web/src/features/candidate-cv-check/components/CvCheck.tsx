@@ -106,7 +106,7 @@ export function CvCheck({ file, state, onFile, onRun }: CvCheckModel) {
           {t('run')}
         </Button>
       </Card>
-      <p className="text-text-2">{t('privacy')}</p>
+      {state.phase !== 'done' && <p className="text-text-2">{t('privacy')}</p>}
       <output className="block text-text-2 empty:hidden">{running ? t('running') : null}</output>
       {state.phase === 'error' && (
         <p role="alert" className="font-bold text-err-text">
