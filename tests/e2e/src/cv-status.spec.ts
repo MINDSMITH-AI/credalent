@@ -355,10 +355,10 @@ test('Scenario: A CV that is read and not assessed can have its first pass run, 
     await expect(run).toHaveCount(1);
     await run.focus();
     await page.keyboard.press('Enter');
-    const preview = page.getByRole('region').filter({ hasText: 'Nothing changes until you confirm.' });
-    await expect(preview.getByRole('heading', { name: /^Run the first pass on / })).toBeVisible();
+    const preview = page.getByRole('region', { name: /^Run the first pass on / });
+    await expect(preview.getByText('Nothing changes until you confirm.')).toBeVisible();
     // One primary button in the view: the preview's Confirm.
-    await expect(page.locator('.bg-action:visible')).toHaveCount(1);
+    await expect(page.locator('button.bg-action:visible')).toHaveCount(1);
     for (const theme of ['light', 'dark'] as const) {
       if (theme === 'dark') await page.getByRole('button', { name: 'Switch to dark theme' }).click();
       await expectAccessible(page);

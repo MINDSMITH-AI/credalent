@@ -8,6 +8,7 @@ import type { Competency } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
@@ -110,7 +111,9 @@ test.beforeAll(async () => {
       // The third application is removed by a person, with a reason.
       const removed = applications[2]?.application.applicationId;
       if (!removed) throw new Error('No third application.');
-      await intake.removeFromJob(ctx, { applicationIds: [removed], reason: 'wrong_cv' });
+      // Set as a removal leaves the row (the app wires removal through the ranking's own action).
+      await ctx.tx.execute(sql`update intake.application set removed_from_stage = stage, stage = 'removed',
+        removed_by = ${made.creatorUserId}, removed_at = now(), removal_reason = 'wrong_cv' where id = ${removed}`);
     });
   } finally {
     await db.$client.end();
