@@ -33,6 +33,13 @@ describe('page titles (WCAG 2.4.2)', () => {
     expect((await packMetadata(pack)).title).toBe('Decision · Senior AI Engineer');
     expect((await interviewMetadata('scorecard.pageTitle')(interview)).title).toBe('Interview scorecard');
 
+    // A refusal thrown by the read is the 403 page's title; any other failure is the error page's to answer.
+    // SAFETY: mutation check: packMetadata without orNoAccess, and orNoAccess for every error -> this test failed
+    found.pack.mockRejectedValueOnce(Object.assign(new Error(), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }));
+    expect((await packMetadata(pack)).title).toBe('No access');
+    found.pack.mockRejectedValueOnce(new Error('database down'));
+    await expect(packMetadata(pack)).rejects.toThrow('database down');
+
     found.pack.mockResolvedValue('notFound');
     await expect(packMetadata(pack)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     found.interview.mockResolvedValue(false);

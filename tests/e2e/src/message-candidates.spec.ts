@@ -422,4 +422,7 @@ test('Scenario: Interviewers do not get Message', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Message' })).toHaveCount(0);
   await page.goto(`/app/jobs/${jobId}/message?selected=${people['Sara Al Qahtani']?.applicationId}`);
   await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
+  // Read once the page has settled: only then does the browser show the title the page's own metadata gives.
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveTitle('No access · Credalent');
 });

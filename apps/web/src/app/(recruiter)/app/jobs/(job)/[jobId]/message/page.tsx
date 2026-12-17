@@ -1,7 +1,7 @@
 import { forbidden, notFound } from 'next/navigation';
 import { cache } from 'react';
 import { loadMessage } from '@/features/message-candidates/services/loadMessage.ts';
-import { noAccessMetadata } from '@/features/status-page/components/InAppNotFound.tsx';
+import { noAccessMetadata, orNoAccess } from '@/features/status-page/components/InAppNotFound.tsx';
 import { jobPageMetadata } from '../metadata.ts';
 import { MessageClient } from './MessageClient.tsx';
 
@@ -10,12 +10,13 @@ const messageOnce = cache((jobId: string, pack?: string | string[], selected?: s
   loadMessage(jobId, { pack, selected }),
 );
 // A 404 or a refusal is decided here too, from the page's cached read, as in jobPageMetadata.
-export const generateMetadata = async (props: PageProps<'/app/jobs/[jobId]/message'>) => {
-  const [{ jobId }, { pack, selected }] = await Promise.all([props.params, props.searchParams]);
-  const page = await messageOnce(jobId, pack, selected);
-  if (page === 'notFound') notFound();
-  return page === 'forbidden' ? noAccessMetadata() : jobPageMetadata('message')(props);
-};
+export const generateMetadata = (props: PageProps<'/app/jobs/[jobId]/message'>) =>
+  orNoAccess(async () => {
+    const [{ jobId }, { pack, selected }] = await Promise.all([props.params, props.searchParams]);
+    const page = await messageOnce(jobId, pack, selected);
+    if (page === 'notFound') notFound();
+    return page === 'forbidden' ? noAccessMetadata() : jobPageMetadata('message')(props);
+  });
 
 // Message candidates (AIV-P2-073, AIV-P2-074), at /app/jobs/[jobId]/message?pack=[packId] from a decided pack, or
 // ?selected=[application ids] from the ranking's "Message". Inside the (job) group, so the job header and stage tabs frame it
