@@ -478,8 +478,8 @@ describe('AIV-P1-574: the pages read in batches', () => {
     },
   );
 
-  // What each page shows on the seed, recorded on the loaders that read once per job (PR #1648's head), before they
-  // changed: `all` is a digest of everything shown, the rest says what moved when it differs.
+  // What each page shows on the seed, recorded at d2652e871 (PR #1648), whose loaders still read once per job: `all`
+  // is a digest of everything shown, the rest says what moved when it differs.
   // SAFETY: mutation check: dropped the current-applicants filter from listApplicantRankings -> "Inbox, Candidates ..." failed
   describe('Scenario: Every page shows the same figures and rows', () => {
     const plain = (value: unknown): unknown => {
