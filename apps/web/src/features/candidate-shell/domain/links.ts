@@ -1,6 +1,11 @@
-// URLs from docs/01-design/screens.md. Only built pages are linked (AIV-P1-095); CV check, Plans and Portfolio join when
-// their tickets (AIV-P3-010, AIV-P4) ship.
-export const headerLinks = [{ key: 'jobs', href: '/jobs' }] as const;
+// URLs from docs/01-design/screens.md. Only built pages are linked (AIV-P1-095); Plans and Portfolio join when their
+// tickets (AIV-P4) ship.
+export const cvCheckHref = '/candidates/cv-check';
+
+export const headerLinks = [
+  { key: 'jobs', href: '/jobs' },
+  { key: 'cvCheck', href: cvCheckHref },
+] as const;
 
 export const accountLink = { key: 'createAccount', href: '/candidates/signup' } as const;
 /** Signed out, before the account link: a returning candidate's way back in (AIV-P1-348 A-03). */

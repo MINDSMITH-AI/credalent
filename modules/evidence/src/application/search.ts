@@ -1,5 +1,6 @@
 import { AiUnavailable, BudgetExceeded, type Identifiers } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
+import type { Steps } from '@credalent/db/consumer';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import type { Provenance } from '../domain/evidence.ts';
 import type { EvidenceItemView, Ports } from './evidence.ts';
@@ -192,21 +193,26 @@ export type IndexPorts = Pick<Ports, 'storeFor'> & {
 /**
  * Indexes the recorded items for search: each item's source label and excerpt, under its candidate's identifiers.
  * Idempotent (unchanged text reuses its vectors), so a redelivery costs nothing. Returns how many were indexed.
- * Throws what `indexDocument` throws (AiUnavailable, BudgetExceeded) for the caller to retry or end.
+ * Throws what `indexDocument` throws (AiUnavailable, BudgetExceeded) for the caller to retry or end. The index embeds and
+ * writes with no transaction of this one's open (AIV-P1-552): `read` closes first.
  */
 export async function indexEvidence(
   ports: IndexPorts,
-  tx: Tx,
+  read: Steps['read'],
   workspaceId: string,
   itemIds: readonly string[],
 ): Promise<number> {
   if (itemIds.length === 0) return 0;
   const identifiers = new Map<string, Identifiers | undefined>();
-  let indexed = 0;
-  for (const item of await ports.storeFor(tx).list(workspaceId, { itemIds }, null)) {
+  const items = await read(async (tx) => {
+    const found = await ports.storeFor(tx).list(workspaceId, { itemIds }, null);
     // The item's own candidate, not the event's: a duplicate merge (AIV-P1-018) may have moved the item since.
-    if (!identifiers.has(item.candidateId))
-      identifiers.set(item.candidateId, await ports.identifiers(tx, workspaceId, item.candidateId));
+    for (const candidateId of new Set(found.map((item) => item.candidateId)))
+      identifiers.set(candidateId, await ports.identifiers(tx, workspaceId, candidateId));
+    return found;
+  });
+  let indexed = 0;
+  for (const item of items) {
     const own = identifiers.get(item.candidateId);
     if (!own) continue;
     await ports.indexDocument(workspaceId, SEARCH_OWNER, item.id, `${item.source.label}\n${item.excerpt}`, own);

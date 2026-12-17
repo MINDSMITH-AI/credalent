@@ -254,7 +254,7 @@ function WhereCell({ row }: { row: AllPeopleRow }) {
         <details className="text-meta text-text-2">
           <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">
             <Chip tone="info" icon={<PeopleIcon />}>
-              {t('inJobs', { count: row.places.length })}
+              {t('inJobs', { count: row.liveJobs })}
             </Chip>
           </summary>
           <ul className="mt-1 flex flex-col gap-1">

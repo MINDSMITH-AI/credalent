@@ -409,6 +409,7 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   // One Tab stop per person; the arrow keys move between Interview, Not now and Question, with a visible focus ring.
   const group = page.getByRole('radiogroup').first();
   const interview = group.getByRole('radio', { name: 'Interview' });
+  await hydrated(interview);
   await expect(async () => {
     await interview.focus();
     await page.keyboard.press('Space');
@@ -424,6 +425,6 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
 test('Scenario Outline: a hiring owner gets the 403 page', async ({ page }) => {
   await signIn(page, { email: huda });
   await page.goto(`/app/jobs/${jobId}/pack`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByText('Priya Nair')).toHaveCount(0);
 });

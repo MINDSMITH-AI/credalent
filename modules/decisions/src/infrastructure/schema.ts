@@ -95,7 +95,8 @@ export const packMember = decisions
   )
   .enableRLS();
 
-// The decision recorded on one member, once. Append-only: the app role may not UPDATE or DELETE it.
+// The decision recorded on one member. The app role may not DELETE it, and may UPDATE only a `hold`, to a final
+// decision (decision_hold_only, and the column grant in the migration after it); the audit log keeps both.
 export const decision = decisions
   .table(
     'decision',
@@ -123,6 +124,13 @@ export const decision = decisions
       // NOTE_MAX (domain/pack.ts).
       check('decision_note_check', sql`btrim(${t.note}) <> '' and char_length(${t.note}) <= 1000`),
       tenantPolicy('decision_tenant_isolation', t.workspaceId),
+      // SAFETY: restrictive, so it narrows the tenant policy: a recorded advance or do_not_advance never changes.
+      pgPolicy('decision_hold_only', {
+        as: 'restrictive',
+        for: 'update',
+        using: sql`${t.decision} = 'hold'`,
+        withCheck: sql`${t.decision} <> 'hold'`,
+      }),
     ],
   )
   .enableRLS();

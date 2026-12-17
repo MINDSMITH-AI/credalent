@@ -13,7 +13,7 @@ import {
   readPersonAsSystem,
 } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import {
   CvParseRequestedV1,
@@ -253,7 +253,7 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
       now: () => NOW,
     }),
   ];
-  const consumer = createConsumer({ db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
+  const consumer = createConsumer({ slots: limiter(3), db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
   const settled: string[] = [];
   for (const envelope of envelopes)
     await consumer.handle({

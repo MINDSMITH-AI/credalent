@@ -14,8 +14,8 @@ import {
   PeopleIcon,
   ProvenanceTag,
   StatusBadge,
-  Tile,
   type MixProps,
+  Avatar,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -23,14 +23,6 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
 
 const BADGE = { backed: 'supported', claim: 'needsValidation', none: 'informational' } as const;
-
-const initials = (name: string | null) =>
-  (name ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('');
 
 /** One person: the Expandable row of R-Inbox (checkbox, initials, name and sources, Mix, flags, one action, details). */
 export function InboxRowItem({
@@ -63,7 +55,7 @@ export function InboxRowItem({
               onChange={(event) => onSelect(event.currentTarget.checked)}
             />
           )}
-          <Tile>{row.name ? initials(row.name) : <PeopleIcon />}</Tile>
+          <Avatar name={row.name ?? ''} />
         </>
       }
       title={name}
@@ -73,7 +65,7 @@ export function InboxRowItem({
             {t('metaLine', {
               sources: row.sources.map((source) => ts(source)).join(t('listSeparator')),
               job: row.jobTitle,
-              jobs: row.jobs,
+              jobs: row.applicationIds.length,
             })}
           </span>
           <span className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -192,7 +184,9 @@ function RestsOn({ row }: { row: InboxRow }) {
   const { restsOn } = row.firstPass;
   if (restsOn === null) return <p className="text-text-2">{t('inbox.restsOn.unavailable')}</p>;
   if (restsOn.source === 'cv_only')
-    return <p>{row.sameCv ? t('inbox.restsOn.sameCv', { count: row.jobs }) : t('inbox.restsOn.cvOnly')}</p>;
+    return (
+      <p>{row.sameCv ? t('inbox.restsOn.sameCv', { count: row.applicationIds.length }) : t('inbox.restsOn.cvOnly')}</p>
+    );
   // A line on CV text alone is a claim: labelled so, never the highlighter (AGENTS.md 1.6, DESIGN.md).
   if (restsOn.claim)
     return (

@@ -12,7 +12,7 @@
 // - the hiring owner's answer ("Client said") stays under "Why", apart from the recruiter's own decision on the row.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Accordion, CheckIcon, Chip, ClockIcon, ScoreWithUncertainty, ValueBasis } from '@credalent/ui';
+import { Accordion, Avatar, CheckIcon, Chip, ClockIcon, ScoreWithUncertainty, ValueBasis } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -48,12 +48,15 @@ export function PackMember({
       <section aria-labelledby={titleId}>
         <div className="grid gap-x-6 gap-y-4 px-6 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <h3 id={titleId} className="text-card text-text">
-              {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-              <Link href={profile as Route} className="underline-offset-2 hover:underline">
-                {name}
-              </Link>
-            </h3>
+            <div className="flex items-center gap-3">
+              <Avatar name={m.name ?? ''} />
+              <h3 id={titleId} className="min-w-0 text-card text-text">
+                {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
+                <Link href={profile as Route} className="underline-offset-2 hover:underline">
+                  {name}
+                </Link>
+              </h3>
+            </div>
             {m.added && (
               <span className="text-meta text-text-2">
                 {t('decisionPack.addedBy', { name: m.added.by, date: m.added.at })}

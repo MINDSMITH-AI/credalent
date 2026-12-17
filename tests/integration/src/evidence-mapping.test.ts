@@ -1325,6 +1325,26 @@ describe('Feature: A mapping that fails permanently shows "could not assess" wit
     expect(await mappingRequests(rana)).toHaveLength(0);
   });
 
+  // SAFETY: mutation check: dropped `assertJobOpen` from queueAssessments -> this test failed (a first pass was queued
+  // for a closed job)
+  it('Scenario: a closed job takes no first pass, and nothing is queued or audited', async () => {
+    approved = { [JOB]: V2 };
+    const tamer = await newCandidate('Tamer Said', 'tamer.first.pass@example.com');
+    const closed = createEvidence(
+      workspaces,
+      createAudit(app),
+      () => NOW,
+      async () => ({ jobId: JOB, stage: 'closed' }),
+    );
+    await expect(
+      as(ALEX, w1, (ctx) => closed.runFirstPass(ctx, [{ candidateId: tamer, jobId: JOB }])),
+    ).rejects.toMatchObject({ name: 'JobClosedError' });
+    expect(await mappingRequests(tamer)).toHaveLength(0);
+    expect(
+      await rows(w1, sql`select 1 from audit.entry where action = 'evidence.retried' and subject_id = ${tamer}`),
+    ).toHaveLength(0);
+  });
+
   // SAFETY: mutation check: set the mapping_failure policy to true -> this test failed (w2 counted w1's failures)
   it('another workspace reads none of the failures with no repository filter (row-level security)', async () => {
     expect(await failuresCounted(w1)).toBeGreaterThan(0);

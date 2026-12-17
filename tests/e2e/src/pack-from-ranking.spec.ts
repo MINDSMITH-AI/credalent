@@ -4,7 +4,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
-import { createConsumer } from '@credalent/db/consumer';
+import { createConsumer, limiter } from '@credalent/db/consumer';
 import { createPackSummaryHandlers, PACK_SUMMARY_QUEUE } from '@credalent/decisions/composition';
 import { readSubmittedRecommendationsAsSystem } from '@credalent/interviews/composition';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
@@ -18,7 +18,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expectAccessible } from './gallery.ts';
+import { expand, expectAccessible, hydrated, tickBox } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-010, a step of J3: the recruiter builds a decision pack from the ranking, after a preview, and opens it. This
@@ -249,6 +249,7 @@ async function summarisePacks() {
       generateStructured: (request) => (asked++ === 1 ? invalid : valid).generateStructured(request),
     };
     const consumer = createConsumer({
+      slots: limiter(3),
       db,
       queue: PACK_SUMMARY_QUEUE,
       now: () => new Date(),
@@ -311,14 +312,8 @@ const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
 const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
 const row = (page: Page, name: string) =>
   page.getByRole('table', { name: 'Ranked candidates' }).getByRole('row').filter({ hasText: name });
-// A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
 const tick = (page: Page, name: string) =>
-  expect(() =>
-    page
-      .getByRole('table', { name: 'Ranked candidates' })
-      .getByRole('checkbox', { name: `Select ${name}` })
-      .check({ timeout: 1000 }),
-  ).toPass();
+  tickBox(page.getByRole('table', { name: 'Ranked candidates' }).getByRole('checkbox', { name: `Select ${name}` }));
 
 // SAFETY: mutation check: dropped clearSelection() from usePackController's onConfirm -> this test failed (3 rows stayed checked)
 // AIV-P1-165 section 13; AIV-P1-268: with no pack yet, the Decision tab is Simple mode's "Send the shortlist", whose
@@ -570,7 +565,7 @@ test('AIV-P2-011 Scenario: Access: a member of another workspace who opens the p
 test('an interviewer granted the job gets the 403 page on its Decision tab, not its packs', async ({ page }) => {
   await signIn(page, { email: interviewer });
   await page.goto(`/app/jobs/${jobId}/pack`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByText('Round 2 shortlist')).toHaveCount(0);
 });
 
@@ -755,7 +750,7 @@ test("AIV-P1-116 Scenario: Only the recruiter's jobs: a hiring owner granted ano
 }) => {
   await signIn(page, { email: otherOwner });
   await page.goto(`${packPath}/preview`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByText('Round 2 shortlist')).toHaveCount(0);
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
 });
@@ -852,11 +847,12 @@ test('AIV-P1-149 Scenario: The selection still survives a reload and the filters
   for (const name of ['Sara Al Qahtani', 'Arjun Menon'])
     await expect(table.getByRole('checkbox', { name: `Select ${name}` })).toBeChecked();
   await expect(bar(page).getByRole('status')).toHaveText('2 selected');
-  // The ticked boxes come with the server's HTML, so they do not show the page has hydrated: typing before it is lost.
-  await expect(async () => {
-    await page.getByRole('searchbox', { name: 'Search candidates' }).fill('menon');
-    await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(1, { timeout: 1000 });
-  }).toPass();
+  // The ticked boxes come with the server's HTML, so they do not show the page has hydrated. Text typed before it is lost,
+  // and typing the same text again changes nothing for React, so a retry never recovers.
+  const search = page.getByRole('searchbox', { name: 'Search candidates' });
+  await hydrated(search);
+  await search.fill('menon');
+  await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(1);
   await expect(bar(page).getByRole('status')).toHaveText('2 selected · 1 not shown in the table');
 
   // An id that is no row of this ranking is ignored.

@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expandAll, expectAccessible } from './gallery.ts';
+import { expand, expandAll, expectAccessible, hydrated, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-033, journey J3 (interviews and decisions) as one flow, in a workspace of its own so no other spec's rows move
@@ -262,6 +262,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   const ratings = page.getByRole('radiogroup', { name: /^Your assessment ?: Retrieval and evaluation$/ });
   const effect = page.getByRole('heading', { level: 2, name: 'Score if you submit now' }).locator('xpath=..');
   const clearly = ratings.getByRole('radio', { name: 'Clearly shown' });
+  await hydrated(clearly);
   await expect(async () => {
     await clearly.focus();
     await page.keyboard.press('Space');
@@ -337,8 +338,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expect(ranking.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
 
   // Build the decision pack from the ranking: a preview first, then confirm.
-  for (const name of NAMES)
-    await expect(() => ranking.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
+  for (const name of NAMES) await tickBox(ranking.getByRole('checkbox', { name: `Select ${name}` }));
   await page
     .getByRole('region', { name: 'Bulk actions' })
     .getByRole('button', { name: 'Add to decision pack' })
@@ -420,6 +420,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     ['Huda Al Mansoori', /^Advance to Round 2$/],
   ] as const) {
     const radio = group(page, name).getByRole('radio', { name: option });
+    await hydrated(radio);
     await expect(async () => {
       await radio.focus();
       await page.keyboard.press('Space');

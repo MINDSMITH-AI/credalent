@@ -29,6 +29,7 @@ import { Section } from './Section.tsx';
 import { EvidenceSections } from './EvidenceSections.tsx';
 import { AccordionSection } from './AccordionSection.tsx';
 import { StructureSection } from './StructureSection.tsx';
+import { AvatarSection } from './AvatarSection.tsx';
 import { BrandSection } from './BrandSection.tsx';
 import { NavMenuSection } from './NavMenuSection.tsx';
 import { NumbersSection } from './NumbersSection.tsx';
@@ -261,6 +262,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         <FormFooterSection />
         <RepeatingSection />
         <UploadSection />
+        <AvatarSection />
         <BrandSection />
         <NavMenuSection />
         <PageHeaderSection />

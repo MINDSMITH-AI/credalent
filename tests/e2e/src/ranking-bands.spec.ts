@@ -401,7 +401,7 @@ test('Scenario: A job-scoped member outside the job sees no band', async ({ page
   await signIn(page, { email: owner });
   const response = await page.goto(`/app/jobs/${jobId}/candidates`);
   expect(response?.status()).toBe(403);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
   await expect(page.getByRole('rowheader')).toHaveCount(0);
   // Nor the job's step bar, with its counts (AIV-P1-255).
@@ -448,7 +448,8 @@ async function openKristine(page: Page) {
         expect(await status.textContent()).not.toMatch(VERDICT);
         await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
       }
-      await expect(table(page).locator('mark')).toHaveCount(0);
+      // AIV-P1-518: the highlight marks a row's cited words, never a status.
+      for (const status of await statuses.all()) await expect(status.locator('mark')).toHaveCount(0);
       if (count === 6) await nextPage(page);
     }
     await expect(row(page, 'Lukas Schmidt').getByText(MORE, { exact: true })).toBeVisible();
@@ -537,7 +538,7 @@ test('Scenario: Readers outside the job see no status line, CV fact or listed pr
   test.slow(); // Sign-in plus the 403 page's first render exceeded 30 s on a loaded CI runner.
   await signIn(page, { email: owner });
   const response = await page.goto(`/app/candidates/${kristine}?job=${jobId}`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByText(/nothing inspected yet|Inspected work meets|From the CV, not verified/)).toHaveCount(0);
   // The response carries the copy catalogue, so it is checked for her own data.
   expect(await response?.text()).not.toMatch(

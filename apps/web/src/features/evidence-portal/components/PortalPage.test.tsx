@@ -71,6 +71,13 @@ const show = (m: PortalModel, p = page) =>
   );
 
 describe('the portal page', () => {
+  it('heads the page with the shared Logo, linking home (AIV-P1-451)', () => {
+    show(model({}));
+    const home = screen.getByRole('link', { name: 'Credalent' });
+    expect(home.getAttribute('href')).toBe('/');
+    expect(home.querySelector('rect')?.getAttribute('class')).toBe('fill-brand');
+  });
+
   it('a send after the request was answered says so, and shows no thank-you', () => {
     show(model({ phase: 'answered' }));
     expect(

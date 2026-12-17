@@ -421,5 +421,5 @@ test('Scenario: Interviewers do not get Message', async ({ page }) => {
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Message' })).toHaveCount(0);
   await page.goto(`/app/jobs/${jobId}/message?selected=${people['Sara Al Qahtani']?.applicationId}`);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
 });

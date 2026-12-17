@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actionTotals,
   backedPercent,
   filterByClient,
   filterCounts,
@@ -205,5 +206,12 @@ describe('jobProgress', () => {
       step: 'pack',
       round: { n: 1, name: null },
     });
+  });
+});
+
+describe('AIV-P1-527: the action total', () => {
+  it('counts every job, the jobs that need me, and their items', () => {
+    expect(actionTotals([{ needsYou: 12 }, { needsYou: 2 }, { needsYou: 0 }])).toEqual({ all: 3, jobs: 2, things: 14 });
+    expect(actionTotals([])).toEqual({ all: 0, jobs: 0, things: 0 });
   });
 });

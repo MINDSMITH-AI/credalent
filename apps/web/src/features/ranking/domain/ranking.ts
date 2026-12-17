@@ -8,12 +8,33 @@ import { suggestion, type Suggestion } from './simple.ts';
 import type { BulkActionId } from './selection.ts';
 
 /** Removed from the job by a person (AIV-P1-465) or withdrawn by the candidate (AIV-P3-014): off the job's ranking. */
-const offJob = (stage: Stage) => stage === 'removed' || stage === 'withdrawn';
+export const offJob = (stage: Stage) => stage === 'removed' || stage === 'withdrawn';
 
 /**
  * An assessed candidate's figures, with the missing critical competencies and the competencies a Round 1 interview
  * should investigate (AIV-P1-114) by name.
  */
+/** A row's strongest cited words with their source. Candidate data: it goes to the page only, never to a log or URL. */
+export type RowQuote = { text: string; source: string; checkedAt: Date | null };
+
+/** The longest quote a row draws, in characters; the whole excerpt is one click away on the profile. */
+export const QUOTE_MAX = 200;
+
+/** A candidate's cited excerpt as the evidence module read it, with its source line. */
+export type CitedQuote = RowQuote & { itemId: string };
+
+/**
+ * The quote under a row's score: the excerpt of the very item its reason cites. Nothing for a claim (AGENTS.md 1.6): a
+ * claim is never highlighted.
+ */
+export function quoteOf(reason: CandidateScore['reason'], cited: CitedQuote | undefined): RowQuote | undefined {
+  if (!reason || reason.claim || cited?.itemId !== reason.itemId) return undefined;
+  const { itemId: _, text, ...rest } = cited;
+  // By code point, so a cut never splits a character.
+  const points = [...text];
+  return { ...rest, text: points.length > QUOTE_MAX ? `${points.slice(0, QUOTE_MAX).join('').trimEnd()}…` : text };
+}
+
 export type CandidateScore = Omit<
   RankingRow,
   'candidateId' | 'notYetScored' | 'missingCritical' | 'gaps' | 'cited' | 'skills'
@@ -28,6 +49,8 @@ export type CandidateScore = Omit<
    * the result cites nothing or the rubric does not name the competency.
    */
   reason?: { competency: string; itemId: string; level: number; claim: boolean };
+  /** The words that item cites and where they are from (AIV-P1-518): only for a backed reason, never a claim. */
+  quote?: RowQuote;
   /**
    * The one status line (AIV-P1-256). `toCandidateRows` always sets it from the job's ranking rows; optional only so a
    * score built elsewhere (a fixture, a list that draws no status) need not carry one.
@@ -71,6 +94,11 @@ export type CandidateRow = {
   interview?: RowInterview;
   /** Not yet scored: where the CV is, so the row says why (AIV-P1-165 §7). */
   cv?: CvView;
+  /**
+   * Not scored, its CV read and the job open, for an admin or recruiter: what "Run first pass" runs (AIV-P1-496; the
+   * server decides who gets it, AGENTS.md 1.3).
+   */
+  firstPass?: { candidateId: string; jobId: string };
   /** Scored, for an admin or recruiter: what "Re-assess" re-runs (the server decides who gets it, AGENTS.md 1.3). */
   reassess?: RetryTarget;
   /**
@@ -202,6 +230,7 @@ export function toCandidateRows(
   ranking: RankingRow[],
   competencyName: (competencyId: string) => string | undefined,
   duplicates: ReadonlyMap<string, RowDuplicates> = new Map(),
+  quotes: ReadonlyMap<string, CitedQuote> = new Map(),
 ): CandidateRow[] {
   const live = onJobRanking(ranking, applicants);
   // A removed row keeps its scores for "Stage: Removed", not a position: no screen, export or tool shows it ranked.
@@ -228,6 +257,7 @@ export function toCandidateRows(
     const competency = cited && competencyName(cited.competencyId);
     // SAFETY: `claim` passes through as the snapshot has it, so a claim's line is always labelled a claim.
     const reason = cited && competency && { competency, itemId: cited.itemId, level: cited.level, claim: cited.claim };
+    const quote = quoteOf(reason || undefined, quotes.get(a.personId));
     return {
       ...base,
       score: {
@@ -239,6 +269,7 @@ export function toCandidateRows(
           return name ? [{ ...levels, name }] : [];
         }),
         ...(reason && { reason }),
+        ...(quote && { quote }),
         glance: glanceStatus(r, live),
       },
     };
@@ -273,6 +304,16 @@ export function onJobRanking<R extends { candidateId: string; rank: number }>(
  */
 export const listedCount = (applicants: readonly { stage: Stage }[]) =>
   applicants.filter((a) => !offJob(a.stage)).length;
+
+/**
+ * "In N jobs" (AIV-P1-527): each person's live applications, across the jobs the caller read. Candidates, the Inbox and
+ * the profile's "Across your jobs" all count this way; a removed or withdrawn application is not in the figure.
+ */
+export const liveJobCounts = (applications: readonly { personId: string; stage: Stage }[]) => {
+  const counts: Record<string, number> = {};
+  for (const { personId, stage } of applications) if (!offJob(stage)) counts[personId] = (counts[personId] ?? 0) + 1;
+  return counts;
+};
 
 /**
  * Each claims-only band's first and last positions in the job's ranking, by the band's `from` (AIV-P1-244,

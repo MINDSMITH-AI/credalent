@@ -385,7 +385,7 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
       await expect(item).toHaveCount(0);
       // SAFETY: mutation check: removed the authorize call from exportAuditTrail -> this check failed (the file downloaded)
       expect((await page.goto(path))?.status()).toBe(403);
-      await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+      await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
     }
     await signOut();
     await signIn(page, { email: outsider });

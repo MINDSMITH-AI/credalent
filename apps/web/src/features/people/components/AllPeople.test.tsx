@@ -33,6 +33,7 @@ const row = (personId: string, name: string | null, places: AllPeopleRow['places
   firstArrived: at,
   latestArrival: places.length ? at : null,
   places,
+  liveJobs: places.length,
   archived: null,
   wasArchivedAt: null,
 });
@@ -104,6 +105,16 @@ describe('AllPeople', () => {
     expect(within(cell('Sara')).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
       '/app/candidates/p-1?job=j-Senior AI Engineer',
     );
+  });
+
+  // AIV-P1-527: the chip counts live applications, so it can read one or none; the message is plural with words for zero.
+  it.each([
+    [1, 'In 1 job'],
+    [0, 'On no job now'],
+  ])('with %i live applications the chip reads "%s"', (liveJobs, words) => {
+    const places = ['A', 'B', 'C'].map((t) => place(`Job ${t}`, 'stage', 'removed'));
+    show(view({ data: { total: 1, rows: [{ ...row('p-1', 'Tarek Mansour', places), liveJobs }] } }));
+    expect(screen.getByText(words)).toBeTruthy();
   });
 
   it('shows two jobs and opens the rest under "In 4 jobs"', async () => {

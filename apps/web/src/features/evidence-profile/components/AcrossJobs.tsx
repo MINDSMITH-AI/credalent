@@ -33,7 +33,7 @@ export function AcrossJobs({ roles }: { roles: RolesView }) {
           {t('candidateProfile.roles.title')}
         </h2>
         <p className="text-body text-text-2">
-          {t('candidateProfile.roles.intro', { applied: roles.jobs.length, total: roles.total })}
+          {t('candidateProfile.roles.intro', { applied: roles.applied, total: roles.total })}
         </p>
         <ul className="flex flex-col">
           {roles.jobs.map(({ jobId, title, href, fit, best }) => (

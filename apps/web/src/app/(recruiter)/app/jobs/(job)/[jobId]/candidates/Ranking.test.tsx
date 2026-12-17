@@ -283,6 +283,18 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     expect(screen.queryByText('Claim, not yet shown in work')).toBeNull();
   });
 
+  it('AIV-P1-518: a backed row quotes the cited words under the highlight, with their source, linked to the item', () => {
+    const row = withReason(scoredRow(1, 'Sara Al Qahtani', 68, 84, []), false);
+    const quote = { text: 'authored 412 of 460 commits', source: 'llm-eval-harness', checkedAt: null };
+    showRanking([{ ...row, score: row.score && { ...row.score, quote } }]);
+    expect(bodyRows()[0]?.querySelector('mark')?.textContent).toBe(`cited evidence ${quote.text}`);
+    expect(bodyRows()[0]?.textContent).toContain('Strongest evidence');
+    expect(screen.getByRole('link', { name: /llm-eval-harness/ }).getAttribute('href')).toBe(
+      `/app/candidates/p1?job=${JOB}#evidence-item-7`,
+    );
+    expect(bodyRows()[0]?.textContent).toContain('Largest part of the score');
+  });
+
   // SAFETY: mutation check: the claim tag and the claim wording removed from ReasonLine -> this test failed.
   it('labels a claim in that line a claim, and says it counts 0', () => {
     showRanking([withReason(scoredRow(1, 'Maria Santos', 0, 60, []), true)]);
@@ -337,7 +349,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   it('Scenario: Before scoring, one line: an unscored applicant says where its CV is and nothing else', () => {
     showRanking(six);
     const lines = within(notAssessed()).getAllByRole('listitem');
-    expect(lines[4]?.textContent).toBe('?Name not read yetcv-f.pdfNewAssessing the evidence…');
+    expect(lines[4]?.textContent).toBe('Name not read yetcv-f.pdfNewAssessing the evidence…');
     for (const line of lines) expect(line.textContent).not.toContain('Not yet available');
   });
 
@@ -2293,5 +2305,50 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     expect((summary.closest('details') as HTMLDetailsElement).open).toBe(false);
     await userEvent.click(summary);
     expect(screen.getByRole('region', { name: 'Who is ahead at each stage' })).toBeTruthy();
+  });
+});
+
+// AIV-P1-496: one preview and one primary button per view (AGENTS.md 4) with the row's "Run first pass".
+const withFirstPass = () => [
+  ...nine,
+  { ...unscored(10, { state: 'assessing', retry: null }, 'cv-g.pdf'), firstPass: { candidateId: 'p10', jobId: JOB } },
+];
+const renderWithFirstPass = () =>
+  render(
+    <IntlProvider {...intl}>
+      <Ranking
+        canSendEvidence
+        followUpPolicy={POLICY}
+        jobId={JOB}
+        jobTitle="Senior AI Engineer"
+        awaitingRubric={false}
+        rows={withFirstPass()}
+        bulkActions={['requestEvidence', 'chooseForInterview']}
+      />
+    </IntlProvider>,
+  );
+const summaryRequest = () => screen.getByRole('button', { name: /^Request evidence from / });
+const firstPassPreview = () => screen.queryByRole('region', { name: /^Run the first pass on / });
+
+describe('Scenario: The first-pass preview shares the view with the other previews', () => {
+  // SAFETY: mutation check: dropped the first-pass preview from the summary's `primary` -> this test failed
+  it('while the first-pass preview is open, the summary’s "Request evidence" is not primary', async () => {
+    renderWithFirstPass();
+    expect(summaryRequest().className).toContain('bg-action');
+    await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
+    expect(firstPassPreview()).not.toBeNull();
+    expect(summaryRequest().className).not.toContain('bg-action');
+  });
+
+  // SAFETY: mutation check: dropped `firstPass.onCancel()` from the choose preview's opener -> this test failed
+  it('opening "Invite to interview" closes the first-pass preview', async () => {
+    fake.choose.mockResolvedValue({ ok: true, chosen: 1 });
+    renderWithFirstPass();
+    await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
+    expect(firstPassPreview()).not.toBeNull();
+    await pick('Sara Al Qahtani');
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    expect(firstPassPreview()).toBeNull();
+    expect(preview()).toBeTruthy();
   });
 });

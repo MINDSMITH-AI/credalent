@@ -1,10 +1,11 @@
 'use client';
 
 import {
+  Card,
   Dialog,
-  Ring,
   EvidenceHighlight,
   ProvenanceTag,
+  Ring,
   ScoreWithUncertainty,
   StrengthMeter,
   type Citation,
@@ -53,11 +54,13 @@ export type EvidenceCardProps = {
 };
 
 // The shared ring keeps the final figure readable while the arc and cited words animate.
+const MotionCard = motion.create(Card);
+
 export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: EvidenceCardProps) {
   const cited = (
     <EvidenceHighlight text={evidence} citations={citations} markLabel={l.markLabel} source={l.sourceRepo} />
   );
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion() ?? false;
   const [stage, setStage] = useState<'final' | 'ready' | 'play'>('final');
   const tiltX = useSpring(0, { stiffness: 160, damping: 18 });
@@ -99,13 +102,15 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
   };
 
   return (
-    <motion.div
+    <MotionCard
+      tone="raised"
+      flush
       ref={ref}
       data-stage={stage}
       onPointerMove={tilt}
       onPointerLeave={rest}
       style={{ rotateX: tiltX, rotateY: tiltY, transformPerspective: 1200 }}
-      className="mk-card mk-sample relative rounded-card border border-border-strong bg-surface shadow-pop"
+      className="mk-card mk-sample relative"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -174,6 +179,6 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
           <p className="text-meta text-text-2">{l.limit}</p>
         </div>
       </Dialog>
-    </motion.div>
+    </MotionCard>
   );
 }

@@ -72,6 +72,45 @@ export async function openCard(page: Page, name: string) {
 export const hydrated = (control: Locator) =>
   expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
 
+const waiting = new WeakSet<Page>();
+/**
+ * Makes every later `goto` and `reload` of the page return only once React has hydrated its controls, as `hydrated` does
+ * for one. A click, key press or text before that is lost or, on a checkbox, radio or field, kept by the browser alone,
+ * and the test then fails at random on a loaded runner. After 10 s it warns and the test goes on.
+ */
+export function loadHydrated(page: Page) {
+  if (waiting.has(page)) return;
+  waiting.add(page);
+  const live = () =>
+    page
+      .waitForFunction(
+        () =>
+          [...document.querySelectorAll('button, input:not([type=hidden]), select, textarea')].every((el) =>
+            Object.keys(el).some((key) => key.startsWith('__reactProps')),
+          ),
+        undefined,
+        { timeout: 10_000 },
+      )
+      .catch(() => console.warn('loadHydrated: a page was not hydrated after 10 s, the test goes on'));
+  const { goto, reload } = page;
+  page.goto = async (...args) => {
+    const response = await goto.apply(page, args);
+    await live();
+    return response;
+  };
+  page.reload = async (...args) => {
+    const response = await reload.apply(page, args);
+    await live();
+    return response;
+  };
+}
+
+/** Ticks a box once React has hydrated it: before that the browser ticks it alone, and the page never hears of it. */
+export async function tickBox(box: Locator) {
+  await hydrated(box);
+  await box.check();
+}
+
 /** Opens a collapsed section (the shared Accordion) by its toggle's name, once the page has hydrated (AIV-P1-551). */
 export async function expand(page: Page, name: string) {
   const toggle = page.getByRole('button', { name, exact: true });

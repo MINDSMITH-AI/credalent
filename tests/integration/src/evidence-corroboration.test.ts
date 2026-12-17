@@ -144,11 +144,18 @@ const person = (displayName: string, email: string) =>
     return created.personId;
   });
 
-const record = (candidateId: string, kind: SourceKind, label: string, excerpt: string, text?: string) =>
+const record = (
+  candidateId: string,
+  kind: SourceKind,
+  label: string,
+  excerpt: string,
+  text?: string,
+  url: string | null = null,
+) =>
   as(ALEX, w1, (ctx) =>
     evidence.recordEvidence(ctx, {
       candidateId,
-      source: { kind, label, url: null, blobFileId: null, capturedAt: NOW, checkedAt: null, checkMethod: null },
+      source: { kind, label, url, blobFileId: null, capturedAt: NOW, checkedAt: null, checkMethod: null },
       items: [{ excerpt, excerptSpan: null, provenance: 'submitted', strength: 'medium', limit: 'Their own account.' }],
       synthetic: true,
       ...(text === undefined ? {} : { text }),
@@ -860,6 +867,20 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     ]);
     const result = await assessed(maria);
     // Zero backed; the claim widens only "up to M if claims hold" (level 4 where the job needs 3, at 100% weight).
+    expect([result.backedScore, result.upperBound]).toEqual([0, 100]);
+  });
+
+  // SAFETY: mutation check: settleProvenance left an answer link "submitted" instead of a claim -> this test failed (the link was stored "submitted")
+  it('Scenario: An answer link cites Authorship unclear and counts zero (AIV-P1-500)', async () => {
+    const tarek = await person('Tarek Mansour', 'tarek.answer-link@example.com');
+    const url = 'https://work.credalent.example/tarek/migration-write-up';
+    await record(tarek, 'portal_submission', 'Sent for the evidence request', COVER, undefined, url);
+    completion = expert([[1, 'I am an expert in production LLM systems']]);
+    await mapNow(tarek);
+    expect((await linked(tarek, LLM)).map((i) => [i.provenance, i.limit])).toEqual([
+      ['claim', expect.stringMatching(/^Authorship unclear/)],
+    ]);
+    const result = await assessed(tarek);
     expect([result.backedScore, result.upperBound]).toEqual([0, 100]);
   });
 

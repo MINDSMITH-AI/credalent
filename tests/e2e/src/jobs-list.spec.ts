@@ -30,6 +30,20 @@ test('Scenario: The seeded workspace draws a card per active job', async ({ page
   await expectAccessible(page);
 });
 
+// AIV-P1-527: the header line counts jobs. The seed's AP desk holds 4 things on 2 of the 5 jobs: the draft's scoring
+// guide to approve is one of them, so 2 jobs need action though one card says "Needs your action".
+test('Scenario: The jobs list says how much needs me, in jobs, in light and dark', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/jobs');
+  for (const theme of ['light', 'dark'] as const) {
+    if (theme === 'dark') await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    await expect(page.getByText('All 5', { exact: true })).toBeVisible();
+    await expect(page.getByText('Needs your action 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('4 things to do across 2 jobs', { exact: true })).toBeVisible();
+    await expectAccessible(page);
+  }
+});
+
 // AIV-P1-489 "Next actions are links on the jobs list": each card's next step goes where the desk's does.
 test("Scenario: A job card's next action is a link", async ({ page }) => {
   await signIn(page, { email: AP });

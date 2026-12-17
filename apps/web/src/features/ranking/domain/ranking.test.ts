@@ -1,5 +1,5 @@
 import type { RankingRow } from '@credalent/assessment';
-import type { ApplicationListItem } from '@credalent/intake';
+import type { ApplicationListItem, Stage } from '@credalent/intake';
 import { describe, expect, it } from 'vitest';
 import type { Interview } from '@credalent/interviews';
 import {
@@ -11,6 +11,7 @@ import {
   inProgress,
   labelName,
   listedCount,
+  liveJobCounts,
   liveRows,
   removedRows,
   rowName,
@@ -20,6 +21,8 @@ import {
   toCandidateRows,
   topRanked,
   type CandidateRow,
+  quoteOf,
+  QUOTE_MAX,
 } from './ranking.ts';
 import { suggestionCounts } from './simple.ts';
 
@@ -403,5 +406,37 @@ describe('labelName', () => {
     expect(label({ name: 'Unnamed applicant', fileName: 'rana-cv.pdf' })).toBe('Name not read yet, rana-cv.pdf');
     expect(label({ name: 'Sara Al Qahtani' })).toBe('Sara Al Qahtani');
     expect(label({ name: null })).toBe('Unnamed applicant');
+  });
+});
+
+const rana = (stage: Stage) => ({ personId: 'rana', stage });
+
+describe('AIV-P1-527: liveJobCounts, the one "In N jobs" rule', () => {
+  // SAFETY: mutation check: counted every application, removed and withdrawn too -> this test failed
+  it('counts a person once per live application, leaving out removed and withdrawn ones', () => {
+    const apps = [rana('assessing'), rana('new'), rana('removed'), rana('withdrawn')];
+    expect(liveJobCounts([...apps, { personId: 'omar', stage: 'new' }])).toEqual({ rana: 2, omar: 1 });
+    expect(liveJobCounts([{ personId: 'omar', stage: 'removed' }])).toEqual({});
+  });
+});
+
+describe('quoteOf (AIV-P1-518)', () => {
+  const reason = { competency: 'LLM systems', itemId: 'i1', level: 4, claim: false };
+  const excerpt = { itemId: 'i1', text: 'authored 412 of 460 commits', source: 'llm-eval-harness', checkedAt: null };
+
+  it('quotes the very item a backed reason cites', () => {
+    expect(quoteOf(reason, excerpt)).toEqual({ text: excerpt.text, source: excerpt.source, checkedAt: null });
+    expect(quoteOf(reason, { ...excerpt, itemId: 'i2' })).toBeUndefined();
+    expect(quoteOf(undefined, excerpt)).toBeUndefined();
+  });
+
+  // SAFETY: mutation check: removed `reason.claim ||` from quoteOf -> this test failed (the claim was quoted)
+  it('never quotes a claim', () => {
+    expect(quoteOf({ ...reason, claim: true }, excerpt)).toBeUndefined();
+  });
+
+  it('cuts a long excerpt on a whole character', () => {
+    const long = quoteOf(reason, { ...excerpt, text: '𝔸'.repeat(QUOTE_MAX + 5) });
+    expect(long?.text).toBe(`${'𝔸'.repeat(QUOTE_MAX)}…`);
   });
 });

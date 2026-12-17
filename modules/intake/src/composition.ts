@@ -252,10 +252,10 @@ export const markInterviewStageForSeed = (tx: Tx, workspaceId: string, applicati
  * intake through evidence). Nothing here contacts a candidate (AGENTS.md 1.5).
  */
 export const createDecisionStageHandler = (config: {
-  event: EventDefinition<{ packId: string; jobId: string }>;
+  event: EventDefinition<{ packId: string; jobId: string; candidateId?: string }>;
   decisionsOf: DecisionStagePorts['decisionsOf'];
   audit: Pick<AuditContract, 'record'>;
-}): Handler<{ packId: string; jobId: string }> => {
+}): Handler<{ packId: string; jobId: string; candidateId?: string }> => {
   const ports: DecisionStagePorts = {
     storeFor: intakeStore,
     decisionsOf: config.decisionsOf,
@@ -274,7 +274,8 @@ export const createDecisionStageHandler = (config: {
   return {
     event: config.event,
     inbox,
-    consumer: 'intake.stage.decisions-recorded',
+    // Unique per handler: the first recording keeps its name, so messages it has seen stay seen.
+    consumer: `intake.stage.${config.event.type === 'DecisionsRecorded.v1' ? 'decisions-recorded' : 'decision-changed'}`,
     handle: (tx, payload, envelope) => applyDecisions(ports, tx, envelope.workspaceId, payload),
   };
 };
@@ -334,6 +335,7 @@ export const createSheetImportHandler = (config: {
     event: SheetImportRequestedV1,
     inbox,
     consumer: 'intake.sheet-import',
+    holdsWhileCalling: true,
     handle: (tx, payload, envelope) => advanceSheetImport(ports, tx, envelope.workspaceId, payload.sheetImportId),
   };
 };

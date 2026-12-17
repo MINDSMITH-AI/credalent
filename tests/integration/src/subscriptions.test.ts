@@ -370,11 +370,12 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
       });
     const one = grants(app, held.audit);
     await held.atAudit;
-    const two = grants(app2, audit);
+    // Caught at once: it may refuse while `one` is still awaited, and Vitest fails the run on an unhandled rejection.
+    const two = code(grants(app2, audit));
     await waitForLockWait();
     held.release();
     await one;
-    expect(await code(two)).toBe('already_plus');
+    expect(await two).toBe('already_plus');
     expect((await log('subscription.complimentary_granted')).filter((e) => e.subject_id === ACCOUNT)).toHaveLength(1);
   });
 

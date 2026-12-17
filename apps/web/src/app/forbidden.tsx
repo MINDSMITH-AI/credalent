@@ -38,7 +38,7 @@ export default async function Forbidden() {
     <StatusPage
       code="403"
       title={gate?.title ?? t('access.forbiddenTitle')}
-      body={gate?.body ?? t(member ? 'access.forbidden' : 'access.forbiddenGuest')}
+      body={gate?.body ?? t(member ? 'access.forbiddenBody' : 'access.forbiddenGuest')}
     >
       {!userId && <SignInLink label={t('access.signIn')} />}
       {userId && (

@@ -96,7 +96,7 @@ const ready = (overrides: Partial<Extract<InboxView, { status: 'ready' }>> = {})
 const rowOf = (name: string) =>
   within(screen.getByRole('region', { name: 'New applications, strongest first pass first' }))
     .getAllByRole('listitem')
-    .find((li) => li.querySelector('.font-bold')?.textContent === name) as HTMLElement;
+    .find((li) => [...li.querySelectorAll('.font-bold')].some((el) => el.textContent === name)) as HTMLElement;
 
 describe('Inbox', () => {
   it('AIV-P3-018: the Source filter lists the sources in the Inbox, only when there are two or more, and reports the choice', async () => {
@@ -232,7 +232,11 @@ describe('Inbox', () => {
   });
 
   it('AIV-P1-022: flags several jobs and an earlier submission, each a chip with an icon and its words', () => {
-    const tarek = { ...row('p-tarek', 'Tarek Mansour', done(3, null)), jobs: 2 };
+    const tarek = {
+      ...row('p-tarek', 'Tarek Mansour', done(3, null)),
+      jobs: 2,
+      applicationIds: ['a-1', 'a-2'],
+    };
     const anna = {
       ...row('p-anna', 'Anna Schmidt', { ...done(2, null), nextStep: 'check_before_acting' as const }),
       submittedAt: new Date('2026-11-03T08:00:00.000Z'),
@@ -259,6 +263,7 @@ const youssef = (jobs: number, restsOn: Parameters<typeof done>[1] = { source: '
   ...row('p-youssef', 'Youssef Aziz', done(0, restsOn)),
   jobTitle: 'Staff Backend Engineer',
   jobs,
+  applicationIds: Array.from({ length: jobs }, (_, i) => `a-youssef-${i}`),
   sameCv: true,
 });
 
@@ -278,6 +283,16 @@ describe('AIV-P1-022: the same CV sent to several jobs', () => {
   ])('reads naturally for %i jobs', (jobs, line) => {
     show(<Inbox view={ready({ rows: [youssef(jobs)] })} />);
     expect(within(rowOf('Youssef Aziz')).getByText(line)).toBeTruthy();
+  });
+
+  // AIV-P1-527: "In N jobs" counts live applications everywhere, but "the same CV" speaks only of the new ones compared.
+  // SAFETY: mutation check: read the same-CV count from `row.jobs` -> this test failed ("all four jobs")
+  it('says the same CV went to the new applications compared, not to every live application', () => {
+    show(<Inbox view={ready({ rows: [{ ...youssef(2), jobs: 4 }] })} />);
+    const youssefRow = rowOf('Youssef Aziz');
+    expect(within(youssefRow).getByText('The same CV sent to both jobs. Nothing to inspect yet.')).toBeTruthy();
+    expect(within(youssefRow).getByText(/2 jobs · best fit shown/)).toBeTruthy();
+    expect(within(youssefRow).getByText('Applied to 4 jobs')).toBeTruthy();
   });
 
   // "Nothing to inspect yet" would be untrue beside a cited line.

@@ -146,11 +146,15 @@ const publishExpandRequested: ExpansionQueuePorts['publishExpandRequested'] = (t
     occurredAt,
   });
 
-const publishLinkReadRequested: LinkPorts['publishLinkReadRequested'] = (tx, source) =>
+const publishLinkReadRequested: LinkPorts['publishLinkReadRequested'] = (
+  tx,
+  source,
+  dedupeKey = `link-read:${source.id}`,
+) =>
   enqueue(tx, outbox, LinkReadRequestedV1, {
     workspaceId: source.workspaceId,
     payload: { candidateId: source.candidateId, sourceId: source.id },
-    dedupeKey: `link-read:${source.id}`,
+    dedupeKey,
     occurredAt: source.createdAt,
   });
 
@@ -811,6 +815,7 @@ export function createRepositoryRefreshHandler(config: {
     event: RepositoryRefreshRequestedV1,
     inbox,
     consumer: 'evidence.repository.refresh-stale',
+    holdsWhileCalling: true,
     async handle(tx, payload, envelope) {
       let retryAt: Date | null;
       try {
@@ -885,6 +890,7 @@ export function createProfileExpansionHandler(config: {
     event: GitHubProfileExpandRequestedV1,
     inbox,
     consumer: 'evidence.github.profile-expand',
+    holdsWhileCalling: true,
     async handle(tx, payload, envelope) {
       try {
         const result = await expandProfile(ports, tx, envelope.workspaceId, payload.expansionId);
@@ -1235,10 +1241,10 @@ export function createEvidenceSearchHandler(config: {
     event: EvidenceRecordedV1,
     inbox,
     consumer: 'evidence.search.index',
-    async handle(tx, { itemIds }, envelope) {
+    async run(steps, { itemIds }, envelope) {
       let indexed: number;
       try {
-        indexed = await indexEvidence(ports, tx, envelope.workspaceId, itemIds);
+        indexed = await indexEvidence(ports, steps.read, envelope.workspaceId, itemIds);
       } catch (error) {
         if (!(error instanceof BudgetExceeded)) throw error;
         return log.info({ 'outbox.event_id': envelope.id }, 'evidence not indexed for search: AI budget spent');
@@ -1414,23 +1420,36 @@ export function createFileReadHandlers(config: {
     event: DocumentReadRequestedV1,
     inbox,
     consumer: 'evidence.document.read',
+    holdsWhileCalling: true,
     run: (steps, payload, envelope, delivery) => read(steps, envelope.workspaceId, payload.sourceId, delivery?.last),
   };
-  const clean: Handler<{ fileId: string }> = {
+  // FileClean.v1 has two jobs, as a CV parse holds no connection while it calls outside and a document read does
+  // (AIV-P1-552). Each read stores its own result as it ends; the consumer claims the message when the job returns, so a
+  // failure partway redelivers it and the reads still pending run again.
+  // Neither keeps the old single job's name, `evidence.file_clean`: a worker from before the split would take its claim
+  // for both jobs and complete the message with the document unread. A message that job finished may run here once more,
+  // which reads only what is still pending or failed.
+  const cleanCvs: Handler<{ fileId: string }> = {
     event: FileCleanV1,
     inbox,
-    consumer: 'evidence.file_clean',
-    async run(steps, payload, envelope, delivery) {
-      const { workspaceId } = envelope;
-      const [cvs, documents] = await steps.read(async (tx) => [
-        await cvParseStore(tx).pendingForFile(workspaceId, payload.fileId),
-        await documentReadStore(tx).pendingForFile(workspaceId, payload.fileId),
-      ]);
-      // Each read stores its own result as it ends; the consumer claims the message when this returns, so a failure partway redelivers it and
-      // the reads still pending run again.
+    consumer: 'evidence.file_clean.cvs',
+    async run(steps, payload, { workspaceId }, delivery) {
       const each = { read: steps.read, write: steps.read };
-      for (const sourceId of cvs) await parse(each, workspaceId, sourceId, delivery?.last);
-      for (const sourceId of documents) await read(each, workspaceId, sourceId, delivery?.last);
+      for (const sourceId of await steps.read((tx) => cvParseStore(tx).pendingForFile(workspaceId, payload.fileId)))
+        await parse(each, workspaceId, sourceId, delivery?.last);
+    },
+  };
+  const cleanDocuments: Handler<{ fileId: string }> = {
+    event: FileCleanV1,
+    inbox,
+    consumer: 'evidence.file_clean.documents',
+    holdsWhileCalling: true,
+    async run(steps, payload, { workspaceId }, delivery) {
+      const each = { read: steps.read, write: steps.read };
+      for (const sourceId of await steps.read((tx) =>
+        documentReadStore(tx).pendingForFile(workspaceId, payload.fileId),
+      ))
+        await read(each, workspaceId, sourceId, delivery?.last);
     },
   };
   const rejected: Handler<{ fileId: string; reason: 'infected' | 'rejected' }> = {
@@ -1447,7 +1466,7 @@ export function createFileReadHandlers(config: {
         await documents.finish(workspaceId, sourceId, 'unreadable');
     },
   };
-  return [cvRequested, documentRequested, clean, rejected] as Handler<unknown>[];
+  return [cvRequested, documentRequested, cleanCvs, cleanDocuments, rejected] as Handler<unknown>[];
 }
 
 /**
@@ -1476,6 +1495,7 @@ export function createLinkReadHandler(config: {
     event: LinkReadRequestedV1,
     inbox,
     consumer: 'evidence.link.read',
+    holdsWhileCalling: true,
     handle: (tx, { sourceId }, { workspaceId }) =>
       withSpan('evidence link read', async () => {
         const result = await readLink(ports, tx, workspaceId, sourceId);

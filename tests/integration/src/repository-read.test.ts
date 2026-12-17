@@ -10,7 +10,7 @@ import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import {
   RepositoryReadRequestedV1,
@@ -300,7 +300,7 @@ async function relayAndConsume(handlers: Handler<unknown>[] = [handler]): Promis
 }
 
 async function consume(envelopes: Envelope[], handlers: Handler<unknown>[] = [handler]): Promise<string[]> {
-  const consumer = createConsumer({ db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
+  const consumer = createConsumer({ slots: limiter(3), db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
   const settled: string[] = [];
   for (const envelope of envelopes) {
     const delivery: Delivery = {

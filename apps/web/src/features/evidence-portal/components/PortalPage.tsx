@@ -11,15 +11,15 @@ import {
   FilePicker,
   Input,
   Label,
+  Logo,
   Note,
+  PageContainer,
   ProvenanceTag,
   SuccessBanner,
-  Tile,
   Textarea,
-  PageContainer,
+  Tile,
 } from '@credalent/ui';
 import { FileText, Lock, ShieldCheck, Trash2 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
 import { ACCENT_TEXT, type BrandingView } from '@/features/branding/domain/branding.ts';
@@ -84,8 +84,6 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 /** The artboard's 760 px reading column, inside the header's gutters and `PageContainer`'s (AIV-P1-530). */
 const column = 'mx-auto w-full max-w-190';
 
-const logo = 'flex shrink-0 items-center gap-2.5 font-display text-section font-bold tracking-tight text-text';
-
 /**
  * The page's frame: the header with the logo and, once a link opened, the request's job. In the recruiter's preview it
  * sits inside the app's own page: no second `main`, no full-screen height. With `branding` (AIV-P2-079) the header is
@@ -113,18 +111,7 @@ export function PortalFrame({
         {children}
       </div>
     );
-  const mark = (
-    <>
-      <Image
-        src="/brand/credalent-mark.png"
-        alt=""
-        width={34}
-        height={34}
-        className="rounded-control ring-1 ring-border-strong"
-      />
-      {t('shell.wordmark')}
-    </>
-  );
+  const mark = <Logo wordmark={t('shell.wordmark')} />;
   const content = (
     <>
       <header className={branding?.brandColor ? 'bg-agency text-on-agency' : 'border-b border-border bg-surface'}>
@@ -165,9 +152,9 @@ export function PortalFrame({
             <div className={`${column} flex items-center justify-between gap-4 py-3.5`}>
               {/* In the preview the logo is not a link: the recruiter stays on their page. */}
               {preview ? (
-                <span className={logo}>{mark}</span>
+                mark
               ) : (
-                <Link href="/" className={`${logo} rounded-control no-underline`}>
+                <Link href="/" className="shrink-0 rounded-control no-underline">
                   {mark}
                 </Link>
               )}

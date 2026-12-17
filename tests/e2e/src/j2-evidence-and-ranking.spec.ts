@@ -18,7 +18,7 @@ import { t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP, inDemo, seededScore } from './demo.ts';
-import { expectAccessible, hydrated, openCard } from './gallery.ts';
+import { expectAccessible, hydrated, openCard, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-050, journey J2 (docs/01-design/journeys.md) in two parts.
@@ -35,13 +35,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
-// A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
-const tick = (page: Page, name: string) =>
-  expect(() =>
-    table(page)
-      .getByRole('checkbox', { name: `Select ${name}` })
-      .check({ timeout: 1000 }),
-  ).toPass();
+const tick = (page: Page, name: string) => tickBox(table(page).getByRole('checkbox', { name: `Select ${name}` }));
 /** Opens `preview` from `button`, clicking again only while it is closed: a click before hydration is lost. */
 const openPreview = (button: ReturnType<Page['getByRole']>, preview: ReturnType<Page['getByRole']>) =>
   expect(async () => {

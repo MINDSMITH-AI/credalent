@@ -14,7 +14,7 @@ import {
 } from '@credalent/candidates/composition';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, MAX_DELIVERIES, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import { createFileReadHandlers, createEvidence, EVIDENCE_QUEUE } from '@credalent/evidence/composition';
@@ -282,7 +282,7 @@ async function consume(envelopes: Envelope[], completion: string, deliveryCount 
     scheduler,
     now: () => NOW,
   });
-  const consumer = createConsumer({ db, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
+  const consumer = createConsumer({ slots: limiter(3), db, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
   const settled: string[] = [];
   for (const envelope of envelopes)
     await consumer.handle({
@@ -717,6 +717,42 @@ describe('Scenario: Transient failures retry and then fail visibly', () => {
     const after = await read(candidateId, sourceId);
     expect(after.view?.status).toBe('parsed');
     expect(after.items.map((i) => i.excerpt)).toEqual(['Built the KYC document reader']);
+  });
+
+  // AIV-P1-552: as document-read.test.ts for documents: both new jobs run, and the parsed CV is left alone.
+  it('a FileClean message finished under the old single job parses no CV again', async () => {
+    const statement = answer({ statements: ['Built the KYC document reader'] });
+    const { candidateId, fileId, sourceId } = await parse(
+      'Hala Saleh',
+      [['Hala Saleh', 'Built the KYC document reader.']],
+      statement,
+      { clean: false },
+    );
+    expect(await as(w1, (ctx) => files.markCleanWithoutScan(ctx, fileId))).toBe('clean');
+    await relayAndConsume(statement);
+    const before = await read(candidateId, sourceId);
+    expect(before.view?.status).toBe('parsed');
+    const fileClean = lastSent.filter((e) => e.type === FileCleanV1.type);
+    expect(fileClean).toHaveLength(1);
+    await admin.execute(
+      sql`delete from evidence.inbox where message_id = ${fileClean[0]?.id} and consumer = 'evidence.file_clean.documents'`,
+    );
+    await admin.execute(
+      sql`update evidence.inbox set consumer = 'evidence.file_clean' where message_id = ${fileClean[0]?.id} and consumer = 'evidence.file_clean.cvs'`,
+    );
+    analyzeCalls = 0;
+    models.length = 0;
+    expect(await consume(fileClean, statement, 2)).toEqual(['complete']);
+    expect([analyzeCalls, models.length]).toEqual([0, 0]);
+    expect((await read(candidateId, sourceId)).items).toEqual(before.items);
+    const rows = await admin.execute<{ consumer: string }>(
+      sql`select consumer from evidence.inbox where message_id = ${fileClean[0]?.id} order by consumer`,
+    );
+    expect(rows.map((r) => r.consumer)).toEqual([
+      'evidence.file_clean',
+      'evidence.file_clean.cvs',
+      'evidence.file_clean.documents',
+    ]);
   });
 
   it('a parse that failed on a delivery runs again on the redelivery once the service answers', async () => {

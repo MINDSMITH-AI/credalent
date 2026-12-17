@@ -10,3 +10,4 @@ Markup: a `cr-table` inside a `cr-card`. You provide columns (at most seven on d
 - Sortable headers carry `aria-sort` and the sort icon. Filters live above the table as tabs or chips.
 - Below 768px each row becomes a card: identifier on top, then label–value pairs.
 - Empty, loading and error states replace the body (see EmptyState).
+- **Row actions** (`cr-actions`) are the last column, the same in every table: icon-only buttons, never text links. Each has an accessible name that starts with its words and names the row ("Open Sara Al Qahtani") and a tooltip on hover and focus. 44px; 36px in dense tables with a fine pointer. The column header is read but not drawn. Never the page's primary action.

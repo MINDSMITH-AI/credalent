@@ -1,10 +1,11 @@
-// AIV-P1-531: owner-approved CHome revision. Keep live jobs, feed failure and the pay rule, omit unbuilt CV check and Plus actions.
+// AIV-P1-531: owner-approved CHome revision. Keep live jobs, feed failure and the pay rule, omit unbuilt Plus actions.
 // Lead with three requirements, then show the full illustrative criteria in the accessible dialog.
 import { useTranslations } from '@credalent/i18n/react';
 import { Dialog, Card, CardHead } from '@credalent/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { cvCheckHref } from '@/features/candidate-shell/domain/links.ts';
 import { JobCard, JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
 import { Benefits, Hero, HowItWorks, TrustAndPilot, type Selection } from '@/features/marketing-home/index.ts';
 import { column, more } from '@/features/marketing-home/domain/layout.ts';
@@ -117,6 +118,9 @@ export function CandidateHome({ newJobs, signedIn, ...selection }: CandidateHome
             <span>{home('free')}</span>
             <Link href="/jobs" className="font-bold text-brand-text hover:underline">
               {home('browse')}
+            </Link>
+            <Link href={cvCheckHref} className="font-bold text-brand-text hover:underline">
+              {home('checkCv')}
             </Link>
           </>
         }

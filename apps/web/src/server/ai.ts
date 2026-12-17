@@ -8,7 +8,7 @@ import {
   type AiClient,
 } from '@credalent/ai';
 import { createAiTokenBudget } from '@credalent/workspaces/composition';
-import { getBudgetDb } from './db';
+import { getSideDb } from './db';
 
 let ai: AiClient | undefined;
 /**
@@ -23,7 +23,7 @@ export const getAi = (): AiClient => {
   const provider = providerFromEnv(process.env);
   const service =
     aiServiceFromEnv(process.env) ?? (process.env['AI_PROVIDER'] === 'fake' ? fakeService(provider) : undefined);
-  return (ai = createAiClient({ provider, budget: createAiTokenBudget(getBudgetDb()), service }));
+  return (ai = createAiClient({ provider, budget: createAiTokenBudget(getSideDb()), service }));
 };
 
 /**

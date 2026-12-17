@@ -5,7 +5,7 @@ import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { currentInterviewsOf } from '@/features/application-state';
-import { toCandidateRows, withInterview } from '@/features/ranking/domain/ranking.ts';
+import { liveJobCounts, toCandidateRows, withInterview } from '@/features/ranking/domain/ranking.ts';
 import { inLiveView, toPeople, type PeopleData } from '../domain/people.ts';
 
 /**
@@ -36,7 +36,9 @@ export async function loadPeople(): Promise<PeopleData | null> {
         .filter(inLiveView);
       lists.push({ id: job.id, title: job.title, rows });
     }
-    return lists;
+    // One read of every listed person's applications in any job (admins and recruiters, who alone reach this page).
+    const ids = [...new Set(lists.flatMap((list) => list.rows.map((row) => row.personId)))];
+    return { lists, live: liveJobCounts(await getIntake().listApplicationsOfPeople(ctx, ids)) };
   });
-  return result && toPeople(result.value);
+  return result && toPeople(result.value.lists, result.value.live);
 }

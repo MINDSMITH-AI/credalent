@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { expectAccessible, hydrated, tickBox } from './gallery.ts';
 
 // AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
 // strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer,
@@ -23,9 +23,7 @@ async function compare(page: Page, names: readonly string[]) {
   // The navigation lands when `next dev` has (re)compiled the route: over 5 s on a CI runner (run 48255859715).
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 30_000 });
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
-  for (const name of names)
-    await expect(() => table.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
+  for (const name of names) await tickBox(table.getByRole('checkbox', { name: `Select ${name}` }));
   await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible({ timeout: 30_000 });
 }
@@ -180,8 +178,9 @@ test('Scenario: One candidate, and candidates from another job', async ({ page }
   await expect(page.getByRole('table')).toHaveCount(0);
   // An id that is no applicant of this job (another job's applicant takes the same path: the only test is this job's
   // applicant list): not found, and nothing about anyone.
-  // The page streams behind its loading state, so the not-found page arrives with the status already sent.
-  await page.goto(`${url.pathname}?ids=${sara},0190d4a2-0000-7000-8000-00000000c0ff`);
+  // AIV-P1-495: the answer is a real 404, not a streamed 200.
+  const unknown = await page.goto(`${url.pathname}?ids=${sara},0190d4a2-0000-7000-8000-00000000c0ff`);
+  expect(unknown?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'Candidates not found' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to Ranking' })).toBeVisible();
   await expect(page).toHaveTitle('Not found · Credalent');
@@ -203,7 +202,8 @@ test('Scenario: A member without the job is refused on the server, on Compare an
   await signIn(page, { email: 'noor.panel@example.com' });
   for (const path of [address.pathname + address.search, `/app/jobs/${jobId}/calibrate`]) {
     const response = await page.goto(path);
-    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible({
+    expect(response?.status()).toBe(403);
+    await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
     expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Arjun Menon|Huda Al Mansoori/);

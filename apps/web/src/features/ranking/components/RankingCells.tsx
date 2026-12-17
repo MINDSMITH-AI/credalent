@@ -1,9 +1,9 @@
 'use client';
 // The review table's cells (AIV-P1-034, split out of RankingTable.tsx in the ranking redesign, 15 Dec 2026). Deviations
 // are listed on RankingTable.tsx; the ones that are a cell's own:
-// - the candidate cell leads with the shared avatar Tile (first and last initials, decorative; the name says who),
+// - the candidate cell leads with the shared Avatar (first and last initials, decorative; the name says who),
 //   inside the name link so a phone card's cover link stays the name; an unread CV shows "?";
-// - "Best at" moved from under the name into the row's details; the cited reason line sits under the score, in the wide
+// - "Best at" moved from under the name into the row's details; the cited words (AIV-P1-518) or reason line sits under the score, in the wide
 //   column, so the name column holds a name and a stage and never wraps (AIV-P1-551, ReasonLine.tsx);
 // - the details toggle sits under the name (DataTable draws no full-width expansion row): see CandidateDetails.tsx;
 // - "Main evidence gap" is the heaviest competency proven below the job's need (`gap`), "None" when none is, and
@@ -11,7 +11,7 @@
 
 import type { Stage } from '@credalent/intake';
 import { useTranslations } from '@credalent/i18n/react';
-import { ArchiveIcon, IconChip, LevelMeter, ReviewBadge, Tile } from '@credalent/ui';
+import { ArchiveIcon, Avatar, IconChip, LevelMeter, ReviewBadge } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
@@ -19,7 +19,6 @@ import { RemovedLine } from '@/features/remove-from-job';
 import type { DuplicatesView } from '../domain/duplicates.ts';
 import { rankedRowId, rowName, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
 import { gap, suggestion, verifiedPercent } from '../domain/simple.ts';
-import { chartInitials } from '../domain/stageChart.ts';
 import { CandidateDetails, type DetailsView } from './CandidateDetails.tsx';
 import { DuplicateActions } from './DuplicateActions.tsx';
 import { NotYet } from './ScoreCell.tsx';
@@ -30,14 +29,9 @@ export function StageText({ stage }: { stage: Stage }) {
   return t(`stages.${stage}`);
 }
 
-/** The person's initials in the shared Tile, decorative: the name beside it says who (an unread CV reads "?"). */
-export function Initials({ row }: { row: Pick<CandidateRow, 'name' | 'fileName'> }) {
-  const t = useTranslations('ranking');
-  return (
-    <Tile className="rounded-full">
-      {!row.fileName && row.name ? chartInitials(row.name) : t('stageChart.initialsUnknown')}
-    </Tile>
-  );
+/** The shared Avatar, decorative: the name beside it says who (an unread CV, named by its file, shows the icon). */
+export function CandidateAvatar({ row }: { row: Pick<CandidateRow, 'name' | 'fileName'> }) {
+  return <Avatar name={row.fileName ? '' : (row.name ?? '')} />;
 }
 
 export function NameCell({
@@ -64,7 +58,7 @@ export function NameCell({
           href={profileHref(row.personId, jobId) as Route}
           className="inline-flex items-center gap-3 font-bold text-text underline-offset-2 hover:underline"
         >
-          <Initials row={row} />
+          <CandidateAvatar row={row} />
           {name}
         </Link>
       ) : (

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { findQuote } from '@credalent/ai';
 import { describe, expect, it } from 'vitest';
 import {
+  ANSWER_LINK_LIMIT,
   awaitDefence,
   CLAIM_LIMIT,
   findGaps,
@@ -43,6 +44,7 @@ const repo = (over: Partial<MapSource> = {}): MapSource => ({
   authorship: 'clear',
   hasLogin: true,
   claimOnly: false,
+  answerLink: false,
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
@@ -56,6 +58,7 @@ const cv: MapSource = {
   authorship: null,
   hasLogin: false,
   claimOnly: false,
+  answerLink: false,
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
@@ -530,6 +533,7 @@ const own = (kind: MapSource['kind'], id: string = kind): MapSource => ({
   authorship: null,
   hasLogin: false,
   claimOnly: false,
+  answerLink: false,
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
@@ -616,6 +620,16 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
         expect.objectContaining({ provenance: 'claim', strength: 'supporting', limit: OWN_ACCOUNT_LIMIT, level: 4 }),
       ]);
     }
+    // A link the candidate sent for a request (AIV-P1-500) is the same claim; only its limit says whose page it may be.
+    const sent = { ...own('portal_submission'), answerLink: true };
+    // Whatever the model labelled it.
+    for (const label of ['submitted', 'claim'] as const)
+      expect(
+        settleProvenance(guard([{ ...expert('portal_submission'), label }], [sent]).links, [sent], new Set()),
+      ).toEqual([
+        expect.objectContaining({ provenance: 'claim', strength: 'supporting', limit: ANSWER_LINK_LIMIT, level: 4 }),
+      ]);
+    expect(ANSWER_LINK_LIMIT).toMatch(/^Authorship unclear/);
     // Not the candidate's own account: a reference call alone stays submitted (Supporting counts only corroborated).
     const call = guard([expert('reference_call')], [own('reference_call')]).links;
     expect(settleProvenance(call, [own('reference_call')], new Set())[0]?.provenance).toBe('submitted');
@@ -1199,6 +1213,7 @@ const repoSource = (id: string): MapSource => ({
   authorship: null,
   hasLogin: false,
   claimOnly: false,
+  answerLink: false,
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],

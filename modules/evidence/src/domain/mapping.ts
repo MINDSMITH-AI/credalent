@@ -11,6 +11,9 @@ const lowest = (...strengths: Strength[]) =>
 
 export const CLAIM_LIMIT = 'A claim until a document or a second source supports it.';
 export const OWN_ACCOUNT_LIMIT = "The candidate's own account: a claim until a second, independent source supports it.";
+/** The limit of a link the candidate sent for an evidence request (AIV-P1-500): nothing shows who made the page. */
+export const ANSWER_LINK_LIMIT =
+  'Authorship unclear: a link the candidate sent is a claim until a second, independent source supports it.';
 /** The limit of real work no second source has checked (AIV-P1-273), and the check that would make it Strong. */
 export const SECOND_SOURCE_LIMIT =
   'Real work with clear authorship, not yet checked by a second source: Medium until an independent source confirms it.';
@@ -65,6 +68,8 @@ export type MapSource = {
    * from it is a claim whatever the model labels it, and never an origin that corroborates (AGENTS.md 1.6).
    */
   claimOnly: boolean;
+  /** A link the candidate sent for an evidence request, not a file or a note: its claim says "Authorship unclear". */
+  answerLink: boolean;
   /** Spans of the text the model saw that are declaration-level skill signals only (a manifest, a README, tests/). */
   declarationSpans: { start: number; end: number }[];
   /** Spans of a repository's text that are a document the candidate wrote (a test plan, AIV-P1-186): Medium at most. */
@@ -322,7 +327,9 @@ export function guardLinks(input: {
           ],
         ),
         limit: claim
-          ? CLAIM_LIMIT
+          ? source.answerLink
+            ? ANSWER_LINK_LIMIT
+            : CLAIM_LIMIT
           : source.kind === 'repository' && source.authorship && !source.hasLogin
             ? NO_LOGIN_LIMIT
             : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
@@ -345,17 +352,27 @@ export function guardLinks(input: {
  */
 export function settleProvenance<
   L extends Pick<MappedLink, 'competencyId' | 'sourceId' | 'provenance' | 'strength' | 'limit' | 'level' | 'ceiling'>,
->(links: readonly L[], sources: readonly Pick<MapSource, 'id' | 'kind'>[], corroborated: ReadonlySet<L>): L[] {
-  const kinds = new Map(sources.map((s) => [s.id, s.kind]));
+>(
+  links: readonly L[],
+  sources: readonly Pick<MapSource, 'id' | 'kind' | 'answerLink'>[],
+  corroborated: ReadonlySet<L>,
+): L[] {
+  const byId = new Map(sources.map((s) => [s.id, s]));
   const settle = (l: L): L => {
     if (l.provenance !== 'submitted') return l;
-    const kind = kinds.get(l.sourceId);
+    const source = byId.get(l.sourceId);
+    const kind = source?.kind;
     // SAFETY: an interviewer's note or summary is one person's word about the candidate: other sources on the
     // competency never make it "Independently corroborated" (AGENTS.md 1.6, AIV-P1-115). A backstop: the mapping run
     // already keeps linked interview notes out.
     if (corroborated.has(l) && kind !== 'interview_note') return { ...l, provenance: 'corroborated' };
     if (!kind || kind === 'repository' || kind === 'cv' || !KINDS[kind].ownAccount) return l;
-    return { ...l, provenance: 'claim', strength: lowest(l.strength, 'supporting'), limit: OWN_ACCOUNT_LIMIT };
+    return {
+      ...l,
+      provenance: 'claim',
+      strength: lowest(l.strength, 'supporting'),
+      limit: source?.answerLink ? ANSWER_LINK_LIMIT : OWN_ACCOUNT_LIMIT,
+    };
   };
   return links.map(settle).map((l) =>
     // SAFETY: nothing is Strong on one source (AGENTS.md 1.6). The work still counts, as Medium at a level Medium can

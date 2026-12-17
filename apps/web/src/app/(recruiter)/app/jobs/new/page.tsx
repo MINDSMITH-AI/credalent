@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
+import { offeredJobTypes, SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { defaultJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew.ts';
@@ -64,6 +64,8 @@ export default async function NewJobPage() {
           stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3'), t('jobNew.step4')],
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
+          // The published catalogue's own count: an operator can add job types (ADR-013).
+          jobTypeCoverage: t('jobNew.jobTypeCoverage', { count: offeredJobTypes(catalogue).length }),
           chooseJobType: t('jobNew.chooseJobType'),
           seniorityTrack: t('jobNew.seniorityTrack'),
           seniorityNotSet: t('jobNew.seniorityNotSet'),

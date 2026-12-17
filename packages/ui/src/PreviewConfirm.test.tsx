@@ -491,6 +491,32 @@ describe('AssistantDrawer', () => {
     expect(drawer.textContent).toContain('Who has the strongest evidence for evaluation?');
   });
 
+  // SAFETY: mutation check: removed bg-ai-bg from the header -> this test failed
+  it('draws its header and suggestions in violet, leaves the reading area on the raised surface, and asks a suggestion', async () => {
+    const asked: string[] = [];
+    render(
+      <AssistantDrawer
+        title="Credalent assistant"
+        context="Context: My desk"
+        inputLabel="Ask about what is on this page"
+        askLabel="Ask"
+        closeLabel="Close assistant"
+        onAsk={(q) => asked.push(q)}
+        open
+        suggestions={{ title: 'Suggested from this page', questions: ['What needs me today?'] }}
+      />,
+    );
+    const violet = ['bg-ai-bg', 'border-ai-border', 'text-ai-text'];
+    const header = screen.getByText('Credalent assistant').parentElement;
+    expect(header?.className.split(' ')).toEqual(expect.arrayContaining(violet.slice(0, 2)));
+    expect(screen.getByText('Credalent assistant').className).toContain('text-ai-text');
+    const suggestion = screen.getByRole('button', { name: 'What needs me today?' });
+    expect(suggestion.className.split(' ')).toEqual(expect.arrayContaining(violet));
+    expect(screen.getByRole('dialog').className).toContain('bg-surface-raised');
+    await userEvent.click(suggestion);
+    expect(asked).toEqual(['What needs me today?']);
+  });
+
   // SAFETY: mutation check: modal={false} -> modal -> this test failed (page hidden from assistive tech)
   // SAFETY: mutation check: removed onInteractOutside preventDefault -> this test failed (page click closed it)
   it('is non-modal: the page stays available, Escape closes and focus returns to the opener', async () => {

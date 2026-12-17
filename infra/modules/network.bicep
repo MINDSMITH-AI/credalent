@@ -101,7 +101,7 @@ resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
 }
 
 // The burstable default is 25 connections, 15 of them reserved for Azure, which leaves dev and test 5 each; 70 leaves
-// them 27 each: 23 for the app's pools (10 per web replica, 12 in the worker), 2 relay, 2 migrator
+// them 27 each: 23 for the app's pools (11 a deploy, two revisions side by side, one owner one-off), 2 relay, 2 migrator
 // (infra/scripts/bootstrap-db.sh splits it). A static parameter: it applies after a server restart.
 resource maxConnections 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
   parent: server

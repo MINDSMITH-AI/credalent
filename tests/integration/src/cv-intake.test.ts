@@ -13,7 +13,7 @@ import {
   displayNamesInWorkspace,
 } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, handleIn, type Delivery, type Handler } from '@credalent/db/consumer';
+import { createConsumer, handleIn, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import {
@@ -186,7 +186,7 @@ async function relay(): Promise<Envelope[]> {
 
 /** Delivers to the evidence queue's consumer, as Service Bus would on delivery `deliveryCount`. */
 async function consume(envelopes: Envelope[], deliveryCount = 1): Promise<string[]> {
-  const consumer = createConsumer({ db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
+  const consumer = createConsumer({ slots: limiter(3), db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
   const settled: string[] = [];
   for (const body of envelopes)
     await consumer.handle({

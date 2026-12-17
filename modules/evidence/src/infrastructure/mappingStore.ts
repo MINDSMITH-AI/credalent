@@ -15,6 +15,17 @@ export function mappingStore(tx: Tx): MappingStore {
       );
       return row?.got === true;
     },
+    async holdItems(workspaceId, itemIds) {
+      if (!itemIds.length) return true;
+      const held = await tx
+        .select({ id: item.id })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, itemIds)))
+        // By id, as the deletion locks them (portalSubmissionStore `deleteSources`), so the two never deadlock.
+        .orderBy(asc(item.id))
+        .for('key share');
+      return held.length === itemIds.length;
+    },
     async insert(run, items, links, gaps, comparisons, sources, digest) {
       await tx.insert(mapping).values({ ...run, sources, digest });
       if (items.length) await tx.insert(item).values(items);

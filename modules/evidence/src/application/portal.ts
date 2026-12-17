@@ -339,7 +339,7 @@ export function portalUseCases(p: PortalPorts) {
           const store = p.submissionStoreFor(tx);
           const sources = await store.sourcesOf(workspaceId, request.id);
           const answers = await answersOf(tx, workspaceId, request.id);
-          const otherRequestLines = await store.deleteSources(workspaceId, sources);
+          const { otherRequestLines, jobIds } = await store.deleteSources(workspaceId, sources);
           const files = await p.deletePortalFiles(tx, workspaceId, request.id);
           // Nothing left (deleted already): nothing to change, re-assess or audit again.
           if (!sources.length && !files && !answers.length && !request.confirmedLogin) return 'deleted' as const;
@@ -350,7 +350,9 @@ export function portalUseCases(p: PortalPorts) {
           const { candidateId, jobId } = request;
           // The listed-profile answer alone was never evidence (AIV-P1-210): nothing to map again.
           if (sources.length || files || request.items.length || request.confirmedLogin)
-            await p.publishMappingRequested(tx, { workspaceId, candidateId, jobId }, p.now());
+            // A CV link read again (AIV-P1-500) backs any job: each one that counted it is assessed without it.
+            for (const job of new Set([jobId, ...jobIds]))
+              await p.publishMappingRequested(tx, { workspaceId, candidateId, jobId: job }, p.now());
           await p.audit(tx, workspaceId, candidateId, {
             action: 'evidence_request.submission_deleted',
             subject: { type: 'evidence_request', id: request.id },

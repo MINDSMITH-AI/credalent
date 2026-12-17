@@ -8,7 +8,7 @@ import { createAssessment, createAssessmentHandlers, createCappedRescoreJob } fr
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, newEnvelope, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import { ContradictionResolvedV1, EvidenceMappedV1, type EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import { RubricApprovedV1, type JobsContract } from '@credalent/jobs';
@@ -187,6 +187,7 @@ beforeAll(async () => {
         : null,
   });
   consumer = createConsumer({
+    slots: limiter(3),
     db: app,
     queue: 'assessment',
     handlers: createAssessmentHandlers({

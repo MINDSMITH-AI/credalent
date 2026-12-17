@@ -1,11 +1,12 @@
 // AIV-P1-346: the one branded page for a 4xx state on every surface. No artboard draws it; it is ported from the SignIn
-// page's logo tile and wordmark (AuthPage.tsx) on the plain page background. Deviations: the logo is not a link (home is
-// the recruiter marketing page, wrong for a candidate or a client link holder); the footer is the copyright line only
-// until the shared footer ticket of epic #1153 lands; the status icon is a plain circle-and-bar glyph. AIV-P1-347's
+// page's logo (AuthPage.tsx) on the plain page background, with the shared public footer (AIV-P1-451). Deviations: the
+// logo is not a link (home is the recruiter marketing page, wrong for a candidate or a client link holder); no header
+// navigation and no theme switch, which this page has nothing to put in or remember; the status icon is a plain circle-and-bar glyph. AIV-P1-347's
 // 5xx pages reuse this layout.
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Logo } from '@credalent/ui';
+import { Logo, PublicFooter } from '@credalent/ui';
 import type { ReactNode } from 'react';
+import { policyLinks } from '@/features/marketing-home/domain/links.ts';
 
 type StatusPageProps = {
   /** The HTTP status the page answers with, shown as text; none when the page is not an error response. */
@@ -53,9 +54,14 @@ export async function StatusPage({ code, title, body, children, inShell }: Statu
       >
         {message}
       </main>
-      <footer className="px-[clamp(20px,4vw,40px)] py-5 text-meta text-text-2">
-        {t('home.footer.copyright', { year: new Date().getUTCFullYear() })}
-      </footer>
+      <PublicFooter
+        columnClassName="px-[clamp(20px,4vw,40px)]"
+        copyright={t('publicShell.footer.copyright', { year: new Date().getUTCFullYear() })}
+        residency={t('publicShell.footer.residency')}
+        navLabel={t('publicShell.footer.label')}
+        links={policyLinks.map(({ key, href }) => ({ label: t(`publicShell.footer.${key}`), href }))}
+        themeControl={null}
+      />
     </div>
   );
 }

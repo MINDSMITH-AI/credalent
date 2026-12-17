@@ -17,6 +17,7 @@ beforeAll(async () => {
 const state = initialNewJobState('ai-llm-engineering');
 const labels = {
   jobType: 'Job type',
+  jobTypeCoverage: 'During the pilot, Credalent covers these 10 job types.',
   chooseJobType: 'Choose a job type',
   seniorityTrack: 'Seniority track',
   seniorityNotSet: 'Not set',
@@ -215,5 +216,15 @@ describe('Feature: Job families, roles and seniority (AIV-P1-556)', () => {
     unmount();
     show({ seniority, seniorityTrack: 'management', errors: { seniority: true } });
     expect(screen.getByLabelText('Seniority').getAttribute('aria-invalid')).toBe('true');
+  });
+});
+
+describe('Feature: Add a job says the pilot covers its job types (AIV-P1-154)', () => {
+  it('Scenario: The statement is shown under the Job type select, and the select is described by it', () => {
+    show();
+    expect(screen.getByText(labels.jobTypeCoverage).id).toBe('job-new-type-coverage');
+    expect(screen.getByRole('combobox', { name: 'Job type' }).getAttribute('aria-describedby')).toContain(
+      'job-new-type-coverage',
+    );
   });
 });

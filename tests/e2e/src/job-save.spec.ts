@@ -52,7 +52,7 @@ test('Scenario: Save with weights totalling 100, after editing a level and type,
   await page.keyboard.press('Enter');
   // AIV-P1-481: the save moves to the saved job's scoring guide, which says "Job saved" once.
   await page.waitForURL(/\/app\/jobs\/[0-9a-f-]+\/rubric(\?saved=1)?$/);
-  await expect(page.getByText(SAVED)).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeFocused();
   await expect(
     page.getByText('Next: approve the scoring guide on this page. Candidates are assessed only after that.'),
   ).toBeVisible();

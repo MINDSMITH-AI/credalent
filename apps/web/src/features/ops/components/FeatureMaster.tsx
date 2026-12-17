@@ -129,19 +129,16 @@ export function FeatureMaster({ rows, add }: { rows: FeatureMasterRow[]; add: Re
           </h2>
           <ol className="grid list-none gap-3 p-0 xl:grid-cols-5 xl:gap-0">
             {STEPS.map((step, index) => (
-              <li
-                key={step}
-                className={`relative flex flex-col gap-1 rounded-card border p-4 xl:me-7 ${
-                  index === 0 ? 'border-panel bg-panel text-on-panel' : 'border-border-strong bg-surface text-text'
-                } ${index < STEPS.length - 1 ? ARROW : ''}`}
-              >
-                <span aria-hidden="true" className="font-mono text-caption opacity-70">
-                  {index + 1}
-                </span>
-                <b>{t(`flow.${step}.name`)}</b>
-                <span className="text-meta opacity-80">
-                  {step === 'master' ? t('flow.master.detail', { count: tiles.features }) : t(`flow.${step}.detail`)}
-                </span>
+              <li key={step} className={`relative flex xl:me-7 ${index < STEPS.length - 1 ? ARROW : ''}`}>
+                <Card tone={index === 0 ? 'panel' : 'inset'} className="flex-1" contentClassName="flex flex-col gap-1">
+                  <span aria-hidden="true" className="font-mono text-caption opacity-70">
+                    {index + 1}
+                  </span>
+                  <b>{t(`flow.${step}.name`)}</b>
+                  <span className="text-meta opacity-80">
+                    {step === 'master' ? t('flow.master.detail', { count: tiles.features }) : t(`flow.${step}.detail`)}
+                  </span>
+                </Card>
               </li>
             ))}
           </ol>

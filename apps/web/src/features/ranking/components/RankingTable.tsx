@@ -6,7 +6,7 @@
 // - one list: the artboard's ranked list and the full table were the same people twice; the table holds both, and a
 //   row's "Details" opens what the ranked list's row did (competency bars, best at, open profile, invite);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
-// - the table opens on #, candidate (avatar, name, stage line, cited reason line), score (the shared
+// - the table opens on #, candidate (avatar, name, stage line), the strongest cited words or the cited reason line under the score, score (the shared
 //   ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"), evidence coverage
 //   (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage", AIV-P1-165 §15), main
 //   evidence gap and next action; "Up to", stage, verified, suggestion, "Weight on Strong
@@ -28,7 +28,8 @@
 // - Score, Candidate, Up to and Stage headers sort with aria-sort; filters and sort are query parameters, the search
 //   text is not (AIV-P1-496, AGENTS.md 1.2); below 768 px each row is a card (DataTable `stackBelow`, AIV-P1-357);
 // - candidates not yet assessed are named under the table, each saying where its CV is, with "Try again" where a
-//   person can act (AIV-P1-165 §7, AIV-P1-134, AIV-P1-322); nobody drops out (AGENTS.md 1.5);
+//   person can act (AIV-P1-165 §7, AIV-P1-134, AIV-P1-322); nobody drops out (AGENTS.md 1.5); a CV read and not assessed
+//   offers "Run first pass", with the shared preview (AIV-P1-496; no artboard draws it);
 // - admins and recruiters see a row's duplicates under the name (AIV-P1-018; deviations in DuplicateActions.tsx);
 // - AIV-P2-140: an archived person's name carries the shared Archived chip.
 
@@ -49,6 +50,8 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import type { FirstPassRowView } from '../domain/firstPass.ts';
+import { RunFirstPass } from './RunFirstPass.tsx';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { removable } from '@/features/remove-from-job';
 import type { ChooseView } from '../domain/choose.ts';
@@ -232,6 +235,7 @@ export function RankingTable({
   request,
   retry,
   remove,
+  firstPass,
 }: {
   view: RankingTableView;
   duplicates?: DuplicatesView;
@@ -242,6 +246,8 @@ export function RankingTable({
   retry?: CvRetryView | undefined;
   /** "Remove from job" and "Restore to job" (AIV-P1-465), for admins and recruiters; the app renders the preview. */
   remove?: RemoveRowView | undefined;
+  /** "Run first pass" for one candidate whose CV is read (AIV-P1-496), for admins and recruiters. */
+  firstPass?: FirstPassRowView | undefined;
 }) {
   const t = useTranslations('ranking');
   const tc = useTranslations('tableCards');
@@ -417,7 +423,13 @@ export function RankingTable({
         })}
       />
       {ready && ready.notAssessed.length > 0 && (
-        <NotAssessed rows={ready.notAssessed} view={ready} duplicates={duplicates} retry={retry} />
+        <NotAssessed
+          rows={ready.notAssessed}
+          view={ready}
+          duplicates={duplicates}
+          retry={retry}
+          firstPass={firstPass}
+        />
       )}
     </section>
   );
@@ -464,11 +476,13 @@ function NotAssessed({
   view,
   duplicates,
   retry,
+  firstPass,
 }: {
   rows: CandidateRow[];
   view: Ready;
   duplicates?: DuplicatesView | undefined;
   retry?: CvRetryView | undefined;
+  firstPass?: FirstPassRowView | undefined;
 }) {
   const t = useTranslations('ranking');
   return (
@@ -483,6 +497,7 @@ function NotAssessed({
               <NameCell row={row} jobId={view.jobId} duplicates={duplicates} />
             </span>
             <ScoreCell row={row} retry={retry} />
+            {row.firstPass && firstPass && <RunFirstPass row={row} view={firstPass} />}
           </li>
         ))}
       </ul>
