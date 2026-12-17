@@ -46,7 +46,7 @@ test('Scenario: An operator opens the console', async ({ page, context }) => {
   // AIV-P2-052: who is acting: her name (the mock tenant names her "pia.platform") and her email, above Sign out;
   // never a list of operators (Theo is not shown), and never in the title or the URL.
   const nav = page.getByRole('navigation', { name: 'Operations' });
-  await expect(nav).toContainText('Platform admin');
+  await expect(nav.getByRole('link', { name: 'Credalent Operations' })).toBeVisible();
   await expect(nav).toContainText('pia.platform');
   await expect(nav).toContainText(PIA);
   await expect(nav).not.toContainText(/theo\.platform/i);

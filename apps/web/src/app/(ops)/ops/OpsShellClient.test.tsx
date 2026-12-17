@@ -41,15 +41,15 @@ const show = (path = '/ops') => {
 const nav = () => screen.getByRole('navigation', { name: 'Operations' });
 
 describe('The console shell', () => {
-  it('names itself "Platform admin" and lists the built sections as the artboard names them, no "Coming later"', () => {
+  it('shows the Operations lockup and lists the built sections as the artboard names them, no "Coming later"', () => {
     show();
-    expect(within(nav()).getByText('Platform admin')).toBeTruthy();
+    expect(within(nav()).getByRole('link', { name: 'Credalent Operations' })).toBeTruthy();
     expect(
       within(nav())
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
-      'CredalentPlatform admin',
+      'Credalent Operations',
       'Overview',
       'Workspaces',
       'Approvals',
