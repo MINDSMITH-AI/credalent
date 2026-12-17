@@ -43,6 +43,18 @@ describe('useRunFirstPassController', () => {
     expect(runFirstPass).not.toHaveBeenCalled();
   });
 
+  it('a person who left the job is refused: nothing queued, the preview closes, the page refreshes', async () => {
+    refresh.mockClear();
+    const runFirstPass = vi.fn(async () => ({ ok: false, error: 'refused' }) as const);
+    const { result } = renderHook(() => useRunFirstPassController({ runFirstPass }));
+    act(() => result.current.onOpen(target));
+    await act(() => result.current.onConfirm());
+    expect(result.current.refused.has(target.candidateId)).toBe(true);
+    expect(result.current.queued.size).toBe(0);
+    expect(result.current.openFor).toBeNull();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it('a failed run rejects, keeping the preview open, and is not marked queued', async () => {
     const runFirstPass = vi.fn(async () => ({ ok: false, error: 'failed' }) as const);
     const { result } = renderHook(() => useRunFirstPassController({ runFirstPass }));

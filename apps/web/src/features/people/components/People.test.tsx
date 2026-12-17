@@ -85,7 +85,7 @@ describe('People', () => {
     expect(screen.queryByRole('radiogroup')).toBeNull();
   });
 
-  it('AIV-P1-527: a live job with no assessment is counted and named as such, and a chip with nothing to open is plain', async () => {
+  it('AIV-P1-527: a live job Candidates leaves out (a closed job, say) is counted, never explained, and a chip with nothing to open is plain', async () => {
     const [base] = data.people;
     if (!base) throw new Error('no row');
     show(
@@ -98,7 +98,7 @@ describe('People', () => {
     );
     const [first, lone] = screen.getAllByRole('row').slice(1);
     await userEvent.click(within(first as HTMLElement).getByText('In 3 jobs'));
-    expect(within(first as HTMLElement).getByText('1 more job, not assessed yet')).toBeTruthy();
+    expect(within(first as HTMLElement).getByText('1 more job')).toBeTruthy();
     expect((lone as HTMLElement).querySelector('details')).toBeNull();
     expect(within(lone as HTMLElement).getByText('In 2 jobs')).toBeTruthy();
   });

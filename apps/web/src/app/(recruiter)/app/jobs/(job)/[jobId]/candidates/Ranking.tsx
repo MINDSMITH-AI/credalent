@@ -46,6 +46,8 @@ export function Ranking({
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
   const firstPass = useRunFirstPassController();
+  // Open only while that row still offers it: a person scored meanwhile leaves no preview to hold the primary.
+  const firstPassOpen = data.rows.some((row) => row.firstPass && row.firstPass.candidateId === firstPass.openFor);
   // Removed applications (AIV-P1-465) leave the summary and its counts; the table's Stage filter shows them.
   const live = liveRows(data.rows);
   const target = (row: (typeof data.rows)[number]) => ({
@@ -107,7 +109,7 @@ export function Ranking({
             pack.preview === null &&
             request.status === 'idle' &&
             removal.preview === null &&
-            firstPass.openFor === null
+            !firstPassOpen
           }
           onAsk={ask ?? undefined}
         />

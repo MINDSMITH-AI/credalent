@@ -12,10 +12,12 @@ export function useRunFirstPassController(
 ): FirstPassRowView {
   const router = useRouter();
   const [target, setTarget] = useState<FirstPassTarget | null>(null);
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const [queued, setQueued] = useState<ReadonlySet<string>>(new Set());
   return {
     openFor: target?.candidateId ?? null,
     queued,
+    refused,
     onOpen: setTarget,
     onCancel: () => setTarget(null),
     async onConfirm() {
@@ -23,6 +25,13 @@ export function useRunFirstPassController(
       const result = await services.runFirstPass({
         targets: [{ candidateId: target.candidateId, jobId: target.jobId }],
       });
+      // Someone left the job since the preview: nothing ran; the rows are read again, as the Inbox does.
+      if (!result.ok && result.error === 'refused') {
+        setRefused(new Set([...refused, target.candidateId]));
+        setTarget(null);
+        router.refresh();
+        return;
+      }
       // Rejecting shows the card's "Nothing was changed" message and keeps the preview open.
       if (!result.ok) throw new Error(result.error);
       setQueued(new Set([...queued, target.candidateId]));

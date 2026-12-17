@@ -231,7 +231,8 @@ function OpenCell({ row }: { row: PersonRow }) {
 
 function JobCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
-  // Live applications the list below cannot show: jobs with no assessment yet (AIV-P1-527).
+  // Live applications the list below does not show. Nothing says why: a job that is closed, a talent-pool application or
+  // a person assessed with nothing cited are all left out of Candidates (AIV-P1-527).
   const unlisted = row.liveJobs - row.others.length - 1;
   const chip = (
     <Chip tone="info" icon={<PeopleIcon />}>

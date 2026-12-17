@@ -13,19 +13,21 @@ export function RunFirstPass({ row, view }: { row: CandidateRow; view: FirstPass
   const t = useTranslations('ranking.firstPass');
   const tConfirm = useTranslations('mcp.confirm');
   const tRank = useTranslations('ranking');
+  const tInbox = useTranslations('inbox.firstPassRun');
   const target = row.firstPass;
   const result = useRef<HTMLOutputElement>(null);
   const queued = target ? view.queued.has(target.candidateId) : false;
+  const refused = target ? view.refused.has(target.candidateId) : false;
   // The button is gone once queued: focus moves to the result, which is announced as it is filled (WCAG 2.4.3, 4.1.3).
   useEffect(() => {
-    if (queued) result.current?.focus();
-  }, [queued]);
+    if (queued || refused) result.current?.focus();
+  }, [queued, refused]);
   if (!target) return null;
   const name = labelName(row, tRank('unnamed'), tRank('nameNotReadFile', { file: row.fileName ?? '' }));
   return (
     <>
       <output ref={result} tabIndex={-1} className="basis-full text-meta text-text-2">
-        {queued ? t('queued') : ''}
+        {queued ? t('queued') : refused ? tInbox('refused') : ''}
       </output>
       {!queued && (
         <Button

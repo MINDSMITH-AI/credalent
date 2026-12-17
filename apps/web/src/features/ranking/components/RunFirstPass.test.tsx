@@ -26,6 +26,7 @@ const row = {
 const view = (more: Partial<FirstPassRowView> = {}): FirstPassRowView => ({
   openFor: null,
   queued: new Set(),
+  refused: new Set(),
   onOpen: vi.fn(),
   onConfirm: vi.fn(async () => {}),
   onCancel: vi.fn(),
@@ -56,8 +57,16 @@ describe('RunFirstPass', () => {
     expect(v.onConfirm).toHaveBeenCalledOnce();
   });
 
-  it('after it is queued the row says so and offers no second run', () => {
+  it('a person who left the job says nothing ran, and keeps the button to open it again', () => {
+    show(view({ refused: new Set(['p1']) }));
+    expect(screen.getByText(/nothing ran/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Run first pass for / })).toBeTruthy();
+    expect(screen.getByRole('status')).toBe(document.activeElement);
+  });
+
+  it('after it is queued the row says so, moves focus to it and offers no second run', () => {
     show(view({ queued: new Set(['p1']) }));
+    expect(screen.getByRole('status')).toBe(document.activeElement);
     expect(screen.getByText('First pass started. The row updates when it is done.')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });

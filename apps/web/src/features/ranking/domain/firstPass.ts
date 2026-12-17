@@ -10,6 +10,8 @@ export type FirstPassRowView = {
   openFor: string | null;
   /** Queued from this page: the row says so and offers no second run. */
   queued: ReadonlySet<string>;
+  /** Left the job since the preview: nothing ran, the row says so (as the Inbox's "refused"). */
+  refused: ReadonlySet<string>;
   onOpen: (target: FirstPassTarget) => void;
   onConfirm: () => Promise<void>;
   onCancel: () => void;
