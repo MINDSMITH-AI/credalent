@@ -201,8 +201,8 @@ export function JobDetail(props: JobDetailProps) {
               {!signedIn && <p className="text-meta text-text-2">{t('candidate.job.accountNeeded')}</p>}
             </>
           )}
-          {/* Readability only: the check against this job, and `?job=`, are AIV-P3-011's. */}
-          <Link href={cvCheckHref} className={buttonClassName('ghost')}>
+          {/* A closed job is not offered to check against, so it links to the check alone. */}
+          <Link href={closed ? cvCheckHref : `${cvCheckHref}?job=${slug}`} className={buttonClassName('ghost')}>
             {t('candidate.job.checkCv')}
           </Link>
         </aside>
