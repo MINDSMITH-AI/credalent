@@ -18,7 +18,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expectAccessible } from './gallery.ts';
+import { expand, expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-010, a step of J3: the recruiter builds a decision pack from the ranking, after a preview, and opens it. This
@@ -853,11 +853,12 @@ test('AIV-P1-149 Scenario: The selection still survives a reload and the filters
   for (const name of ['Sara Al Qahtani', 'Arjun Menon'])
     await expect(table.getByRole('checkbox', { name: `Select ${name}` })).toBeChecked();
   await expect(bar(page).getByRole('status')).toHaveText('2 selected');
-  // The ticked boxes come with the server's HTML, so they do not show the page has hydrated: typing before it is lost.
-  await expect(async () => {
-    await page.getByRole('searchbox', { name: 'Search candidates' }).fill('menon');
-    await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(1, { timeout: 1000 });
-  }).toPass();
+  // The ticked boxes come with the server's HTML, so they do not show the page has hydrated. Text typed before it is lost,
+  // and typing the same text again changes nothing for React, so a retry never recovers.
+  const search = page.getByRole('searchbox', { name: 'Search candidates' });
+  await hydrated(search);
+  await search.fill('menon');
+  await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(1);
   await expect(bar(page).getByRole('status')).toHaveText('2 selected · 1 not shown in the table');
 
   // An id that is no row of this ranking is ignored.
