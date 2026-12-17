@@ -51,8 +51,8 @@ function setup(over: Partial<Ports> = {}, stored: DecisionPack | null = pack(), 
     insertDecisions: vi.fn<PackStore['insertDecisions']>(async () => undefined),
     listDecisions: vi.fn<PackStore['listDecisions']>(async () => []),
     replaceHold: vi.fn<PackStore['replaceHold']>(async () => true),
-    listForJob: vi.fn<PackStore['listForJob']>(async () => [
-      { id: PACK, name: 'Round 2 shortlist', status: 'ready', preparedAt: NOW, candidateIds: [SARA] },
+    listForJobs: vi.fn<PackStore['listForJobs']>(async () => [
+      { jobId: JOB.jobId, id: PACK, name: 'Round 2 shortlist', status: 'ready', preparedAt: NOW, candidateIds: [SARA] },
     ]),
     listSummaries: vi.fn<PackStore['listSummaries']>(async () => []),
     insertSummary: vi.fn<PackStore['insertSummary']>(async () => undefined),
@@ -74,6 +74,7 @@ function setup(over: Partial<Ports> = {}, stored: DecisionPack | null = pack(), 
     authorize: vi.fn(async () => undefined),
     isSyntheticWorkspace: async () => false,
     job: async (_ctx, jobId) => (jobId === JOB.jobId ? JOB : null),
+    jobsFor: async () => new Map([[JOB.jobId, JOB]]),
     ranking: async () => ({ rubricVersionId: V2, candidateIds: [SARA, ARJUN, HUDA] }),
     latestAssessment: vi.fn(async (_ctx, candidateId: string) => ({
       id: `a-${candidateId}`,
@@ -644,7 +645,7 @@ describe('listPacks', () => {
       { id: PACK, name: 'Round 2 shortlist', status: 'ready', preparedAt: NOW, candidateIds: [SARA] },
     ]);
     expect(ports.authorize).toHaveBeenCalledWith(ctxAs('recruiter'), 'pack.view', JOB);
-    expect(store.listForJob).toHaveBeenCalledWith('w1', JOB.jobId);
+    expect(store.listForJobs).toHaveBeenCalledWith('w1', [JOB.jobId]);
   });
 
   // SAFETY: mutation check: removed authorize(ctx, 'pack.view', job) from listPacks -> this test failed (packs read)
@@ -655,7 +656,14 @@ describe('listPacks', () => {
       },
     });
     await expect(useCases.listPacks(ctxAs('interviewer'), JOB.jobId)).rejects.toThrow(ForbiddenError);
-    expect(store.listForJob).not.toHaveBeenCalled();
+    expect(store.listForJobs).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the role check from listPacksForJobs -> this test failed (an empty map)
+  it('listPacksForJobs refuses an interviewer even with no job they may see', async () => {
+    const { useCases, store } = setup({ jobsFor: async () => new Map() });
+    await expect(useCases.listPacksForJobs(ctxAs('interviewer'), [JOB.jobId])).rejects.toThrow(ForbiddenError);
+    expect(store.listForJobs).not.toHaveBeenCalled();
   });
 
   it('a job the context cannot see, or a malformed id, is not found', async () => {
@@ -664,6 +672,6 @@ describe('listPacks', () => {
     await expect(useCases.listPacks(ctxAs('recruiter'), 'not-a-uuid')).rejects.toMatchObject({
       code: 'job_not_found',
     });
-    expect(store.listForJob).not.toHaveBeenCalled();
+    expect(store.listForJobs).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import type { ClientErrorReport } from '../domain/errorSurface.ts';
+import type { ClientErrorReport } from '../domain/clientErrorReport.ts';
 
 /** Fire and forget: reporting a crash must never raise a second one. */
 export function reportClientError(report: ClientErrorReport): void {

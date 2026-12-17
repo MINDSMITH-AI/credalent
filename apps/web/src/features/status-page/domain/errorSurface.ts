@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /** The places an error page shows (AIV-P1-347), and the site-wide fallback; each has its own way on. */
 export const ERROR_SURFACES = ['site', 'candidate', 'recruiter', 'client', 'portal', 'ops'] as const;
 export type ErrorSurface = (typeof ERROR_SURFACES)[number];
@@ -15,9 +13,7 @@ export const ERROR_ACTIONS: Record<ErrorSurface, { key: ActionKey; href: string 
   ops: { key: 'actionOps', href: '/ops' },
 };
 
-const DIGEST = /^[A-Za-z0-9]{1,32}$/;
-// A route template: lowercase literal segments, or [id] where a segment was a value (an id, token or slug with digits).
-const ROUTE = /^\/(?:(?:[a-z][a-z-]*|\[id\])(?:\/(?:[a-z][a-z-]*|\[id\]))*)?$/;
+export const DIGEST = /^[A-Za-z0-9]{1,32}$/;
 
 /**
  * The literal folder names under apps/web/src/app (errorSurface.test.ts walks the tree, so the list cannot drift). Only
@@ -137,19 +133,6 @@ export function routeTemplate(pathname: string): string {
   const segments = path.split('/').filter(Boolean).slice(0, 8);
   return '/' + segments.map((s) => (ROUTE_SEGMENTS.has(s) ? s : '[id]')).join('/');
 }
-
-const knownRoute = (route: string) => route.split('/').every((s) => !s || s === '[id]' || ROUTE_SEGMENTS.has(s));
-
-/**
- * What the browser tells the server about a crash (AGENTS 1.2): an opaque digest, the surface and the route template, nothing else. Strict,
- * so a field added by mistake is refused, never logged. The route is a template (routeTemplate); no URL, query or message.
- */
-export const clientErrorReport = z.strictObject({
-  digest: z.string().regex(DIGEST).optional(),
-  surface: z.enum(ERROR_SURFACES),
-  route: z.string().max(200).regex(ROUTE).refine(knownRoute),
-});
-export type ClientErrorReport = z.infer<typeof clientErrorReport>;
 
 /** The digest Next gives a server-rendered error; anything not shaped like one is dropped. */
 export function errorDigest(error: unknown): string | undefined {

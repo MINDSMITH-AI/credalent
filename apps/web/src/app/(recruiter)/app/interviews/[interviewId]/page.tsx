@@ -1,17 +1,13 @@
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadInterviewHistory } from '@/features/evidence-profile/services/loadHistory.ts';
 import { loadSummary } from '@/features/interview-summary/services/loadSummary.ts';
 import { loadLiveTasks } from '@/features/live-task/services/loadLiveTasks.ts';
 import { loadScorecard } from '@/features/scorecard/services/loadScorecard.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
+import { interviewMetadata } from './metadata.ts';
 import { ScorecardClient } from './ScorecardClient.tsx';
 
-// The title names the page, never the person: it reaches the browser's history (AGENTS.md 1.2).
-export const generateMetadata = async (): Promise<Metadata> => ({
-  title: (await getTranslations(defaultLocale, defaultTimeZone))('scorecard.pageTitle'),
-});
+export const generateMetadata = interviewMetadata('scorecard.pageTitle');
 
 // One interview's scorecard (AIV-P2-004), at /app/interviews/[interviewId]. Loading and error states: loading.tsx and
 // error.tsx beside this page. Every role opens Interviews; loadScorecard decides through the interviews contract: 404

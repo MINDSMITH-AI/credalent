@@ -1,5 +1,6 @@
+import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { PackStore } from '../application/packs.ts';
 import type { ShareStore } from '../application/shares.ts';
 import { memberSummary as summaryRow } from '../domain/summary.ts';
@@ -91,11 +92,11 @@ export function packStore(tx: Tx): PackStore {
         .returning({ candidateId: decision.candidateId });
       return changed.length === 1;
     },
-    async listForJob(workspaceId, jobId) {
+    async listForJobs(workspaceId, jobIds) {
       const packs = await tx
-        .select({ id: pack.id, name: pack.name, status: pack.status, preparedAt: pack.preparedAt })
+        .select({ jobId: pack.jobId, id: pack.id, name: pack.name, status: pack.status, preparedAt: pack.preparedAt })
         .from(pack)
-        .where(and(eq(pack.workspaceId, workspaceId), eq(pack.jobId, jobId)))
+        .where(and(eq(pack.workspaceId, workspaceId), anyOf(pack.jobId, jobIds)))
         .orderBy(desc(pack.preparedAt), desc(pack.id));
       if (packs.length === 0) return [];
       const members = await tx
@@ -104,17 +105,15 @@ export function packStore(tx: Tx): PackStore {
         .where(
           and(
             eq(packMember.workspaceId, workspaceId),
-            inArray(
+            anyOf(
               packMember.packId,
               packs.map((p) => p.id),
             ),
           ),
         )
         .orderBy(asc(packMember.position));
-      return packs.map((p) => ({
-        ...p,
-        candidateIds: members.filter((m) => m.packId === p.id).map((m) => m.candidateId),
-      }));
+      const ofPack = Map.groupBy(members, (m) => m.packId);
+      return packs.map((p) => ({ ...p, candidateIds: (ofPack.get(p.id) ?? []).map((m) => m.candidateId) }));
     },
     async listSummaries(workspaceId, packId) {
       const rows = await tx

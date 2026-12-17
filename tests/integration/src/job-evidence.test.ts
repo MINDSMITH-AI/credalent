@@ -88,7 +88,7 @@ beforeAll(async () => {
     jobs,
     () => NOW,
     applied,
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
     undefined,
     undefined,
     undefined,

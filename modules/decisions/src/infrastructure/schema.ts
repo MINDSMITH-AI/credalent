@@ -44,7 +44,7 @@ export const pack = decisions
     },
     (t) => [
       unique('pack_workspace_id_key').on(t.workspaceId, t.id),
-      // Slow-list indexes (owner, 17 Dec 2026): a job's packs, newest first (listForJob, per job on Candidates and My desk).
+      // Slow-list indexes (owner, 17 Dec 2026): a job's packs, newest first (listForJobs, Candidates and My desk).
       index('pack_job_idx').on(t.workspaceId, t.jobId, t.preparedAt),
       // Must list exactly STATUSES (domain/pack.ts); changing it needs a migration.
       check('pack_status_check', sql`${t.status} in ('draft', 'ready', 'decided')`),

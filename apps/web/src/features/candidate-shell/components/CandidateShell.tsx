@@ -21,8 +21,11 @@ export type CandidateShellProps = {
   signOutAction: () => Promise<void>;
   /** State of the signed-in account menu (from the controller). */
   accountMenu: AccountMenuProps['menu'];
-  /** The copyright year, read on the server so it does not differ between server and browser render. */
-  year: number;
+  /**
+   * The copyright line, worded on the server: the same in both renders, and formatting a first message in the browser
+   * loads its locale data, a third of this shell's hydration time (AIV-P5-006).
+   */
+  copyright: string;
   /** The footer's theme switch (a server-rendered element, as it reads the theme cookie). */
   themeControl: ReactNode;
   children: ReactNode;
@@ -34,7 +37,7 @@ export function CandidateShell({
   pathname,
   signOutAction,
   accountMenu,
-  year,
+  copyright,
   themeControl,
   children,
 }: CandidateShellProps) {
@@ -125,7 +128,7 @@ export function CandidateShell({
           ...footerLinks.map(({ key, href }) => ({ label: t(`footer.${key}`), href })),
           ...policyLinks.map(({ key, href }) => ({ label: footer(key), href })),
         ]}
-        copyright={footer('copyright', { year })}
+        copyright={copyright}
         residency={footer('residency')}
         themeControl={themeControl}
       />

@@ -103,7 +103,7 @@ const modules = () => {
     jobs,
     undefined,
     undefined,
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
   );
   return { workspaces, jobs, assessment, evidence: createEvidence(workspaces, audit) };
 };
@@ -138,7 +138,7 @@ const dashboardOf = async (workspaceId: string) => {
     jobs,
     undefined,
     createCandidateJobResolver(jobs),
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
     undefined,
     undefined,
     undefined,

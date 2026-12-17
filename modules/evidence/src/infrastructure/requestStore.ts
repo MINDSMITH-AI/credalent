@@ -1,3 +1,4 @@
+import { anyOf } from '@credalent/db/any-of';
 import { DbQueryError, type Tx } from '@credalent/db/client';
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { EvidenceError } from '../domain/evidence.ts';
@@ -123,9 +124,10 @@ export function requestStore(tx: Tx): RequestStore {
         );
       return row ? withItems(row) : null;
     },
-    openForJob: (workspaceId, jobId) =>
+    openForJobs: (workspaceId, jobIds) =>
       tx
         .select({
+          jobId: request.jobId,
           id: request.id,
           candidateId: request.candidateId,
           status: request.status,
@@ -133,7 +135,7 @@ export function requestStore(tx: Tx): RequestStore {
           followUpsSent: request.followUpsSent,
         })
         .from(request)
-        .where(and(eq(request.workspaceId, workspaceId), eq(request.jobId, jobId), ne(request.status, 'closed'))),
+        .where(and(eq(request.workspaceId, workspaceId), anyOf(request.jobId, jobIds), ne(request.status, 'closed'))),
     async loginCappedSource(workspaceId, candidateId) {
       const reads = await tx
         .select()

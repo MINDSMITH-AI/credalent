@@ -97,6 +97,10 @@ export async function sessionLimits(userId: string): Promise<SessionLimits | nul
 /** The zone the workspace's times are shown in (AIV-P1-353); a time is never shown in the machine's or the browser's zone. */
 export const workspaceTimeZone = async (ctx: WorkspaceContext) => (await getWorkspaces().getSettings(ctx)).timeZone;
 
+// Once per page render, which opens several contexts; React's cache keeps nothing after it, nor in a server action.
+// SAFETY: which workspace only. `withWorkspace` still checks the membership and role in every context's own transaction.
+const activeWorkspaceOf = cache((userId: string) => getWorkspaces().activeWorkspace(userId));
+
 /**
  * Runs `fn` in the signed-in user's active workspace. No session renders the 401 page; no active workspace yet gives
  * null; not an active member there (removed, forged) renders the 403 page.
@@ -104,7 +108,7 @@ export const workspaceTimeZone = async (ctx: WorkspaceContext) => (await getWork
 export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<{ value: T } | null> {
   const userId = await getSessionUserId();
   if (!userId) unauthorized();
-  const workspaceId = await getWorkspaces().activeWorkspace(userId);
+  const workspaceId = await activeWorkspaceOf(userId);
   if (!workspaceId) return null;
   // Opaque ids only on telemetry (AGENTS.md 1.2): the workspace, never the user's email.
   annotateSpan({ 'workspace.id': workspaceId });

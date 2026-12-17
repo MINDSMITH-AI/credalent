@@ -12,10 +12,17 @@ const fake = vi.hoisted(() => ({
   requests: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
   rubric: vi.fn(async (..._args: unknown[]) => ({ competencies: [{ id: 'c1', name: 'Test automation design' }] })),
 }));
+/** A batched read (AIV-P1-574) answered job by job, so each test still says what one job returns. */
+const forJobs = vi.hoisted(
+  () => async (read: (ctx: unknown, jobId: string) => unknown, c: unknown, ids: readonly string[]) =>
+    new Map(await Promise.all(ids.map(async (id) => [id, await read(c, id)] as const))),
+);
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({
-  getJobs: () => ({ listJobs: fake.jobs }),
-  getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
+  getJobs: () => ({
+    listJobs: fake.jobs,
+    listApprovedRubrics: (c: unknown, ids: string[]) => forJobs(fake.rubric, c, ids),
+  }),
 }));
 // AIV-P1-527: Fatima has three live applications and a removed one, in any job.
 const ofPeople = vi.hoisted(() =>
@@ -24,11 +31,22 @@ const ofPeople = vi.hoisted(() =>
   ),
 );
 vi.mock('@/server/intake', () => ({
-  getIntake: () => ({ listNewApplications: fake.list, listApplicationsOfPeople: ofPeople }),
+  getIntake: () => ({
+    listNewApplicationsForJobs: (c: unknown, ids: string[]) => forJobs(fake.list, c, ids),
+    listApplicationsOfPeople: ofPeople,
+  }),
 }));
-vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listFirstPasses: fake.firstPasses }) }));
+vi.mock('@/server/assessment', () => ({
+  getAssessment: () => ({
+    listFirstPassesForJobs: (c: unknown, ids: string[]) => forJobs(fake.firstPasses, c, ids),
+  }),
+}));
 vi.mock('@/server/evidence', () => ({
-  getEvidence: () => ({ listCvStatuses: fake.cvs, listOpenRequests: fake.requests }),
+  getEvidence: () => ({
+    listCvStatusesForJobs: (c: unknown, of: Map<string, string[]>) =>
+      forJobs((each, id) => fake.cvs(each, id, of.get(id)), c, [...of.keys()]),
+    listOpenRequestsForJobs: (c: unknown, ids: string[]) => forJobs(fake.requests, c, ids),
+  }),
 }));
 vi.mock('@credalent/observability', () => ({ log: { error: vi.fn() } }));
 

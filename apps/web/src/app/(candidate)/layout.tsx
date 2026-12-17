@@ -21,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CandidateLayout({ children }: { children: ReactNode }) {
   candidateSite();
   const intl = await intlConfig(defaultLocale, defaultTimeZone);
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
   const signedIn = (await getCandidateSessionUserId()) !== null;
   return (
     <CandidateSite
@@ -28,7 +29,7 @@ export default async function CandidateLayout({ children }: { children: ReactNod
       signedIn={signedIn}
       signOutAction={candidateSignOut}
       // shortcut: the year is read from the system clock here; take it from the Clock port when the web app has one.
-      year={new Date().getUTCFullYear()}
+      copyright={t('publicShell.footer.copyright', { year: new Date().getUTCFullYear() })}
       themeControl={<ThemeControl />}
     >
       {children}

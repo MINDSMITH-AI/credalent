@@ -1,6 +1,7 @@
 import type { PublicJob } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
-import { jobsHref, jobsListView, parseJobsQuery, postedDaysAgo, PAGE_SIZE } from './jobs-list.ts';
+import { jobsHref, jobsListView, postedDaysAgo, PAGE_SIZE } from './jobs-list.ts';
+import { parseJobsQuery } from './jobs-query.ts';
 
 const day = (n: number) => new Date(Date.UTC(2026, 10, 19 - n, 9));
 const job = (title: string, jobType: string, location: string, postedDaysBack: number, skills: string[] = []) =>

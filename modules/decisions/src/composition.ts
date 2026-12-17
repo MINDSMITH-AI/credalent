@@ -50,7 +50,7 @@ export const PACK_SUMMARY_QUEUE = 'assessment';
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createDecisions(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'getSettings'>,
-  jobs: Pick<JobsContract, 'getJob' | 'holdOpen'>,
+  jobs: Pick<JobsContract, 'getJob' | 'jobsFor' | 'holdOpen'>,
   assessment: Pick<AssessmentContract, 'listRanking' | 'getLatestAssessment'>,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
@@ -101,6 +101,7 @@ export function createDecisions(
         job && { jobId: job.id, clientId: job.clientId, hiringOwnerUserId: job.hiringOwnerUserId, stage: job.stage }
       );
     },
+    jobsFor: (ctx, action, jobIds) => jobs.jobsFor(ctx, action, jobIds),
     ranking: async (ctx, jobId) => {
       const ranking = await assessment.listRanking(ctx, jobId);
       return ranking.status === 'ranked'

@@ -18,7 +18,7 @@ import { ForbiddenError, type Action, type InWorkspace, type WorkspaceContext } 
 import { z } from 'zod';
 import type { RecordedView } from '../domain/calibration.ts';
 import { reweighed, type WeightChange } from '../domain/reweigh.ts';
-import { rank, type Ports } from './assessment.ts';
+import { currentApplicants, rank, type Ports } from './assessment.ts';
 import type { CalibrationStore } from './calibration.ts';
 import { unusable } from './explain.ts';
 
@@ -141,7 +141,7 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
   /** The job's results of its current applicants, as `listRanking` ranks them. */
   const results = async (ctx: WorkspaceContext, jobId: string) => {
     const all = await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId);
-    const current = applicants && new Set(await applicants(ctx.tx, ctx.workspaceId, jobId));
+    const current = await currentApplicants(applicants, ctx, jobId);
     return current ? all.filter((r) => current.has(r.candidateId)) : all;
   };
 

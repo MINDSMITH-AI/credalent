@@ -63,7 +63,7 @@ describe('JobCard (AIV-P1-375)', () => {
   });
 
   it('AIV-P3-017: a job with a close day ends its last line with it', () => {
-    show({ applicationsCloseOn: '2026-12-31' });
+    show({ applicationsCloseOn: new Date('2026-12-31T12:00:00Z') });
     expect(
       screen.getByText('AI and LLM engineering · Posted 6 days ago · Applications close 31 December 2026'),
     ).toBeDefined();

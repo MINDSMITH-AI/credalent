@@ -1,3 +1,4 @@
+import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, count, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import type { CvParseStore } from '../application/cvParse.ts';
@@ -101,14 +102,16 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .selectDistinctOn([cvParse.candidateId], {
           candidateId: cvParse.candidateId,
           sourceId: cvParse.sourceId,
-          fileId: source.blobFileId,
+          // One primary key lookup each: joined, a read for a whole workspace's candidates scans every workspace's sources.
+          fileId: sql<
+            string | null
+          >`(select cv.blob_file_id from ${source} as cv where cv.workspace_id = ${workspaceId} and cv.id = ${cvParse.sourceId})`,
           status: cvParse.status,
           requestedAt: cvParse.requestedAt,
           linksNotRead: cvParse.linksNotRead,
         })
         .from(cvParse)
-        .innerJoin(source, and(eq(source.workspaceId, cvParse.workspaceId), eq(source.id, cvParse.sourceId)))
-        .where(and(eq(cvParse.workspaceId, workspaceId), inArray(cvParse.candidateId, candidateIds)))
+        .where(and(eq(cvParse.workspaceId, workspaceId), anyOf(cvParse.candidateId, candidateIds)))
         // Source ids are UUIDv7, so the greatest is the newest CV.
         .orderBy(cvParse.candidateId, desc(cvParse.sourceId));
       return rows;

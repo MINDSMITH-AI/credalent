@@ -1,7 +1,7 @@
 // The only public surface of @credalent/jobs (ADR-002).
 import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import type { Action, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 import type { DetectDomainInput, DomainDetection } from '../application/detect-domain.ts';
@@ -18,9 +18,11 @@ import type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview } from '
 import type { ListedLibrarySkill, ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
+  ApprovedRubricNames,
   Connector,
   CreateJobInput,
   CreateJobWithDraftRubricInput,
+  JobAccess,
   PublishJobInput,
   SaveRubricInput,
 } from '../application/jobs.ts';
@@ -262,9 +264,11 @@ export type {
   WorkPattern,
 } from '../domain/job.ts';
 export type {
+  ApprovedRubricNames,
   Connector,
   CreateJobInput,
   CreateJobWithDraftRubricInput,
+  JobAccess,
   PublishJobInput,
   SaveRubricInput,
 } from '../application/jobs.ts';
@@ -404,6 +408,17 @@ export interface JobsContract {
   updateJobDetails(ctx: WorkspaceContext, jobId: string, details: JobDetails): Promise<void>;
   /** The job, or null when it does not exist or the context's job scope does not reach it. Every role. */
   getJob(ctx: WorkspaceContext, jobId: string): Promise<Job | null>;
+  /**
+   * Of `jobIds`, those the context may see, by id, each authorised for `action` (AIV-P1-574): what the other modules'
+   * batched reads check their jobs with, in one query. A job of another workspace, or outside the context's job scope,
+   * is left out, so nothing says it exists. Keyed by the stored id, in lower case; `ForbiddenError` when one is visible and the role may not take `action`.
+   */
+  jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<Map<string, JobAccess>>;
+  /**
+   * The approved rubric's version id and competency names of each of `jobIds` the context may see, by job id, in one
+   * query; a job with none is absent. Every role; job-scoped roles for their granted jobs only.
+   */
+  listApprovedRubrics(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, ApprovedRubricNames>>;
   /** The jobs the context may see, oldest first. Every role; job-scoped roles get their granted jobs only. */
   listJobs(ctx: WorkspaceContext): Promise<Job[]>;
   /** The Jobs list rows: `listJobs` with each job's rubric state, next action, and what is not yet available. */

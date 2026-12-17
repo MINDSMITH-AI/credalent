@@ -284,12 +284,14 @@ describe('A candidate merged into another leaves the ranking and its count (AIV-
     storeFor: () =>
       ({
         listForJob: async () => results,
-        interviewChangesForJob: async () => [],
+        interviewChangesForJobs: async () => [],
+        listForJobs: async () => results,
         assessedOnVersions: async () => new Map([[JOB, ['daniel', 'sara']]]),
       }) as never,
     authorize: async () => {},
     rankingJob: async () => ({ resource: { jobId: JOB, clientId: null }, approvedVersionId: 'rubric-v2' }),
-    applicants: async () => ['sara'],
+    rankingJobs: async () => new Map([[JOB, { approvedVersionId: 'rubric-v2' }]]),
+    applicants: async () => new Map([[JOB, new Set(['sara'])]]),
   } as unknown as Ports);
 
   // SAFETY: mutation check: counted assessedOnVersions without the applicants filter in countAssessed -> this test failed (2, not 1)
@@ -297,6 +299,11 @@ describe('A candidate merged into another leaves the ranking and its count (AIV-
     const ranking = await useCases.listRanking(ctx, JOB);
     expect(ranking.status === 'ranked' && ranking.rows.map((r) => r.candidateId)).toEqual(['sara']);
     expect(await useCases.countAssessed(ctx, [JOB])).toEqual({ [JOB]: 1 });
+    // AIV-P1-574: for several jobs at once, listApplicantRankings says the same; listRankings keeps him.
+    // SAFETY: mutation check: ignored the applicants in `rankings` -> this test failed (Daniel ranked)
+    expect(await useCases.listApplicantRankings(ctx, [JOB])).toEqual({ [JOB]: ranking });
+    const all = (await useCases.listRankings(ctx, [JOB]))[JOB];
+    expect(all?.status === 'ranked' && all.rows.map((r) => r.candidateId)).toEqual(['sara', 'daniel']);
   });
 });
 
@@ -315,10 +322,12 @@ describe("My desk's rankings for every job, from one read (AIV-P1-266)", () => {
       }) as never,
     authorize: async () => {},
     // Faisal is granted Dune's job and the draft job; the jobs module hides the Senior AI Engineer job from him.
-    rankingJob: async (_ctx: unknown, jobId: string) =>
-      jobId === JOB
-        ? null
-        : { resource: { jobId, clientId: null }, approvedVersionId: jobId === DUNE ? 'rubric-v2' : null },
+    rankingJobs: async (_ctx: unknown, _action: string, jobIds: readonly string[]) =>
+      new Map(
+        jobIds
+          .filter((jobId) => jobId !== JOB)
+          .map((jobId) => [jobId, { approvedVersionId: jobId === DUNE ? 'rubric-v2' : null }]),
+      ),
   } as unknown as Ports);
 
   it('reads every visible job in one query and returns only the jobs the member may see', async () => {

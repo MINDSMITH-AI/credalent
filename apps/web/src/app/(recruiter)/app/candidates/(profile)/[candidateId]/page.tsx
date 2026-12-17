@@ -12,6 +12,7 @@ import { loadRequestStatus } from '@/features/evidence-requests/services/loadReq
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { liveRows } from '@/features/ranking/domain/ranking.ts';
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
+import { noAccessMetadata } from '@/features/status-page/components/InAppNotFound.tsx';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
 import { cache, Suspense } from 'react';
@@ -35,7 +36,9 @@ export const generateMetadata = async ({
   const { candidateId } = await params;
   const { job } = await searchParams;
   if (typeof job === 'string') {
-    if ((await profileOnce(candidateId, job)) === 'notFound') notFound();
+    const profile = await profileOnce(candidateId, job);
+    if (profile === 'notFound') notFound();
+    if (profile === 'forbidden') return noAccessMetadata();
   } else if (!z.uuid().safeParse(candidateId).success || (await rolesOnce(candidateId))?.jobs.length === 0) notFound();
   return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidateProfile.title') };
 };

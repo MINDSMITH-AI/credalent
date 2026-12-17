@@ -20,7 +20,13 @@ beforeAll(async () => {
 
 const renderSite = (signedIn: boolean, children = <p>Page body</p>) =>
   render(
-    <CandidateSite intl={intl} signedIn={signedIn} signOutAction={signOut} year={2026} themeControl={null}>
+    <CandidateSite
+      intl={intl}
+      signedIn={signedIn}
+      signOutAction={signOut}
+      copyright="© 2026 Credalent"
+      themeControl={null}
+    >
       {children}
     </CandidateSite>,
   );

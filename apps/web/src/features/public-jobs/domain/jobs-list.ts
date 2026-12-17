@@ -1,6 +1,5 @@
 // The public jobs list (AIV-P3-004): search, filter chips and paging over the open jobs, all from the URL.
 import type { PublicJob } from '@credalent/jobs';
-import { z } from 'zod';
 
 /** The chip each job type counts under; a job type not listed counts under "all" only. */
 // shortcut: the chips group catalogue version 1's job types by key; give job types a family in the catalogue when an
@@ -25,10 +24,13 @@ export type Family = (typeof FAMILIES)[number];
 // facets once more cities list jobs.
 export const CITIES = { dubai: 'Dubai', abu_dhabi: 'Abu Dhabi', riyadh: 'Riyadh' } as const;
 export type City = keyof typeof CITIES;
-const CITY_KEYS = Object.keys(CITIES) as City[];
+export const CITY_KEYS = Object.keys(CITIES) as City[];
 
 /** The two separate filters: function (job family) and location. "all" leaves that filter off. */
 export type Filters = { family: Family | 'all'; city: City | 'all' };
+
+/** The list URL's query, validated by parseJobsQuery (jobs-query.ts). */
+export type JobsQuery = Filters & { q: string; page: number };
 
 export const PAGE_SIZE = 20;
 
@@ -40,26 +42,6 @@ export const candidateEvidenceText = (
   c: { name: string; candidateEvidence: string | null },
   fallback: (name: string) => string,
 ) => c.candidateEvidence?.trim() || fallback(c.name);
-
-/** The URL's query, validated (AGENTS.md 3.7): anything unknown falls back to the full first page. */
-export const jobsQuery = z.object({
-  q: z.string().trim().max(100).catch(''),
-  family: z.enum(['all', ...FAMILIES]).catch('all'),
-  city: z.enum(['all', ...CITY_KEYS]).catch('all'),
-  page: z.coerce.number().int().min(1).catch(1),
-});
-export type JobsQuery = z.infer<typeof jobsQuery>;
-
-/** Next.js searchParams can repeat a key; the first value counts. */
-export const parseJobsQuery = (params: Record<string, string | string[] | undefined>): JobsQuery => {
-  const first = (key: string) => [params[key]].flat()[0] ?? '';
-  return jobsQuery.parse({
-    q: first('q'),
-    family: first('family'),
-    city: first('city'),
-    page: first('page') || 1,
-  });
-};
 
 const matchesSearch = (job: PublicJob, q: string) => {
   const needle = q.toLocaleLowerCase('en');
@@ -142,5 +124,5 @@ export type JobCardData = {
   jobTypeLabel: string;
   postedDays: number;
   /** The last day applications are taken (AIV-P3-017); null for no limit. */
-  applicationsCloseOn: string | null;
+  applicationsCloseOn: Date | null;
 };
