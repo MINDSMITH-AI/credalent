@@ -459,7 +459,7 @@ describe('AIV-P1-574: the pages read in batches', () => {
     { name: 'Inbox', open: () => page('inbox'), limit: 50 },
     {
       name: 'Candidates, live view',
-      open: () => page('candidates', { searchParams: Promise.resolve({}) }),
+      open: () => page('candidates/(list)', { searchParams: Promise.resolve({}) }),
       limit: 50,
     },
     { name: 'the recruiter layout', open: layout, limit: 50 },
