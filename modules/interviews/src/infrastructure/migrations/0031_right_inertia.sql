@@ -1,0 +1,1 @@
+CREATE INDEX "time_offers_workspace_idx" ON "interviews"."time_offers" USING btree ("workspace_id");
