@@ -438,12 +438,15 @@ describe('Scenario: A table wider than its box can be scrolled by keyboard', () 
     expect(screen.queryByRole('region')).toBeNull();
   });
 
-  // mutation check: removed tabIndex and aria-label from the box's JSX -> this test failed (bare scroll box in the server HTML)
-  it('has its tab stop, role and name in the server HTML, before any script runs', () => {
+  // mutation check: removed tabIndex from the box's JSX -> this test failed (bare scroll box in the server HTML)
+  it('has its tab stop, and no landmark, in the server HTML, before any script runs', () => {
     const html = renderToString(
       <DataTable caption="Applications" columns={columns} rows={inbox} getRowId={(r) => r.id} emptyMessage="None" />,
     );
-    expect(html).toMatch(/<section[^>]*tabindex="0"[^>]*aria-label="Applications"/);
+    expect(html).not.toContain('role="region"');
+    expect(html).toMatch(
+      /<div[^>]*tabindex="0"[^>]*class="relative min-h-0 overflow-auto"|<div[^>]*class="relative min-h-0 overflow-auto"[^>]*tabindex="0"/,
+    );
   });
 
   // mutation check: dropped the callback's dependency on the caption -> this test failed (the removed region came back)

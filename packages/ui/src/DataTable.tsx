@@ -121,6 +121,7 @@ export function DataTable<Row>({
           !box.querySelector('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
         for (const [name, value] of [
           ['tabindex', '0'],
+          ['role', 'region'],
           ['aria-label', caption],
         ] as const)
           if (scrolls) box.setAttribute(name, value);
@@ -291,11 +292,12 @@ export function DataTable<Row>({
         />
       ) : (
         // Positioned, so a visually hidden (absolute) label inside stays in the clip and never widens the page.
-        // tabIndex and name (a named <section> is a region) are in the server HTML too, so the box is reachable before hydration; the ref callback
-        // removes them when the box fits or holds controls of its own (React never re-adds an unchanged prop, and a changed
-        // caption re-runs the callback, which removes them again).
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region needs a tab stop (WCAG 2.1.1)
-        <section ref={focusWhenScrolling} tabIndex={0} aria-label={caption} className="relative min-h-0 overflow-auto">
+        // The tab stop is in the server HTML too, so axe and keyboard users reach the box before hydration; a region
+        // role and name are not (a landmark named as its section would repeat it, axe landmark-unique), and the ref
+        // callback adds them while the box scrolls and removes the tab stop when it fits or holds controls of its own.
+        // React never re-adds an unchanged prop, and a changed caption re-runs the callback.
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable box needs a tab stop (WCAG 2.1.1)
+        <div ref={focusWhenScrolling} tabIndex={0} className="relative min-h-0 overflow-auto">
           {/* data-dense: the one place a compact button is 36px (with a fine pointer). */}
           <table
             data-dense
@@ -386,7 +388,7 @@ export function DataTable<Row>({
               ))
             )}
           </table>
-        </section>
+        </div>
       )}
       {footer && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-meta text-text-2">
