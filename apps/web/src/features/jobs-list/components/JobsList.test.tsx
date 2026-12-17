@@ -61,6 +61,7 @@ const ready = (rows: JobRow[], more: Partial<Extract<JobsListView, { status: 're
   total: rows.length,
   filter: 'active',
   counts: { active: rows.length, drafts: 0, closed: 0 },
+  action: { all: rows.length, jobs: 0, things: 0 },
   onFilterChange: () => {},
   rows,
   clients: null,
@@ -116,6 +117,13 @@ describe('AIV-P1-507 Scenario: The jobs list draws a card per job', () => {
     cleanup();
     show(ready([qa({ step: null })]));
     expect(card('QA Automation Engineer').getByText('Decisions recorded')).toBeTruthy();
+  });
+
+  it('AIV-P1-527: the header line counts jobs and what waits on me', () => {
+    show(ready([qa({}), qa({}), qa({})], { action: { all: 3, jobs: 2, things: 14 } }));
+    expect(screen.getByText('All 3')).toBeTruthy();
+    expect(screen.getByText('Needs your action 2')).toBeTruthy();
+    expect(screen.getByText('14 things to do across 2 jobs')).toBeTruthy();
   });
 
   it('the tabs are Active, Drafts and Closed with their counts', () => {

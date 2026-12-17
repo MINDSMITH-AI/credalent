@@ -14,7 +14,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
@@ -135,8 +135,7 @@ const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
 const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
 const box = (page: Page, name: string) => table(page).getByRole('checkbox', { name: `Select ${name}` });
-// A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
-const tick = (page: Page, name: string) => expect(() => box(page, name).check({ timeout: 1000 })).toPass();
+const tick = (page: Page, name: string) => tickBox(box(page, name));
 
 /** The ranking's first page: 6 of the 30 rows, the assessed ones first (AIV-P1-322, AIV-P1-551 pages at 6). */
 async function openRanking(page: Page) {

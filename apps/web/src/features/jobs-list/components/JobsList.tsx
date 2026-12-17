@@ -5,6 +5,7 @@
 // - An agency's client filter (AIV-P1-056) and the card stack below 640 px are kept; the artboard draws neither.
 // - Active, Drafts and Closed are tabs in the shared Toolbar under the assistant strip (the page system, AIV-P1-530),
 //   and the two definition links of AIV-P1-383 are gone (owner, 13 Dec 2026, AIV-P1-525).
+// - A header line next to the tabs counts jobs and what waits on the member (AIV-P1-527); the artboard has none.
 // - The assistant strip names what an agent can do in plain words, not the artboard's tool ids (owner, 13 Dec 2026).
 // - The assistant strip is drawn for members who may ask (admins and recruiters); its question opens the Ask Credalent
 //   drawer.
@@ -37,6 +38,8 @@ export type JobsListView =
       total: number;
       filter: JobFilter;
       counts: Record<JobFilter, number>;
+      /** The action total over the listed jobs (AIV-P1-527): all jobs, jobs needing the member, and their items. */
+      action: { all: number; jobs: number; things: number };
       onFilterChange: (filter: JobFilter) => void;
       /** An agency's clients for the client filter; null for an in-house team (AIV-P1-056). */
       clients: ClientOption[] | null;
@@ -115,18 +118,26 @@ export function JobsList({
               />
             }
             end={
-              view.clients &&
-              view.clients.length > 0 && (
-                <ToolbarSelect
-                  label={t('clientFilter')}
-                  value={view.client}
-                  onValueChange={view.onClientChange}
-                  options={[
-                    { value: '', label: t('allClients') },
-                    ...view.clients.map(({ id, name }) => ({ value: id, label: name })),
-                  ]}
-                />
-              )
+              <>
+                <p className="flex flex-wrap items-center gap-x-3 text-body">
+                  <span>{t('action.all', { count: view.action.all })}</span>
+                  <span>{t('action.needs', { count: view.action.jobs })}</span>
+                  {view.action.jobs > 0 && (
+                    <span>{t('action.things', { things: view.action.things, jobs: view.action.jobs })}</span>
+                  )}
+                </p>
+                {view.clients && view.clients.length > 0 && (
+                  <ToolbarSelect
+                    label={t('clientFilter')}
+                    value={view.client}
+                    onValueChange={view.onClientChange}
+                    options={[
+                      { value: '', label: t('allClients') },
+                      ...view.clients.map(({ id, name }) => ({ value: id, label: name })),
+                    ]}
+                  />
+                )}
+              </>
             }
           />
         )}

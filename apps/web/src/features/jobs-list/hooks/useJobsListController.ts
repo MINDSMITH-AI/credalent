@@ -1,6 +1,7 @@
 import { useAskAssistant } from '@/features/assistant';
 import { useSearchParams } from 'next/navigation';
 import {
+  actionTotals,
   filterByClient,
   filterCounts,
   filterJobs,
@@ -27,6 +28,7 @@ export function useJobsListController(rows: JobRow[], clients: ClientOption[] | 
     status: 'ready' as const,
     filter,
     counts: filterCounts(scoped),
+    action: actionTotals(scoped),
     total: rows.length,
     rows: filterJobs(scoped, filter),
     onFilterChange: (next: JobFilter) => replaceInUrl('filter', next === 'active' ? '' : next),

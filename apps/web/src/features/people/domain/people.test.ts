@@ -45,6 +45,17 @@ describe('toPeople', () => {
     ]);
   });
 
+  it('AIV-P1-527: "In N jobs" is the live applications everywhere, on every tab, never fewer than the jobs listed', () => {
+    const jobs = [
+      { ...ai, rows: [row('sara', 'Sara Al Qahtani', 68)] },
+      { ...backend, rows: [row('sara', 'Sara Al Qahtani', 46)] },
+    ];
+    const data = toPeople(jobs, { sara: 3 });
+    expect(data.people[0]?.liveJobs).toBe(3);
+    expect(peopleOnTab(data, 'j-be')[0]?.liveJobs).toBe(3);
+    expect(toPeople(jobs, { sara: 1 }).people[0]?.liveJobs).toBe(2);
+  });
+
   // mutation check: ranked every pack member above every stage -> this test failed (Arjun before Karim's Round 2 shortlist)
   it('puts people in a shortlist pack before people only assessed, then the higher evidence score', () => {
     const data = toPeople([
@@ -89,7 +100,7 @@ describe('toPeople', () => {
   });
 
   it('has no rows and no tabs with no assessed people', () => {
-    expect(toPeople([{ ...ai, rows: [] }])).toEqual({ jobs: [], people: [] });
+    expect(toPeople([{ ...ai, rows: [] }])).toEqual({ jobs: [], live: {}, people: [] });
   });
 });
 

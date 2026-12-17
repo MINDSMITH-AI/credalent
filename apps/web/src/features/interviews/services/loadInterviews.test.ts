@@ -371,6 +371,15 @@ describe('countOngoingInterviews (the sidebar count)', () => {
     expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
   });
 
+  it('AIV-P1-527: a panel guest’s own overdue scorecard counts once for the guest, and not once it is submitted', async () => {
+    inWorkspace();
+    const primary = interview({ id: 'p', status: 'scorecard_due', interviewerUserId: CPO });
+    fake.list.mockResolvedValue([primary, interview({ id: 'g', status: 'scorecard_due' })]);
+    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
+    fake.list.mockResolvedValue([primary, interview({ id: 'g', status: 'completed' })]);
+    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 0 });
+  });
+
   it('a failed read gives no count, never a made-up one, and logs no detail of the error', async () => {
     const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     inWorkspace();

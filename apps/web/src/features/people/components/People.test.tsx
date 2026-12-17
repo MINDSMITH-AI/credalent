@@ -79,10 +79,28 @@ describe('People', () => {
   });
 
   it('shows the empty state with "Add a job" and no tabs', () => {
-    show(view({ jobs: [], people: [] }));
+    show(view({ jobs: [], live: {}, people: [] }));
     expect(screen.getByText('No one in a live process yet')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add a job' }).getAttribute('href')).toBe('/app/jobs/new');
     expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
+  it('AIV-P1-527: a live job Candidates leaves out (a closed job, say) is counted, never explained, and a chip with nothing to open is plain', async () => {
+    const [base] = data.people;
+    if (!base) throw new Error('no row');
+    show(
+      view(data, {
+        rows: [
+          { ...base, liveJobs: 3 },
+          { ...base, personId: 'p-lone', others: [], liveJobs: 2 },
+        ],
+      }),
+    );
+    const [first, lone] = screen.getAllByRole('row').slice(1);
+    await userEvent.click(within(first as HTMLElement).getByText('In 3 jobs'));
+    expect(within(first as HTMLElement).getByText('1 more job')).toBeTruthy();
+    expect((lone as HTMLElement).querySelector('details')).toBeNull();
+    expect(within(lone as HTMLElement).getByText('In 2 jobs')).toBeTruthy();
   });
 
   it('lists a person in two jobs once, with "In 2 jobs" opening the other job', async () => {

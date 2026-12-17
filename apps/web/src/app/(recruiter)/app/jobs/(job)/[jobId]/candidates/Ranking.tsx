@@ -17,6 +17,7 @@ import { needingEvidence } from '@/features/ranking/domain/simple.ts';
 import { useChooseController } from '@/features/ranking/hooks/useChooseController.ts';
 import { useDuplicatesController } from '@/features/ranking/hooks/useDuplicatesController.ts';
 import { usePackController } from '@/features/ranking/hooks/usePackController.ts';
+import { useRunFirstPassController } from '@/features/ranking/hooks/useRunFirstPassController.ts';
 import { useRankingController } from '@/features/ranking/hooks/useRankingController.ts';
 import { dropInviteFromUrl } from '@/features/ranking/services/selectionUrl.ts';
 import { RemoveFromJob, useRemoveFromJobController } from '@/features/remove-from-job';
@@ -44,6 +45,9 @@ export function Ranking({
   );
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const removal = useRemoveFromJobController();
+  const firstPass = useRunFirstPassController();
+  // Open only while that row still offers it: a person scored meanwhile leaves no preview to hold the primary.
+  const firstPassOpen = data.rows.some((row) => row.firstPass && row.firstPass.candidateId === firstPass.openFor);
   // Removed applications (AIV-P1-465) leave the summary and its counts; the table's Stage filter shows them.
   const live = liveRows(data.rows);
   const target = (row: (typeof data.rows)[number]) => ({
@@ -76,6 +80,7 @@ export function Ranking({
     choose.onCancel();
     pack.onCancel();
     removal.onCancel();
+    firstPass.onCancel();
     void openRequest?.(rows);
   };
   const summaryRequest: SummaryRequest | undefined = !openRequest
@@ -100,7 +105,11 @@ export function Ranking({
           skills={data.competencies?.length}
           // One primary button per view: while a preview is open, its Confirm is (AIV-P1-332).
           primary={
-            choose.preview === null && pack.preview === null && request.status === 'idle' && removal.preview === null
+            choose.preview === null &&
+            pack.preview === null &&
+            request.status === 'idle' &&
+            removal.preview === null &&
+            !firstPassOpen
           }
           onAsk={ask ?? undefined}
         />
@@ -115,6 +124,7 @@ export function Ranking({
                 ...choose,
                 onPreview: (ids) => {
                   removal.onCancel();
+                  firstPass.onCancel();
                   choose.onPreview(ids);
                 },
               }
@@ -126,6 +136,7 @@ export function Ranking({
                 ...pack,
                 onPreview: (ids) => {
                   removal.onCancel();
+                  firstPass.onCancel();
                   pack.onPreview(ids);
                 },
               }
@@ -136,6 +147,7 @@ export function Ranking({
             ? {
                 onPreview: (ids) => {
                   removal.onCancel();
+                  firstPass.onCancel();
                   openRequest(data.rows.filter((row) => ids.includes(row.id)));
                 },
                 onCancel: request.onCancel,
@@ -145,6 +157,21 @@ export function Ranking({
         }
         // A row offers "Try again" only where the server put a retry on its CV (admins and recruiters).
         retry={retry}
+        firstPass={
+          data.rows.some((row) => row.firstPass)
+            ? {
+                ...firstPass,
+                onOpen: (person) => {
+                  // One preview at a time: one Confirm button in the view (AGENTS.md 4).
+                  choose.onCancel();
+                  pack.onCancel();
+                  request.onCancel();
+                  removal.onCancel();
+                  firstPass.onOpen(person);
+                },
+              }
+            : undefined
+        }
         remove={
           data.canRemove
             ? {
@@ -153,6 +180,7 @@ export function Ranking({
                   choose.onCancel();
                   pack.onCancel();
                   request.onCancel();
+                  firstPass.onCancel();
                   removal.onOpen([target(row)]);
                 },
                 onRestore: (row) => removal.onRestore(target(row)),

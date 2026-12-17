@@ -1,5 +1,5 @@
 import type { RankingRow } from '@credalent/assessment';
-import type { ApplicationListItem } from '@credalent/intake';
+import type { ApplicationListItem, Stage } from '@credalent/intake';
 import { describe, expect, it } from 'vitest';
 import type { Interview } from '@credalent/interviews';
 import {
@@ -11,6 +11,7 @@ import {
   inProgress,
   labelName,
   listedCount,
+  liveJobCounts,
   liveRows,
   removedRows,
   rowName,
@@ -405,6 +406,17 @@ describe('labelName', () => {
     expect(label({ name: 'Unnamed applicant', fileName: 'rana-cv.pdf' })).toBe('Name not read yet, rana-cv.pdf');
     expect(label({ name: 'Sara Al Qahtani' })).toBe('Sara Al Qahtani');
     expect(label({ name: null })).toBe('Unnamed applicant');
+  });
+});
+
+const rana = (stage: Stage) => ({ personId: 'rana', stage });
+
+describe('AIV-P1-527: liveJobCounts, the one "In N jobs" rule', () => {
+  // SAFETY: mutation check: counted every application, removed and withdrawn too -> this test failed
+  it('counts a person once per live application, leaving out removed and withdrawn ones', () => {
+    const apps = [rana('assessing'), rana('new'), rana('removed'), rana('withdrawn')];
+    expect(liveJobCounts([...apps, { personId: 'omar', stage: 'new' }])).toEqual({ rana: 2, omar: 1 });
+    expect(liveJobCounts([{ personId: 'omar', stage: 'removed' }])).toEqual({});
   });
 });
 

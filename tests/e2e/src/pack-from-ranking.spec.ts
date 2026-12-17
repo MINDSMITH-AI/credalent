@@ -18,7 +18,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expectAccessible, hydrated } from './gallery.ts';
+import { expand, expectAccessible, hydrated, tickBox } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-010, a step of J3: the recruiter builds a decision pack from the ranking, after a preview, and opens it. This
@@ -312,14 +312,8 @@ const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
 const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / });
 const row = (page: Page, name: string) =>
   page.getByRole('table', { name: 'Ranked candidates' }).getByRole('row').filter({ hasText: name });
-// A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
 const tick = (page: Page, name: string) =>
-  expect(() =>
-    page
-      .getByRole('table', { name: 'Ranked candidates' })
-      .getByRole('checkbox', { name: `Select ${name}` })
-      .check({ timeout: 1000 }),
-  ).toPass();
+  tickBox(page.getByRole('table', { name: 'Ranked candidates' }).getByRole('checkbox', { name: `Select ${name}` }));
 
 // SAFETY: mutation check: dropped clearSelection() from usePackController's onConfirm -> this test failed (3 rows stayed checked)
 // AIV-P1-165 section 13; AIV-P1-268: with no pack yet, the Decision tab is Simple mode's "Send the shortlist", whose

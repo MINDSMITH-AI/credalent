@@ -35,7 +35,7 @@ export type InboxRow = {
    * latest arrival (AIV-P1-022). */
   jobId: string;
   jobTitle: string;
-  /** How many of the workspace's jobs they have a new application on. */
+  /** How many jobs they have a live application on (AIV-P1-527): removed and withdrawn ones do not count. */
   jobs: number;
   /** In several jobs, every application came with a CV and all of them are the same CV (AIV-P1-022). */
   sameCv: boolean;
@@ -123,6 +123,7 @@ const shown = (
 export function toInbox(
   jobs: readonly InboxJob[],
   worthYourTime: <T extends { backed: number }>(rows: readonly T[]) => T[],
+  live: Readonly<Record<string, number>> = {},
 ): InboxData {
   const byPerson = new Map<string, { row: InboxRow; application: NewApplication }[]>();
   for (const job of jobs)
@@ -165,7 +166,8 @@ export function toInbox(
       return {
         ...best,
         sources: [...new Set(arrivals.map((a) => a.source))],
-        jobs: entries.length,
+        // The person's live applications in every job (AIV-P1-527), at least the new ones listed here.
+        jobs: Math.max(live[best.personId] ?? 0, entries.length),
         sameCv: entries.length > 1 && sameCv(entries.map((e) => e.application)),
         applicationIds: entries.map((e) => e.application.applicationId),
         firstPass,

@@ -1557,6 +1557,7 @@
       "open": "Open"
     },
     "inJobs": "In {count} jobs",
+    "notAssessedElsewhere": "{count, plural, one {# more job} other {# more jobs}}",
     "otherJob": "{job} · {stage} · {backed} of 100 backed by evidence · up to {upTo} if claims hold",
     "empty": "No one in a live process yet",
     "addJob": "Add a job",
@@ -1596,7 +1597,7 @@
       "closed": "{job} · Job closed",
       "unnamed": "Name not read yet",
       "noJob": "Not on a job",
-      "inJobs": "In {count} jobs",
+      "inJobs": "{count, plural, =0 {On no job now} one {In # job} other {In # jobs}}",
       "date": "{at, date, fullDate}",
       "total": "{count, plural, one {# person} other {# people}}",
       "observed": "Observed",
@@ -1816,6 +1817,11 @@
     "city": "{city} time"
   },
   "jobsList": {
+    "action": {
+      "all": "All {count}",
+      "needs": "Needs your action {count}",
+      "things": "{things, plural, one {# thing} other {# things}} to do across {jobs, plural, one {# job} other {# jobs}}"
+    },
     "add": "Add a job",
     "import": "Add CVs",
     "caption": "Jobs",
@@ -5837,6 +5843,17 @@
     },
     "archived": "Archived",
     "emptyNotAssessed": "No one is assessed for this job yet.",
+    "firstPass": {
+      "run": "Run first pass",
+      "runFor": "Run first pass for {name}",
+      "title": "Run the first pass on {name}",
+      "body": "Credalent reads their CV against the job’s scoring guide and scores only what it can cite. No one is moved, rejected or contacted.",
+      "confirm": "Run first pass",
+      "pending": "Starting…",
+      "cancel": "Cancel",
+      "failed": "The first pass could not start.",
+      "queued": "First pass started. The row updates when it is done."
+    },
     "notAssessed": {
       "count": "{count, number} not assessed yet",
       "label": "Not assessed yet"

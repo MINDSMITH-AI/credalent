@@ -199,30 +199,36 @@ describe('"Things need you today" counts every action card, the kept items too (
     expect(
       needsYou({
         you: [item('interview'), item('proof'), item('pack'), item('rubric'), item('undelivered')],
-        clientsReceived: [{ shareId: 's', job: 'j', client: 'Falcon Pay', href: '/app' }],
-        answered: [{ requestId: 'r', candidate: null, job: 'j', href: '/app', refused: 0 }],
+        clientsReceived: [{ shareId: 's', jobId: 'j1', job: 'j', client: 'Falcon Pay', href: '/app' }],
+        answered: [{ requestId: 'r', jobId: 'j1', candidate: null, job: 'j', href: '/app', refused: 0 }],
       }),
     ).toBe(7);
     expect(needsYou({ you: [], clientsReceived: [], answered: [] })).toBe(0);
   });
 
-  // AIV-P1-283 "Needs your action matches My desk": the Jobs list counts the same cards, per job.
-  it('one job’s cards: by id where the card has one, else by title, never the Inbox’s triage card', () => {
+  // AIV-P1-283 "Needs your action matches My desk": the Jobs list counts the same cards, per job, by the job's id.
+  // AIV-P1-527: namesake jobs (an open and a closed one, two open ones) share a title and never share cards; the
+  // function takes no title any more, so a title match cannot come back without changing this test's calls.
+  it('one job’s cards by id, so jobs with one title never share them, and never the Inbox’s triage card', () => {
     const ofJob = (kind: YouItem['kind'], jobId: string) => ({ ...item(kind), jobId }) as YouItem;
     const desk = {
       you: [
         ofJob('interview', 'j1'),
         ofJob('proof', 'j1'),
-        // Another job with the same title: told apart by its id.
+        ofJob('scorecard', 'j1'),
+        ofJob('undelivered', 'j1'),
+        // An open namesake and a closed one: all four share the title "j" and are told apart by id.
         ofJob('pack', 'j9'),
-        { ...item('scorecard'), job: 'other' },
+        ofJob('scorecard', 'closed-j'),
         { ...item('triage'), job: '' },
       ],
-      clientsReceived: [{ shareId: 's', job: 'j', client: 'Falcon Pay', href: '/app' }],
-      answered: [{ requestId: 'r', candidate: null, job: 'j', href: '/app', refused: 0 }],
+      clientsReceived: [{ shareId: 's', jobId: 'j1', job: 'j', client: 'Falcon Pay', href: '/app' }],
+      answered: [{ requestId: 'r', jobId: 'j9', candidate: null, job: 'j', href: '/app', refused: 0 }],
     };
-    expect(needsYouFor(desk, { id: 'j1', title: 'j' })).toBe(4);
-    expect(needsYouFor(desk, { id: 'j2', title: 'other' })).toBe(1);
+    expect(needsYouFor(desk, { id: 'j1' })).toBe(5);
+    expect(needsYouFor(desk, { id: 'j9' })).toBe(2);
+    expect(needsYouFor(desk, { id: 'closed-j' })).toBe(1);
+    expect(needsYouFor(desk, { id: 'j2' })).toBe(0);
   });
 });
 

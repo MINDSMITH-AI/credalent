@@ -17,7 +17,14 @@ vi.mock('@/server/workspace', () => ({
   workspaceTimeZone: async () => 'Asia/Dubai',
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
-vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
+// AIV-P1-527: Sara has three live applications and a removed one, in any job.
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({
+    listApplicationsForJob: fake.list,
+    listApplicationsOfPeople: async () =>
+      ['assessing', 'new', 'interview', 'removed'].map((stage) => ({ personId: 'p-sara', stage })),
+  }),
+}));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRanking: fake.ranking }) }));
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs }) }));
 // AIV-P2-007: each application's current round; none unless a test sets them.
@@ -75,6 +82,8 @@ describe('loadPeople', () => {
     expect(data?.people).toHaveLength(1);
     expect(data?.people[0]?.job).toMatchObject({ jobTitle: 'Senior AI Engineer', row: { inPack: true } });
     expect(data?.people[0]?.others.map((j) => j.jobTitle)).toEqual(['Staff Backend Engineer']);
+    // AIV-P1-527: "In N jobs" counts live applications in every job, not only the assessed ones listed.
+    expect(data?.people[0]?.liveJobs).toBe(3);
   });
 
   // SAFETY: mutation check: dropped .filter(inLiveView) in loadPeople -> this test failed (Sara listed)

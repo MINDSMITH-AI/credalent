@@ -131,6 +131,12 @@ export const filterCounts = (rows: JobRow[]) =>
     number
   >;
 
+/** The header line's figures (AIV-P1-527): every job, the jobs with something waiting on the member, and those items. */
+export const actionTotals = (rows: Pick<JobRow, 'needsYou'>[]) => {
+  const waiting = rows.filter((row) => row.needsYou > 0);
+  return { all: rows.length, jobs: waiting.length, things: waiting.reduce((sum, row) => sum + row.needsYou, 0) };
+};
+
 /**
  * An approved version in force reads "Approved"; a returned one "Returned, needs changes"; any other, sent or not, "Draft,
  * needs approval" (AIV-P1-014, RoleNew artboard), and the next action column says whether it is with the hiring owner.

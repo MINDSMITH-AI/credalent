@@ -1,6 +1,7 @@
 import 'server-only';
 import { personLabel } from '@credalent/identity';
 import type { RankingRow } from '@credalent/assessment';
+import type { Stage } from '@credalent/intake';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
@@ -9,7 +10,13 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { bandPositions, listedCount, onJobRanking, tiedRank } from '@/features/ranking/domain/ranking.ts';
+import {
+  bandPositions,
+  listedCount,
+  liveJobCounts,
+  onJobRanking,
+  tiedRank,
+} from '@/features/ranking/domain/ranking.ts';
 import {
   historyInput,
   historyView,
@@ -94,10 +101,12 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
   const result = await inActiveWorkspace(async (ctx) => {
     const jobs = await getJobs().listJobs(ctx);
     const applied: { jobId: string; title: string; fit: RoleFit }[] = [];
+    const own: { personId: string; stage: Stage }[] = [];
     for (const job of jobs) {
       const applicants = await getIntake().listApplicationsForJob(ctx, job.id);
       const applicant = applicants.find((a) => a.personId === candidateId);
       if (!applicant) continue;
+      own.push(applicant);
       const ranking = await getAssessment().listRanking(ctx, job.id);
       // The job's ranking without anyone removed (AIV-P1-465), numbered again; a removed application holds no position.
       const onJob = ranking.status === 'ranked' ? onJobRanking(ranking.rows, applicants) : [];
@@ -120,7 +129,7 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
               : { status: 'not_scored' };
       applied.push({ jobId: job.id, title: job.title, fit });
     }
-    return rolesView(candidateId, jobs.length, applied);
+    return rolesView(candidateId, jobs.length, applied, liveJobCounts(own)[candidateId] ?? 0);
   });
   return result && result.value;
 }

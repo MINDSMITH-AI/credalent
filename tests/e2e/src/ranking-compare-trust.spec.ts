@@ -13,7 +13,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 §9, §10 and §17: the ranking and the comparison as a pilot recruiter reads them, in this spec's own
@@ -164,8 +164,7 @@ const box = (page: Page, name: string) => table(page).getByRole('checkbox', { na
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
 const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
-// A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
-const tick = (page: Page, name: string) => expect(() => box(page, name).check({ timeout: 1000 })).toPass();
+const tick = (page: Page, name: string) => tickBox(box(page, name));
 
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
@@ -208,7 +207,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
   const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
   // Each name follows its avatar's initials (first and last word).
-  await expect(item('Priya Nair')).toHaveText('PNPriya NairNewAssessing the evidence…');
+  await expect(item('Priya Nair')).toHaveText('PNPriya NairNewAssessing the evidence…Run first pass');
   await expect(item('Synthetic applicant 07')).toHaveText('S0Synthetic applicant 07NewReading the CV…');
   // Everyone stays on the page (AGENTS.md 1.5): the three assessed in the table, Maria's band (20 wide on this
   // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.

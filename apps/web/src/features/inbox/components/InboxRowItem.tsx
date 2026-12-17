@@ -65,7 +65,7 @@ export function InboxRowItem({
             {t('metaLine', {
               sources: row.sources.map((source) => ts(source)).join(t('listSeparator')),
               job: row.jobTitle,
-              jobs: row.jobs,
+              jobs: row.applicationIds.length,
             })}
           </span>
           <span className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -184,7 +184,9 @@ function RestsOn({ row }: { row: InboxRow }) {
   const { restsOn } = row.firstPass;
   if (restsOn === null) return <p className="text-text-2">{t('inbox.restsOn.unavailable')}</p>;
   if (restsOn.source === 'cv_only')
-    return <p>{row.sameCv ? t('inbox.restsOn.sameCv', { count: row.jobs }) : t('inbox.restsOn.cvOnly')}</p>;
+    return (
+      <p>{row.sameCv ? t('inbox.restsOn.sameCv', { count: row.applicationIds.length }) : t('inbox.restsOn.cvOnly')}</p>
+    );
   // A line on CV text alone is a claim: labelled so, never the highlighter (AGENTS.md 1.6, DESIGN.md).
   if (restsOn.claim)
     return (

@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP } from './demo.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, tickBox } from './gallery.ts';
 
 // AIV-P1-497: the shared preview wording on the ranking's bulk previews, the theme toggle's icon and the favicon, as AP,
 // admin of "Demo" (seed.ts). The empty-file reason is uploadFile.test.ts; Send again with a corrected address is
@@ -10,7 +10,7 @@ import { expectAccessible } from './gallery.ts';
 
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
 const tick = (table: ReturnType<Page['getByRole']>, name: string) =>
-  expect(() => table.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
+  tickBox(table.getByRole('checkbox', { name: `Select ${name}` }));
 
 test('Scenario Outline: Every bulk preview on the ranking says "Nothing changes until you confirm."', async ({
   page,

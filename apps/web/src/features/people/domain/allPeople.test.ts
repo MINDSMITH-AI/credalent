@@ -31,6 +31,24 @@ describe('toAllPeopleRows', () => {
     expect(pool?.places[0]?.kind).toBe('pool');
   });
 
+  // AIV-P1-527: removed and withdrawn applications are listed, but are not in the "In N jobs" figure.
+  // SAFETY: mutation check: counted every place -> this test failed (3 instead of 2)
+  it('counts only live applications in liveJobs, and still lists the removed and withdrawn ones', () => {
+    const three = [
+      { id: 'j-a', title: 'A', closed: false, team: null, createdAt: at(1) },
+      { id: 'j-b', title: 'B', closed: false, team: null, createdAt: at(1) },
+      { id: 'j-c', title: 'C', closed: false, team: null, createdAt: at(1) },
+      { id: 'j-d', title: 'D', closed: false, team: null, createdAt: at(1) },
+    ];
+    const [row] = toAllPeopleRows(
+      [one],
+      [app('j-a', 'assessing'), app('j-b', 'interview'), app('j-c', 'removed'), app('j-d', 'withdrawn')],
+      three,
+    );
+    expect(row?.places).toHaveLength(4);
+    expect(row?.liveJobs).toBe(2);
+  });
+
   it('a person on no job has no places and no latest arrival; the order given is kept', () => {
     const other = { id: 'p-2', name: null, createdAt: at(2) };
     const rows = toAllPeopleRows([other, one], [app('j-ai', 'new', 12), app('j-old', 'new', 11)], jobs);

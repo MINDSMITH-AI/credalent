@@ -2307,3 +2307,48 @@ describe('Feature: One candidate review table (ranking redesign)', () => {
     expect(screen.getByRole('region', { name: 'Who is ahead at each stage' })).toBeTruthy();
   });
 });
+
+// AIV-P1-496: one preview and one primary button per view (AGENTS.md 4) with the row's "Run first pass".
+const withFirstPass = () => [
+  ...nine,
+  { ...unscored(10, { state: 'assessing', retry: null }, 'cv-g.pdf'), firstPass: { candidateId: 'p10', jobId: JOB } },
+];
+const renderWithFirstPass = () =>
+  render(
+    <IntlProvider {...intl}>
+      <Ranking
+        canSendEvidence
+        followUpPolicy={POLICY}
+        jobId={JOB}
+        jobTitle="Senior AI Engineer"
+        awaitingRubric={false}
+        rows={withFirstPass()}
+        bulkActions={['requestEvidence', 'chooseForInterview']}
+      />
+    </IntlProvider>,
+  );
+const summaryRequest = () => screen.getByRole('button', { name: /^Request evidence from / });
+const firstPassPreview = () => screen.queryByRole('region', { name: /^Run the first pass on / });
+
+describe('Scenario: The first-pass preview shares the view with the other previews', () => {
+  // SAFETY: mutation check: dropped the first-pass preview from the summary's `primary` -> this test failed
+  it('while the first-pass preview is open, the summary’s "Request evidence" is not primary', async () => {
+    renderWithFirstPass();
+    expect(summaryRequest().className).toContain('bg-action');
+    await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
+    expect(firstPassPreview()).not.toBeNull();
+    expect(summaryRequest().className).not.toContain('bg-action');
+  });
+
+  // SAFETY: mutation check: dropped `firstPass.onCancel()` from the choose preview's opener -> this test failed
+  it('opening "Invite to interview" closes the first-pass preview', async () => {
+    fake.choose.mockResolvedValue({ ok: true, chosen: 1 });
+    renderWithFirstPass();
+    await userEvent.click(screen.getByRole('button', { name: /^Run first pass for / }));
+    expect(firstPassPreview()).not.toBeNull();
+    await pick('Sara Al Qahtani');
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Invite to interview' }));
+    expect(firstPassPreview()).toBeNull();
+    expect(preview()).toBeTruthy();
+  });
+});

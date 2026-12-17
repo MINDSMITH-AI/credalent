@@ -83,6 +83,19 @@ test('Scenario: Several jobs, best fit shown, and already submitted: flags with 
   await expect(names(page)).toHaveText(['Anna Schmidt']);
 });
 
+// AIV-P1-527: one "in N jobs" figure: the Inbox's and the profile's "Across your jobs" agree.
+test('Scenario: A person in several jobs is the same number on the Inbox and on their profile', async ({ page }) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app/inbox');
+  const youssef = await openRow(page, 'Youssef Aziz');
+  await expect(youssef.getByText('Applied to 5 jobs')).toBeVisible();
+  // His row asks for evidence, so the profile is opened from the job's ranking, which names everyone who applied.
+  await page.goto('/app/jobs');
+  await page.getByRole('link', { name: 'Staff Backend Engineer', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Youssef Aziz' }).first().click();
+  await expect(page.getByText('Applied to 5 of 5 jobs.')).toBeVisible();
+});
+
 // AIV-P1-022: Youssef sent one CV (one hash) to all five jobs, and his first pass found nothing but that CV.
 test('Scenario: Same CV to five roles', async ({ page }) => {
   await signIn(page, { email: RANIA });

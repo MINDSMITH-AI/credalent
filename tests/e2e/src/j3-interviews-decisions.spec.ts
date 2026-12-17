@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expand, expandAll, expectAccessible, hydrated } from './gallery.ts';
+import { expand, expandAll, expectAccessible, hydrated, tickBox } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-033, journey J3 (interviews and decisions) as one flow, in a workspace of its own so no other spec's rows move
@@ -338,8 +338,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expect(ranking.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
 
   // Build the decision pack from the ranking: a preview first, then confirm.
-  for (const name of NAMES)
-    await expect(() => ranking.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
+  for (const name of NAMES) await tickBox(ranking.getByRole('checkbox', { name: `Select ${name}` }));
   await page
     .getByRole('region', { name: 'Bulk actions' })
     .getByRole('button', { name: 'Add to decision pack' })

@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, hydrated } from './gallery.ts';
+import { expectAccessible, hydrated, tickBox } from './gallery.ts';
 
 // AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
 // strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer,
@@ -23,9 +23,7 @@ async function compare(page: Page, names: readonly string[]) {
   // The navigation lands when `next dev` has (re)compiled the route: over 5 s on a CI runner (run 48255859715).
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 30_000 });
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
-  for (const name of names)
-    await expect(() => table.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
+  for (const name of names) await tickBox(table.getByRole('checkbox', { name: `Select ${name}` }));
   await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Compare candidates' })).toBeVisible({ timeout: 30_000 });
 }

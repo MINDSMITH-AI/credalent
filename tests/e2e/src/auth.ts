@@ -1,6 +1,7 @@
 import { decode, encode } from '@auth/core/jwt';
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { e2eAuthSecret } from '../playwright.config.ts';
+import { loadHydrated } from './gallery.ts';
 
 type SignInOptions = {
   email?: string;
@@ -25,6 +26,7 @@ type SignInOptions = {
 export async function signIn(page: Page, options: SignInOptions = {}) {
   const { email = 'alex@example.com', verified = true, from = '/sign-in' } = options;
   const button = options.button ?? 'Continue with email';
+  loadHydrated(page);
   // Stays on a sign-in page a redirect already opened, so its `next` is kept.
   if (options.from || !page.url().includes('/sign-in')) await page.goto(from);
   const tenant = page.getByRole('heading', { name: 'Mock tenant sign-in' });

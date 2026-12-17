@@ -17,7 +17,15 @@ vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ listJobs: fake.jobs }),
   getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
 }));
-vi.mock('@/server/intake', () => ({ getIntake: () => ({ listNewApplications: fake.list }) }));
+// AIV-P1-527: Fatima has three live applications and a removed one, in any job.
+const ofPeople = vi.hoisted(() =>
+  vi.fn(async (..._args: unknown[]) =>
+    ['assessing', 'new', 'interview', 'removed'].map((stage) => ({ personId: 'p-fatima', stage })),
+  ),
+);
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({ listNewApplications: fake.list, listApplicationsOfPeople: ofPeople }),
+}));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listFirstPasses: fake.firstPasses }) }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({ listCvStatuses: fake.cvs, listOpenRequests: fake.requests }),
@@ -79,6 +87,10 @@ describe('loadInbox', () => {
     const data = await loadInbox({ needsLook: true });
     expect(fake.cvs.mock.calls.map(([, jobId, ids]) => [jobId, ids])).toEqual([['j-qa', ['p-fatima']]]);
     expect(data?.rows[0]?.needsLook).toBe(true);
+    // AIV-P1-527: the page's "In N jobs" is the person's live applications everywhere; the sidebar's count skips the read.
+    expect(data?.rows[0]?.jobs).toBe(3);
+    expect((await loadInbox())?.rows[0]?.jobs).toBe(1);
+    expect(ofPeople).toHaveBeenCalledOnce();
   });
 
   it('names the must-haves from the approved scoring guide; the sidebar count reads no guide', async () => {

@@ -43,6 +43,7 @@ describe('loadRoles', () => {
   it('lists the visible jobs the person applied to, each with its fit, and counts every visible job', async () => {
     expect(await loadRoles(SARA)).toEqual({
       total: 3,
+      applied: 2,
       jobs: [
         {
           jobId: 'j-ai',
@@ -90,6 +91,9 @@ describe('loadRoles', () => {
       expect.objectContaining({ status: 'scored', rank: 1, ranked: 1 }),
       { status: 'removed' },
     ]);
+    // AIV-P1-527: the removed job is listed, and is not in the figure.
+    // SAFETY: mutation check: counted every listed job as applied -> this test failed (2 instead of 1)
+    expect(roles?.applied).toBe(1);
   });
 
   // AIV-P1-495: the "Choose a job" page of a profile address with no job lists these jobs and no others.

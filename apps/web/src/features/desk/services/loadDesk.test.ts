@@ -264,6 +264,15 @@ describe('loadDesk per role', () => {
     expect(cards[0]).toMatchObject({ job: 'QA Automation Engineer · Payments platform' });
   });
 
+  it('Scenario: a panel guest’s own scorecard is one card for the guest, and the primary interviewer’s is not theirs (AIV-P1-527)', async () => {
+    setUp('interviewer');
+    // The round holds the primary's interview and mine (the guest's); the contract hands each only their own.
+    fake.interviews.mockResolvedValue([{ interviewerUserId: ME }, { interviewerUserId: OTHER }]);
+    const desk = await loadDesk();
+    expect((desk?.you ?? []).filter((i) => i.kind === 'scorecard')).toHaveLength(1);
+    expect(fake.rows).toHaveBeenCalledWith(expect.anything(), [{ interviewerUserId: ME }], expect.anything());
+  });
+
   it('a request whose email bounced is its "Send again" card, not also waiting on proof', async () => {
     setUp('recruiter');
     fake.undelivered.mockResolvedValue([
