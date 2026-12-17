@@ -23,6 +23,8 @@ test('J1: fill step 1 for Senior AI Engineer from the keyboard', async ({ page }
   await page.keyboard.press('Tab');
   const jobType = page.getByLabel('Job type');
   await expect(jobType).toBeFocused();
+  // AIV-P1-154: any count, because the operator specs publish catalogue versions with more job types.
+  await expect(jobType).toHaveAccessibleDescription(/During the pilot, Credalent covers these \d+ job types\./);
   await jobType.selectOption({ label: 'AI and LLM engineering' });
   // AIV-P1-556: the seniority, a track then one of its levels (the option lists are NewJobForm.test.tsx's).
   await page.keyboard.press('Tab');
