@@ -124,9 +124,16 @@ function nestingOn(side: Db, begin: Db['transaction']): Db['transaction'] {
  * The most connections each app's pools open on the app login, all of them counted (AIV-P1-552). A deploy runs the old
  * and the new revision side by side, so 2 x (web 4 + 1 + 1 + worker 4 + 1) + 1 for an owner's one-off job = 23 must fit the
  * login's CONNECTION LIMIT, which infra/scripts/bootstrap-db.sh sets and checks with the same sum. `side` serves the AI
- * budget and transactions nested in one of `main`'s: short work that never waits for another connection.
+ * budget and transactions nested in one of `main`'s: short work that never waits for another connection. `probe` serves
+ * the readiness probe and the session check. The sum holds once a process has one set (`shared` in `createDb`).
  */
 export const POOLS = { web: { main: 4, side: 1, probe: 1 }, worker: { main: 4, side: 1 } } as const;
+
+// Next's production build bundles this module several times (the proxy, the route handlers, the pages and their actions),
+// each with its own module state, so the connections they share live on the process (AIV-P1-552).
+type Client = ReturnType<typeof postgres>;
+const onProcess = globalThis as unknown as Record<symbol, Map<string, Client> | undefined>;
+const sharedClients = (onProcess[Symbol.for('credalent.db.clients')] ??= new Map());
 
 // shortcut: $client (raw postgres-js) is not redacted; use it only for role setup and end(); add a lint restriction once app code needs raw SQL
 /**
@@ -136,7 +143,8 @@ export const POOLS = { web: { main: 4, side: 1, probe: 1 }, worker: { main: 4, s
  * `timeouts: false` is for the migrator only: a migration may wait for its locks and run as long as it needs.
  * `acquireTimeoutMs` bounds a transaction's wait for a free connection; `idleInTransactionMs` has PostgreSQL end a
  * session whose transaction sits idle that long, and the pool opens a new one (AIV-P1-421). `side` is the pool for a
- * transaction opened inside one of this pool's (`nestingOn`).
+ * transaction opened inside one of this pool's (`nestingOn`). `shared` names the connections every copy of this module in
+ * the process uses for this URL: each copy keeps its own Drizzle over them, so `instanceof DbQueryError` still holds.
  */
 // shortcut: the acquire timeout covers transactions only; a query outside one still queues, so add it there too if
 // app code ever reads outside `withWorkspace` under load.
@@ -149,6 +157,7 @@ export function createDb(
     acquireTimeoutMs?: number;
     idleInTransactionMs?: number;
     side?: Db;
+    shared?: string;
   } = {},
 ): Db {
   // `clientId` picks a second identity in one process (the worker's relay, AIV-P0-015); default AZURE_CLIENT_ID.
@@ -158,9 +167,12 @@ export function createDb(
   const connection = options.timeouts === false ? {} : { connection: { ...APP_TIMEOUTS, ...idle } };
   // An idle connection closes after 30 s. postgres-js keeps one for ever by default, so a revision that no longer takes
   // traffic held its share of the app login's limit until it was torn down, and the new revision was refused it (53300).
-  const db: Db = drizzle(
-    postgres(url, { max: options.max ?? 10, idle_timeout: 30, onnotice: () => {}, ...connection, ...entra }),
-  );
+  const key = options.shared && `${options.shared} ${url}`;
+  const client =
+    (key && sharedClients.get(key)) ||
+    postgres(url, { max: options.max ?? 10, idle_timeout: 30, onnotice: () => {}, ...connection, ...entra });
+  if (key) sharedClients.set(key, client);
+  const db: Db = drizzle(client);
   if (options.acquireTimeoutMs) db.transaction = acquiring(db.transaction.bind(db), options.acquireTimeoutMs);
   if (options.side) db.transaction = nestingOn(options.side, db.transaction.bind(db));
   return db;

@@ -9,9 +9,10 @@ import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P1-552: the web's and the worker's pools on an app login with the CONNECTION LIMIT infra/scripts/bootstrap-db.sh
-// sets (23), entering aivera_app through the URL's `role` as on Azure. With the worker's former pools (34 + 2 for the search
-// index) this login refused the index's connections with 53300 after the driver's 30 s of retries, in the driver frame
-// seen on test. Synthetic data only.
+// sets (23), entering aivera_app through the URL's `role` as on Azure. One set of pools a process is what the web app has:
+// its bundles share them (apps/web/src/server/db.ts and its test). With the worker's former pools (22 to 26, and 2 for the
+// search index) this login refused the index's connections with 53300 after the driver's 30 s of retries, in the driver
+// frame seen on test. Synthetic data only.
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1';
@@ -71,7 +72,7 @@ describe('Scenario: Deploy overlap does not exhaust connections', () => {
   it("the old and the new revision's web and worker run at their maximums with an owner's job, and nothing is refused", async () => {
     const revisions = [1, 2].map(() => ({
       web: appPools(POOLS.web),
-      probe: pool({ max: POOLS.web.probe }),
+      probe: pool({ max: POOLS.web.probe, acquireTimeoutMs: 10_000 }),
       worker: appPools(POOLS.worker),
     }));
     const oneOff = pool({ max: 1 });

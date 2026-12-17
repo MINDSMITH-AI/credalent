@@ -11,7 +11,8 @@ describe('createDb', () => {
   });
 });
 
-// AIV-P1-423 (R-09), AIV-P1-552. Opened under load on PostgreSQL in tests/integration/src/connection-limit.test.ts.
+// AIV-P1-423 (R-09), AIV-P1-552. Opened under load on PostgreSQL in tests/integration/src/connection-limit.test.ts. One set
+// of pools for each process: the web's bundles share theirs (apps/web/src/server/db.test.ts).
 describe('Scenario: Pools fit the role limit', () => {
   const ROLE_LIMIT = 23;
   const perRevision = [...Object.values(POOLS.web), ...Object.values(POOLS.worker)].reduce((a, b) => a + b, 0);

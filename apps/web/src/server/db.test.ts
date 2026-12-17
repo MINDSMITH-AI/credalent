@@ -22,12 +22,19 @@ describe('the web pools (AIV-P1-421)', () => {
   });
 
   // SAFETY: mutation check: dropped acquireTimeoutMs from getDb -> this test failed
-  it('a transaction on the main and side pools waits for a connection only up to the acquire time', () => {
+  it('a transaction on each pool waits for a connection only up to the acquire time', () => {
     // `acquiring` replaces the instance's own `transaction`; a pool without one keeps drizzle's prototype method.
-    expect([getDb(), getSideDb(), getProbeDb()].map((db) => Object.hasOwn(db, 'transaction'))).toEqual([
-      true,
-      true,
-      false,
-    ]);
+    expect([getDb(), getSideDb(), getProbeDb()].every((db) => Object.hasOwn(db, 'transaction'))).toBe(true);
+  });
+
+  // SAFETY: mutation check: dropped `shared` from getDb, then from getProbeDb -> this test failed
+  // SAFETY: mutation check: createDb opened a client of its own for a shared name -> this test failed
+  it('a second copy of this module, as each Next bundle has, uses the same connections (AIV-P1-552)', async () => {
+    const first = [getDb(), getSideDb(), getProbeDb()].map((db) => db.$client);
+    vi.resetModules();
+    const copy = await import('./db');
+    expect(copy.getDb).not.toBe(getDb);
+    for (const [i, db] of [copy.getDb(), copy.getSideDb(), copy.getProbeDb()].entries())
+      expect(db.$client === first[i]).toBe(true);
   });
 });

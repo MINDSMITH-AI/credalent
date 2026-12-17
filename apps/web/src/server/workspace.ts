@@ -20,13 +20,14 @@ import { cache } from 'react';
 import { z } from 'zod';
 import { secondFactorHref } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from './auth';
-import { getDb } from './db';
+import { getDb, getProbeDb } from './db';
 import { getJobs } from './jobs';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
 // signed-in user's active workspace, which is held server-side. The browser never names the workspace.
 
 let workspaces: WorkspacesContract | undefined;
+let sessionWorkspaces: WorkspacesContract | undefined;
 // "Copy the link again" on a closed job's owner invitation is refused (AIV-P1-517); jobs is read when it is called, so
 // the two modules' app instances may be made in any order.
 export const getWorkspaces = (): WorkspacesContract =>
@@ -76,14 +77,16 @@ export async function settingsLocked(): Promise<boolean> {
 
 /**
  * The session limits the user's active workspace sets (AIV-P1-398): "Sign out after inactivity" and "Keep me signed in
- * lasts", read in that workspace's own scope after the membership check; null with no workspace or no membership.
+ * lasts", read in that workspace's own scope after the membership check; null with no workspace or no membership. Part of
+ * the session check, so on its connection (auth.ts `sessionReads`).
  */
 export async function sessionLimits(userId: string): Promise<SessionLimits | null> {
-  const workspaceId = await getWorkspaces().activeWorkspace(userId);
+  const reads = (sessionWorkspaces ??= createWorkspaces(getProbeDb(), createAudit(getProbeDb())));
+  const workspaceId = await reads.activeWorkspace(userId);
   if (!workspaceId) return null;
   try {
-    return await getWorkspaces().withWorkspace({ userId }, workspaceId, async (ctx) => {
-      const settings = await getWorkspaces().getSettings(ctx);
+    return await reads.withWorkspace({ userId }, workspaceId, async (ctx) => {
+      const settings = await reads.getSettings(ctx);
       return { idleHours: settings.sessionIdleHours, maxDays: settings.sessionMaxDays };
     });
   } catch (error) {

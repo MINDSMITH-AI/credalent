@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { dbFields, log, meter } from '@credalent/observability';
 import { propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import { and, eq } from 'drizzle-orm';
-import type { Db, Tx } from './client.ts';
+import { PoolTimeoutError, type Db, type Tx } from './client.ts';
 import { envelopeSchema, type Envelope, type EventDefinition, type InboxTable } from './outbox.ts';
 import { backoffMs } from './relay.ts';
 import { withWorkspace } from './withWorkspace.ts';
@@ -79,6 +79,11 @@ export type Handler<P> = {
   inbox: InboxTable;
   /** Unique per handler; with the message id, the inbox key. */
   consumer: string;
+  /**
+   * The handler still calls a model, GitHub, a web page or Blob storage while it holds its transaction, so it takes one
+   * of the worker's `slots` first (AIV-P1-552). Not needed once it makes its calls between `steps`.
+   */
+  holdsWhileCalling?: true;
 } & (
   | {
       /**
@@ -128,6 +133,27 @@ export class PermanentFailure extends Error {
   }
 }
 
+/**
+ * Runs at most `max` pieces of work at once; the rest wait their turn, first come first served, holding nothing. The
+ * worker gives the handlers marked `holdsWhileCalling` fewer slots than its pool has connections, so a slow model never
+ * keeps the last one from the work that calls nothing outside (AIV-P1-552).
+ */
+export function limiter(max: number) {
+  let free = max;
+  const waiting: (() => void)[] = [];
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (free > 0) free--;
+    else await new Promise<void>((turn) => waiting.push(turn));
+    try {
+      return await work();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free++;
+    }
+  };
+}
+
 type Outcome = 'handled' | 'failed' | { invalid: string };
 type Settlement =
   { action: 'complete' } | { action: 'abandon'; delayMs: number } | { action: 'deadLetter'; reason: string };
@@ -157,8 +183,10 @@ export function createConsumer(opts: {
   handlers: Handler<unknown>[];
   now(): Date;
   signal?: AbortSignal | undefined;
+  /** Shared by every consumer on `db`, for the handlers marked `holdsWhileCalling`; without it they are not limited. */
+  slots?: ReturnType<typeof limiter>;
 }) {
-  const { db, queue, now, signal } = opts;
+  const { db, queue, now, signal, slots } = opts;
   // Every handler of a type runs, each once per message id (AIV-P2-024: intake's stage job and the insights read model
   // both consume DecisionsRecorded.v1). The handlers of one type share one EventDefinition: the first one's parses.
   const handlers = Map.groupBy(opts.handlers, (h) => h.event.type);
@@ -244,15 +272,18 @@ export function createConsumer(opts: {
           // A transient failure wins over a permanent one: a handler that may yet succeed is retried, not dead-lettered.
           let failed = false;
           let failure: unknown;
+          let starved = false;
           for (const each of forType) {
-            await handleOne(each, payload.data, message, delivery.deliveryCount >= MAX_DELIVERIES).catch(
-              (error: unknown) => {
-                if (error instanceof AlreadyHandled)
-                  return log.info({ 'outbox.event_id': message.id }, 'duplicate delivery skipped');
-                if (!failed || failure instanceof PermanentFailure) failure = error;
-                failed = true;
-              },
-            );
+            const work = () => handleOne(each, payload.data, message, delivery.deliveryCount >= MAX_DELIVERIES);
+            await (each.holdsWhileCalling && slots ? slots(work) : work()).catch((error: unknown) => {
+              if (error instanceof AlreadyHandled)
+                return log.info({ 'outbox.event_id': message.id }, 'duplicate delivery skipped');
+              if (!failed || failure instanceof PermanentFailure) failure = error;
+              failed = true;
+              starved = error instanceof PoolTimeoutError;
+            });
+            // The next handler would wait as long on the same full pool; the redelivery runs it (AIV-P1-552).
+            if (starved) break;
           }
           if (failed) throw failure;
           return 'handled';

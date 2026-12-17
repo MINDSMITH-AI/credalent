@@ -1,8 +1,8 @@
 import { PostgresError } from 'postgres';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { Db } from './client.ts';
-import { createConsumer, decide, MAX_DELIVERIES } from './consumer.ts';
+import { PoolTimeoutError, type Db } from './client.ts';
+import { createConsumer, decide, limiter, MAX_DELIVERIES } from './consumer.ts';
 import { newEnvelope } from './outbox.ts';
 
 // AIV-P0-015: the retry and dead-letter decision table.
@@ -73,13 +73,76 @@ describe("Scenario: The worker's failure log names the database cause without an
   });
 });
 
-// AIV-P1-552: a queue whose deliveries all fail on the database dead-letters within the deployed stage spec's 10-minute
-// wait, so the dead-letter alert is enough and no failure-rate alert is needed.
-it('ten deliveries that each wait 30 s for a connection dead-letter in under 8 minutes', () => {
-  const backOffs = Array.from({ length: MAX_DELIVERIES - 1 }, (_, i) => decide('failed', i + 1)).map((s) =>
-    s.action === 'abandon' ? s.delayMs : Number.NaN,
-  );
-  const waited = backOffs.reduce((a, b) => a + b, 0);
-  expect(waited).toBe(151_000);
-  expect(waited + MAX_DELIVERIES * 30_000).toBeLessThan(8 * 60_000);
+describe('Scenario: A consumer that keeps failing is visible before a spec times out', () => {
+  const event = { type: 'EvidenceRecorded.v1', payload: z.strictObject({}) };
+  const names = ['evidence.mapping.recorded', 'evidence.search.index'];
+  /** One delivery of an event with two handlers, as EvidenceRecorded.v1 has, whose every transaction rejects. */
+  async function attempts(error: Error): Promise<number> {
+    const transaction = vi.fn(async () => Promise.reject(error));
+    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    await createConsumer({
+      db: { transaction } as unknown as Db,
+      queue: 'evidence',
+      handlers: names.map((consumer) => ({ event, inbox: {} as never, consumer, handle: async () => {} })),
+      now: () => new Date(0),
+      signal: AbortSignal.abort(),
+    }).handle({
+      body: newEnvelope(event, {
+        workspaceId: '0190d4a2-0000-7000-8000-000000000001',
+        payload: {},
+        occurredAt: new Date(0),
+      }),
+      deliveryCount: 1,
+      complete: async () => {},
+      abandon: async () => {},
+      deadLetter: async () => {},
+    });
+    stdout.mockRestore();
+    return transaction.mock.calls.length;
+  }
+
+  // SAFETY: mutation check: removed the break after a PoolTimeoutError -> this test failed (2 waits)
+  it('a delivery that got no connection waits once, not once for each handler of its event', async () => {
+    expect(await attempts(new PoolTimeoutError(30_000))).toBe(1);
+  });
+
+  it('any other failure still runs the remaining handlers', async () => {
+    expect(await attempts(new Error('timeout'))).toBe(2);
+  });
+
+  // So the dead-letter alert is enough: a starved queue dead-letters within the deployed stage spec's 10-minute wait.
+  it('ten deliveries that each wait 30 s for a connection dead-letter in under 8 minutes', () => {
+    const backOffs = Array.from({ length: MAX_DELIVERIES - 1 }, (_, i) => decide('failed', i + 1)).map((s) =>
+      s.action === 'abandon' ? s.delayMs : Number.NaN,
+    );
+    const waited = backOffs.reduce((a, b) => a + b, 0);
+    expect(waited).toBe(151_000);
+    expect(waited + MAX_DELIVERIES * 30_000).toBeLessThan(8 * 60_000);
+  });
+});
+
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+describe('limiter', () => {
+  it('runs at most its number at once, in order, and frees the place of work that threw', async () => {
+    const slots = limiter(2);
+    const started: number[] = [];
+    const gates = Array.from({ length: 4 }, () => Promise.withResolvers<void>());
+    const runs = gates.map((gate, i) =>
+      slots(async () => {
+        started.push(i);
+        await gate.promise;
+      }),
+    );
+    await settled();
+    expect(started).toEqual([0, 1]);
+    gates[1]?.reject(new Error('model down'));
+    await expect(runs[1]).rejects.toThrow('model down');
+    await settled();
+    expect(started).toEqual([0, 1, 2]);
+    for (const gate of gates) gate.resolve();
+    await Promise.allSettled(runs);
+    expect(started).toEqual([0, 1, 2, 3]);
+    expect(await slots(async () => 'free')).toBe('free');
+  });
 });

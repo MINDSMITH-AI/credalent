@@ -34,7 +34,8 @@ param() { az postgres flexible-server parameter show -g "$rg" -s "$server" -n "$
 usable=$(( $(param max_connections) - $(param superuser_reserved_connections) - $(param reserved_connections) ))
 app_limit=$(( usable / 2 - 4 ))
 # The most the app login opens: a deploy runs the old and the new revision side by side, each with the web's pools (4 main,
-# 1 side, 1 probe) and the worker's (4 main, 1 side), plus one owner one-off job. The same sum as POOLS in
+# 1 side, 1 probe: one set a process, shared by its bundles, apps/web/src/server/db.ts) and the worker's (4 main, 1 side),
+# plus one owner one-off job. The same sum as POOLS in
 # packages/db/src/client.ts, whose test reads this line.
 app_needs=$(( 2 * (4 + 1 + 1 + 4 + 1) + 1 ))
 [ "$app_limit" -ge "$app_needs" ] || { echo "max_connections leaves the app login $app_limit connections and its pools need $app_needs: raise max_connections." >&2; exit 1; }

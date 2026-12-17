@@ -74,12 +74,8 @@ export async function acknowledgeUnhandled(delivery: Delivery): Promise<void> {
   await delivery.complete();
 }
 
-/**
- * Messages one receiver handles at once: four where the long work is (CV parses and mapping, which hold no connection
- * while a model answers), two elsewhere, so one queue whose handlers still call a model inside their transaction never
- * holds every connection of the worker's main pool (AIV-P1-552).
- */
-export const concurrencyOf = (queue: string) => (queue === 'evidence' ? 4 : 2);
+/** Messages one receiver handles at once. More are in flight than the worker has connections: `slots` in main.ts. */
+export const MAX_CONCURRENT_CALLS = 4;
 
 /**
  * How long the SDK keeps renewing a message's lock (AIV-P1-422). The queues lock for one minute; the SDK's own default
@@ -100,5 +96,5 @@ export const subscribe = (receiver: ServiceBusReceiver, handle: (delivery: Deliv
       processError: async ({ error, errorSource, entityPath }) =>
         log.error({ err: error, area: errorSource, 'messaging.destination': entityPath }, 'service bus receive failed'),
     },
-    { autoCompleteMessages: false, maxConcurrentCalls: concurrencyOf(receiver.entityPath) },
+    { autoCompleteMessages: false, maxConcurrentCalls: MAX_CONCURRENT_CALLS },
   );

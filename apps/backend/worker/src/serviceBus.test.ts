@@ -1,16 +1,9 @@
-import { newEnvelope, POOLS } from '@credalent/db';
+import { newEnvelope } from '@credalent/db';
 import type { ServiceBusReceivedMessage, ServiceBusReceiver, ServiceBusSender } from '@azure/service-bus';
 import Long from 'long';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import {
-  acknowledgeUnhandled,
-  createScheduler,
-  MAX_LOCK_RENEWAL_MS,
-  openReceiver,
-  subscribe,
-  toDelivery,
-} from './serviceBus.ts';
+import { acknowledgeUnhandled, createScheduler, MAX_LOCK_RENEWAL_MS, openReceiver, toDelivery } from './serviceBus.ts';
 
 // AIV-P0-015: Service Bus faked at the SDK boundary (no emulator, see tests/integration/src/worker.test.ts).
 
@@ -123,26 +116,12 @@ describe('Scenario: The candidates queue is consumed', () => {
   });
 });
 
-/** How many messages the subscription on `entityPath` handles at once. */
-function calls(entityPath: string) {
-  const receiver = { entityPath, subscribe: vi.fn() };
-  subscribe(receiver as unknown as ServiceBusReceiver, async () => {});
-  return receiver.subscribe.mock.calls[0]?.[1].maxConcurrentCalls as number;
-}
-
-describe('AIV-P1-422: lock renewal and concurrency', () => {
+describe('AIV-P1-422: lock renewal', () => {
   // SAFETY: mutation check: removed maxAutoLockRenewalDurationInMs from openReceiver -> this test failed
   it('opens each receiver with an explicit lock renewal time, longer than the SDK default of 5 minutes', () => {
     const createReceiver = vi.fn();
     openReceiver({ createReceiver } as never, 'evidence');
     expect(createReceiver).toHaveBeenCalledWith('evidence', { maxAutoLockRenewalDurationInMs: MAX_LOCK_RENEWAL_MS });
     expect(MAX_LOCK_RENEWAL_MS).toBeGreaterThan(8 * 60_000);
-  });
-
-  // SAFETY: mutation check: subscribed every queue with 4 again -> this test failed
-  it('only the evidence queue may fill the main pool: every other queue leaves connections free (AIV-P1-552)', () => {
-    expect(calls('evidence')).toBe(4);
-    expect(calls('assessment')).toBe(2);
-    expect(calls('assessment')).toBeLessThan(POOLS.worker.main);
   });
 });

@@ -13,7 +13,7 @@ import { cache } from 'react';
 import { z } from 'zod';
 import { consoleOpenedCookie } from '@/features/ops/domain/ops.ts';
 import { REMEMBER_COOKIE, signInPath } from '@/features/sign-in/domain/signIn.ts';
-import { getDb } from './db';
+import { getDb, getProbeDb } from './db';
 import { env, type WebEnv } from './env';
 
 // Recruiter sign-in (AIV-P0-009, ADR-009): the Entra External ID tenant's recruiter app registration for email with
@@ -119,6 +119,13 @@ export const getIdentity = (): IdentityContract =>
     trustedIssuer: env().auth?.issuer ?? '',
     ...(env().auth?.google?.issuer && { googleIssuer: env().auth?.google?.issuer as string }),
   }));
+
+let sessions: Pick<IdentityContract, 'sessionsValidAfter'> | undefined;
+/**
+ * The session check's read, on a connection no page or action ever holds: Auth.js deletes the session cookie when the
+ * jwt callback throws, so waiting on a busy main pool would sign people out (AIV-P1-552).
+ */
+const sessionReads = () => (sessions ??= createIdentity(getProbeDb(), { trustedIssuer: '' }));
 
 export const authConfigured = (): boolean => env().auth !== null;
 
@@ -374,7 +381,7 @@ export function authConfig(
           const checkedAt = typeof token['checkedAt'] === 'number' ? token['checkedAt'] : token.signedInAt;
           const due = side.workspaceLimits === true && now - checkedAt >= LIMITS_EVERY;
           const [validAfter, limits] = await Promise.all([
-            getIdentity().sessionsValidAfter(userId),
+            sessionReads().sessionsValidAfter(userId),
             // Imported here: workspace.ts imports this file.
             due ? import('./workspace').then((w) => w.sessionLimits(userId)) : null,
           ]);

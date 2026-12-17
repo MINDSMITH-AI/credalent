@@ -779,6 +779,7 @@ export function createRepositoryRefreshHandler(config: {
     event: RepositoryRefreshRequestedV1,
     inbox,
     consumer: 'evidence.repository.refresh-stale',
+    holdsWhileCalling: true,
     async handle(tx, payload, envelope) {
       let retryAt: Date | null;
       try {
@@ -853,6 +854,7 @@ export function createProfileExpansionHandler(config: {
     event: GitHubProfileExpandRequestedV1,
     inbox,
     consumer: 'evidence.github.profile-expand',
+    holdsWhileCalling: true,
     async handle(tx, payload, envelope) {
       try {
         const result = await expandProfile(ports, tx, envelope.workspaceId, payload.expansionId);
@@ -1355,12 +1357,14 @@ export function createFileReadHandlers(config: {
     event: DocumentReadRequestedV1,
     inbox,
     consumer: 'evidence.document.read',
+    holdsWhileCalling: true,
     run: (steps, payload, envelope, delivery) => read(steps, envelope.workspaceId, payload.sourceId, delivery?.last),
   };
   const clean: Handler<{ fileId: string }> = {
     event: FileCleanV1,
     inbox,
     consumer: 'evidence.file_clean',
+    holdsWhileCalling: true,
     async run(steps, payload, envelope, delivery) {
       const { workspaceId } = envelope;
       const [cvs, documents] = await steps.read(async (tx) => [
@@ -1417,6 +1421,7 @@ export function createLinkReadHandler(config: {
     event: LinkReadRequestedV1,
     inbox,
     consumer: 'evidence.link.read',
+    holdsWhileCalling: true,
     handle: (tx, { sourceId }, { workspaceId }) =>
       withSpan('evidence link read', async () => {
         const result = await readLink(ports, tx, workspaceId, sourceId);

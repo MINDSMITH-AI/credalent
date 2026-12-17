@@ -156,7 +156,7 @@ const {
   SCAN_RESULTS_QUEUE,
 } = await import('@credalent/files/composition');
 const { createDb, isReachable, POOLS } = await import('@credalent/db');
-const { createConsumer, decide } = await import('@credalent/db/consumer');
+const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
 const { dbFields, log } = await import('@credalent/observability');
 const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, toMessage, UNHANDLED_QUEUE } =
@@ -292,6 +292,9 @@ const appDb = createDb(env.DATABASE_URL, {
   acquireTimeoutMs: 30_000,
   side: sideDb,
 });
+// The handlers that still call a model, GitHub, a page or Blob storage while they hold their transaction share one slot
+// fewer than the pool has connections, over every queue, so the last connection always comes free for the rest.
+const slots = limiter(POOLS.worker.main - 1);
 const scanning = env.MALWARE_SCANNING === 'on' && env.AZURE_STORAGE_BLOB_URL;
 // Two connections: the readiness probe must not wait behind a relay pass held up by a Service Bus timeout.
 const relayDb = createDb(env.RELAY_DATABASE_URL, {
@@ -607,7 +610,8 @@ const scanResults =
             'Defender scan results; each settles only the file its blob path names, in that workspace',
             async (delivery) => {
               try {
-                await files.handleScanResult(delivery.body);
+                // Settling copies the blob inside the file's transaction.
+                await slots(() => files.handleScanResult(delivery.body));
                 await delivery.complete();
               } catch (error) {
                 if (error instanceof z.ZodError) return delivery.deadLetter('invalid payload');
@@ -640,13 +644,13 @@ const unhandled = {
 };
 
 const consumers = Object.entries(CONSUMERS).map(([queue, handlers]) => {
-  const consumer = createConsumer({ db: appDb, queue, handlers, now, signal: stop.signal });
+  const consumer = createConsumer({ db: appDb, queue, handlers, now, signal: stop.signal, slots });
   const receiver = openReceiver(appBus, queue);
   return { consumer, receiver, subscription: subscribe(receiver, consumer.handle) };
 });
 
-// Liveness: the event loop still ticks and the consumers' pool still answers within minutes; either failing restarts the container.
-const liveness = createLiveness({ now: Date.now, pool: appDb });
+// Liveness: the event loop still ticks and both pools still answer within minutes; either failing restarts the container.
+const liveness = createLiveness({ now: Date.now, pools: [appDb, sideDb] });
 setInterval(liveness.beat, 1000).unref();
 
 // Internal port only (no ingress): Container Apps probes.
