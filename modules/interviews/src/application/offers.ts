@@ -188,6 +188,7 @@ export function offerUseCases(ports: OfferPorts) {
     },
 
     async listTimeOffers(ctx: WorkspaceContext): Promise<TimeOfferView[]> {
+      if (!ports.applicationStages) throw new Error('Listing time offers is not wired in this app');
       if (JOB_SCOPED_ROLES.includes(ctx.role)) return [];
       await authorize(ctx, 'interview.view');
       const offers = await offersFor(ctx.tx).list(ctx.workspaceId);
@@ -195,7 +196,6 @@ export function offerUseCases(ports: OfferPorts) {
       const open = new Map(
         (await storeFor(ctx.tx).list(ctx.workspaceId, ['to_schedule', 'scheduled'])).map((i) => [i.id, i]),
       );
-      if (!ports.applicationStages) throw new Error('Listing time offers is not wired in this app');
       const waiting = offers.flatMap((o) => open.get(o.interviewId) ?? []).filter((i) => !i.scheduledAt);
       const jobs = await ports.jobsFor(ctx, 'job.view', [...new Set(waiting.map((i) => i.jobId))]);
       const applications = await ports.applicationStages(

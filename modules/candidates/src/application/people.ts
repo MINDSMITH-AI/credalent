@@ -170,7 +170,8 @@ export function peopleUseCases({
   async function contactEmailsOf(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, string[]>> {
     await authorize(ctx, 'candidate.view');
     const store = storeFor(ctx.tx);
-    const ids = new Set(personIds);
+    // Lower case, as the rows carry them; each answer is keyed by the id as asked.
+    const ids = new Set(personIds.map((id) => id.toLowerCase()));
     const merges: Awaited<ReturnType<typeof store.activeMergesInto>> = [];
     // One read per link of the longest chain of merges, whatever the number of people.
     for (let level = [...ids]; level.length > 0;) {
@@ -188,7 +189,7 @@ export function peopleUseCases({
         await throughMerges(
           { activeMergesInto: async (_workspaceId, [survivor = '']) => into.get(survivor) ?? [] },
           ctx.workspaceId,
-          id,
+          id.toLowerCase(),
           async (each) => people.get(each)?.emails ?? [],
         ),
       );

@@ -39,6 +39,8 @@ export async function toInterviewRows(
   if (!interviews.length) return [];
   // One after another: they share the request's one transaction.
   const jobIds = [...new Set(interviews.map((i) => i.jobId))];
+  // shortcut: reads the workspace's jobs whole for a few titles; add the title to the jobs contract's `jobsFor` if a
+  // workspace holds hundreds of jobs.
   const jobs = new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
   const names = new Map(
     [...(await getIntake().listApplicationsForJobs(ctx, jobIds)).values()]

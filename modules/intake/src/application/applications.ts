@@ -714,7 +714,7 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      return (await storeFor(ctx.tx).countForJobs(ctx.workspaceId, [jobId])).get(jobId) ?? 0;
+      return (await storeFor(ctx.tx).countForJobs(ctx.workspaceId, [job.jobId])).get(job.jobId) ?? 0;
     },
 
     async countApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, number>> {

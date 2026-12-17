@@ -502,6 +502,8 @@ describe('Scenario: A time that is gone, and one that was never offered', () => 
       expect((await picks.openPick(token))?.times.map((t) => t.gone)).toEqual([true, true, true]);
       expect((await picks.pickTime(token, WED))?.status).toBe('taken');
       expect(await stored(huda)).toEqual(unbooked);
+      // SAFETY: mutation check: counted a removed member in `interviewers` -> this test failed (the offer still waited)
+      expect(await listed()).toMatchObject([{ interviewId: huda, state: 'allGone' }]);
     } finally {
       await admin.execute(sql`update workspaces.member set status = 'active' where user_id = ${LINA}`);
     }
@@ -794,6 +796,8 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
     await admin.execute(sql`update jobs.job set stage = 'closed', stage_before_close = stage where id = ${jobId}`);
     try {
       await closed(token);
+      // SAFETY: mutation check: gave takesInterviews no job stage in listTimeOffers -> this test failed (the offer listed)
+      expect(await listed()).toEqual([]);
       // AIV-P1-478: a closed job is refused before anything else is read.
       await expect(tryOffer(AYESHA, huda, [WED])).rejects.toMatchObject({ name: 'JobClosedError' });
     } finally {

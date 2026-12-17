@@ -62,7 +62,7 @@ export async function loadJobHeader(id: string) {
       // "Client: Falcon Pay" on an agency's job (AIV-P1-165), for the members who may list clients.
       client: await clientName(ctx, header?.job.clientId ?? null),
       // The same facts as the Jobs list's (AIV-P1-283), in the same transaction.
-      facts: header ? (await loadJobFacts(ctx, [id])).get(id) : undefined,
+      facts: header ? (await loadJobFacts(ctx, [header.job.id])).get(header.job.id) : undefined,
       hired,
       members,
       invited,

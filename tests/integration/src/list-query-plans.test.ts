@@ -472,6 +472,9 @@ const triage = async () =>
   ((await load(desk))['you'] as { kind: string; count: number }[]).find((i) => i.kind === 'triage')?.count ?? 0;
 const ownJobs = async () => ((await load(desk))['jobs'] as { jobId: string }[]).map((j) => j.jobId);
 
+const jobHeader = async (jobId = '') =>
+  (await load(() => run('features/job-header/services/loadJobHeader.ts', 'loadJobHeader', jobId))) as object;
+
 describe('AIV-P1-574: the pages read in batches', () => {
   const COUNTED = [
     { name: 'My desk', open: () => page('(desk)'), limit: 100 },
@@ -593,6 +596,8 @@ describe('AIV-P1-574: the pages read in batches', () => {
 
   // SAFETY: mutation check: removed authorize from jobsFor -> "for an action that is not theirs" failed; from
   // listCvStatusesForJobs, and from listOpenRequestsForJobs -> theirs failed
+  // SAFETY: mutation check: removed authorize from getPeople, and from contactEmailsOf -> theirs failed (a hiring
+  // owner was answered)
   // SAFETY: mutation check: removed the workspace and job-scope filter from jobAccess -> still passed (RLS); with row-level
   // security on jobs.job disabled too -> every read through jobsFor failed
   describe("Scenario Outline: A batched read keeps the member's job scope and the workspace", () => {
@@ -729,12 +734,13 @@ describe('AIV-P1-574: the pages read in batches', () => {
   });
 
   // z.uuid() takes either case and PostgreSQL compares them alike, but a Map of rows is keyed by the stored id.
-  // SAFETY: mutation check: looked the one job up by the id as asked in intake, evidence, assessment -> this test failed each time
+  // SAFETY: mutation check: looked the one job (or person) up by the id as asked in intake, evidence, assessment, candidates and
+  // loadJobHeader -> this test failed each time
   it('a one-job read answers an upper-case job id as it answers the stored one', async () => {
     const [job] = await admin.execute<{ id: string }>(sql`select id from jobs.job where title = 'Synthetic role 6'`);
     await inContext(async (ctx) => {
       const id = job?.id ?? '';
-      const { listNewApplications, ...applied } = await intake();
+      const { listNewApplications, countApplications, ...applied } = await intake();
       const asked = (await listNewApplications(ctx, id)).map((a) => a.personId);
       const { countAssessed, ...assessed } = await assessment();
       const { listPacks } = await decisions();
@@ -742,6 +748,7 @@ describe('AIV-P1-574: the pages read in batches', () => {
       const reads: Record<string, (jobId: string) => Promise<unknown>> = {
         applications: (jobId) => applied.listApplicationsForJob(ctx, jobId),
         'new applications': (jobId) => listNewApplications(ctx, jobId),
+        'applications counted': async (jobId) => ({ count: await countApplications(ctx, jobId) }),
         ranking: (jobId) => assessed.listRanking(ctx, jobId),
         'evidence by competency': (jobId) => assessed.evidenceByCompetency(ctx, jobId),
         'first passes': (jobId) => assessed.listFirstPasses(ctx, jobId),
@@ -755,13 +762,21 @@ describe('AIV-P1-574: the pages read in batches', () => {
         expect(JSON.stringify(stored).length, name).toBeGreaterThan(3);
         expect(await read(id.toUpperCase()), name).toEqual(stored);
       }
-      // A person's id too: the same statuses, each with the id as asked.
+      // A person's id too: the address an email goes to, and the same statuses, each with the id as asked.
       const statuses = await listCvStatuses(ctx, id, asked);
       const upper = asked.map((person) => person.toUpperCase());
       expect(await listCvStatuses(ctx, id, upper)).toEqual(
         statuses.map((status, i) => ({ ...status, candidateId: upper[i] })),
       );
+      const { contactEmails } = await candidates();
+      const addresses = await contactEmails(ctx, asked[0] ?? '');
+      expect(addresses).toHaveLength(1);
+      expect(await contactEmails(ctx, upper[0] ?? '')).toEqual(addresses);
     });
+    // The job page, whose id comes from the URL.
+    const stored = await jobHeader(job?.id);
+    expect(stored).not.toHaveProperty('missing');
+    expect(await jobHeader(job?.id.toUpperCase())).toEqual(stored);
   });
 
   // Last: they change the half-size seed.
@@ -816,6 +831,8 @@ describe('AIV-P1-574: the pages read in batches', () => {
       await signInAs(MEMBERS.hiring_owner);
       await expect(load(() => page('inbox'))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
       await signInAs(MEMBERS.recruiter);
+      // In-house, because a paused agency's Jobs page is a 403 today: listing its clients is not a read (AIV-P1-577, #1655).
+      // Drop the type here when that is fixed.
       await half.admin.execute(sql`update workspaces.workspace set status = 'suspended', type = 'in_house'`);
       const rows = (await load(jobsPage))['rows'] as { needsYou: number }[];
       expect(rows.length).toBeGreaterThan(0);
