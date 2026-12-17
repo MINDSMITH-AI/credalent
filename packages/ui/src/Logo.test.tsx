@@ -23,6 +23,12 @@ describe('Logo (AIV-P1-334)', () => {
     rerender(<Logo wordmark="Credalent" suffix="for candidates" />);
     expect(screen.getByText('for candidates')).toBeTruthy();
   });
+
+  it('stacks the suffix under the wordmark for a narrow column, without the divider', () => {
+    render(<Logo wordmark="Credalent" suffix="Operations" stacked />);
+    expect(screen.getByText('Operations').className).not.toContain('border-s');
+    expect(screen.getByText('Operations').parentElement?.className).toContain('flex-col');
+  });
 });
 
 describe('PublicHeader and PublicFooter', () => {

@@ -17,7 +17,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: origin },
     ...Object.keys(legalDocs).map((doc) => ({ url: `${origin}/${doc}` })),
-    ...(pilot ? [] : [{ url: `${origin}/candidates` }, { url: `${origin}/jobs` }]),
+    ...(pilot
+      ? []
+      : [{ url: `${origin}/candidates` }, { url: `${origin}/jobs` }, { url: `${origin}/candidates/cv-check` }]),
     ...jobs.map((job) => ({ url: `${origin}/jobs/${job.slug}`, lastModified: job.postedAt })),
   ];
 }

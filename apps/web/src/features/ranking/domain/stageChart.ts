@@ -66,13 +66,6 @@ export function chartPoints(
   });
 }
 
-/** First and last initials, as the artboard draws them ("Sara Al Qahtani" is "SQ"); one word gives one letter. */
-export function chartInitials(name: string) {
-  const words = name.split(/\s+/).filter(Boolean);
-  const [first, last] = [words[0], words.at(-1)];
-  return ((first?.[0] ?? '') + (words.length > 1 ? (last?.[0] ?? '') : '')).toUpperCase();
-}
-
 /**
  * Whether the chart compares anything: someone scored has completed an interview round. Until then every dot sits in
  * "Evidence assessed" and the table already says it, so the page shows a short line instead of a mostly empty chart.

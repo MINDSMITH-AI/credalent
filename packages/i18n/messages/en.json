@@ -25,7 +25,7 @@
       "title": "Privacy",
       "collect": {
         "title": "What we collect",
-        "body": "When you apply for a job, or a recruiter adds you from a CV they received, Credalent holds what you give it: your name, contact details, CV, the links to your work and any files you add, and your answers to a recruiter’s evidence requests. When a recruiter uses Credalent, it also holds their name, work email and the jobs they manage."
+        "body": "When you apply for a job, or a recruiter adds you from a CV they received, Credalent holds what you give it: your name, contact details, CV, the links to your work and any files you add, and your answers to a recruiter’s evidence requests. If you use the free CV check, we read your file to run it and do not keep it. When a recruiter uses Credalent, it also holds their name, work email and the jobs they manage."
       },
       "why": {
         "title": "Why we use it",
@@ -305,7 +305,8 @@
         "myApplications": "My applications",
         "how": "How it works",
         "faq": "FAQs",
-        "browse": "Browse jobs"
+        "browse": "Browse jobs",
+        "cvCheck": "Free CV check"
       },
       "account": "Account",
       "signIn": "Sign in",
@@ -419,7 +420,8 @@
         "hybrid": "Hybrid",
         "remote": "Remote"
       },
-      "evidenceFallback": "Work you can show for {name}: something you built, ran or delivered, with a link, a document or a reference."
+      "evidenceFallback": "Work you can show for {name}: something you built, ran or delivered, with a link, a document or a reference.",
+      "checkCv": "Check my CV against this job, free"
     },
     "apply": {
       "pageTitle": "Apply for {title}",
@@ -563,7 +565,8 @@
       },
       "ready": "Ready to show <mark>your work?</mark>",
       "create": "Create a free account to apply for jobs.",
-      "resume": "Check your applications and reply to requests for evidence."
+      "resume": "Check your applications and reply to requests for evidence.",
+      "checkCv": "Check my CV, free"
     },
     "signup": {
       "title": "Create free account",
@@ -1191,6 +1194,7 @@
   "access": {
     "forbiddenTitle": "You do not have access to this",
     "forbidden": "You do not have access to this. Ask your workspace admin.",
+    "forbiddenBody": "Ask your workspace admin.",
     "forbiddenGuest": "Sign in with an account that has access.",
     "unauthorizedTitle": "Sign in to continue",
     "unauthorizedBody": "You need to be signed in to open this page.",
@@ -1521,8 +1525,8 @@
   },
   "search": {
     "title": "Search",
-    "label": "Search jobs and candidates",
-    "placeholder": "Search jobs and candidates",
+    "label": "Search jobs, candidates and evidence",
+    "placeholder": "Search jobs, candidates and evidence",
     "close": "Close search",
     "groups": {
       "jobs": "Jobs",
@@ -1923,7 +1927,6 @@
     },
     "nav": {
       "label": "Operations",
-      "title": "Platform admin",
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
@@ -5347,6 +5350,20 @@
       "responded": "Responded {date, date, fullDate}",
       "revokedOn": "Revoked {date, date, fullDate}"
     },
+    "holds": {
+      "title": "Decide the holds",
+      "open": "Decide",
+      "openLabel": "Decide the hold for {name}",
+      "preview": {
+        "title": "Preview: change {name} from Hold",
+        "consequence": "The new decision replaces the hold, and both stay in the audit trail. Their stage on this job follows it. Nobody is contacted.",
+        "confirm": "Record decision",
+        "pending": "Recording…",
+        "cancel": "Cancel",
+        "notHeld": "This candidate is no longer on hold. Reload the page.",
+        "failed": "That did not go through."
+      }
+    },
     "hire": {
       "title": "Record the hire",
       "open": "Record hire",
@@ -5506,6 +5523,10 @@
     }
   },
   "ranking": {
+    "quote": {
+      "title": "Strongest evidence",
+      "source": "{source} · checked {date, date, dayMonth}"
+    },
     "duplicates": {
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
       "possible": "Possible duplicate of {name}: {basis}.",
@@ -7097,7 +7118,6 @@
     "awaitingRubric": "{job}. Jobs without an approved scoring guide are not assessed, so there is nothing to compare yet.",
     "changeSelection": "Change candidates",
     "tooFew": "Choose {min} to {max} candidates to compare",
-    "loading": "Loading the comparison…",
     "error": "We could not load this comparison. Try again.",
     "tradeoffs": {
       "title": "How they differ",
@@ -8198,7 +8218,9 @@
     "breadcrumb": "Breadcrumb",
     "basis": "Platform catalogue version {catalogue}. Library revision {revision, plural, =0 {not yet saved} other {#}}. A job keeps the revision it was started under.",
     "readOnly": "Only an admin can change the library. You can read it and start jobs from its templates.",
-    "close": { "label": "Close" },
+    "close": {
+      "label": "Close"
+    },
     "categories": {
       "technical": "Technical",
       "tool": "Tool",
@@ -8456,6 +8478,124 @@
       "keepEditing": "Keep editing",
       "discard": "Discard changes",
       "close": "Close"
+    }
+  },
+  "cvCheck": {
+    "title": "Free CV check",
+    "intro": "Two checks in one: can hiring software read your CV, and which words of a job does it use? Free for one job at a time.",
+    "yourCv": "Your CV",
+    "upload": "Upload CV",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}",
+    "run": "Run the check",
+    "privacy": "Your CV is used for this check only. It is not shared with any recruiter unless you apply.",
+    "running": "Reading your CV…",
+    "errors": {
+      "unreadable": "We could not read this file. Try a PDF or Word file.",
+      "limited": "Too many checks. Wait a minute and try again."
+    },
+    "readable": "Can software read it?",
+    "passed": "{passed} of {total} checks passed.",
+    "fix": "Fix",
+    "status": {
+      "pass": "Pass",
+      "warn": "Warn",
+      "fail": "Fail"
+    },
+    "showAll": "Show all checks",
+    "onPages": "On page {pages}",
+    "rows": {
+      "contact": "Contact details, work history and education were all found.",
+      "dates": "Dates are consistent and in order.",
+      "images": "No text is locked inside images.",
+      "order": "The text has a single reading order."
+    },
+    "rowFix": {
+      "multi_column": "The two-column layout may be read out of order. A single column is safer."
+    },
+    "checkAgainst": "Check against",
+    "jobHeading": "Your CV and {job}",
+    "unavailable": "The check against this job is not available. The job may have closed: try again or choose another.",
+    "aid": "Match aid: {score} of 100",
+    "observed": "Observed",
+    "aidNote": "Observed from your CV text. A reading aid, not an assessment. Recruiters never see it.",
+    "missingTitle": "Words the job uses that your CV does not",
+    "missingNote": "Add one only if it is true for you.",
+    "missingNone": "Your CV uses every word we took from this job.",
+    "writingTitle": "Writing notes",
+    "writingNone": "No writing notes.",
+    "writingUnread": "We found no lines of work to read. Writing notes need English bullet points under Experience or Projects.",
+    "finding": {
+      "weak_opener": "Starts with what you were near, not what you did",
+      "no_outcome": "No outcome: add a number if you have one",
+      "repeated_opener": "{count, plural, =3 {Three} other {#}} bullets start with “{word}”"
+    },
+    "writing": {
+      "weak_opener": "Start with what you did yourself, for example “Built” or “Led”.",
+      "no_outcome": "Say what changed: a count, a time, a percentage or money.",
+      "repeated_opener": "Vary the first word, so each line reads as its own piece of work."
+    },
+    "names": {
+      "text_layer": "Text in the file",
+      "garbled_glyphs": "Readable characters",
+      "text_coverage": "Text on every page",
+      "multi_column": "Two columns",
+      "tables": "Tables",
+      "text_boxes": "Text boxes",
+      "header_footer_content": "Headers and footers",
+      "images": "Images",
+      "page_count": "Length",
+      "contact_info": "Contact details",
+      "section_headings": "Section headings",
+      "dates": "Years",
+      "date_order": "Date order"
+    },
+    "parse": {
+      "text_layer": {
+        "fail": "Your CV is an image. Save it as text from your editor."
+      },
+      "garbled_glyphs": {
+        "warn": "Some characters do not copy as text. Use a common font and export the file again.",
+        "fail": "Much of the text does not copy as text. Use a common font and export the file again."
+      },
+      "text_coverage": {
+        "warn": "A page is mostly an image. Put its words in as text.",
+        "fail": "Your pages are mostly images. Put the words in as text."
+      },
+      "multi_column": {
+        "fail": "Use a single column so software reads each section in order."
+      },
+      "tables": {
+        "warn": "Software may read a table out of order. Use plain lines instead."
+      },
+      "text_boxes": {
+        "warn": "Software may skip a text box. Move its words into the page.",
+        "fail": "Software may skip your text boxes. Move their words into the page."
+      },
+      "header_footer_content": {
+        "warn": "Software may skip or repeat headers and footers. Keep important words in the page.",
+        "fail": "Your email is only in the header or footer. Move it into the page."
+      },
+      "images": {
+        "warn": "Software cannot read words inside a picture. Keep every important detail as text."
+      },
+      "page_count": {
+        "warn": "This is a long CV. Aim for two pages so nothing is cut off."
+      },
+      "contact_info": {
+        "warn": "Put your email and a phone number near the top.",
+        "fail": "We found no email address. Add one near the top."
+      },
+      "section_headings": {
+        "warn": "Add the headings Experience, Education and Skills, each on its own line.",
+        "fail": "Add the headings Experience, Education and Skills, each on its own line."
+      },
+      "dates": {
+        "warn": "We found no years. Add the dates of your work and education."
+      },
+      "date_order": {
+        "warn": "List each section newest first, and check that no job ends before it starts."
+      }
     }
   }
 }

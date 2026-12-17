@@ -188,14 +188,16 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
 }) => {
   await openRanking(page);
   await expectAccessible(page);
-  // Work behind the rank: the competency that adds most to the evidence score, linking to the cited item on the profile.
+  // Work behind the rank (AIV-P1-518): the cited words under the highlight, linking to the item on the profile.
   const sara = row(page, 'Sara Al Qahtani');
-  await expect(sara).toContainText('Largest part of the score: LLM systems in production, backed at Expert (5 of 5).');
+  await expect(sara).toContainText('Strongest evidence');
+  await expect(sara.locator('mark')).toHaveCount(1);
   await expect(sara.getByText('Claim, not yet shown in work')).toHaveCount(0);
-  await expect(sara.getByRole('link', { name: 'LLM systems in production' })).toHaveAttribute(
+  await expect(sara.getByRole('link', { name: /cited evidence/ })).toHaveAttribute(
     'href',
     new RegExp(`^/app/candidates/${people['Sara Al Qahtani']}\\?job=${jobId}#evidence-[0-9a-f-]{36}$`),
   );
+  await expect(row(page, 'Maria Santos').locator('mark')).toHaveCount(0);
   // A claim in the line is labelled a claim, and said to count 0 (AGENTS.md 1.6). AIV-P1-256: nothing was inspected
   // (alone in the highest claims-only band), so the line does not repeat it; her next step asks for evidence.
   const maria = row(page, 'Maria Santos');
@@ -206,7 +208,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one lin
   // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
   const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
   // Each name follows its avatar's initials (first and last word).
-  await expect(item('Priya Nair')).toHaveText('PNPriya NairNewAssessing the evidence…');
+  await expect(item('Priya Nair')).toHaveText('PNPriya NairNewAssessing the evidence…Run first pass');
   await expect(item('Synthetic applicant 07')).toHaveText('S0Synthetic applicant 07NewReading the CV…');
   // Everyone stays on the page (AGENTS.md 1.5): the three assessed in the table, Maria's band (20 wide on this
   // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.

@@ -132,7 +132,7 @@ const refused = (title: string, act: (page: Page) => Promise<void>, audited: str
       await act(page);
       expect((await (await action).allHeaders())['x-action-redirect']).toBe('/no-access;push');
       await expect(page).toHaveURL(/\/no-access$/);
-      await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+      await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
       expect((await page.reload())?.status()).toBe(403);
       expect(page.url()).not.toMatch(/Harbour|tariq|refused|[0-9a-f]{8}-[0-9a-f]{4}-/i);
       // Nothing changed: no audit row, no invitation, no email queued, and the role is what the DB set.

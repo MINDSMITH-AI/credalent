@@ -15,6 +15,14 @@ describe('the frame links', () => {
     const hrefs = [...headerLinks, signInLink, accountLink, myApplicationsLink, ...footerLinks]
       .map(({ href }) => href)
       .toSorted();
-    expect(hrefs).toEqual(['/', '/candidates/me', '/candidates/sign-in', '/candidates/signup', '/jobs', '/jobs']);
+    expect(hrefs).toEqual([
+      '/',
+      '/candidates/cv-check',
+      '/candidates/me',
+      '/candidates/sign-in',
+      '/candidates/signup',
+      '/jobs',
+      '/jobs',
+    ]);
   });
 });

@@ -38,6 +38,8 @@ export type PackStore = {
   listMembers(workspaceId: string, packId: string): Promise<PackMember[]>;
   insertDecisions(decisions: Decision[]): Promise<void>;
   listDecisions(workspaceId: string, packId: string): Promise<Decision[]>;
+  /** Replaces a member's `hold`; false, writing nothing, when their decision is not (or no longer) a hold. */
+  replaceHold(decision: Decision): Promise<boolean>;
   /** False, writing nothing, when the job already has its hire recorded (one opening per job). */
   insertHire(hire: Hire): Promise<boolean>;
   /** The pack's recorded hires, oldest first. */
@@ -94,6 +96,8 @@ export type Ports = {
   publishMembersAdded(tx: Tx, pack: DecisionPack, position: number, at: Date): Promise<void>;
   /** Writes one `DecisionsRecorded.v1` for the pack to the outbox in `tx`. */
   publishDecisionsRecorded(tx: Tx, pack: DecisionPack, at: Date): Promise<void>;
+  /** Writes `DecisionChanged.v1` for a held candidate's final decision (AIV-P1-515) to the outbox in `tx`. */
+  publishDecisionChanged(tx: Tx, pack: DecisionPack, candidateId: string, at: Date): Promise<void>;
   /** Writes `HireCompleted.v1` for the hire to the outbox in `tx` (AIV-P2-032). */
   publishHireCompleted(tx: Tx, hire: Hire): Promise<void>;
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
@@ -110,7 +114,7 @@ export type Ports = {
     jobId: string,
   ): Promise<{ id: string; rubricVersionId: string; backedScore: number; upperBound: number } | null>;
   /** Writes `decision.recorded` to the audit log in `ctx.tx`: the last statements before commit (AGENTS.md 3.6). */
-  auditDecision(ctx: WorkspaceContext, jobId: string, decision: Decision): Promise<void>;
+  auditDecision(ctx: WorkspaceContext, jobId: string, decision: Decision, previous?: 'hold'): Promise<void>;
   /** Writes `hire.recorded` to the audit log in `ctx.tx`: the last statement before commit (AGENTS.md 3.6). */
   auditHire(ctx: WorkspaceContext, hire: Hire): Promise<void>;
   /** Writes `pack.created` with the reason to the audit log in `ctx.tx`, after the pack's other writes (AGENTS.md 3.6). */
@@ -154,6 +158,14 @@ export const recordDecisionsInputSchema = z.strictObject({
     .max(50),
 });
 export type RecordDecisionsInput = z.input<typeof recordDecisionsInputSchema>;
+
+export const decideHoldInputSchema = z.strictObject({
+  packId: z.uuid(),
+  candidateId: z.uuid(),
+  decision: z.enum(DECISIONS).exclude(['hold']),
+  reason: reasonInput,
+});
+export type DecideHoldInput = z.input<typeof decideHoldInputSchema>;
 
 export const recordHireInputSchema = z.strictObject({ packId: z.uuid(), candidateId: z.uuid(), reason: reasonInput });
 export type RecordHireInput = z.input<typeof recordHireInputSchema>;
@@ -403,6 +415,30 @@ export function packUseCases(ports: Ports) {
       await ports.publishDecisionsRecorded(ctx.tx, pack, decidedAt);
       for (const decision of decisions) await ports.auditDecision(ctx, job.jobId, decision);
       return { decidedAt };
+    },
+
+    /** A held candidate's final decision, the only one that changes. It moves no stage and contacts nobody. */
+    async decideHold(ctx: WorkspaceContext, raw: DecideHoldInput): Promise<{ decidedAt: Date }> {
+      const input = decideHoldInputSchema.parse(raw);
+      const found = await visible(ctx, input.packId, true);
+      if (!found) throw new PackError('pack_not_found');
+      const { pack, job } = found;
+      // SAFETY: admins and recruiters alone, as for recording the decisions (AIV-P1-217).
+      await authorize(ctx, 'decision.record', job);
+      if (pack.status !== 'decided') throw new PackError('pack_not_ready');
+      const decision: Decision = {
+        workspaceId: ctx.workspaceId,
+        packId: pack.id,
+        candidateId: input.candidateId,
+        decision: input.decision,
+        decidedBy: ctx.userId,
+        decidedAt: now(),
+        note: input.reason,
+      };
+      if (!(await storeFor(ctx.tx).replaceHold(decision))) throw new PackError('not_held');
+      await ports.publishDecisionChanged(ctx.tx, pack, decision.candidateId, decision.decidedAt);
+      await ports.auditDecision(ctx, job.jobId, decision, 'hold');
+      return { decidedAt: decision.decidedAt };
     },
 
     async recordHire(ctx: WorkspaceContext, raw: RecordHireInput): Promise<{ recordedAt: Date }> {

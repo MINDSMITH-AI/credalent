@@ -14,8 +14,8 @@ import {
   PeopleIcon,
   ProvenanceTag,
   StatusBadge,
-  Tile,
   type MixProps,
+  Avatar,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -23,14 +23,6 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
 
 const BADGE = { backed: 'supported', claim: 'needsValidation', none: 'informational' } as const;
-
-const initials = (name: string | null) =>
-  (name ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('');
 
 /** One person: the Expandable row of R-Inbox (checkbox, initials, name and sources, Mix, flags, one action, details). */
 export function InboxRowItem({
@@ -63,7 +55,7 @@ export function InboxRowItem({
               onChange={(event) => onSelect(event.currentTarget.checked)}
             />
           )}
-          <Tile>{row.name ? initials(row.name) : <PeopleIcon />}</Tile>
+          <Avatar name={row.name ?? ''} />
         </>
       }
       title={name}

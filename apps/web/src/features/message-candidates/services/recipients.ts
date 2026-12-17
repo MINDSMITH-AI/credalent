@@ -4,7 +4,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { assertJobOpen } from '@credalent/jobs';
 import type { TemplateData } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';
-import { packNextRound } from '@/features/decision-pack/domain/pack.ts';
+import { packNextRound, recording } from '@/features/decision-pack/domain/pack.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -58,7 +58,11 @@ export async function roundOf(
   const held = (await getInterviews().listInterviews(ctx, 'completed')).filter(
     (i) => i.jobId === pack.jobId && people.has(i.candidateId),
   );
-  const next = packNextRound(await getInterviews().getRoundPlan(ctx, pack.jobId), held, pack.decisions[0]?.decidedAt);
+  const next = packNextRound(
+    await getInterviews().getRoundPlan(ctx, pack.jobId),
+    held,
+    recording(pack.decisions)?.decidedAt,
+  );
   return next && (next.name ?? t('interviews.roundNumber', { n: next.n }));
 }
 

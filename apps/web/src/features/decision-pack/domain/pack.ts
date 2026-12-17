@@ -337,6 +337,36 @@ export const unreasoned = (
 export type RecordDecisionsResult =
   { ok: true; decidedAt: Date } | { ok: false; error: 'invalid' | 'decided' | 'failed' };
 
+/** The final decision on a held candidate (AIV-P1-515), with its required reason. */
+export const decideHoldSchema = z.strictObject({
+  packId: z.uuid(),
+  candidateId: z.uuid(),
+  decision: z.enum(DECISIONS).exclude(['hold']),
+  reason: decisionReasonSchema,
+});
+
+export type DecideHoldResult = { ok: true } | { ok: false; error: 'invalid' | 'not_held' | 'failed' };
+
+export type FinalDecision = z.infer<typeof decideHoldSchema>['decision'];
+
+/** What "Decide the holds" shows and does; its controller hook builds it. */
+export type HoldView = {
+  /** The held member whose decision is being previewed, or null. */
+  choosing: string | null;
+  onOpen: (candidateId: string) => void;
+  onCancel: () => void;
+  /** Null until chosen: nothing is preselected (AGENTS.md 1.5). */
+  choice: FinalDecision | null;
+  onChoose: (choice: FinalDecision) => void;
+  reason: string;
+  onReasonChange: (reason: string) => void;
+  /** After a confirm with no choice or no reason. */
+  missing: { choice: boolean; reason: boolean };
+  error: 'not_held' | 'failed' | null;
+  /** Rejects when nothing changed; false, and nothing sent, when the choice or the reason is missing. */
+  onConfirm: () => Promise<boolean>;
+};
+
 /** "Record hire" on a member advanced on the decided pack (AIV-P2-032), with the reason audited. */
 export const recordHireSchema = z.strictObject({
   packId: z.uuid(),
@@ -705,3 +735,11 @@ export type ClientChoicesView = {
   onConfirm: () => Promise<void>;
   onCancel: () => void;
 };
+
+/**
+ * The decision that says who recorded the pack and when: the earliest, as one record decides the whole pack and only a
+ * hold changes later (AIV-P1-515). shortcut: a pack whose every member was a hold and has been decided since shows the
+ * first change; keep the recording on the pack row if that matters.
+ */
+export const recording = <D extends { decidedAt: Date }>(decisions: readonly D[]) =>
+  decisions.toSorted((a, b) => a.decidedAt.getTime() - b.decidedAt.getTime())[0];

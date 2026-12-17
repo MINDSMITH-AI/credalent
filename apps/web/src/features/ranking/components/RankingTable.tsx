@@ -6,7 +6,7 @@
 // - one list: the artboard's ranked list and the full table were the same people twice; the table holds both, and a
 //   row's "Details" opens what the ranked list's row did (competency bars, best at, open profile, invite);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
-// - the table opens on #, candidate (avatar, name, stage line, cited reason line), score (the shared
+// - the table opens on #, candidate (avatar, name, stage line), the strongest cited words or the cited reason line under the score, score (the shared
 //   ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"), evidence coverage
 //   (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage", AIV-P1-165 §15), main
 //   evidence gap and next action; "Up to", stage, verified, suggestion, "Weight on Strong

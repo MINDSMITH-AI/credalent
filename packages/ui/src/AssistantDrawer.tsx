@@ -22,7 +22,9 @@ export type AssistantDrawerProps = {
   trigger?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Suggested questions, answers and previews go here. */
+  /** Questions the page can answer; choosing one asks it. Drawn in the assistant's violet, above `children`. */
+  suggestions?: { title: ReactNode; questions: readonly string[] };
+  /** Answers and previews go here. */
   children?: ReactNode;
 };
 
@@ -48,6 +50,7 @@ export function AssistantDrawer({
   closeLabel,
   onAsk,
   trigger,
+  suggestions,
   children,
   ...root
 }: AssistantDrawerProps) {
@@ -103,8 +106,8 @@ export function AssistantDrawer({
           }}
           className="fixed inset-y-0 end-0 z-40 flex w-full max-w-sm flex-col border-s border-border bg-surface-raised shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-border p-4">
-            <DialogPrimitive.Title className="font-display text-section text-text">{title}</DialogPrimitive.Title>
+          <div className="flex items-center justify-between gap-2 border-b border-ai-border bg-ai-bg p-4">
+            <DialogPrimitive.Title className="font-display text-section text-ai-text">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
               <Button ref={closeRef} variant="ghost" size="iconOnly" aria-label={closeLabel}>
                 <CloseIcon />
@@ -113,6 +116,21 @@ export function AssistantDrawer({
           </div>
           <div className="flex-1 overflow-y-auto p-4">
             <DialogPrimitive.Description className="text-meta text-text-2">{context}</DialogPrimitive.Description>
+            {suggestions && (
+              <div className="mt-4 flex flex-col gap-2">
+                <h3 className="text-meta font-bold text-text-2">{suggestions.title}</h3>
+                {suggestions.questions.map((question) => (
+                  <button
+                    key={question}
+                    type="button"
+                    onClick={() => onAsk(question)}
+                    className="min-h-11 cursor-pointer rounded-control border border-ai-border bg-ai-bg px-3 py-2 text-start text-label font-bold text-ai-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    {question}
+                  </button>
+                ))}
+              </div>
+            )}
             {children && <div className="mt-4">{children}</div>}
           </div>
           <form className="border-t border-border p-4" onSubmit={ask}>

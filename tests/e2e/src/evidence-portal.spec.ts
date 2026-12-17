@@ -290,7 +290,7 @@ const saraRequest = () =>
     return { requestId: open.id, jobId, otherJobId };
   });
 
-const FORBIDDEN = 'You do not have access to this. Ask your workspace admin.';
+const FORBIDDEN = 'Ask your workspace admin.';
 // The jobs area's 404 (app/jobs/(job)/not-found.tsx), which a page's notFound() reaches too.
 const NOT_FOUND = 'Job not found';
 const previewOf = (jobId: string, requestId: string) => `/app/jobs/${jobId}/requests/${requestId}/preview`;
@@ -305,7 +305,7 @@ for (const [who, email, name] of [
     const { requestId, jobId } = await saraRequest();
     await signIn(page, { email, name });
     await page.goto(previewOf(jobId, requestId));
-    await expect(page.getByText(FORBIDDEN)).toBeVisible();
+    await expect(page.getByText(FORBIDDEN, { exact: true })).toBeVisible();
     await expect(page.getByText('show us the work')).toHaveCount(0);
   });
 

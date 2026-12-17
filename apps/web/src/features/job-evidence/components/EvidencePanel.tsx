@@ -4,7 +4,7 @@
 // request itself is the shared preview: nothing here sends anything.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Skeleton, buttonClassName } from '@credalent/ui';
+import { Avatar, Button, Card, Skeleton, buttonClassName } from '@credalent/ui';
 import { ArrowLeft, ChevronDown, CircleHelp } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -19,7 +19,6 @@ import {
   type EvidenceMatrixView,
   type ScoredRow,
 } from '../domain/jobEvidence.ts';
-import { initials as initialsOf } from '@/features/shell/domain/shell.ts';
 import { CoverageBar } from './CoverageBar.tsx';
 import { SkillEvidence, Square } from './EvidenceRowDetail.tsx';
 import { RequestChip, RequestText } from './RequestStatus.tsx';
@@ -59,12 +58,7 @@ function Candidate({
         </Button>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-subtle font-bold text-text inset-ring inset-ring-border"
-            >
-              {initialsOf(row.name ?? '') || '?'}
-            </span>
+            <Avatar name={row.name ?? ''} />
             <div className="flex min-w-0 flex-col gap-1">
               <h3 tabIndex={-1} data-panel-heading className="font-display text-card text-text">
                 {name}

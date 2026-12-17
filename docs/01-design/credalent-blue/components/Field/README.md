@@ -8,3 +8,7 @@ Classes: `cr-field` wraps `label` + `cr-input` (input, select, textarea) + `cr-h
 - Field edges use `field-border` (3:1). Invalid fields get an `err-text` edge, `aria-invalid`, and an error line with an icon: say what to enter, not what went wrong.
 - One column on mobile; two at most on desktop. Group long forms into steps of five to seven fields.
 - Validate on blur or submit, never on each keystroke. Keep what the person typed.
+
+## Forms
+
+The one rule for every form in the recruiter app and the operator console is written in [DESIGN.md](../../../../../DESIGN.md) (Forms). Where this design system and DESIGN.md differ, AGENTS.md wins, then the design system.

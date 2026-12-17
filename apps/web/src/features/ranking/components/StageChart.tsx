@@ -19,10 +19,11 @@
 // - the card's header gap and caption width follow the artboard; nothing moves, so there is no motion to switch off.
 
 import { Card, ClaimHatch } from '@credalent/ui';
+import { initials } from '@credalent/ui/initials';
 import { useTranslations } from '@credalent/i18n/react';
 import { useId } from 'react';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
-import { CHART, STAGES, chartInitials, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
+import { CHART, STAGES, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
 
 const GRID = [0, 25, 50, 75, 100];
 
@@ -33,7 +34,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
   const points = chartPoints(rows, (row) => {
     // An unread name carries its file name, as the table's controls do, so unread rows stay apart (WCAG 2.4.6).
     const name = labelName(row, t('unnamed'), t('nameNotReadFile', { file: row.fileName ?? '' }));
-    return { name, initials: row.name && !row.fileName ? chartInitials(row.name) : t('stageChart.initialsUnknown') };
+    return { name, initials: row.name && !row.fileName ? initials(row.name) : t('stageChart.initialsUnknown') };
   });
   // Rows match but none is scored: say why, never "No one assessed yet" beside a footer that counts them assessed.
   const empty =

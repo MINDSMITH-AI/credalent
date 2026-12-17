@@ -205,7 +205,7 @@ test('Scenario Outline: a hiring owner on the job gets the 403 page for Add CVs'
   await signIn(page, { email: owner });
   // Streamed behind loading.tsx, so the status is already sent: the 403 page is what shows.
   await page.goto(url);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose files' })).toHaveCount(0);
   await expect(page.getByText('Drop all the CVs here')).toHaveCount(0);
 });
