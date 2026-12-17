@@ -9,7 +9,7 @@ import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { LinkReadRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import {
@@ -179,7 +179,13 @@ async function consume(envelopes: Envelope[], deliveryCount = 1, timeoutMs?: num
     }),
     now: () => NOW,
   });
-  const consumer = createConsumer({ db: app, queue: EVIDENCE_QUEUE, handlers: [handler], now: () => NOW });
+  const consumer = createConsumer({
+    slots: limiter(3),
+    db: app,
+    queue: EVIDENCE_QUEUE,
+    handlers: [handler],
+    now: () => NOW,
+  });
   const settled: string[] = [];
   for (const envelope of envelopes)
     await consumer.handle({

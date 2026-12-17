@@ -503,6 +503,7 @@ export function createGuideHandlers(config: {
       event: InterviewScheduledV1,
       inbox,
       consumer: 'interviews.guide.generate',
+      holdsWhileCalling: true,
       handle: (tx, { interviewId }, envelope) => generateGuide(ports, tx, envelope.workspaceId, interviewId),
     } satisfies Handler<{ interviewId: string; applicationId: string }>,
   ];
@@ -581,6 +582,7 @@ export function createSummaryHandlers(config: {
       event: MeetingSummarySubmittedV1,
       inbox,
       consumer: 'interviews.summary.analyse',
+      holdsWhileCalling: true,
       handle: (tx, { summaryId }, envelope) => analyseSummary(ports, tx, envelope.workspaceId, summaryId),
     } satisfies Handler<{ summaryId: string; interviewId: string }>,
   ];

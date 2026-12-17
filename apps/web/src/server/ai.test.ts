@@ -10,7 +10,7 @@ vi.mock('@credalent/ai', async (original) => ({
   createAiClient: (options: unknown) => options,
 }));
 vi.mock('@credalent/workspaces/composition', () => ({ createAiTokenBudget: (db: unknown) => ({ db }) }));
-vi.mock('./db', () => ({ getDb: () => 'main pool', getBudgetDb: () => 'budget pool' }));
+vi.mock('./db', () => ({ getDb: () => 'main pool', getSideDb: () => 'side pool' }));
 
 // AIV-P1-033: an app with no AI configured must reach the explanation's template, not an error page.
 describe('aiOrUnavailable', () => {
@@ -37,7 +37,7 @@ describe('aiOrUnavailable', () => {
 // AIV-P1-421: charging the budget never waits on the request's pool, which may be the one the request holds.
 describe('getAi', () => {
   // SAFETY: mutation check: createAiTokenBudget(getDb()) again -> this test failed ('main pool')
-  it('charges the token budget on its own pool', () => {
-    expect((getAi() as unknown as { budget: { db: string } }).budget.db).toBe('budget pool');
+  it('charges the token budget on the side pool', () => {
+    expect((getAi() as unknown as { budget: { db: string } }).budget.db).toBe('side pool');
   });
 });

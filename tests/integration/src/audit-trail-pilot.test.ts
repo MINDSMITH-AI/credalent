@@ -9,7 +9,7 @@ import { JOB_TRAIL_ACTIONS, type AuditContract, type JobTrailEntry } from '@cred
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, newEnvelope, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery } from '@credalent/db/consumer';
+import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
 import { DecisionsRecordedV1, type DecisionsContract } from '@credalent/decisions';
 import { createDecisions, readDecisionsAsSystem } from '@credalent/decisions/composition';
 import type { EvidenceContract } from '@credalent/evidence';
@@ -275,6 +275,7 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     });
     const settled: string[] = [];
     await createConsumer({
+      slots: limiter(3),
       db: app,
       queue: 'assessment',
       handlers: createAssessmentHandlers({
@@ -353,7 +354,13 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
       decisionsOf: readDecisionsAsSystem,
       audit,
     });
-    await createConsumer({ db: app, queue: 'assessment', handlers: [handler], now: () => NOW }).handle(delivery);
+    await createConsumer({
+      slots: limiter(3),
+      db: app,
+      queue: 'assessment',
+      handlers: [handler],
+      now: () => NOW,
+    }).handle(delivery);
     await as(ZAID, w1, (ctx) =>
       decisions.recordHire(ctx, { packId, candidateId: sara, reason: 'Offer accepted after Round 2.' }),
     );

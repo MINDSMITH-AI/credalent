@@ -2,7 +2,7 @@ import tokens from '@credalent/tokens/tokens.json' with { type: 'json' };
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const isReachable = vi.fn<(db: unknown, timeoutMs: number) => Promise<boolean>>();
-vi.mock('@credalent/db/client', () => ({ isReachable, createDb: () => ({}) }));
+vi.mock('@credalent/db/client', () => ({ isReachable, createDb: () => ({}), POOLS: { web: {} } }));
 
 const load = async (maintenance?: string) => {
   vi.resetModules();
