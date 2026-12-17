@@ -1937,7 +1937,13 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     priya.focus();
     await userEvent.keyboard('{Enter}');
     expect(priya.getAttribute('aria-expanded')).toBe('true');
-    expect(within(rankedRows()[0] as HTMLElement).getByText('Best at Automated test suites')).toBeTruthy();
+    const summary = priya.closest('tr');
+    const panel = screen.getByText('Best at Automated test suites').closest('td');
+    expect(panel?.parentElement).toBe(summary?.nextElementSibling);
+    expect(panel?.colSpan).toBe(summary?.cells.length);
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByText('Best at Automated test suites')).toBeNull();
+    await userEvent.keyboard('{Enter}');
     // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, opened and chosen by keyboard.
     const menu = within(table()).getByRole('button', { name: 'More actions for Daniel Novak' });
     menu.focus();
@@ -1950,7 +1956,11 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     expect(within(daniel).getByRole('button', { name: 'Details, Daniel Novak' }).getAttribute('aria-expanded')).toBe(
       'true',
     );
-    expect(within(daniel).getByRole('img', { name: 'API and SQL: 2 backed, need Proficient (3 of 5)' })).toBeTruthy();
+    expect(
+      within(daniel.nextElementSibling as HTMLElement).getByRole('img', {
+        name: 'API and SQL: 2 backed, need Proficient (3 of 5)',
+      }),
+    ).toBeTruthy();
     // No candidate name in any link the page builds (AGENTS.md 1.2).
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/Priya|Daniel/);
   });

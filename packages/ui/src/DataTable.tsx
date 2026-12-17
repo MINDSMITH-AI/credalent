@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { Skeleton } from './Skeleton.tsx';
 import { Checkbox } from './Checkbox.tsx';
@@ -45,6 +45,7 @@ export type DataTableSelection<Row> = {
 export type DataTableProps<Row> = {
   /** Names the table for assistive technology. */
   caption: string;
+  renderDetails?: ((row: Row) => ReactNode) | undefined;
   columns: DataTableColumn<Row>[];
   rows: Row[];
   getRowId: (row: Row) => string;
@@ -95,6 +96,7 @@ const cellBase = 'border-b border-border px-3 py-3.5 align-middle first:ps-6 las
  */
 export function DataTable<Row>({
   caption,
+  renderDetails,
   columns,
   rows,
   getRowId,
@@ -211,31 +213,41 @@ export function DataTable<Row>({
   const rowsOf = (run: Row[]) =>
     run.map((row) => {
       const id = getRowId(row);
+      const details = renderDetails?.(row);
       return (
-        <tr key={id} className="hover:bg-surface-subtle has-checked:bg-surface-subtle">
-          {showSelect && (
-            <td className={cx(cellBase, 'w-12 py-0')}>
-              <Checkbox
-                checked={selected.has(id)}
-                onChange={() => toggleRow(id)}
-                label={<span className="sr-only">{selection.rowLabel(row)}</span>}
-                className="w-full justify-center"
-              />
-            </td>
+        <Fragment key={id}>
+          <tr className="hover:bg-surface-subtle has-checked:bg-surface-subtle">
+            {showSelect && (
+              <td className={cx(cellBase, 'w-12 py-0')}>
+                <Checkbox
+                  checked={selected.has(id)}
+                  onChange={() => toggleRow(id)}
+                  label={<span className="sr-only">{selection.rowLabel(row)}</span>}
+                  className="w-full justify-center"
+                />
+              </td>
+            )}
+            {columns.map((column) => (
+              <td
+                key={column.id}
+                className={cx(
+                  cellBase,
+                  column.numeric ? 'tabular-nums' : undefined,
+                  column.actions ? 'text-end' : 'text-start',
+                )}
+              >
+                {column.cell(row)}
+              </td>
+            ))}
+          </tr>
+          {details && (
+            <tr>
+              <td colSpan={span} className="border-b border-border bg-surface-subtle p-5">
+                {details}
+              </td>
+            </tr>
           )}
-          {columns.map((column) => (
-            <td
-              key={column.id}
-              className={cx(
-                cellBase,
-                column.numeric ? 'tabular-nums' : undefined,
-                column.actions ? 'text-end' : 'text-start',
-              )}
-            >
-              {column.cell(row)}
-            </td>
-          ))}
-        </tr>
+        </Fragment>
       );
     });
 
@@ -265,6 +277,7 @@ export function DataTable<Row>({
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
       {stacked ? (
         <DataTableCards
+          renderDetails={renderDetails}
           columns={columns}
           stack={stackBelow}
           runs={runs}
