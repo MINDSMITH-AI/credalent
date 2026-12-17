@@ -6,7 +6,7 @@
   "apply.spec.ts": 90,
   "assistant.spec.ts": 76,
   "branding.spec.ts": 44,
-  "candidate-home.spec.ts": 7,
+  "j5-candidate-journey.spec.ts": 40,
   "candidate-job.spec.ts": 20,
   "candidate-jobs.spec.ts": 5,
   "candidate-notes.spec.ts": 24,

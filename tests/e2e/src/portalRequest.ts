@@ -2,6 +2,8 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db/client';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence } from '@credalent/evidence/composition';
+import { createCandidateJobResolver } from '@credalent/intake/composition';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -10,17 +12,29 @@ import { databaseUrl } from '../playwright.config.ts';
 // A real evidence request to Youssef Aziz in AP's workspace "Demo" (seed.ts), for the specs that open its emailed link.
 export const AP = 'ap@example.com';
 
-/** Runs `work` as AP in Demo, on its own connection. */
-export async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceContract) => Promise<T>) {
+/** Runs `work` as `email` in their active workspace (AP in Demo unless named), on its own connection. */
+export async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceContract) => Promise<T>, email = AP) {
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
-    const [user] = await db.execute<{ id: string }>(sql`select id from identity."user" where email = ${AP}`);
+    const [user] = await db.execute<{ id: string }>(sql`select id from identity."user" where email = ${email}`);
     const userId = user?.id ?? '';
     const workspaceId = (await workspaces.activeWorkspace(userId)) ?? '';
     return await workspaces.withWorkspace({ userId }, workspaceId, (ctx) =>
-      work(ctx, createEvidence(workspaces, audit)),
+      // As the app composes it, without AI: a competency ask needs the application's job and its approved rubric.
+      work(
+        ctx,
+        createEvidence(
+          workspaces,
+          audit,
+          undefined,
+          createCandidateJobResolver(createJobs(workspaces, audit)),
+          undefined,
+          undefined,
+          createApprovedRubricReads().approvedRubric,
+        ),
+      ),
     );
   } finally {
     await db.$client.end();
