@@ -137,6 +137,9 @@ describe('loadInterviews', () => {
     // The other job is not read at all.
     // Only that job is read (its names, and AIV-P1-282's hiring owner for an interview with no time yet).
     expect(new Set(fake.job.mock.calls.map(([, jobId]) => jobId))).toEqual(new Set(['j-ai']));
+    // An upper-case id in the URL opens the same tab.
+    // SAFETY: mutation check: compared the id as asked -> this test failed (an empty tab)
+    expect((await loadInterviews('J-AI'))?.ongoing.map((row) => row.id)).toEqual(['i1']);
   });
 
   it('names each interview from the modules that own the names, on the viewer’s day', async () => {

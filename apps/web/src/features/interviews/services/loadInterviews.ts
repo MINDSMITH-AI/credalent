@@ -247,7 +247,8 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
   const result = await inActiveWorkspace(async (ctx) => {
     const list = async (filter: InterviewFilter) => {
       const interviews = await getInterviews().listInterviews(ctx, filter);
-      return jobId ? interviews.filter((i) => i.jobId === jobId) : interviews;
+      // The id comes from the URL, in either case; the stored ones are lower case.
+      return jobId ? interviews.filter((i) => i.jobId === jobId.toLowerCase()) : interviews;
     };
     const completed = await list('completed');
     const guides = await getInterviews().guideStatuses(ctx);
