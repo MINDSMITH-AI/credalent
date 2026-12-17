@@ -180,8 +180,9 @@ test('Scenario: One candidate, and candidates from another job', async ({ page }
   await expect(page.getByRole('table')).toHaveCount(0);
   // An id that is no applicant of this job (another job's applicant takes the same path: the only test is this job's
   // applicant list): not found, and nothing about anyone.
-  // The page streams behind its loading state, so the not-found page arrives with the status already sent.
-  await page.goto(`${url.pathname}?ids=${sara},0190d4a2-0000-7000-8000-00000000c0ff`);
+  // AIV-P1-495: the answer is a real 404, not a streamed 200.
+  const unknown = await page.goto(`${url.pathname}?ids=${sara},0190d4a2-0000-7000-8000-00000000c0ff`);
+  expect(unknown?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'Candidates not found' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to Ranking' })).toBeVisible();
   await expect(page).toHaveTitle('Not found · Credalent');
@@ -203,7 +204,8 @@ test('Scenario: A member without the job is refused on the server, on Compare an
   await signIn(page, { email: 'noor.panel@example.com' });
   for (const path of [address.pathname + address.search, `/app/jobs/${jobId}/calibrate`]) {
     const response = await page.goto(path);
-    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible({
+    expect(response?.status()).toBe(403);
+    await expect(page.getByText('Ask your workspace admin.', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
     expect(await response?.text()).not.toMatch(/Sara Al Qahtani|Arjun Menon|Huda Al Mansoori/);

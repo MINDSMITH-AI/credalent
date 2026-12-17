@@ -18,7 +18,7 @@ const decided = (candidateId: string, decision: RecordedDecision['decision']): R
 });
 
 /** One application per person on the job, at `stage`; records the store calls and audits in order. */
-function setup(stages: Record<string, Stage>, decisions: RecordedDecision[]) {
+function setup(stages: Record<string, Stage>, decisions: RecordedDecision[], candidateId?: string) {
   const calls: string[] = [];
   const actors: StageActor[] = [];
   const applications = new Map<string, Application>(
@@ -47,7 +47,12 @@ function setup(stages: Record<string, Stage>, decisions: RecordedDecision[]) {
     calls.push(`audit ${change.applicationId}`);
   });
   const ports: DecisionStagePorts = { storeFor: () => store, decisionsOf: async () => decisions, auditStageChanged };
-  return { calls, actors, auditStageChanged, run: () => applyDecisions(ports, tx, W, { packId: PACK, jobId: JOB }) };
+  return {
+    calls,
+    actors,
+    auditStageChanged,
+    run: () => applyDecisions(ports, tx, W, { packId: PACK, jobId: JOB, ...(candidateId && { candidateId }) }),
+  };
 }
 
 describe('Scenario: Record decisions: stages follow the recorded decisions', () => {
@@ -88,5 +93,16 @@ describe('Scenario: Record decisions: stages follow the recorded decisions', () 
     ]);
     await run();
     expect(calls).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the `only` filter in applyDecisions -> this test failed (Sara moved again)
+  it('a Hold decided later moves that candidate alone, so a later move of anyone else stays', async () => {
+    const { calls, run } = setup(
+      { sara: 'interview', huda: 'interview' },
+      [decided('sara', 'advance'), decided('huda', 'do_not_advance')],
+      'huda',
+    );
+    await run();
+    expect(calls).toEqual(['move app-huda interview->not_advanced', 'audit app-huda']);
   });
 });

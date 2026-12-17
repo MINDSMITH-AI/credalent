@@ -85,6 +85,24 @@ SOFTWARE.
   offsets, so it is cited to its page; a date is taken only near the role's line, and the nearest one wins instead of
   Resume-Matcher's term scoring; date separators are kept as written, not normalised; the gap-split label rule is
   dropped. The prompt lines are reworded for a hiring assessment.
+
+- Source: the checks, heading synonyms, text normalisation and extraction rules of Resume-Matcher's
+  `apps/backend/app/services/ats_parse/` (`checks.py`, `headings.py`, `normalize.py`, `extract.py`).
+- Used in: `modules/candidate-accounts/src/domain/cv-check/checks.ts`,
+  `modules/candidate-accounts/src/domain/cv-check/headings.ts` and
+  `modules/candidate-accounts/src/infrastructure/cvReaders.ts` (the free CV check, AIV-P3-010).
+- Modified: rewritten in TypeScript over unpdf, fflate and fast-xml-parser; thresholds kept; results carry ids, statuses,
+  counts and page numbers and are mapped to four rows; English headings only; the parse score, template expectations,
+  academic CV mode and round trip are not ported.
+- Source: `extractKeywords` and `keywordInText` of Resume-Matcher's `apps/frontend/lib/utils/keyword-matcher.ts`,
+  `check_writing` of `apps/backend/app/services/writing_quality.py`, and `WEIGHTS`, `compute_ats_score` and its component
+  scores in `apps/backend/app/services/ats.py`.
+- Used in: `modules/candidate-accounts/src/domain/cv-check/keywords.ts`,
+  `modules/candidate-accounts/src/domain/cv-check/writing.ts` and
+  `modules/candidate-accounts/src/domain/cv-check/jobMatch.ts` (the CV against one job, AIV-P3-011).
+- Modified: rewritten in TypeScript over the CV's text layer; only the weak opener, no metric and repeated opener writing
+  rules; competency names stand for the job's skills; the writing score, recommendations, injectable keywords and
+  highlighting are not ported.
 - Licence: Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>, reproduced below.
 
 ```text

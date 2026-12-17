@@ -35,11 +35,13 @@ export async function applyDecisions(
   ports: DecisionStagePorts,
   tx: Tx,
   workspaceId: string,
-  { packId, jobId }: { packId: string; jobId: string },
+  // `candidateId` narrows it to the one held candidate who was decided later, so no one else's later move is undone.
+  { packId, jobId, candidateId: only }: { packId: string; jobId: string; candidateId?: string },
 ) {
   const store = ports.storeFor(tx);
   const changes: DecisionStageChange[] = [];
   for (const { candidateId, decision, decidedBy, note } of await ports.decisionsOf(tx, workspaceId, packId)) {
+    if (only && candidateId !== only) continue;
     const to = stageAfter(decision);
     const application = to && (await store.findForPersonAndJob(workspaceId, candidateId, jobId));
     if (!to || !application || application.stage === to || application.stage === 'withdrawn') continue;

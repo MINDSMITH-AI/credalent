@@ -11,11 +11,13 @@ async function search(page: Page, query: string) {
   // A key pressed before the page hydrates is lost; the palette's box shows once "/" is handled.
   await expect(async () => {
     await page.locator('body').press('/');
-    await expect(page.getByRole('searchbox', { name: 'Search jobs and candidates' })).toBeVisible({ timeout: 1000 });
+    await expect(page.getByRole('searchbox', { name: 'Search jobs, candidates and evidence' })).toBeVisible({
+      timeout: 1000,
+    });
   }).toPass();
   // Focus is in the box after "/": the keystrokes go wherever focus is.
   await page.keyboard.type(query);
-  await expect(page.getByRole('searchbox', { name: 'Search jobs and candidates' })).toHaveValue(query);
+  await expect(page.getByRole('searchbox', { name: 'Search jobs, candidates and evidence' })).toHaveValue(query);
   return page.getByRole('dialog', { name: 'Search' });
 }
 
@@ -118,7 +120,7 @@ test('Scenario: The query never travels in the URL', async ({ page }) => {
 });
 
 // AIV-P1-494: the keyboard shortcuts, the hint and the relevance rule.
-const box = (page: Page) => page.getByRole('searchbox', { name: 'Search jobs and candidates' });
+const box = (page: Page) => page.getByRole('searchbox', { name: 'Search jobs, candidates and evidence' });
 
 for (const keys of ['Meta+K', 'Control+K']) {
   test(`Scenario Outline: Keyboard shortcuts open search: ${keys}`, async ({ page }) => {
@@ -135,7 +137,7 @@ for (const keys of ['Meta+K', 'Control+K']) {
 test('Scenario: The shortcut is shown on the top bar search button', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app');
-  const button = page.getByRole('button', { name: 'Search jobs and candidates' });
+  const button = page.getByRole('button', { name: 'Search jobs, candidates and evidence' });
   await expect(button).toContainText('/ or ⌘K');
   await expect(button).toHaveAttribute('aria-keyshortcuts', '/ Meta+K Control+K');
 });

@@ -313,7 +313,7 @@ describe('Migrations', () => {
 
   it('applying the migrations again is a no-op', async () => {
     const applied = await count('migrations.decisions');
-    expect(applied).toBe(22);
+    expect(applied).toBe(24);
     execFileSync(process.execPath, [dbCli, 'migrate'], {
       env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
     });
@@ -538,9 +538,16 @@ describe('Scenario: Record decisions emits one event', () => {
     expect(await stored()).toEqual(before);
   });
 
-  // SAFETY: mutation check: GRANT UPDATE, DELETE ON decisions.decision TO aivera_app -> this test failed ('ok' twice)
+  // SAFETY: mutation check: GRANT DELETE ON decisions.decision TO aivera_app -> this test failed ('ok')
+  // SAFETY: mutation check: dropped policy decision_hold_only -> this test failed (the advances rewritten)
   it('the database keeps a recorded decision: the app role can neither change nor delete it, nor decide on a non-member', async () => {
-    expect(await rawInW1(sql`update decisions.decision set decision = 'hold' where pack_id = ${shortlist}`)).toBe(
+    const kept = () =>
+      admin.execute(sql`select * from decisions.decision where pack_id = ${shortlist} order by candidate_id`);
+    const before = await kept();
+    // Only a hold may change (AIV-P1-515): an update reaches no other row, and no other column at all.
+    await rawInW1(sql`update decisions.decision set note = 'changed' where pack_id = ${shortlist}`);
+    expect(await kept()).toEqual(before);
+    expect(await rawInW1(sql`update decisions.decision set pack_id = pack_id where pack_id = ${shortlist}`)).toBe(
       '42501',
     );
     expect(await rawInW1(sql`delete from decisions.decision where pack_id = ${shortlist}`)).toBe('42501');

@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BulkActionBar, type BulkAction } from './BulkActionBar.tsx';
 import { DataTable, type DataTableColumn, type DataTableSort } from './DataTable.tsx';
@@ -23,6 +24,10 @@ const inbox: Application[] = [
 const columns: DataTableColumn<Application>[] = [
   { id: 'name', header: 'Candidate', cell: (r) => r.name, sortable: true },
   { id: 'backed', header: 'Backed score', cell: (r) => r.backed, sortable: true, numeric: true },
+];
+
+const nameColumn = (link: boolean): DataTableColumn<Application>[] => [
+  { id: 'name', header: 'Candidate', cell: (r) => (link ? <a href={`#${r.id}`}>{r.name}</a> : r.name) },
 ];
 
 type Preview = { title: string; ids: readonly string[] };
@@ -395,6 +400,69 @@ describe('Scenario: A table wider than its box can be scrolled by keyboard', () 
     width = 600;
     act(() => resized.forEach((update) => update()));
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  // mutation check: removed the direct `update()` in the ref callback -> this test failed (no region before any observer fires)
+  it('is focusable at once, before any resize callback has run', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <DataTable caption="Applications" columns={columns} rows={inbox} getRowId={(r) => r.id} emptyMessage="None" />,
+    );
+    expect(screen.getByRole('region', { name: 'Applications' }).tabIndex).toBe(0);
+  });
+
+  it('becomes focusable when a table that fitted grows wider than its box', () => {
+    width = 600;
+    render(
+      <DataTable caption="Applications" columns={columns} rows={inbox} getRowId={(r) => r.id} emptyMessage="None" />,
+    );
+    expect(screen.queryByRole('region')).toBeNull();
+    width = 1200;
+    act(() => resized.forEach((update) => update()));
+    expect(screen.getByRole('region', { name: 'Applications' }).tabIndex).toBe(0);
+  });
+
+  // mutation check: removed the MutationObserver -> this test failed (the region stayed beside the new link)
+  it('drops the tab stop when rows gain a link, though nothing resized', async () => {
+    const props = { caption: 'Applications', rows: inbox, getRowId: (r: Application) => r.id, emptyMessage: 'None' };
+    const { rerender } = render(<DataTable {...props} columns={nameColumn(false)} />);
+    expect(screen.getByRole('region', { name: 'Applications' })).toBeTruthy();
+    rerender(<DataTable {...props} columns={nameColumn(true)} />);
+    await act(async () => {});
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  // mutation check: removed tabIndex from the box's JSX -> this test failed (bare scroll box in the server HTML)
+  it('has its tab stop, and no landmark, in the server HTML, before any script runs', () => {
+    const html = renderToString(
+      <DataTable caption="Applications" columns={columns} rows={inbox} getRowId={(r) => r.id} emptyMessage="None" />,
+    );
+    expect(html).not.toContain('role="region"');
+    expect(html).toMatch(
+      /<div[^>]*tabindex="0"[^>]*class="relative min-h-0 overflow-auto"|<div[^>]*class="relative min-h-0 overflow-auto"[^>]*tabindex="0"/,
+    );
+  });
+
+  // mutation check: dropped the callback's dependency on the caption -> this test failed (the removed region came back)
+  it('keeps the region off when a caption changes on a table that fits, and renames it on one that overflows', () => {
+    width = 600;
+    const props = { columns, rows: inbox, getRowId: (r: Application) => r.id, emptyMessage: 'None' };
+    const { container, rerender } = render(<DataTable {...props} caption="Applications" />);
+    const box = container.querySelector('.overflow-auto');
+    expect(box?.hasAttribute('aria-label')).toBe(false);
+    rerender(<DataTable {...props} caption="Candidates" />);
+    expect(box?.hasAttribute('aria-label')).toBe(false);
+    expect(box?.hasAttribute('tabindex')).toBe(false);
+    width = 1200;
+    act(() => resized.forEach((update) => update()));
+    rerender(<DataTable {...props} caption="People" />);
+    expect(screen.getByRole('region', { name: 'People' }).tabIndex).toBe(0);
   });
 
   // mutation check: dropped the focusable-descendant check -> this test failed (a region beside the sort buttons)

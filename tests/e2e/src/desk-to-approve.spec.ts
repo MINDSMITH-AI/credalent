@@ -21,7 +21,7 @@ async function saveDraft(page: Page, title: string) {
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
-  await expect(page.getByText(/^Job saved\./)).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeFocused();
 }
 
 test('Scenario: A solo recruiter approves a draft from My desk, from the keyboard', async ({ page }) => {

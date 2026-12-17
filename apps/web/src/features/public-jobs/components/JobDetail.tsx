@@ -2,6 +2,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { dayAsDate, type Contract, type WorkPattern } from '@credalent/jobs';
 import { Button, buttonClassName, LevelMeter, Card, PageHeader, Checkbox } from '@credalent/ui';
 import Link from 'next/link';
+import { cvCheckHref } from '@/features/candidate-shell/domain/links.ts';
 import { candidateEvidenceText } from '../domain/jobs-list.ts';
 
 import { JobBanner } from './JobBanner.tsx';
@@ -182,9 +183,12 @@ export function JobDetail(props: JobDetailProps) {
 
         {/* One primary button, always in view: at the side on wide screens; on phones a bar held at the bottom that
             settles above the footer at the end of the job, so it never covers content or the footer's links. */}
-        <aside
+        <Card
+          as="aside"
+          tone="dock"
           aria-labelledby="apply-card"
-          className="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-border bg-surface p-4 shadow-1 lg:top-6 lg:bottom-auto lg:flex-[4] lg:gap-3 lg:rounded-card lg:border lg:p-6"
+          className="sticky bottom-0 z-10 lg:top-6 lg:bottom-auto lg:flex-[4]"
+          contentClassName="flex flex-col gap-2 lg:gap-3"
         >
           <h2 id="apply-card" className="sr-only lg:not-sr-only lg:font-display lg:text-section">
             {t('candidate.job.applyTitle')}
@@ -200,7 +204,11 @@ export function JobDetail(props: JobDetailProps) {
               {!signedIn && <p className="text-meta text-text-2">{t('candidate.job.accountNeeded')}</p>}
             </>
           )}
-        </aside>
+          {/* A closed job is not offered to check against, so it links to the check alone. */}
+          <Link href={closed ? cvCheckHref : `${cvCheckHref}?job=${slug}`} className={buttonClassName('ghost')}>
+            {t('candidate.job.checkCv')}
+          </Link>
+        </Card>
       </div>
     </article>
   );

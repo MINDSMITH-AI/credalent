@@ -40,7 +40,7 @@ async function addJob(page: Page, title: string) {
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
-  await expect(page.getByText(/^Job saved\./)).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeFocused();
 }
 
 async function addJobAndSend(page: Page, title: string) {

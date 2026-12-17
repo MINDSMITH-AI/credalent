@@ -9,6 +9,7 @@ export const CLIENT_NAMESPACES = [
   'applicationDates',
   'branding',
   'candidate',
+  'cvCheck',
   'errors',
   'evidenceRequests',
   'files',

@@ -165,6 +165,6 @@ test('Scenario: A stale tab on a closed job says the job is closed', async ({ pa
   await dialog.getByRole('button', { name: 'Save details' }).click();
   await expect(page.getByText('This job is closed. Reopen it to make changes.')).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/[a-z]+$`));
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toHaveCount(0);
+  await expect(page.getByText('Ask your workspace admin.', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/Dubai, hybrid/)).toHaveCount(0);
 });

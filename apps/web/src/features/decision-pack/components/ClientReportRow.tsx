@@ -2,7 +2,7 @@
 
 import { FEEDBACK_MAX } from '@credalent/decisions';
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, Label, ScoreWithUncertainty, SegmentedControl, Textarea } from '@credalent/ui';
+import { Button, Chip, Label, ScoreWithUncertainty, SegmentedControl, Textarea, Avatar } from '@credalent/ui';
 import { useId, useState } from 'react';
 import { emptyJoin, PAGE_CHOICES, strongestOf, type ClientPage as Page } from '../domain/client.ts';
 import type { ClientChoicesView } from '../domain/pack.ts';
@@ -51,19 +51,22 @@ export function ClientReportRow({
   return (
     <li className="border-t border-border">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4.5 gap-y-2 py-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto]">
-        <span className="flex flex-col gap-1">
-          <strong id={`${id}-name`} className="text-body text-text">
-            {name}
-          </strong>
-          {/* SAFETY: "Recommended" only from the recruiter's choice, never the position (AIV-P1-471, AGENTS.md 1.5). */}
-          {m.recommended && (
-            <Chip tone="info" className="self-start">
-              {ts('recommended')}
-            </Chip>
-          )}
-          {answering && choice && (
-            <span className="text-meta text-text-2">{t('yourAnswer', { choice: ts(`choices.${choice}`) })}</span>
-          )}
+        <span className="flex items-center gap-3">
+          <Avatar name={m.name ?? ''} />
+          <span className="flex min-w-0 flex-col gap-1">
+            <strong id={`${id}-name`} className="text-body text-text">
+              {name}
+            </strong>
+            {/* SAFETY: "Recommended" only from the recruiter's choice, never the position (AIV-P1-471, AGENTS.md 1.5). */}
+            {m.recommended && (
+              <Chip tone="info" className="self-start">
+                {ts('recommended')}
+              </Chip>
+            )}
+            {answering && choice && (
+              <span className="text-meta text-text-2">{t('yourAnswer', { choice: ts(`choices.${choice}`) })}</span>
+            )}
+          </span>
         </span>
         <span className="col-span-full flex flex-col gap-0.5 md:col-span-1">
           <ScoreWithUncertainty

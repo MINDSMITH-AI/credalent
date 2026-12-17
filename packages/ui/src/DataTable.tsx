@@ -114,7 +114,7 @@ export function DataTable<Row>({
   // keyboard, the box then takes focus and is named, as a region (axe scrollable-region-focusable); otherwise no tab stop.
   const focusWhenScrolling = useCallback(
     (box: HTMLDivElement | null) => {
-      if (!box || typeof ResizeObserver === 'undefined') return;
+      if (!box) return;
       const update = () => {
         const scrolls =
           (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight) &&
@@ -127,10 +127,19 @@ export function DataTable<Row>({
           if (scrolls) box.setAttribute(name, value);
           else box.removeAttribute(name);
       };
-      const observer = new ResizeObserver(update);
-      observer.observe(box);
-      if (box.firstElementChild) observer.observe(box.firstElementChild);
-      return () => observer.disconnect();
+      // Applied at once: the ref runs before paint, so the first frame is already reachable by keyboard.
+      update();
+      if (typeof ResizeObserver === 'undefined') return;
+      const resize = new ResizeObserver(update);
+      resize.observe(box);
+      if (box.firstElementChild) resize.observe(box.firstElementChild);
+      // A row gaining or losing a link or button changes whether the box needs a tab stop without resizing anything.
+      const mutation = new MutationObserver(update);
+      mutation.observe(box, { childList: true, subtree: true });
+      return () => {
+        resize.disconnect();
+        mutation.disconnect();
+      };
     },
     [caption],
   );
@@ -283,7 +292,12 @@ export function DataTable<Row>({
         />
       ) : (
         // Positioned, so a visually hidden (absolute) label inside stays in the clip and never widens the page.
-        <div ref={focusWhenScrolling} className="relative min-h-0 overflow-auto">
+        // The tab stop is in the server HTML too, so axe and keyboard users reach the box before hydration; a region
+        // role and name are not (a landmark named as its section would repeat it, axe landmark-unique), and the ref
+        // callback adds them while the box scrolls and removes the tab stop when it fits or holds controls of its own.
+        // React never re-adds an unchanged prop, and a changed caption re-runs the callback.
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable box needs a tab stop (WCAG 2.1.1)
+        <div ref={focusWhenScrolling} tabIndex={0} className="relative min-h-0 overflow-auto">
           {/* data-dense: the one place a compact button is 36px (with a fine pointer). */}
           <table
             data-dense

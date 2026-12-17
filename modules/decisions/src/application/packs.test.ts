@@ -50,6 +50,7 @@ function setup(over: Partial<Ports> = {}, stored: DecisionPack | null = pack(), 
     listMembers: vi.fn<PackStore['listMembers']>(async () => members),
     insertDecisions: vi.fn<PackStore['insertDecisions']>(async () => undefined),
     listDecisions: vi.fn<PackStore['listDecisions']>(async () => []),
+    replaceHold: vi.fn<PackStore['replaceHold']>(async () => true),
     listForJob: vi.fn<PackStore['listForJob']>(async () => [
       { id: PACK, name: 'Round 2 shortlist', status: 'ready', preparedAt: NOW, candidateIds: [SARA] },
     ]),
@@ -69,6 +70,7 @@ function setup(over: Partial<Ports> = {}, stored: DecisionPack | null = pack(), 
     publishMembersAdded: vi.fn(async () => undefined),
     publishDecisionsRecorded: vi.fn(async () => undefined),
     publishHireCompleted: vi.fn(async () => undefined),
+    publishDecisionChanged: vi.fn(async () => undefined),
     authorize: vi.fn(async () => undefined),
     isSyntheticWorkspace: async () => false,
     job: async (_ctx, jobId) => (jobId === JOB.jobId ? JOB : null),
@@ -361,6 +363,68 @@ describe('recordDecisions', () => {
     const input = { packId: PACK, decisions: [{ candidateId: SARA, decision: 'hold' as const, note: ' ' }] };
     await expect(useCases.recordDecisions(ctxAs('recruiter'), input)).rejects.toThrow();
     expect(store.findPack).not.toHaveBeenCalled();
+  });
+});
+
+const decidedPack = (over: Partial<Ports> = {}) => setup(over, pack({ status: 'decided' }));
+
+describe('decideHold (AIV-P1-515)', () => {
+  const advance = {
+    packId: PACK,
+    candidateId: ARJUN,
+    decision: 'advance' as const,
+    reason: 'Round 2 evidence arrived.',
+  };
+
+  it('replaces the hold with who, when and why, one event, audited last with the previous decision', async () => {
+    const { useCases, store, ports } = decidedPack();
+    expect(await useCases.decideHold(ctxAs('recruiter'), advance)).toEqual({ decidedAt: NOW });
+    const written = {
+      workspaceId: 'w1',
+      packId: PACK,
+      candidateId: ARJUN,
+      decision: 'advance',
+      decidedBy: AYESHA,
+      decidedAt: NOW,
+      note: advance.reason,
+    };
+    expect(store.replaceHold).toHaveBeenCalledWith(written);
+    expect(ports.publishDecisionChanged).toHaveBeenCalledWith({}, expect.anything(), ARJUN, NOW);
+    // Never the recording's event, whose consumer moves stages.
+    expect(ports.publishDecisionsRecorded).not.toHaveBeenCalled();
+    expect(ports.auditDecision).toHaveBeenCalledWith(ctxAs('recruiter'), JOB.jobId, written, 'hold');
+    expect(vi.mocked(ports.auditDecision).mock.invocationCallOrder[0]).toBeGreaterThan(
+      vi.mocked(ports.publishDecisionChanged).mock.invocationCallOrder[0] ?? Infinity,
+    );
+  });
+
+  // SAFETY: mutation check: removed authorize(ctx, 'decision.record', job) from decideHold -> this test failed (hold replaced)
+  it('a refused decision.record (a hiring owner or an interviewer) changes nothing', async () => {
+    const { useCases, store, ports } = decidedPack({ authorize: async () => Promise.reject(new ForbiddenError()) });
+    await expect(useCases.decideHold(ctxAs('hiring_owner', FAISAL), advance)).rejects.toThrow(ForbiddenError);
+    expect(store.replaceHold).not.toHaveBeenCalled();
+    expect(ports.auditDecision).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: ignored replaceHold's false in decideHold -> this test failed (event and audit written)
+  it('a candidate who is not on hold is refused, with no event or audit entry', async () => {
+    const { useCases, store, ports } = decidedPack();
+    store.replaceHold.mockResolvedValueOnce(false);
+    await expect(useCases.decideHold(ctxAs('recruiter'), advance)).rejects.toMatchObject({ code: 'not_held' });
+    expect(ports.publishDecisionChanged).not.toHaveBeenCalled();
+    expect(ports.auditDecision).not.toHaveBeenCalled();
+  });
+
+  it('refuses a pack not yet decided, a hold as the new decision and an empty reason', async () => {
+    const open = setup({}, pack());
+    await expect(open.useCases.decideHold(ctxAs('recruiter'), advance)).rejects.toMatchObject({
+      code: 'pack_not_ready',
+    });
+    const { useCases, store } = decidedPack();
+    await expect(useCases.decideHold(ctxAs('recruiter'), { ...advance, decision: 'hold' as never })).rejects.toThrow();
+    await expect(useCases.decideHold(ctxAs('recruiter'), { ...advance, reason: ' ' })).rejects.toThrow();
+    expect(store.replaceHold).not.toHaveBeenCalled();
+    expect(open.store.replaceHold).not.toHaveBeenCalled();
   });
 });
 

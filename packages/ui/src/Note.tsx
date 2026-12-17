@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cx } from './cx.ts';
 
 export type NoteTone = 'ok' | 'warn' | 'err' | 'ai';
 
-type Base = { children: ReactNode; className?: string };
+// The rest reaches the box, for a note that is a live region or takes focus (role, tabIndex, ref).
+type Base = Omit<ComponentProps<'p'>, 'children'> & { as?: 'p' | 'output'; children?: ReactNode };
 // Status colour always travels with an icon and a word (DESIGN.md): a toned note needs its bold lead word.
 export type NoteProps = Base & ({ tone?: undefined; lead?: string } | { tone: NoteTone; lead: string });
 
@@ -25,10 +26,13 @@ const paths: Record<NoteTone | 'info', string> = {
 };
 
 /** Credalent Blue `.cr-note`: one or two sentences beside what they explain. `ai` is only for the assistant's own suggestion. */
-export function Note({ tone, lead, children, className }: NoteProps) {
+export function Note({ tone, lead, children, className, as = 'p', ...box }: NoteProps) {
+  // Both tags take the same attributes here; the cast spares a union of element prop types.
+  const Box = as as 'p';
   const t = tone ?? 'info';
   return (
-    <p
+    <Box
+      {...box}
       className={cx(
         'flex items-start gap-3 rounded-control border px-4 py-3 text-label font-normal',
         tones[t],
@@ -48,9 +52,9 @@ export function Note({ tone, lead, children, className }: NoteProps) {
         <path d={paths[t]} />
       </svg>
       <span>
-        {lead && <b className="font-bold">{lead} </b>}
+        {lead && <b className="font-bold">{children ? `${lead} ` : lead}</b>}
         {children}
       </span>
-    </p>
+    </Box>
   );
 }

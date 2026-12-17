@@ -1,3 +1,4 @@
+import { recording } from '../domain/pack.ts';
 import { personLabel } from '@credalent/identity';
 import 'server-only';
 import { PackError, type PackView } from '@credalent/decisions';
@@ -115,7 +116,7 @@ const readPreview = async (
     note: page.note,
     // AIV-P1-218: the decisions travel with the pack, with who recorded them and when; never the reason (audit text).
     // The recorder by display name only: an address would make the view unshareable (`raw_data_in_view`).
-    decided: page.decided && { by: await displayName(pack.decisions[0]?.decidedBy), at: page.decided.at },
+    decided: page.decided && { by: await displayName(recording(pack.decisions)?.decidedBy), at: page.decided.at },
     // AIV-P1-287: "Advance to Round 2" in the recipient's view as on the recruiter's page.
     nextRound: page.nextRound,
     competencies:
@@ -260,7 +261,8 @@ async function openPack<T>(
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
   const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
-  const decidedBy = pack.decisions[0]?.decidedBy;
+  const recorded = recording(pack.decisions);
+  const decidedBy = recorded?.decidedBy;
   // The pack members' held interviews on the job (AIV-P1-287): their submitted scorecards, and the round "Advance" moves
   // to. Every role that reads a pack may list them (`interview.view`). shortcut: lists the workspace's completed
   // interviews and reads each scorecard one by one; add a per-job read to the interviews contract when a workspace holds
@@ -365,16 +367,13 @@ async function openPack<T>(
       ...(pack.mayDecide &&
         pack.decisions.length > 0 &&
         emailsOf(await emailsByCause(ctx, pack.id, DECISION_TEMPLATES))),
-      // One record decides the whole pack: every decision has the same author and time.
-      decided: pack.decisions[0]
-        ? { by: (decidedBy && adders.get(decidedBy)) ?? null, at: pack.decisions[0].decidedAt }
-        : null,
+      decided: recorded ? { by: (decidedBy && adders.get(decidedBy)) ?? null, at: recorded.decidedAt } : null,
       hires: pack.hires.map((h) => ({
         candidateId: h.candidateId,
         by: adders.get(h.recordedBy) ?? null,
         at: h.recordedAt,
       })),
-      nextRound: packNextRound(await getInterviews().getRoundPlan(ctx, jobId), submitted, pack.decisions[0]?.decidedAt),
+      nextRound: packNextRound(await getInterviews().getRoundPlan(ctx, jobId), submitted, recorded?.decidedAt),
     },
     { pack, header, rubric: onPack, applicants },
   );

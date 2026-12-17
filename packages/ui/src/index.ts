@@ -1,4 +1,6 @@
 export { Accordion, AccordionGroup } from './Accordion.tsx';
+export { Avatar } from './Avatar.tsx';
+export type { AvatarProps, AvatarSize } from './Avatar.tsx';
 export type { AccordionProps } from './Accordion.tsx';
 export { Button, buttonClassName } from './Button.tsx';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button.tsx';

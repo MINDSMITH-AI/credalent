@@ -5,9 +5,7 @@
 // - the field is a button that looks like the artboard's field and opens a palette (the shared Dialog) with the real
 //   search box: one keyboard path; "/", Cmd+K and Ctrl+K open it, and the hint reads "/ or ⌘K" (AIV-P1-494) as plain
 //   text, not the R-Desk artboard's "⌘ K" chip;
-// - it reads "Search jobs and candidates", not "Search roles, candidates, evidence": the catalogue never calls a job a
-//   role, and evidence by meaning came later (AIV-P1-162);
-//   naming evidence too is AIV-P1-320 (#1151), with the Linux baselines of the top bar it re-draws;
+// - "jobs" replaces the artboard's "roles": the catalogue never calls a job a role;
 // - the field's text is text-2, not the artboard's placeholder text-3: it is a button's label, which must meet 4.5:1;
 // - results are links in headed lists: Tab reaches each, Enter in the box opens the first (native elements, no
 //   hand-made listbox), so the Evidence result is reached with Tab, not the arrow keys the ticket names.

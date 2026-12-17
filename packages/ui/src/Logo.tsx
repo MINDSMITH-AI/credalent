@@ -9,10 +9,12 @@ export type LogoProps = {
   wordmark: string;
   /** A lockup suffix after a divider: "for candidates" on the candidate site, "Operations" in the console. */
   suffix?: string;
+  /** The suffix under the wordmark, for a narrow column (the console's sidebar). */
+  stacked?: boolean;
 };
 
 /** The tile and wordmark; wrap it in the link to the page's home. Text takes the surrounding theme: ink, or white on an ink panel. */
-export function Logo({ wordmark, suffix }: LogoProps) {
+export function Logo({ wordmark, suffix, stacked }: LogoProps) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg
@@ -27,10 +29,18 @@ export function Logo({ wordmark, suffix }: LogoProps) {
         <path d="M25 10a11.3 11.3 0 1 0 3.4 17.8" className="stroke-on-brand" />
         <path d="m16 19 4.6 4.6L32 12" strokeLinejoin="round" className="stroke-brand-mint" />
       </svg>
-      <span className="font-display text-wordmark text-text">{wordmark}</span>
-      {/* A space so the link's name reads "Credalent for candidates". */}
-      {suffix && ' '}
-      {suffix && <span className="border-s border-border-strong ps-2.5 text-meta text-text-2">{suffix}</span>}
+      <span className={stacked ? 'flex flex-col' : 'contents'}>
+        <span className="font-display text-wordmark text-text">{wordmark}</span>
+        {/* A space so the link's name reads "Credalent for candidates". */}
+        {suffix && ' '}
+        {suffix && (
+          <span
+            className={stacked ? 'text-meta text-text-2' : 'border-s border-border-strong ps-2.5 text-meta text-text-2'}
+          >
+            {suffix}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

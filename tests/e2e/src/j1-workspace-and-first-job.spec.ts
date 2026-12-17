@@ -88,7 +88,7 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   // Save version 1: Add a job moves to its scoring guide (AIV-P1-481), which sends it for approval.
   await r.getByRole('button', { name: 'Save job and scoring guide' }).click();
   await r.waitForURL(/\/rubric(\?saved=1)?$/);
-  await expect(r.getByText(/^Job saved\./)).toBeFocused();
+  await expect(r.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeFocused();
   await expect(r).toHaveTitle(`Scoring guide · ${title} · Credalent`);
   const rubricUrl = r.url().replace(/\?saved=1$/, '');
   const send = r.getByRole('button', { name: 'Send to the hiring owner' });

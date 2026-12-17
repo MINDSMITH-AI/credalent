@@ -54,6 +54,17 @@ test('Apply, signed out, asks for the free account', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in to your candidate account' })).toBeVisible();
 });
 
+// AIV-P3-011: the job page's link opens the check with that job chosen (#158's handover).
+test("the check's link from a job page preselects that job", async ({ page }) => {
+  await open(page, 'Senior AI Engineer');
+  const slug = new URL(page.url()).pathname.split('/').pop();
+  await page.getByRole('link', { name: 'Check my CV against this job, free' }).click();
+  await expect(page).toHaveURL(`/candidates/cv-check?job=${slug}`);
+  await expect(
+    page.getByRole('combobox', { name: 'Check against' }).getByRole('option', { selected: true }),
+  ).toHaveText('Senior AI Engineer');
+});
+
 test('Scenario: Closed job: a job that is no longer open answers 404 with a link to all jobs', async ({ page }) => {
   const response = await page.goto('/jobs/no-longer-open-000000000000');
   expect(response?.status()).toBe(404);

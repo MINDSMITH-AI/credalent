@@ -178,6 +178,9 @@
   --text-display-2--line-height: 1.1;
   --text-display-2--font-weight: 700;
   --text-display-2--letter-spacing: -3px;
+  /* The Avatar's initials at 64 and 96 px (.cr-avatar--lg, --xl). */
+  --text-avatar-lg: 22px;
+  --text-avatar-xl: 32px;
   --text-entry: 40px;
   --text-entry--line-height: 1.2;
   --text-entry--font-weight: 700;

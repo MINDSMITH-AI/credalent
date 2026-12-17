@@ -1,7 +1,7 @@
 // Deviation from the Main artboard (AIV-P1-055): it draws no workspace in the top bar; the ticket adds the name and,
 // with two or more memberships, the "Switch workspace" menu.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
+import { Button, Card } from '@credalent/ui';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import type { SwitcherOption } from '../domain/shell.ts';
 
@@ -78,31 +78,33 @@ export function WorkspaceSwitcher({ name, options, open, onToggle, onClose, onSw
         </svg>
       </Button>
       {open && (
-        <ul
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={t('label')}
-          onKeyDown={onKeyDown}
-          className="absolute end-0 top-full z-40 mt-1 flex min-w-64 flex-col gap-0.5 rounded-card border border-border bg-surface-raised p-1 shadow-pop"
-        >
-          {options.map((option) => (
-            <li key={option.id} role="none">
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={option.current}
-                onClick={() => (option.current ? close() : onSwitch(option.id))}
-                className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-control px-2.5 text-start text-body text-text-2 transition-colors duration-motion ease-case pointer-coarse:min-h-11 motion-reduce:transition-none hover:bg-surface-subtle hover:text-text aria-checked:font-bold aria-checked:text-text"
-              >
-                <svg {...icon} className={`size-4 shrink-0 ${option.current ? '' : 'invisible'}`}>
-                  <path d="m5 12 5 5 9-10" />
-                </svg>
-                {t('option', { name: option.name, role: roles(option.role) })}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <Card tone="menu" className="absolute end-0 top-full z-40 mt-1 min-w-64">
+          <ul
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            aria-label={t('label')}
+            onKeyDown={onKeyDown}
+            className="flex flex-col gap-0.5"
+          >
+            {options.map((option) => (
+              <li key={option.id} role="none">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={option.current}
+                  onClick={() => (option.current ? close() : onSwitch(option.id))}
+                  className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-control px-2.5 text-start text-body text-text-2 transition-colors duration-motion ease-case pointer-coarse:min-h-11 motion-reduce:transition-none hover:bg-surface-subtle hover:text-text aria-checked:font-bold aria-checked:text-text"
+                >
+                  <svg {...icon} className={`size-4 shrink-0 ${option.current ? '' : 'invisible'}`}>
+                    <path d="m5 12 5 5 9-10" />
+                  </svg>
+                  {t('option', { name: option.name, role: roles(option.role) })}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </div>
   );

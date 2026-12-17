@@ -15,8 +15,8 @@ const pages = globSync('**/page.tsx', { cwd: appDir }).map((file) => ({
     .join('/')}`,
 }));
 /** The candidate profile for a job: guarded by the job scope, not by a section's entry (see its test below). */
-// SAFETY: mutation check: added an unguarded candidates/[candidateId]/history/page.tsx -> the "guards itself" test failed
-const PROFILE = '(recruiter)/app/candidates/[candidateId]/page.tsx';
+// SAFETY: mutation check: added an unguarded candidates/(profile)/[candidateId]/history/page.tsx -> the "guards itself" test failed
+const PROFILE = '(recruiter)/app/candidates/(profile)/[candidateId]/page.tsx';
 /** The comparison of a job's candidates (AIV-P1-047): guarded by the job scope too, inside the job layout. */
 const COMPARE = '(recruiter)/app/jobs/(job)/[jobId]/compare/page.tsx';
 /** Message candidates (AIV-P2-073): guarded by the job scope and `candidate.message`, inside the job layout. */

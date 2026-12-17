@@ -16,7 +16,7 @@
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Note, PageContainer } from '@credalent/ui';
+import { Button, Logo, Note, PageContainer } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
@@ -27,7 +27,7 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher.tsx';
 
 /** The operator console's navigation and identity (AIV-P1-335): its sections replace the recruiter ones. */
 export type OperatorFrame = {
-  /** Where the logo links, and the line under it ("Platform admin"). */
+  /** Where the logo links, and the lockup's suffix ("Operations"). */
   home: Route;
   title: string;
   /** The navigation landmark's name. */
@@ -248,14 +248,20 @@ export function AppShell({
           href={operator?.home ?? '/app'}
           className="flex min-h-11 items-center gap-2 font-display text-section text-text md:hidden"
         >
-          <Image
-            src="/brand/credalent-mark.png"
-            alt=""
-            width={28}
-            height={28}
-            className="rounded-lg ring-1 ring-border-strong"
-          />
-          {t('wordmark')}
+          {operator ? (
+            <Logo wordmark={t('wordmark')} suffix={operator.title} stacked />
+          ) : (
+            <>
+              <Image
+                src="/brand/credalent-mark.png"
+                alt=""
+                width={28}
+                height={28}
+                className="rounded-lg ring-1 ring-border-strong"
+              />
+              {t('wordmark')}
+            </>
+          )}
         </Link>
         {search && (
           <search className="max-md:ms-auto max-md:flex-none md:min-w-0 md:flex-1 md:basis-64 md:max-w-md">
@@ -346,20 +352,19 @@ export function AppShell({
           onClick={onCloseNav}
           className={`flex items-center gap-2.5 px-2.5 font-display text-section text-text ${operator ? 'min-h-11' : 'h-11'}`}
         >
-          <Image
-            src="/brand/credalent-mark.png"
-            alt=""
-            width={30}
-            height={30}
-            className="rounded-lg ring-1 ring-border-strong"
-          />
           {operator ? (
-            <span className="flex flex-col leading-tight">
-              {t('wordmark')}
-              <span className="font-sans text-meta font-normal text-text-2">{operator.title}</span>
-            </span>
+            <Logo wordmark={t('wordmark')} suffix={operator.title} stacked />
           ) : (
-            t('wordmark')
+            <>
+              <Image
+                src="/brand/credalent-mark.png"
+                alt=""
+                width={30}
+                height={30}
+                className="rounded-lg ring-1 ring-border-strong"
+              />
+              {t('wordmark')}
+            </>
           )}
         </Link>
         <ul ref={listRef} className="flex flex-col gap-0.5">
