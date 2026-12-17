@@ -20,7 +20,7 @@ vi.mock('@credalent/identity/composition', () => ({
   }),
 }));
 vi.mock('./workspace', () => ({ sessionLimits: (id: string) => limits(id) }));
-vi.mock('./db', () => ({ getDb: () => ({}) }));
+vi.mock('./db', () => ({ getDb: () => ({}), getProbeDb: () => ({}) }));
 vi.mock('./env', () => ({
   env: () => ({
     auth: { issuer: 'https://tenant.credalent.example/v2.0' },

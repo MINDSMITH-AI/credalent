@@ -8,7 +8,16 @@ import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { MeterProvider, MetricReader, type ResourceMetrics } from '@opentelemetry/sdk-metrics';
 import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { createDb, inboxTable, newEnvelope, uuidv7, type Db, type Envelope, type EventDefinition } from '@credalent/db';
+import {
+  createDb,
+  inboxTable,
+  newEnvelope,
+  POOLS,
+  uuidv7,
+  type Db,
+  type Envelope,
+  type EventDefinition,
+} from '@credalent/db';
 import type { Delivery, Handler } from '@credalent/db/consumer';
 import { sql } from 'drizzle-orm';
 import { pgSchema } from 'drizzle-orm/pg-core';
@@ -46,6 +55,7 @@ let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
 let createConsumer: typeof import('@credalent/db/consumer').createConsumer;
+let limiter: typeof import('@credalent/db/consumer').limiter;
 let runs: string[];
 let failuresLeft: number;
 const lineTraces = new Map<string, string | undefined>();
@@ -103,7 +113,7 @@ beforeAll(async () => {
   trace.setGlobalTracerProvider(new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter: spans })] }));
   // The counter is created when the module loads, so the meter provider comes first (as initTelemetry in the worker).
   metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
-  ({ createConsumer } = await import('@credalent/db/consumer'));
+  ({ createConsumer, limiter } = await import('@credalent/db/consumer'));
 
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -475,5 +485,45 @@ describe('Scenario: Handlers read, call outside, then write', () => {
     await consumerOf(h).handle(d.d);
     expect(d.settled).toEqual(['complete']);
     expect([seen, refused]).toEqual([0, true]);
+  });
+});
+
+// AIV-P1-552: the worker has fewer connections than messages in flight, and some handlers still call a model while they
+// hold one. Pool and slots as apps/backend/worker/src/main.ts sizes them.
+describe('Scenario: A slow model never keeps the last connection from other work', () => {
+  // SAFETY: mutation check: ran the marked handlers without `slots` -> this test failed (all 4 connections held by outside calls)
+  it('with every outside-calling handler of three queues waiting on its model, a delivery that calls nothing completes', async () => {
+    const pool = createDb(urlFor('aivera_app'), { max: POOLS.worker.main, acquireTimeoutMs: 2_000 });
+    const slots = limiter(POOLS.worker.main - 1);
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+    let holding = 0;
+    const slow: Handler<{ applicationId: string }> = {
+      event: AssessmentRequested,
+      inbox,
+      consumer: 'assessment.slow',
+      holdsWhileCalling: true,
+      handle: async () => {
+        holding++;
+        await answered;
+      },
+    };
+    const on = (queue: string, each: Handler<{ applicationId: string }>) =>
+      createConsumer({ db: pool, queue, handlers: [each], now: () => NOW, signal: AbortSignal.abort(), slots });
+    const deliveries = ['assessment', 'evidence', 'jobs'].flatMap((queue) =>
+      Array.from({ length: 4 }, () => ({ consumer: on(queue, slow), ...delivery(message()) })),
+    );
+    const handled = deliveries.map(({ consumer: each, d }) => each.handle(d));
+    try {
+      await expect.poll(() => holding).toBe(POOLS.worker.main - 1);
+      const quick = delivery(message());
+      await on('notifications', handler).handle(quick.d);
+      expect(quick.settled).toEqual(['complete']);
+      expect(holding).toBe(POOLS.worker.main - 1);
+    } finally {
+      answer();
+      await Promise.all(handled);
+      await pool.$client.end();
+    }
+    expect(deliveries.map(({ settled }) => settled)).toEqual(deliveries.map(() => ['complete']));
   });
 });

@@ -461,6 +461,7 @@ export function createPackSummaryHandlers(config: SummaryConfig): Handler<unknow
       event,
       inbox,
       consumer,
+      holdsWhileCalling: true,
       handle: (tx, { packId }, envelope) => summarisePack(ports, tx, envelope.workspaceId, packId),
     }) satisfies Handler<{ packId: string; jobId: string }>;
   return [

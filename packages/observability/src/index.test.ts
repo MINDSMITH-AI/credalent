@@ -4,7 +4,7 @@ import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-ho
 import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { annotateSpan, log, sqlState, withSpan } from './index.ts';
+import { annotateSpan, dbFields, log, withSpan } from './index.ts';
 
 const spans = new InMemorySpanExporter();
 const records = new InMemoryLogRecordExporter();
@@ -93,13 +93,64 @@ describe('the logger never exports an error message or a formatted value', () =>
   });
 });
 
-describe('sqlState', () => {
-  // SAFETY: mutation check: removed the five-character pattern -> sqlState returns the code ECONNRESET and an email-shaped code, test failed
-  it('returns a PostgreSQL error code and refuses anything else', () => {
-    expect(sqlState(Object.assign(new Error('x'), { code: '53300' }))).toBe('53300');
-    expect(sqlState(Object.assign(new Error('x'), { code: 'ECONNRESET' }))).toBeUndefined();
-    expect(sqlState(Object.assign(new Error('x'), { code: 'EPIPE' }))).toBe('EPIPE');
-    expect(sqlState(Object.assign(new Error('x'), { code: 'a@example.com' }))).toBeUndefined();
-    expect(sqlState(null)).toBeUndefined();
+// AIV-P1-552. As the driver throws it (and packages/db's DbQueryError renames it); synthetic cast only.
+const chunkRefused = {
+  code: '42501',
+  constraint_name: 'chunk_owner_index',
+  table_name: 'chunk',
+  schema_name: 'search',
+  routine: 'aclcheck_error',
+  detail: 'Failing row contains (Sara Al Qahtani, sara.candidate@example.test).',
+  hint: 'Ask Sara Al Qahtani',
+  where: 'COPY chunk, line 1: "Sara Al Qahtani"',
+  column_name: 'text',
+  parameters: ['Sara Al Qahtani'],
+  query: 'insert into search.chunk values ($1)',
+};
+const KEPT = {
+  'db.code': '42501',
+  'db.constraint': 'chunk_owner_index',
+  'db.table': 'chunk',
+  'db.schema': 'search',
+  'db.routine': 'aclcheck_error',
+};
+
+describe('Scenario Outline: Only allowlisted database fields reach logs and telemetry', () => {
+  // SAFETY: mutation check: added 'db.detail': e['detail'] to dbFields, unchecked, and 'db.detail' to the allowlist -> both tests failed
+  it('a failed query keeps its code, constraint, table, schema and routine, and nothing else', () => {
+    const error = Object.assign(new Error('refused for Sara Al Qahtani'), chunkRefused);
+    expect(dbFields(error)).toEqual(KEPT);
+    records.reset();
+    const out = capture(() => log.warn({ err: error, ...dbFields(error) }, 'message handler failed'));
+    const line = JSON.parse(out) as { err: Record<string, unknown> };
+    expect(line).toMatchObject(KEPT);
+    for (const field of ['message', 'detail', 'hint', 'where'] as const) expect(line.err[field]).toBe('[redacted]');
+    const exported = JSON.stringify(
+      records.getFinishedLogRecords().map(({ body, attributes }) => ({ body, attributes })),
+    );
+    expect(exported).toContain('"db.table":"chunk"');
+    for (const written of [out, exported]) expect(written).not.toMatch(PERSONAL);
+  });
+
+  it('reads a DbQueryError, whose names drop the suffix', () => {
+    expect(dbFields({ code: '23505', constraint: 'chunk_owner_index', table: 'chunk', schema: 'search' })).toEqual({
+      'db.code': '23505',
+      'db.constraint': 'chunk_owner_index',
+      'db.table': 'chunk',
+      'db.schema': 'search',
+    });
+  });
+
+  // SAFETY: mutation check: removed the five-character pattern -> this test failed (an email-shaped code was kept)
+  // SAFETY: mutation check: removed the name pattern -> this test failed (a table field holding a sentence was kept)
+  it('refuses a code or a name that is not shaped like one', () => {
+    expect(dbFields({ code: '53300' })).toEqual({ 'db.code': '53300' });
+    expect(dbFields({ code: 'EPIPE' })).toEqual({ 'db.code': 'EPIPE' });
+    expect(dbFields({ code: 'ECONNRESET', table: 'chunk' })).toEqual({});
+    expect(dbFields({ code: 'a@example.com' })).toEqual({});
+    expect(dbFields({ code: '42501', table_name: 'sara.candidate@example.test wrote this' })).toEqual({
+      'db.code': '42501',
+    });
+    expect(dbFields(null)).toEqual({});
   });
 });

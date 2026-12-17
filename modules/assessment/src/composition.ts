@@ -307,6 +307,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       event: EvidenceMappedV1,
       inbox,
       consumer: 'assessment.evidence-mapped',
+      holdsWhileCalling: true,
       handle: (
         tx,
         { candidateId, jobId, rubricVersionId, mappingId, classifierVersion, unmatchedAuthorship },
@@ -342,6 +343,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       event: ContradictionResolvedV1,
       inbox,
       consumer: 'assessment.contradiction-resolved',
+      holdsWhileCalling: true,
       handle: (tx, { candidateId, jobId, rubricVersionId, comparisonId }, envelope) =>
         assessForJob(
           ports,
@@ -357,6 +359,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       event: RubricApprovedV1,
       inbox,
       consumer: 'assessment.rubric-approved',
+      holdsWhileCalling: true,
       handle: async (tx, { jobId, rubricVersionId }, envelope) =>
         assessForJob(
           ports,
@@ -371,6 +374,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       event: EvidenceRecordedV1,
       inbox,
       consumer: 'assessment.evidence-recorded',
+      holdsWhileCalling: true,
       async handle(tx, { candidateId, sourceId }, envelope) {
         for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
           await assessForJob(ports, tx, envelope.workspaceId, jobId, [candidateId], {

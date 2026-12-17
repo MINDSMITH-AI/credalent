@@ -88,8 +88,18 @@ describe('Scenario Outline: Personal data is redacted', () => {
     expect(exportSpan({ [field]: value as string })?.attributes[field]).toBe(REDACTED);
   });
 
-  it("a failed query's PostgreSQL error code keeps its value on a log line", () => {
-    expect(exportLog({ 'credalent.db.sqlstate': '53300' })?.attributes['credalent.db.sqlstate']).toBe('53300');
+  // SAFETY: mutation check: added 'db.detail' to the allowlist -> this test failed
+  it('AIV-P1-552: a database error exports its code and names only, whoever logs the rest', () => {
+    const kept = {
+      'db.code': '42501',
+      'db.constraint': 'chunk_owner_index',
+      'db.table': 'chunk',
+      'db.schema': 'search',
+      'db.routine': 'aclcheck_error',
+    };
+    const leaky = ['message', 'detail', 'hint', 'where', 'parameters'].map((field) => `db.${field}`);
+    const exported = exportLog({ ...kept, ...Object.fromEntries(leaky.map((key) => [key, 'Sara Al Qahtani'])) });
+    expect(exported?.attributes).toEqual({ ...kept, ...Object.fromEntries(leaky.map((key) => [key, REDACTED])) });
   });
 
   it('listed semantic-convention keys keep their values', () => {

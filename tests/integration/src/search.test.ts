@@ -145,6 +145,21 @@ describe("Scenario: Another workspace's evidence is never returned", () => {
     );
     expect(all?.n).toBeGreaterThan(0); // W2 rows exist, so the zeros above are row-level security
   });
+
+  // AIV-P1-552 "Indexing never crosses workspaces": the replace's own filter removed, its delete and insert aimed at W2.
+  // SAFETY: mutation check: ALTER TABLE search.chunk DISABLE ROW LEVEL SECURITY -> this test failed (W2's chunk deleted)
+  it('with no workspace filter, a replace in W1 neither deletes nor writes a W2 chunk', async () => {
+    const deleted = await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`delete from search.chunk where owner_id = ${W2_ONLY} returning id`),
+    );
+    expect([...deleted]).toEqual([]);
+    await expect(
+      withWorkspace(app, w1, (tx) =>
+        tx.execute(sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
+          select gen_random_uuid(), ${w2}, owner_module, gen_random_uuid(), 0, 0, 1, text_hash, embedding, now() from search.chunk limit 1`),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
 });
 
 describe('Scenario: Unchanged text is not re-embedded', () => {
