@@ -97,7 +97,8 @@ const {
   readEvidenceForJobAsSystem,
 } = await import('@credalent/evidence/composition');
 const { createIdentity } = await import('@credalent/identity/composition');
-const { DecisionsRecordedV1, HireCompletedV1, PackMembersAddedV1, PackReadyV1 } = await import('@credalent/decisions');
+const { DecisionChangedV1, DecisionsRecordedV1, HireCompletedV1, PackMembersAddedV1, PackReadyV1 } =
+  await import('@credalent/decisions');
 const { defaultTimeZone } = await import('@credalent/i18n');
 const {
   createPackReminderSweep,
@@ -231,6 +232,8 @@ const QUEUES: Record<string, string> = {
   // shortcut: on the pack summaries' queue, which every environment has; move both to a `decisions` queue
   // (infra/modules/messaging.bicep) when the decision email drafts (AIV-P2-073) add a consumer of their own.
   [DecisionsRecordedV1.type]: PACK_SUMMARY_QUEUE,
+  // A held candidate's final decision (AIV-P1-515): the insights read model only, so no stage moves.
+  [DecisionChangedV1.type]: PACK_SUMMARY_QUEUE,
   // A recorded hire (AIV-P2-032): the insights read model counts it. Always consumed, on the same shared queue.
   [HireCompletedV1.type]: PACK_SUMMARY_QUEUE,
   // A recruiter's sheet import (AIV-P1-103): read and its CV links fetched wherever there is Blob storage to read it from
@@ -472,6 +475,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 // Packs made ready (time to decision, AIV-P2-026) and recorded hires (AIV-P2-032) on the decisions events' own queue.
 (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
   createShortlistHandler({ event: DecisionsRecordedV1, decisionsOf: readDecisionsAsSystem }),
+  createShortlistHandler({ event: DecisionChangedV1, decisionsOf: readDecisionsAsSystem }),
   createPackReadyHandler({ event: PackReadyV1 }),
   createHireHandler({ event: HireCompletedV1, applicationOf: readApplicationIdAsSystem }),
 );

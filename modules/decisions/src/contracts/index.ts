@@ -4,6 +4,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type {
   CreatePackInput,
+  DecideHoldInput,
   MemberInput,
   PackSummary,
   PackView,
@@ -29,6 +30,7 @@ export type { Decision, DecisionPack, DecisionValue, Hire, PackMember, PackStatu
 export type { CitedStatement, MemberSummary, StoredMemberSummary } from '../domain/summary.ts';
 export type {
   CreatePackInput,
+  DecideHoldInput,
   MemberInput,
   PackSummary,
   PackView,
@@ -103,6 +105,15 @@ export const DecisionsRecordedV1 = {
   payload: packEvent,
 } satisfies EventDefinition<z.infer<typeof packEvent>>;
 
+/**
+ * Written when a held candidate gets their final decision (AIV-P1-515). Its only consumer is the insights read model:
+ * intake does not, so no stage moves, and nothing here contacts anyone.
+ */
+export const DecisionChangedV1 = {
+  type: 'DecisionChanged.v1',
+  payload: packEvent,
+} satisfies EventDefinition<z.infer<typeof packEvent>>;
+
 const hireEvent = z.strictObject({ jobId: z.uuid(), candidateId: z.uuid() });
 
 /**
@@ -165,6 +176,14 @@ export interface DecisionsContract {
    * recorded, for the page's confirmation.
    */
   recordDecisions(ctx: WorkspaceContext, input: RecordDecisionsInput): Promise<{ decidedAt: Date }>;
+  /**
+   * Gives a candidate held on a decided pack their final decision, `advance` or `do_not_advance`, with a required
+   * reason: the only recorded decision that ever changes, once. Writes `DecisionChanged.v1` and audits
+   * `decision.recorded` with the previous decision last. It moves no stage and contacts nobody. Admins and recruiters
+   * on the job (`decision.record`). Throws `PackError` `pack_not_found`, `pack_not_ready` (not decided), `not_held`;
+   * a zod error for a malformed input.
+   */
+  decideHold(ctx: WorkspaceContext, input: DecideHoldInput): Promise<{ decidedAt: Date }>;
   /**
    * Records "Hired" for a member advanced on the decided pack (AIV-P2-032), with the required reason:
    * the hire completes (one opening per job). Writes `HireCompleted.v1` and audits `hire.recorded` (who, when, why)

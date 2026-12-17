@@ -48,6 +48,7 @@ import type {
   DecisionPackView,
   FactsView,
   HireView,
+  HoldView,
   NoteView,
   PackPage,
   RecordView,
@@ -55,6 +56,7 @@ import type {
 } from '../domain/pack.ts';
 import type { ResultsView } from '../domain/resultsReport.ts';
 import { EmailResults } from './EmailResults.tsx';
+import { HoldSection } from './DecideHold.tsx';
 import { MemberFacts } from './PackFacts.tsx';
 import { PackHeader } from './PackHeader.tsx';
 import { PackMember } from './PackMember.tsx';
@@ -122,6 +124,7 @@ export function DecisionPack({
   facts,
   share,
   hire,
+  hold,
   branding,
   onAsk,
 }: {
@@ -131,6 +134,8 @@ export function DecisionPack({
   record?: RecordView;
   /** "Record hire" for a recruiter or an admin once the pack is decided (AIV-P2-032); without it the hires are read-only. */
   hire?: HireView;
+  /** The final decision on a held candidate (AIV-P1-515), for a recruiter or an admin. */
+  hold?: HoldView;
   note?: NoteView;
   facts?: FactsView;
   /** "Share with client" and the client links (AIV-P2-013), for a reader who may share. */
@@ -159,6 +164,7 @@ export function DecisionPack({
       pack={view.pack}
       record={record}
       hire={hire}
+      hold={hold}
       note={note}
       facts={facts}
       share={share}
@@ -172,6 +178,7 @@ function Pack({
   pack,
   record,
   hire,
+  hold,
   note,
   facts,
   share,
@@ -181,6 +188,7 @@ function Pack({
   pack: PackPage;
   record: RecordView | undefined;
   hire: HireView | undefined;
+  hold: HoldView | undefined;
   note: NoteView | undefined;
   facts: FactsView | undefined;
   share: { view: ShareView; links: ClientLinks; results: ResultsView } | undefined;
@@ -284,6 +292,7 @@ function Pack({
         </Card>
       )}
       {pack.members.length > 0 && <RecordSection pack={pack} record={record} names={names} />}
+      {pack.decided && hold && <HoldSection pack={pack} hold={hold} names={names} />}
       {pack.decided && <HireSection pack={pack} hire={hire} names={names} />}
       {(pack.role || share) && (
         <Card flush contentClassName="[&>*:first-child]:border-t-0">

@@ -27,6 +27,7 @@ import { clientShareUseCases, remindDue, shareUseCases, type ReminderPorts } fro
 import { workspacePacksUseCases } from './application/workspacePacks.ts';
 import { summarisePack, type SummaryPorts } from './application/summaries.ts';
 import {
+  DecisionChangedV1,
   DecisionsRecordedV1,
   HireCompletedV1,
   PackMembersAddedV1,
@@ -78,6 +79,13 @@ export function createDecisions(
         dedupeKey: `decisions-recorded:${pack.id}`,
         occurredAt: at,
       }),
+    publishDecisionChanged: (tx, pack, candidateId, at) =>
+      enqueue(tx, outbox, DecisionChangedV1, {
+        workspaceId: pack.workspaceId,
+        payload: { packId: pack.id, jobId: pack.jobId },
+        dedupeKey: `decision-changed:${pack.id}:${candidateId}`,
+        occurredAt: at,
+      }),
     publishHireCompleted: (tx, hire) =>
       enqueue(tx, outbox, HireCompletedV1, {
         workspaceId: hire.workspaceId,
@@ -100,13 +108,14 @@ export function createDecisions(
         : null;
     },
     latestAssessment: (ctx, candidateId, jobId) => assessment.getLatestAssessment(ctx, candidateId, jobId),
-    auditDecision: (ctx, jobId, d) =>
+    auditDecision: (ctx, jobId, d, previous) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: d.decidedBy } },
         {
           action: 'decision.recorded',
           subject: { type: 'candidate', id: d.candidateId },
           note: d.note,
+          ...(previous && { before: { decision: previous } }),
           after: { packId: d.packId, jobId, decision: d.decision },
         },
       ),

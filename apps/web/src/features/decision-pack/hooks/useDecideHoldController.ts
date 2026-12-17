@@ -1,0 +1,54 @@
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { decisionReasonSchema, type FinalDecision, type HoldView, type PackPage } from '../domain/pack.ts';
+import * as actions from '../services/decideHold.ts';
+
+/**
+ * The final decision on a held candidate (AIV-P1-515): open the preview, choose, give the reason, confirm; confirm is
+ * the only thing that writes. A refused or failed change keeps the preview; once changed, the page is read again.
+ */
+export function useDecideHoldController(
+  { packId }: Pick<PackPage, 'packId'>,
+  services: Pick<typeof actions, 'decideHold'> = actions,
+): HoldView {
+  const router = useRouter();
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const [choice, setChoice] = useState<FinalDecision | null>(null);
+  const [reason, setReason] = useState('');
+  const [checked, setChecked] = useState(false);
+  const [error, setError] = useState<HoldView['error']>(null);
+  const reasonValid = decisionReasonSchema.safeParse(reason).success;
+
+  return {
+    choosing,
+    onOpen(candidateId) {
+      setChoosing(candidateId);
+      setChoice(null);
+      setReason('');
+      setChecked(false);
+      setError(null);
+    },
+    onCancel: () => setChoosing(null),
+    choice,
+    onChoose: setChoice,
+    reason,
+    onReasonChange: setReason,
+    missing: { choice: checked && !choice, reason: checked && !reasonValid },
+    error,
+    async onConfirm() {
+      if (!choosing) return false;
+      if (!choice || !reasonValid) {
+        setChecked(true);
+        return false;
+      }
+      const result = await services.decideHold({ packId, candidateId: choosing, decision: choice, reason });
+      if (!result.ok) {
+        setError(result.error === 'not_held' ? 'not_held' : 'failed');
+        throw new Error(result.error);
+      }
+      setChoosing(null);
+      router.refresh();
+      return true;
+    },
+  };
+}

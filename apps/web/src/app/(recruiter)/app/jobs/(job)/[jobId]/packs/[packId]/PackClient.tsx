@@ -5,6 +5,7 @@ import { useAskAssistant } from '@/features/assistant';
 import type { BrandingView } from '@/features/branding';
 import { DecisionPack } from '@/features/decision-pack/components/DecisionPack.tsx';
 import type { ClientLinks, PackPage } from '@/features/decision-pack/domain/pack.ts';
+import { useDecideHoldController } from '@/features/decision-pack/hooks/useDecideHoldController.ts';
 import { useMemberFactsController } from '@/features/decision-pack/hooks/useMemberFactsController.ts';
 import { usePackNoteController } from '@/features/decision-pack/hooks/usePackNoteController.ts';
 import { useRecordDecisionsController } from '@/features/decision-pack/hooks/useRecordDecisionsController.ts';
@@ -33,12 +34,14 @@ export function PackClient({
   const results = useResultsController(pack, links);
   const t = useTranslations('decisionPack.hire.preview');
   const hire = useRecordHireController(pack, t('defaultReason', { job: pack.job }));
+  const hold = useDecideHoldController(pack);
   const ask = useAskAssistant();
   return (
     <DecisionPack
       view={{ status: 'ready', pack }}
       record={record}
       hire={hire}
+      hold={hold}
       note={note}
       facts={facts}
       share={links ? { view: share, links, results } : undefined}

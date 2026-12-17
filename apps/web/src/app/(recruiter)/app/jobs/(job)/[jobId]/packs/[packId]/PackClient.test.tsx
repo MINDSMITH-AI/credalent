@@ -9,8 +9,9 @@ import { PackClient } from './PackClient.tsx';
 
 // AIV-P2-012: "Record the decision" on the pack, with its controller; the server action and the router are faked. The
 // recorder’s authority and the stored decisions are proven against PostgreSQL in tests/integration. Synthetic cast.
-const fake = vi.hoisted(() => ({ record: vi.fn(), hire: vi.fn(), refresh: vi.fn() }));
+const fake = vi.hoisted(() => ({ record: vi.fn(), hire: vi.fn(), hold: vi.fn(), refresh: vi.fn() }));
 vi.mock('@/features/decision-pack/services/recordDecisions.ts', () => ({ recordDecisions: fake.record }));
+vi.mock('@/features/decision-pack/services/decideHold.ts', () => ({ decideHold: fake.hold }));
 vi.mock('@/features/decision-pack/services/recordHire.ts', () => ({ recordHire: fake.hire }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fake.refresh }) }));
 vi.mock('next/link', () => ({
@@ -350,5 +351,38 @@ describe('Scenario: Recording a hire makes the metric observed', () => {
     show(decided({ mayDecide: false }));
     expect(screen.getByText('Only the job’s recruiters and admins can record a hire.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Record hire/ })).toBeNull();
+  });
+});
+
+const heldPack = (over: Partial<PackPage> = {}) =>
+  pack({
+    decided: { by: 'Hassan Haddad', at: decidedAt },
+    members: pack().members.map((m, i) => ({ ...m, decision: i === 2 ? 'hold' : 'advance' })),
+    ...over,
+  });
+
+describe('Scenario: A Hold becomes a final decision (AIV-P1-515)', () => {
+  it('only the held candidate, only for who may decide; nothing is preselected and Confirm alone records it', async () => {
+    fake.hold.mockResolvedValue({ ok: true });
+    show(heldPack());
+    expect(screen.getAllByRole('button', { name: /^Decide the hold for/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Decide the hold for Huda Al Mansoori' }));
+    const preview = screen.getByRole('region', { name: 'Preview: change Huda Al Mansoori from Hold' });
+    const radios = within(preview).getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((r) => r.checked)).toEqual([false, false]);
+    const confirm = within(preview).getByRole('button', { name: 'Record decision' });
+    await userEvent.click(confirm);
+    expect(within(preview).getAllByRole('alert')).toHaveLength(2);
+    expect(fake.hold).not.toHaveBeenCalled();
+    await userEvent.click(within(preview).getByRole('radio', { name: 'Advance to Round 2' }));
+    await userEvent.type(within(preview).getByRole('textbox', { name: 'Reason for Huda Al Mansoori' }), WHY);
+    await userEvent.click(confirm);
+    expect(fake.hold).toHaveBeenCalledWith({ packId: PACK, candidateId: HUDA, decision: 'advance', reason: WHY });
+    expect(fake.refresh).toHaveBeenCalled();
+  });
+
+  it('a reader who may not decide gets no control', () => {
+    show(heldPack({ mayDecide: false }));
+    expect(screen.queryByRole('button', { name: /^Decide the hold for/ })).toBeNull();
   });
 });

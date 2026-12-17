@@ -6,7 +6,7 @@
 export const STATUSES = ['draft', 'ready', 'decided'] as const;
 export type PackStatus = (typeof STATUSES)[number];
 
-/** The decision recorded on a candidate. */
+/** The decision recorded on a candidate. Only a `hold` may later change, to one of the other two. */
 export const DECISIONS = ['advance', 'hold', 'do_not_advance'] as const;
 export type DecisionValue = (typeof DECISIONS)[number];
 
@@ -97,6 +97,7 @@ const MESSAGES = {
   not_a_member: 'This candidate is not in the decision pack.',
   share_not_found: 'Client link not found',
   raw_data_in_view: 'A client view may not carry a file link or a contact detail.',
+  not_held: 'Only a candidate on hold can be given a final decision.',
   not_advanced: 'Only a candidate advanced on this pack can be recorded as hired.',
   hire_recorded: 'A hire is already recorded on this job.',
   undo_expired: 'This shortlist can no longer be taken back: revoke its links instead.',
