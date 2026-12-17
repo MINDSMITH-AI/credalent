@@ -44,13 +44,21 @@ export type PortalSubmissionStore = {
   insert(
     rows: { workspaceId: string; requestId: string; sourceId: string; candidateId: string; competencyId: string }[],
   ): Promise<void>;
-  /** The sources made from the request's answers. */
+  /**
+   * The sources made from the request's answers, and any of the candidate's own links (the CV's) read again because an
+   * answer gave its address, whichever of her requests that answer was for (AIV-P1-500).
+   */
   sourcesOf(workspaceId: string, requestId: string): Promise<string[]>;
   /**
    * Deletes the sources, their items and every row that cites them (reads, notes, flags, links, comparisons, and a
-   * later request's line quoting one of their mapped items); returns how many such request lines went.
+   * later request's line quoting one of their mapped items); returns how many such request lines went, and the jobs a
+   * deleted item was linked to. A link the CV gave (AIV-P1-500) keeps its source, address and request item, and reads as
+   * not read again: only what was read from it goes.
    */
-  deleteSources(workspaceId: string, sourceIds: string[]): Promise<number>;
+  deleteSources(
+    workspaceId: string,
+    sourceIds: string[],
+  ): Promise<{ otherRequestLines: number; jobIds: ReadonlySet<string> }>;
   /** Stamps the request as turned into evidence; false when it was already (a second delivery does nothing). */
   markIngested(workspaceId: string, requestId: string, at: Date): Promise<boolean>;
   /**
@@ -95,9 +103,9 @@ export type IngestPorts = Pick<Ports, 'storeFor' | 'publishMappingRequested' | '
  * Candidate-submitted: nothing here corroborates it (AIV-P1-029). Runs once per request; the request row is locked,
  * so it waits for a deletion in flight and then finds nothing to read.
  */
-// shortcut: a link the candidate already gave elsewhere (a CV link read before, or sent for an earlier request) is not
-// read again or tied to this ask; it maps as it did, and deleting the earlier request's submission removes it. Tie it to
-// each ask if pilot recruiters expect it under the requested competency only.
+// shortcut: a link the candidate already gave elsewhere (in the CV, or for an earlier request) is read again only when it
+// could not be read before and the candidate did not send it as an answer then; a CV link read again still maps as a CV
+// link, to any competency. Scope it to each ask if pilot recruiters expect it under the requested competency only.
 export async function ingestAnswered(
   ports: IngestPorts,
   tx: Tx,
@@ -134,8 +142,7 @@ export async function ingestAnswered(
             })
           ).sourceId
         : // The same guarded reader and limits as a CV link (AIV-P1-500); `portal` lets the profile list one it refused.
-          // shortcut: a URL already read for this candidate (the CV link itself) makes no new source; re-queue a
-          // not_reachable read when the pilot needs "the page is back up".
+          // The CV link's own address makes no new source: one that could not be read is read again on the source it has.
           await queueLinkRead(ports, tx, workspaceId, {
             ...base,
             url: submission.link,

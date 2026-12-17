@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { LinkReadStore } from '../application/linkRead.ts';
 import { linkRead, source } from './schema.ts';
 
@@ -50,6 +50,32 @@ export function linkReadStore(tx: Tx): LinkReadStore {
         )
         .returning({ sourceId: linkRead.sourceId });
       return updated.length > 0;
+    },
+    async requeue(workspaceId, sourceId, at) {
+      const updated = await tx
+        .update(linkRead)
+        .set({ status: 'pending' })
+        .where(
+          and(
+            eq(linkRead.workspaceId, workspaceId),
+            eq(linkRead.sourceId, sourceId),
+            eq(linkRead.status, 'not_reachable'),
+            inArray(
+              linkRead.sourceId,
+              tx
+                .select({ id: source.id })
+                .from(source)
+                .where(and(eq(source.workspaceId, workspaceId), ne(source.kind, 'portal_submission'))),
+            ),
+          ),
+        )
+        .returning({ sourceId: linkRead.sourceId });
+      if (!updated.length) return false;
+      await tx
+        .update(source)
+        .set({ capturedAt: at })
+        .where(and(eq(source.workspaceId, workspaceId), eq(source.id, sourceId)));
+      return true;
     },
     listForCandidate: (workspaceId, candidateId) =>
       tx
