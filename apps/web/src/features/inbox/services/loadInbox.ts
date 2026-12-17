@@ -3,7 +3,7 @@ import { worthYourTime } from '@credalent/assessment';
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
-import { loadLiveJobCounts } from '@/features/ranking/server.ts';
+import { liveJobCounts } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
@@ -52,8 +52,9 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
         ...(rubric && { competencyNames: new Map(rubric.competencies.map((c) => [c.id, c.name])) }),
       });
     }
-    // The page's "In N jobs"; the sidebar's count reads rows only, so it skips the extra reads.
-    return { loaded, live: needsLook ? await loadLiveJobCounts(ctx) : {} };
+    // The page's "In N jobs" (admins and recruiters, who alone reach it), in one read; the sidebar's count skips it.
+    const ids = [...new Set(loaded.flatMap((job) => job.applications.map((a) => a.personId)))];
+    return { loaded, live: needsLook ? liveJobCounts(await getIntake().listApplicationsOfPeople(ctx, ids)) : {} };
   });
   return result && toInbox(result.value.loaded, worthYourTime, result.value.live);
 }

@@ -33,6 +33,7 @@ const row = (personId: string, name: string | null, places: AllPeopleRow['places
   firstArrived: at,
   latestArrival: places.length ? at : null,
   places,
+  liveJobs: places.length,
   archived: null,
   wasArchivedAt: null,
 });

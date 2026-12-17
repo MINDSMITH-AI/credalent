@@ -153,37 +153,42 @@ describe('ScoreHistory', () => {
 });
 
 describe('AcrossJobs', () => {
-  const roles = rolesView('c-sara', 5, [
-    {
-      jobId: 'j-ai',
-      title: 'Senior AI Engineer',
-      fit: {
-        status: 'scored',
-        rank: 1,
-        ranked: 64,
-        notAssessed: 0,
-        backedScore: 67,
-        upperBound: 84,
-        meetsNeed: 4,
-        competencyCount: 6,
+  const roles = rolesView(
+    'c-sara',
+    5,
+    [
+      {
+        jobId: 'j-ai',
+        title: 'Senior AI Engineer',
+        fit: {
+          status: 'scored',
+          rank: 1,
+          ranked: 64,
+          notAssessed: 0,
+          backedScore: 67,
+          upperBound: 84,
+          meetsNeed: 4,
+          competencyCount: 6,
+        },
       },
-    },
-    {
-      jobId: 'j-backend',
-      title: 'Staff Backend Engineer',
-      fit: {
-        status: 'scored',
-        rank: 11,
-        ranked: 31,
-        notAssessed: 0,
-        backedScore: 46,
-        upperBound: 63,
-        meetsNeed: 3,
-        competencyCount: 6,
+      {
+        jobId: 'j-backend',
+        title: 'Staff Backend Engineer',
+        fit: {
+          status: 'scored',
+          rank: 11,
+          ranked: 31,
+          notAssessed: 0,
+          backedScore: 46,
+          upperBound: 63,
+          meetsNeed: 3,
+          competencyCount: 6,
+        },
       },
-    },
-    { jobId: 'j-design', title: 'Senior Product Designer', fit: { status: 'awaiting_rubric' } },
-  ]);
+      { jobId: 'j-design', title: 'Senior Product Designer', fit: { status: 'awaiting_rubric' } },
+    ],
+    3,
+  );
 
   it('Scenario: Across roles: every job with its rank and score, the best fit marked', () => {
     wrap(<AcrossJobs roles={roles} />);
@@ -201,25 +206,30 @@ describe('AcrossJobs', () => {
   });
 
   it('marks no best fit with one scored job', () => {
-    expect(rolesView('c', 1, roles.jobs.slice(0, 1)).jobs[0]?.best).toBe(false);
+    expect(rolesView('c', 1, roles.jobs.slice(0, 1), 1).jobs[0]?.best).toBe(false);
   });
 
   // AIV-P1-278 "No best fit at zero".
   // SAFETY: mutation check: dropped `backed(best) > 0` from rolesView -> this test failed (the QA job was marked best).
   it('Scenario: No "best fit" at zero: the rank alone, in the band wording', () => {
     const zero = { backedScore: 0, upperBound: 30, meetsNeed: 0, competencyCount: 7 };
-    const lukas = rolesView('c-lukas', 2, [
-      {
-        jobId: 'j-qa',
-        title: 'Senior QA Automation Engineer',
-        fit: { status: 'scored', rank: 19, ranked: 21, notAssessed: 0, ...zero },
-      },
-      {
-        jobId: 'j-ai',
-        title: 'Senior AI Engineer',
-        fit: { status: 'scored', rank: 3, tiedTo: 5, ranked: 9, notAssessed: 2, ...zero },
-      },
-    ]);
+    const lukas = rolesView(
+      'c-lukas',
+      2,
+      [
+        {
+          jobId: 'j-qa',
+          title: 'Senior QA Automation Engineer',
+          fit: { status: 'scored', rank: 19, ranked: 21, notAssessed: 0, ...zero },
+        },
+        {
+          jobId: 'j-ai',
+          title: 'Senior AI Engineer',
+          fit: { status: 'scored', rank: 3, tiedTo: 5, ranked: 9, notAssessed: 2, ...zero },
+        },
+      ],
+      2,
+    );
     expect(lukas.jobs.map((j) => j.best)).toEqual([false, false]);
     wrap(<AcrossJobs roles={lukas} />);
     const [qa, ai] = screen.getAllByRole('listitem');

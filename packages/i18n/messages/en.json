@@ -1552,6 +1552,7 @@
       "open": "Open"
     },
     "inJobs": "In {count} jobs",
+    "notAssessedElsewhere": "{count, plural, one {# more job, not assessed yet} other {# more jobs, not assessed yet}}",
     "otherJob": "{job} · {stage} · {backed} of 100 backed by evidence · up to {upTo} if claims hold",
     "empty": "No one in a live process yet",
     "addJob": "Add a job",

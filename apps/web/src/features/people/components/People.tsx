@@ -231,30 +231,37 @@ function OpenCell({ row }: { row: PersonRow }) {
 
 function JobCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
+  // Live applications the list below cannot show: jobs with no assessment yet (AIV-P1-527).
+  const unlisted = row.liveJobs - row.others.length - 1;
+  const chip = (
+    <Chip tone="info" icon={<PeopleIcon />}>
+      {t('people.inJobs', { count: row.liveJobs })}
+    </Chip>
+  );
   return (
     <>
       <span className="font-bold">{row.job.jobTitle}</span>
-      {row.liveJobs > 1 && (
-        <details className="text-meta text-text-2">
-          <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">
-            <Chip tone="info" icon={<PeopleIcon />}>
-              {t('people.inJobs', { count: row.liveJobs })}
-            </Chip>
-          </summary>
-          <ul className="mt-1 flex flex-col gap-1">
-            {row.others.map((other) => (
-              <li key={other.jobId}>
-                {t('people.otherJob', {
-                  job: other.jobTitle,
-                  stage: t(`ranking.stages.${other.row.stage}`),
-                  backed: other.row.score.backedScore,
-                  upTo: other.row.score.upperBound,
-                })}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {row.liveJobs > 1 &&
+        (row.others.length === 0 ? (
+          chip
+        ) : (
+          <details className="text-meta text-text-2">
+            <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">{chip}</summary>
+            <ul className="mt-1 flex flex-col gap-1">
+              {row.others.map((other) => (
+                <li key={other.jobId}>
+                  {t('people.otherJob', {
+                    job: other.jobTitle,
+                    stage: t(`ranking.stages.${other.row.stage}`),
+                    backed: other.row.score.backedScore,
+                    upTo: other.row.score.upperBound,
+                  })}
+                </li>
+              ))}
+              {unlisted > 0 && <li>{t('people.notAssessedElsewhere', { count: unlisted })}</li>}
+            </ul>
+          </details>
+        ))}
     </>
   );
 }

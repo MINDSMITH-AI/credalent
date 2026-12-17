@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, PreviewBanner } from '@credalent/ui';
+import { useEffect, useRef } from 'react';
 import type { FirstPassRowView } from '../domain/firstPass.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 
@@ -13,20 +14,29 @@ export function RunFirstPass({ row, view }: { row: CandidateRow; view: FirstPass
   const tConfirm = useTranslations('mcp.confirm');
   const tRank = useTranslations('ranking');
   const target = row.firstPass;
+  const result = useRef<HTMLOutputElement>(null);
+  const queued = target ? view.queued.has(target.candidateId) : false;
+  // The button is gone once queued: focus moves to the result, which is announced as it is filled (WCAG 2.4.3, 4.1.3).
+  useEffect(() => {
+    if (queued) result.current?.focus();
+  }, [queued]);
   if (!target) return null;
   const name = labelName(row, tRank('unnamed'), tRank('nameNotReadFile', { file: row.fileName ?? '' }));
-  if (view.queued.has(target.candidateId))
-    return <output className="basis-full text-meta text-text-2">{t('queued')}</output>;
   return (
     <>
-      <Button
-        size="compact"
-        aria-expanded={view.openFor === target.candidateId}
-        aria-label={t('runFor', { name })}
-        onClick={() => view.onOpen({ ...target, name: row.name })}
-      >
-        {t('run')}
-      </Button>
+      <output ref={result} tabIndex={-1} className="basis-full text-meta text-text-2">
+        {queued ? t('queued') : ''}
+      </output>
+      {!queued && (
+        <Button
+          size="compact"
+          aria-expanded={view.openFor === target.candidateId}
+          aria-label={t('runFor', { name })}
+          onClick={() => view.onOpen({ ...target, name: row.name })}
+        >
+          {t('run')}
+        </Button>
+      )}
       {view.openFor === target.candidateId && (
         <div className="basis-full">
           <PreviewBanner

@@ -167,7 +167,7 @@ export function rolesView(
   candidateId: string,
   total: number,
   jobs: readonly { jobId: string; title: string; fit: RoleFit }[],
-  applied: number = jobs.length,
+  applied: number,
 ): RolesView {
   const scored = jobs.filter((j) => j.fit.status === 'scored');
   const best = scored.length < 2 ? null : scored.reduce((a, b) => (backed(b) > backed(a) ? b : a));

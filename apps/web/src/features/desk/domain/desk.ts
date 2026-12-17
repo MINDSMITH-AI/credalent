@@ -46,6 +46,7 @@ export type YouItem = Queued &
     | { kind: 'pack'; jobId: string; packId: string; client: string | null }
     | {
         kind: 'scorecard';
+        jobId: string;
         interviewId: string;
         /** Null for an applicant not yet named. */
         candidate: string | null;
@@ -65,10 +66,18 @@ export type YouItem = Queued &
      * An offer of interview times (AIV-P1-312): chosen (`at`, ISO), or null when its email was not delivered
      * (`undelivered`) or every time is gone or past.
      */
-    | { kind: 'timeOffer'; interviewId: string; candidate: string | null; at: string | null; undelivered: boolean }
+    | {
+        kind: 'timeOffer';
+        jobId: string;
+        interviewId: string;
+        candidate: string | null;
+        at: string | null;
+        undelivered: boolean;
+      }
     /** An evidence request whose email was not delivered (AIV-P1-170): "Send again" after a preview. */
     | {
         kind: 'undelivered';
+        jobId: string;
         requestId: string;
         /** Null for an applicant not yet named. */
         candidate: string | null;
@@ -100,7 +109,7 @@ export type OthersItem = Queued &
 export type Owner = { name: string; titled: boolean };
 
 /** One of the member's client links on My desk (AIV-P2-015): the job, the client and the pack it opens. */
-export type ClientLinkItem = { shareId: string; job: string; client: string; href: string };
+export type ClientLinkItem = { shareId: string; jobId: string; job: string; client: string; href: string };
 
 /** A queue item before its age is known. */
 export type Unaged<T> = T extends unknown ? Omit<T, 'age'> : never;
@@ -111,6 +120,7 @@ export type Unaged<T> = T extends unknown ? Omit<T, 'age'> : never;
  */
 export type AnsweredItem = {
   requestId: string;
+  jobId: string;
   /** Null for an applicant not yet named. */
   candidate: string | null;
   job: string;
@@ -202,18 +212,12 @@ export const needsYou = (desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'
   desk.you.length + desk.answered.length + desk.clientsReceived.length;
 
 /**
- * The action cards `needsYou` counts that one job holds up, for the Jobs list's "Needs your action" (AIV-P1-283): by
- * the job's id where the card carries it, else by its title. The Inbox's triage card names no job.
- * shortcut: scorecard, undelivered, answered and client cards name their job by title only, so two open jobs with one
- * title share those; carry the job id on every card when a workspace reuses titles.
+ * The action cards `needsYou` counts that one job holds up, for the Jobs list's "Needs your action" (AIV-P1-283), by the
+ * job's id (AIV-P1-527: two jobs with one title never share a card). The Inbox's triage card names no job.
  */
-export const needsYouFor = (
-  desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'>,
-  job: { id: string; title: string },
-) =>
-  [...desk.you, ...desk.answered, ...desk.clientsReceived].filter((card) =>
-    'jobId' in card ? card.jobId === job.id : card.job === job.title,
-  ).length;
+export const needsYouFor = (desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'>, job: { id: string }) =>
+  [...desk.you, ...desk.answered, ...desk.clientsReceived].filter((card) => 'jobId' in card && card.jobId === job.id)
+    .length;
 
 /** Where a job's next step is done: its pack, its Add CVs page, or its ranking (My desk's row and the Jobs list's). */
 export const nextStepHref = (jobId: string, next: NextStep) =>
@@ -428,6 +432,7 @@ export const undeliveredItems = (
           {
             kind: 'undelivered' as const,
             key: `undelivered-${r.requestId}`,
+            jobId: r.jobId,
             requestId: r.requestId,
             job,
             candidate: names.get(r.requestId) ?? null,

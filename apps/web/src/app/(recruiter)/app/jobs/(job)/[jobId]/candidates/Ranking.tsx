@@ -78,6 +78,7 @@ export function Ranking({
     choose.onCancel();
     pack.onCancel();
     removal.onCancel();
+    firstPass.onCancel();
     void openRequest?.(rows);
   };
   const summaryRequest: SummaryRequest | undefined = !openRequest
@@ -102,7 +103,11 @@ export function Ranking({
           skills={data.competencies?.length}
           // One primary button per view: while a preview is open, its Confirm is (AIV-P1-332).
           primary={
-            choose.preview === null && pack.preview === null && request.status === 'idle' && removal.preview === null
+            choose.preview === null &&
+            pack.preview === null &&
+            request.status === 'idle' &&
+            removal.preview === null &&
+            firstPass.openFor === null
           }
           onAsk={ask ?? undefined}
         />
@@ -117,6 +122,7 @@ export function Ranking({
                 ...choose,
                 onPreview: (ids) => {
                   removal.onCancel();
+                  firstPass.onCancel();
                   choose.onPreview(ids);
                 },
               }
@@ -128,6 +134,7 @@ export function Ranking({
                 ...pack,
                 onPreview: (ids) => {
                   removal.onCancel();
+                  firstPass.onCancel();
                   pack.onPreview(ids);
                 },
               }
@@ -138,6 +145,7 @@ export function Ranking({
             ? {
                 onPreview: (ids) => {
                   removal.onCancel();
+                  firstPass.onCancel();
                   openRequest(data.rows.filter((row) => ids.includes(row.id)));
                 },
                 onCancel: request.onCancel,
@@ -170,6 +178,7 @@ export function Ranking({
                   choose.onCancel();
                   pack.onCancel();
                   request.onCancel();
+                  firstPass.onCancel();
                   removal.onOpen([target(row)]);
                 },
                 onRestore: (row) => removal.onRestore(target(row)),

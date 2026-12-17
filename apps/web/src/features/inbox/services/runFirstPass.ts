@@ -5,8 +5,10 @@ import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
+import { offJob } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
+import { getIntake } from '@/server/intake';
 import { inActiveWorkspace } from '@/server/workspace';
 import { firstPassSchema, type FirstPassResult } from '../domain/firstPass.ts';
 
@@ -22,6 +24,16 @@ export async function runFirstPass(input: unknown): Promise<FirstPassResult> {
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
+      // A person removed from the job or withdrawn since the preview is refused, so a stale tab assesses no one who left
+      // (AGENTS.md 1.5). Read first: it also refuses job-scoped roles (no job named), even when every target is done.
+      // SAFETY: mutation check: dropped this refusal -> runFirstPass.test.ts "refuses a person removed" failed
+      const applications = await getIntake().listApplicationsOfPeople(ctx, [
+        ...new Set(parsed.data.targets.map((t) => t.candidateId)),
+      ]);
+      const gone = parsed.data.targets.some((t) =>
+        applications.some((a) => a.personId === t.candidateId && a.jobId === t.jobId && offJob(a.stage)),
+      );
+      if (gone) throw new EvidenceError('not_found');
       // Safe to confirm twice (AIV-P1-496): a person whose first pass is stored since the preview is left out, so a
       // second confirm queues and audits nothing for them. `listFirstPasses` checks the job and the member's scope.
       // shortcut: a run still queued, not yet stored, is queued again; read evidence's open mapping requests here if

@@ -79,6 +79,7 @@ async function answeredItems(ctx: WorkspaceContext, titles: Titles): Promise<Ans
     if (!person || !job) continue;
     items.push({
       requestId: a.requestId,
+      jobId: a.jobId,
       candidate: shownName(person.displayName),
       job: titles.get(a.jobId) ?? job.title,
       href: profileHref(a.candidateId, a.jobId),
@@ -262,6 +263,7 @@ async function clientLinks(ctx: WorkspaceContext, titles: Titles) {
     if (!job) continue;
     const item = {
       shareId: link.id,
+      jobId: link.jobId,
       job: titles.get(link.jobId) ?? job.title,
       client: link.clientName,
       href: packHref(link.jobId, link.packId),
@@ -280,6 +282,7 @@ async function scorecards(ctx: WorkspaceContext, now: Date, titles: Titles): Pro
     .map((r) => ({
       kind: 'scorecard',
       key: `scorecard-${r.id}`,
+      jobId: r.jobId,
       interviewId: r.id,
       job: titles.get(r.jobId) ?? r.job,
       candidate: r.candidate,
@@ -309,6 +312,7 @@ async function timeOffers(ctx: WorkspaceContext, now: Date, titles: Titles): Pro
     return {
       kind: 'timeOffer',
       key: `time-offer-${r.id}`,
+      jobId: r.jobId,
       interviewId: r.id,
       job: titles.get(r.jobId) ?? r.job,
       candidate: r.candidate,

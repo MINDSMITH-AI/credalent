@@ -12,14 +12,20 @@ const fake = vi.hoisted(() => ({
   requests: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
   rubric: vi.fn(async (..._args: unknown[]) => ({ competencies: [{ id: 'c1', name: 'Test automation design' }] })),
 }));
-// The live-application counts have their own test (features/ranking/services/liveJobCounts.test.ts).
-vi.mock('@/features/ranking/server.ts', () => ({ loadLiveJobCounts: async () => ({ 'p-fatima': 3 }) }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ listJobs: fake.jobs }),
   getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
 }));
-vi.mock('@/server/intake', () => ({ getIntake: () => ({ listNewApplications: fake.list }) }));
+// AIV-P1-527: Fatima has three live applications and a removed one, in any job.
+const ofPeople = vi.hoisted(() =>
+  vi.fn(async (..._args: unknown[]) =>
+    ['assessing', 'new', 'interview', 'removed'].map((stage) => ({ personId: 'p-fatima', stage })),
+  ),
+);
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({ listNewApplications: fake.list, listApplicationsOfPeople: ofPeople }),
+}));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listFirstPasses: fake.firstPasses }) }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({ listCvStatuses: fake.cvs, listOpenRequests: fake.requests }),
@@ -84,6 +90,7 @@ describe('loadInbox', () => {
     // AIV-P1-527: the page's "In N jobs" is the person's live applications everywhere; the sidebar's count skips the read.
     expect(data?.rows[0]?.jobs).toBe(3);
     expect((await loadInbox())?.rows[0]?.jobs).toBe(1);
+    expect(ofPeople).toHaveBeenCalledOnce();
   });
 
   it('names the must-haves from the approved scoring guide; the sidebar count reads no guide', async () => {

@@ -1,3 +1,4 @@
+import { liveJobCounts } from '@/features/ranking/domain/ranking.ts';
 import type { Stage } from '@credalent/intake';
 import { z } from 'zod';
 
@@ -40,6 +41,8 @@ export type AllPeopleRow = {
   latestArrival: Date | null;
   /** One per job, newest arrival first; empty for a person on no job. */
   places: Place[];
+  /** The places that are live applications (AIV-P1-527): the "In N jobs" figure, which leaves removed and withdrawn out. */
+  liveJobs: number;
   /** Under "Archived" (AIV-P2-140): when, by whom (null for a member no longer known) and why. */
   archived: { at: Date; by: string | null; reason: string } | null;
   /** When a new application ended an archive: "Was archived on 3 Dec 2026". */
@@ -82,6 +85,7 @@ export function toAllPeopleRows(
       wasArchivedAt,
       firstArrived: createdAt,
       latestArrival: own[0]?.receivedAt ?? null,
+      liveJobs: liveJobCounts(own)[id] ?? 0,
       places: own.map(({ jobId, stage }) => {
         const job = byId.get(jobId) as Job;
         const kind = stage === 'in_pool' ? 'pool' : job.closed ? 'closed' : 'stage';

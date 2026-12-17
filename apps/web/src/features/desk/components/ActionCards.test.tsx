@@ -50,6 +50,7 @@ const ITEMS: YouItem[] = [
   {
     kind: 'scorecard',
     key: 's',
+    jobId: 'j1',
     interviewId: 'i1',
     job: 'Senior AI Engineer',
     candidate: 'Daniel Novak',
@@ -67,8 +68,25 @@ describe('Scenario: The things that need her, one card each', () => {
   // AIV-P1-333: every card a title, one line of context and a specific verb; none reads "Open".
   it('every card has a title, one context line and a specific verb', () => {
     show(ITEMS, {
-      clients: [{ shareId: 's1', job: 'Senior AI Engineer', client: 'Dune Logistics', href: '/app/jobs/j1/packs/p9' }],
-      answered: [{ requestId: 'q1', candidate: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/x', refused: 1 }],
+      clients: [
+        {
+          shareId: 's1',
+          jobId: 'j1',
+          job: 'Senior AI Engineer',
+          client: 'Dune Logistics',
+          href: '/app/jobs/j1/packs/p9',
+        },
+      ],
+      answered: [
+        {
+          requestId: 'q1',
+          jobId: 'j1',
+          candidate: 'Sara Al Qahtani',
+          job: 'Senior AI Engineer',
+          href: '/x',
+          refused: 1,
+        },
+      ],
     });
     const cards = screen.getAllByRole('listitem');
     expect(cards.map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
@@ -142,7 +160,14 @@ describe('Scenario: The things that need her, one card each', () => {
 });
 
 it('a candidate who chose an interview time, and one whose offered times are gone (AIV-P1-312)', () => {
-  const offer = { kind: 'timeOffer' as const, undelivered: false, job: 'Senior AI Engineer', since, age: 0 };
+  const offer = {
+    kind: 'timeOffer' as const,
+    jobId: 'j1',
+    undelivered: false,
+    job: 'Senior AI Engineer',
+    since,
+    age: 0,
+  };
   show([
     { ...offer, key: 'a', interviewId: 'i1', candidate: 'Huda Al Mansoori', at: '2026-12-09T06:00:00.000Z' },
     { ...offer, key: 'b', interviewId: 'i2', candidate: null, at: null },
@@ -185,6 +210,7 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
   const sara: YouItem & { kind: 'undelivered' } = {
     kind: 'undelivered',
     key: 'u',
+    jobId: 'j1',
     requestId: 'r1',
     job: 'Senior AI Engineer',
     candidate: 'Sara Al Qahtani',
