@@ -331,9 +331,12 @@ export function packUseCases(ports: Ports) {
       return (await packsOf(ctx, [job.jobId])).get(job.jobId) ?? [];
     },
 
-    listPacksForJobs: async (ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, PackSummary[]>> =>
+    async listPacksForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, PackSummary[]>> {
+      // As listWorkspacePacks: an interviewer is refused even with no visible job to check.
+      if (ctx.role === 'interviewer') throw new ForbiddenError();
       // SAFETY: only the jobs the context may see are read, never every job asked (AGENTS.md 1.3).
-      packsOf(ctx, [...(await ports.jobsFor(ctx, 'pack.view', jobIds)).keys()]),
+      return packsOf(ctx, [...(await ports.jobsFor(ctx, 'pack.view', jobIds)).keys()]);
+    },
 
     async getPack(ctx: WorkspaceContext, packId: string): Promise<PackView | null> {
       const found = z.uuid().safeParse(packId).success ? await visible(ctx, packId) : null;

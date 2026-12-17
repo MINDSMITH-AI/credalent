@@ -659,6 +659,13 @@ describe('listPacks', () => {
     expect(store.listForJobs).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: removed the role check from listPacksForJobs -> this test failed (an empty map)
+  it('listPacksForJobs refuses an interviewer even with no job they may see', async () => {
+    const { useCases, store } = setup({ jobsFor: async () => new Map() });
+    await expect(useCases.listPacksForJobs(ctxAs('interviewer'), [JOB.jobId])).rejects.toThrow(ForbiddenError);
+    expect(store.listForJobs).not.toHaveBeenCalled();
+  });
+
   it('a job the context cannot see, or a malformed id, is not found', async () => {
     const { useCases, store } = setup();
     await expect(useCases.listPacks(ctxAs('recruiter'), id(99))).rejects.toMatchObject({ code: 'job_not_found' });

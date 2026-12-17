@@ -133,11 +133,7 @@ export type Ports = {
   /** The job and its client, or null when the context cannot see it (the jobs contract's `getJob`, under RLS). */
   jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
   /** Of these jobs, those the context may see, each authorised for the action (the jobs contract's `jobsFor`). */
-  jobsFor(
-    ctx: WorkspaceContext,
-    action: Action,
-    jobIds: readonly string[],
-  ): Promise<Map<string, JobResource & { stage: string }>>;
+  jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<ReadonlyMap<string, JobResource>>;
   /** The application's person and job, or null (intake's unauthorised read: called before authorising its job). */
   findApplication(
     tx: Tx,

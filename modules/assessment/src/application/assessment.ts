@@ -430,10 +430,19 @@ export function rank(
 const cites = (r: Pick<Assessment, 'competencies'>) =>
   r.competencies.some((c) => c.proven.itemIds.length > 0 || c.claimItemIds.length > 0);
 
+/** Who applies to the one job asked, whatever the case of its id; undefined with no `applicants` wired. */
+export async function currentApplicants(
+  applicants: Ports['applicants'],
+  ctx: WorkspaceContext,
+  jobId: string,
+): Promise<ReadonlySet<string> | undefined> {
+  if (!applicants) return undefined;
+  const [current = new Set<string>()] = (await applicants(ctx.tx, ctx.workspaceId, [jobId])).values();
+  return current;
+}
+
 export function assessmentUseCases(ports: Ports) {
   const { storeFor, authorize, rankingJob, candidateJob, applicants, scoreChanges } = ports;
-  const currentApplicants = async (ctx: WorkspaceContext, jobId: string) =>
-    applicants && ((await applicants(ctx.tx, ctx.workspaceId, [jobId])).get(jobId) ?? new Set<string>());
   /**
    * The job's results of its current applicants, every version, once `action` is authorised on it; null until a rubric
    * version is approved. A job outside the context's job scope is hidden by the jobs module: refused, so nothing says
@@ -445,7 +454,7 @@ export function assessmentUseCases(ports: Ports) {
     await authorize(ctx, action, job.resource);
     if (!job.approvedVersionId) return null;
     const results = await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId);
-    const current = await currentApplicants(ctx, jobId);
+    const current = await currentApplicants(applicants, ctx, jobId);
     return {
       versionId: job.approvedVersionId,
       results: current ? results.filter((r) => current.has(r.candidateId)) : results,
@@ -590,7 +599,7 @@ export function assessmentUseCases(ports: Ports) {
     /** Per job, the candidates `listRanking` ranks: the same applicants filter, so "N assessed" matches its rows. */
     async countAssessed(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Record<string, number>> {
       const jobs = await ports.rankingJobs(ctx, 'candidate.view', jobIds);
-      if (jobIds.some((id) => !jobs.has(id))) throw new ForbiddenError();
+      if (jobIds.some((id) => !jobs.has(id.toLowerCase()))) throw new ForbiddenError();
       const versions = [...jobs].flatMap(([jobId, { approvedVersionId: rubricVersionId }]) =>
         rubricVersionId ? [{ jobId, rubricVersionId }] : [],
       );
@@ -598,8 +607,10 @@ export function assessmentUseCases(ports: Ports) {
       const current = await applicants?.(ctx.tx, ctx.workspaceId, [...assessed.keys()]);
       return Object.fromEntries(
         jobIds.map((jobId) => {
-          const ids = assessed.get(jobId) ?? [];
-          return [jobId, current ? ids.filter((id) => current.get(jobId)?.has(id)).length : ids.length];
+          // Keyed by the id as asked; the reads give the stored one, in lower case.
+          const stored = jobId.toLowerCase();
+          const ids = assessed.get(stored) ?? [];
+          return [jobId, current ? ids.filter((id) => current.get(stored)?.has(id)).length : ids.length];
         }),
       );
     },

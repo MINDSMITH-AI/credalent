@@ -682,7 +682,7 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      return (await applicationsOf(ctx, [jobId])).get(jobId) ?? [];
+      return (await applicationsOf(ctx, [job.jobId])).get(job.jobId) ?? [];
     },
 
     listApplicationsForJobs: async (
@@ -701,7 +701,7 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      return (await newApplicationsOf(ctx, [jobId])).get(jobId) ?? [];
+      return (await newApplicationsOf(ctx, [job.jobId])).get(job.jobId) ?? [];
     },
 
     listNewApplicationsForJobs: async (

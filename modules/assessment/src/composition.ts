@@ -95,7 +95,8 @@ export function createAssessment(
     ...(applicants && { applicants }),
     ...(jobEvidence && { jobEvidence }),
     rankingJob: async (ctx, jobId) => {
-      const job = (await jobs.jobsFor(ctx, 'job.view', [jobId])).get(jobId);
+      // The one job asked, whatever the case of the id: the map is keyed by the stored id.
+      const [job] = (await jobs.jobsFor(ctx, 'job.view', [jobId])).values();
       return job ? { resource: job, approvedVersionId: job.approvedVersionId } : null;
     },
     rankingJobs: (ctx, action, jobIds) => jobs.jobsFor(ctx, action, jobIds),

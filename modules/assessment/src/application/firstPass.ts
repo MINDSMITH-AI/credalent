@@ -201,7 +201,7 @@ export function firstPassUseCases(
     },
 
     async listFirstPasses(ctx: WorkspaceContext, jobId: string): Promise<JobFirstPasses> {
-      const found = (await firstPassesOf(ctx, [jobId])).get(jobId);
+      const [found] = (await firstPassesOf(ctx, [jobId])).values();
       // A job outside the context's job scope is refused, as in `listRanking`.
       if (!found) throw new ForbiddenError();
       return found;

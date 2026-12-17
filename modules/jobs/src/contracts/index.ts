@@ -411,7 +411,7 @@ export interface JobsContract {
   /**
    * Of `jobIds`, those the context may see, by id, each authorised for `action` (AIV-P1-574): what the other modules'
    * batched reads check their jobs with, in one query. A job of another workspace, or outside the context's job scope,
-   * is left out, so nothing says it exists; `ForbiddenError` when one is visible and the role may not take `action`.
+   * is left out, so nothing says it exists. Keyed by the stored id, in lower case; `ForbiddenError` when one is visible and the role may not take `action`.
    */
   jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<Map<string, JobAccess>>;
   /**

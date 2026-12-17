@@ -79,7 +79,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     publishInterviewScheduled: vi.fn(async () => undefined),
     authorize: vi.fn(async () => undefined),
     jobResource: async (_ctx, jobId) => (jobId === JOB.jobId ? JOB : null),
-    jobsFor: async () => new Map([[JOB.jobId, { ...JOB, stage: 'round_1' }]]),
+    jobsFor: async () => new Map([[JOB.jobId, JOB]]),
     findApplication: async (_tx, _w, applicationId) =>
       applicationId === APPLICATION ? { personId: DANIEL, jobId: JOB.jobId, stage: 'interview' } : null,
     approvedRubric: async () => RUBRIC,

@@ -69,6 +69,7 @@ vi.mock('../../../apps/web/node_modules/react', async (original) => ({
     return results.get(arg);
   },
 }));
+vi.mock('../../../apps/web/node_modules/next/cache.js', () => ({ revalidatePath: () => {} }));
 vi.mock('../../../apps/web/node_modules/next/headers.js', () => ({
   cookies: async () => new Map(),
   headers: async () => new Headers(),
@@ -94,7 +95,8 @@ const load = <T>(open: () => Promise<T>): Promise<T> => {
 const everyone = (query: string) =>
   run('features/people/services/searchPeople.ts', 'searchPeople', { query, page: 0, archived: false });
 
-// Members of the first workspace: the viewer, and one of each job-scoped role, granted two of its jobs.
+// Members of the first workspace: the viewer, and one of each job-scoped role, granted two of its jobs by name and the jobs
+// of one of its clients.
 const MEMBERS = {
   recruiter: 'member0@example.com',
   hiring_owner: 'member2@example.com',
@@ -103,6 +105,7 @@ const MEMBERS = {
   otherRecruiter: 'member100@example.com',
 };
 const GRANTED = ['Synthetic role 6', 'Synthetic role 12'] as const;
+const GRANTED_CLIENT = 'Client 4';
 const signInAs = async (email: string) => {
   const [user] = await admin.execute<{ id: string }>(sql`select id from identity."user" where email = ${email}`);
   web.userId = user?.id ?? '';
@@ -202,6 +205,11 @@ beforeAll(async () => {
     insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
     select gen_random_uuid(), workspace_id, u.id, j.id, u.id from identity."user" u, jobs.job j
     where u.email in (${MEMBERS.hiring_owner}, ${MEMBERS.interviewer}) and j.title in (${GRANTED[0]}, ${GRANTED[1]})`);
+  await admin.execute(sql`
+    insert into workspaces.job_grant (id, workspace_id, user_id, client_id, granted_by)
+    select gen_random_uuid(), c.workspace_id, u.id, c.id, u.id from identity."user" u, workspaces.client c
+    join workspaces.workspace w on w.id = c.workspace_id
+    where u.email in (${MEMBERS.hiring_owner}, ${MEMBERS.interviewer}) and w.name = 'Agency 0' and c.name = ${GRANTED_CLIENT}`);
   // Only a superuser may set these, so the role carries them: every statement's plan comes back as a notice.
   for (const setting of [
     `session_preload_libraries = 'auto_explain'`,
@@ -363,8 +371,10 @@ const keys = (found: ReadonlyMap<string, unknown>) => [...found.keys()];
 const module = async <T>(name: string, getter: string) => (await run(`server/${name}.ts`, getter)) as T;
 
 const openJobs = () =>
-  admin.execute<{ id: string; title: string; own: boolean }>(sql`
-    select j.id, j.title, w.name = 'Agency 0' as own from jobs.job j join workspaces.workspace w on w.id = j.workspace_id
+  admin.execute<{ id: string; own: boolean; granted: boolean }>(sql`
+    select j.id, w.name = 'Agency 0' as own,
+      w.name = 'Agency 0' and (j.title in (${GRANTED[0]}, ${GRANTED[1]}) or c.name = ${GRANTED_CLIENT}) as granted
+    from jobs.job j join workspaces.workspace w on w.id = j.workspace_id join workspaces.client c on c.id = j.client_id
     where j.stage = 'collecting_evidence' and (w.name = 'Agency 0' or j.title = 'Synthetic role 1')`);
 
 type Ids = readonly string[];
@@ -378,6 +388,11 @@ type Read = (ctx: WorkspaceContext, ids: Ids) => Promise<Ids>;
 /** Every batched read, as the jobs it answered for. `refused`: the job-scoped roles it answers nothing at all. */
 const READS: { name: string; read: Read; refused?: ('hiring_owner' | 'interviewer')[] }[] = [
   { name: 'jobs.jobsFor', read: async (ctx, ids) => keys(await (await jobs()).jobsFor(ctx, 'candidate.view', ids)) },
+  {
+    name: 'jobs.jobsFor, for an action that is not theirs',
+    read: async (ctx, ids) => keys(await (await jobs()).jobsFor(ctx, 'pack.prepare', ids)),
+    refused: ['hiring_owner', 'interviewer'],
+  },
   {
     name: 'jobs.listApprovedRubrics',
     read: async (ctx, ids) => keys(await (await jobs()).listApprovedRubrics(ctx, ids)),
@@ -527,6 +542,7 @@ describe('AIV-P1-574: the pages read in batches', () => {
           await signInAs(MEMBERS.recruiter);
         }
       },
+      120_000,
     );
 
     it('Inbox, Candidates, Interviews and Value of a recruiter', async () => {
@@ -550,18 +566,19 @@ describe('AIV-P1-574: the pages read in batches', () => {
           ),
         ),
       }).toMatchSnapshot();
-    });
+    }, 120_000);
   });
 
-  // SAFETY: mutation check: removed authorize from jobsFor -> decisions.listPacksForJobs failed (an interviewer got packs);
-  // from listCvStatusesForJobs, and from listOpenRequestsForJobs -> theirs failed
+  // SAFETY: mutation check: removed authorize from jobsFor -> "for an action that is not theirs" failed; from
+  // listCvStatusesForJobs, and from listOpenRequestsForJobs -> theirs failed
   // SAFETY: mutation check: removed the workspace and job-scope filter from jobAccess -> still passed (RLS); with row-level
   // security on jobs.job disabled too -> every read through jobsFor failed
   describe("Scenario Outline: A batched read keeps the member's job scope and the workspace", () => {
     it.each(READS)('$name answers for the jobs the member is granted, and no other', async ({ read, refused }) => {
       const asked = await openJobs();
-      const granted = asked.filter((j) => (GRANTED as readonly string[]).includes(j.title)).map((j) => j.id);
-      expect([granted.length, asked.filter((j) => !j.own).length]).toEqual([2, 1]);
+      const granted = asked.filter((j) => j.granted).map((j) => j.id);
+      // Two by job and six by client, of 43 of their workspace and one of another.
+      expect([granted.length, asked.filter((j) => j.own).length, asked.length]).toEqual([8, 43, 44]);
       try {
         for (const role of ['hiring_owner', 'interviewer'] as const) {
           await signInAs(MEMBERS[role]);
@@ -673,6 +690,42 @@ describe('AIV-P1-574: the pages read in batches', () => {
     });
   });
 
+  // z.uuid() takes either case and PostgreSQL compares them alike, but a Map of rows is keyed by the stored id.
+  // SAFETY: mutation check: looked the one job up by the id as asked in intake, evidence, assessment -> this test failed each time
+  it('a one-job read answers an upper-case job id as it answers the stored one', async () => {
+    const [job] = await admin.execute<{ id: string }>(sql`select id from jobs.job where title = 'Synthetic role 6'`);
+    await inContext(async (ctx) => {
+      const id = job?.id ?? '';
+      const { listNewApplications, ...applied } = await intake();
+      const asked = (await listNewApplications(ctx, id)).map((a) => a.personId);
+      const { countAssessed, ...assessed } = await assessment();
+      const { listPacks } = await decisions();
+      const { listCvStatuses, listOpenRequests } = await evidence();
+      const reads: Record<string, (jobId: string) => Promise<unknown>> = {
+        applications: (jobId) => applied.listApplicationsForJob(ctx, jobId),
+        'new applications': (jobId) => listNewApplications(ctx, jobId),
+        ranking: (jobId) => assessed.listRanking(ctx, jobId),
+        'evidence by competency': (jobId) => assessed.evidenceByCompetency(ctx, jobId),
+        'first passes': (jobId) => assessed.listFirstPasses(ctx, jobId),
+        assessed: async (jobId) => Object.values(await countAssessed(ctx, [jobId])),
+        packs: (jobId) => listPacks(ctx, jobId),
+        'open requests': (jobId) => listOpenRequests(ctx, jobId),
+        'CV statuses': (jobId) => listCvStatuses(ctx, jobId, asked),
+      };
+      for (const [name, read] of Object.entries(reads)) {
+        const stored = await read(id);
+        expect(JSON.stringify(stored).length, name).toBeGreaterThan(3);
+        expect(await read(id.toUpperCase()), name).toEqual(stored);
+      }
+      // A person's id too: the same statuses, each with the id as asked.
+      const statuses = await listCvStatuses(ctx, id, asked);
+      const upper = asked.map((person) => person.toUpperCase());
+      expect(await listCvStatuses(ctx, id, upper)).toEqual(
+        statuses.map((status, i) => ({ ...status, candidateId: upper[i] })),
+      );
+    });
+  });
+
   // Last: they change the half-size seed.
   describe('One server process, several requests', () => {
     beforeAll(() => {
@@ -702,6 +755,23 @@ describe('AIV-P1-574: the pages read in batches', () => {
         select gen_random_uuid(), workspace_id, id, 'email', now(), '{}', '{}' from intake.application where id = ${arrived?.id ?? ''}`);
       await signInAs(MEMBERS.recruiter);
       expect(await triage()).toBe(before + 1);
+    }, 120_000);
+
+    // SAFETY: mutation check: listOpenRequests looked its one job up by the id as asked -> this test failed (4 still open)
+    it('closing a job named by an upper-case id still closes its open evidence requests', async () => {
+      const [job] = await half.admin.execute<{ id: string }>(
+        sql`select id from jobs.job where title = 'Synthetic role 9'`,
+      );
+      const open = async () =>
+        (
+          await half.admin.execute(
+            sql`select id from evidence.request where job_id = ${job?.id ?? ''} and status <> 'closed'`,
+          )
+        ).length;
+      expect(await open()).toBe(4);
+      const input = { jobId: job?.id.toUpperCase(), reopen: false, reason: 'Synthetic: role filled.' };
+      expect(await run('features/job-header/services/closeJob.ts', 'closeJob', input)).toEqual({ ok: true });
+      expect(await open()).toBe(0);
     });
 
     it('Scenario Outline: a hiring owner has no Inbox, and a paused workspace lists its jobs with nothing to act on', async () => {

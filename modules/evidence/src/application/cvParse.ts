@@ -175,7 +175,8 @@ export async function queueCvParse(
   return { sourceId: source.id, queued: true };
 }
 
-const forJob = (r: { jobId: string; candidateId: string }) => `${r.jobId} ${r.candidateId}`;
+// Lower case, as PostgreSQL gives an id back: a caller's may be in either.
+const forJob = (r: { jobId: string; candidateId: string }) => `${r.jobId} ${r.candidateId}`.toLowerCase();
 
 export function cvParseUseCases(
   ports: CvPorts &
@@ -214,10 +215,10 @@ export function cvParseUseCases(
         jobId,
         ids.map((candidateId): CvStatusView => {
           const emptyAt = empty.get(forJob({ jobId, candidateId }));
-          const parsedAsked = asked.get(candidateId);
+          const parsedAsked = asked.get(candidateId.toLowerCase());
           return {
             candidateId,
-            cv: cvs.get(candidateId) ?? null,
+            cv: cvs.get(candidateId.toLowerCase()) ?? null,
             mappingFailed: failed.get(forJob({ jobId, candidateId })) ?? null,
             // Only a run made for the current CV: an empty run older than a new upload's parse says nothing of it.
             nothingFound: !!emptyAt && (!parsedAsked || emptyAt.getTime() >= parsedAsked.getTime()),

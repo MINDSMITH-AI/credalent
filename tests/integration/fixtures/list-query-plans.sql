@@ -235,9 +235,12 @@ INSERT INTO evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_ver
 INSERT INTO evidence.competency_link (workspace_id, item_id, job_id, competency_id, level)
   SELECT workspace_id, pg_temp.id('item0', n), pg_temp.id('job', 9), pg_temp.id('competency20', 9), 2
   FROM twice WHERE of_job = 25;
--- Two archived people of job 12: a new applicant and an assessed one.
+-- Two archived people of job 12, a new applicant and an assessed one; and one removed from it after their assessment.
 UPDATE candidates.person p SET archived_at = at, archived_by = pg_temp.id('user', 0), archive_reason = 'Synthetic'
   FROM a WHERE p.id = person_id AND job = 12 AND of_job IN (3, 45);
+UPDATE intake.application SET stage = 'removed', removed_from_stage = 'assessing', removed_by = pg_temp.id('user', 0),
+    removed_at = at, removal_reason = 'not_suitable'
+  FROM a WHERE application.id = a.id AND job = 12 AND of_job = 60;
 -- Job 18's newest results cite the interview that set a level, and one applicant of job 24 withdrew before their interview.
 UPDATE assessment.result r
   SET competencies = jsonb_set(competencies, '{0,proven}', jsonb_build_object('level', 3, 'itemIds', jsonb_build_array(interview_id)))
@@ -250,12 +253,13 @@ UPDATE decisions.pack SET status = 'ready' WHERE job_id = pg_temp.id('job', 18);
 INSERT INTO decisions.pack_member (workspace_id, pack_id, candidate_id, assessment_id, backed_score, upper_bound, position)
   SELECT workspace_id, pg_temp.id('pack1', job), person_id, pg_temp.id('result0', n), 60, 80, 5
   FROM a WHERE job = 21 AND of_job = 70;
--- Offers still open on jobs 6, 12 and 24, for times spread over the interviewer's bookings; one was not delivered, and
--- one interview already has another interviewer's draft.
+-- Offers still open on jobs 6, 12, 24 and 36, for times spread over the interviewer's bookings; one was not delivered, and
+-- one interview already has another interviewer's draft. The interviewer holds one interview in each job the test grants
+-- them: jobs 6 and 12, and the first workspace's of client 4.
 UPDATE interviews.time_offers o SET expires_at = '2027-01-20', times = ARRAY[timestamptz '2027-01-05' + i.of_job * interval '1 hour']
-  FROM i WHERE o.interview_id = i.interview_id AND job IN (6, 12, 24) AND status = 'to_schedule';
+  FROM i WHERE o.interview_id = i.interview_id AND job IN (6, 12, 24, 36) AND status = 'to_schedule';
 UPDATE interviews.interview v SET scheduled_at = '2027-01-08 12:00', interviewer_user_id = pg_temp.id('user', 12)
-  FROM i WHERE v.id = i.interview_id AND job IN (6, 12) AND of_job = 82;
+  FROM i WHERE v.id = i.interview_id AND (job IN (6, 12) OR w = 0 AND job % 10 = 4) AND of_job = 82;
 UPDATE interviews.time_offers SET undelivered_at = '2026-12-10'
   FROM i WHERE time_offers.interview_id = i.interview_id AND job = 12 AND of_job = 90;
 INSERT INTO interviews.scorecard_drafts (interview_id, workspace_id, competencies, updated_by, updated_at)

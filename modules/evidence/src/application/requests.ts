@@ -578,7 +578,9 @@ export function requestUseCases(ports: RequestPorts) {
     },
 
     async listOpenRequests(ctx: WorkspaceContext, jobId: string) {
-      return (await openRequestsOf(ctx, [jobId])).get(jobId) ?? [];
+      // The one job's, whatever the case of the id asked: the map is keyed by the stored id.
+      const [open = []] = (await openRequestsOf(ctx, [jobId])).values();
+      return open;
     },
 
     listOpenRequestsForJobs: openRequestsOf,
