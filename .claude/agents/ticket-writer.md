@@ -27,7 +27,7 @@ Title `[AIV-P<phase>-<nnn>] <imperative title>` (epics `[AIV-P<phase>-E<nn>] <na
 
 ## Create
 
-`gh issue create -R MINDSMITH-AI/credalent --title … --body-file … --label "persona: <recruiter|candidate|operator|platform>,priority: <MUST|SHOULD|COULD>" (plus `security`, `bug`or`needs-owner` when true; no other labels) --parent <epic url>`, then `gh project item-add 1 --owner MINDSMITH-AI --url <issue>` and set Status "Todo", Phase, Journey, Priority, Seq, Sprint, Size and Depends on with `gh project item-edit` (ids from `gh project field-list 1 --owner MINDSMITH-AI --format json`).
+`gh issue create -R MINDSMITH-AI/credalent --title … --body-file … --label "persona: <recruiter|candidate|operator|platform>,priority: <MUST|SHOULD|COULD>" --parent <epic url>` (add the label `security`, `bug` or `needs-owner` when true; no other labels), then `gh project item-add 1 --owner MINDSMITH-AI --url <issue>` and set Status "Todo", Phase, Journey, Priority, Seq, Sprint, Size and Depends on with `gh project item-edit` (ids from `gh project field-list 1 --owner MINDSMITH-AI --format json`).
 
 ## Report
 
