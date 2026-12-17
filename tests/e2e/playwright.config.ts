@@ -40,6 +40,8 @@ export default defineConfig({
   globalSetup: ['./azurite.ts', './seed.ts', './warm.ts'],
   forbidOnly: ci,
   retries: ci ? 1 : 0,
+  // A CI step may wait 30 s on a slow runner, which the default 30 s per test cannot hold (AIV-P1-573).
+  timeout: ci ? 60_000 : 30_000,
   // One worker in CI (AIV-P5-030): a shard's spec files share one seeded database, and the default (half the runner's
   // CPUs) gave one or two workers by runner, so specs ran side by side only on some runs and raced on shared rows.
   // The fourteen shards in pr.yml carry the parallelism.

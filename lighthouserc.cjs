@@ -22,7 +22,7 @@ module.exports = {
     collect: {
       startServerCommand: 'pnpm --filter web exec next start --port 3210',
       url: Object.keys(scriptBudgetKb).map((path) => origin + path),
-      numberOfRuns: 3,
+      numberOfRuns: 5,
     },
     assert: {
       // Lighthouse matches the URL after redirects; the last entry holds any page that ends up elsewhere, so a redirect

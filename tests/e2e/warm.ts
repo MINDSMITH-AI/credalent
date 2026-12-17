@@ -32,7 +32,11 @@ async function open(context: BrowserContext, paths: string[]) {
   await Promise.all(
     Array.from({ length: Math.min(4, paths.length) }, async () => {
       const page = await context.newPage();
-      for (let path = queue.shift(); path; path = queue.shift()) await page.goto(path, { timeout: 120_000 });
+      for (let path = queue.shift(); path; path = queue.shift()) {
+        // One page can hang under load (AIV-P1-573); a second load finds it compiled.
+        const load = () => page.goto(path, { timeout: 120_000 });
+        await load().catch(load);
+      }
       await page.close();
     }),
   );

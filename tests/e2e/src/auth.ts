@@ -40,7 +40,8 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
     await tenant.or(signUp).first().waitFor();
     if (await signUp.isVisible()) await signUp.click();
   } else await page.getByRole('button', { name: button, exact: true }).click();
-  await expect(tenant).toBeVisible();
+  // A loaded CI runner takes longer than the default 5 s to answer the redirect to the mock tenant (AIV-P1-573).
+  await expect(tenant).toBeVisible({ timeout: 30_000 });
   await page.getByLabel('Email', { exact: true }).fill(email);
   if (options.name) await page.getByLabel('Name', { exact: true }).fill(options.name);
   if (!verified) await page.getByLabel('Email verified').uncheck();
