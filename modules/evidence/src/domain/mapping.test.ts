@@ -1039,7 +1039,7 @@ describe('Feature: A STRONG skill grade backs its competency with no model citat
           strength,
           provenance: 'submitted',
           level,
-          limit: hasLogin ? GRADE_LIMIT : NO_LOGIN_LIMIT,
+          limit: GRADE_LIMIT,
         }),
       ]);
     },

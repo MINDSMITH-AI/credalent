@@ -87,7 +87,8 @@ export type PortalPorts = OutcomePorts & {
     consume(hash: string, now: Date): Promise<boolean>;
     current(hash: string, now: Date): Promise<boolean>;
     record(candidateId: string, accountId: number, login: string, now: Date): Promise<boolean>;
-    remove(): Promise<void>;
+    /** Returns the jobs of the other requests whose proof of the same account went too. */
+    remove(): Promise<string[]>;
   };
   provenLogin(tx: Tx, request: EvidenceRequestView): Promise<string | null>;
   newState(): string;
@@ -342,13 +343,13 @@ export function portalUseCases(p: PortalPorts) {
           if (!sources.length && !files && !answers.length && !request.confirmedLogin) return 'deleted' as const;
           await p.answerStoreFor(tx).replace(workspaceId, request.id, [], p.now());
           await p.answerStoreFor(tx).setListedProfileAnswer(workspaceId, request.id, null, p.now());
-          if (request.loginSourceId) await p.proofStore(tx, workspaceId, request.id).remove();
+          const unproven = request.loginSourceId ? await p.proofStore(tx, workspaceId, request.id).remove() : [];
           await p.requestStoreFor(tx).setConfirmedLogin(workspaceId, request.id, null);
           const { candidateId, jobId } = request;
           // The listed-profile answer alone was never evidence (AIV-P1-210): nothing to map again.
           if (sources.length || files || request.items.length || request.confirmedLogin)
             // A CV link read again (AIV-P1-500) backs any job: each one that counted it is assessed without it.
-            for (const job of new Set([jobId, ...jobIds]))
+            for (const job of new Set([jobId, ...jobIds, ...unproven]))
               await p.publishMappingRequested(tx, { workspaceId, candidateId, jobId: job }, p.now());
           await p.audit(tx, workspaceId, candidateId, {
             action: 'evidence_request.submission_deleted',

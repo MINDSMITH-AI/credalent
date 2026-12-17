@@ -34,6 +34,15 @@ it('saves the draft without a login before requesting sign-in', async () => {
   expect(result.current.proofMessage).toBe('unavailable');
 });
 
+it('a sign-in that cannot start shows as failed, and can be tried again', async () => {
+  const prove = vi.fn(async (): Promise<'unavailable'> => Promise.reject(new Error('offline')));
+  const { result } = renderHook(() => usePortalController(TOKEN, page, { services: services(), prove }));
+  await act(async () => result.current.onProve());
+  expect(result.current.phase).toBe('failed');
+  await act(async () => result.current.onProve());
+  expect(prove).toHaveBeenCalledTimes(2);
+});
+
 // AIV-P3-013: a signed-in candidate on an emailed link.
 const linking = () => {
   const s = services();

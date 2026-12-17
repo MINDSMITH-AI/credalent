@@ -210,12 +210,8 @@ test('Scenario: She signs in, the proof is recorded and the recruiter sees it (k
   for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await expect(box).toBeChecked();
   await page.getByRole('button', { name: 'Send to the hiring team' }).press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Thank you, Maria.' })).toBeVisible();
-  // The proof fills the login her repository read was missing (AIV-P2-112).
-  expect(await stored()).toMatchObject({
-    status: 'answered',
-    login: 'maria-credalent-example',
-    readLogin: 'maria-credalent-example',
-  });
+  // Her CV profile's read is hers by its owner; signing in writes nothing on a read until a re-read matches commits.
+  expect(await stored()).toMatchObject({ status: 'answered', login: 'maria-credalent-example', readLogin: null });
 
   await signedIn(page, `/app/candidates/${personId}?job=${jobId}`);
   await expect(page.getByRole('heading', { level: 1, name: MARIA })).toBeVisible({ timeout: 30_000 });

@@ -4,7 +4,7 @@ import { RepositoryReadRequestedV1 } from '../contracts/index.ts';
 import { proofsFor } from './githubProofStore.ts';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { and, asc, eq, inArray, lt, ne, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, ne, isNull, sql } from 'drizzle-orm';
 import type { RepositoryReadStore } from '../application/repositoryRead.ts';
 import { measuredLogin, parseRepositoryUrl, type RepositoryReadStatus } from '../domain/repository.ts';
 import { SKILL_SIGNALS_VERSION, type SkillSignal } from '../domain/skill-signals/classify.ts';
@@ -36,16 +36,6 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
   return {
     async insertOrGet(src, read) {
       await tx.insert(source).values(src);
-      if (!read.githubLogin) {
-        const proofs = await proofsFor(tx, read.workspaceId, read.candidateId);
-        const owner = measuredLogin(read);
-        const login = owner
-          ? proofs.find((p) => p.login === owner)?.login
-          : proofs.length === 1
-            ? proofs[0]?.login
-            : null;
-        if (login) read.githubLogin = login;
-      }
       // ON CONFLICT waits for a concurrent insert of the same candidate and URL, so two requests at once keep one read.
       const [inserted] = await tx
         .insert(repositoryRead)
@@ -108,11 +98,11 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
         .orderBy(asc(repositoryRead.sourceId))
         .for('update');
     },
-    async finish(read, checkedAt, checkMethod, from, signals) {
+    async finish(read, checkedAt, checkMethod, from, signals, matchedLogin) {
       const { workspaceId, sourceId, githubLogin, ...change } = read;
       const updated = await tx
         .update(repositoryRead)
-        .set({ ...change, readerAppUnavailable: false })
+        .set({ ...change, ...(matchedLogin && { githubLogin: matchedLogin }), readerAppUnavailable: false })
         .where(
           and(
             eq(repositoryRead.workspaceId, workspaceId),
@@ -294,7 +284,24 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
       return tx
         .select({ candidateId: githubProof.candidateId, login: githubProof.login, provenAt: githubProof.provenAt })
         .from(githubProof)
-        .where(and(eq(githubProof.workspaceId, workspaceId), inArray(githubProof.candidateId, [...candidateIds])));
+        .where(and(eq(githubProof.workspaceId, workspaceId), inArray(githubProof.candidateId, [...candidateIds])))
+        .orderBy(desc(githubProof.provenAt));
+    },
+    async claimPullRequests(workspaceId, candidateId, authorLogin, keys) {
+      if (!keys.length) return 0;
+      const claimed = await tx
+        .update(mergedPullRequest)
+        .set({ authorLogin })
+        .where(
+          and(
+            eq(mergedPullRequest.workspaceId, workspaceId),
+            eq(mergedPullRequest.candidateId, candidateId),
+            isNull(mergedPullRequest.authorLogin),
+            inArray(sql`${mergedPullRequest.repository} || '#' || ${mergedPullRequest.number}`, [...keys]),
+          ),
+        )
+        .returning({ number: mergedPullRequest.number });
+      return claimed.length;
     },
     async pullRequestOrigins(workspaceId, candidateId) {
       const proofs = await proofsFor(tx, workspaceId, candidateId);
@@ -331,20 +338,17 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
   };
 }
 
-/** Re-measure legacy and email-only reads. A sign-in as another account cannot claim a CV profile. */
+/**
+ * Asks to measure again each read the proof could settle; nothing is written here (`loginToMeasure`). A sign-in as
+ * another account cannot claim a CV profile.
+ */
 export async function onGitHubProof(tx: Tx, workspaceId: string, candidateId: string, login: string, at: Date) {
   const own = and(eq(repositoryRead.workspaceId, workspaceId), eq(repositoryRead.candidateId, candidateId));
   const reads = await tx.select().from(repositoryRead).where(own).orderBy(asc(repositoryRead.sourceId)).for('update');
   for (const read of reads) {
     const account = measuredLogin(read);
-    if (account && account !== login) continue;
-    if (!read.githubLogin) {
-      await tx
-        .update(repositoryRead)
-        .set({ githubLogin: login })
-        .where(and(own, eq(repositoryRead.sourceId, read.sourceId), isNull(repositoryRead.githubLogin)));
-    }
-    if (read.loginMatched || (read.status !== 'read' && read.status !== 'pending')) continue;
+    // A fork or an inaccessible repository too: the upstream pull requests are read whatever the link turns out to be.
+    if ((account && account !== login) || read.loginMatched) continue;
     await enqueue(tx, outbox, RepositoryReadRequestedV1, {
       workspaceId,
       payload: { candidateId, sourceId: read.sourceId, githubProven: true },

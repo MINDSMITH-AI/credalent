@@ -1009,7 +1009,8 @@ export const githubProofState = evidence
   )
   .enableRLS();
 
-// Deleting the submission removes its proof through the parent. The app cannot edit or delete proofs directly.
+// One row per sign-in, so a renamed account or a second request records again. Deleting the state or the request removes
+// its proof (grants.sql): the app cannot delete one, and changes only the candidate, on a duplicate merge.
 export const githubProof = evidence
   .table(
     'github_proof',
@@ -1022,8 +1023,8 @@ export const githubProof = evidence
       provenAt: timestamp('proven_at', tz).notNull(),
     },
     (t) => [
-      primaryKey({ columns: [t.workspaceId, t.candidateId, t.accountId] }),
-      unique('github_proof_request_key').on(t.workspaceId, t.requestId),
+      primaryKey({ columns: [t.workspaceId, t.requestId] }),
+      index('github_proof_candidate_idx').on(t.workspaceId, t.candidateId),
       foreignKey({
         name: 'github_proof_state_fk',
         columns: [t.workspaceId, t.requestId],

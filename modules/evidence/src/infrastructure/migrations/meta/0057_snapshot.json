@@ -919,7 +919,29 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "github_proof_candidate_idx": {
+          "name": "github_proof_candidate_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "candidate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "github_proof_state_fk": {
           "name": "github_proof_state_fk",
@@ -939,25 +961,15 @@
         }
       },
       "compositePrimaryKeys": {
-        "github_proof_workspace_id_candidate_id_account_id_pk": {
-          "name": "github_proof_workspace_id_candidate_id_account_id_pk",
-          "columns": [
-            "workspace_id",
-            "candidate_id",
-            "account_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "github_proof_request_key": {
-          "name": "github_proof_request_key",
-          "nullsNotDistinct": false,
+        "github_proof_workspace_id_request_id_pk": {
+          "name": "github_proof_workspace_id_request_id_pk",
           "columns": [
             "workspace_id",
             "request_id"
           ]
         }
       },
+      "uniqueConstraints": {},
       "policies": {
         "github_proof_tenant_isolation": {
           "name": "github_proof_tenant_isolation",

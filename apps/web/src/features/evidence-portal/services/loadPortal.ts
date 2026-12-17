@@ -1,9 +1,5 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-export async function proofMessage() {
-  const result = (await cookies()).get('proof-result')?.value;
-  return result === 'cancelled' || result === 'failed' ? result : null;
-}
 import { portalPath, type PortalView } from '@credalent/evidence';
 import { brandForeground } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -39,6 +35,12 @@ export async function loadPortal(token: string): Promise<PortalLoad> {
       logoSrc: branding.value.logoFileId ? `${portalPath(parsed.data)}/logo` : null,
     },
   };
+}
+
+/** How the last GitHub sign-in ended, when it recorded nothing: set by the callback for one view. */
+export async function proofMessage() {
+  const result = (await cookies()).get('proof-result')?.value;
+  return result === 'cancelled' || result === 'failed' ? result : null;
 }
 
 const isId = (id: string) => z.uuid().safeParse(id).success;

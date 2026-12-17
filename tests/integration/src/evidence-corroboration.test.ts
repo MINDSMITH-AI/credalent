@@ -178,10 +178,14 @@ const details = (candidateId: string, itemId: string): StructuredReference => ({
 });
 const save = (input: StructuredReference) => as(ALEX, w1, (ctx) => evidence.recordReferenceCall(ctx, input));
 
-/** The newest run's items for the job linked to `competencyId`, as [source id, provenance]. */
+/**
+ * The newest run's items for the job linked to `competencyId`, as [source id, provenance]; a structured reference's own
+ * item (excerpt: its label) is left to the scenario about it.
+ */
 const linked = async (candidateId: string, competencyId: string) =>
   (await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, JOB)))
     .filter((i) => i.competencies.some((c) => c.competencyId === competencyId))
+    .filter((i) => i.excerpt !== 'Reference call, 11 Nov')
     .map((i) => ({ id: i.id, sourceId: i.sourceId, excerpt: i.excerpt, provenance: i.provenance, limit: i.limit }));
 /** The linked item quoting each text, in that order: ids made in the same millisecond do not sort by insertion. */
 const quoting = async (candidateId: string, competencyId: string, ...quotes: string[]) => {
@@ -383,6 +387,35 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     expect((await quoting(sara, LLM, ...quotes)).map((i) => i.provenance)).toEqual(['corroborated', 'claim', 'claim']);
   });
 
+  // SAFETY: mutation check: linked the claims of a back-channel reference too -> this test failed
+  it('a structured reference backs the competencies of the claims a nominated referee confirmed, at level 2', async () => {
+    const sara = await person('Sara Al Qahtani', 'sara.links@example.com');
+    await record(sara, 'document', 'Write-up', 'Led retrieval');
+    completion = answer(LLM, [[1, 'Led retrieval', 4]]);
+    await mapNow(sara);
+    const input = details(sara, (await linked(sara, LLM))[0]?.id ?? '');
+    const links = async (sourceId: string) =>
+      rows(
+        w1,
+        sql`select l.competency_id, l.level from evidence.competency_link l
+          join evidence.item i on i.id = l.item_id where i.source_id = ${sourceId}`,
+      );
+    const none = await save({
+      ...input,
+      claims: input.claims.map((c) => ({ ...c, answer: 'could_not_say' as const })),
+    });
+    expect(await links(none.sourceId)).toEqual([]);
+    expect(await links((await save({ ...input, origin: 'back_channel' })).sourceId)).toEqual([]);
+    const call = await save(input);
+    expect(await links(call.sourceId)).toEqual([{ competency_id: LLM, level: 2 }]);
+    await mapNow(sara);
+    const items = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, sara, JOB));
+    expect(items.filter((i) => i.sourceId === call.sourceId)).toMatchObject([
+      { provenance: 'submitted', strength: 'supporting', limit: expect.stringContaining("One person's account") },
+    ]);
+  });
+
+  // SAFETY: mutation check: reference_detail_tenant_isolation USING (true) WITH CHECK (true) -> this test failed
   it('reference_detail is tenant isolated without the repository filter', async () => {
     expect((await readReferences(w1)).length).toBeGreaterThan(0);
     expect(await readReferences(w2)).toEqual([]);

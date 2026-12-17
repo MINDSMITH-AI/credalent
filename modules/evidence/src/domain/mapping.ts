@@ -53,7 +53,7 @@ export const servedBy = (requestedAt: Date, newestRunAt: Date | null) =>
 
 /** The highest level 0–5 a link can show under each ceiling: expert needs Strong; an indirect signal shows 2 at most. */
 // shortcut: a first calibration of level against strength; revisit it with the pilot's rubric reviews.
-const LEVEL_CAP: Record<Strength, number> = { strong: 5, medium: 4, supporting: 2, claim: 1 };
+export const LEVEL_CAP: Record<Strength, number> = { strong: 5, medium: 4, supporting: 2, claim: 1 };
 
 /** One of the candidate's sources as the model saw it. */
 export type MapSource = {
@@ -330,11 +330,11 @@ export function guardLinks(input: {
           ? source.answerLink
             ? ANSWER_LINK_LIMIT
             : CLAIM_LIMIT
-          : source.kind === 'repository' && source.authorship && !source.hasLogin
-            ? NO_LOGIN_LIMIT
-            : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
+          : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
+            ? source.hasLogin
               ? AUTHORSHIP_LIMIT
-              : link.limit,
+              : NO_LOGIN_LIMIT
+            : link.limit,
         ceiling,
       };
       kept.push(stored);

@@ -3,10 +3,15 @@ import { enqueue } from '@credalent/db/outbox';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { EvidenceRecordedV1 } from '../contracts/index.ts';
-import { item, mergedPullRequest, outbox, request, source } from './schema.ts';
+import { githubProof, item, mergedPullRequest, outbox, request, source } from './schema.ts';
 
 /** What a duplicate merge moved (AIV-P1-018), stored with the merge and read back for its undo. */
-const movedSchema = z.strictObject({ sourceIds: z.array(z.uuid()), requestIds: z.array(z.uuid()) });
+const movedSchema = z.strictObject({
+  sourceIds: z.array(z.uuid()),
+  requestIds: z.array(z.uuid()),
+  /** The requests whose GitHub proof moved; absent on a merge stored before proofs. */
+  proofRequestIds: z.array(z.uuid()).default([]),
+});
 
 // A source whose move would break a uniqueness rule stays: the survivor already holds the same link, repository or
 // pull request, or a near-duplicate flag joins it to the survivor's own source.
@@ -69,6 +74,22 @@ async function moveRequests(tx: Tx, workspaceId: string, fromId: string, toId: s
   return rows.map((r) => r.id);
 }
 
+/** A proof of a GitHub account is the person's (AIV-P2-111): all of them move, a request left behind too. */
+async function moveProofs(tx: Tx, workspaceId: string, fromId: string, toId: string, ids?: string[]) {
+  const rows = await tx
+    .update(githubProof)
+    .set({ candidateId: toId })
+    .where(
+      and(
+        eq(githubProof.workspaceId, workspaceId),
+        eq(githubProof.candidateId, fromId),
+        ids ? inArray(githubProof.requestId, ids) : undefined,
+      ),
+    )
+    .returning({ requestId: githubProof.requestId });
+  return rows.map((r) => r.requestId);
+}
+
 /**
  * A person's evidence for a duplicate merge (AIV-P1-018), in the merge's transaction. Moves each source (and what
  * hangs off it) and the open evidence requests to the survivor, then writes `EvidenceRecorded.v1` so the survivor is
@@ -109,14 +130,20 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
         }
       }
       const requestIds = await moveRequests(tx, workspaceId, fromId, toId);
+      const proofRequestIds = await moveProofs(tx, workspaceId, fromId, toId);
       await reassess(tx, workspaceId, toId, `merge:${mergeId}:${toId}`);
-      return { moved: { sourceIds, requestIds } satisfies z.infer<typeof movedSchema>, count: sourceIds.length };
+      return {
+        moved: { sourceIds, requestIds, proofRequestIds } satisfies z.infer<typeof movedSchema>,
+        count: sourceIds.length,
+      };
     },
 
     async restore(tx: Tx, workspaceId: string, fromId: string, toId: string, stored: unknown, mergeId: string) {
       const moved = movedSchema.parse(stored);
       for (const id of moved.sourceIds) await moveSource(tx, workspaceId, id, toId, fromId);
       if (moved.requestIds.length > 0) await moveRequests(tx, workspaceId, toId, fromId, moved.requestIds);
+      // Also a proof recorded after the merge through a request that goes back.
+      await moveProofs(tx, workspaceId, toId, fromId, [...moved.proofRequestIds, ...moved.requestIds]);
       await reassess(tx, workspaceId, fromId, `unmerge:${mergeId}:${fromId}`);
       await reassess(tx, workspaceId, toId, `unmerge:${mergeId}:${toId}`);
     },

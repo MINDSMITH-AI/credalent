@@ -148,6 +148,16 @@ export function provenLogin<T extends { login: string }>(read: LoginRead, proofs
   return read.loginMatched ? proofs.find((p) => p.login.toLowerCase() === login) : undefined;
 }
 
+/**
+ * The login to measure a read by: the one supplied, else the newest proven one (`proofs` newest first), and for a CV
+ * profile only its owner. A proven one is stored on the read only once commits match it, so a wrong one never pins it.
+ */
+export const loginToMeasure = (read: LoginRead, proofs: readonly { login: string }[]): string | null => {
+  if (read.githubLogin) return read.githubLogin;
+  const owner = measuredLogin(read);
+  return (owner ? proofs.find((p) => p.login === owner) : proofs[0])?.login ?? null;
+};
+
 /** Ask only when signing in could lift the cap. A proved account with email-only matches needs different evidence. */
 export const heldByLoginCap = (
   read: LoginRead & {

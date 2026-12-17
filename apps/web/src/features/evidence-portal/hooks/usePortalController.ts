@@ -64,7 +64,7 @@ export function usePortalController(
       send && linkConsent && sendAndLink ? sendAndLink({ ...input, linkConsent }) : services.savePortalAnswers(input)
     ).catch(() => 'failed' as const);
     if (signingIn && result === 'saved' && prove) {
-      const outcome = await prove(token);
+      const outcome = await prove(token).catch(() => 'failed' as const);
       busy.current = false;
       if (outcome === 'unavailable') {
         setMessage(outcome);

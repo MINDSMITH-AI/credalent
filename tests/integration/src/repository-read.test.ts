@@ -9,6 +9,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
+import { newEnvelope } from '@credalent/db/outbox';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
@@ -340,6 +341,9 @@ async function read(
   );
   return { sourceId, settled, view, items };
 }
+
+const rows = async (workspaceId: string, query: ReturnType<typeof sql>) =>
+  withWorkspace(app, workspaceId, async (tx) => [...(await tx.execute<Record<string, unknown>>(query))]);
 
 const mergedPullRequests = async (candidateId: string) =>
   [
@@ -734,6 +738,65 @@ describe('Scenario: Bulk lockfile commits cannot make authorship look strong', (
     const { view } = await read(rana, 'rana-credalent-example', 'rana-credalent-example', 'pricing-sim');
     expect(view?.share).toEqual({ numerator: 50, denominator: 400 });
     expect(view?.strengthCap).not.toBe('strong');
+  });
+});
+
+const stored = async (sourceId: string) =>
+  (
+    await rows(w1, sql`select github_login, login_matched from evidence.repository_read where source_id = ${sourceId}`)
+  )[0];
+
+/** What `onGitHubProof` queues for a read once an account is proven. */
+const reread = async (candidateId: string, sourceId: string) => {
+  const envelope = newEnvelope(RepositoryReadRequestedV1, {
+    workspaceId: w1,
+    payload: { candidateId, sourceId, githubProven: true },
+    occurredAt: NOW,
+  });
+  expect(await consume([envelope])).toEqual(['complete']);
+};
+
+const prove = (candidateId: string, sourceId: string, login: string, at: Date) =>
+  withWorkspace(app, w1, (tx) => provenAccount(tx, w1, candidateId, sourceId, login, JOB, ALEX, at));
+
+describe('Feature: A read takes the proven account only once its commits match (AIV-P2-111)', () => {
+  // SAFETY: mutation check: kept the proven login on a read before its commits matched -> this test failed
+  it('a wrong account proven first does not pin the read: a later proof takes effect', async () => {
+    const who = await person('Kristine Dela Cruz');
+    repos.set('kristine-org-credalent-example/kit', { commits: commits(6, { login: 'kristine-credalent-example' }) });
+    const { sourceId } = await read(who, null, 'kristine-org-credalent-example', 'kit');
+    await prove(who.id, sourceId, 'other-credalent-example', NOW);
+    await reread(who.id, sourceId);
+    expect(await stored(sourceId)).toEqual({ github_login: null, login_matched: false });
+    // A new read while only the wrong account is proven takes it no further.
+    repos.set('kristine-org-credalent-example/kit2', { commits: commits(2, { login: 'kristine-credalent-example' }) });
+    const second = await read(who, null, 'kristine-org-credalent-example', 'kit2');
+    expect(await stored(second.sourceId)).toEqual({ github_login: null, login_matched: false });
+    await prove(who.id, sourceId, 'kristine-credalent-example', new Date(NOW.getTime() + 1000));
+    await reread(who.id, sourceId);
+    expect(await stored(sourceId)).toEqual({ github_login: 'kristine-credalent-example', login_matched: true });
+  });
+
+  it.each([
+    ['a measured repository', 'own-work', false],
+    ['a fork', 'forked-work', true],
+  ])('fills the author of upstream pull requests stored before the proof, re-reading %s', async (_case, name, fork) => {
+    const login = `yusuf-${name}-credalent-example`;
+    const who = await person(`Yusuf Rahman ${name}`);
+    repos.set(`${login}/${name}`, { commits: commits(4, { login }) });
+    if (fork) forks.add(`${login}/${name}`);
+    repos.set(`upstream-credalent-example/${name}-lib`, { commits: [] });
+    pulls.set(login, [{ owner: 'upstream-credalent-example', name: `${name}-lib`, number: 5, mergedBy: login }]);
+    const { sourceId } = await read(who, login, login, name);
+    await admin.execute(
+      sql`update evidence.merged_pull_request set author_login = null where candidate_id = ${who.id}`,
+    );
+    await admin.execute(sql`update evidence.repository_read set login_matched = false where source_id = ${sourceId}`);
+    await prove(who.id, sourceId, login, NOW);
+    await reread(who.id, sourceId);
+    expect(
+      await rows(w1, sql`select author_login from evidence.merged_pull_request where candidate_id = ${who.id}`),
+    ).toEqual([{ author_login: login }]);
   });
 });
 

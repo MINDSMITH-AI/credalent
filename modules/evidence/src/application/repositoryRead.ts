@@ -21,6 +21,7 @@ import {
   isGeneratedOnly,
   isGitHubLogin,
   isSelfMerged,
+  loginToMeasure,
   itemStrength,
   mergedPullRequestExcerpt,
   mergedPullRequestLimit,
@@ -198,7 +199,11 @@ export type RepositoryReadStore = {
     checkMethod: string | null,
     from: RepositoryReadStatus,
     signals: SkillSignal[],
+    /** A proven login the commits matched, to keep on a read that had none. */
+    matchedLogin?: string,
   ): Promise<boolean>;
+  /** Names the author of the candidate's pull requests (`owner/name#12`) stored with none; how many it named. */
+  claimPullRequests(workspaceId: string, candidateId: string, login: string, keys: readonly string[]): Promise<number>;
   /** Marks a still pending read as waiting on the unavailable reader app (AIV-P1-259); `finish` clears it. */
   markReaderAppUnavailable(workspaceId: string, sourceId: string): Promise<void>;
   /** The candidate's pending reads waiting on the unavailable reader app: source id and repository URL. */
@@ -224,6 +229,7 @@ export type RepositoryReadStore = {
   insertItems(source: EvidenceSource | null, items: EvidenceItem[], pulls: MergedPullRequestRow[]): Promise<void>;
   /** "owner/name#12" for every merged pull request already recorded for the candidate. */
   knownPullRequests(workspaceId: string, candidateId: string): Promise<Set<string>>;
+  /** Newest first. */
   proofs(
     workspaceId: string,
     candidateIds: readonly string[],
@@ -581,7 +587,7 @@ export async function readRepository(
 ): Promise<{ retryAt: Date | null }> {
   const prepared = await steps.read(async (tx) => {
     const found = await ports.readStoreFor(tx).find(workspaceId, sourceId);
-    if (found?.read.status === 'pending' || (githubProven && found?.read.status === 'read' && !found.read.loginMatched))
+    if (found?.read.status === 'pending' || (githubProven && found && !found.read.loginMatched))
       return { found, inputs: await readInputs(ports, tx, found) };
     if (found?.read.status === 'read' && found.read.coverageGap === 'rate_limited') return { found, inputs: null };
     return null;
@@ -699,15 +705,20 @@ async function readSource(
 }
 
 /** What a read needs from the database before it calls GitHub (AIV-P1-422). */
-type Inputs = { testing: boolean; knownPulls: Awaited<ReturnType<RepositoryReadStore['knownPullRequests']>> };
+type Inputs = {
+  login: string | null;
+  testing: boolean;
+  knownPulls: Awaited<ReturnType<RepositoryReadStore['knownPullRequests']>>;
+};
 
 async function readInputs(ports: WorkerPorts, tx: Tx, { read }: Found): Promise<Inputs> {
+  const store = ports.readStoreFor(tx);
+  const login = loginToMeasure(read, await store.proofs(read.workspaceId, [read.candidateId]));
   return {
+    login,
     testing: await ports.testingRubric(tx, read.workspaceId, read.candidateId),
-    // Pull requests are found by their author's login: with none supplied there is nothing to search by.
-    knownPulls: read.githubLogin
-      ? await ports.readStoreFor(tx).knownPullRequests(read.workspaceId, read.candidateId)
-      : new Set<string>(),
+    // Pull requests are found by their author's login: with none supplied or proven there is nothing to search by.
+    knownPulls: login ? await store.knownPullRequests(read.workspaceId, read.candidateId) : new Set<string>(),
   };
 }
 
@@ -727,10 +738,17 @@ async function fetchSource(
   // RubricApproved.v1 if pilot recruiters approve rubrics after applications arrive.
   const measured =
     repo && meta && !meta.private && !meta.fork
-      ? await measure(github, repo, meta, commitIdentityOf(read, repo.owner), inputs.testing)
+      ? await measure(
+          github,
+          repo,
+          meta,
+          commitIdentityOf({ ...read, githubLogin: inputs.login }, repo.owner),
+          inputs.testing,
+        )
       : null;
-  const pulls = read.githubLogin ? await mergedElsewhere(github, read.githubLogin, inputs.knownPulls) : [];
-  return { meta, measured, pulls };
+  const { login } = inputs;
+  const { pulls, seen } = login ? await mergedElsewhere(github, login, inputs.knownPulls) : { pulls: [], seen: [] };
+  return { meta, measured, login, pulls, seen };
 }
 
 /** The write half of a read: what `fetchSource` found, stored in `tx`. */
@@ -738,14 +756,13 @@ async function storeSource(
   ports: WorkerPorts,
   tx: Tx,
   found: Found,
-  { meta, measured, pulls }: Awaited<ReturnType<typeof fetchSource>>,
+  { meta, measured, login, pulls, seen }: Awaited<ReturnType<typeof fetchSource>>,
   githubProven = false,
 ): Promise<{ retryAt: Date | null }> {
   const { publishRecorded, newId, now } = ports;
   const store = ports.readStoreFor(tx);
   const { read, source } = found;
   const { workspaceId, sourceId } = read;
-  const who = { login: read.githubLogin, emails: read.emails };
 
   const checkedAt = now();
   const base = { workspaceId, candidateId: read.candidateId, synthetic: source.synthetic, createdAt: checkedAt };
@@ -761,10 +778,19 @@ async function storeSource(
     measured ? CHECK_METHOD : null,
     read.status,
     measured?.signals ?? [],
+    measured?.read.loginMatched && !read.githubLogin ? (login ?? undefined) : undefined,
   );
   if (!finished) return { retryAt: null };
+  // Stored before authors were recorded and skipped as known since: the same search names them now (AIV-P2-112).
+  const claimed = login ? await store.claimPullRequests(workspaceId, read.candidateId, login, seen) : 0;
+  // A measured read publishes below; a fork's re-read has nothing else to say the evidence changed.
+  if (claimed && !measured)
+    await publishRecorded(tx, source, [], `authors:${sourceId}:${checkedAt.toISOString()}`, undefined, true);
   if (measured) {
-    const matched = provenLogin({ ...read, ...measured.read }, await store.proofs(workspaceId, [read.candidateId]));
+    const matched = provenLogin(
+      { ...read, githubLogin: login, ...measured.read },
+      await store.proofs(workspaceId, [read.candidateId]),
+    );
     const item: EvidenceItem = {
       ...base,
       sourceId,
@@ -828,19 +854,19 @@ async function storeSource(
     const rows: MergedPullRequestRow[] = [];
     for (const { changedPaths, ...pr } of pulls.filter((p) => p.repository === repository)) {
       const id = newId();
-      const selfMerged = isSelfMerged(pr, who.login ?? '');
+      const selfMerged = isSelfMerged(pr, login ?? '');
       items.push({
         ...base,
         sourceId: prSource.id,
         id,
-        excerpt: mergedPullRequestExcerpt(pr, who.login ?? '', changedPaths),
+        excerpt: mergedPullRequestExcerpt(pr, login ?? '', changedPaths),
         excerptSpan: `${pr.repository}#${pr.number}`,
         provenance: 'submitted',
         // Corroboration by another maintainer's merge is decided in AIV-P1-029, not here.
         strength: 'supporting',
-        limit: mergedPullRequestLimit(pr, who.login ?? '', changedPaths),
+        limit: mergedPullRequestLimit(pr, login ?? '', changedPaths),
       });
-      rows.push({ ...pr, workspaceId, itemId: id, candidateId: read.candidateId, authorLogin: who.login, selfMerged });
+      rows.push({ ...pr, workspaceId, itemId: id, candidateId: read.candidateId, authorLogin: login, selfMerged });
     }
     await store.insertItems(prSource, items, rows);
     await publishRecorded(
@@ -1012,16 +1038,18 @@ async function measure(
   };
 }
 
+/** A pull request as the store knows it. */
+const pullKey = (pr: { owner: string; name: string; number: number }) => `${pr.owner}/${pr.name}#${pr.number}`;
+
 // shortcut: reads the first 100 merged pull requests search returns, and the first 100 files of each; page further when
 // a pilot candidate has more.
 async function mergedElsewhere(
   github: GitHubPort,
   login: string,
   known: Set<string>,
-): Promise<(MergedPullRequest & { changedPaths: string[] })[]> {
-  const found = (await github.mergedPullRequests(login)).filter(
-    (pr) => pr.owner.toLowerCase() !== login && !known.has(`${pr.owner}/${pr.name}#${pr.number}`),
-  );
+): Promise<{ pulls: (MergedPullRequest & { changedPaths: string[] })[]; seen: string[] }> {
+  const theirs = (await github.mergedPullRequests(login)).filter((pr) => pr.owner.toLowerCase() !== login);
+  const found = theirs.filter((pr) => !known.has(pullKey(pr)));
   const forks = new Map<string, boolean>();
   const pulls: (MergedPullRequest & { changedPaths: string[] })[] = [];
   for (const pr of found) {
@@ -1035,5 +1063,5 @@ async function mergedElsewhere(
     const changedPaths = isSelfMerged(merged, login) ? [] : await github.pullRequestFiles(pr.owner, pr.name, pr.number);
     pulls.push({ ...merged, changedPaths });
   }
-  return pulls;
+  return { pulls, seen: theirs.map(pullKey) };
 }

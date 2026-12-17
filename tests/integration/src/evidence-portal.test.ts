@@ -579,6 +579,7 @@ describe('Feature: The candidate proves control of a GitHub account (AIV-P2-111)
     expect(await portal().saveAnswers(token, [], true)).toBe('sent');
     expect(await stored()).toEqual([{ login: 'maria-credalent-example', source: sourceId }]);
   });
+  // SAFETY: mutation check: github_proof_tenant_isolation USING (true) WITH CHECK (true) -> this test failed
   it('isolates proof and state without a repository filter and forbids direct proof changes', async () => {
     const unfiltered = (workspaceId: string) =>
       withWorkspace(app, workspaceId, (tx) =>
@@ -664,7 +665,75 @@ describe('Feature: The candidate proves control of a GitHub account (AIV-P2-111)
       )),
     ]).toEqual([]);
   });
+
+  const redraft = async () => {
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${requestId}`);
+    // A proven read asks for nothing, so the next draft is made while the read names an account nobody proved.
+    const url = (owner: string) =>
+      admin.execute(sql`update evidence.repository_read set url = ${`https://github.com/${owner}/qa-suite`}
+        where source_id = ${sourceId}`);
+    await url('unproven-credalent-example');
+    const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: MARIA, jobId: JOB }));
+    await url('maria-credalent-example');
+    const [made] = await as(w1, (ctx) =>
+      evidence.sendRequests(ctx, [
+        {
+          requestId: draft.id,
+          message: 'Hi Maria, please confirm your login.',
+          reason: 'Synthetic: missing evidence',
+          followUp: false,
+          channel: 'link',
+        },
+      ]),
+    );
+    requestId = draft.id;
+    token = made?.portalToken ?? '';
+  };
+  const signInAs = async (login: string) => {
+    const state = await begin();
+    return portal(async () => ({ accountId: 4242, login })).finishGitHubProof(token, state, 'synthetic', 'verifier');
+  };
+
+  it('a renamed GitHub account is proven again under its new login', async () => {
+    await redraft();
+    expect(await signInAs('maria-credalent-example')).toBe('proven');
+    await redraft();
+    expect(await signInAs('maria-santos-credalent-example')).toBe('proven');
+    expect((await proofs()).toSorted()).toEqual([
+      [4242, 'maria-credalent-example'],
+      [4242, 'maria-santos-credalent-example'],
+    ]);
+  });
+
+  // SAFETY: mutation check: remove() deleted only this request's sign-in state -> this test and the next failed
+  it('"Delete what I sent" removes every proof of the account it proved, those of earlier requests too', async () => {
+    expect(await portal().saveAnswers(token, [], true)).toBe('sent');
+    expect(await portal().deleteSubmission(token)).toBe('deleted');
+    expect(await proofs()).toEqual([]);
+    expect(await as(w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId))).toMatchObject({ strengthCap: 'medium' });
+    expect((await stored()).every((r) => r.login === null)).toBe(true);
+    await redraft();
+    expect(await signInAs('maria-credalent-example')).toBe('proven');
+    expect(await portal().saveAnswers(token, [], true)).toBe('sent');
+  });
+
+  it('deleting a sign-in state takes its proof with it, though the app may not delete a proof', async () => {
+    const count = async () =>
+      (await withWorkspace(app, w1, (tx) => tx.execute(sql`select 1 from evidence.github_proof`))).length;
+    const before = await count();
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`delete from evidence.github_proof_state where request_id = ${requestId}`),
+    );
+    expect(await count()).toBe(before - 1);
+    // Proven again for the scenarios below.
+    await redraft();
+    expect(await signInAs('maria-credalent-example')).toBe('proven');
+    expect(await portal().saveAnswers(token, [], true)).toBe('sent');
+  });
 });
+
+const proofs = async () =>
+  (await as(w1, (ctx) => evidence.getGitHubProofs(ctx, MARIA, JOB))).map((p) => [p.accountId, p.login]);
 
 /** The upload page's branding for a link, as the web app reads it (AIV-P2-079). */
 const brandOf = (token: string) =>
