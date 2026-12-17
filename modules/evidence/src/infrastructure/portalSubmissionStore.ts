@@ -219,6 +219,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           noted: sql<boolean>`${requestAnswer.note} is not null`,
           interview: requestAnswer.interview,
           answeredAt: requestAnswer.updatedAt,
+          // The CV link's own address sent again (AIV-P1-500) keeps its source, which no submission row names.
+          linkSourceId: linkRead.sourceId,
         })
         .from(requestItem)
         .leftJoin(
@@ -227,6 +229,14 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
             eq(requestAnswer.workspaceId, requestItem.workspaceId),
             eq(requestAnswer.requestId, requestItem.requestId),
             eq(requestAnswer.competencyId, requestItem.competencyId),
+          ),
+        )
+        .leftJoin(
+          linkRead,
+          and(
+            eq(linkRead.workspaceId, requestAnswer.workspaceId),
+            eq(linkRead.candidateId, candidateId),
+            eq(linkRead.url, requestAnswer.link),
           ),
         )
         .where(and(eq(requestItem.workspaceId, workspaceId), eq(requestItem.requestId, sent.id)));
@@ -258,7 +268,12 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           fileId: answered ? a.fileId : null,
           link: answered ? a.link : null,
           answeredAt: answered ? a.answeredAt : null,
-          sourceIds: made.filter((m) => m.competencyId === a.competencyId).map((m) => m.sourceId),
+          sourceIds: [
+            ...new Set([
+              ...made.filter((m) => m.competencyId === a.competencyId).map((m) => m.sourceId),
+              ...(answered && a.linkSourceId ? [a.linkSourceId] : []),
+            ]),
+          ],
         })),
       };
     },

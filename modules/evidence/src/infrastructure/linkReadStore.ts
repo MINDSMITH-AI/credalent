@@ -51,6 +51,20 @@ export function linkReadStore(tx: Tx): LinkReadStore {
         .returning({ sourceId: linkRead.sourceId });
       return updated.length > 0;
     },
+    async requeue(workspaceId, sourceId) {
+      const updated = await tx
+        .update(linkRead)
+        .set({ status: 'pending', failure: null })
+        .where(
+          and(
+            eq(linkRead.workspaceId, workspaceId),
+            eq(linkRead.sourceId, sourceId),
+            eq(linkRead.status, 'not_reachable'),
+          ),
+        )
+        .returning({ sourceId: linkRead.sourceId });
+      return updated.length > 0;
+    },
     listForCandidate: (workspaceId, candidateId) =>
       tx
         .select({

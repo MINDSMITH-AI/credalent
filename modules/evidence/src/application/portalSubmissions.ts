@@ -95,9 +95,10 @@ export type IngestPorts = Pick<Ports, 'storeFor' | 'publishMappingRequested' | '
  * Candidate-submitted: nothing here corroborates it (AIV-P1-029). Runs once per request; the request row is locked,
  * so it waits for a deletion in flight and then finds nothing to read.
  */
-// shortcut: a link the candidate already gave elsewhere (a CV link read before, or sent for an earlier request) is not
-// read again or tied to this ask; it maps as it did, and deleting the earlier request's submission removes it. Tie it to
-// each ask if pilot recruiters expect it under the requested competency only.
+// shortcut: a link the candidate already gave elsewhere (in the CV, or for an earlier request) is read again only when it
+// could not be read before, and is never tied to this ask: it maps as it did, "Delete what I sent" leaves a CV link to
+// the CV, and My desk does not wait for its second read. Tie it to each ask if pilot recruiters expect it under the
+// requested competency only.
 export async function ingestAnswered(
   ports: IngestPorts,
   tx: Tx,
@@ -134,8 +135,7 @@ export async function ingestAnswered(
             })
           ).sourceId
         : // The same guarded reader and limits as a CV link (AIV-P1-500); `portal` lets the profile list one it refused.
-          // shortcut: a URL already read for this candidate (the CV link itself) makes no new source; re-queue a
-          // not_reachable read when the pilot needs "the page is back up".
+          // The CV link's own address makes no new source: one that could not be read is read again on the source it has.
           await queueLinkRead(ports, tx, workspaceId, {
             ...base,
             url: submission.link,

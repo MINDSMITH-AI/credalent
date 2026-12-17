@@ -61,11 +61,17 @@ const approvedRubric = async () => ({
 
 /** Every request that left, as "<Host header><path>": the metadata address must never appear. */
 const sentRequests: string[] = [];
+/** The `/dead/` pages that answer again: "the page is back up". */
+const backUp = new Set<string>();
 const html = (body: string) => new HttpResponse(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 const server = setupServer(
   http.get(`https://${PUBLIC}/robots.txt`, () => new HttpResponse(null, { status: 404 })),
   http.get(`https://${PUBLIC}/tarek/platform-migration`, () => new HttpResponse('Not here', { status: 404 })),
-  http.get(`https://${PUBLIC}/dead/:name`, () => new HttpResponse('Not here', { status: 404 })),
+  http.get(`https://${PUBLIC}/dead/:name`, ({ params }) =>
+    backUp.has(String(params.name))
+      ? html(`<html><head><title>Back up</title></head><body><article><p>${ANSWER_LINE}</p></article></body></html>`)
+      : new HttpResponse('Not here', { status: 404 }),
+  ),
   http.get(`https://${PUBLIC}/tarek/migration-write-up`, () =>
     html(
       `<html><head><title>Migration write-up</title></head><body><article><p>${ANSWER_LINE}</p></article></body></html>`,
@@ -409,8 +415,12 @@ describe('Feature: Request evidence offers an unreadable CV link as an item (AIV
     expect(mapped.map((i) => [i.source.kind, i.source.url, i.competencies.map((c) => c.competencyId)])).toEqual([
       ['portal_submission', ANSWER_LINK, [COST]],
     ]);
-    // The candidate's own account: stored as a claim, so it counts zero until a second, independent source (AGENTS.md 1.6).
-    expect(mapped[0]).toMatchObject({ provenance: 'claim', limit: expect.stringContaining('own account') });
+    // Stored as a claim, so it counts zero until a second, independent source (AGENTS.md 1.6).
+    expect(mapped[0]).toMatchObject({
+      provenance: 'claim',
+      strength: 'supporting',
+      limit: expect.stringMatching(/^Authorship unclear/),
+    });
     // The original, unreadable link added nothing: it still counts zero.
     expect(items.some((i) => i.sourceId === cvLink)).toBe(false);
   });
@@ -540,5 +550,122 @@ describe('Feature: migration 0055 on a database that already has claim and ask i
       await admin.$client.unsafe(statement);
     for (const statement of migration.split('--> statement-breakpoint')) await admin.$client.unsafe(statement);
     expect((await kinds()).map((r) => r.kind)).toEqual(['ask', 'claim']);
+  });
+});
+
+const fetches = (name: string) => sentRequests.filter((r) => r.endsWith(`/dead/${name}`)).length;
+const queued = async (sourceId: string) =>
+  (
+    await rows(
+      w1,
+      sql`select 1 from evidence.outbox where type = 'LinkReadRequested.v1' and payload->>'sourceId' = ${sourceId}`,
+    )
+  ).length;
+const readOf = async (candidateId: string, sourceId: string) =>
+  (await workLinks(candidateId)).find((l) => l.sourceId === sourceId);
+/** Drafts and sends a request for the item, and answers it with `url`; nothing is delivered to the worker yet. */
+const answerWith = async (
+  candidateId: string,
+  item: { linkSourceId: string } | { competencyId: string },
+  url: string,
+  jobId = JOB,
+) => {
+  const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId, ...item }));
+  const { portalToken } = await send(draft.id);
+  const answers = draft.items.map((i) => ({
+    competencyId: i.competencyId,
+    link: url,
+    fileId: null,
+    interview: false,
+  }));
+  expect(await portal.saveAnswers(portalToken, answers, true)).toBe('sent');
+  return draft.id;
+};
+/** Queues every unread link again with no workspace filter: row-level security alone decides which. */
+const requeue = (workspaceId: string) =>
+  rows(
+    workspaceId,
+    sql`update evidence.link_read set status = 'pending' where status = 'not_reachable' returning source_id`,
+  );
+
+describe("Feature: The candidate answers with the CV link's own address (AIV-P1-500, #1527)", () => {
+  let lukas: string;
+  let link: string;
+  let requestId: string;
+
+  // SAFETY: mutation check: removed the requeue from queueLinkRead -> this test failed (the link stayed not read)
+  it('Scenario: The candidate answers with the same link, now reachable: it is read and cited, still counting zero', async () => {
+    lukas = await person('Lukas Schmidt');
+    link = await unreadableCvLink(lukas, dead('lukas'));
+    backUp.add('lukas');
+    requestId = await answerWith(lukas, { linkSourceId: link }, dead('lukas'));
+    await pump();
+    // Read on the source it has: no second one, and the reason it could not be read is gone.
+    expect(await workLinks(lukas)).toMatchObject([{ sourceId: link, via: 'cv', status: 'read', failure: null }]);
+    const cited = (await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, lukas, JOB))).filter(
+      (i) => i.competencies.length > 0,
+    );
+    expect(cited).toMatchObject([
+      { sourceId: link, provenance: 'claim', strength: 'supporting', competencies: [{ competencyId: COST }] },
+    ]);
+    // "Answers to your request" names that source, so the row can say it is used.
+    const answers = await as(w1, (ctx) => evidence.getRequestAnswers(ctx, lukas, JOB));
+    expect(answers?.rows).toMatchObject([{ linkItem: true, answer: 'link', sourceIds: [link] }]);
+  });
+
+  // SAFETY: mutation check: removed the `not_reachable` condition from linkReadStore.requeue -> this test failed (the link was read again)
+  it('a link already read is never read again: not on a redelivery, nor when it is sent again', async () => {
+    const before = [await queued(link), fetches('lukas')];
+    // The same answer under a new message id, past the inbox.
+    await consumer.handle({
+      body: {
+        id: crypto.randomUUID(),
+        type: 'EvidenceRequestAnswered.v1',
+        workspaceId: w1,
+        occurredAt: NOW.toISOString(),
+        payload: { requestId, candidateId: lukas, jobId: JOB },
+        correlationId: null,
+      },
+      deliveryCount: 2,
+      complete: async () => undefined,
+      abandon: async () => Promise.reject(new Error('abandoned')),
+      deadLetter: async (reason) => Promise.reject(new Error(reason)),
+    } satisfies Delivery);
+    await pump();
+    expect([await queued(link), fetches('lukas')]).toEqual(before);
+    await answerWith(lukas, { competencyId: COST }, dead('lukas'), JOB2);
+    await pump();
+    expect([await queued(link), fetches('lukas')]).toEqual(before);
+    expect(await readOf(lukas, link)).toMatchObject({ status: 'read' });
+  });
+
+  it('two answers with the same dead address queue one read; a page still down counts zero', async () => {
+    const imran = await person('Imran Qureshi');
+    const down = await unreadableCvLink(imran, dead('imran'));
+    expect([await queued(down), fetches('imran')]).toEqual([1, 1]);
+    await answerWith(imran, { linkSourceId: down }, dead('imran'));
+    await answerWith(imran, { linkSourceId: down }, dead('imran'), JOB2);
+    await pump();
+    expect([await queued(down), fetches('imran')]).toEqual([2, 2]);
+    expect(await readOf(imran, down)).toMatchObject({ status: 'not_reachable', failure: 'not_found' });
+    expect(await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, imran, JOB))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the private-address check in linkFetch.ts -> this test failed (the metadata address was fetched)
+  it('an internal address in the CV, sent again, goes through the same guard: nothing is fetched', async () => {
+    const noura = await person('Noura Al Ketbi');
+    const internal = await unreadableCvLink(noura, METADATA_LINK);
+    sentRequests.length = 0;
+    await answerWith(noura, { linkSourceId: internal }, METADATA_LINK);
+    await pump();
+    expect(await queued(internal)).toBe(2);
+    expect(sentRequests).toEqual([]);
+    expect(await readOf(noura, internal)).toMatchObject({ status: 'not_reachable', failure: 'refused_address' });
+  });
+
+  // SAFETY: mutation check: ALTER POLICY link_read_tenant_isolation USING (true) WITH CHECK (true) -> this test failed (W2 queued W1's read)
+  it("another workspace cannot queue this one's read, even with the repository filter removed", async () => {
+    expect(await requeue(w2)).toEqual([]);
+    expect((await requeue(w1)).length).toBeGreaterThan(0);
   });
 });

@@ -49,6 +49,11 @@ export type LinkReadStore = {
     status: Exclude<LinkReadStatus, 'pending'>,
     found?: { title?: string | null; failure?: LinkFailure | null },
   ): Promise<boolean>;
+  /**
+   * Sends a `not_reachable` read back to `pending` (AIV-P1-500); false in any other status, so a link already read is
+   * never read again and answers sent at once queue one read.
+   */
+  requeue(workspaceId: string, sourceId: string): Promise<boolean>;
   setFingerprint(workspaceId: string, sourceId: string, textFingerprint: string | null): Promise<void>;
   /** Every link read of the candidate, oldest source first, with its status (AIV-P1-469). */
   listForCandidate(
@@ -79,13 +84,15 @@ export type LinkReadView = {
 
 export type LinkPorts = Pick<Ports, 'newId' | 'now'> & {
   linkStoreFor(tx: Tx): LinkReadStore;
-  /** Writes `LinkReadRequested.v1` to the outbox in `tx`. */
-  publishLinkReadRequested(tx: Tx, source: EvidenceSource): Promise<void>;
+  /** Writes `LinkReadRequested.v1` to the outbox in `tx`, once per source unless `dedupeKey` names another read. */
+  publishLinkReadRequested(tx: Tx, source: EvidenceSource, dedupeKey?: string): Promise<void>;
 };
 
 /**
  * Stores a pending `shipped_product` source (or `portal_submission`, a link the candidate sent on the portal,
- * AIV-P1-042) for the link and queues its read, once per candidate and URL. Throws
+ * AIV-P1-042) for the link and queues its read, once per candidate and URL. A link the candidate sends on the portal
+ * that could not be read before ("the page is back up", AIV-P1-500) is queued again on the source it has; `queued` is
+ * false then, as no new source is made. Throws
  * `EvidenceError('source_url')` for an empty link or one longer than MAX_LINK_LENGTH.
  */
 export async function queueLinkRead(
@@ -123,8 +130,14 @@ export async function queueLinkRead(
     title: null,
     via: input.via ?? null,
   };
-  const existing = await ports.linkStoreFor(tx).insertOrGet(source, read);
-  if (existing) return { sourceId: existing, queued: false };
+  const store = ports.linkStoreFor(tx);
+  const existing = await store.insertOrGet(source, read);
+  if (existing) {
+    // Only the candidate's own answer: a redelivered arrival or CV parse never reads a dead link again.
+    if (read.via === 'portal' && (await store.requeue(workspaceId, existing)))
+      await ports.publishLinkReadRequested(tx, { ...source, id: existing }, `link-read:${existing}:again:${source.id}`);
+    return { sourceId: existing, queued: false };
+  }
   await ports.publishLinkReadRequested(tx, source);
   return { sourceId: source.id, queued: true };
 }
@@ -166,7 +179,8 @@ export type LinkWorkerPorts = Pick<ParsePorts, 'cvStoreFor' | 'publishRecorded'>
  * Candidate-submitted item with the page text, the "Unusual content in this source" notes and the text's fingerprint
  * (flagging another applicant's near-duplicate), all in `tx`. No model reads the text here. A link the guard refuses
  * or that cannot be fetched is `not_reachable`, with nothing scored. A `failed` read runs again on a redelivery and a
- * finished one is never read twice. Returns the status and the number of notes, or null when there was nothing to do.
+ * finished one is never read twice unless `queueLinkRead` queued it again. Returns the status and the number of notes,
+ * or null when there was nothing to do.
  */
 // shortcut: the fetch (at most 10 s) runs inside the consumer's workspace transaction, as Document Intelligence does.
 export async function readLink(

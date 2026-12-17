@@ -145,11 +145,15 @@ const publishExpandRequested: ExpansionQueuePorts['publishExpandRequested'] = (t
     occurredAt,
   });
 
-const publishLinkReadRequested: LinkPorts['publishLinkReadRequested'] = (tx, source) =>
+const publishLinkReadRequested: LinkPorts['publishLinkReadRequested'] = (
+  tx,
+  source,
+  dedupeKey = `link-read:${source.id}`,
+) =>
   enqueue(tx, outbox, LinkReadRequestedV1, {
     workspaceId: source.workspaceId,
     payload: { candidateId: source.candidateId, sourceId: source.id },
-    dedupeKey: `link-read:${source.id}`,
+    dedupeKey,
     occurredAt: source.createdAt,
   });
 
