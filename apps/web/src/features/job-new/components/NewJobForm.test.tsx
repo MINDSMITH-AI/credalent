@@ -222,7 +222,9 @@ describe('Feature: Job families, roles and seniority (AIV-P1-556)', () => {
 describe('Feature: Add a job says the pilot covers its job types (AIV-P1-154)', () => {
   it('Scenario: The statement is shown under the Job type select, and the select is described by it', () => {
     show();
-    const line = screen.getByText(labels.jobTypeCoverage);
-    expect(screen.getByRole('combobox', { name: 'Job type' }).getAttribute('aria-describedby')).toContain(line.id);
+    expect(screen.getByText(labels.jobTypeCoverage).id).toBe('job-new-type-coverage');
+    expect(screen.getByRole('combobox', { name: 'Job type' }).getAttribute('aria-describedby')).toContain(
+      'job-new-type-coverage',
+    );
   });
 });
