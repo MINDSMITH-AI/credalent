@@ -89,7 +89,10 @@ test('Scenario: A person in several jobs is the same number on the Inbox and on 
   await page.goto('/app/inbox');
   const youssef = await openRow(page, 'Youssef Aziz');
   await expect(youssef.getByText('Applied to 5 jobs')).toBeVisible();
-  await youssef.locator('a[href^="/app/candidates/"]').first().click();
+  // His row asks for evidence, so the profile is opened from the job's ranking, which names everyone who applied.
+  await page.goto('/app/jobs');
+  await page.getByRole('link', { name: 'Staff Backend Engineer', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Youssef Aziz' }).first().click();
   await expect(page.getByText('Applied to 5 of 5 jobs.')).toBeVisible();
 });
 
