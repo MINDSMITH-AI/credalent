@@ -18,22 +18,18 @@ const CLIENT = 'Dune Logistics';
 // Its own client address: the apply form allows 10 sends a minute from one.
 test.use({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.15' } });
 
-async function checkStep(page: Page) {
-  await expectAccessibleInBothThemes(page);
-}
-
 /** A job's own words carry no weight or score; the home page's copy may say "score". */
 const noScoring = (page: Page) => expect(page.getByRole('main')).not.toContainText(/weight|score/i);
 
 /** A public page: the step checks, and its response never names the client. */
 async function checkPublic(page: Page) {
-  await checkStep(page);
+  await expectAccessibleInBothThemes(page);
   expect(await (await page.request.get(page.url())).text()).not.toContain(CLIENT);
 }
 
 async function send(page: Page, title: string) {
   await expect(page.getByRole('heading', { level: 1, name: `Apply for ${title}` })).toBeVisible();
-  await checkStep(page);
+  await expectAccessibleInBothThemes(page);
   await page.getByRole('checkbox', { name: /^I agree that the hiring team/ }).check();
   await page.getByRole('button', { name: 'Send application' }).click();
   await expect(page.getByText(`Application sent for ${title}.`)).toBeVisible();
@@ -41,8 +37,8 @@ async function send(page: Page, title: string) {
 
 test('J5: find a job, apply with a free account, answer an evidence request, withdraw', async ({ page, browser }) => {
   test.setTimeout(120_000);
-  const email = newAddress('lina.haddad');
-  const name = `Lina Haddad ${email.replace(/\D/g, '')}`;
+  const email = newAddress('huda.almansoori');
+  const name = `Huda Al Mansoori ${email.replace(/\D/g, '')}`;
 
   await test.step('home: search "AI"', async () => {
     await page.goto('/candidates');
@@ -68,6 +64,18 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     const answer = await page.request.get(`/api/public/jobs/${slug}`);
     expect(answer.status()).toBe(200);
     expect(await answer.text()).not.toMatch(new RegExp(`weight|score|client|${CLIENT}`, 'i'));
+  });
+
+  await test.step("the client's own job names only its descriptor, on its page and in its public answer", async () => {
+    const jobPage = page.url();
+    await page.goto('/jobs');
+    await page.getByRole('link', { name: OTHER_JOB, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: OTHER_JOB })).toBeVisible();
+    await checkPublic(page);
+    await noScoring(page);
+    const slug = new URL(page.url()).pathname.split('/').pop();
+    expect(await (await page.request.get(`/api/public/jobs/${slug}`)).text()).not.toContain(CLIENT);
+    await page.goto(jobPage);
   });
 
   await test.step('apply: create the free account, consent, send', async () => {
@@ -117,10 +125,10 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     }, EMPLOYER);
 
     await page.goto('/candidates/me');
-    await checkStep(page);
+    await expectAccessibleInBothThemes(page);
     await page.getByRole('link', { name: `Add evidence: ${JOB}` }).click();
     await expect(page.getByRole('heading', { level: 1, name: /show us/ })).toBeVisible();
-    await checkStep(page);
+    await expectAccessibleInBothThemes(page);
     for (const box of await page.getByRole('checkbox', { name: /^I cannot share this/ }).all()) await box.check();
     await page.getByRole('button', { name: 'Send to the hiring team' }).click();
     await expect(page.getByText(`Your evidence has gone to the hiring team for ${JOB}.`)).toBeVisible();
@@ -139,6 +147,6 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     const rows = page.getByRole('main').getByRole('listitem');
     await expect(rows.filter({ hasText: OTHER_JOB })).toContainText('Withdrawn');
     await expect(rows.filter({ hasText: JOB })).toContainText('Evidence sent');
-    await checkStep(page);
+    await expectAccessibleInBothThemes(page);
   });
 });
