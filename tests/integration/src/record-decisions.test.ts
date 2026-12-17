@@ -555,7 +555,7 @@ describe('Scenario: A held candidate gets a final decision', () => {
     expect((await stored(huda))[0]?.decision).toBe('hold');
   });
 
-  it('two changes at once: one wins, with both decisions audited, no stage moved and nobody contacted', async () => {
+  it('two changes at once: one wins, with both decisions audited, the one stage moved and nobody contacted', async () => {
     await toInsights('DecisionsRecorded.v1');
     const [first] = await shortlistRow();
     expect([first?.accepted, first?.held]).toEqual([false, true]);
@@ -585,8 +585,27 @@ describe('Scenario: A held candidate gets a final decision', () => {
       { actor_id: ZAID, before: { decision: 'hold' }, after: { packId, jobId, decision: winner }, note: LATER },
     ]);
     expect((await outboxTypes()).filter((t) => t === 'DecisionChanged.v1')).toHaveLength(1);
+    // Recording itself moves nothing; the worker moves this candidate alone, as for a first recording.
     expect(await stageOf(huda)).toBe(stageBefore);
     expect(await sideEffects()).toEqual(before);
+    const others = [await stageOf(sara), await stageOf(arjun)];
+    const settled: string[] = [];
+    const stageHandler = createDecisionStageHandler({
+      event: DecisionChangedV1,
+      decisionsOf: readDecisionsAsSystem,
+      audit,
+    });
+    await createConsumer({ db: app, queue: 'assessment', handlers: [stageHandler], now: () => NOW }).handle({
+      body: await envelopeOf('DecisionChanged.v1'),
+      deliveryCount: 1,
+      complete: async () => void settled.push('complete'),
+      abandon: async () => void settled.push('abandon'),
+      deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+    });
+    expect(settled).toEqual(['complete']);
+    expect(await stageOf(huda)).toBe(winner === 'advance' ? 'round2_shortlist' : 'not_advanced');
+    // SAFETY: mutation check: the `only` filter in applyDecisions is mutation-checked in intake's unit test
+    expect([await stageOf(sara), await stageOf(arjun)]).toEqual(others);
 
     // The insights read model follows, keeping when the pack was first decided.
     await toInsights('DecisionChanged.v1');

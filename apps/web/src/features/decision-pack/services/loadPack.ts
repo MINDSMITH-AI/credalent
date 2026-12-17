@@ -1,3 +1,4 @@
+import { recording } from '../domain/pack.ts';
 import { personLabel } from '@credalent/identity';
 import 'server-only';
 import { PackError, type PackView } from '@credalent/decisions';
@@ -80,14 +81,6 @@ export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string):
     return { ...page, members };
   });
 
-/**
- * The decision that says who recorded the pack and when: the earliest, as one record decides the whole pack and only a
- * hold changes later (AIV-P1-515). shortcut: a pack whose every member was a hold and has been decided since shows the
- * first change; keep the recording on the pack row if that matters.
- */
-const recording = (pack: PackView) =>
-  pack.decisions.toSorted((a, b) => a.decidedAt.getTime() - b.decidedAt.getTime())[0];
-
 const readPreview = async (
   ctx: WorkspaceContext,
   page: PackPage,
@@ -123,7 +116,7 @@ const readPreview = async (
     note: page.note,
     // AIV-P1-218: the decisions travel with the pack, with who recorded them and when; never the reason (audit text).
     // The recorder by display name only: an address would make the view unshareable (`raw_data_in_view`).
-    decided: page.decided && { by: await displayName(recording(pack)?.decidedBy), at: page.decided.at },
+    decided: page.decided && { by: await displayName(recording(pack.decisions)?.decidedBy), at: page.decided.at },
     // AIV-P1-287: "Advance to Round 2" in the recipient's view as on the recruiter's page.
     nextRound: page.nextRound,
     competencies:
@@ -268,7 +261,7 @@ async function openPack<T>(
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
   const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
-  const recorded = recording(pack);
+  const recorded = recording(pack.decisions);
   const decidedBy = recorded?.decidedBy;
   // The pack members' held interviews on the job (AIV-P1-287): their submitted scorecards, and the round "Advance" moves
   // to. Every role that reads a pack may list them (`interview.view`). shortcut: lists the workspace's completed

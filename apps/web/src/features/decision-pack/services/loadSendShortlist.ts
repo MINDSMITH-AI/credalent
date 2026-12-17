@@ -1,3 +1,4 @@
+import { recording } from '../domain/pack.ts';
 import 'server-only';
 import { calendarDate, undoable, UNDO_MS, PackError } from '@credalent/decisions';
 import { chosenOrDecided, IntakeError } from '@credalent/intake';
@@ -129,8 +130,9 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
       const guide = (await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)) !== null;
       const target = decisionPackOf(packs);
       const pack = target ? await getDecisions().getPack(ctx, target.id) : null;
-      const decidedAt = pack?.decisions.map((d) => d.decidedAt).toSorted((x, y) => y.getTime() - x.getTime())[0];
-      const decidedBy = pack?.decisions.find((d) => d.decidedAt === decidedAt)?.decidedBy;
+      const recorded = pack ? recording(pack.decisions) : undefined;
+      const decidedAt = recorded?.decidedAt;
+      const decidedBy = recorded?.decidedBy;
       const by = decidedBy ? await getIdentity().getUser(decidedBy, ctx) : null;
       const decision: DecisionState =
         target?.decided && pack && decidedAt

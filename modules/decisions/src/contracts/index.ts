@@ -106,13 +106,13 @@ export const DecisionsRecordedV1 = {
 } satisfies EventDefinition<z.infer<typeof packEvent>>;
 
 /**
- * Written when a held candidate gets their final decision (AIV-P1-515). Its only consumer is the insights read model:
- * intake does not, so no stage moves, and nothing here contacts anyone.
+ * Written when a held candidate gets their final decision (AIV-P1-515). Intake moves that one candidate's stage, as for
+ * a first recording, and the insights read model updates; nothing here contacts anyone (AGENTS.md 1.5).
  */
 export const DecisionChangedV1 = {
   type: 'DecisionChanged.v1',
-  payload: packEvent,
-} satisfies EventDefinition<z.infer<typeof packEvent>>;
+  payload: packEvent.extend({ candidateId: z.uuid() }),
+} satisfies EventDefinition<{ packId: string; jobId: string; candidateId: string }>;
 
 const hireEvent = z.strictObject({ jobId: z.uuid(), candidateId: z.uuid() });
 

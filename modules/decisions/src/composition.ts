@@ -82,7 +82,7 @@ export function createDecisions(
     publishDecisionChanged: (tx, pack, candidateId, at) =>
       enqueue(tx, outbox, DecisionChangedV1, {
         workspaceId: pack.workspaceId,
-        payload: { packId: pack.id, jobId: pack.jobId },
+        payload: { packId: pack.id, jobId: pack.jobId, candidateId },
         dedupeKey: `decision-changed:${pack.id}:${candidateId}`,
         occurredAt: at,
       }),

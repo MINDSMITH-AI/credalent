@@ -453,10 +453,16 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
     now,
   }),
 );
-// The stage after a recorded decision (AIV-P2-012): "Round 2 shortlist" or "Not advanced", audited as the hiring owner's.
+// The stage after a recorded decision (AIV-P2-012), or a Hold's final one (AIV-P1-515): "Round 2 shortlist" or "Not
+// advanced", audited as the hiring owner's.
 (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
   createDecisionStageHandler({
     event: DecisionsRecordedV1,
+    decisionsOf: readDecisionsAsSystem,
+    audit: createAudit(appDb, now),
+  }),
+  createDecisionStageHandler({
+    event: DecisionChangedV1,
     decisionsOf: readDecisionsAsSystem,
     audit: createAudit(appDb, now),
   }),

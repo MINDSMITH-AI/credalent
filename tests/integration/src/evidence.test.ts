@@ -675,6 +675,20 @@ describe('Scenario: The ranking quotes cited evidence in one read (AIV-P1-518)',
     // Row-level security, with no repository filter at all: W1 cannot read the other workspace's item.
     const raw = await withWorkspace(app, w1, (tx) => tx.execute(sql`select id from evidence.item where id = ${other}`));
     expect([...raw]).toEqual([]);
+    // A hiring owner granted the job is quoted, even when the first row resolves no application (AIV-P1-518).
+    const granted = createEvidence(
+      workspaces,
+      audit,
+      () => NOW,
+      async (_ctx, candidateId) => (candidateId === cited ? { jobId: JOB } : null),
+    );
+    const stray = { itemId: refs[0]?.itemId ?? '', candidateId: gulf };
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+        values (${'0190d4a2-0000-7000-8000-000000009a01'}, ${w1}, ${HASSAN}, ${JOB}, ${ALEX})`),
+    );
+    expect(await as(HASSAN, w1, (ctx) => granted.citedExcerpts(ctx, JOB, [stray, ...refs]))).toHaveLength(1);
+    await withWorkspace(app, w1, (tx) => tx.execute(sql`delete from workspaces.job_grant where user_id = ${HASSAN}`));
     // SAFETY: mutation check: removed authorize from citedExcerpts -> this test failed (both were quoted the item)
     for (const member of [HASSAN, LINA])
       await expect(as(member, w1, (ctx) => evidence.citedExcerpts(ctx, JOB, refs))).rejects.toThrow(ForbiddenError);

@@ -520,8 +520,14 @@ export function evidenceUseCases({
     ): Promise<CitedExcerpt[]> {
       const first = refs[0];
       if (!first) return [];
-      // The job alone decides the answer, so it is asked once: a job-scoped member without it is refused.
-      await authorize(ctx, 'candidate.view', (await candidateJob(ctx, first.candidateId, jobId)) ?? undefined);
+      // The job alone decides the answer, so it is asked until one row resolves it (a ranked person may hold no
+      // application, after a merge); a job-scoped member without the job is refused.
+      let job = await candidateJob(ctx, first.candidateId, jobId);
+      for (const ref of refs.slice(1)) {
+        if (job) break;
+        job = await candidateJob(ctx, ref.candidateId, jobId);
+      }
+      await authorize(ctx, 'candidate.view', job ?? undefined);
       const items = await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: refs.map((ref) => ref.itemId) }, jobId);
       // SAFETY: only items linked to this job, and never the candidate's own word: a claim is never quoted.
       return items

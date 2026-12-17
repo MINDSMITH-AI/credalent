@@ -11,7 +11,7 @@ import { decideHoldSchema, type DecideHoldResult } from '../domain/pack.ts';
 
 /**
  * Gives a held candidate their final decision (AIV-P1-515) through the decisions contract: admins and recruiters only,
- * audited with the previous decision. It moves no stage and contacts no candidate. Logs ids and error names only.
+ * audited with the previous decision. The stage follows as for a first recording (the worker, AIV-P2-012); no candidate is contacted. Logs ids and error names only.
  */
 export async function decideHold(input: unknown): Promise<DecideHoldResult> {
   const parsed = decideHoldSchema.safeParse(input);

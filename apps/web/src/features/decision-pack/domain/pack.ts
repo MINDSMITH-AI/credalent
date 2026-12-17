@@ -735,3 +735,11 @@ export type ClientChoicesView = {
   onConfirm: () => Promise<void>;
   onCancel: () => void;
 };
+
+/**
+ * The decision that says who recorded the pack and when: the earliest, as one record decides the whole pack and only a
+ * hold changes later (AIV-P1-515). shortcut: a pack whose every member was a hold and has been decided since shows the
+ * first change; keep the recording on the pack row if that matters.
+ */
+export const recording = <D extends { decidedAt: Date }>(decisions: readonly D[]) =>
+  decisions.toSorted((a, b) => a.decidedAt.getTime() - b.decidedAt.getTime())[0];

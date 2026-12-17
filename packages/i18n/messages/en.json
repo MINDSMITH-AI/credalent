@@ -5346,7 +5346,7 @@
       "openLabel": "Decide the hold for {name}",
       "preview": {
         "title": "Preview: change {name} from Hold",
-        "consequence": "The new decision replaces the hold, and both stay in the audit trail. No stage changes and nobody is contacted.",
+        "consequence": "The new decision replaces the hold, and both stay in the audit trail. Their stage on this job follows it. Nobody is contacted.",
         "confirm": "Record decision",
         "pending": "Recording…",
         "cancel": "Cancel",
