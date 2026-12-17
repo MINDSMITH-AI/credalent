@@ -224,6 +224,11 @@ describe('Scenario: Metrics are per workspace', () => {
   it('Scenario: Another workspace: none of W2’s hires or interviews reach W1’s Value dashboard', async () => {
     expect(await count(`insights.hire where workspace_id = '${w2}'`)).toBeGreaterThan(0);
     const d = await workspaces.withWorkspace({ userId: ZAID }, w1, (ctx) => insights.getDashboard(ctx));
+    // My desk reads the same North Star and pass line on their own (AIV-P1-574).
+    expect(await workspaces.withWorkspace({ userId: ZAID }, w1, (ctx) => insights.getHires(ctx))).toEqual({
+      northStar: d.northStar,
+      passLine: d.passLine,
+    });
     expect(d.northStar.actual).toEqual({ basis: 'not_yet_available', value: null });
     for (const key of ['candidates_interviewed_per_completed_hire', 'hiring_manager_hours_per_hire'])
       expect(d.supporting.find((r) => r.key === key)?.actual.basis).toBe('not_yet_available');
@@ -337,6 +342,10 @@ describe('who reads metrics', () => {
   it('admins and recruiters read them; a hiring owner is refused, as they span every job', async () => {
     await expect(metric(ALEX, w1, 'shortlist_acceptance_rate')).resolves.toBeTruthy();
     await expect(metric(HASSAN, w1, 'shortlist_acceptance_rate')).rejects.toBeInstanceOf(ForbiddenError);
+    // SAFETY: mutation check: removed authorize from getHires -> this test failed (the hiring owner read it)
+    const hires = (userId: string) => workspaces.withWorkspace({ userId }, w1, (ctx) => insights.getHires(ctx));
+    await expect(hires(ALEX)).resolves.toBeTruthy();
+    await expect(hires(HASSAN)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
 

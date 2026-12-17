@@ -9,7 +9,7 @@ import { getAssessment } from '@/server/assessment';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getDecisions } from '@/server/decisions';
-import { getApprovedRubricReads, getJobs } from '@/server/jobs';
+import { getJobs } from '@/server/jobs';
 import { getCopyableTexts, outboundOn, statusesByCause } from '@/server/notifications';
 import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
@@ -27,8 +27,8 @@ import type { OfferState } from '../domain/timeOffer.ts';
 
 /**
  * Interviews as list rows: each one's candidate, job, interviewer and competencies by name. Call it only with interviews
- * the interviews contract returned for `ctx` (`listInterviews`, `getInterview`): it has authorised their jobs, which is
- * what lets the unauthorised rubric read below run. Intake and jobs check the member's job scope again themselves.
+ * the interviews contract returned for `ctx` (`listInterviews`, `getInterview`). Intake and jobs check the member's job
+ * scope again themselves.
  */
 export async function toInterviewRows(
   ctx: WorkspaceContext,
@@ -36,47 +36,40 @@ export async function toInterviewRows(
   now: Date,
 ): Promise<InterviewRow[]> {
   const timeZone = await workspaceTimeZone(ctx);
-  type JobNames = {
-    title: string;
-    /** Applicant names by application id. */
-    names: Map<string, string | null>;
-    rubric: { id: string; names: Map<string, string> } | null;
-  };
-  const jobs = new Map<string, JobNames>();
+  if (!interviews.length) return [];
   // One after another: they share the request's one transaction.
-  for (const jobId of new Set(interviews.map((i) => i.jobId))) {
-    const job = await getJobs().getJob(ctx, jobId);
-    const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
-    const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
-    jobs.set(jobId, {
-      title: job?.title ?? '',
-      names: new Map(applicants.map((a) => [a.applicationId, a.displayName])),
-      rubric: rubric && { id: rubric.id, names: new Map(rubric.competencies.map((c) => [c.id, c.name])) },
-    });
-  }
+  const jobIds = [...new Set(interviews.map((i) => i.jobId))];
+  // shortcut: reads the workspace's jobs whole for a few titles; add the title to the jobs contract's `jobsFor` if a
+  // workspace holds hundreds of jobs.
+  const jobs = new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
+  const names = new Map(
+    [...(await getIntake().listApplicationsForJobs(ctx, jobIds)).values()]
+      .flat()
+      .map((a) => [a.applicationId, a.displayName]),
+  );
+  const rubrics = await getJobs().listApprovedRubrics(ctx, jobIds);
+  const competencies = new Map([...rubrics.values()].flatMap((r) => r.competencies.map((c) => [c.id, c.name])));
   // Named as My desk names a hiring owner: their title in the workspace, else their name.
-  // shortcut: one membership and identity read per distinct interviewer; batch it past a few dozen interviewers.
-  const interviewers = new Map(
-    await Promise.all(
-      [...new Set(interviews.map((i) => i.interviewerUserId))]
-        .filter((id) => id !== ctx.userId)
-        .map(async (id) => {
-          const title = (await getWorkspaces().getMembership(id, ctx.workspaceId))?.title;
-          const user = title ? null : await getIdentity().getUser(id);
-          return [id, title || user?.displayName || user?.email || ''] as const;
-        }),
-    ),
+  const titles = new Map(
+    (await getWorkspaces().listMembers(ctx)).filter((m) => m.status === 'active').map((m) => [m.userId, m.title]),
+  );
+  const users = await getIdentity().getUsers(
+    [...new Set(interviews.map((i) => i.interviewerUserId))].filter((id) => id !== ctx.userId && !titles.get(id)),
+    ctx,
   );
   return interviews.map((i) => {
-    const job = jobs.get(i.jobId);
-    const rubric = job?.rubric?.id === i.rubricVersionId ? job.rubric.names : null;
+    const user = users.get(i.interviewerUserId);
+    const onRubric = rubrics.get(i.jobId)?.id === i.rubricVersionId;
     return {
       id: i.id,
-      candidate: job?.names.get(i.applicationId) ?? null,
-      job: job?.title ?? '',
+      candidate: names.get(i.applicationId) ?? null,
+      job: jobs.get(i.jobId) ?? '',
       round: i.round,
       roundName: i.roundName,
-      interviewer: i.interviewerUserId === ctx.userId ? null : (interviewers.get(i.interviewerUserId) ?? ''),
+      interviewer:
+        i.interviewerUserId === ctx.userId
+          ? null
+          : titles.get(i.interviewerUserId) || user?.displayName || user?.email || '',
       interviewerUserId: i.interviewerUserId,
       scheduledAt: i.scheduledAt?.toISOString() ?? null,
       today: !!i.scheduledAt && sameDay(i.scheduledAt, now, timeZone),
@@ -84,7 +77,7 @@ export async function toInterviewRows(
       dueDays: i.status === 'scorecard_due' && i.scheduledAt ? scorecardDueDays(i.scheduledAt, now, timeZone) : null,
       // shortcut: names come from the job's approved rubric now; an interview planned on a version since replaced
       // lists none. Read competencies by version when the jobs contract offers it.
-      competencies: i.competencyIds.flatMap((id) => rubric?.get(id) ?? []),
+      competencies: onRubric ? i.competencyIds.flatMap((id) => competencies.get(id) ?? []) : [],
       meetingUrl: i.meetingUrl,
       meetingTool: i.meetingTool,
       applicationId: i.applicationId,
@@ -114,7 +107,7 @@ async function ownerJoins(ctx: WorkspaceContext, interviews: InterviewView[]) {
   const joins = new Map<string, NonNullable<InterviewRow['ownerJoin']>>();
   for (const jobId of new Set(interviews.map((i) => i.jobId))) {
     const ownerId = (await getJobs().getJob(ctx, jobId))?.hiringOwnerUserId ?? null;
-    const ownerEmail = ownerId ? (await getIdentity().getUser(ownerId))?.email.toLowerCase() : undefined;
+    const ownerEmail = ownerId ? (await getIdentity().getUser(ownerId, ctx))?.email.toLowerCase() : undefined;
     const links = [];
     for (const pack of await getDecisions().listPacks(ctx, jobId))
       links.push(...(await getDecisions().listShares(ctx, pack.id)).filter((l) => l.respondedAt));
@@ -254,7 +247,8 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
   const result = await inActiveWorkspace(async (ctx) => {
     const list = async (filter: InterviewFilter) => {
       const interviews = await getInterviews().listInterviews(ctx, filter);
-      return jobId ? interviews.filter((i) => i.jobId === jobId) : interviews;
+      // The id comes from the URL, in either case; the stored ones are lower case.
+      return jobId ? interviews.filter((i) => i.jobId === jobId.toLowerCase()) : interviews;
     };
     const completed = await list('completed');
     const guides = await getInterviews().guideStatuses(ctx);

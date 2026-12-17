@@ -1,9 +1,9 @@
 // The only public surface of @credalent/insights (ADR-002).
 import type { WorkspaceContext } from '@credalent/workspaces';
-import type { BaselineInput, Dashboard } from '../application/dashboard.ts';
+import type { BaselineInput, Dashboard, HiresReading } from '../application/dashboard.ts';
 import type { MetricKey, MetricReading } from '../domain/metrics.ts';
 
-export type { BaselineInput, Dashboard } from '../application/dashboard.ts';
+export type { BaselineInput, Dashboard, HiresReading } from '../application/dashboard.ts';
 export type { RoleEvidence, ThinCompetency } from '../domain/evidence.ts';
 
 export type { Basis, MetricKey, MetricNote, MetricReading, MetricValue } from '../domain/metrics.ts';
@@ -29,6 +29,8 @@ export interface InsightsContract {
    * job's own coverage. Every value carries its basis. `insights.view`, as `getMetric`.
    */
   getDashboard(ctx: WorkspaceContext): Promise<Dashboard>;
+  /** The dashboard's North Star and pass line alone, for My desk: it reads no job's evidence. `insights.view`. */
+  getHires(ctx: WorkspaceContext): Promise<HiresReading>;
   /**
    * Saves the workspace's own baseline for a metric (AIV-P2-025): a positive value and its source, which replaces the
    * illustrative one, going forward. Audits `insights.baseline_changed` (the metric and the values, never the source)

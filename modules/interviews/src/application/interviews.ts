@@ -68,6 +68,8 @@ export type InterviewStore = {
     scored?: { now: Date; early: boolean },
   ): Promise<Interview[]>;
   findDraft(workspaceId: string, interviewId: string): Promise<ScorecardDraft | null>;
+  /** The scorecard drafts of these interviews, by interview id; one with none is absent. */
+  listDrafts(workspaceId: string, interviewIds: readonly string[]): Promise<Map<string, ScorecardDraft>>;
   /** The job's completed interviews' recommendations, from their submitted scorecards (AIV-P1-471). */
   submittedRecommendations(
     workspaceId: string,
@@ -133,7 +135,11 @@ export type Ports = {
   /** The job and its client, or null when the context cannot see it (the jobs contract's `getJob`, under RLS). */
   jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
   /** Of these jobs, those the context may see, each authorised for the action (the jobs contract's `jobsFor`). */
-  jobsFor(ctx: WorkspaceContext, action: Action, jobIds: readonly string[]): Promise<ReadonlyMap<string, JobResource>>;
+  jobsFor(
+    ctx: WorkspaceContext,
+    action: Action,
+    jobIds: readonly string[],
+  ): Promise<ReadonlyMap<string, JobResource & { stage: string }>>;
   /** The application's person and job, or null (intake's unauthorised read: called before authorising its job). */
   findApplication(
     tx: Tx,

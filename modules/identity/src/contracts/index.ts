@@ -95,6 +95,8 @@ export interface IdentityContract {
    * one from the pool while the first is held (AIV-P2-061).
    */
   getUser(id: string, within?: { tx: Tx }): Promise<User | null>;
+  /** `getUser` for several users in one read of the open request context, by id; an unknown one is absent (AIV-P1-574). */
+  getUsers(ids: readonly string[], within: { tx: Tx }): Promise<Map<string, User>>;
   /**
    * Sets a person's display name (AIV-P1-381): trimmed, 1 to `DISPLAY_NAME_MAX` characters, else
    * `IdentityError('invalid_display_name')`. With `onlyIfEmpty` a name already set stays, so an invitation's name never

@@ -8,7 +8,7 @@ export type Scope = { tx: Tx; workspaceId: string };
 type Slot = { scheduledAt: Date; interviewerUserId: string };
 
 export type SlotPorts<C extends Scope> = {
-  storeFor(tx: Tx): InterviewStore;
+  storeFor(tx: Tx): Pick<InterviewStore, 'findDraft' | 'list'>;
   canInterview(ctx: C, userId: string, job: JobResource): Promise<boolean>;
   now(): Date;
 };

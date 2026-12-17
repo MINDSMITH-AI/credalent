@@ -33,6 +33,7 @@ export default async function JobsPage() {
     return {
       jobs,
       facts,
+      owners: await getIdentity().getUsers([...new Set(jobs.flatMap((job) => job.hiringOwnerUserId ?? []))], ctx),
       agency,
       clients,
       timeZone: await workspaceTimeZone(ctx),
@@ -41,22 +42,12 @@ export default async function JobsPage() {
     };
   });
   if (!result) notFound();
-  const { jobs, facts, agency, clients, timeZone, canAdd, active } = result.value;
+  const { jobs, facts, owners, agency, clients, timeZone, canAdd, active } = result.value;
   // "Needs your action" counts My desk's own cards (AIV-P1-283), read after the list's transaction has ended.
   // shortcut: reads the whole desk again; share one read with My desk when the Jobs list must load faster.
   // A workspace an operator paused refuses the desk's new-work reads (AIV-P2-037): nothing can be acted on, so none counts.
   const desk = active ? await loadDesk() : null;
   const clientName = new Map(clients.map((c) => [c.id, c.name]));
-  // shortcut: one identity read per distinct hiring owner; batch it if agency workspaces list hundreds of jobs.
-  const ownerIds = [...new Set(jobs.flatMap((job) => job.hiringOwnerUserId ?? []))];
-  const owners = new Map(
-    await Promise.all(
-      ownerIds.map(async (id) => {
-        const user = await getIdentity().getUser(id);
-        return [id, user ? (user.displayName ?? user.email) : null] as const;
-      }),
-    ),
-  );
   // AIV-P1-489: open jobs with one title are named apart, as My desk names them.
   const titles = distinctTitles(
     jobs.filter((job) => job.stage !== 'closed'),
@@ -67,11 +58,12 @@ export default async function JobsPage() {
     if (!read) return [];
     const progress = jobProgress(job.rubric.approved, read, desk ? needsYouFor(desk, job) : 0);
     const card = desk?.jobs?.find((each) => each.jobId === job.id);
+    const owner = owners.get(job.hiringOwnerUserId ?? '');
     return [
       toJobRow(
         { ...job, title: titles.get(job.id) ?? job.title },
         progress,
-        owners.get(job.hiringOwnerUserId ?? '') ?? null,
+        owner ? (owner.displayName ?? owner.email) : null,
         clientName.get(job.clientId ?? '') ?? null,
         card?.next ?? null,
         card?.best,

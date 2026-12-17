@@ -75,6 +75,7 @@ import {
 /** A job as another module needs it to authorise and join a batch of its own rows (AIV-P1-574). */
 export type JobAccess = JobResource & {
   clientId: string | null;
+  stage: JobStage;
   /** Its approved rubric version; null while none is approved. */
   approvedVersionId: string | null;
 };

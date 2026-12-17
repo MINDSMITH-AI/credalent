@@ -25,6 +25,7 @@ export type CandidateStore = {
   /** Adds the identifiers no person holds yet to the person, and their emails and phones to its record. */
   attachIdentifiers(workspaceId: string, personId: string, identifiers: Identifier[]): Promise<void>;
   getPerson(workspaceId: string, personId: string): Promise<Person | null>;
+  getPeople(workspaceId: string, personIds: readonly string[]): Promise<Person[]>;
   /** The person's email identifiers: the addresses they applied with, never CV contact (`appendContact`). */
   identifierEmails(workspaceId: string, personId: string): Promise<string[]>;
   /** Adds emails and phones the record does not list yet to the person's record only: no identifier, no matching. */
@@ -166,6 +167,35 @@ export function peopleUseCases({
     return { personId: target.person.id, created: false };
   }
 
+  async function contactEmailsOf(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, string[]>> {
+    await authorize(ctx, 'candidate.view');
+    const store = storeFor(ctx.tx);
+    // Lower case, as the rows carry them; each answer is keyed by the id as asked.
+    const ids = new Set(personIds.map((id) => id.toLowerCase()));
+    const merges: Awaited<ReturnType<typeof store.activeMergesInto>> = [];
+    // One read per link of the longest chain of merges, whatever the number of people.
+    for (let level = [...ids]; level.length > 0;) {
+      const found = await store.activeMergesInto(ctx.workspaceId, level);
+      merges.push(...found);
+      level = found.map((m) => m.mergedId);
+      for (const id of level) ids.add(id);
+    }
+    const people = new Map((await store.getPeople(ctx.workspaceId, [...ids])).map((p) => [p.id, p]));
+    const into = Map.groupBy(merges, (m) => m.survivorId);
+    const emails = new Map<string, string[]>();
+    for (const id of new Set(personIds))
+      emails.set(
+        id,
+        await throughMerges(
+          { activeMergesInto: async (_workspaceId, [survivor = '']) => into.get(survivor) ?? [] },
+          ctx.workspaceId,
+          id.toLowerCase(),
+          async (each) => people.get(each)?.emails ?? [],
+        ),
+      );
+    return emails;
+  }
+
   return {
     async findOrCreatePerson(ctx: WorkspaceContext, input: FindOrCreatePersonInput): Promise<FindOrCreatePersonResult> {
       await authorize(ctx, 'candidate.create');
@@ -227,16 +257,15 @@ export function peopleUseCases({
      * The person's own emails, then those of each record merged into them while the merge stands, oldest merge first
      * and through chains, without repeats (AIV-P1-296). Derived at read time, so an undo needs nothing.
      */
-    async contactEmails(ctx: WorkspaceContext, personId: string): Promise<string[]> {
+    contactEmails: async (ctx: WorkspaceContext, personId: string): Promise<string[]> =>
+      (await contactEmailsOf(ctx, [personId])).get(personId) ?? [],
+
+    async getPeople(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, Person>> {
       await authorize(ctx, 'candidate.view');
-      const store = storeFor(ctx.tx);
-      return throughMerges(
-        store,
-        ctx.workspaceId,
-        personId,
-        async (id) => (await store.getPerson(ctx.workspaceId, id))?.emails ?? [],
-      );
+      return new Map((await storeFor(ctx.tx).getPeople(ctx.workspaceId, personIds)).map((p) => [p.id, p]));
     },
+
+    contactEmailsOf,
 
     /** The demo seed's reset (AIV-P0-031): admins; refuses a workspace holding anyone not synthetic. */
     async purgeSyntheticPeople(ctx: WorkspaceContext): Promise<void> {

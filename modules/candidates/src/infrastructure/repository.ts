@@ -129,6 +129,12 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         })
         .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)));
     },
+    getPeople(workspaceId, personIds) {
+      return tx
+        .select(personColumns)
+        .from(person)
+        .where(and(eq(person.workspaceId, workspaceId), anyOf(person.id, personIds)));
+    },
     async getPerson(workspaceId, personId) {
       const [row] = await tx
         .select(personColumns)

@@ -32,11 +32,17 @@ const fake = vi.hoisted(() => ({
   offers: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
-  dashboard: vi.fn(async (): Promise<unknown> => ({})),
+  hires: vi.fn(async (): Promise<unknown> => ({})),
   // Each user's own active memberships, as the named read keyed on the user returns them (oldest first).
   memberships: {} as Record<string, { id: string; name: string; synthetic: boolean; status: string }[]>,
   listMyWorkspaces: vi.fn(async (userId: string): Promise<unknown[]> => fake.memberships[userId] ?? []),
 }));
+/** A batched read (AIV-P1-574) that answers every job alike. */
+const forJobs = vi.hoisted(() => async (read: () => unknown, ids: Iterable<string>) => {
+  const answers = new Map<string, unknown>();
+  for (const id of ids) answers.set(id, await read());
+  return answers;
+});
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
   currentMembership: async () => ({ workspaceId: ctx.workspaceId, synthetic: fake.openSynthetic }),
@@ -47,13 +53,12 @@ vi.mock('@/server/workspace', () => ({
     listMyWorkspaces: fake.listMyWorkspaces,
   }),
 }));
-vi.mock('@/server/insights', () => ({ getInsights: () => ({ getDashboard: fake.dashboard }) }));
+vi.mock('@/server/insights', () => ({ getInsights: () => ({ getHires: fake.hires }) }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({
     listJobs: fake.jobs,
     listRubricApprovals: fake.approvals,
     listRubricsToApprove: fake.toApprove,
-    getJob: async () => ({ title: 'Senior AI Engineer' }),
   }),
 }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRankings: fake.rankings }) }));
@@ -62,23 +67,25 @@ vi.mock('@/server/decisions', () => ({
 }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({
-    listOpenRequests: fake.requests,
+    listOpenRequestsForJobs: (_c: unknown, ids: string[]) => forJobs(fake.requests, ids),
     listAnsweredRequests: async () => [],
     listUndeliveredRequests: fake.undelivered,
-    listCvStatuses: fake.cvStatuses,
+    listCvStatusesForJobs: (_c: unknown, of: Map<string, string[]>) => forJobs(fake.cvStatuses, of.keys()),
   }),
 }));
-vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applications }) }));
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({ listApplicationsForJobs: (_c: unknown, ids: string[]) => forJobs(fake.applications, ids) }),
+}));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({ listInterviews: fake.interviews, listTimeOffers: fake.offers }),
 }));
 vi.mock('@/features/interviews', () => ({ toInterviewRows: fake.rows }));
 vi.mock('@/server/files', () => ({ getFiles: () => null }));
 vi.mock('@/server/people', () => ({
-  getCandidates: () => ({ getPerson: async () => null, contactEmails: async () => [] }),
+  getCandidates: () => ({ getPeople: async () => new Map(), contactEmailsOf: async () => new Map() }),
 }));
 vi.mock('@/server/auth', () => ({
-  getIdentity: () => ({ getUser: async () => null }),
+  getIdentity: () => ({ getUsers: async () => new Map() }),
   getSessionUserId: async () => ctx.userId,
 }));
 
@@ -349,7 +356,7 @@ describe('loadDesk interviews per hire', () => {
 
   it('hands the figures out with their basis and notes, not bare numbers', async () => {
     setUp('recruiter');
-    fake.dashboard.mockResolvedValue({ northStar, passLine });
+    fake.hires.mockResolvedValue({ northStar, passLine });
     expect((await loadDesk())?.hires).toEqual({
       status: 'ready',
       before: northStar.baseline,
@@ -361,14 +368,14 @@ describe('loadDesk interviews per hire', () => {
   // SAFETY: mutation check: the role gate removed from hireCard -> this test failed (a hiring owner read the figures)
   it.each(['hiring_owner', 'interviewer'])('is not read for a %s', async (role) => {
     setUp(role);
-    fake.dashboard.mockResolvedValue({ northStar, passLine });
+    fake.hires.mockResolvedValue({ northStar, passLine });
     expect((await loadDesk())?.hires).toBeNull();
-    expect(fake.dashboard).not.toHaveBeenCalled();
+    expect(fake.hires).not.toHaveBeenCalled();
   });
 
   it('is an error state, with the rest of the desk, when the read throws', async () => {
     setUp('recruiter');
-    fake.dashboard.mockRejectedValue(new Error('insights down'));
+    fake.hires.mockRejectedValue(new Error('insights down'));
     const desk = await loadDesk();
     expect(desk?.hires).toEqual({ status: 'error' });
     expect(desk?.jobs).toHaveLength(1);

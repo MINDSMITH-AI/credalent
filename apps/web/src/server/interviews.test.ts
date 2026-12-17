@@ -15,7 +15,7 @@ vi.mock('@credalent/interviews/composition', () => ({
   createInterviews: fake.create,
   interviewAuditPorts: () => ({}),
 }));
-vi.mock('@credalent/intake/composition', () => ({ findApplication: vi.fn() }));
+vi.mock('@credalent/intake/composition', () => ({ applicationStages: vi.fn(), findApplication: vi.fn() }));
 vi.mock('./assessment', () => ({
   getAssessment: () => ({ getLatestAssessment: fake.latest, getSuggestedQuestions: fake.questions }),
 }));

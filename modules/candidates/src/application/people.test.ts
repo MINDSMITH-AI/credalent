@@ -133,21 +133,33 @@ describe('findPerson', () => {
 });
 
 /** `c`'s contact emails over the store's view: who holds which emails, and the merges not undone into each, oldest first. */
-const contactEmails = (emails: Record<string, string[]>, mergesInto: Record<string, string[]>) =>
+const people = (emails: Record<string, string[]>, mergesInto: Record<string, string[]>) =>
   peopleUseCases({
     storeFor: () =>
       ({
-        getPerson: async (_w: string, id: string) => {
-          const own = emails[id];
-          return own ? { ...person(id, 'Arjun Menon'), emails: own } : null;
-        },
-        activeMergesInto: async (_w: string, [id]: string[]) =>
-          (mergesInto[id ?? ''] ?? []).map((mergedId) => ({ mergedId })),
+        getPeople: async (_w: string, ids: string[]) =>
+          ids.flatMap((id) => (emails[id] ? [{ ...person(id, 'Arjun Menon'), emails: emails[id] }] : [])),
+        activeMergesInto: async (_w: string, ids: string[]) =>
+          ids.flatMap((survivorId) => (mergesInto[survivorId] ?? []).map((mergedId) => ({ survivorId, mergedId }))),
       }) as never,
     authorize: async () => {},
-  } as unknown as Ports).contactEmails(ctx, 'c');
+  } as unknown as Ports);
+
+const contactEmails = (...stored: Parameters<typeof people>) => people(...stored).contactEmails(ctx, 'c');
 
 describe('contactEmails (AIV-P1-296)', () => {
+  it('contactEmailsOf gives each person their own list, from one read per link of the longest chain (AIV-P1-574)', async () => {
+    const { contactEmailsOf } = people(
+      { c: ['c@example.com'], b: ['b@example.com'], a: ['a@example.com'], e: [], f: ['f@example.com'] },
+      { c: ['b'], b: ['a'], e: ['f'] },
+    );
+    expect(Object.fromEntries(await contactEmailsOf(ctx, ['c', 'e', 'nobody']))).toEqual({
+      c: ['c@example.com', 'b@example.com', 'a@example.com'],
+      e: ['f@example.com'],
+      nobody: [],
+    });
+  });
+
   it('his own email first, then each merged record by merge order, through a chain, without repeats', async () => {
     // b merged into c, then d into c; a had been merged into b before b was merged into c.
     expect(

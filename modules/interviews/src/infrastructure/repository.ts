@@ -1,3 +1,4 @@
+import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
@@ -130,6 +131,17 @@ export function interviewStore(tx: Tx): InterviewStore {
         .from(scorecardDrafts)
         .where(and(eq(scorecardDrafts.workspaceId, workspaceId), eq(scorecardDrafts.interviewId, interviewId)));
       return row ?? null;
+    },
+    async listDrafts(workspaceId, interviewIds) {
+      const rows = await tx
+        .select({
+          interviewId: scorecardDrafts.interviewId,
+          competencies: scorecardDrafts.competencies,
+          recommendation: scorecardDrafts.recommendation,
+        })
+        .from(scorecardDrafts)
+        .where(and(eq(scorecardDrafts.workspaceId, workspaceId), anyOf(scorecardDrafts.interviewId, interviewIds)));
+      return new Map(rows.map(({ interviewId, ...draft }) => [interviewId, draft]));
     },
     async submittedRecommendations(workspaceId, jobId, candidateId) {
       const rows = await tx
