@@ -44,8 +44,8 @@ export type AssessmentStore = {
   byId(workspaceId: string, id: string): Promise<StoredAssessment | null>;
   /** The candidate's applied interview changes for the job, oldest first (AIV-P1-117). */
   interviewChanges(workspaceId: string, candidateId: string, jobId: string): Promise<InterviewChange[]>;
-  /** Every candidate's applied interview changes for the job, oldest first (AIV-P1-471: "shown in interview"). */
-  interviewChangesForJob(workspaceId: string, jobId: string): Promise<JobInterviewChange[]>;
+  /** Every candidate's applied interview changes for the jobs, oldest first (AIV-P1-471: "shown in interview"). */
+  interviewChangesForJobs(workspaceId: string, jobIds: readonly string[]): Promise<JobInterviewChange[]>;
   insertInterviewChanges(rows: InterviewChangeRow[]): Promise<void>;
   /** A scorecard's ratings against the snapshot before it (AIV-P1-127), one row per scorecard and competency. */
   insertOutcomes(rows: InterviewOutcomeRow[]): Promise<void>;
@@ -57,7 +57,7 @@ export type AssessmentStore = {
   insert(row: StoredAssessment): Promise<void>;
   /** Every result of the job, any rubric version, oldest first. */
   listForJob(workspaceId: string, jobId: string): Promise<StoredAssessment[]>;
-  /** `listForJob` for several jobs in one query: every result of those jobs, any rubric version, oldest first. */
+  /** `listForJob` for several jobs in one query. */
   listForJobs(workspaceId: string, jobIds: readonly string[]): Promise<StoredAssessment[]>;
   /** Per job, the candidates with a result on that job's rubric version: one read; jobs with none are absent. */
   assessedOnVersions(
@@ -116,8 +116,8 @@ export type RankingSkill = {
   interview?: true;
 };
 
-/** An applied interview change with the candidate it belongs to. */
-export type JobInterviewChange = InterviewChange & { candidateId: string };
+/** An applied interview change with the candidate and the job it belongs to. */
+export type JobInterviewChange = InterviewChange & { candidateId: string; jobId: string };
 
 /** A job's ranking: nothing until a rubric version is approved (never ranked from a draft). */
 export type JobRanking =
@@ -203,15 +203,24 @@ export type Ports = {
     ctx: WorkspaceContext,
     jobId: string,
   ): Promise<{ resource: JobResource; approvedVersionId: string | null } | null>;
+  /**
+   * Of `jobIds`, those the context may see, each authorised for `action`, in one read; the others are absent (the jobs
+   * contract's `jobsFor`).
+   */
+  rankingJobs(
+    ctx: WorkspaceContext,
+    action: Action,
+    jobIds: readonly string[],
+  ): Promise<Map<string, { approvedVersionId: string | null }>>;
   /** Writes `score.changed` to the audit log in `scope.tx`: the last statement before commit (AGENTS.md 3.6). */
   auditScoreChange(scope: Scope, change: ScoreChange): Promise<void>;
   /** The candidate's `score.changed` audit entries in the workspace, every job's, oldest first, read in `scope.tx`. */
   scoreChanges(scope: Pick<Scope, 'tx' | 'workspaceId'>, candidateId: string): Promise<ScoreEntry[]>;
   /**
-   * Who applies to the job now (intake's `candidatesForJob`), so a candidate merged into another (AIV-P1-018) leaves
-   * the ranking with their application. Without it every candidate with a result is ranked.
+   * Who applies to each job now (intake's `candidatesForJobs`), so a candidate merged into another (AIV-P1-018) leaves
+   * the ranking with their application; a job with nobody may be absent. Without it every candidate with a result is ranked.
    */
-  applicants?: (tx: Tx, workspaceId: string, jobId: string) => Promise<string[]>;
+  applicants?: (tx: Tx, workspaceId: string, jobIds: readonly string[]) => Promise<Map<string, ReadonlySet<string>>>;
   /**
    * The ranked candidates' evidence for the job in one read (evidence's `readJobEvidenceAsSystem`), for the evidence by
    * competency (AIV-P1-105). Without it that read throws.
@@ -421,10 +430,19 @@ export function rank(
 const cites = (r: Pick<Assessment, 'competencies'>) =>
   r.competencies.some((c) => c.proven.itemIds.length > 0 || c.claimItemIds.length > 0);
 
+/** Who applies to the one job asked, whatever the case of its id; undefined with no `applicants` wired. */
+export async function currentApplicants(
+  applicants: Ports['applicants'],
+  ctx: WorkspaceContext,
+  jobId: string,
+): Promise<ReadonlySet<string> | undefined> {
+  if (!applicants) return undefined;
+  const [current = new Set<string>()] = (await applicants(ctx.tx, ctx.workspaceId, [jobId])).values();
+  return current;
+}
+
 export function assessmentUseCases(ports: Ports) {
   const { storeFor, authorize, rankingJob, candidateJob, applicants, scoreChanges } = ports;
-  const currentApplicants = async (ctx: WorkspaceContext, jobId: string) =>
-    applicants && new Set(await applicants(ctx.tx, ctx.workspaceId, jobId));
   /**
    * The job's results of its current applicants, every version, once `action` is authorised on it; null until a rubric
    * version is approved. A job outside the context's job scope is hidden by the jobs module: refused, so nothing says
@@ -436,11 +454,46 @@ export function assessmentUseCases(ports: Ports) {
     await authorize(ctx, action, job.resource);
     if (!job.approvedVersionId) return null;
     const results = await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId);
-    const current = await currentApplicants(ctx, jobId);
+    const current = await currentApplicants(applicants, ctx, jobId);
     return {
       versionId: job.approvedVersionId,
       results: current ? results.filter((r) => current.has(r.candidateId)) : results,
     };
+  };
+  /**
+   * The ranking of each of these jobs the context may see. `asRanked`: exactly as `listRanking` gives it, of current
+   * applicants and with "shown in interview"; without it, everyone with a result and no interview marks.
+   */
+  const rankings = async (
+    ctx: WorkspaceContext,
+    jobIds: readonly string[],
+    asRanked: boolean,
+  ): Promise<Record<string, JobRanking>> => {
+    // SAFETY: only the jobs the context may see are read and returned, never every job asked (AGENTS.md 1.3).
+    const jobs = await ports.rankingJobs(ctx, 'candidate.view', jobIds);
+    const approved = [...jobs].flatMap(([jobId, job]) => (job.approvedVersionId ? [jobId] : []));
+    const store = storeFor(ctx.tx);
+    const results = Map.groupBy(await store.listForJobs(ctx.workspaceId, approved), (r) => r.jobId);
+    const current = asRanked && applicants ? await applicants(ctx.tx, ctx.workspaceId, approved) : undefined;
+    const changes = Map.groupBy(
+      asRanked ? await store.interviewChangesForJobs(ctx.workspaceId, approved) : [],
+      (c) => c.jobId,
+    );
+    return Object.fromEntries(
+      [...jobs].map(([jobId, { approvedVersionId }]): [string, JobRanking] => {
+        if (!approvedVersionId) return [jobId, { status: 'awaiting_rubric' }];
+        const ofJob = results.get(jobId) ?? [];
+        const rows = current ? ofJob.filter((r) => current.get(jobId)?.has(r.candidateId)) : ofJob;
+        return [
+          jobId,
+          {
+            status: 'ranked',
+            rubricVersionId: approvedVersionId,
+            rows: rank(rows, approvedVersionId, changes.get(jobId)),
+          },
+        ];
+      }),
+    );
   };
   return {
     /**
@@ -490,7 +543,7 @@ export function assessmentUseCases(ports: Ports) {
     async listRanking(ctx: WorkspaceContext, jobId: string): Promise<JobRanking> {
       const ranked = await rankedResults(ctx, jobId, 'candidate.view');
       if (!ranked) return { status: 'awaiting_rubric' };
-      const changes = await storeFor(ctx.tx).interviewChangesForJob(ctx.workspaceId, jobId);
+      const changes = await storeFor(ctx.tx).interviewChangesForJobs(ctx.workspaceId, [jobId]);
       return {
         status: 'ranked',
         rubricVersionId: ranked.versionId,
@@ -498,44 +551,9 @@ export function assessmentUseCases(ports: Ports) {
       };
     },
 
-    /**
-     * `listRanking` for every job asked that the context may see, from one read of their results (My desk, AIV-P1-266).
-     * Rows are not filtered by current applicants: the caller joins the applications it reads.
-     */
-    async listRankings(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Record<string, JobRanking>> {
-      const approved = new Map<string, string | null>();
-      // shortcut: one job read per job, as countAssessed; batch it in the jobs contract if a desk holds 50+ open jobs.
-      for (const jobId of new Set(jobIds)) {
-        const job = await rankingJob(ctx, jobId);
-        if (!job) continue;
-        await authorize(ctx, 'candidate.view', job.resource);
-        approved.set(jobId, job.approvedVersionId);
-      }
-      // SAFETY: only the jobs the context may see are read and returned, never every job asked (AGENTS.md 1.3).
-      const visible = [...approved.keys()];
-      const results = await storeFor(ctx.tx).listForJobs(
-        ctx.workspaceId,
-        visible.filter((id) => approved.get(id)),
-      );
-      return Object.fromEntries(
-        visible.map((jobId): [string, JobRanking] => {
-          const versionId = approved.get(jobId);
-          return [
-            jobId,
-            versionId
-              ? {
-                  status: 'ranked',
-                  rubricVersionId: versionId,
-                  rows: rank(
-                    results.filter((r) => r.jobId === jobId),
-                    versionId,
-                  ),
-                }
-              : { status: 'awaiting_rubric' },
-          ];
-        }),
-      );
-    },
+    listRankings: (ctx: WorkspaceContext, jobIds: readonly string[]) => rankings(ctx, jobIds, false),
+
+    listApplicantRankings: (ctx: WorkspaceContext, jobIds: readonly string[]) => rankings(ctx, jobIds, true),
 
     // shortcut: no paging, as listRanking; one evidence read for every ranked candidate. Page both together.
     async evidenceByCompetency(ctx: WorkspaceContext, jobId: string): Promise<JobEvidence> {
@@ -580,23 +598,21 @@ export function assessmentUseCases(ports: Ports) {
 
     /** Per job, the candidates `listRanking` ranks: the same applicants filter, so "N assessed" matches its rows. */
     async countAssessed(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Record<string, number>> {
-      const versions: { jobId: string; rubricVersionId: string }[] = [];
-      // shortcut: one job read, and one applicants read per job with results; a workspace lists tens of jobs. Batch both
-      // if the Jobs list outgrows that.
-      for (const jobId of jobIds) {
-        const job = await rankingJob(ctx, jobId);
-        if (!job) throw new ForbiddenError();
-        await authorize(ctx, 'candidate.view', job.resource);
-        if (job.approvedVersionId) versions.push({ jobId, rubricVersionId: job.approvedVersionId });
-      }
+      const jobs = await ports.rankingJobs(ctx, 'candidate.view', jobIds);
+      if (jobIds.some((id) => !jobs.has(id.toLowerCase()))) throw new ForbiddenError();
+      const versions = [...jobs].flatMap(([jobId, { approvedVersionId: rubricVersionId }]) =>
+        rubricVersionId ? [{ jobId, rubricVersionId }] : [],
+      );
       const assessed = await storeFor(ctx.tx).assessedOnVersions(ctx.workspaceId, versions);
-      const counts: Record<string, number> = {};
-      for (const jobId of jobIds) {
-        const ids = assessed.get(jobId) ?? [];
-        const current = ids.length > 0 ? await currentApplicants(ctx, jobId) : undefined;
-        counts[jobId] = current ? ids.filter((id) => current.has(id)).length : ids.length;
-      }
-      return counts;
+      const current = await applicants?.(ctx.tx, ctx.workspaceId, [...assessed.keys()]);
+      return Object.fromEntries(
+        jobIds.map((jobId) => {
+          // Keyed by the id as asked; the reads give the stored one, in lower case.
+          const stored = jobId.toLowerCase();
+          const ids = assessed.get(stored) ?? [];
+          return [jobId, current ? ids.filter((id) => current.get(stored)?.has(id)).length : ids.length];
+        }),
+      );
     },
   };
 }

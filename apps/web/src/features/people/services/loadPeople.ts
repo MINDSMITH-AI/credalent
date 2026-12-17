@@ -17,25 +17,28 @@ export async function loadPeople(): Promise<PeopleData | null> {
   const result = await inActiveWorkspace(async (ctx) => {
     const jobs = (await getJobs().listJobs(ctx)).filter((job) => job.stage !== 'closed');
     const interviews = await currentInterviewsOf(ctx);
-    const lists = [];
-    // shortcut: three reads per job in one transaction; add one cross-job read to intake and assessment when a
-    // workspace runs dozens of open jobs.
-    for (const job of jobs) {
-      const ranking = await getAssessment().listRanking(ctx, job.id);
-      // Never ranked from a draft rubric: nobody on this job is assessed yet.
-      if (ranking.status !== 'ranked') continue;
-      const applicants = await getIntake().listApplicationsForJob(ctx, job.id);
+    const rankings = await getAssessment().listApplicantRankings(
+      ctx,
+      jobs.map((job) => job.id),
+    );
+    // Never ranked from a draft rubric: nobody on such a job is assessed yet, so it is read no further.
+    const ranked = jobs.flatMap((job) => {
+      const ranking = rankings[job.id];
+      return ranking?.status === 'ranked' ? [{ ...job, ranking: ranking.rows }] : [];
+    });
+    const jobIds = ranked.map((job) => job.id);
+    const applied = await getIntake().listApplicationsForJobs(ctx, jobIds);
+    const packs = await getDecisions().listPacksForJobs(ctx, jobIds);
+    const lists = ranked.map((job) => {
       const inPack = new Set(
-        (await getDecisions().listPacks(ctx, job.id))
-          .filter((pack) => pack.status === 'ready')
-          .flatMap((pack) => pack.candidateIds),
+        (packs.get(job.id) ?? []).filter((pack) => pack.status === 'ready').flatMap((pack) => pack.candidateIds),
       );
       // Competency names are not shown here, so none are resolved.
-      const rows = toCandidateRows(applicants, ranking.rows, () => undefined)
+      const rows = toCandidateRows(applied.get(job.id) ?? [], job.ranking, () => undefined)
         .map((row) => withInterview(inPack.has(row.personId) ? { ...row, inPack: true as const } : row, interviews))
         .filter(inLiveView);
-      lists.push({ id: job.id, title: job.title, rows });
-    }
+      return { id: job.id, title: job.title, rows };
+    });
     // One read of every listed person's applications in any job (admins and recruiters, who alone reach this page).
     const ids = [...new Set(lists.flatMap((list) => list.rows.map((row) => row.personId)))];
     return { lists, live: liveJobCounts(await getIntake().listApplicationsOfPeople(ctx, ids)) };

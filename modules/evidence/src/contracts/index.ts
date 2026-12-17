@@ -487,6 +487,14 @@ export interface EvidenceContract {
    */
   listCvStatuses(ctx: WorkspaceContext, jobId: string, candidateIds: string[]): Promise<CvStatusView[]>;
   /**
+   * `listCvStatuses` for the candidates given of each job, by job id, in one read (AIV-P1-574). Admins and recruiters
+   * only: `ForbiddenError` for a job-scoped role.
+   */
+  listCvStatusesForJobs(
+    ctx: WorkspaceContext,
+    candidatesOf: ReadonlyMap<string, readonly string[]>,
+  ): Promise<Map<string, CvStatusView[]>>;
+  /**
    * How many repository, document and link reads are still pending for these candidates of the job (AIV-P1-246): a
    * count only, with `listCvStatuses`' access. Writes nothing.
    */
@@ -585,6 +593,8 @@ export interface EvidenceContract {
    * job's evidence by competency (AIV-P1-105). Admins and recruiters.
    */
   listOpenRequests(ctx: WorkspaceContext, jobId: string): Promise<OpenRequestStatus[]>;
+  /** `listOpenRequests` for several jobs in one read, by job id; a job with none is absent. Admins and recruiters. */
+  listOpenRequestsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, OpenRequestStatus[]>>;
   /**
    * The parts of a draft's message (AIV-P1-038), from `evidence.draftRequest`: one phrase per item, in the items'
    * order, citing that item, and two or three things the candidate could share. The model sees only the items (each

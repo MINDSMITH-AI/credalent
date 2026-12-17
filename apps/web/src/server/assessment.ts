@@ -36,7 +36,7 @@ export const getAssessment = (): AssessmentContract =>
     getJobs(),
     undefined,
     createCandidateJobResolver(getJobs()),
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
     {
       // Lazy: building the module must not need AI configuration (an unconfigured app still lists rankings).
       ai: aiOrUnavailable('assessment.explainRanking'),

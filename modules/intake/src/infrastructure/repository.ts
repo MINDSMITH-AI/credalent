@@ -1,3 +1,4 @@
+import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import {
@@ -246,13 +247,14 @@ export function intakeStore(tx: Tx): IntakeStore {
           receivedAt: application.receivedAt,
         })
         .from(application)
-        .where(and(eq(application.workspaceId, workspaceId), inArray(application.personId, personIds)))
+        .where(and(eq(application.workspaceId, workspaceId), anyOf(application.personId, personIds)))
         .orderBy(desc(application.receivedAt), desc(application.id));
     },
-    listForJob(workspaceId, jobId) {
+    listForJobs(workspaceId, jobIds) {
       // One row per application: DISTINCT ON keeps its earliest source.
       return tx
         .selectDistinctOn([application.receivedAt, application.id], {
+          jobId: application.jobId,
           applicationId: application.id,
           personId: application.personId,
           stage: application.stage,
@@ -273,7 +275,7 @@ export function intakeStore(tx: Tx): IntakeStore {
             eq(applicationSource.applicationId, application.id),
           ),
         )
-        .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)))
+        .where(and(eq(application.workspaceId, workspaceId), anyOf(application.jobId, jobIds)))
         .orderBy(
           desc(application.receivedAt),
           desc(application.id),
@@ -290,10 +292,11 @@ export function intakeStore(tx: Tx): IntakeStore {
       await tx.delete(sheetImport).where(eq(sheetImport.workspaceId, workspaceId));
       await tx.delete(uploadLink).where(eq(uploadLink.workspaceId, workspaceId));
     },
-    async listNewForJob(workspaceId, jobId) {
+    async listNewForJobs(workspaceId, jobIds) {
       // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as countForJob does.
       const rows = await tx
         .select({
+          jobId: application.jobId,
           applicationId: application.id,
           personId: application.personId,
           submittedToClientAt: application.submittedToClientAt,
@@ -312,12 +315,12 @@ export function intakeStore(tx: Tx): IntakeStore {
         .where(
           and(
             eq(application.workspaceId, workspaceId),
-            eq(application.jobId, jobId),
+            anyOf(application.jobId, jobIds),
             inArray(application.stage, [...NOT_YET_ASSESSED]),
           ),
         )
         .orderBy(asc(application.id), asc(applicationSource.receivedAt), asc(applicationSource.id));
-      const byApplication = new Map<string, Awaited<ReturnType<IntakeStore['listNewForJob']>>[number]>();
+      const byApplication = new Map<string, Awaited<ReturnType<IntakeStore['listNewForJobs']>>[number]>();
       for (const { source, receivedAt, cvHash, ...app } of rows) {
         const found = byApplication.get(app.applicationId) ?? { ...app, arrivals: [] };
         found.arrivals.push({ source, receivedAt, cvHash });
@@ -434,6 +437,17 @@ export const candidatesForJob = async (tx: Tx, workspaceId: string, jobId: strin
       .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId), hasSource))
       .orderBy(application.personId)
   ).map((r) => r.personId);
+
+/** `candidatesForJob` for several jobs in one read, by job id; a job with none is absent (AIV-P1-574). */
+export const candidatesForJobs = async (tx: Tx, workspaceId: string, jobIds: readonly string[]) => {
+  const rows = await tx
+    .select({ jobId: application.jobId, personId: application.personId })
+    .from(application)
+    .where(and(eq(application.workspaceId, workspaceId), anyOf(application.jobId, jobIds), hasSource));
+  const byJob = new Map<string, Set<string>>();
+  for (const { jobId, personId } of rows) byJob.set(jobId, (byJob.get(jobId) ?? new Set()).add(personId));
+  return byJob;
+};
 
 /** Whether the person's application to the job was already submitted to a client, for the first pass (AIV-P1-020). */
 export const submittedToClient = async (tx: Tx, workspaceId: string, personId: string, jobId: string) =>

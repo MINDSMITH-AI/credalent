@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
 import { loadBranding } from '@/features/branding';
 import { loadClientLinks } from '@/features/decision-pack/services/loadClientShare.ts';
-import { jobPageMetadata } from '../../metadata.ts';
 import { loadPackOnce } from './loadPackOnce.ts';
+import { packMetadata } from './metadata.ts';
 import { PackClient } from './PackClient.tsx';
 
-export const generateMetadata = jobPageMetadata('pack');
+export const generateMetadata = packMetadata;
 
 // A decision pack built from the ranking (AIV-P2-010), where a recruiter records its decisions (AIV-P2-012, AIV-P1-217).
 // Loading and error states: loading.tsx and error.tsx beside this page. The decisions module checks the member's job

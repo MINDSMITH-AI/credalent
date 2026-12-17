@@ -153,6 +153,11 @@ export interface DecisionsContract {
    */
   listPacks(ctx: WorkspaceContext, jobId: string): Promise<PackSummary[]>;
   /**
+   * `listPacks` for each of `jobIds` the context may see, by job id, in one read (AIV-P1-574). A job it cannot see is
+   * left out; `ForbiddenError` for an interviewer.
+   */
+  listPacksForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, PackSummary[]>>;
+  /**
    * Every pack of the workspace the context may read, across jobs, newest first (AIV-P1-219, the Decision packs page):
    * each with its job id, name, status, member count, when it was prepared and its client links by state. No candidate,
    * score or decision. `pack.view` per job: admins and recruiters get every job's packs, a hiring owner only those of

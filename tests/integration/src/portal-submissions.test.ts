@@ -396,7 +396,7 @@ beforeAll(async () => {
   workspaces = createWorkspaces(app, audit);
   candidates = createCandidates(workspaces, () => NOW);
   // The ranking reads only the job's id, client and approved version: no jobs module here.
-  const jobs = { getJob: async () => ({ id: JOB, clientId: null }), getApprovedRubric: async () => ({ id: RUBRIC }) };
+  const jobs = { jobsFor: async () => new Map([[JOB, { jobId: JOB, clientId: null, approvedVersionId: RUBRIC }]]) };
   assessment = createAssessment(
     workspaces,
     audit,

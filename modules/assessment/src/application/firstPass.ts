@@ -39,12 +39,11 @@ export type FirstPassStore = {
   put(row: FirstPass & { workspaceId: string; createdAt: Date }): Promise<void>;
   /** The newest first pass of the candidate for the job on that rubric version, or null. */
   latest(workspaceId: string, candidateId: string, jobId: string, rubricVersionId: string): Promise<FirstPass | null>;
-  /** `latest` for every candidate of the job with one on that rubric version. */
-  latestForJob(
+  /** `latest` for every candidate of those jobs with one on the rubric version named. */
+  latestOnVersions(
     workspaceId: string,
-    jobId: string,
-    rubricVersionId: string,
-  ): Promise<(FirstPass & { candidateId: string })[]>;
+    versions: readonly { jobId: string; rubricVersionId: string }[],
+  ): Promise<(FirstPass & { candidateId: string; jobId: string })[]>;
 };
 
 /** The approved rubric version as the worker reads it (the jobs module's `approvedRubric`). */
@@ -165,10 +164,31 @@ async function restsOn(
 }
 
 export function firstPassUseCases(
-  ports: Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob' | 'rankingJob'> & {
+  ports: Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob' | 'rankingJob' | 'rankingJobs'> & {
     firstPassFor(tx: Tx): FirstPassStore;
   },
 ) {
+  const firstPassesOf = async (
+    ctx: WorkspaceContext,
+    jobIds: readonly string[],
+  ): Promise<Map<string, JobFirstPasses>> => {
+    const jobs = await ports.rankingJobs(ctx, 'candidate.view', jobIds);
+    const versions = [...jobs].flatMap(([jobId, { approvedVersionId: rubricVersionId }]) =>
+      rubricVersionId ? [{ jobId, rubricVersionId }] : [],
+    );
+    const found = Map.groupBy(
+      await ports.firstPassFor(ctx.tx).latestOnVersions(ctx.workspaceId, versions),
+      (f) => f.jobId,
+    );
+    return new Map(
+      [...jobs].map(([jobId, { approvedVersionId }]) => [
+        jobId,
+        approvedVersionId
+          ? { status: 'ready', firstPasses: (found.get(jobId) ?? []).map(({ jobId: _job, ...pass }) => pass) }
+          : { status: 'awaiting_rubric' },
+      ]),
+    );
+  };
   return {
     async getFirstPass(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<FirstPassView> {
       await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
@@ -181,15 +201,12 @@ export function firstPassUseCases(
     },
 
     async listFirstPasses(ctx: WorkspaceContext, jobId: string): Promise<JobFirstPasses> {
-      const job = await ports.rankingJob(ctx, jobId);
+      const [found] = (await firstPassesOf(ctx, [jobId])).values();
       // A job outside the context's job scope is refused, as in `listRanking`.
-      if (!job) throw new ForbiddenError();
-      await ports.authorize(ctx, 'candidate.view', job.resource);
-      if (!job.approvedVersionId) return { status: 'awaiting_rubric' };
-      return {
-        status: 'ready',
-        firstPasses: await ports.firstPassFor(ctx.tx).latestForJob(ctx.workspaceId, jobId, job.approvedVersionId),
-      };
+      if (!found) throw new ForbiddenError();
+      return found;
     },
+
+    listFirstPassesForJobs: firstPassesOf,
   };
 }

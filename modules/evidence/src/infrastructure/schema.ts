@@ -449,7 +449,7 @@ export const request = evidence
       confirmedLogin: text('confirmed_login'),
     },
     (t) => [
-      // Slow-list indexes (owner, 17 Dec 2026): a job's open requests (openForJob, per job on Inbox and My desk).
+      // Slow-list indexes (owner, 17 Dec 2026): a job's open requests (openForJobs, Inbox and My desk).
       index('request_job_idx').on(t.workspaceId, t.jobId),
       unique('request_workspace_id_key').on(t.workspaceId, t.id),
       // One open request per candidate per job; a closed one may be followed by a new one.

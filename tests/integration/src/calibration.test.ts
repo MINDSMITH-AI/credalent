@@ -134,7 +134,7 @@ beforeAll(async () => {
     jobs,
     () => NOW,
     createCandidateJobResolver(jobs),
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
   );
   // "Calibrate with AI" wired as apps/web wires it, on the fake model: every candidate drafted "agree" on their one item.
   const answer = {
@@ -146,7 +146,7 @@ beforeAll(async () => {
     jobs,
     () => NOW,
     createCandidateJobResolver(jobs),
-    createApplicationReads().candidatesForJob,
+    createApplicationReads().candidatesForJobs,
     undefined,
     undefined,
     undefined,

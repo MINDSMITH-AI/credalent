@@ -12,6 +12,11 @@ const fake = vi.hoisted(() => ({
   ranking: vi.fn(),
   packs: vi.fn(async (_ctx: unknown, _jobId: string): Promise<unknown[]> => []),
 }));
+/** A batched read (AIV-P1-574) answered job by job, so each test still says what one job returns. */
+const forJobs = vi.hoisted(
+  () => async (read: (ctx: unknown, jobId: string) => unknown, c: unknown, ids: readonly string[]) =>
+    new Map(await Promise.all(ids.map(async (id) => [id, await read(c, id)] as const))),
+);
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: fake.workspace,
   workspaceTimeZone: async () => 'Asia/Dubai',
@@ -20,13 +25,19 @@ vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
 // AIV-P1-527: Sara has three live applications and a removed one, in any job.
 vi.mock('@/server/intake', () => ({
   getIntake: () => ({
-    listApplicationsForJob: fake.list,
+    listApplicationsForJobs: (c: unknown, ids: string[]) => forJobs(fake.list, c, ids),
     listApplicationsOfPeople: async () =>
       ['assessing', 'new', 'interview', 'removed'].map((stage) => ({ personId: 'p-sara', stage })),
   }),
 }));
-vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRanking: fake.ranking }) }));
-vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs }) }));
+vi.mock('@/server/assessment', () => ({
+  getAssessment: () => ({
+    listApplicantRankings: async (c: unknown, ids: string[]) => Object.fromEntries(await forJobs(fake.ranking, c, ids)),
+  }),
+}));
+vi.mock('@/server/decisions', () => ({
+  getDecisions: () => ({ listPacksForJobs: (c: unknown, ids: string[]) => forJobs(fake.packs, c, ids) }),
+}));
 // AIV-P2-007: each application's current round; none unless a test sets them.
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: fake.interviews }) }));
 

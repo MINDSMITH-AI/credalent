@@ -155,6 +155,14 @@ export interface IntakeContract {
    */
   listApplicationsForJob(ctx: WorkspaceContext, jobId: string): Promise<ApplicationListItem[]>;
   /**
+   * `listApplicationsForJob` for each of `jobIds` the context may see, by job id, in one read (AIV-P1-574). A job it
+   * cannot see is left out, so nothing says it exists. `candidate.view` on each job.
+   */
+  listApplicationsForJobs(
+    ctx: WorkspaceContext,
+    jobIds: readonly string[],
+  ): Promise<Map<string, ApplicationListItem[]>>;
+  /**
    * Every application of the listed people in one read, in any job and stage, newest first (AIV-P2-139): the all-people
    * list's page of up to 100. Admins and recruiters (`candidate.view` with no job): hiring owners and interviewers get
    * `ForbiddenError`. Only this workspace's applications, under row-level security. Writes nothing.
@@ -166,6 +174,8 @@ export interface IntakeContract {
    * `listApplicationsForJob`. Writes nothing.
    */
   listNewApplications(ctx: WorkspaceContext, jobId: string): Promise<NewApplication[]>;
+  /** `listNewApplications` for several jobs in one read: access and shape as `listApplicationsForJobs`. */
+  listNewApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, NewApplication[]>>;
   /**
    * How many applications the job has, from every source, for the job header's "Bring in candidates" stage
    * (AIV-P1-101). Same access and `IntakeError('job_not_found')` as `listApplicationsForJob`.
@@ -286,6 +296,8 @@ export interface IntakeContract {
 export interface ApplicationReads {
   jobsForCandidate(tx: Tx, workspaceId: string, personId: string): Promise<string[]>;
   candidatesForJob(tx: Tx, workspaceId: string, jobId: string): Promise<string[]>;
+  /** `candidatesForJob` for several jobs in one read, by job id; a job with none is absent (AIV-P1-574). */
+  candidatesForJobs(tx: Tx, workspaceId: string, jobIds: readonly string[]): Promise<Map<string, Set<string>>>;
   /** Whether the person's application to the job was already submitted to a client (the first pass, AIV-P1-020). */
   submittedToClient(tx: Tx, workspaceId: string, personId: string, jobId: string): Promise<boolean>;
 }
